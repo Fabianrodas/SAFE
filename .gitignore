@@ -1,39 +1,26 @@
-# Dependencies
-/node_modules
-/.pnp
-.pnp.js
-
-# Production builds
-/dist
-/build
-/out
-
-# TypeScript incremental build metadata
-tsconfig.tsbuildinfo
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
 
 # Logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
 
-# Environment variables (Crucial for security)
+# Local environment and secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
-# IDE and Code Editors
-.vscode/
-.idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# System Files
-.DS_Store
-Thumbs.db
+# Coverage
+.coverage
+coverage.xml
+htmlcov/

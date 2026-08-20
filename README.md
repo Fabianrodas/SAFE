@@ -1,44 +1,37 @@
-# SAFE Frontend
+# SAFE
 
-Frontend web de SAFE, una plataforma para la gestión financiera, tributaria y administrativa de empresas ecuatorianas.
+SAFE es una plataforma para la gestión financiera, tributaria y administrativa de empresas ecuatorianas.
 
-## Alcance
-
-- Sitio público, registro, inicio de sesión y recuperación de contraseña.
-- Portal privado bajo `/app` para los perfiles Empresa, Colaborador y Administrador.
-- Módulos de empresas, finanzas, indicadores, obligaciones, simulador, marketplace, suscripción, configuración y tutoriales.
-- Datos locales de demostración y sesión simulada; el proyecto no incluye backend ni integraciones externas.
-
-## Tecnología
-
-- React 18 y TypeScript.
-- Vite 5.
-- Tailwind CSS 4.
-- React Router 6.
-- Radix UI y Lucide React.
-
-## Estructura principal
+## Estructura
 
 ```text
-public/          Recursos estáticos
-src/auth/        Autenticación y sesión local
-src/components/  Sitio público y componentes compartidos
-src/portal/      Portal privado y módulos de los tres perfiles
-src/lib/         Utilidades comunes
+frontend/  Aplicación web React/TypeScript/Vite
+backend/   Documentación de diseño del backend previsto
+docs/      Documentación del proyecto
 ```
 
-## Ejecución
+## Frontend
 
-Requiere Node.js 18 o superior.
+El frontend está disponible en `frontend/` y usa React 18, TypeScript, Vite 5, Tailwind CSS 4, React Router 6, Radix UI y Lucide React. Requiere Node.js 18 o superior.
 
 ```bash
+cd frontend
 npm install
 npm run dev
-```
-
-Para generar y revisar la versión de producción:
-
-```bash
 npm run build
 npm run preview
 ```
+
+Actualmente, las pantallas del frontend usan datos mock y sesión simulada para representar las necesidades de experiencia de usuario. No disponen de integraciones reales: no hay API, base de datos, correo, pagos ni almacenamiento de archivos operativo.
+
+## Backend
+
+El backend no está implementado. El directorio `backend/` contiene únicamente su documentación de diseño. El stack previsto es Python, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic y PostgreSQL.
+
+La arquitectura prevista es un **monolito modular**: una unidad de código y despliegue con fronteras explícitas entre módulos, sin adoptar microservicios prematuramente. Sus capas serán `Presentation/API → Application → Domain → Infrastructure`; las reglas, la persistencia, la seguridad y la autorización se implementarán en el backend cuando exista.
+
+## Estado actual
+
+La aplicación frontend puede ejecutarse, construirse y previsualizarse localmente. No existe todavía una API, base de datos, correo, pagos, almacenamiento de archivos ni otra integración externa operativa; esas capacidades corresponden al backend planificado.
+
+La migración sustituirá los mocks progresivamente, flujo por flujo, mediante una capa de datos del frontend y un cliente API generado cuando cada contrato tenga paridad. El objetivo es conservar y conectar las vistas existentes —incluidos sus estados de UX—, no rehacerlas.
