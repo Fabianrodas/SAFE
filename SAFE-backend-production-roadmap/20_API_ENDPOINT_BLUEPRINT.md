@@ -1,0 +1,141 @@
+# Blueprint de API REST `/api/v1`
+
+**Estado:** propuesta de contrato para orientar implementación; no es autorización para asumir decisiones abiertas. Cada fase debe contrastar SRS + pantalla + DB antes de congelar request/response.
+
+## Convenciones
+
+- IDs UUID en path.
+- Fechas/hora internas con timezone; mostrar Ecuador `America/Guayaquil` salvo disponibilidad profesional con zona explícita.
+- Dinero como string decimal en JSON cuando sea necesario preservar precisión.
+- Mutaciones sensibles soportan idempotency key cuando repetir la request pueda duplicar efectos.
+- Errores usan código estable, mensaje humano, `field_errors` opcional y `request_id`.
+- Nunca aceptar `user_id`, owner, price, commission, permission o derived totals como fuente autoritativa desde React.
+
+## Public / legal / auth
+
+| Método | Path candidato | Fase | Notas mínimas |
+|---|---|---|---|
+| GET | `/public/plans` | UE-S3-01 | solo planes publicados/activos |
+| GET | `/legal/documents/current` | UE-S1-01 | términos, privacidad, descargo por versión |
+| POST | `/auth/register` | UE-S1-02 | rate limit, email normalizado, legal acceptance |
+| POST | `/auth/verify-email` | UE-S1-03 | token single-use/hashed/expiry |
+| POST | `/auth/login` | UE-S1-04 | opaque session cookie, generic failure |
+| GET | `/auth/me` | UE-S1-04 | role, permissions, profile state, active company context |
+| POST | `/auth/logout` | UE-S1-04 | revoke current session |
+| POST | `/auth/password/forgot` | UE-S1-05 | anti-enumeration |
+| POST | `/auth/password/reset` | UE-S1-05 | one-time token + revoke affected sessions policy |
+| GET/PATCH | `/account` | UE-S1-05 | allowed editable fields only |
+| POST | `/account/password/change` | UE-S1-05 | re-auth/old password |
+| POST/DELETE | `/account/mfa/*` | UE-S1-05 | enrollment/verify/disable with step-up |
+| GET/PATCH | `/account/preferences` | UE-S1-05 | typed preferences |
+
+## Empresa
+
+| Método | Path candidato | Fase | Notas mínimas |
+|---|---|---|---|
+| GET | `/catalogs/company-onboarding` | UE-S2-01 | actividad, estructura, contribuyente, enums permitidos |
+| POST | `/companies` | UE-S2-02 | server validates RUC and plan constraints |
+| GET | `/companies` | UE-S2-03 | solo owned/authorized |
+| GET/PATCH | `/companies/{company_id}` | UE-S2-02/03 | object-level auth on every access |
+| POST | `/companies/{company_id}/activate` | UE-S2-03 | active context change; do not trust localStorage |
+| GET | `/tour/company-demo` | UE-S2-04 | read-only demo explicit markers |
+
+## Billing / subscription
+
+| Método | Path candidato | Fase | Notas mínimas |
+|---|---|---|---|
+| GET | `/plans` | UE-S3-01 | modules/limits/price presentation |
+| GET | `/subscription` | UE-S3-02 | current state/renewal/entitlements |
+| POST | `/subscription/checkout-intents` | UE-S3-04 | price computed server-side |
+| POST | `/subscription/change-plan` | UE-S3-02/04 | explicit effective-date/proration decision |
+| POST | `/subscription/cancel-renewal` | UE-S3-02 | idempotent state transition |
+| POST | `/subscription/reactivate` | UE-S3-02 | allowed states only |
+| GET/POST/PATCH/DELETE | `/payment-methods...` | UE-S3-03 | only provider tokens; no PAN/CVV storage |
+| GET | `/payments` | UE-S3-04 | user-scoped history |
+| POST | `/webhooks/payments/{provider}` | UE-S3-04/PROD-11 | verify signature + dedupe + replay-safe |
+
+## Finanzas e indicadores
+
+| Método | Path candidato | Fase | Notas mínimas |
+|---|---|---|---|
+| GET | `/companies/{company_id}/financial-schema` | UE-S4-01 | dynamic concepts for cluster/company |
+| GET/POST | `/companies/{company_id}/financial-records` | UE-S4-02 | period/version filters; drafts |
+| GET/PATCH | `/companies/{company_id}/financial-records/{record_id}` | UE-S4-02 | draft-only mutation rule |
+| POST | `/companies/{company_id}/financial-records/{record_id}/confirm` | UE-S4-03 | atomic validation/version transition |
+| GET | `/companies/{company_id}/financial-records/compare` | UE-S4-03 | explicit periods |
+| GET | `/companies/{company_id}/indicators` | UE-S4-05 | period + availability reason |
+| GET | `/companies/{company_id}/indicators/{indicator_id}` | UE-S4-05/06 | interpretation/history/benchmark |
+| GET | `/companies/{company_id}/dashboard` | UE-S4-07 | aggregate read optimized for screen |
+
+## Tax / notifications
+
+| Método | Path candidato | Fase | Notas mínimas |
+|---|---|---|---|
+| GET | `/companies/{company_id}/obligations` | UE-S4-09 | period/status filters |
+| GET | `/companies/{company_id}/obligations/{id}` | UE-S4-09 | rule/norm provenance |
+| POST | `/companies/{company_id}/obligations/{id}/complete` | UE-S4-09 | not an SRI validation; audit |
+| PUT/DELETE | `/companies/{company_id}/obligations/{id}/reminder` | UE-S4-10 | preference + time validation |
+| GET/PATCH | `/notifications...` | UE-S4-10 | recipient scoped; mark read |
+
+## Diagnóstico / simulaciones
+
+| Método | Path candidato | Fase | Notas mínimas |
+|---|---|---|---|
+| GET | `/companies/{company_id}/diagnosis` | UE-S5-01 | evidence/version/provenance + advisory disclaimer |
+| GET | `/simulation-scenarios` | UE-S5-02 | only published/allowed by plan |
+| GET | `/simulation-scenarios/{id}` | UE-S5-02 | variables/validation metadata |
+| POST | `/companies/{company_id}/simulations` | UE-S5-03 | server formula evaluator only |
+| GET | `/companies/{company_id}/simulations/{id}` | UE-S5-03 | immutable result/provenance |
+| GET | `/companies/{company_id}/exports/{kind}` | UE-S5-04 | authorization + generation policy |
+
+## Marketplace — empresa
+
+| Método | Path candidato | Fase | Notas mínimas |
+|---|---|---|---|
+| GET | `/marketplace/professionals` | UE-S6-01 | approved + visible only; pagination/filter whitelist |
+| GET | `/marketplace/professionals/{id}` | UE-S6-02 | public-safe projection only |
+| GET | `/marketplace/professionals/{id}/availability` | UE-S6-02 | timezone explicit |
+| POST | `/companies/{company_id}/service-requests/intents` | UE-S6-03 | revalidate slot/service/price |
+| POST | `/companies/{company_id}/service-requests/{id}/checkout` | UE-S6-04 | commission server-side; idempotent |
+| GET | `/companies/{company_id}/service-requests` | UE-S6-05 | own company only |
+| POST | `/companies/{company_id}/service-requests/{id}/reviews` | UE-S6-06 | only completed, one active review |
+
+## Colaborador
+
+| Método | Path candidato | Fase | Notas mínimas |
+|---|---|---|---|
+| POST | `/professional-applications` | COL-S6-01 | public but rate-limited, safe file references |
+| GET/PATCH | `/collaborator/profile` | COL-S2-03 | approved collaborator only |
+| GET/POST/PATCH/DELETE | `/collaborator/specialties...` | COL-S2-04 | duplicates/credential policy |
+| GET/POST/PATCH/DELETE | `/collaborator/services...` | COL-S6-05 | own only, money Decimal |
+| GET/POST/PATCH/DELETE | `/collaborator/availability...` | COL-S6-06 | exclusion overlap + timezone |
+| GET | `/collaborator/requests` | COL-S6-07 | only assigned requests |
+| POST | `/collaborator/requests/{id}/accept` | COL-S6-08 | atomic slot recheck + appointment creation |
+| POST | `/collaborator/requests/{id}/reject` | COL-S6-08 | reason + refund workflow if paid |
+| GET | `/collaborator/appointments` | COL-S6-08 | own only |
+| GET/PATCH | `/collaborator/notification-preferences` | COL-S6-09 | D03 schema |
+| GET | `/collaborator/dashboard` | COL-S6-10 | aggregated, no other collaborator data |
+
+## Admin
+
+Admin paths require role/permission **and** server-side object validation. High-impact actions should use step-up/MFA where policy D13 resolves it.
+
+- `/admin/users`, `/admin/companies`, `/admin/collaborators`
+- `/admin/professional-applications/{id}/approve|reject`
+- `/admin/plans`, `/admin/modules`, `/admin/limits`, `/admin/permissions`
+- `/admin/legal-norms`, `/admin/tax-obligations`, `/admin/tax-rules`, `/admin/normative-parameters`
+- `/admin/financial-concepts`, `/admin/indicators`, `/admin/benchmarks`
+- `/admin/simulation-scenarios`, `/admin/diagnostic-rules`
+- `/admin/tutorials`, `/admin/communications` only if D04 approved
+- `/admin/incidents`, `/admin/audit`, `/admin/security-alerts` according to D05
+- `/admin/metrics`
+
+## Endpoints operacionales no públicos
+
+- `/health/live` — process alive, no dependency leak.
+- `/health/ready` — dependency readiness, protected from sensitive details.
+- `/metrics` — internal/protected if enabled.
+
+## Contrato que cada fase debe documentar antes de implementar
+
+Para cada endpoint final registrar: method/path, authn, permission, object ownership, plan entitlement, request schema, response schema, field projection, pagination/filtering, state preconditions, idempotency, transaction boundary, stable errors, audit event, rate limit class y browser consumer.
