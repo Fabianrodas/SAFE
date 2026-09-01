@@ -1,7 +1,15 @@
 # Inventario del frontend
 
+Baseline reproducible capturado en `BOOT-01` contra `5c92495`:
+
+- 248 archivos rastreados bajo `frontend/`.
+- 241 archivos rastreados bajo `frontend/src/` y `frontend/public/`.
+- 56 rutas únicas declaradas en `frontend/src/App.tsx`.
+- Snapshot completo de rutas en `references/FRONTEND_ROUTES.json`; el checker falla ante drift.
+- Repetir el inventario con `node scripts/reconnaissance.mjs`.
+- Validar la herramienta con `node --test scripts/reconnaissance.test.mjs`.
+
 - `.gitignore`
-- `README.md`
 - `favicon.ico`
 - `index.html`
 - `package-lock.json`
