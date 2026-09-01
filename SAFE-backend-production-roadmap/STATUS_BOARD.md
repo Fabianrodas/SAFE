@@ -2,7 +2,7 @@
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
-| BOOT-00 | Shared | Pre-Sprint | Separar repo en frontend/ y preparar roadmap | ⬜ | ⬜ |
+| BOOT-00 | Shared | Pre-Sprint | Separar repo en frontend/ y preparar roadmap | ✅ | ⬜ |
 | BOOT-01 | Shared | Pre-Sprint | Reconnaissance y baseline reproducible | ⬜ | ⬜ |
 | BOOT-02 | Shared | Pre-Sprint | Bootstrap FastAPI y configuración tipada | ⬜ | ⬜ |
 | BOOT-03 | Shared | Pre-Sprint | PostgreSQL, SQLAlchemy y Alembic baseline | ⬜ | ⬜ |

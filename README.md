@@ -6,7 +6,8 @@ SAFE es una plataforma para la gestión financiera, tributaria y administrativa 
 
 ```text
 frontend/  Aplicación web React/TypeScript/Vite
-backend/   Documentación de diseño del backend previsto
+backend/   Carpeta reservada para la implementación del backend
+SAFE-backend-production-roadmap/  Plan y estado persistente de ejecución
 docs/      Documentación del proyecto
 ```
 
@@ -26,7 +27,7 @@ Actualmente, las pantallas del frontend usan datos mock y sesión simulada para 
 
 ## Backend
 
-El backend no está implementado. El directorio `backend/` contiene únicamente su documentación de diseño. El stack previsto es Python, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic y PostgreSQL.
+El backend no está implementado. El directorio `backend/` queda vacío y reservado para el código que se incorporará progresivamente. Su arquitectura, fases y estado se documentan en `SAFE-backend-production-roadmap/`. El stack previsto es Python, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic y PostgreSQL.
 
 La arquitectura prevista es un **monolito modular**: una unidad de código y despliegue con fronteras explícitas entre módulos, sin adoptar microservicios prematuramente. Sus capas serán `Presentation/API → Application → Domain → Infrastructure`; las reglas, la persistencia, la seguridad y la autorización se implementarán en el backend cuando exista.
 
