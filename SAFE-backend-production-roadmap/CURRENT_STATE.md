@@ -1,11 +1,11 @@
 # CURRENT STATE
 
-- **Active phase:** `BOOT-04`
+- **Active phase:** `BOOT-05`
 - **Status:** `WAITING_USER_QA`
-- **Last completed phase:** `BOOT-03`
-- **Last commit:** `BOOT-04` phase commit (this commit)
+- **Last completed phase:** `BOOT-04`
+- **Last commit:** `BOOT-05` phase commit (this commit)
 - **User QA:** pending
-- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-05`.
+- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-06`.
 - **Blocking decision:** none at this phase.
 
 ## Test evidence
@@ -60,6 +60,22 @@
 - `configure_logging` solo reemplaza su propio handler, para no desactivar los de otras herramientas (incluida la captura de logs de pytest, sin la cual los logs no serían verificables).
 - Browser QA (Chrome DevTools MCP): `/docs` renderiza las dos operaciones y los dos esquemas; cero mensajes de consola.
 - Frontend: sin cambios en esta fase.
+
+### BOOT-05
+
+- DECISION GATE "test container/local postgres method" cerrado como D19: base dedicada `safe_test` en el PostgreSQL local, porque el demonio de Docker no está corriendo en esta máquina y el servicio nativo sí. La misma variable de entorno permite apuntar a un contenedor en CI sin tocar código.
+- Backend: `python check.py` ejecuta las 7 puertas (ruff, ruff format, mypy, compileall, pytest, alembic heads, alembic current), corre todas aunque una falle e informa PASS/FAIL por puerta. `--fast` omite las que necesitan PostgreSQL. Verificado: 7/7 en verde.
+- Backend: `backend/README.md` documenta arranque, las tres bases (`safe_dev`, `safe_test`, `safe_db` de solo lectura), los comandos y qué prueba cada capa de tests.
+- Frontend: Vitest 2.1.9 + jsdom 30 + Testing Library (react 16.3, jest-dom 7) configurados dentro de `vite.config.ts` para no duplicar el alias `@`. Scripts nuevos: `npm run test`, `npm run test:run`, `npm run lint`.
+- Frontend: el setup limpia DOM, `localStorage` y `sessionStorage` después de cada test; una sesión filtrada entre tests produce fallos irreproducibles.
+- Frontend: 16 tests nuevos sobre las dos piezas con lógica real de sesión. `AuthContext` (13): restauración, persistencia, borrado al salir, recálculo de iniciales, MFA y 8 formas inválidas de sesión guardada (JSON corrupto, objeto vacío, rol desconocido, campos vacíos, `mfaHabilitado` no booleano, formato anterior, valor no-objeto). `RequireAuth` (3): redirección sin sesión, acceso con sesión y rechazo con sesión guardada inválida.
+- `npm run test:run`: 16/16 PASS en 2 archivos.
+- `npm run lint`: exit 0, 0 errores, 77 warnings. Todos los warnings son deuda preexistente del frontend heredado, no de esta fase.
+- Deuda registrada como D20: `react-hooks/static-components` (33), `react-hooks/set-state-in-effect` (27) y `react-hooks/exhaustive-deps` (12) quedan en `warn`. `eslint-plugin-react-hooks` v7 incorporó reglas del React Compiler que las pantallas mock incumplen; corregirlas es un refactor de UI con riesgo de comportamiento y esta fase tenía prohibido cambiar UX. Necesita fase propia.
+- Único error real de lint corregido sin tocar código de UI: `@typescript-eslint/no-unused-vars` se configuró con `argsIgnorePattern: ^_`, la misma convención que ya aplica `noUnusedParameters` de TypeScript y que el código ya usaba (`_correoTipeado`).
+- `npm run build`: PASS, 2.095 módulos. Los hashes de los assets son idénticos al baseline (`index-Bx_j1vmH.js`, `index-vGMFSTKc.css`), lo que demuestra que el bundle de la aplicación no cambió: la infraestructura de tests no entró al paquete de producción.
+- Regresión backend completa después de los cambios: 69/69 PASS.
+- Browser QA: NOT APPLICABLE; no se modificó ninguna pantalla ni comportamiento visible.
 
 User QA approved on 2026-09-01 after the user confirmed all manual checks passed.
 
@@ -137,6 +153,22 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - `configure_logging` solo reemplaza su propio handler, para no desactivar los de otras herramientas (incluida la captura de logs de pytest, sin la cual los logs no serían verificables).
 - Browser QA (Chrome DevTools MCP): `/docs` renderiza las dos operaciones y los dos esquemas; cero mensajes de consola.
 - Frontend: sin cambios en esta fase.
+
+### BOOT-05
+
+- DECISION GATE "test container/local postgres method" cerrado como D19: base dedicada `safe_test` en el PostgreSQL local, porque el demonio de Docker no está corriendo en esta máquina y el servicio nativo sí. La misma variable de entorno permite apuntar a un contenedor en CI sin tocar código.
+- Backend: `python check.py` ejecuta las 7 puertas (ruff, ruff format, mypy, compileall, pytest, alembic heads, alembic current), corre todas aunque una falle e informa PASS/FAIL por puerta. `--fast` omite las que necesitan PostgreSQL. Verificado: 7/7 en verde.
+- Backend: `backend/README.md` documenta arranque, las tres bases (`safe_dev`, `safe_test`, `safe_db` de solo lectura), los comandos y qué prueba cada capa de tests.
+- Frontend: Vitest 2.1.9 + jsdom 30 + Testing Library (react 16.3, jest-dom 7) configurados dentro de `vite.config.ts` para no duplicar el alias `@`. Scripts nuevos: `npm run test`, `npm run test:run`, `npm run lint`.
+- Frontend: el setup limpia DOM, `localStorage` y `sessionStorage` después de cada test; una sesión filtrada entre tests produce fallos irreproducibles.
+- Frontend: 16 tests nuevos sobre las dos piezas con lógica real de sesión. `AuthContext` (13): restauración, persistencia, borrado al salir, recálculo de iniciales, MFA y 8 formas inválidas de sesión guardada (JSON corrupto, objeto vacío, rol desconocido, campos vacíos, `mfaHabilitado` no booleano, formato anterior, valor no-objeto). `RequireAuth` (3): redirección sin sesión, acceso con sesión y rechazo con sesión guardada inválida.
+- `npm run test:run`: 16/16 PASS en 2 archivos.
+- `npm run lint`: exit 0, 0 errores, 77 warnings. Todos los warnings son deuda preexistente del frontend heredado, no de esta fase.
+- Deuda registrada como D20: `react-hooks/static-components` (33), `react-hooks/set-state-in-effect` (27) y `react-hooks/exhaustive-deps` (12) quedan en `warn`. `eslint-plugin-react-hooks` v7 incorporó reglas del React Compiler que las pantallas mock incumplen; corregirlas es un refactor de UI con riesgo de comportamiento y esta fase tenía prohibido cambiar UX. Necesita fase propia.
+- Único error real de lint corregido sin tocar código de UI: `@typescript-eslint/no-unused-vars` se configuró con `argsIgnorePattern: ^_`, la misma convención que ya aplica `noUnusedParameters` de TypeScript y que el código ya usaba (`_correoTipeado`).
+- `npm run build`: PASS, 2.095 módulos. Los hashes de los assets son idénticos al baseline (`index-Bx_j1vmH.js`, `index-vGMFSTKc.css`), lo que demuestra que el bundle de la aplicación no cambió: la infraestructura de tests no entró al paquete de producción.
+- Regresión backend completa después de los cambios: 69/69 PASS.
+- Browser QA: NOT APPLICABLE; no se modificó ninguna pantalla ni comportamiento visible.
 
 ## Decision log delta
 

@@ -11,13 +11,21 @@ npm ci
 npm run build
 ```
 
-Después de BOOT-05 se espera además:
+Disponibles desde BOOT-05:
 ```bash
 npm run test:run
 npm run lint
 ```
 
 ### Backend después de foundation
+
+Todas las puertas en un comando (disponible desde BOOT-05):
+```bash
+cd backend
+python check.py
+```
+
+O por separado:
 ```bash
 cd backend
 python -m pytest -q
