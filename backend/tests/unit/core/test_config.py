@@ -5,6 +5,13 @@ from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
 
+PRODUCTION = {
+    "_env_file": None,
+    "environment": "production",
+    "database_url": "postgresql://safe_app:x@db:5432/safe_prod",
+    "cors_origins": ["https://app.safe.ec"],
+}
+
 
 def test_defaults_are_local_and_not_debug() -> None:
     settings = Settings(_env_file=None)
@@ -18,12 +25,14 @@ def test_reads_environment_with_safe_prefix(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("SAFE_ENVIRONMENT", "staging")
     monkeypatch.setenv("SAFE_DEBUG", "true")
     monkeypatch.setenv("SAFE_DATABASE_URL", "postgresql://safe_app:x@127.0.0.1:5432/s")
+    monkeypatch.setenv("SAFE_CORS_ORIGINS", "https://staging.safe.ec")
 
     settings = Settings(_env_file=None)
 
     assert settings.environment == "staging"
     assert settings.debug is True
     assert settings.database_url == "postgresql://safe_app:x@127.0.0.1:5432/s"
+    assert settings.cors_origins == ["https://staging.safe.ec"]
 
 
 def test_unknown_environment_is_rejected() -> None:
@@ -32,16 +41,12 @@ def test_unknown_environment_is_rejected() -> None:
 
 
 def test_production_cannot_run_with_debug_enabled() -> None:
-    url = "postgresql://safe_app:x@127.0.0.1:5432/safe_prod"
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, environment="production", debug=True, database_url=url)
+        Settings(**PRODUCTION, debug=True)  # type: ignore[arg-type]
 
 
 def test_production_disables_interactive_docs() -> None:
-    url = "postgresql://safe_app:x@127.0.0.1:5432/safe_prod"
-    assert (
-        Settings(_env_file=None, environment="production", database_url=url).docs_enabled is False
-    )
+    assert Settings(**PRODUCTION).docs_enabled is False  # type: ignore[arg-type]
     assert Settings(_env_file=None, environment="local").docs_enabled is True
 
 
@@ -54,7 +59,7 @@ def test_database_url_is_optional_locally_but_required_in_production() -> None:
     assert Settings(_env_file=None).database_url is None
 
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, environment="production")
+        Settings(_env_file=None, environment="production", cors_origins=["https://app.safe.ec"])
 
 
 def test_database_url_must_not_carry_a_driver() -> None:

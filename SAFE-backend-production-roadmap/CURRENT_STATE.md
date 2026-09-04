@@ -1,11 +1,11 @@
 # CURRENT STATE
 
-- **Active phase:** `BOOT-05`
+- **Active phase:** `BOOT-06`
 - **Status:** `WAITING_USER_QA`
-- **Last completed phase:** `BOOT-04`
-- **Last commit:** `BOOT-05` phase commit (this commit)
+- **Last completed phase:** `BOOT-05`
+- **Last commit:** `BOOT-06` phase commit (this commit)
 - **User QA:** pending
-- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-06`.
+- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-07`.
 - **Blocking decision:** none at this phase.
 
 ## Test evidence
@@ -76,6 +76,20 @@
 - `npm run build`: PASS, 2.095 módulos. Los hashes de los assets son idénticos al baseline (`index-Bx_j1vmH.js`, `index-vGMFSTKc.css`), lo que demuestra que el bundle de la aplicación no cambió: la infraestructura de tests no entró al paquete de producción.
 - Regresión backend completa después de los cambios: 69/69 PASS.
 - Browser QA: NOT APPLICABLE; no se modificó ninguna pantalla ni comportamiento visible.
+
+### BOOT-06
+
+- DECISION GATE "exact dev/prod origins" cerrado como D21: dev son los de `vite dev`; producción no se inventa, `SAFE_CORS_ORIGINS` es obligatoria, https y sin `*`, y la app no arranca si falta.
+- TDD: 27 tests nuevos antes de implementar; RED con `ModuleNotFoundError: No module named 'app.core.csrf'`.
+- `python check.py`: 7/7 puertas en verde. `pytest`: 96/96 PASS.
+- CORS con `allow_credentials=True` y allowlist explícita. Comodín `*` rechazado por configuración, no por convención: con credenciales dejaría a cualquier sitio leer respuestas autenticadas. `X-Request-ID` en `expose_headers` para que el frontend pueda mostrar el id al reportar un error.
+- Cabeceras de seguridad en toda respuesta, incluidos los errores: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP y CORP `same-origin`. HSTS solo fuera de local. Sin banner de servidor.
+- CSP `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` aplicada solo bajo `/api/v1`: aplicarla también a `/docs` dejaría Swagger UI en blanco porque carga scripts de un CDN. En producción `/docs` no existe.
+- CSRF de doble envío: `GET /api/v1/security/csrf-token` emite cookie legible por JavaScript y devuelve el mismo token en el cuerpo. `require_csrf` compara con `secrets.compare_digest` y solo actúa si llega cookie de sesión y el método no es seguro. Códigos `CSRF_TOKEN_MISSING` y `CSRF_TOKEN_INVALID` sobre el sobre de error de BOOT-04.
+- Invariantes de cookies verificados por test: `SameSite=None` exige `Secure`; las cookies son `Secure` fuera de local.
+- Verificado por HTTP real: cabeceras presentes, CSP ausente en `/docs`, origen permitido recibe `access-control-allow-origin` y `allow-credentials`, origen ajeno no recibe ninguna concesión, y la cookie CSRF se emite sin `HttpOnly`.
+- Browser QA (Chrome DevTools MCP) con el frontend real en `vite dev` y el backend en paralelo: la portada renderiza igual, y desde ese origen `fetch` con `credentials: 'include'` obtuvo 200 en `/health`, 200 en `/health/ready` (`database: ok`), 404 con el sobre estable y el token CSRF. Console: cero errores propios (el único 404 lo provoqué yo; los dos warnings son de React Router y son preexistentes).
+- Hallazgo del browser QA, registrado como D22: con la página en `localhost:5173` y la API en `127.0.0.1:8000` el JavaScript **no** puede leer la cookie CSRF, porque `localhost` y `127.0.0.1` son sitios distintos para el navegador aunque el puerto no cuente para `SameSite`. Con la API en `localhost:8000` la cookie se emite, es legible y coincide con el token del cuerpo. Esto afecta directamente a UE-S1-04 (login con sesión por cookie) y quedó documentado en `backend/README.md`.
 
 User QA approved on 2026-09-01 after the user confirmed all manual checks passed.
 
@@ -169,6 +183,20 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - `npm run build`: PASS, 2.095 módulos. Los hashes de los assets son idénticos al baseline (`index-Bx_j1vmH.js`, `index-vGMFSTKc.css`), lo que demuestra que el bundle de la aplicación no cambió: la infraestructura de tests no entró al paquete de producción.
 - Regresión backend completa después de los cambios: 69/69 PASS.
 - Browser QA: NOT APPLICABLE; no se modificó ninguna pantalla ni comportamiento visible.
+
+### BOOT-06
+
+- DECISION GATE "exact dev/prod origins" cerrado como D21: dev son los de `vite dev`; producción no se inventa, `SAFE_CORS_ORIGINS` es obligatoria, https y sin `*`, y la app no arranca si falta.
+- TDD: 27 tests nuevos antes de implementar; RED con `ModuleNotFoundError: No module named 'app.core.csrf'`.
+- `python check.py`: 7/7 puertas en verde. `pytest`: 96/96 PASS.
+- CORS con `allow_credentials=True` y allowlist explícita. Comodín `*` rechazado por configuración, no por convención: con credenciales dejaría a cualquier sitio leer respuestas autenticadas. `X-Request-ID` en `expose_headers` para que el frontend pueda mostrar el id al reportar un error.
+- Cabeceras de seguridad en toda respuesta, incluidos los errores: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP y CORP `same-origin`. HSTS solo fuera de local. Sin banner de servidor.
+- CSP `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` aplicada solo bajo `/api/v1`: aplicarla también a `/docs` dejaría Swagger UI en blanco porque carga scripts de un CDN. En producción `/docs` no existe.
+- CSRF de doble envío: `GET /api/v1/security/csrf-token` emite cookie legible por JavaScript y devuelve el mismo token en el cuerpo. `require_csrf` compara con `secrets.compare_digest` y solo actúa si llega cookie de sesión y el método no es seguro. Códigos `CSRF_TOKEN_MISSING` y `CSRF_TOKEN_INVALID` sobre el sobre de error de BOOT-04.
+- Invariantes de cookies verificados por test: `SameSite=None` exige `Secure`; las cookies son `Secure` fuera de local.
+- Verificado por HTTP real: cabeceras presentes, CSP ausente en `/docs`, origen permitido recibe `access-control-allow-origin` y `allow-credentials`, origen ajeno no recibe ninguna concesión, y la cookie CSRF se emite sin `HttpOnly`.
+- Browser QA (Chrome DevTools MCP) con el frontend real en `vite dev` y el backend en paralelo: la portada renderiza igual, y desde ese origen `fetch` con `credentials: 'include'` obtuvo 200 en `/health`, 200 en `/health/ready` (`database: ok`), 404 con el sobre estable y el token CSRF. Console: cero errores propios (el único 404 lo provoqué yo; los dos warnings son de React Router y son preexistentes).
+- Hallazgo del browser QA, registrado como D22: con la página en `localhost:5173` y la API en `127.0.0.1:8000` el JavaScript **no** puede leer la cookie CSRF, porque `localhost` y `127.0.0.1` son sitios distintos para el navegador aunque el puerto no cuente para `SameSite`. Con la API en `localhost:8000` la cookie se emite, es legible y coincide con el token del cuerpo. Esto afecta directamente a UE-S1-04 (login con sesión por cookie) y quedó documentado en `backend/README.md`.
 
 ## Decision log delta
 

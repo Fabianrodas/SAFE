@@ -29,6 +29,7 @@ async def test_openapi_docs_are_disabled_in_production() -> None:
         _env_file=None,
         environment="production",
         database_url="postgresql://safe_app:x@127.0.0.1:5432/safe_prod",
+        cors_origins=["https://app.safe.ec"],
     )
     async with api_client(production) as client:
         assert (await client.get("/docs")).status_code == 404

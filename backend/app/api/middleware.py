@@ -98,3 +98,60 @@ def _route_template(scope: Scope) -> str:
         return path
     names_by_value = {str(value): "{" + str(name) + "}" for name, value in params.items()}
     return "/".join(names_by_value.get(segment, segment) for segment in path.split("/"))
+
+
+class SecurityHeadersMiddleware:
+    """Cabeceras de seguridad en toda respuesta, también en las de error.
+
+    La CSP estricta se aplica solo bajo el prefijo de la API: `/docs` carga
+    Swagger UI desde un CDN y una CSP `default-src 'none'` lo dejaría en blanco.
+    En producción `/docs` no existe.
+    """
+
+    def __init__(
+        self,
+        app: Callable[[Scope, Receive, Send], Awaitable[None]],
+        *,
+        api_prefix: str,
+        hsts_enabled: bool,
+        hsts_max_age_seconds: int,
+    ) -> None:
+        self.app = app
+        self.api_prefix = api_prefix
+        self.baseline: list[tuple[bytes, bytes]] = [
+            (b"x-content-type-options", b"nosniff"),
+            (b"x-frame-options", b"DENY"),
+            (b"referrer-policy", b"no-referrer"),
+            (b"cross-origin-opener-policy", b"same-origin"),
+            (b"cross-origin-resource-policy", b"same-origin"),
+        ]
+        if hsts_enabled:
+            self.baseline.append(
+                (
+                    b"strict-transport-security",
+                    f"max-age={hsts_max_age_seconds}; includeSubDomains".encode("ascii"),
+                )
+            )
+        self.api_csp = (
+            b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        is_api = str(scope.get("path", "")).startswith(self.api_prefix)
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                present = {key.lower() for key, _ in headers}
+                extra = list(self.baseline)
+                if is_api:
+                    extra.append((b"content-security-policy", self.api_csp))
+                headers.extend((key, value) for key, value in extra if key not in present)
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)

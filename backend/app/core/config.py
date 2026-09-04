@@ -12,10 +12,10 @@ credencial en el entorno y ningún sitio donde las dos puedan desalinearse.
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
@@ -59,6 +59,21 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    # Orígenes del navegador autorizados. En local son los de `vite dev`.
+    # `NoDecode` evita que pydantic-settings exija JSON en la variable de
+    # entorno: en un `.env` se escribe `a,b`, no `["a","b"]`.
+    cors_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+
+    session_cookie_name: str = "safe_session"
+    csrf_cookie_name: str = "safe_csrf"
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # `None` significa "decide por entorno": inseguro solo en local, sobre http.
+    cookie_secure_override: bool | None = None
+    hsts_max_age_seconds: int = 31_536_000
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
@@ -67,6 +82,22 @@ class Settings(BaseSettings):
     def docs_enabled(self) -> bool:
         """OpenAPI interactivo solo fuera de producción."""
         return not self.is_production
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        """Acepta `a,b` además de JSON: es lo que se escribe en un `.env`."""
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("cors_origins")
+    @classmethod
+    def _forbid_wildcard_origin(cls, value: list[str]) -> list[str]:
+        """Con credenciales, un comodín deja a cualquier sitio leer datos del usuario."""
+        if "*" in value:
+            raise ValueError("SAFE_CORS_ORIGINS no admite el comodín '*' con credenciales")
+        return value
 
     @field_validator("database_url", "test_database_url")
     @classmethod
@@ -82,12 +113,30 @@ class Settings(BaseSettings):
             )
         return value
 
+    @property
+    def cookie_secure(self) -> bool:
+        if self.cookie_secure_override is not None:
+            return self.cookie_secure_override
+        return self.environment != "local"
+
+    @property
+    def hsts_enabled(self) -> bool:
+        return self.environment != "local"
+
     @model_validator(mode="after")
     def _validate_deployment_invariants(self) -> Self:
         if self.is_production and self.debug:
             raise ValueError("SAFE_DEBUG no puede estar activo en producción")
-        if self.environment in ("staging", "production") and self.database_url is None:
-            raise ValueError(f"SAFE_DATABASE_URL es obligatoria en {self.environment}")
+        if self.environment in ("staging", "production"):
+            if self.database_url is None:
+                raise ValueError(f"SAFE_DATABASE_URL es obligatoria en {self.environment}")
+            if not self.cors_origins:
+                raise ValueError(f"SAFE_CORS_ORIGINS es obligatoria en {self.environment}")
+            insecure = [o for o in self.cors_origins if not o.startswith("https://")]
+            if insecure:
+                raise ValueError(f"los orígenes de {self.environment} deben usar https: {insecure}")
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("SameSite=None exige cookies Secure")
         return self
 
     def require_database_url(self) -> str:

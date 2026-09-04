@@ -43,6 +43,30 @@ python -m uvicorn app.main:app --reload
 
 Servidor local: <http://127.0.0.1:8000/docs> (deshabilitado si `SAFE_ENVIRONMENT=production`).
 
+## Desarrollo con el frontend
+
+Usar **el mismo hostname** en los dos lados: frontend en `http://localhost:5173`
+y API en `http://localhost:8000`. El puerto no afecta a `SameSite`, pero el host
+sí: `localhost` y `127.0.0.1` son sitios distintos para el navegador, así que
+mezclarlos hace que las cookies de sesión y CSRF no se envíen ni se puedan leer.
+Verificado en Chrome: con `127.0.0.1:8000` la cookie CSRF no llega al JavaScript
+de `localhost:5173`; con `localhost:8000` sí.
+
+```bash
+# terminal 1
+cd backend && python -m uvicorn app.main:app --host localhost --port 8000 --reload
+# terminal 2
+cd frontend && npm run dev
+```
+
+## CSRF
+
+`GET /api/v1/security/csrf-token` deja la cookie `safe_csrf` (legible por
+JavaScript) y devuelve el mismo token en el cuerpo. El frontend lo reenvía en
+`X-CSRF-Token` en cada mutación. El backend solo exige la comprobación cuando la
+petición trae cookie de sesión: sin autenticación implícita no hay nada que un
+sitio ajeno pueda aprovechar.
+
 ## Puertas de calidad
 
 Todas juntas:

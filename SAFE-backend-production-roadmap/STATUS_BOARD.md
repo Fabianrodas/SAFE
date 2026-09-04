@@ -8,7 +8,7 @@
 | BOOT-03 | Shared | Pre-Sprint | PostgreSQL, SQLAlchemy y Alembic baseline | ✅ | ⬜ |
 | BOOT-04 | Shared | Pre-Sprint | API conventions, errors, request IDs y logging | ✅ | ⬜ |
 | BOOT-05 | Shared | Pre-Sprint | Testing infrastructure frontend/backend | ✅ | ⬜ |
-| BOOT-06 | Shared | Sprint 1 prep | CORS, cookies, CSRF skeleton y security middleware | ⬜ | ⬜ |
+| BOOT-06 | Shared | Sprint 1 prep | CORS, cookies, CSRF skeleton y security middleware | ✅ | ⬜ |
 | BOOT-07 | Shared | Pre-Sprint | Auditoría transversal y domain events base | ⬜ | ⬜ |
 | UE-S1-01 | Usuario Empresa | Sprint 1 | Información pública dinámica y documentos legales | ⬜ | ⬜ |
 | UE-S1-02 | Usuario Empresa | Sprint 1 | Registro de cuenta Empresa + aceptación legal | ⬜ | ⬜ |
