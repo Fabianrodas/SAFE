@@ -18,7 +18,9 @@ from app.db.base import Base
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # `disable_existing_loggers` por omisión es True y apagaría los loggers de
+    # la aplicación cuando Alembic corre en el mismo proceso.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

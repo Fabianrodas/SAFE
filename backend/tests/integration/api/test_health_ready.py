@@ -19,7 +19,7 @@ async def test_ready_reports_503_when_the_database_is_unreachable() -> None:
         response = await client.get("/api/v1/health/ready")
 
     assert response.status_code == 503
-    assert response.json()["detail"] == "DATABASE_UNAVAILABLE"
+    assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
 
 
 async def test_ready_reports_503_when_no_database_is_configured() -> None:
@@ -27,7 +27,7 @@ async def test_ready_reports_503_when_no_database_is_configured() -> None:
         response = await client.get("/api/v1/health/ready")
 
     assert response.status_code == 503
-    assert response.json()["detail"] == "DATABASE_NOT_CONFIGURED"
+    assert response.json()["error"]["code"] == "DATABASE_NOT_CONFIGURED"
 
 
 async def test_shallow_health_still_works_without_a_database() -> None:

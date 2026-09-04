@@ -5,6 +5,8 @@ que sirvió de baseline). Si una migración futura cambia el esquema, estos
 números deben cambiar en el mismo commit de forma deliberada.
 """
 
+import logging
+
 from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, text
@@ -169,3 +171,15 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
     sync_connection.rollback()
     assert count_tables(sync_connection) == BASELINE_TABLES
     assert count_views(sync_connection) == BASELINE_VIEWS
+
+
+def test_running_alembic_in_process_does_not_silence_application_logging(
+    migrated_database: str,
+) -> None:
+    """`fileConfig` apaga por omisión los loggers existentes: eso dejaría la app muda."""
+    app_logger = logging.getLogger("app.http")
+    assert app_logger.disabled is False
+
+    command.current(alembic_config(migrated_database))
+
+    assert app_logger.disabled is False

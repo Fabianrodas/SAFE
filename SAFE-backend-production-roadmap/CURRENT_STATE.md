@@ -1,11 +1,11 @@
 # CURRENT STATE
 
-- **Active phase:** `BOOT-03`
+- **Active phase:** `BOOT-04`
 - **Status:** `WAITING_USER_QA`
-- **Last completed phase:** `BOOT-02`
-- **Last commit:** `BOOT-03` phase commit (this commit)
+- **Last completed phase:** `BOOT-03`
+- **Last commit:** `BOOT-04` phase commit (this commit)
 - **User QA:** pending
-- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-04`.
+- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-05`.
 - **Blocking decision:** none at this phase.
 
 ## Test evidence
@@ -41,6 +41,25 @@
 - HTTP real con `uvicorn app.main:app`: `/api/v1/health` → 200, `/api/v1/health/ready` → 200 `{"status":"ready","database":"ok"}`. Repetido con `--reload`: 200. Antes del cambio de driver este mismo comando devolvía 503 `DATABASE_UNAVAILABLE`.
 - Browser QA: NOT APPLICABLE en esta fase; no hay superficie visual nueva más allá de `/docs`, ya verificado en BOOT-02.
 - Frontend: sin cambios en esta fase; no se re-ejecutó el build (verificado con `git status`).
+
+### BOOT-04
+
+- Sin DECISION GATE de producto. No apareció contradicción SRS/front/DB en el alcance de la fase.
+- TDD: 21 tests nuevos antes de implementar; RED con `ModuleNotFoundError: No module named 'app.core.logging'`.
+- `python -m pytest`: 69/69 PASS. `ruff check`, `ruff format --check`, `mypy app alembic` (strict), `compileall`: PASS. Cero warnings en la suite.
+- Sobre de error implementado según `09_API_STANDARDS.md`: `{"error": {"code", "message", "field_errors", "request_id"}}`, con códigos estables por status y `AppError` + subclases 400/401/403/404/409/422/429/503.
+- Verificado por HTTP real: 404 → `NOT_FOUND`, 405 → `METHOD_NOT_ALLOWED`, 422 → `VALIDATION_ERROR` con `field_errors` por campo, 500 → `INTERNAL_ERROR` sin filtrar mensaje ni clase de excepción, 503 → `DATABASE_UNAVAILABLE`.
+- Correlación: `X-Request-ID` en toda respuesta y en el sobre de error. Un id entrante válido (UUID) se reutiliza; uno hostil se descarta y se genera otro. Verificado con `no-es-uuid`, `../../etc/passwd`, cadena de 500 caracteres, inyección de atributo y salto de línea (este último lo rechaza uvicorn en el parser HTTP).
+- Bug de diseño corregido durante la fase (1): `ServerErrorMiddleware` de Starlette es siempre la capa más externa, así que un 500 emitido por `add_exception_handler(Exception, ...)` salía sin `X-Request-ID`. El 500 lo emite ahora `RequestContextMiddleware`, que sí puede añadir la cabecera, y solo si la respuesta no empezó a enviarse.
+- Bug de diseño corregido durante la fase (2): `route` en el access log traía `/health` en vez de `/api/v1/health`. FastAPI monta los routers incluidos (`_IncludedRouter`), así que `scope["route"].path_format` llega sin prefijo y `root_path` viene vacío. La plantilla se reconstruye sustituyendo por segmento los valores de `path_params`, lo que además mantiene baja la cardinalidad (`/api/v1/empresas/{empresa_id}/periodos/{periodo}`).
+- Bug de diseño corregido durante la fase (3): `alembic/env.py` llamaba `fileConfig(...)` con el valor por omisión `disable_existing_loggers=True`, que apagaba los loggers de la aplicación en cuanto Alembic corría en el mismo proceso. Se detectó porque los tests del access log fallaban solo cuando corrían después de los tests de migraciones. Tiene test de regresión.
+- Bug de diseño corregido durante la fase (4): el `request_id` se leía del `ContextVar` al formatear, así que un registro formateado fuera del contexto del request lo perdía. Ahora se adjunta al `LogRecord` al crearlo, con `logging.setLogRecordFactory`.
+- Logging estructurado JSON con timestamp UTC, level, logger, message, event, request_id, method, path, route, status y duration_ms; clase de excepción y traza en errores.
+- Redacción verificada sobre 14 variantes de clave (`password`, `contrasena_hash`, `access_token`, `set-cookie`, `client_secret`, `numero_tarjeta`, `cvv`, …), en estructuras anidadas y con corte ante estructuras cíclicas.
+- El access log registra exactamente `method`, `path`, `route`, `status` y `duration_ms`: ni cabeceras ni cuerpo. Test que envía `Authorization` y `Cookie` confirma que no aparecen.
+- `configure_logging` solo reemplaza su propio handler, para no desactivar los de otras herramientas (incluida la captura de logs de pytest, sin la cual los logs no serían verificables).
+- Browser QA (Chrome DevTools MCP): `/docs` renderiza las dos operaciones y los dos esquemas; cero mensajes de consola.
+- Frontend: sin cambios en esta fase.
 
 User QA approved on 2026-09-01 after the user confirmed all manual checks passed.
 
@@ -99,6 +118,25 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - HTTP real con `uvicorn app.main:app`: `/api/v1/health` → 200, `/api/v1/health/ready` → 200 `{"status":"ready","database":"ok"}`. Repetido con `--reload`: 200. Antes del cambio de driver este mismo comando devolvía 503 `DATABASE_UNAVAILABLE`.
 - Browser QA: NOT APPLICABLE en esta fase; no hay superficie visual nueva más allá de `/docs`, ya verificado en BOOT-02.
 - Frontend: sin cambios en esta fase; no se re-ejecutó el build (verificado con `git status`).
+
+### BOOT-04
+
+- Sin DECISION GATE de producto. No apareció contradicción SRS/front/DB en el alcance de la fase.
+- TDD: 21 tests nuevos antes de implementar; RED con `ModuleNotFoundError: No module named 'app.core.logging'`.
+- `python -m pytest`: 69/69 PASS. `ruff check`, `ruff format --check`, `mypy app alembic` (strict), `compileall`: PASS. Cero warnings en la suite.
+- Sobre de error implementado según `09_API_STANDARDS.md`: `{"error": {"code", "message", "field_errors", "request_id"}}`, con códigos estables por status y `AppError` + subclases 400/401/403/404/409/422/429/503.
+- Verificado por HTTP real: 404 → `NOT_FOUND`, 405 → `METHOD_NOT_ALLOWED`, 422 → `VALIDATION_ERROR` con `field_errors` por campo, 500 → `INTERNAL_ERROR` sin filtrar mensaje ni clase de excepción, 503 → `DATABASE_UNAVAILABLE`.
+- Correlación: `X-Request-ID` en toda respuesta y en el sobre de error. Un id entrante válido (UUID) se reutiliza; uno hostil se descarta y se genera otro. Verificado con `no-es-uuid`, `../../etc/passwd`, cadena de 500 caracteres, inyección de atributo y salto de línea (este último lo rechaza uvicorn en el parser HTTP).
+- Bug de diseño corregido durante la fase (1): `ServerErrorMiddleware` de Starlette es siempre la capa más externa, así que un 500 emitido por `add_exception_handler(Exception, ...)` salía sin `X-Request-ID`. El 500 lo emite ahora `RequestContextMiddleware`, que sí puede añadir la cabecera, y solo si la respuesta no empezó a enviarse.
+- Bug de diseño corregido durante la fase (2): `route` en el access log traía `/health` en vez de `/api/v1/health`. FastAPI monta los routers incluidos (`_IncludedRouter`), así que `scope["route"].path_format` llega sin prefijo y `root_path` viene vacío. La plantilla se reconstruye sustituyendo por segmento los valores de `path_params`, lo que además mantiene baja la cardinalidad (`/api/v1/empresas/{empresa_id}/periodos/{periodo}`).
+- Bug de diseño corregido durante la fase (3): `alembic/env.py` llamaba `fileConfig(...)` con el valor por omisión `disable_existing_loggers=True`, que apagaba los loggers de la aplicación en cuanto Alembic corría en el mismo proceso. Se detectó porque los tests del access log fallaban solo cuando corrían después de los tests de migraciones. Tiene test de regresión.
+- Bug de diseño corregido durante la fase (4): el `request_id` se leía del `ContextVar` al formatear, así que un registro formateado fuera del contexto del request lo perdía. Ahora se adjunta al `LogRecord` al crearlo, con `logging.setLogRecordFactory`.
+- Logging estructurado JSON con timestamp UTC, level, logger, message, event, request_id, method, path, route, status y duration_ms; clase de excepción y traza en errores.
+- Redacción verificada sobre 14 variantes de clave (`password`, `contrasena_hash`, `access_token`, `set-cookie`, `client_secret`, `numero_tarjeta`, `cvv`, …), en estructuras anidadas y con corte ante estructuras cíclicas.
+- El access log registra exactamente `method`, `path`, `route`, `status` y `duration_ms`: ni cabeceras ni cuerpo. Test que envía `Authorization` y `Cookie` confirma que no aparecen.
+- `configure_logging` solo reemplaza su propio handler, para no desactivar los de otras herramientas (incluida la captura de logs de pytest, sin la cual los logs no serían verificables).
+- Browser QA (Chrome DevTools MCP): `/docs` renderiza las dos operaciones y los dos esquemas; cero mensajes de consola.
+- Frontend: sin cambios en esta fase.
 
 ## Decision log delta
 

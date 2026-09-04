@@ -6,12 +6,13 @@ saber si el proceso puede atender tráfico real.
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Environment, Settings, get_settings
+from app.core.errors import ServiceUnavailableError
 
 router = APIRouter(tags=["health"])
 
@@ -44,9 +45,8 @@ def read_health(settings: Annotated[Settings, Depends(get_settings)]) -> HealthR
 async def read_readiness(request: Request) -> ReadinessResponse:
     factory: async_sessionmaker[AsyncSession] | None = request.app.state.session_factory
     if factory is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="DATABASE_NOT_CONFIGURED",
+        raise ServiceUnavailableError(
+            "DATABASE_NOT_CONFIGURED", "El servicio no tiene base de datos configurada."
         )
 
     try:
@@ -57,9 +57,8 @@ async def read_readiness(request: Request) -> ReadinessResponse:
         # (asyncpg.ConnectionDoesNotExistError) que SQLAlchemy no envuelve, y un
         # readiness nunca debe responder 500 con la traza del driver. El detalle
         # puede incluir host/usuario, así que no se propaga al cliente.
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="DATABASE_UNAVAILABLE",
+        raise ServiceUnavailableError(
+            "DATABASE_UNAVAILABLE", "No pudimos contactar la base de datos."
         ) from exc
 
     return ReadinessResponse(status="ready", database="ok")

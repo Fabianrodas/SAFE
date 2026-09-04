@@ -1,0 +1,198 @@
+"""Errores de aplicación y el sobre de error estable de la API.
+
+El frontend decide por `code`, nunca por el mensaje humano. Los mensajes se
+pueden reescribir sin romper clientes; los códigos, no.
+
+Formato (`09_API_STANDARDS.md`):
+
+    {"error": {"code": ..., "message": ..., "field_errors": {}, "request_id": ...}}
+"""
+
+import logging
+from typing import Any
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.request_context import get_request_id
+
+logger = logging.getLogger("app.errors")
+
+FieldErrors = dict[str, list[str]]
+
+
+class AppError(Exception):
+    """Error esperado del dominio o de la aplicación, con código estable."""
+
+    status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
+
+    def __init__(self, code: str, message: str, *, field_errors: FieldErrors | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.field_errors: FieldErrors = field_errors or {}
+
+
+class BadRequestError(AppError):
+    status_code = status.HTTP_400_BAD_REQUEST
+
+
+class UnauthenticatedError(AppError):
+    status_code = status.HTTP_401_UNAUTHORIZED
+
+
+class ForbiddenError(AppError):
+    status_code = status.HTTP_403_FORBIDDEN
+
+
+class NotFoundError(AppError):
+    status_code = status.HTTP_404_NOT_FOUND
+
+
+class ConflictError(AppError):
+    status_code = status.HTTP_409_CONFLICT
+
+
+class UnprocessableError(AppError):
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+class RateLimitedError(AppError):
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+
+
+class ServiceUnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
+
+# Código estable por status para errores que no nacen de un `AppError`
+# (rutas inexistentes, `HTTPException` de terceros, validación de esquema).
+STATUS_CODE_NAMES = {
+    status.HTTP_400_BAD_REQUEST: "BAD_REQUEST",
+    status.HTTP_401_UNAUTHORIZED: "UNAUTHENTICATED",
+    status.HTTP_403_FORBIDDEN: "FORBIDDEN",
+    status.HTTP_404_NOT_FOUND: "NOT_FOUND",
+    status.HTTP_405_METHOD_NOT_ALLOWED: "METHOD_NOT_ALLOWED",
+    status.HTTP_409_CONFLICT: "CONFLICT",
+    status.HTTP_413_CONTENT_TOO_LARGE: "PAYLOAD_TOO_LARGE",
+    status.HTTP_422_UNPROCESSABLE_CONTENT: "VALIDATION_ERROR",
+    status.HTTP_429_TOO_MANY_REQUESTS: "RATE_LIMITED",
+    status.HTTP_500_INTERNAL_SERVER_ERROR: "INTERNAL_ERROR",
+    status.HTTP_503_SERVICE_UNAVAILABLE: "SERVICE_UNAVAILABLE",
+}
+
+DEFAULT_MESSAGES = {
+    status.HTTP_400_BAD_REQUEST: "La solicitud no es válida.",
+    status.HTTP_401_UNAUTHORIZED: "Necesitas iniciar sesión.",
+    status.HTTP_403_FORBIDDEN: "No tienes permiso para esta acción.",
+    status.HTTP_404_NOT_FOUND: "No encontramos lo que buscas.",
+    status.HTTP_405_METHOD_NOT_ALLOWED: "Método no permitido.",
+    status.HTTP_409_CONFLICT: "La operación entra en conflicto con el estado actual.",
+    status.HTTP_413_CONTENT_TOO_LARGE: "El contenido enviado es demasiado grande.",
+    status.HTTP_422_UNPROCESSABLE_CONTENT: "Revisa los datos enviados.",
+    status.HTTP_429_TOO_MANY_REQUESTS: "Demasiadas solicitudes. Intenta más tarde.",
+    status.HTTP_500_INTERNAL_SERVER_ERROR: "Ocurrió un error inesperado.",
+    status.HTTP_503_SERVICE_UNAVAILABLE: "El servicio no está disponible en este momento.",
+}
+
+GENERIC_MESSAGE = "Ocurrió un error inesperado."
+
+
+def error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    field_errors: FieldErrors | None = None,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "error": {
+                "code": code,
+                "message": message,
+                "field_errors": field_errors or {},
+                "request_id": get_request_id(),
+            }
+        },
+    )
+
+
+def _looks_like_a_code(detail: Any) -> bool:
+    """`HTTPException(detail="DATABASE_UNAVAILABLE")` conserva su código."""
+    return isinstance(detail, str) and detail.isupper() and detail.replace("_", "").isalnum()
+
+
+def field_errors_from_validation(exc: RequestValidationError) -> FieldErrors:
+    """Agrupa los errores de Pydantic por campo, sin el prefijo `body`/`query`."""
+    grouped: FieldErrors = {}
+    for error in exc.errors():
+        parts = [str(part) for part in error["loc"] if part not in ("body", "query", "path")]
+        field = ".".join(parts) if parts else "_"
+        grouped.setdefault(field, []).append(str(error.get("msg", "")))
+    return grouped
+
+
+def unexpected_error_response(exc: BaseException) -> JSONResponse:
+    """Último recurso: se registra completo y se responde genérico.
+
+    El cliente no debe ver clase de excepción, mensaje ni traza: son pistas de
+    implementación y pueden contener datos de otros usuarios.
+
+    Lo llama `RequestContextMiddleware`, no `add_exception_handler(Exception, ...)`:
+    ese registro lo atiende `ServerErrorMiddleware`, que es la capa más externa
+    de Starlette, y su respuesta no pasaría por el middleware que añade la
+    cabecera `X-Request-ID`.
+    """
+    logger.error(
+        "excepción no controlada",
+        extra={"event": "unhandled_exception"},
+        exc_info=exc,
+    )
+    return error_response(
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+        STATUS_CODE_NAMES[status.HTTP_500_INTERNAL_SERVER_ERROR],
+        GENERIC_MESSAGE,
+    )
+
+
+async def handle_app_error(_: Request, exc: Exception) -> JSONResponse:
+    # La firma es `Exception` porque así la exige `add_exception_handler`; el
+    # enrutado por tipo lo hace Starlette. `assert` no vale: desaparece con -O.
+    if not isinstance(exc, AppError):
+        return unexpected_error_response(exc)
+    logger.info(
+        "error de aplicación",
+        extra={"event": "app_error", "context": {"code": exc.code, "status": exc.status_code}},
+    )
+    return error_response(exc.status_code, exc.code, exc.message, exc.field_errors)
+
+
+async def handle_http_exception(_: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, StarletteHTTPException):
+        return unexpected_error_response(exc)
+    default_message = DEFAULT_MESSAGES.get(exc.status_code, GENERIC_MESSAGE)
+    if _looks_like_a_code(exc.detail):
+        code, message = str(exc.detail), default_message
+    else:
+        code = STATUS_CODE_NAMES.get(exc.status_code, f"HTTP_{exc.status_code}")
+        message = default_message
+    return error_response(exc.status_code, code, message)
+
+
+async def handle_validation_error(_: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, RequestValidationError):
+        return unexpected_error_response(exc)
+    return error_response(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        STATUS_CODE_NAMES[status.HTTP_422_UNPROCESSABLE_CONTENT],
+        DEFAULT_MESSAGES[status.HTTP_422_UNPROCESSABLE_CONTENT],
+        field_errors_from_validation(exc),
+    )
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(AppError, handle_app_error)
+    app.add_exception_handler(StarletteHTTPException, handle_http_exception)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)

@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     database_pool_timeout: int = 10
     database_echo: bool = False
 
+    log_level: str = "INFO"
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
