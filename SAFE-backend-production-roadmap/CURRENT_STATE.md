@@ -1,11 +1,11 @@
 # CURRENT STATE
 
-- **Active phase:** `BOOT-01`
+- **Active phase:** `BOOT-02`
 - **Status:** `WAITING_USER_QA`
-- **Last completed phase:** `BOOT-00`
-- **Last commit:** `BOOT-01` phase commit (this commit)
+- **Last completed phase:** `BOOT-01`
+- **Last commit:** `BOOT-02` phase commit (this commit)
 - **User QA:** pending
-- **Next action:** el usuario ejecuta el QA manual de `BOOT-01`; un `Continúa` sin fallos aprueba la fase y permite abrir únicamente `BOOT-02`.
+- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-03`.
 - **Blocking decision:** none at this phase.
 
 ## Test evidence
@@ -39,6 +39,28 @@ User QA approved on 2026-09-01 after the user confirmed all manual checks passed
 - DB disposable checks and security endpoint negatives: NOT APPLICABLE; no backend/schema/API exists.
 - Browser/Console/Network QA: NOT APPLICABLE; no UI behavior or configuration changed.
 - Final regression, inventory, whitespace and diff checks: PASS before the focused phase commit.
+
+User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without reporting any failure, which the execution protocol treats as approval.
+
+### BOOT-02
+
+- Git baseline: clean `main`, 2 local commits ahead of `origin/main`; 12 recent commits inspected.
+- Runtime decision (DECISION GATE "Python/runtime versions"): no repo constraint existed (`backend/` was empty), so the installed interpreter was adopted: Python 3.13.5 with `requires-python = ">=3.13"`. No conflict, no product decision needed.
+- Frontend baseline before editing: `npm run build` PASS (2,095 modules, ~1.14 MB main chunk warning retained).
+- Existing Node baseline before editing: `node --test scripts/reconnaissance.test.mjs` 3/3 PASS.
+- Environment discovery: `pip` has network access; Docker daemon NOT running; Windows service `postgresql-x64-18` IS running (PostgreSQL 18.4) and already hosts a `safe_db` database with the full legacy SAFE schema (58 tables, 5 views, `btree_gist`). This resolves the BOOT-01 gap "original dump absent" for baseline purposes.
+- TDD cycle: 11 tests written first; `pytest` RED with `ModuleNotFoundError: No module named 'app.core.config'` (expected reason), then GREEN after implementation.
+- `python -m pytest`: 11/11 PASS (6 config unit tests, 5 health contract tests).
+- `python -m ruff check .`: PASS (one B008 finding fixed by moving to `Annotated[..., Depends(...)]`).
+- `python -m ruff format --check .`: PASS, 17 files already formatted.
+- `python -m mypy app` (strict + pydantic plugin): PASS, 8 source files.
+- `python -m compileall app tests`: PASS.
+- Alembic checks: NOT AVAILABLE YET (BOOT-03 owns them).
+- Real HTTP smoke over uvicorn on 127.0.0.1:8099: `GET /api/v1/health` → 200 `{"status":"ok","environment":"local","version":"0.1.0"}`; `GET /health` → 404 (prefix enforced); `GET /docs` → 200.
+- Security-relevant negatives covered by tests: unknown `SAFE_ENVIRONMENT` rejected, `SAFE_DEBUG=true` forbidden in production, `/docs` and `/openapi.json` return 404 in production.
+- Browser QA (Chrome DevTools MCP): `http://127.0.0.1:8099/docs` renders Swagger UI with the single `GET /api/v1/health` operation and the `HealthResponse` schema; zero console messages. No frontend surface changed.
+- Frontend regression after changes: not re-run because no frontend file was touched in this phase (verified via `git status`).
+- Final whitespace/diff/status checks: PASS before the focused phase commit.
 
 ## Decision log delta
 
