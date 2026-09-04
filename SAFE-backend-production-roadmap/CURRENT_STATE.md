@@ -1,11 +1,11 @@
 # CURRENT STATE
 
-- **Active phase:** `BOOT-06`
+- **Active phase:** `BOOT-07`
 - **Status:** `WAITING_USER_QA`
-- **Last completed phase:** `BOOT-05`
-- **Last commit:** `BOOT-06` phase commit (this commit)
+- **Last completed phase:** `BOOT-06`
+- **Last commit:** `BOOT-07` phase commit (this commit)
 - **User QA:** pending
-- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-07`.
+- **Next action:** el bloque de foundation (`BOOT-02` → `BOOT-07`) está completo. El usuario ejecuta el QA manual; un `Continúa` sin fallos aprueba las seis fases y abre `UE-S1-01`.
 - **Blocking decision:** none at this phase.
 
 ## Test evidence
@@ -202,3 +202,21 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 
 - BOOT-00 closed no product decision gate.
 - BOOT-01 closed no product decision gate; existing reconciliation gates remain deferred to their owning phases.
+
+### BOOT-07
+
+- Sin DECISION GATE de producto.
+- TDD: 29 tests nuevos antes de implementar; RED con `ModuleNotFoundError: No module named 'app.core.events'`.
+- `python check.py`: 7/7 puertas en verde. `pytest`: 125/125 PASS.
+- `UnitOfWork` impone la regla que se rompe sola cuando cada endpoint la escribe a mano: sin commit explícito se deshace todo, y los eventos recolectados se publican solo después de que el commit tuvo éxito. Probado el commit, la excepción a mitad, el commit olvidado y el rollback explícito.
+- Un handler de evento que falla no propaga: los datos ya están comprometidos y no hay nada que deshacer. Se registra con `event_handler_failed` y siguen los demás handlers. Probado que el commit sobrevive a un handler roto.
+- Dependencia `get_unit_of_work` conectada y probada a través de endpoints reales: el que commitea persiste y publica; el que falla después de escribir devuelve 500 con el sobre estable de BOOT-04, no persiste nada y no publica nada.
+- Auditoría sobre las tablas heredadas `auditoria_cambio` y `log_sistema`, usando la misma sesión que el cambio para compartir transacción. Probado que un rollback se lleva también su auditoría.
+- Redacción movida a `app/core/redaction.py` y compartida por los logs y la auditoría, para que una sola lista de claves no se quede atrás en uno de los dos. Verificado que `contrasena_hash` y `token_hash` anidado entran a la tabla como `***`.
+- Invariante de `accion`/valores replicado en código con error legible, y verificado además que el CHECK `ck_auditoria_valores` de la base sigue frenando un INSERT hecho a mano. Seis combinaciones inválidas cubiertas.
+- Verificado que los triggers append-only heredados impiden reescribir una fila de auditoría desde el backend.
+- La IP de `log_sistema` se valida con `ipaddress` antes de guardarse y se pasa con `CAST(... AS inet)`: una cabecera manipulada no puede meter texto arbitrario en el registro de seguridad. Cuatro entradas inválidas cubiertas.
+- Corrección de una aserción propia: `inet::text` en PostgreSQL 18 devuelve la máscara (`190.15.140.20/32`), así que el test compara con `host(direccion_ip)`. El valor guardado siempre fue correcto.
+- Regresión completa: backend 125/125 PASS; frontend `npm run test:run` 16/16, `npm run lint` exit 0, `npm run build` PASS.
+- Higiene de datos verificada al final: `safe_test` queda con 0 filas en `auditoria_cambio` y `log_sistema`, y `safe_db` sigue con sus 63 objetos intactos (nunca se escribió en ella).
+- Browser QA: NOT APPLICABLE; esta fase no añade superficie visible.

@@ -12,6 +12,7 @@ from app.api.v1.security import router as security_router
 from app.core.config import Settings, get_settings
 from app.core.csrf import CSRF_HEADER
 from app.core.errors import register_error_handlers
+from app.core.events import EventDispatcher
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 
@@ -62,6 +63,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     app.state.settings = settings
     app.state.db_engine = engine
+    # Punto único de suscripción de eventos de dominio; los módulos registran
+    # sus handlers aquí a medida que existan.
+    app.state.event_dispatcher = EventDispatcher()
     app.state.session_factory = create_session_factory(engine) if engine is not None else None
     app.dependency_overrides[get_settings] = lambda: settings
     app.include_router(health_router, prefix=settings.api_v1_prefix)

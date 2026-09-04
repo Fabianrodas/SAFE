@@ -3,6 +3,9 @@
 Un solo formato (JSON, una línea por evento) para todos los entornos: es lo
 que un agregador puede consultar y evita mantener dos rutas de código que se
 desincronizan. Los campos siguen `10_OBSERVABILITY_PERFORMANCE.md`.
+
+La lista de claves sensibles vive en `app.core.redaction`, compartida con la
+auditoría.
 """
 
 import json
@@ -11,58 +14,12 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core.redaction import redact
 from app.core.request_context import get_request_id
-
-REDACTED = "***"
-
-# Coincidencia por subcadena: cubre `password`, `contrasena_hash`, `access_token`,
-# `set-cookie`, `numero_tarjeta`, etc. sin tener que enumerar cada variante.
-SENSITIVE_KEY_PARTS = (
-    "password",
-    "passwd",
-    "contrasena",
-    "token",
-    "secret",
-    "authorization",
-    "cookie",
-    "cvv",
-    "tarjeta",
-    "api_key",
-    "apikey",
-    "private_key",
-)
-
-MAX_REDACTION_DEPTH = 8
 
 # Campos que ya vienen en la envoltura del log; el resto del `context` se
 # aplana en la raíz del evento.
 _RESERVED_FIELDS = frozenset({"timestamp", "level", "logger", "message", "event", "request_id"})
-
-
-def _is_sensitive(key: str) -> bool:
-    lowered = key.lower()
-    return any(part in lowered for part in SENSITIVE_KEY_PARTS)
-
-
-def redact(value: Any, _depth: int = 0, _seen: frozenset[int] = frozenset()) -> Any:
-    """Devuelve una copia con los valores sensibles reemplazados.
-
-    Corta por profundidad y por identidad ya visitada: un log nunca debe colgar
-    el proceso por una estructura cíclica.
-    """
-    if _depth > MAX_REDACTION_DEPTH or id(value) in _seen:
-        return REDACTED if isinstance(value, dict | list) else value
-
-    if isinstance(value, dict):
-        seen = _seen | {id(value)}
-        return {
-            key: REDACTED if _is_sensitive(str(key)) else redact(item, _depth + 1, seen)
-            for key, item in value.items()
-        }
-    if isinstance(value, list):
-        seen = _seen | {id(value)}
-        return [redact(item, _depth + 1, seen) for item in value]
-    return value
 
 
 class JsonFormatter(logging.Formatter):

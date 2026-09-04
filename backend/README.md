@@ -67,6 +67,37 @@ JavaScript) y devuelve el mismo token en el cuerpo. El frontend lo reenvía en
 petición trae cookie de sesión: sin autenticación implícita no hay nada que un
 sitio ajeno pueda aprovechar.
 
+## Transacciones, eventos y auditoría
+
+Un caso de uso = un `UnitOfWork`. La dependencia `get_unit_of_work` da uno por
+request:
+
+```python
+@router.post("/empresas")
+async def crear(payload: CrearEmpresa, uow: Annotated[UnitOfWork, Depends(get_unit_of_work)]):
+    empresa = await crear_empresa(uow.session, payload)
+    await record_change(uow.session, table="empresa", record_id=empresa.id,
+                        action="INSERT", after=empresa.as_audit_values(), actor_id=actor.id)
+    uow.record_event(EmpresaRegistrada(str(empresa.id)))
+    await uow.commit()          # sin este commit no se guarda nada
+```
+
+Reglas que impone y por qué:
+
+- **Sin commit explícito no se guarda nada.** Salir del bloque por excepción o
+  por olvido deshace la transacción entera.
+- **Los eventos se publican después del commit.** Publicar antes anunciaría un
+  hecho que un rollback puede deshacer, y ese correo ya no se puede recuperar.
+- **Un handler que falla no propaga.** Los datos ya están comprometidos: se
+  registra el fallo y siguen los demás handlers. Los efectos que deban
+  sobrevivir a una caída del proceso necesitan outbox (PROD-09).
+- **La auditoría usa la sesión del cambio**, así que comparte transacción con
+  él. Una auditoría que sobrevive a un rollback es un testigo falso.
+- **`record_change` redacta** antes de escribir: `auditoria_cambio` no guarda
+  contraseñas ni tokens. La lista de claves está en `app/core/redaction.py`,
+  compartida con los logs.
+- `auditoria_cambio` y `log_sistema` son append-only por trigger en la base.
+
 ## Puertas de calidad
 
 Todas juntas:
