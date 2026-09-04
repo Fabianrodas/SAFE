@@ -1,0 +1,171 @@
+"""El baseline de Alembic debe reconstruir el esquema heredado completo.
+
+Los números fijos vienen de contar los objetos de `safe_db` (la base heredada
+que sirvió de baseline). Si una migración futura cambia el esquema, estos
+números deben cambiar en el mismo commit de forma deliberada.
+"""
+
+from alembic import command
+from alembic.script import ScriptDirectory
+from sqlalchemy import Connection, text
+
+from tests.conftest import alembic_config
+
+BASELINE_TABLES = 58
+BASELINE_VIEWS = 5
+BASELINE_ENUMS = 23
+BASELINE_EXTENSIONS = 3
+BASELINE_FOREIGN_KEYS = 112
+BASELINE_CHECK_CONSTRAINTS = 78
+BASELINE_EXCLUSION_CONSTRAINTS = 1
+BASELINE_TRIGGERS = 55
+
+BASELINE_FUNCTIONS = {
+    "fn_cita_sincronizar_colaborador",
+    "fn_limpiar_sesiones_expiradas",
+    "fn_prevent_mutation",
+    "fn_prevent_update",
+    "fn_registro_financiero_delete",
+    "fn_registro_financiero_preparar",
+    "fn_set_updated_at",
+    "fn_valor_financiero_mutable_solo_borrador",
+}
+
+
+def scalar(connection: Connection, sql: str) -> int:
+    value = connection.execute(text(sql)).scalar_one()
+    assert isinstance(value, int)
+    return value
+
+
+def count_tables(connection: Connection) -> int:
+    return scalar(
+        connection,
+        """
+        SELECT count(*) FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+          AND table_name <> 'alembic_version'
+        """,
+    )
+
+
+def count_views(connection: Connection) -> int:
+    return scalar(
+        connection,
+        "SELECT count(*) FROM information_schema.views WHERE table_schema = 'public'",
+    )
+
+
+def count_constraints(connection: Connection, contype: str) -> int:
+    value = connection.execute(
+        text(
+            """
+            SELECT count(*) FROM pg_constraint c
+            JOIN pg_namespace n ON n.oid = c.connamespace
+            WHERE n.nspname = 'public' AND c.contype = :contype
+            """
+        ),
+        {"contype": contype},
+    ).scalar_one()
+    assert isinstance(value, int)
+    return value
+
+
+def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
+    assert count_tables(sync_connection) == BASELINE_TABLES
+    assert count_views(sync_connection) == BASELINE_VIEWS
+    assert (
+        scalar(
+            sync_connection,
+            """
+            SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+            WHERE n.nspname = 'public' AND t.typtype = 'e'
+            """,
+        )
+        == BASELINE_ENUMS
+    )
+    assert (
+        scalar(
+            sync_connection,
+            """
+            SELECT count(*) FROM pg_extension
+            WHERE extname IN ('btree_gist', 'pg_trgm', 'pgcrypto')
+            """,
+        )
+        == BASELINE_EXTENSIONS
+    )
+
+
+def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS
+    assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS
+    assert (
+        scalar(sync_connection, "SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")
+        == BASELINE_TRIGGERS
+    )
+
+    functions = set(
+        sync_connection.execute(
+            text(
+                """
+                SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname LIKE 'fn_%'
+                """
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert functions >= BASELINE_FUNCTIONS
+
+
+def test_security_critical_constraints_survive_the_baseline(sync_connection: Connection) -> None:
+    """Invariantes que el backend no debe poder perder en una migración."""
+    assert sync_connection.execute(
+        text(
+            """
+            SELECT true FROM pg_constraint
+            WHERE conname = 'sesion_usuario_token_hash_key' AND contype = 'u'
+            """
+        )
+    ).scalar_one_or_none()
+
+    assert sync_connection.execute(
+        text("SELECT true FROM pg_constraint WHERE conname = 'ex_cita_sin_solapamiento'")
+    ).scalar_one_or_none()
+
+    append_only = set(
+        sync_connection.execute(
+            text(
+                """
+                SELECT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+                WHERE NOT t.tgisinternal AND t.tgname LIKE '%no_update%'
+                """
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert {"auditoria_cambio", "log_sistema"} <= append_only
+
+
+def test_alembic_records_a_single_head(migrated_database: str) -> None:
+    script = ScriptDirectory.from_config(alembic_config(migrated_database))
+    assert len(script.get_heads()) == 1
+
+
+def test_downgrade_then_upgrade_returns_to_the_same_baseline(
+    migrated_database: str, sync_connection: Connection
+) -> None:
+    config = alembic_config(migrated_database)
+
+    command.downgrade(config, "base")
+    sync_connection.rollback()
+    assert count_tables(sync_connection) == 0
+    assert count_views(sync_connection) == 0
+
+    command.upgrade(config, "head")
+    sync_connection.rollback()
+    assert count_tables(sync_connection) == BASELINE_TABLES
+    assert count_views(sync_connection) == BASELINE_VIEWS

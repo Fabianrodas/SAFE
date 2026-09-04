@@ -17,11 +17,13 @@ def test_defaults_are_local_and_not_debug() -> None:
 def test_reads_environment_with_safe_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SAFE_ENVIRONMENT", "staging")
     monkeypatch.setenv("SAFE_DEBUG", "true")
+    monkeypatch.setenv("SAFE_DATABASE_URL", "postgresql://safe_app:x@127.0.0.1:5432/s")
 
     settings = Settings(_env_file=None)
 
     assert settings.environment == "staging"
     assert settings.debug is True
+    assert settings.database_url == "postgresql://safe_app:x@127.0.0.1:5432/s"
 
 
 def test_unknown_environment_is_rejected() -> None:
@@ -30,15 +32,49 @@ def test_unknown_environment_is_rejected() -> None:
 
 
 def test_production_cannot_run_with_debug_enabled() -> None:
+    url = "postgresql://safe_app:x@127.0.0.1:5432/safe_prod"
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, environment="production", debug=True)
+        Settings(_env_file=None, environment="production", debug=True, database_url=url)
 
 
 def test_production_disables_interactive_docs() -> None:
-    assert Settings(_env_file=None, environment="production").docs_enabled is False
+    url = "postgresql://safe_app:x@127.0.0.1:5432/safe_prod"
+    assert (
+        Settings(_env_file=None, environment="production", database_url=url).docs_enabled is False
+    )
     assert Settings(_env_file=None, environment="local").docs_enabled is True
 
 
 def test_get_settings_is_cached() -> None:
     get_settings.cache_clear()
     assert get_settings() is get_settings()
+
+
+def test_database_url_is_optional_locally_but_required_in_production() -> None:
+    assert Settings(_env_file=None).database_url is None
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, environment="production")
+
+
+def test_database_url_must_not_carry_a_driver() -> None:
+    """El driver lo decide el código: la app usa asyncpg y Alembic psycopg."""
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None, database_url="postgresql+psycopg://safe_app:x@127.0.0.1:5432/safe_dev"
+        )
+
+    accepted = "postgresql://safe_app:x@127.0.0.1:5432/safe_dev"
+    assert Settings(_env_file=None, database_url=accepted).database_url == accepted
+
+
+def test_derived_urls_pick_the_right_driver_per_use() -> None:
+    settings = Settings(_env_file=None, database_url="postgresql://safe_app:x@127.0.0.1:5432/d")
+
+    assert settings.async_database_url() == "postgresql+asyncpg://safe_app:x@127.0.0.1:5432/d"
+    assert settings.sync_database_url() == "postgresql+psycopg://safe_app:x@127.0.0.1:5432/d"
+
+
+def test_require_database_url_fails_loudly_when_missing() -> None:
+    with pytest.raises(RuntimeError, match="SAFE_DATABASE_URL"):
+        Settings(_env_file=None).require_database_url()

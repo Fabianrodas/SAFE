@@ -1,5 +1,11 @@
 # Baseline de fuentes
 
+> **Actualización BOOT-03 (2026-09-04):** el dump original `SAFE_dump(3).sql` sigue ausente del
+> repositorio, pero el esquema que describía **sí existe** en el PostgreSQL local del usuario, en la
+> base `safe_db`. Desde ahí se capturó el baseline versionado
+> `backend/alembic/baseline/safe_baseline_schema.sql`, que ahora es la referencia reproducible del
+> esquema heredado. El ERD y el SRS en PDF siguen sin estar en el repositorio.
+
 ## Frontend
 
 Snapshot inspeccionado: `SAFE-main.zip`.

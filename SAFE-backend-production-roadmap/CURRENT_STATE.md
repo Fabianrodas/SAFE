@@ -1,11 +1,11 @@
 # CURRENT STATE
 
-- **Active phase:** `BOOT-02`
+- **Active phase:** `BOOT-03`
 - **Status:** `WAITING_USER_QA`
-- **Last completed phase:** `BOOT-01`
-- **Last commit:** `BOOT-02` phase commit (this commit)
+- **Last completed phase:** `BOOT-02`
+- **Last commit:** `BOOT-03` phase commit (this commit)
 - **User QA:** pending
-- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-03`.
+- **Next action:** el usuario autorizó explícitamente encadenar las fases de foundation (`BOOT-02` → `BOOT-07`) para poder hacer un QA manual significativo al final; el agente continúa con `BOOT-04`.
 - **Blocking decision:** none at this phase.
 
 ## Test evidence
@@ -22,6 +22,25 @@
 - TDD cycle: NOT APPLICABLE; this phase changes repository documentation/state only and adds no production behavior.
 - Repository shape: frontend remains under `frontend/`; `backend/` is empty after removal of the consumed initial prompt; roadmap remains under `SAFE-backend-production-roadmap/`.
 - Final whitespace/diff/status checks: PASS before the focused phase commit.
+
+### BOOT-03
+
+- DECISION GATE "baseline migration strategy" cerrado como D17; ver `14_DECISIONS_GATES.md`. El esquema heredado se encontró en la base local `safe_db` y se versionó como `backend/alembic/baseline/safe_baseline_schema.sql` (4.443 líneas, 58 `CREATE TABLE`).
+- Decisión derivada D18: driver `asyncpg` para la app y `psycopg` para Alembic, con `SAFE_DATABASE_URL` sin driver.
+- Infraestructura creada en el PostgreSQL 18.4 local: rol `safe_app` (sin superusuario, sin CREATEDB) y bases `safe_dev` y `safe_test`, ambas con `OWNER safe_app`. La base heredada `safe_db` no se modificó en ningún momento: solo se leyó con `pg_dump --schema-only`.
+- Credenciales generadas con `secrets.token_urlsafe(24)` y escritas únicamente en `backend/.env`, que está en `.gitignore`. No hay credenciales en el repositorio ni en `alembic.ini`.
+- TDD: 17 tests nuevos escritos antes de la implementación; `pytest` RED con `ModuleNotFoundError: No module named 'app.db.session'`, luego GREEN.
+- `python -m pytest`: 28/28 PASS (9 unitarios de configuración, 5 de contrato de health, 4 de readiness, 5 de migraciones, 4 de sesión/transacción, 1 de single head).
+- `python -m ruff check .`, `ruff format --check .`, `mypy app alembic` (strict), `compileall app tests alembic`: PASS.
+- `alembic heads`: `0001_safe_baseline (head)`, un solo head. `alembic upgrade head` sobre `safe_dev` limpio: PASS; `alembic current` confirma la revisión.
+- DB desechable (`safe_test`): `DROP SCHEMA public CASCADE` + `upgrade head` reconstruye 58 tablas, 5 vistas, 23 enums, 3 extensiones, 112 FK, 78 CHECK, 1 constraint de exclusión (`ex_cita_sin_solapamiento`) y 55 triggers. `downgrade base` deja el esquema en 0 tablas/0 vistas y `upgrade head` vuelve al mismo baseline: PASS.
+- Invariantes de seguridad verificados por test: `sesion_usuario_token_hash_key` único, `ex_cita_sin_solapamiento` presente y triggers append-only sobre `auditoria_cambio` y `log_sistema`.
+- Guardia de `--autogenerate` verificada: se generó una revisión de prueba con el baseline aplicado y el `upgrade()` salió vacío (`pass`), es decir Alembic no propone borrar las 58 tablas heredadas todavía sin modelo ORM. La revisión de prueba se eliminó.
+- Guardia de `downgrade` del baseline: bloqueado con `RuntimeError` si `SAFE_ENVIRONMENT=production`, porque destruye el esquema completo.
+- Bug encontrado y corregido durante la fase: el readiness devolvía 503 correcto pero por la excepción equivocada. `asyncpg` deja escapar excepciones propias que SQLAlchemy no envuelve (`ConnectionDoesNotExistError`), así que capturar solo `SQLAlchemyError` habría producido un 500 con traza del driver. El handler ahora captura `Exception` a propósito y nunca propaga el detalle del driver.
+- HTTP real con `uvicorn app.main:app`: `/api/v1/health` → 200, `/api/v1/health/ready` → 200 `{"status":"ready","database":"ok"}`. Repetido con `--reload`: 200. Antes del cambio de driver este mismo comando devolvía 503 `DATABASE_UNAVAILABLE`.
+- Browser QA: NOT APPLICABLE en esta fase; no hay superficie visual nueva más allá de `/docs`, ya verificado en BOOT-02.
+- Frontend: sin cambios en esta fase; no se re-ejecutó el build (verificado con `git status`).
 
 User QA approved on 2026-09-01 after the user confirmed all manual checks passed.
 
@@ -61,6 +80,25 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Browser QA (Chrome DevTools MCP): `http://127.0.0.1:8099/docs` renders Swagger UI with the single `GET /api/v1/health` operation and the `HealthResponse` schema; zero console messages. No frontend surface changed.
 - Frontend regression after changes: not re-run because no frontend file was touched in this phase (verified via `git status`).
 - Final whitespace/diff/status checks: PASS before the focused phase commit.
+
+### BOOT-03
+
+- DECISION GATE "baseline migration strategy" cerrado como D17; ver `14_DECISIONS_GATES.md`. El esquema heredado se encontró en la base local `safe_db` y se versionó como `backend/alembic/baseline/safe_baseline_schema.sql` (4.443 líneas, 58 `CREATE TABLE`).
+- Decisión derivada D18: driver `asyncpg` para la app y `psycopg` para Alembic, con `SAFE_DATABASE_URL` sin driver.
+- Infraestructura creada en el PostgreSQL 18.4 local: rol `safe_app` (sin superusuario, sin CREATEDB) y bases `safe_dev` y `safe_test`, ambas con `OWNER safe_app`. La base heredada `safe_db` no se modificó en ningún momento: solo se leyó con `pg_dump --schema-only`.
+- Credenciales generadas con `secrets.token_urlsafe(24)` y escritas únicamente en `backend/.env`, que está en `.gitignore`. No hay credenciales en el repositorio ni en `alembic.ini`.
+- TDD: 17 tests nuevos escritos antes de la implementación; `pytest` RED con `ModuleNotFoundError: No module named 'app.db.session'`, luego GREEN.
+- `python -m pytest`: 28/28 PASS (9 unitarios de configuración, 5 de contrato de health, 4 de readiness, 5 de migraciones, 4 de sesión/transacción, 1 de single head).
+- `python -m ruff check .`, `ruff format --check .`, `mypy app alembic` (strict), `compileall app tests alembic`: PASS.
+- `alembic heads`: `0001_safe_baseline (head)`, un solo head. `alembic upgrade head` sobre `safe_dev` limpio: PASS; `alembic current` confirma la revisión.
+- DB desechable (`safe_test`): `DROP SCHEMA public CASCADE` + `upgrade head` reconstruye 58 tablas, 5 vistas, 23 enums, 3 extensiones, 112 FK, 78 CHECK, 1 constraint de exclusión (`ex_cita_sin_solapamiento`) y 55 triggers. `downgrade base` deja el esquema en 0 tablas/0 vistas y `upgrade head` vuelve al mismo baseline: PASS.
+- Invariantes de seguridad verificados por test: `sesion_usuario_token_hash_key` único, `ex_cita_sin_solapamiento` presente y triggers append-only sobre `auditoria_cambio` y `log_sistema`.
+- Guardia de `--autogenerate` verificada: se generó una revisión de prueba con el baseline aplicado y el `upgrade()` salió vacío (`pass`), es decir Alembic no propone borrar las 58 tablas heredadas todavía sin modelo ORM. La revisión de prueba se eliminó.
+- Guardia de `downgrade` del baseline: bloqueado con `RuntimeError` si `SAFE_ENVIRONMENT=production`, porque destruye el esquema completo.
+- Bug encontrado y corregido durante la fase: el readiness devolvía 503 correcto pero por la excepción equivocada. `asyncpg` deja escapar excepciones propias que SQLAlchemy no envuelve (`ConnectionDoesNotExistError`), así que capturar solo `SQLAlchemyError` habría producido un 500 con traza del driver. El handler ahora captura `Exception` a propósito y nunca propaga el detalle del driver.
+- HTTP real con `uvicorn app.main:app`: `/api/v1/health` → 200, `/api/v1/health/ready` → 200 `{"status":"ready","database":"ok"}`. Repetido con `--reload`: 200. Antes del cambio de driver este mismo comando devolvía 503 `DATABASE_UNAVAILABLE`.
+- Browser QA: NOT APPLICABLE en esta fase; no hay superficie visual nueva más allá de `/docs`, ya verificado en BOOT-02.
+- Frontend: sin cambios en esta fase; no se re-ejecutó el build (verificado con `git status`).
 
 ## Decision log delta
 
