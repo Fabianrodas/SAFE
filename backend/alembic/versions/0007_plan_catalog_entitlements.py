@@ -108,7 +108,8 @@ def upgrade() -> None:
     conn = op.get_bind()
     conn.exec_driver_sql(
         """DO $$ BEGIN
-        IF EXISTS (SELECT 1 FROM public.plan WHERE codigo IN ('ESENCIAL','CRECIMIENTO','CORPORATIVO')
+        IF EXISTS (SELECT 1 FROM public.plan
+                   WHERE codigo IN ('ESENCIAL','CRECIMIENTO','CORPORATIVO')
                    OR plan_id IN ('73000000-0000-4000-8000-000000000001',
                                   '73000000-0000-4000-8000-000000000002',
                                   '73000000-0000-4000-8000-000000000003'))
@@ -128,10 +129,10 @@ def upgrade() -> None:
             "VALUES (%s,%s,%s,%s,%s,'USD',%s,%s,true,%s,true)",
             row,
         )
-    for row in MODULES:
+    for module_row in MODULES:
         conn.exec_driver_sql(
             "INSERT INTO public.modulo (modulo_id,codigo,nombre,activo) VALUES (%s,%s,%s,true)",
-            row,
+            module_row,
         )
     for plan_code, module_codes in PLAN_MODULES.items():
         for module_code in module_codes:
@@ -166,7 +167,9 @@ def downgrade() -> None:
     conn = op.get_bind()
     conn.exec_driver_sql(
         """DO $$ BEGIN
-        IF EXISTS (SELECT 1 FROM public.suscripcion s JOIN public.plan p USING(plan_id) WHERE p.codigo IN ('ESENCIAL','CRECIMIENTO','CORPORATIVO'))
+        IF EXISTS (
+          SELECT 1 FROM public.suscripcion s JOIN public.plan p USING(plan_id)
+          WHERE p.codigo IN ('ESENCIAL','CRECIMIENTO','CORPORATIVO'))
         THEN RAISE EXCEPTION 'Cannot remove UE-S3-01 plans referenced by subscriptions'; END IF;
         IF EXISTS (SELECT 1 FROM public.plan_modulo pm JOIN public.modulo m USING(modulo_id)
           WHERE m.modulo_id BETWEEN '74000000-0000-4000-8000-000000000001'::uuid
