@@ -281,4 +281,5 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Frontend: Vitest 30/30; ESLint 0 errors/78 inherited warnings; production build PASS (main bundle ~1.16 MB).
 - Playwright Chrome headless: 1/1 PASS (25.8 sec). Full account, verification, recovery, MFA, registration flow, invalid RUC recovery, successful POST, and page reload with server-hydrated company. No JS errors; cleanup verified safe_dev has 0 QA accounts and 0 QA companies.
 - User manual QA remains pending together with previous phases under the instruction to continue without waiting.
-- Commit: pending.
+- Commit: 734c5a0 (`feat(ue-s2-02): registro empresarial persistido`).
+
