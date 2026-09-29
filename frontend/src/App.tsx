@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Navbar } from './components/Navbar'
 import { Hero } from './components/Hero'
@@ -14,7 +14,7 @@ import { PostulacionPage } from './components/PostulacionPage'
 import { LoginPage } from './components/LoginPage'
 import { ForgotPasswordPage } from './components/ForgotPasswordPage'
 import { SignupPage } from './components/SignupPage'
-import { registerAccount, type RegistrationRequest } from './api/public'
+import { registerAccount, verifyEmail, type RegistrationRequest } from './api/public'
 import { ContactoPage } from './components/ContactoPage'
 import { TerminosPage } from './components/TerminosPage'
 import { PrivacidadPage } from './components/PrivacidadPage'
@@ -197,6 +197,7 @@ function PortalProviderByRole({ children }: { children: ReactNode }) {
 function PublicLayout() {
   const location = useLocation()
   const navigate = useNavigate()
+  const searchParams = new URLSearchParams(location.search)
   const { login } = useAuth()
   const activePage = PATH_TO_NAV_KEY[location.pathname] ?? 'inicio'
   const isAuthPage = activePage === 'login' || activePage === 'recuperar' || activePage === 'signup'
@@ -224,6 +225,12 @@ function PublicLayout() {
   function signupEmpresa(payload: RegistrationRequest) {
     return registerAccount(payload)
   }
+
+  const handleVerificationComplete = useCallback(
+    (success: boolean) =>
+      navigate(success ? '/signup?verified=1' : '/signup?verification_error=1', { replace: true }),
+    [navigate],
+  )
 
   return (
     <div className="min-h-screen bg-white font-sans text-foreground">
@@ -287,6 +294,11 @@ function PublicLayout() {
           element={
             <SignupPage
               onCrearCuenta={signupEmpresa}
+              verificationToken={searchParams.get('token') ?? undefined}
+              verificationCompleted={searchParams.get('verified') === '1'}
+              verificationFailed={searchParams.get('verification_error') === '1'}
+              onVerifyEmail={verifyEmail}
+              onVerificationComplete={handleVerificationComplete}
               onIrLogin={() => handleNavigate('login')}
               onIrInicio={() => handleNavigate('inicio')}
               onIrTerminos={() => handleNavigate('terminos')}

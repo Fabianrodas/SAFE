@@ -1,0 +1,42 @@
+"""Contrato del sink de correo local y su restricción por entorno."""
+
+import json
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+
+from app.core.config import Settings
+from app.modules.identity.email import LocalFileEmailAdapter
+
+
+@pytest.mark.asyncio
+async def test_local_sink_writes_verification_link_outside_database(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        environment="local",
+        email_sink_dir=tmp_path,
+        frontend_base_url="http://localhost:5173",
+    )
+    sink = LocalFileEmailAdapter(settings)
+    value = "v" * 43
+
+    await sink.send_verification(email="ana@example.org", token=value)
+
+    [message_file] = tmp_path.glob("*.json")
+    message = json.loads(message_file.read_text(encoding="utf-8"))
+    assert message["to"] == "ana@example.org"
+    query = parse_qs(urlparse(message["verification_url"]).query)
+    assert query == {"token": [value]}
+
+
+def test_local_sink_cannot_be_enabled_for_production(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url="postgresql://safe_app:secret@localhost/safe",
+        cors_origins=["https://app.example.org"],
+        email_sink_dir=tmp_path,
+    )
+
+    with pytest.raises(RuntimeError, match="no se puede usar fuera de local/test"):
+        LocalFileEmailAdapter(settings)

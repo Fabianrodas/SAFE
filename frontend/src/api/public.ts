@@ -73,3 +73,11 @@ export function registerAccount(payload: RegistrationRequest): Promise<Registrat
     body: JSON.stringify(payload),
   })
 }
+
+export function verifyEmail(token: string): Promise<{ email_verified: true }> {
+  return request<{ email_verified: true }>('/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ token }),
+  })
+}

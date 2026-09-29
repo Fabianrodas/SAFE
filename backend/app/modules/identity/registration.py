@@ -1,7 +1,9 @@
 """Caso de uso de registro de una cuenta Empresa."""
 
 import asyncio
+import hashlib
 import ipaddress
+import secrets
 from typing import Any
 from uuid import UUID
 
@@ -35,6 +37,13 @@ _INSERT_LEGAL_ACCEPTANCE = text(
     VALUES (:user_id, :document_id, CAST(:ip AS inet), :user_agent)
     """
 )
+_INSERT_EMAIL_TOKEN = text(
+    """
+    INSERT INTO public.token_usuario (usuario_id, tipo, token_hash, expires_at)
+    VALUES (:user_id, 'VERIFICACION_CORREO', :token_hash,
+            now() + make_interval(mins => :ttl_minutes))
+    """
+)
 
 
 async def _hash_password(password: str) -> str:
@@ -57,7 +66,8 @@ async def register_company_user(
     *,
     client_ip: str | None,
     user_agent: str | None,
-) -> tuple[UUID, str]:
+    token_ttl_minutes: int,
+) -> tuple[UUID, str, str]:
     password = payload.password.get_secret_value()
     if len(password) < 12 or len(password) > 128:
         raise UnprocessableError(
@@ -114,6 +124,16 @@ async def register_company_user(
     )
     user_id = result.scalar_one()
 
+    verification_token = secrets.token_urlsafe(32)
+    await session.execute(
+        _INSERT_EMAIL_TOKEN,
+        {
+            "user_id": user_id,
+            "token_hash": hashlib.sha256(verification_token.encode()).hexdigest(),
+            "ttl_minutes": token_ttl_minutes,
+        },
+    )
+
     ip = _client_ip(client_ip)
     for document_id in expected_document_ids:
         await session.execute(
@@ -138,7 +158,7 @@ async def register_company_user(
             "estado": "ACTIVO",
         },
     )
-    return user_id, email
+    return user_id, email, verification_token
 
 
 def is_duplicate_email_violation(exc: Exception) -> bool:

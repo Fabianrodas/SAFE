@@ -17,6 +17,7 @@ from app.core.errors import register_error_handlers
 from app.core.events import EventDispatcher
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
+from app.modules.identity.email import LocalFileEmailAdapter
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -64,6 +65,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     register_error_handlers(app)
     app.state.settings = settings
+    app.state.email_adapter = (
+        LocalFileEmailAdapter(settings) if settings.environment in ("local", "test") else None
+    )
     app.state.db_engine = engine
     # Punto único de suscripción de eventos de dominio; los módulos registran
     # sus handlers aquí a medida que existan.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getCurrentLegalDocuments, registerAccount } from './public'
+import { getCurrentLegalDocuments, registerAccount, verifyEmail } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -42,6 +42,19 @@ describe('public SAFE API client', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(payload),
+    })
+  })
+
+  it('sends the verification token only in the POST body', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ email_verified: true }), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(verifyEmail('opaque-token-value')).resolves.toEqual({ email_verified: true })
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/verify-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ token: 'opaque-token-value' }),
     })
   })
 })

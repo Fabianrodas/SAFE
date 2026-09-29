@@ -43,6 +43,16 @@ python -m uvicorn app.main:app --reload
 
 Servidor local: <http://127.0.0.1:8000/docs> (deshabilitado si `SAFE_ENVIRONMENT=production`).
 
+## Verificación local de correo
+
+El registro crea un token de un solo uso (30 minutos por omisión), guarda solo
+su hash en `token_usuario` y escribe el mensaje de desarrollo en
+`backend/.email-sink/`. Abre `verification_url` desde ese JSON en el navegador.
+El directorio está excluido de Git porque contiene enlaces activos. La API no
+devuelve ni registra el token. El adapter de archivo se limita a `local` y
+`test`; producción/staging requiere resolver el proveedor D07. El adaptador no
+ofrece entrega durable ni reintentos: eso queda para PROD-09/PROD-10.
+
 ## Desarrollo con el frontend
 
 Usar **el mismo hostname** en los dos lados: frontend en `http://localhost:5173`

@@ -10,7 +10,7 @@ Este archivo se actualiza durante ejecución. No borrar decisiones antiguas; mar
 | D04 | Comunicaciones/email templates de Admin | OPEN | Confirmar alcance productivo |
 | D05 | Alertas de seguridad Admin | OPEN | Derivar de logs/incidencias vs entidad propia |
 | D06 | Proveedor de pago real | OPEN | Mock primero; proveedor real requiere decisión/costos |
-| D07 | Proveedor email | OPEN | Adapter; elegir antes de producción |
+| D07 | Proveedor email | OPEN | Adapter local de desarrollo en JSON ignorados por Git para probar verificaci?n; proveedor productivo, credenciales, DNS y reintentos se eligen antes de producci?n. No exponer tokens en API/logs. |
 | D08 | Object storage | OPEN | Local dev vs S3-compatible/managed production |
 | D09 | Queue/Redis | OPEN | Introducir solo con hosting/operación aprobados |
 | D10 | RLS PostgreSQL | EVALUATE_LATER | App auth primero; defensa adicional si diseño estable |

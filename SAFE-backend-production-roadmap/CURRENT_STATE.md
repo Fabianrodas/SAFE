@@ -2,18 +2,18 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** `UE-S1-03`; **status:** `IN_PROGRESS`.
-- **Last agent-verified phase:** `UE-S1-02`; User QA manual sigue pendiente junto con UE-S1-01, por instrucci?n expresa del usuario se acumula hasta el cierre del roadmap.
-- **UE-S1-02 implementado:** `POST /api/v1/auth/register` crea cuenta EMPRESA sin empresa, normaliza email, aplica pol?tica de contrase?a de 12?128 caracteres, usa Argon2id, guarda aceptaci?n versionada de T?RMINOS y PRIVACIDAD en la misma transacci?n y mantiene `correo_verificado=false`. La API rechaza campos extra y no devuelve hashes/secretos. El cat?logo legal se comparte entre consulta p?blica y registro.
-- **Migraci?n:** `0002_identity_catalog_seed` crea roles ADMIN/EMPRESA/COLABORADOR y documentos legales T?RMINOS/PRIVACIDAD 1.0. Upgrade/downgrade/upgrade pas? en `safe_test`; aplicada tambi?n en `safe_dev`, actual en `0002_identity_catalog_seed`. Consulta confirm? los 3 roles y los 2 documentos.
-- **Backend:** `backend/check.py` 7/7; pytest 135/135; Ruff check y format, mypy, compileall, Alembic heads y current pasan.
-- **Frontend:** `npm run test:run` 21/21; lint 0 errores y 77 warnings heredados; build PASS con aviso existente de chunk principal ~1.14 MB. UI de registro integrada con API y consentimiento legal din?mico. Mantiene dise?o actual.
-- **QA del navegador:** el skill `browser-use` est? cargado; en esta sesi?n no hay herramienta de navegador integrada/node_repl. Se probar? por fallback Playwright seg?n `07_TEST_STRATEGY.md`, document?ndolo expl?citamente.
-- **QA manual de usuario:** diferida hasta el final por instrucci?n expresa; checks User QA siguen sin marcar.
-- **Decisi?n pendiente no bloqueante para UE-S1-02:** exigir verificaci?n de email antes del login; se registrar? junto con pol?tica de login en UE-S1-04. Registro ya deja la cuenta sin verificar.
-- **Commit UE-S1-02:** pendiente de crear despu?s de `git diff --check` y revisi?n del diff.
-- **Pr?ximo paso exacto:** abrir el alcance UE-S1-03 en SRS, blueprint y modelo de datos; inspeccionar las columnas/tokens existentes para crear el lifecycle de verificaci?n email single-use, hasheado y con expiraci?n.
-
+- **Active phase:** `UE-S1-04`; **status:** `IN_PROGRESS`.
+- **Ultima fase verificada por agente:** `UE-S1-03`; User QA manual de UE-S1-01/02/03 sigue pendiente y se acumula para el final por instruccion del usuario.
+- **UE-S1-03:** `POST /api/v1/auth/register` crea token aleatorio de 256 bits; solo persiste SHA-256 en `token_usuario`, tipo `VERIFICACION_CORREO`, expiracion configurable con 30 min por omision y uso unico. Adapter `LocalFileEmailAdapter` escribe JSON en `backend/.email-sink/` solo en local/test, ignorado por Git; la respuesta y los logs no revelan el token. Produccion/staging devuelve servicio no configurado hasta resolver D07. Fallo del sink hace rollback de cuenta/aceptaciones/token.
+- **Verificacion:** `POST /api/v1/auth/verify-email` es publico, usa `SecretStr`, consume el token en la misma transaccion que marca `correo_verificado=true` y registra auditoria. Token desconocido, expirado o repetido -> 400 `EMAIL_TOKEN_INVALID`; payload extra -> 422. Sin cambio de esquema: tabla/enum/indice ya estaban en el baseline.
+- **Frontend:** el correo local apunta a `/signup?token=...`; la pantalla verifica y limpia el token de la barra/historial, conserva el estado completado al recargar y muestra error recuperable en enlace invalido/replay. La promesa se deduplica por token bajo React StrictMode.
+- **Browser QA:** Chrome headless via Playwright (fallback documentado porque Chrome DevTools MCP/node_repl no estan disponibles); viewport movil 390x844. Alta real, documento legal, enlace, verificacion, refresh y replay: PASS; una request 200 y una 400 esperadas, cero errores JavaScript. La consola reporta el HTTP 400 esperado durante replay. Limpieza confirmada: 0 usuarios `qa-*` en `safe_dev`, revision 0002.
+- **Backend:** `python check.py` 7/7; pytest 141/141; Ruff, format, mypy, compileall, Alembic heads/current PASS.
+- **Frontend:** Vitest 24/24; lint PASS, 0 errores/77 warnings preexistentes; build PASS con warning heredado de chunk ~1.15 MB; Playwright `test:e2e -- --workers=1` 1/1 PASS.
+- **Dependencias:** `npm audit` reporta 8 alertas (5 moderadas, 2 altas, 1 critica; Vite/Vitest/React Router y transitivas). Se agrego Playwright; actualizar toolchain mayor queda para PROD-05.
+- **Decisiones:** D07 sigue OPEN: proveedor de correo productivo, credenciales, DNS, reintentos/outbox y rate limiting son posteriores (PROD-03/09/10). No pedir intervencion por directiva del usuario. La politica de exigir correo verificado antes del login se decide en UE-S1-04.
+- **Commit UE-S1-03:** pendiente tras revision final de diff y `git diff --check`.
+- **Proximo paso exacto:** abrir plan/prompt UE-S1-04, resolver acceso para cuenta no verificada con requisito funcional y probar sesion opaca/cookies/CSRF.
 
 ## Test evidence
 
@@ -229,14 +229,19 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Browser QA: NOT APPLICABLE; esta fase no añade superficie visible.
 
 
-### UE-S1-02 ? evidencia de fase
+### UE-S1-02 - evidencia de fase
 
-- Baseline antes de cambios: backend 129 tests y frontend 16 tests del checkpoint UE-S1-01; `safe_dev` estaba en 0001 y sin roles ni documentos publicados.
-- TDD RED: los tests de registro respond?an 404 antes de crear la ruta. Luego se agregaron creaci?n segura, duplicado case-insensitive, contrase?a d?bil, consentimiento incompleto y mass assignment; migraci?n/catalogo con fixture nuevo.
-- `python check.py`: 7/7; `pytest`: 135/135. La suite de migraciones ejecuta downgrade/upgrade sobre `safe_test` desechable.
-- `npm run test:run`: 21/21; `npm run lint`: PASS, 0 errores/77 warnings heredados; `npm run build`: PASS con aviso heredado de chunk >500 KB.
-- En `safe_dev`: `alembic upgrade head`, `alembic current` confirman 0002; consulta de solo lectura confirma roles ADMIN/EMPRESA/COLABORADOR y documentos legales publicados TERMINOS/PRIVACIDAD 1.0.
-- La inspecci?n de browser integrada no estaba disponible; Playwright queda en el checklist de validaci?n del flujo, sin reportar como ejecutado.
-- Sin cambios de UX visual solicitados; el formulario existente ahora consume API. QA manual final pendiente: completar registro, confirmar aceptaci?n de ambas versiones y que el estado muestre que la verificaci?n de correo est? pendiente.
-- Integraci?n: `GET /api/v1/legal/documents/current`; `POST /api/v1/auth/register`; cliente tipado bajo `frontend/src/api/public.ts`; proxy Vite `/api/v1`.
-- `git diff --check`: PASS. Commit de la fase se registra en el encabezado del pr?ximo checkpoint.
+- Baseline anterior: backend 129 tests; frontend 16 tests. `safe_dev` estaba en revision 0001, sin roles ni documentos legales publicados.
+- TDD RED: POST de registro respondia 404 antes de implementar la ruta. Se cubren alta, email duplicado sin distinguir mayusculas, contrasena debil, consentimiento requerido y mass assignment.
+- `python check.py`: 7/7; pytest 135/135. Frontend Vitest 21/21, lint 0 errores/77 warnings heredados y build PASS.
+- Migracion 0002: upgrade/downgrade/upgrade en `safe_test`; upgrade en `safe_dev`, revision 0002 y catalogos ADMIN/EMPRESA/COLABORADOR + TERMINOS/PRIVACIDAD 1.0.
+- Browser QA se cubrio en UE-S1-03 mediante Playwright; QA manual de usuario pendiente para el cierre.
+
+### UE-S1-03 - evidencia de fase
+
+- Baseline: backend 135/135, `check.py` 7/7; frontend 21/21, lint 0 errores/77 warnings y build PASS. `token_usuario`, enum, constraint de hash, expiracion e indice ya estaban en el baseline; no se creo migracion.
+- TDD RED: alta no persistia token y `/auth/verify-email` no existia. Tests verifican hash persistido, token ausente de respuesta/logs, TTL, expiracion, replay, payload extra, auditoria y rollback si falla la entrega.
+- Backend final: `python check.py` 7/7, pytest 141/141; Ruff, formato, mypy, compileall y Alembic PASS. Frontend Vitest 24/24, lint 0/77 warnings, build PASS.
+- Playwright con Chrome local (fallback por falta de Chrome DevTools MCP): viewport 390x844; alta, acceptance legal, link local, verify, refresh y replay: PASS 1/1. Se detecto y arreglo doble POST bajo React StrictMode; ahora una request 200, sin request en refresh, replay 400. Sin errores JS; el navegador muestra el fallo HTTP 400 esperado para el caso negativo.
+- E2E limpio: `safe_dev` sigue en revision 0002, cero cuentas `qa-*`; solo se borraron archivos del sink de tests `duplicado-*`.
+- User QA sigue pendiente para el final: alta, abrir enlace del sink, verificar, recargar y reutilizar enlace para confirmar rechazo.

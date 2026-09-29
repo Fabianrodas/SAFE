@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     database_max_overflow: int = 5
     database_pool_timeout: int = 10
     database_echo: bool = False
+
+    email_verification_ttl_minutes: int = Field(default=30, ge=5, le=1440)
+    frontend_base_url: str = "http://localhost:5173"
+    email_sink_dir: Path = BACKEND_ROOT / ".email-sink"
 
     log_level: str = "INFO"
 

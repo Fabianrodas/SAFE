@@ -18,7 +18,7 @@
 | GET | `/public/plans` | UE-S3-01 | solo planes publicados/activos |
 | GET | `/legal/documents/current` | UE-S1-01 | términos, privacidad, descargo por versión |
 | POST | `/auth/register` | UE-S1-02 | rate limit, email normalizado, legal acceptance |
-| POST | `/auth/verify-email` | UE-S1-03 | token single-use/hashed/expiry |
+| POST | `/auth/verify-email` | UE-S1-03 | body `{token}`; p?blico; hash SHA-256 en `token_usuario`; single-use, TTL 30 min; 400 `EMAIL_TOKEN_INVALID` al vencer o repetir |
 | POST | `/auth/login` | UE-S1-04 | opaque session cookie, generic failure |
 | GET | `/auth/me` | UE-S1-04 | role, permissions, profile state, active company context |
 | POST | `/auth/logout` | UE-S1-04 | revoke current session |

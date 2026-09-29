@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { AuthPhotoPanel, SIGNUP_PHOTOS } from '@/components/AuthPhotoPanel'
 import { GoogleIcon } from '@/components/GoogleIcon'
@@ -11,12 +11,22 @@ import safeLogoDark from '@/assets/safe-logo-dark.png'
 
 export function SignupPage({
   onCrearCuenta,
+  verificationToken,
+  verificationCompleted = false,
+  verificationFailed = false,
+  onVerifyEmail,
+  onVerificationComplete,
   onIrLogin,
   onIrInicio,
   onIrTerminos,
   onIrPrivacidad,
 }: {
   onCrearCuenta?: (payload: RegistrationRequest) => Promise<unknown>
+  verificationToken?: string
+  verificationCompleted?: boolean
+  verificationFailed?: boolean
+  onVerifyEmail?: (token: string) => Promise<unknown>
+  onVerificationComplete?: (success: boolean) => void
   onIrLogin: () => void
   onIrInicio?: () => void
   onIrTerminos?: () => void
@@ -33,6 +43,7 @@ export function SignupPage({
   const [formError, setFormError] = useState('')
   const [createdEmail, setCreatedEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const verificationRequest = useRef<{ token: string; promise: Promise<unknown> } | null>(null)
 
   useEffect(() => {
     let mounted = true
@@ -52,6 +63,28 @@ export function SignupPage({
       mounted = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!verificationToken || !onVerifyEmail) return
+    if (verificationRequest.current?.token !== verificationToken) {
+      verificationRequest.current = {
+        token: verificationToken,
+        promise: onVerifyEmail(verificationToken),
+      }
+    }
+    const request = verificationRequest.current.promise
+    let mounted = true
+    request
+      .then(() => {
+        if (mounted) onVerificationComplete?.(true)
+      })
+      .catch(() => {
+        if (mounted) onVerificationComplete?.(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [verificationToken, onVerifyEmail, onVerificationComplete])
 
   const requiredDocuments = ['TERMINOS', 'PRIVACIDAD']
     .map((type) => legalDocuments.find((document) => document.type === type))
@@ -112,9 +145,24 @@ export function SignupPage({
           <h1 className="mt-8 font-display text-3xl font-extrabold text-navy-900">Crear cuenta</h1>
           <p className="mt-2 text-sm text-ink-700">Es gratis y toma menos de un minuto.</p>
 
+          {verificationToken ? (
+            <div role="status" className="mt-7 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+              Verificando tu correo…
+            </div>
+          ) : null}
+          {verificationCompleted ? (
+            <div role="status" className="mt-7 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+              Correo verificado. Ya puedes iniciar sesión.
+            </div>
+          ) : null}
+          {verificationFailed ? (
+            <p role="alert" className="mt-7 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+              El enlace de verificación es inválido, ya se usó o venció. Registra una cuenta nueva o solicita ayuda.
+            </p>
+          ) : null}
           {createdEmail ? (
             <div role="status" className="mt-7 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-              Cuenta creada para <strong>{createdEmail}</strong>. Quedó pendiente de verificación; recibirás ese paso cuando el servicio de correo esté habilitado.
+              Cuenta creada para <strong>{createdEmail}</strong>. Revisa tu correo y abre el enlace de verificación; vence en 30 minutos.
             </div>
           ) : null}
 
@@ -124,7 +172,11 @@ export function SignupPage({
             </p>
           ) : null}
 
-          <form className="mt-7 space-y-5" onSubmit={submitRegistration}>
+          <form
+            className="mt-7 space-y-5"
+            hidden={Boolean(verificationToken || verificationCompleted || verificationFailed)}
+            onSubmit={submitRegistration}
+          >
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="signup-nombres">Nombres</Label>

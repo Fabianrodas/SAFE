@@ -1,0 +1,38 @@
+"""Adapter de correo de desarrollo; el proveedor productivo está diferido (D07)."""
+
+import asyncio
+import json
+from typing import Protocol
+from urllib.parse import urlencode
+from uuid import uuid4
+
+from app.core.config import Settings
+
+
+class EmailAdapter(Protocol):
+    async def send_verification(self, *, email: str, token: str) -> None: ...
+
+
+class LocalFileEmailAdapter:
+    """Guarda correos locales para inspección manual, fuera del repositorio."""
+
+    def __init__(self, settings: Settings) -> None:
+        if settings.environment not in ("local", "test"):
+            raise RuntimeError("El sink local de correo no se puede usar fuera de local/test.")
+        self._directory = settings.email_sink_dir
+        self._frontend_base_url = settings.frontend_base_url.rstrip("/")
+
+    async def send_verification(self, *, email: str, token: str) -> None:
+        query = urlencode({"token": token})
+        message = {
+            "to": email,
+            "subject": "Verifica tu correo de SAFE",
+            "verification_url": f"{self._frontend_base_url}/signup?{query}",
+        }
+        await asyncio.to_thread(self._write_message, message)
+
+    def _write_message(self, message: dict[str, str]) -> None:
+        self._directory.mkdir(parents=True, exist_ok=True)
+        destination = self._directory / f"{uuid4()}.json"
+        with destination.open("x", encoding="utf-8") as output:
+            json.dump(message, output, ensure_ascii=False)

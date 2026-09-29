@@ -12,6 +12,11 @@ Thumbs.db
 .env.*
 !.env.example
 
+# Local-only development email sink may contain active verification links
+backend/.email-sink/
+frontend/test-results/
+frontend/playwright-report/
+
 # Python caches and virtual environments
 __pycache__/
 *.py[cod]

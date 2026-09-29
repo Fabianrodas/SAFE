@@ -1,16 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SignupPage } from './SignupPage'
 
-const { getCurrentLegalDocuments, registerAccount } = vi.hoisted(() => ({
+const { getCurrentLegalDocuments, registerAccount, verifyEmail } = vi.hoisted(() => ({
   getCurrentLegalDocuments: vi.fn(),
   registerAccount: vi.fn(),
+  verifyEmail: vi.fn(),
 }))
 
 vi.mock('@/api/public', () => ({
   getCurrentLegalDocuments,
   registerAccount,
+  verifyEmail,
 }))
 
 const legalDocuments = [
@@ -125,5 +128,29 @@ describe('SignupPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar')
     expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeDisabled()
+  })
+
+  it('verifies a deep link once and presents the completed state', async () => {
+    verifyEmail.mockResolvedValue({ email_verified: true })
+    const onComplete = vi.fn()
+    render(
+      <StrictMode>
+        <SignupPage
+          verificationToken="opaque-token"
+          onVerifyEmail={verifyEmail}
+          onVerificationComplete={onComplete}
+          onIrLogin={vi.fn()}
+        />
+      </StrictMode>,
+    )
+
+    await waitFor(() => expect(verifyEmail).toHaveBeenCalledWith('opaque-token'))
+    expect(verifyEmail).toHaveBeenCalledTimes(1)
+    expect(onComplete).toHaveBeenCalledWith(true)
+  })
+
+  it('shows a clear error when a verification link is invalid', () => {
+    render(<SignupPage verificationFailed onIrLogin={vi.fn()} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('inválido, ya se usó o venció')
   })
 })
