@@ -35,8 +35,8 @@
 | UE-S4-09 | Usuario Empresa | Sprint 4 | Generación/calendario/cumplimiento de obligaciones | ✅ | ⬜ |
 | UE-S4-10 | Usuario Empresa | Sprint 4 | Notificaciones y recordatorios tributarios | ✅ | ⬜ |
 | UE-S5-01 | Usuario Empresa | Sprint 5 | Diagnóstico empresarial trazable | ✅ | ⬜ |
-| UE-S5-02 | Usuario Empresa | Sprint 5 | Catálogo/publicación de escenarios | 🚧 | ⬜ |
-| UE-S5-03 | Usuario Empresa | Sprint 5 | Ejecución y persistencia de simulaciones | ⬜ | ⬜ |
+| UE-S5-02 | Usuario Empresa | Sprint 5 | Catálogo/publicación de escenarios | ✅ | ⬜ |
+| UE-S5-03 | Usuario Empresa | Sprint 5 | Ejecución y persistencia de simulaciones | 🚧 | ⬜ |
 | UE-S5-04 | Usuario Empresa | Sprint 5 | Exportaciones de finanzas/diagnóstico/simulación | ⬜ | ⬜ |
 | UE-S6-01 | Usuario Empresa | Sprint 6 | Búsqueda paginada de profesionales | ⬜ | ⬜ |
 | UE-S6-02 | Usuario Empresa | Sprint 6 | Perfil, servicios, reseñas y disponibilidad | ⬜ | ⬜ |

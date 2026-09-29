@@ -84,8 +84,8 @@
 | Método | Path candidato | Fase | Notas mínimas |
 |---|---|---|---|
 | GET | `/companies/{company_id}/diagnosis` | UE-S5-01 | evidence/version/provenance + advisory disclaimer |
-| GET | `/simulation-scenarios` | UE-S5-02 | only published/allowed by plan |
-| GET | `/simulation-scenarios/{id}` | UE-S5-02 | variables/validation metadata |
+| GET | `/simulation-scenarios` | UE-S5-02 | authenticated Empresa + SIMULADOR entitlement; only derived-published scenarios |
+| GET | `/simulation-scenarios/{id}` | UE-S5-02 | same access; active variables and result validation metadata; formulas are never exposed |
 | POST | `/companies/{company_id}/simulations` | UE-S5-03 | server formula evaluator only |
 | GET | `/companies/{company_id}/simulations/{id}` | UE-S5-03 | immutable result/provenance |
 | GET | `/companies/{company_id}/exports/{kind}` | UE-S5-04 | authorization + generation policy |
