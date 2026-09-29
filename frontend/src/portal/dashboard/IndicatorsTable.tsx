@@ -31,7 +31,13 @@ export function IndicatorsTable({ indicadores }: { indicadores: Indicador[] }) {
           </tr>
         </thead>
         <tbody>
-          {indicadores.map((ind) => (
+          {indicadores.length === 0 ? (
+            <tr className="border-t border-line/70">
+              <td colSpan={5} className="px-4.5 py-8 text-center text-sm text-ink-500">
+                No hay indicadores guardados para mostrar.
+              </td>
+            </tr>
+          ) : indicadores.map((ind) => (
             <tr key={ind.id} className="border-t border-line/70">
               <td className="px-4.5 py-2.5 font-medium">{ind.nombre}</td>
               <td className="num px-2 py-2.5 text-right font-semibold">{ind.valor}</td>
@@ -39,8 +45,10 @@ export function IndicatorsTable({ indicadores }: { indicadores: Indicador[] }) {
               <td className="px-2 py-2.5 text-center">
                 {ind.tendencia === 'up' ? (
                   <TrendingUp className="inline h-[15px] w-[15px] text-emerald-deep" aria-label="Tendencia al alza" />
-                ) : (
+                ) : ind.tendencia === 'down' ? (
                   <TrendingDown className="inline h-[15px] w-[15px] text-destructive" aria-label="Tendencia a la baja" />
+                ) : (
+                  <span aria-label="Sin periodo comparativo" className="text-ink-500">—</span>
                 )}
               </td>
               <td className="px-4.5 py-2.5 text-right">

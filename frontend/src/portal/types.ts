@@ -59,7 +59,7 @@ export type Indicador = {
   nombre: string
   valor: string
   unidad: string
-  tendencia: 'up' | 'down'
+  tendencia?: 'up' | 'down'
   estado: string
   tono: Tono
 }

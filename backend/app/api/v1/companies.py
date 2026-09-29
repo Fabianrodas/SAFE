@@ -23,6 +23,7 @@ from app.modules.companies.schemas import (
     CompanyRegistrationRequest,
     CompanyRegistrationResponse,
 )
+from app.modules.finance.dashboard import get_company_dashboard
 from app.modules.identity.sessions import AuthenticatedSession
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -38,6 +39,13 @@ async def get_companies(uow: Uow, authenticated: CurrentSession) -> list[Company
         {"id": authenticated.session_id},
     )
     return await list_owned_companies(uow.session, authenticated.user_id, active_id)
+
+
+@router.get("/{company_id}/dashboard", summary="Consultar resumen agregado de una empresa propia")
+async def get_company_dashboard_endpoint(
+    company_id: UUID, uow: Uow, authenticated: CurrentSession
+) -> dict[str, object]:
+    return await get_company_dashboard(uow.session, authenticated.user_id, company_id)
 
 
 @router.post(

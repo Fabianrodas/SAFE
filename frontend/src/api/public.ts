@@ -209,6 +209,43 @@ export type FinancialIndicatorHistoryRecord = {
   }[]
 }
 
+export type CompanyDashboard = {
+  company_id: string
+  financial: {
+    has_data: boolean
+    latest_period: string | null
+    trend: { period: string; income: string; expenses: string; net_income: string }[]
+  }
+  kpis: {
+    monthly_income: string | null
+    income_change_percent: string | null
+    working_capital: string | null
+    next_obligation: CompanyDashboardObligation | null
+  }
+  indicators: {
+    code: string
+    name: string
+    value: string | null
+    unit: string | null
+    semaphore: PersistedFinancialIndicator['semaforo']
+    trend: 'up' | 'down' | null
+  }[]
+  obligations: {
+    outstanding_count: number
+    upcoming_count: number
+    items: CompanyDashboardObligation[]
+  }
+}
+
+export type CompanyDashboardObligation = {
+  id: string
+  name: string
+  period: string
+  due_date: string
+  estimated_amount: string | null
+  status: 'PENDIENTE' | 'PROXIMA' | 'VENCIDA'
+}
+
 export type SaveFinancialDraft = {
   periodo: string
   valores: Record<string, string>
@@ -260,6 +297,17 @@ export function getCompanyFinancialRecord(companyId: string, recordId: string): 
 const financialIndicatorRequests = new Map<string, Promise<PersistedFinancialIndicator[]>>()
 const financialComparisonRequests = new Map<string, Promise<FinancialIndicatorComparison>>()
 const financialHistoryRequests = new Map<string, Promise<FinancialIndicatorHistoryRecord[]>>()
+const companyDashboardRequests = new Map<string, Promise<CompanyDashboard>>()
+
+export function getCompanyDashboard(companyId: string): Promise<CompanyDashboard> {
+  const existing = companyDashboardRequests.get(companyId)
+  if (existing) return existing
+  const pending = request<CompanyDashboard>(
+    `/companies/${encodeURIComponent(companyId)}/dashboard`,
+  ).finally(() => { companyDashboardRequests.delete(companyId) })
+  companyDashboardRequests.set(companyId, pending)
+  return pending
+}
 
 export function getCompanyFinancialIndicators(
   companyId: string,

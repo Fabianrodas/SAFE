@@ -15,6 +15,7 @@ import {
   getCompanyFinancialIndicators,
   getCompanyFinancialRecordComparison,
   getCompanyFinancialIndicatorHistory,
+  getCompanyDashboard,
   confirmCompanyFinancialRecord,
   saveCompanyFinancialDraft,
   createPaymentMethod,
@@ -36,6 +37,30 @@ import {
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('company dashboard API', () => {
+  it('loads one company aggregate and deduplicates concurrent requests', async () => {
+    const dashboard = {
+      company_id: 'company-1',
+      financial: { has_data: false, latest_period: null, trend: [] },
+      kpis: { monthly_income: null, income_change_percent: null, working_capital: null, next_obligation: null },
+      indicators: [],
+      obligations: { outstanding_count: 0, upcoming_count: 0, items: [] },
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(dashboard), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const [first, second] = await Promise.all([
+      getCompanyDashboard('company-1'),
+      getCompanyDashboard('company-1'),
+    ])
+
+    expect(first).toEqual(dashboard)
+    expect(second).toEqual(dashboard)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/company-1/dashboard', { credentials: 'include' })
+  })
+})
 
 describe('subscription payments API', () => {
   it('loads account-scoped payment history', async () => {

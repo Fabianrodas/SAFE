@@ -38,7 +38,13 @@ export function ObligationsTable({ obligaciones }: { obligaciones: Obligacion[] 
           </tr>
         </thead>
         <tbody>
-          {obligaciones.map((o) => (
+          {obligaciones.length === 0 ? (
+            <tr className="border-t border-line/70">
+              <td colSpan={5} className="px-4.5 py-8 text-center text-sm text-ink-500">
+                No hay obligaciones vigentes registradas.
+              </td>
+            </tr>
+          ) : obligaciones.map((o) => (
             <tr key={o.id} className="border-t border-line/70">
               <td className="px-4.5 py-2.5 font-medium leading-snug">{o.nombre}</td>
               <td className="whitespace-nowrap px-2 py-2.5 text-ink-700">{o.periodo}</td>

@@ -26,7 +26,21 @@ function buildPoints(values: number[], max: number) {
 
 export function FinancialChart({ data }: { data: ChartSeriesPoint[] }) {
   const [view, setView] = useState<ChartView>('tendencia')
-  const max = Math.max(...data.map((d) => Math.max(d.ingresos, d.gastos, d.utilidad))) * 1.15
+  if (data.length < 2) {
+    return (
+      <Card as="section" padding="lg">
+        <h2 className="text-[19px] font-semibold">Resumen financiero</h2>
+        <div role="status" className="mt-4 grid place-items-center rounded-lg border border-dashed border-line py-14">
+          <p className="max-w-[42ch] text-center text-[13px] text-ink-500">
+            {data.length === 0
+              ? 'Todavía no hay periodos financieros confirmados para mostrar.'
+              : 'Confirma otro periodo financiero para ver la evolución.'}
+          </p>
+        </div>
+      </Card>
+    )
+  }
+  const max = Math.max(...data.map((d) => Math.max(d.ingresos, d.gastos, d.utilidad)), 1) * 1.15
   const yTicks = [max, max / 2, 0].map((value) => `$${Math.round(value)}k`)
 
   return (
