@@ -16,6 +16,7 @@ from app.core.errors import (
     NotFoundError,
     UnprocessableError,
 )
+from app.modules.finance.indicators import calculate_and_persist_indicators
 
 BALANCE_TOLERANCE_USD = Decimal("1.00")
 
@@ -536,7 +537,8 @@ async def get_financial_record(
                 text(
                     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
                     "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
-                    "record.balance_cuadrado,record.observaciones,cluster.codigo AS cluster "
+                    "record.balance_cuadrado,record.observaciones,record.cluster_id_snapshot,"
+                    "cluster.codigo AS cluster "
                     "FROM public.registro_financiero record "
                     "JOIN public.cluster_industria cluster "
                     "ON cluster.cluster_id=record.cluster_id_snapshot "
@@ -577,7 +579,8 @@ async def confirm_financial_record(
                 text(
                     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
                     "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
-                    "record.balance_cuadrado,record.observaciones,cluster.codigo AS cluster "
+                    "record.balance_cuadrado,record.observaciones,record.cluster_id_snapshot,"
+                    "cluster.codigo AS cluster "
                     "FROM public.registro_financiero record "
                     "JOIN public.cluster_industria cluster "
                     "ON cluster.cluster_id=record.cluster_id_snapshot "
@@ -594,7 +597,10 @@ async def confirm_financial_record(
         raise NotFoundError("FINANCIAL_DRAFT_NOT_FOUND", "No encontramos el borrador solicitado.")
     state = current["estado"]
     if state == "VIGENTE":
-        return await _draft_response(session, current)
+        indicators = await calculate_and_persist_indicators(
+            session, record_id, current["cluster_id_snapshot"]
+        )
+        return {**await _draft_response(session, current), "indicadores": indicators}
     if state == "REEMPLAZADO":
         raise ConflictError(
             "FINANCIAL_RECORD_REPLACED", "Este registro fue reemplazado y ya no se puede confirmar."
@@ -637,4 +643,7 @@ async def confirm_financial_record(
         .mappings()
         .one()
     )
-    return await _draft_response(session, confirmed)
+    indicators = await calculate_and_persist_indicators(
+        session, record_id, current["cluster_id_snapshot"]
+    )
+    return {**await _draft_response(session, confirmed), "indicadores": indicators}

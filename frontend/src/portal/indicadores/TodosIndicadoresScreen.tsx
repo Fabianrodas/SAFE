@@ -19,6 +19,7 @@ const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
   VERDE: 'bg-emerald-soft text-emerald-deep',
   AMARILLO: 'bg-amber-soft text-amber-deep',
   ROJO: 'bg-danger-soft text-destructive',
+  NO_DISPONIBLE: 'bg-surface text-ink-500',
 }
 
 function formatBenchmark(codigo: string, unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS'): string {

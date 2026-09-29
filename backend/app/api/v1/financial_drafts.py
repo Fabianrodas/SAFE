@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
+from app.core.errors import ConflictError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.finance.drafts import (
     confirm_financial_record,
@@ -18,6 +19,7 @@ from app.modules.finance.drafts import (
     list_financial_records,
     save_financial_draft,
 )
+from app.modules.finance.indicators import get_persisted_indicators
 from app.modules.identity.sessions import AuthenticatedSession
 
 router = APIRouter(tags=["financial-drafts"])
@@ -97,6 +99,25 @@ async def get_company_financial_record(
     authenticated: CurrentSession,
 ) -> dict[str, object]:
     return await get_financial_record(uow.session, authenticated.user_id, company_id, record_id)
+
+
+@router.get(
+    "/companies/{company_id}/financial-records/{record_id}/indicators",
+    summary="Consultar indicadores financieros versionados",
+)
+async def get_company_financial_indicators(
+    company_id: UUID,
+    record_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> list[dict[str, object]]:
+    record = await get_financial_record(uow.session, authenticated.user_id, company_id, record_id)
+    if record["estado"] == "BORRADOR":
+        raise ConflictError(
+            "FINANCIAL_INDICATORS_NOT_AVAILABLE",
+            "Confirma el registro financiero antes de consultar sus indicadores.",
+        )
+    return await get_persisted_indicators(uow.session, record_id)
 
 
 @router.post(

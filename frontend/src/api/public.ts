@@ -159,6 +159,20 @@ export type FinancialDraftRecord = {
   valores: Record<string, string>
 }
 
+export type PersistedFinancialIndicator = {
+  id: string
+  registro_financiero_id: string
+  codigo: string
+  factor: 'LIQUIDEZ' | 'SOLVENCIA' | 'GESTION' | 'RENTABILIDAD'
+  nombre: string
+  unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS' | null
+  valor: string | null
+  semaforo: 'VERDE' | 'AMARILLO' | 'ROJO' | 'NO_DISPONIBLE' | null
+  version_formula: string
+  formula: string
+  magnitudes: { codigo: string; version: string; expresion: string }[]
+}
+
 export type SaveFinancialDraft = {
   periodo: string
   valores: Record<string, string>
@@ -204,6 +218,22 @@ export function getCompanyFinancialRecord(companyId: string, recordId: string): 
     `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}`,
   ).finally(() => { financialDraftRequests.delete(key) })
   financialDraftRequests.set(key, pending)
+  return pending
+}
+
+const financialIndicatorRequests = new Map<string, Promise<PersistedFinancialIndicator[]>>()
+
+export function getCompanyFinancialIndicators(
+  companyId: string,
+  recordId: string,
+): Promise<PersistedFinancialIndicator[]> {
+  const key = `${companyId}:${recordId}`
+  const existing = financialIndicatorRequests.get(key)
+  if (existing) return existing
+  const pending = request<PersistedFinancialIndicator[]>(
+    `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}/indicators`,
+  ).finally(() => { financialIndicatorRequests.delete(key) })
+  financialIndicatorRequests.set(key, pending)
   return pending
 }
 

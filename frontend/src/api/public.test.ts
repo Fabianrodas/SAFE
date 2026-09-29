@@ -12,6 +12,7 @@ import {
   getCompanyFinancialDraft,
   getMyFinancialRecords,
   getCompanyFinancialRecord,
+  getCompanyFinancialIndicators,
   confirmCompanyFinancialRecord,
   saveCompanyFinancialDraft,
   createPaymentMethod,
@@ -194,6 +195,22 @@ describe('financial confirmation API', () => {
         headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-confirm' },
         credentials: 'include',
       },
+    )
+  })
+
+  it('loads persisted financial indicators and formula snapshots for a record', async () => {
+    const results = [{
+      codigo: 'LIQ_01', factor: 'LIQUIDEZ', nombre: 'Liquidez corriente', unidad: 'RATIO',
+      valor: '2.000000', semaforo: 'VERDE', version_formula: '1.0',
+      formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE', magnitudes: [],
+    }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(results), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCompanyFinancialIndicators('company/1', 'record 1')).resolves.toEqual(results)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/companies/company%2F1/financial-records/record%201/indicators',
+      { credentials: 'include' },
     )
   })
 })

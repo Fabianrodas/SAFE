@@ -37,7 +37,19 @@ async def _cleanup_confirmed(session: AsyncSession, company_id: str | None) -> N
         )
     )
     await session.execute(
+        text(
+            "ALTER TABLE public.resultado_indicador "
+            "DISABLE TRIGGER trg_resultado_indicador_no_delete"
+        )
+    )
+    await session.execute(
         text("DELETE FROM public.registro_financiero WHERE empresa_id=:id"), {"id": company_id}
+    )
+    await session.execute(
+        text(
+            "ALTER TABLE public.resultado_indicador "
+            "ENABLE TRIGGER trg_resultado_indicador_no_delete"
+        )
     )
     await session.execute(
         text("ALTER TABLE public.registro_financiero ENABLE TRIGGER trg_registro_financiero_delete")

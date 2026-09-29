@@ -107,6 +107,8 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
   let saved: Record<string, unknown> | null = null
   let confirmationAttempts = 0
   let saveAttempts = 0
+  const recordId = 'eb39519a-7654-4bc5-8f22-e0f9bdd98d25'
+  const indicatorReads: number[] = []
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -132,14 +134,14 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
       saveAttempts += 1
       const body = request.postDataJSON() as Record<string, unknown>
       saved = {
-        id: 'financial-record-confirm-1', empresa_id: company.id, periodo: body.periodo, version: 1,
+        id: recordId, empresa_id: company.id, periodo: body.periodo, version: 1,
         estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00', descuadre_balance: '0.00',
         balance_cuadrado: true, observaciones: body.observaciones,
         valores: body.valores,
       }
       return route.fulfill({ json: saved })
     }
-    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts/financial-record-confirm-1/confirm`
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts/${recordId}/confirm`
       && request.method() === 'POST') {
       confirmationAttempts += 1
       if (confirmationAttempts === 1) {
@@ -152,10 +154,27 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
     if (url.pathname === '/api/v1/me/financial-records') {
       return route.fulfill({ json: saved ? [saved] : [] })
     }
-    if (url.pathname === `/api/v1/companies/${company.id}/financial-records/financial-record-confirm-1`) {
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-records/${recordId}`) {
       return saved && (saved as Record<string, unknown>).estado === 'VIGENTE'
         ? route.fulfill({ json: saved })
         : route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-records/${recordId}/indicators`) {
+      indicatorReads.push(200)
+      return route.fulfill({ json: [
+        { id: 'result-1', registro_financiero_id: recordId, codigo: 'LIQ_01', factor: 'LIQUIDEZ',
+          nombre: 'Liquidez corriente', unidad: 'RATIO', valor: '2.000000', semaforo: 'VERDE',
+          version_formula: '1.0', formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE', magnitudes: [] },
+        { id: 'result-2', registro_financiero_id: recordId, codigo: 'SOL_01', factor: 'SOLVENCIA',
+          nombre: 'Endeudamiento del activo', unidad: 'PORCENTAJE', valor: '0.500000', semaforo: 'AMARILLO',
+          version_formula: '1.0', formula: 'PASIVO_TOTAL / ACTIVO_TOTAL', magnitudes: [] },
+        { id: 'result-3', registro_financiero_id: recordId, codigo: 'REN_04', factor: 'RENTABILIDAD',
+          nombre: 'Rentabilidad neta de ventas', unidad: 'PORCENTAJE', valor: '0.120000', semaforo: 'VERDE',
+          version_formula: '1.0', formula: 'UTILIDAD_NETA / INGRESOS_OPERACIONALES', magnitudes: [] },
+        { id: 'result-4', registro_financiero_id: recordId, codigo: 'REN_08', factor: 'RENTABILIDAD',
+          nombre: 'ROE', unidad: 'PORCENTAJE', valor: '0.300000', semaforo: 'VERDE',
+          version_formula: '1.0', formula: 'UTILIDAD_NETA / PATRIMONIO', magnitudes: [] },
+      ] })
     }
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
   })
@@ -174,12 +193,16 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
   await page.getByRole('button', { name: 'Finalizar carga' }).click()
   await expect(page.getByRole('alert')).toContainText('Intenta de nuevo.')
   await page.getByRole('button', { name: 'Finalizar carga' }).click()
-  await expect(page).toHaveURL(/\/app\/financiero\/financial-record-confirm-1$/)
+  await expect(page).toHaveURL(new RegExp(`/app/financiero/${recordId}$`))
   expect(saveAttempts).toBe(2)
   await expect(page.getByText('VIGENTE', { exact: true })).toBeVisible()
 
   await page.reload()
   await expect(page.getByText('VIGENTE', { exact: true })).toBeVisible()
+  await page.goto('/app/indicadores')
+  await expect(page.getByRole('heading', { name: 'Indicadores financieros' })).toBeVisible()
+  await expect(page.getByText('2.00', { exact: true })).toBeVisible()
+  expect(indicatorReads.length).toBeGreaterThan(0)
   expect(confirmationAttempts).toBe(2)
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])

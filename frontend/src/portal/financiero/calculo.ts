@@ -300,6 +300,8 @@ function puntajeSemaforo(semaforo: SemaforoIndicador): number {
       return 55
     case 'ROJO':
       return 15
+    case 'NO_DISPONIBLE':
+      return 0
   }
 }
 

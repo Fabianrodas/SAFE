@@ -1,9 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import {
+  getCompanyFinancialIndicators,
+  getMyFinancialRecords,
+  type FinancialDraftRecord,
+  type PersistedFinancialIndicator,
+} from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { FactorIndicador, IndicadorCalculado } from '@/portal/types'
 import { calcularIndicadores, calcularSaludFinanciera } from '@/portal/financiero/calculo'
-import { formatPeriodo } from '@/portal/financiero/formato'
+import { formatPeriodo, formatPorcentaje } from '@/portal/financiero/formato'
+import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { DESCRIPCION_INDICADOR } from './descripciones'
 import { RentabilidadHistoricaChart } from './RentabilidadHistoricaChart'
 import { LiquidezHistoricaChart } from './LiquidezHistoricaChart'
@@ -55,15 +62,74 @@ function colorPuntaje(puntaje: number): string {
 
 export function IndicadoresScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, registrosFinancieros, indicadoresPrincipales } = usePortalData()
+  const {
+    empresaActiva,
+    registrosFinancieros,
+    indicadoresPrincipales,
+    companyContextLoading,
+    companyContextUnavailable,
+  } = usePortalData()
 
-  const registros = registrosFinancieros[empresaActiva.id] ?? []
+  const [registrosPersistidos, setRegistrosPersistidos] = useState<{
+    companyId: string
+    rows: ReturnType<typeof registroDesdeBorrador>[]
+  } | null>(null)
+  const [registrosApiError, setRegistrosApiError] = useState(false)
+  const [registrosRetry, setRegistrosRetry] = useState(0)
+  useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
+    let cancelled = false
+    getMyFinancialRecords()
+      .then((rows: FinancialDraftRecord[]) => {
+        if (!cancelled) {
+          setRegistrosPersistidos({
+            companyId: empresaActiva.id,
+            rows: rows.map(registroDesdeBorrador),
+          })
+          setRegistrosApiError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRegistrosPersistidos(null)
+          setRegistrosApiError(true)
+        }
+      })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, registrosRetry])
+
+  const registros = registrosPersistidos?.companyId === empresaActiva.id
+    ? registrosPersistidos.rows
+    : registrosFinancieros[empresaActiva.id] ?? []
   const elegibles = [...registros]
     .filter((r) => r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO')
     .sort((a, b) => b.periodo.localeCompare(a.periodo) || b.version - a.version)
 
   const [periodoId, setPeriodoId] = useState(elegibles[0]?.id ?? '')
   const registro = elegibles.find((r) => r.id === periodoId) ?? elegibles[0]
+  const [indicadoresPersistidos, setIndicadoresPersistidos] = useState<{
+    recordId: string
+    rows: PersistedFinancialIndicator[]
+  } | null>(null)
+  const [indicadoresApiErrorRecordId, setIndicadoresApiErrorRecordId] = useState<string | null>(null)
+  const [indicadoresRetry, setIndicadoresRetry] = useState(0)
+
+  const selectedRecordId = registro?.id
+  useEffect(() => {
+    if (!selectedRecordId || !/^[0-9a-f-]{36}$/i.test(selectedRecordId)) return
+    let cancelled = false
+    getCompanyFinancialIndicators(empresaActiva.id, selectedRecordId)
+      .then((rows) => {
+        if (!cancelled) {
+          setIndicadoresApiErrorRecordId(null)
+          setIndicadoresPersistidos({ recordId: selectedRecordId, rows })
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setIndicadoresApiErrorRecordId(selectedRecordId)
+      })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, selectedRecordId, indicadoresRetry])
 
   if (!registro) {
     return (
@@ -86,7 +152,31 @@ export function IndicadoresScreen() {
   }
 
   const codigosPrincipales = indicadoresPrincipales[empresaActiva.id] ?? DEFAULT_INDICADORES_PRINCIPALES
-  const indicadores = calcularIndicadores(registro)
+  const indicadoresLocales = calcularIndicadores(registro)
+  const persistedRows = indicadoresPersistidos?.recordId === registro.id ? indicadoresPersistidos.rows : null
+  const indicadores = persistedRows !== null && persistedRows !== undefined
+    ? persistedRows.flatMap((row) => {
+        const local = indicadoresLocales.find((item) => item.codigo === row.codigo)
+        if (!local) return []
+        const valor = row.valor === null ? local.valor : Number(row.valor)
+        const valorFormateado = row.valor === null
+          ? 'No disponible'
+          : row.unidad === 'PORCENTAJE'
+            ? formatPorcentaje(valor)
+            : row.unidad === 'DIAS'
+              ? `${Math.round(valor)} días`
+              : row.unidad === 'VECES'
+                ? `${valor.toFixed(2)}x`
+                : valor.toFixed(2)
+        return [{
+          ...local,
+          valor,
+          valorFormateado,
+          semaforo: row.valor === null ? 'NO_DISPONIBLE' as const : row.semaforo ?? local.semaforo,
+          nombre: row.nombre,
+        }]
+      })
+    : indicadoresLocales
   const principales = codigosPrincipales
     .map((codigo) => indicadores.find((i) => i.codigo === codigo))
     .filter((i): i is NonNullable<typeof i> => Boolean(i))
@@ -96,7 +186,8 @@ export function IndicadoresScreen() {
     .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
   const indicadoresAnterior = anterior ? calcularIndicadores(anterior) : []
 
-  const variacionTexto = (codigo: string, valorActual: number, mejorSiMayor: boolean, unidad: IndicadorCalculado['unidad']) => {
+  const variacionTexto = (codigo: string, valorActual: number, mejorSiMayor: boolean, unidad: IndicadorCalculado['unidad'], unavailable = false) => {
+    if (unavailable) return { texto: 'No disponible', fg: 'text-ink-500' }
     const previo = indicadoresAnterior.find((i) => i.codigo === codigo)
     if (!previo) return { texto: 'Sin periodo anterior', fg: 'text-ink-500' }
     const dif = valorActual - previo.valor
@@ -155,12 +246,30 @@ export function IndicadoresScreen() {
         </button>
       </div>
 
+      {(registrosApiError || indicadoresApiErrorRecordId === registro.id) && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>{registrosApiError
+            ? 'No pudimos cargar los registros guardados. La vista local es provisional.'
+            : 'No pudimos verificar los indicadores guardados. Los valores visibles son una vista provisional.'}</span>
+          <button
+            type="button"
+            onClick={() => registrosApiError
+              ? setRegistrosRetry((attempt) => attempt + 1)
+              : setIndicadoresRetry((attempt) => attempt + 1)}
+            className="font-semibold underline"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {principales.map((i) => {
-          const variacion = variacionTexto(i.codigo, i.valor, i.mejorSiMayor, i.unidad)
+          const unavailable = i.semaforo === 'NO_DISPONIBLE'
+          const variacion = variacionTexto(i.codigo, i.valor, i.mejorSiMayor, i.unidad, unavailable)
           const FactorIcon = FACTOR_ICON[i.factor]
           const numeroColor =
-            i.semaforo === 'VERDE' ? 'text-emerald-deep' : i.semaforo === 'AMARILLO' ? 'text-amber-deep' : 'text-destructive'
+            unavailable ? 'text-ink-500' : i.semaforo === 'VERDE' ? 'text-emerald-deep' : i.semaforo === 'AMARILLO' ? 'text-amber-deep' : 'text-destructive'
           return (
             <Card key={i.codigo} padding="lg" className="flex min-h-[168px] flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
