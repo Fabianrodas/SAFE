@@ -8,8 +8,21 @@ import { ObligationsTable } from './ObligationsTable'
 
 export function DashboardScreen() {
   const { user } = useAuth()
-  const { empresaActiva } = usePortalData()
+  const { empresaActiva, companyContextUnavailable, companyContextLoading } = usePortalData()
   const firstName = user?.nombres.split(' ')[0] ?? ''
+
+  if (companyContextUnavailable || companyContextLoading) {
+    return (
+      <section role="status" className="rounded-xl border border-line bg-card p-6">
+        <h1 className="font-display text-2xl font-bold text-ink-900">Hola, {firstName}</h1>
+        <p className="mt-2 text-sm text-ink-700">
+          {companyContextLoading
+            ? 'Estamos verificando el contexto de tu empresa.'
+            : 'No mostramos datos de demostración hasta confirmar el modo Tour con el servidor.'}
+        </p>
+      </section>
+    )
+  }
 
   return (
     <section className="flex flex-col gap-5">

@@ -160,6 +160,14 @@ export type OwnedCompanyRecord = {
   created_at: string
 }
 
+export type CompanyDemoMarker = {
+  mode: 'TOUR'
+  is_demo: true
+  read_only: true
+  dataset: string
+  notice: string
+}
+
 export class ApiRequestError extends Error {
   constructor(
     message: string,
@@ -227,6 +235,10 @@ export async function registerCompany(
 
 export function getOwnedCompanies(): Promise<OwnedCompanyRecord[]> {
   return request<OwnedCompanyRecord[]>('/companies')
+}
+
+export function getCompanyDemoMarker(): Promise<CompanyDemoMarker> {
+  return request<CompanyDemoMarker>('/tour/company-demo')
 }
 
 async function companyMutation<T>(path: string, method: 'POST' | 'PATCH', payload?: unknown): Promise<T> {

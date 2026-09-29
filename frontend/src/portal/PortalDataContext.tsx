@@ -1,5 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { activateOwnedCompany, getOwnedCompanies, type OwnedCompanyRecord } from '@/api/public'
+import {
+  activateOwnedCompany,
+  getCompanyDemoMarker,
+  getOwnedCompanies,
+  type OwnedCompanyRecord,
+} from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import type {
   Cita,
@@ -117,6 +122,9 @@ type PortalDataContextValue = {
   empresaActivaId: string
   empresaActiva: Empresa
   serverOwnedCompanyIds: Set<string>
+  isReadOnlyTour: boolean
+  companyContextUnavailable: boolean
+  companyContextLoading: boolean
   setEmpresaActiva: (id: string) => Promise<void>
   addEmpresa: (empresa: Empresa) => void
   updateEmpresa: (id: string, patch: Partial<Empresa>) => void
@@ -266,6 +274,9 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   const [empresas, setEmpresas] = useState<Empresa[]>(empresasSemilla)
   const [empresaActivaId, setEmpresaActivaId] = useState(empresaSemilla.id)
   const [serverOwnedCompanyIds, setServerOwnedCompanyIds] = useState<Set<string>>(() => new Set())
+  const [isReadOnlyTour, setIsReadOnlyTour] = useState(false)
+  const [companyContextUnavailable, setCompanyContextUnavailable] = useState(false)
+  const [companyContextLoading, setCompanyContextLoading] = useState(user?.role === 'EMPRESA')
   const [registrosFinancieros, setRegistrosFinancieros] = useState<Record<string, RegistroFinanciero[]>>(
     registrosFinancierosSemilla,
   )
@@ -316,14 +327,40 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     let active = true
     getOwnedCompanies()
       .then((records) => {
-        if (!active || records.length === 0) return
+        if (!active) return
+        if (records.length === 0) {
+          getCompanyDemoMarker()
+            .then((marker) => {
+              if (active && marker.is_demo && marker.read_only) {
+                setIsReadOnlyTour(true)
+                setCompanyContextUnavailable(false)
+                setCompanyContextLoading(false)
+              }
+            })
+            .catch(() => {
+              // The demo seed is not shown as a Tour unless the backend marks it explicitly.
+              if (active) {
+                setEmpresas([])
+                setCompanyContextUnavailable(true)
+                setCompanyContextLoading(false)
+              }
+            })
+          return
+        }
         const owned = records.map(toPortalCompany)
+        setIsReadOnlyTour(false)
+        setCompanyContextUnavailable(false)
+        setCompanyContextLoading(false)
         setEmpresas(owned)
         setServerOwnedCompanyIds(new Set(records.map((record) => record.id)))
         setEmpresaActivaId(records.find((record) => record.is_active)?.id ?? owned[0]!.id)
       })
       .catch(() => {
-        // Si la API de empresas no está disponible, el portal conserva la semilla visible.
+        if (active) {
+          setEmpresas([])
+          setCompanyContextUnavailable(true)
+          setCompanyContextLoading(false)
+        }
       })
     return () => {
       active = false
@@ -331,7 +368,7 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   }, [user?.role, user?.userId])
 
   const empresaActiva = useMemo(
-    () => empresas.find((e) => e.id === empresaActivaId) ?? empresas[0],
+    () => empresas.find((e) => e.id === empresaActivaId) ?? empresas[0] ?? empresaSemilla,
     [empresas, empresaActivaId],
   )
 
@@ -344,6 +381,7 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   )
 
   const addEmpresa = (empresa: Empresa) => {
+    setIsReadOnlyTour(false)
     setEmpresas((current) => [...current, empresa])
     setServerOwnedCompanyIds((current) => new Set(current).add(empresa.id))
   }
@@ -633,6 +671,9 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         empresaActivaId,
         empresaActiva,
         serverOwnedCompanyIds,
+        isReadOnlyTour,
+        companyContextUnavailable,
+        companyContextLoading,
         setEmpresaActiva,
         addEmpresa,
         updateEmpresa,

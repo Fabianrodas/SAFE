@@ -7,7 +7,22 @@ export function CompanySwitcher() {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
-  const { empresas, empresaActiva, setEmpresaActiva } = usePortalData()
+  const {
+    empresas,
+    empresaActiva,
+    setEmpresaActiva,
+    isReadOnlyTour,
+    companyContextLoading,
+    companyContextUnavailable,
+  } = usePortalData()
+
+  if (isReadOnlyTour || companyContextLoading || companyContextUnavailable) {
+    return (
+      <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+        {companyContextLoading ? 'Verificando empresa…' : isReadOnlyTour ? 'Modo Tour · Referencial' : 'Empresa no disponible'}
+      </span>
+    )
+  }
 
   return (
     <div className="relative min-w-0 flex-1 sm:flex-none">

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentLegalDocuments,
+  getCompanyDemoMarker,
   getCompanyOnboardingCatalogs,
   getOwnedCompanies,
   activateOwnedCompany,
@@ -89,6 +90,21 @@ describe('public SAFE API client', () => {
 
     await expect(getOwnedCompanies()).resolves.toEqual(companies)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies', { credentials: 'include' })
+  })
+
+  it('loads a read-only tour marker without writing demo data', async () => {
+    const marker = {
+      mode: 'TOUR',
+      is_demo: true,
+      read_only: true,
+      dataset: 'frontend/src/portal/data/semilla-portal.ts',
+      notice: 'Datos ficticios de referencia; no representan una empresa real.',
+    } as const
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(marker), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCompanyDemoMarker()).resolves.toEqual(marker)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/tour/company-demo', { credentials: 'include' })
   })
 
   it('persists active company selection with CSRF protection', async () => {

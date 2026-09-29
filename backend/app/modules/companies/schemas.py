@@ -162,3 +162,11 @@ class CompanyPatchRequest(BaseModel):
     ciudad: str | None = Field(default=None, min_length=1, max_length=100)
     direccion: str | None = Field(default=None, min_length=1, max_length=2000)
     confirmar_datos_sensibles: bool = False
+
+
+class CompanyDemoResponse(BaseModel):
+    mode: Literal["TOUR"]
+    is_demo: Literal[True]
+    read_only: Literal[True]
+    dataset: str
+    notice: str
