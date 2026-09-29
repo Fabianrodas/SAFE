@@ -99,9 +99,15 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 1
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 2
     assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 2
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM information_schema.columns WHERE table_schema='public' "
+            "AND table_name='sesion_usuario' AND column_name='empresa_activa_id'"
+        )
+    ).scalar_one_or_none()
     assert (
         scalar(sync_connection, "SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")
         == BASELINE_TRIGGERS + 1

@@ -43,14 +43,16 @@ _INSERT_SESSION = text(
     """
     INSERT INTO public.sesion_usuario (
         usuario_id, token_hash, direccion_ip, user_agent, recordarme,
-        fecha_inicio, fecha_expiracion
+        fecha_inicio, fecha_expiracion, empresa_activa_id
     )
     VALUES (
         :user_id, :token_hash, CAST(:ip AS inet), :user_agent, :remember,
         now(), now() + CASE WHEN :remember
             THEN make_interval(days => :duration)
             ELSE make_interval(hours => :duration)
-        END
+        END,
+        (SELECT empresa_id FROM public.empresa WHERE usuario_id=:user_id AND estado='ACTIVA'
+         ORDER BY created_at, empresa_id LIMIT 1)
     )
     RETURNING sesion_id
     """
@@ -80,7 +82,9 @@ _USER_VIEW = text(
            u.telefono, u.pais, u.ciudad, u.mfa_habilitado, r.codigo AS role,
            coalesce(c.colaborador_id, NULL) AS collaborator_id,
            coalesce(c.estado, 'PERFIL_PENDIENTE') AS collaborator_state,
-           e.empresa_id, e.estado AS company_state
+           e.empresa_id, e.estado AS company_state,
+           CASE WHEN active_company.empresa_id IS NULL THEN NULL
+                ELSE active.empresa_activa_id END AS active_company_id
     FROM public.usuario u
     JOIN public.rol r ON r.rol_id=u.rol_id
     LEFT JOIN public.colaborador c ON c.usuario_id=u.usuario_id
@@ -89,6 +93,12 @@ _USER_VIEW = text(
         WHERE usuario_id=u.usuario_id
         ORDER BY created_at LIMIT 1
     ) e ON true
+    LEFT JOIN public.sesion_usuario AS active
+      ON active.sesion_id=:session_id AND active.usuario_id=u.usuario_id
+     AND active.revocada=false AND active.fecha_cierre IS NULL AND active.fecha_expiracion>now()
+    LEFT JOIN public.empresa AS active_company
+      ON active_company.empresa_id=active.empresa_activa_id
+     AND active_company.usuario_id=u.usuario_id AND active_company.estado='ACTIVA'
     WHERE u.usuario_id=:user_id AND u.estado='ACTIVO' AND u.deleted_at IS NULL
     """
 )
@@ -124,8 +134,10 @@ async def _verify_password(encoded: str, password: str) -> bool:
         return False
 
 
-async def _load_user(session: AsyncSession, user_id: UUID) -> SessionUserResponse:
-    result = await session.execute(_USER_VIEW, {"user_id": user_id})
+async def _load_user(
+    session: AsyncSession, user_id: UUID, session_id: UUID | None = None
+) -> SessionUserResponse:
+    result = await session.execute(_USER_VIEW, {"user_id": user_id, "session_id": session_id})
     row = result.mappings().one_or_none()
     if row is None:
         raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesión para continuar.")
@@ -156,7 +168,7 @@ async def _load_user(session: AsyncSession, user_id: UUID) -> SessionUserRespons
         mfa_enabled=row["mfa_habilitado"],
         permissions=list(permissions.scalars()),
         profile_state=profile_state,
-        active_company_id=None,
+        active_company_id=row["active_company_id"],
         collaborator_id=row["collaborator_id"],
     )
 
@@ -213,7 +225,7 @@ async def login(
     duration = (
         settings.remember_session_days if payload.recordarme else settings.session_max_age_hours
     )
-    await session.execute(
+    new_session = await session.execute(
         _INSERT_SESSION,
         {
             "user_id": row["usuario_id"],
@@ -233,7 +245,8 @@ async def login(
         actor_email=email,
         ip=_client_ip(request),
     )
-    return raw_session, await _load_user(session, row["usuario_id"])
+    session_id = new_session.scalar_one()
+    return raw_session, await _load_user(session, row["usuario_id"], session_id)
 
 
 async def get_authenticated_session(
@@ -252,8 +265,10 @@ async def get_authenticated_session(
     return AuthenticatedSession(session_id=row["sesion_id"], user_id=row["usuario_id"])
 
 
-async def current_user(session: AsyncSession, user_id: UUID) -> SessionUserResponse:
-    return await _load_user(session, user_id)
+async def current_user(
+    session: AsyncSession, authenticated: AuthenticatedSession
+) -> SessionUserResponse:
+    return await _load_user(session, authenticated.user_id, authenticated.session_id)
 
 
 async def logout(session: AsyncSession, authenticated: AuthenticatedSession) -> None:

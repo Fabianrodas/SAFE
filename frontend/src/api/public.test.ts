@@ -3,6 +3,7 @@ import {
   getCurrentLegalDocuments,
   getCompanyOnboardingCatalogs,
   getOwnedCompanies,
+  activateOwnedCompany,
   getCurrentUser,
   loginAccount,
   logoutAccount,
@@ -10,6 +11,7 @@ import {
   registerCompany,
   updateAccount,
   updateAccountPreferences,
+  updateOwnedCompany,
   validateCompanyRuc,
   verifyEmail,
 } from './public'
@@ -87,6 +89,46 @@ describe('public SAFE API client', () => {
 
     await expect(getOwnedCompanies()).resolves.toEqual(companies)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies', { credentials: 'include' })
+  })
+
+  it('persists active company selection with CSRF protection', async () => {
+    const result = { active_company_id: 'company/2' }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-active' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(activateOwnedCompany('company/2')).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/companies/company%2F2/activate',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-active' }),
+      }),
+    )
+  })
+
+  it('saves owned company edits with CSRF protection', async () => {
+    const patch = { nombre_comercial: 'Acme Actualizada' }
+    const result = { id: 'company-1', nombre_comercial: patch.nombre_comercial }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-edit' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(updateOwnedCompany('company-1', patch)).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/companies/company-1',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-edit' }),
+        body: JSON.stringify(patch),
+      }),
+    )
   })
 
   it('loads only the current published legal documents', async () => {

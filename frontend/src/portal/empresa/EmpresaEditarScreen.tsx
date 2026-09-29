@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { getCompanyOnboardingCatalogs, updateOwnedCompany, type CompanyOnboardingCatalogs } from '@/api/public'
 import {
   ACTIVIDAD_ECONOMICA_OPTIONS,
   PROVINCIA_OPTIONS,
@@ -15,7 +16,7 @@ import {
 
 export function EmpresaEditarScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, updateEmpresa } = usePortalData()
+  const { empresaActiva, updateEmpresa, serverOwnedCompanyIds } = usePortalData()
   const [nombre, setNombre] = useState(empresaActiva.nombre)
   const [general, setGeneral] = useState(empresaActiva.general)
   const [contacto, setContacto] = useState(empresaActiva.contacto)
@@ -23,15 +24,67 @@ export function EmpresaEditarScreen() {
   const [ubicacion, setUbicacion] = useState(empresaActiva.ubicacion)
   const [fiscal, setFiscal] = useState(empresaActiva.fiscal)
   const [sensiblesTocados, setSensiblesTocados] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [errorGuardar, setErrorGuardar] = useState('')
+  const [estructuras, setEstructuras] = useState<CompanyOnboardingCatalogs['estructuras_societarias']>([])
+  const [estructuraSocietariaId, setEstructuraSocietariaId] = useState(empresaActiva.estructuraSocietariaId ?? '')
+
+  useEffect(() => {
+    getCompanyOnboardingCatalogs()
+      .then((catalogs) => setEstructuras(catalogs.estructuras_societarias))
+      .catch((cause: unknown) => setErrorGuardar(cause instanceof Error ? cause.message : 'No pudimos cargar estructuras.'))
+  }, [])
 
   const updateFiscal = (patch: Partial<typeof fiscal>) => {
     setFiscal((f) => ({ ...f, ...patch }))
     setSensiblesTocados(true)
   }
 
-  const handleGuardar = () => {
-    updateEmpresa(empresaActiva.id, { nombre, general, contacto, representante, ubicacion, fiscal })
-    navigate('/app/empresa')
+  const handleGuardar = async () => {
+    setGuardando(true)
+    setErrorGuardar('')
+    try {
+      if (serverOwnedCompanyIds.has(empresaActiva.id)) {
+        if (general.tipoContribuyente !== empresaActiva.general.tipoContribuyente) {
+          throw new Error('Para cambiar el tipo de persona, actualiza primero la estructura societaria.')
+        }
+        const catalogs = await getCompanyOnboardingCatalogs()
+        const activity = catalogs.actividades_economicas.find((option) =>
+          fiscal.actividadEconomica.startsWith(option.codigo),
+        )
+        if (!activity) throw new Error('Selecciona una actividad económica disponible.')
+        const regime = fiscal.regimenTributario.includes('RIMPE Emprendedor')
+          ? 'RIMPE_EMPRENDEDOR'
+          : fiscal.regimenTributario.includes('RIMPE Negocio Popular')
+            ? 'RIMPE_NEGOCIO_POPULAR'
+            : 'GENERAL'
+        await updateOwnedCompany(empresaActiva.id, {
+          razon_social: general.razonSocial,
+          nombre_comercial: nombre,
+          actividad_economica_id: activity.id,
+          estructura_societaria_id: estructuraSocietariaId,
+          regimen_tributario: regime,
+          fecha_constitucion: general.fechaConstitucion,
+          numero_empleados: Number(general.numeroEmpleados),
+          lleva_contabilidad: fiscal.obligadoContabilidad === 'Sí',
+          agente_retencion: fiscal.agenteRetencion === 'Sí',
+          correo_empresarial: contacto.correo,
+          telefono_empresarial: contacto.telefono,
+          sitio_web: contacto.sitioWeb || null,
+          representante,
+          provincia: ubicacion.provincia,
+          ciudad: ubicacion.ciudad,
+          direccion: ubicacion.direccion,
+          confirmar_datos_sensibles: sensiblesTocados,
+        })
+      }
+      updateEmpresa(empresaActiva.id, { nombre, general, contacto, representante, ubicacion, fiscal })
+      navigate('/app/empresa')
+    } catch (cause) {
+      setErrorGuardar(cause instanceof Error ? cause.message : 'No pudimos guardar los cambios.')
+    } finally {
+      setGuardando(false)
+    }
   }
 
   const handleCancelar = () => {
@@ -67,7 +120,13 @@ export function EmpresaEditarScreen() {
             <Label htmlFor="edit-tipo-contribuyente">Tipo de contribuyente</Label>
             <Select
               value={general.tipoContribuyente}
-              onValueChange={(v) => setGeneral((g) => ({ ...g, tipoContribuyente: v as typeof g.tipoContribuyente }))}
+              onValueChange={(v) => {
+                setSensiblesTocados(true)
+                const personType = v === 'Persona Natural' ? 'NATURAL' : 'JURIDICA'
+                const nextStructure = estructuras.find((structure) => structure.tipo_persona === personType)
+                if (nextStructure) setEstructuraSocietariaId(nextStructure.id)
+                setGeneral((g) => ({ ...g, tipoContribuyente: v as typeof g.tipoContribuyente }))
+              }}
             >
               <SelectTrigger id="edit-tipo-contribuyente" className="mt-1.5">
                 <SelectValue />
@@ -82,11 +141,39 @@ export function EmpresaEditarScreen() {
             </Select>
           </div>
           <div>
+            <Label htmlFor="edit-estructura-societaria">Estructura societaria</Label>
+            <Select
+              value={estructuraSocietariaId}
+              onValueChange={(value) => {
+                const chosen = estructuras.find((structure) => structure.id === value)
+                if (!chosen) return
+                setSensiblesTocados(true)
+                setEstructuraSocietariaId(value)
+                setGeneral((current) => ({
+                  ...current,
+                  tipoContribuyente: chosen.tipo_persona === 'NATURAL' ? 'Persona Natural' : 'Persona Jurídica',
+                }))
+              }}
+            >
+              <SelectTrigger id="edit-estructura-societaria" className="mt-1.5">
+                <SelectValue placeholder="Selecciona una estructura" />
+              </SelectTrigger>
+              <SelectContent>
+                {estructuras
+                  .filter((option) => option.tipo_persona === (general.tipoContribuyente === 'Persona Natural' ? 'NATURAL' : 'JURIDICA'))
+                  .map((option) => <SelectItem key={option.id} value={option.id}>{option.nombre}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
             <Label htmlFor="edit-fecha-constitucion">Fecha de constitución</Label>
             <Input
               id="edit-fecha-constitucion"
               value={general.fechaConstitucion}
-              onChange={(e) => setGeneral((g) => ({ ...g, fechaConstitucion: e.target.value }))}
+              onChange={(e) => {
+                setSensiblesTocados(true)
+                setGeneral((g) => ({ ...g, fechaConstitucion: e.target.value }))
+              }}
               className="mt-1.5"
             />
           </div>
@@ -97,7 +184,10 @@ export function EmpresaEditarScreen() {
               type="number"
               min="0"
               value={general.numeroEmpleados}
-              onChange={(e) => setGeneral((g) => ({ ...g, numeroEmpleados: e.target.value }))}
+              onChange={(e) => {
+                setSensiblesTocados(true)
+                setGeneral((g) => ({ ...g, numeroEmpleados: e.target.value }))
+              }}
               className="mt-1.5"
             />
           </div>
@@ -134,7 +224,10 @@ export function EmpresaEditarScreen() {
             <Input
               id="edit-rep-nombre"
               value={representante.nombre}
-              onChange={(e) => setRepresentante((r) => ({ ...r, nombre: e.target.value }))}
+              onChange={(e) => {
+                setSensiblesTocados(true)
+                setRepresentante((r) => ({ ...r, nombre: e.target.value }))
+              }}
               className="mt-1.5"
             />
           </div>
@@ -143,7 +236,10 @@ export function EmpresaEditarScreen() {
             <Input
               id="edit-rep-cedula"
               value={representante.cedula}
-              onChange={(e) => setRepresentante((r) => ({ ...r, cedula: e.target.value }))}
+              onChange={(e) => {
+                setSensiblesTocados(true)
+                setRepresentante((r) => ({ ...r, cedula: e.target.value }))
+              }}
               className="mt-1.5"
             />
           </div>
@@ -291,6 +387,7 @@ export function EmpresaEditarScreen() {
       </section>
 
       <div className="sticky bottom-0 flex flex-wrap justify-end gap-2.5 border-t border-line bg-background py-3.5">
+        {errorGuardar && <p role="alert" className="mr-auto self-center text-sm text-danger">{errorGuardar}</p>}
         <button
           type="button"
           onClick={handleCancelar}
@@ -300,10 +397,11 @@ export function EmpresaEditarScreen() {
         </button>
         <button
           type="button"
-          onClick={handleGuardar}
+          onClick={() => void handleGuardar()}
+          disabled={guardando}
           className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white"
         >
-          Guardar cambios
+          {guardando ? 'Guardando…' : 'Guardar cambios'}
         </button>
       </div>
     </section>

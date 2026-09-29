@@ -5,6 +5,7 @@ import { usePortalData } from '@/portal/PortalDataContext'
 
 export function CompanySwitcher() {
   const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
   const navigate = useNavigate()
   const { empresas, empresaActiva, setEmpresaActiva } = usePortalData()
 
@@ -40,9 +41,14 @@ export function CompanySwitcher() {
               key={empresa.id}
               type="button"
               role="menuitem"
-              onClick={() => {
-                setEmpresaActiva(empresa.id)
-                setOpen(false)
+              onClick={async () => {
+                setError('')
+                try {
+                  await setEmpresaActiva(empresa.id)
+                  setOpen(false)
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : 'No pudimos cambiar de empresa.')
+                }
               }}
               className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-surface"
             >
@@ -58,6 +64,7 @@ export function CompanySwitcher() {
               )}
             </button>
           ))}
+          {error && <p role="alert" className="px-2.5 py-2 text-xs text-danger">{error}</p>}
           <div className="mt-1 border-t border-line/70 pt-1.5">
             <button
               type="button"

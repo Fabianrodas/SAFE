@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { getOwnedCompanies, type OwnedCompanyRecord } from '@/api/public'
+import { activateOwnedCompany, getOwnedCompanies, type OwnedCompanyRecord } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import type {
   Cita,
@@ -77,6 +77,9 @@ function toPortalCompany(record: OwnedCompanyRecord): Empresa {
     ruc: record.ruc,
     iniciales: words.slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('') || '??',
     estado: 'Activa',
+    estructuraSocietariaId: record.estructura_societaria_id,
+    actividadEconomicaId: record.actividad_economica_id,
+    regimenTributarioCodigo: record.regimen_tributario,
     plan: 'Plan Esencial',
     general: {
       razonSocial: record.razon_social,
@@ -113,7 +116,8 @@ type PortalDataContextValue = {
   empresas: Empresa[]
   empresaActivaId: string
   empresaActiva: Empresa
-  setEmpresaActiva: (id: string) => void
+  serverOwnedCompanyIds: Set<string>
+  setEmpresaActiva: (id: string) => Promise<void>
   addEmpresa: (empresa: Empresa) => void
   updateEmpresa: (id: string, patch: Partial<Empresa>) => void
   registrosFinancieros: Record<string, RegistroFinanciero[]>
@@ -261,6 +265,7 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const [empresas, setEmpresas] = useState<Empresa[]>(empresasSemilla)
   const [empresaActivaId, setEmpresaActivaId] = useState(empresaSemilla.id)
+  const [serverOwnedCompanyIds, setServerOwnedCompanyIds] = useState<Set<string>>(() => new Set())
   const [registrosFinancieros, setRegistrosFinancieros] = useState<Record<string, RegistroFinanciero[]>>(
     registrosFinancierosSemilla,
   )
@@ -314,7 +319,8 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         if (!active || records.length === 0) return
         const owned = records.map(toPortalCompany)
         setEmpresas(owned)
-        setEmpresaActivaId(owned[0]!.id)
+        setServerOwnedCompanyIds(new Set(records.map((record) => record.id)))
+        setEmpresaActivaId(records.find((record) => record.is_active)?.id ?? owned[0]!.id)
       })
       .catch(() => {
         // Si la API de empresas no está disponible, el portal conserva la semilla visible.
@@ -339,6 +345,12 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
 
   const addEmpresa = (empresa: Empresa) => {
     setEmpresas((current) => [...current, empresa])
+    setServerOwnedCompanyIds((current) => new Set(current).add(empresa.id))
+  }
+
+  const setEmpresaActiva = async (id: string) => {
+    if (serverOwnedCompanyIds.has(id)) await activateOwnedCompany(id)
+    setEmpresaActivaId(id)
   }
 
   const updateEmpresa = (id: string, patch: Partial<Empresa>) => {
@@ -620,7 +632,8 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         empresas,
         empresaActivaId,
         empresaActiva,
-        setEmpresaActiva: setEmpresaActivaId,
+        serverOwnedCompanyIds,
+        setEmpresaActiva,
         addEmpresa,
         updateEmpresa,
         registrosFinancieros,

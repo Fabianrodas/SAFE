@@ -179,7 +179,7 @@ async def me(
     uow: Uow,
     authenticated: Annotated[AuthenticatedSession, Depends(require_current_session)],
 ) -> MeResponse:
-    user: SessionUserResponse = await current_user(uow.session, authenticated.user_id)
+    user: SessionUserResponse = await current_user(uow.session, authenticated)
     return MeResponse(user=user)
 
 

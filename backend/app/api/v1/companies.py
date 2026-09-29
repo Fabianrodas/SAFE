@@ -1,16 +1,24 @@
 """Operaciones de onboarding de empresas."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy import text
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
 from app.core.errors import UnprocessableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.companies.catalogs import validate_ruc_format
-from app.modules.companies.registration import list_owned_companies, register_company
+from app.modules.companies.registration import (
+    activate_company,
+    list_owned_companies,
+    register_company,
+    update_company,
+)
 from app.modules.companies.schemas import (
+    CompanyPatchRequest,
     CompanyRecordResponse,
     CompanyRegistrationRequest,
     CompanyRegistrationResponse,
@@ -25,7 +33,11 @@ CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 
 @router.get("", response_model=list[CompanyRecordResponse], summary="Consultar empresas propias")
 async def get_companies(uow: Uow, authenticated: CurrentSession) -> list[CompanyRecordResponse]:
-    return await list_owned_companies(uow.session, authenticated.user_id)
+    active_id = await uow.session.scalar(
+        text("SELECT empresa_activa_id FROM public.sesion_usuario WHERE sesion_id=:id"),
+        {"id": authenticated.session_id},
+    )
+    return await list_owned_companies(uow.session, authenticated.user_id, active_id)
 
 
 @router.post(
@@ -52,7 +64,37 @@ async def create_company(
         uow.session,
         authenticated.user_id,
         payload,
+        session_id=authenticated.session_id,
         ip=request.client.host if request.client is not None else None,
     )
+    await uow.commit()
+    return result
+
+
+@router.post("/{company_id}/activate", summary="Seleccionar empresa activa para esta sesión")
+async def post_activate_company(
+    company_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> dict[str, UUID]:
+    result = await activate_company(
+        uow.session, authenticated.user_id, authenticated.session_id, company_id
+    )
+    await uow.commit()
+    return {"active_company_id": result}
+
+
+@router.patch(
+    "/{company_id}", response_model=CompanyRecordResponse, summary="Editar empresa propia"
+)
+async def patch_company(
+    company_id: UUID,
+    payload: CompanyPatchRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> CompanyRecordResponse:
+    result = await update_company(uow.session, authenticated.user_id, company_id, payload)
     await uow.commit()
     return result

@@ -127,6 +127,7 @@ export type CompanyRegistrationResponse = {
   etapa_negocio: string
   created_at: string
   representante: { nombre: string }
+  active_company_id: string
 }
 
 export type OwnedCompanyRecord = {
@@ -136,8 +137,12 @@ export type OwnedCompanyRecord = {
   nombre_comercial: string
   tipo_persona: 'NATURAL' | 'JURIDICA'
   estructura_societaria: string
+  estructura_societaria_id: string
+  estado: string
+  is_active: boolean
   regimen_tributario: 'GENERAL' | 'RIMPE_EMPRENDEDOR' | 'RIMPE_NEGOCIO_POPULAR'
   actividad_economica_codigo: string
+  actividad_economica_id: string
   actividad_economica_nombre: string
   fecha_constitucion: string
   numero_empleados: number
@@ -222,6 +227,27 @@ export async function registerCompany(
 
 export function getOwnedCompanies(): Promise<OwnedCompanyRecord[]> {
   return request<OwnedCompanyRecord[]>('/companies')
+}
+
+async function companyMutation<T>(path: string, method: 'POST' | 'PATCH', payload?: unknown): Promise<T> {
+  const csrfToken = await getCsrfToken()
+  return request<T>(path, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+  })
+}
+
+export function activateOwnedCompany(id: string): Promise<{ active_company_id: string }> {
+  return companyMutation(`/companies/${encodeURIComponent(id)}/activate`, 'POST')
+}
+
+export function updateOwnedCompany<T>(id: string, payload: unknown): Promise<T> {
+  return companyMutation(`/companies/${encodeURIComponent(id)}`, 'PATCH', payload)
 }
 
 export function registerAccount(payload: RegistrationRequest): Promise<RegistrationResponse> {

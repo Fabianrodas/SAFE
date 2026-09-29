@@ -8,6 +8,9 @@ export type Empresa = {
   ruc: string
   iniciales: string
   estado: string
+  estructuraSocietariaId?: string
+  actividadEconomicaId?: string
+  regimenTributarioCodigo?: string
   plan: string
   diagnostico?: string
   diagnosticoFecha?: string
