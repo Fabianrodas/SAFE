@@ -2,7 +2,7 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S4-04; **status:** IN_PROGRESS. UE-S4-03 is implemented and agent-verified; manual QA remains pending for final review.
+- **Active phase:** UE-S4-05; **status:** IN_PROGRESS. UE-S4-04 is implemented and agent-verified; manual QA remains pending for final review.
 - **Ultima fase verificada por agente:** UE-S4-01. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
@@ -400,3 +400,16 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - QA manual pendiente para el final: confirmar un periodo con discrepancia USD 1.00 y verificar VIGENTE; probar USD 1.01 y comprobar rechazo sin cambiar estado; confirmar otra version del periodo y verificar que la anterior queda REEMPLAZADO y conserva valores; abrir/refrescar el detalle historico; validar denegacion entre empresas y revisar que el copy preexistente del wizard no cambio fuera de la nota de tolerancia.
 - Commits: feat(ue-s4-03): confirmar y versionar registros financieros; docs(ue-s4-03): registrar tolerancia y QA pendiente; fix(ue-s4-03): hacer robusta la confirmacion financiera.
 - Siguiente fase: UE-S4-04.
+
+
+### UE-S4-04 - checkpoint 2026-09-29
+
+- D38 cierra el gate del parser: el vocabulario financiero observado en magnitudes derivadas e indicadores solo necesita numeros decimales, variables ASCII en mayuscula, parentesis y operaciones +, -, * y /. No se admiten funciones; las funciones de formulas de obligaciones pertenecen a otras fases. Division entre cero conserva el resultado previo de 0.
+- Se agrego un parser recursivo que construye AST tipado y evalua nodos permitidos sin eval/exec. Rechaza sintaxis JS/propiedades/llamadas, variables desconocidas, resultados no finitos, formula mayor a 512 caracteres, mas de 256 tokens o mas de 32 niveles anidados.
+- Los indicadores y magnitudes derivadas del calculo financiero existente ahora se expresan como formulas y se evalua con el interprete seguro. No hubo migracion ni cambio backend; safe_dev sigue en 0012_financial_draft_idx.
+- Tests parser: 11 casos de AST/precedencia, expresiones golden de la semilla, division por cero, variable desconocida, payloads ejecutables y limites. Calculo: 3 tests de tolerancia exacta y resultados golden de indicadores.
+- Backend: check.py 7/7; pytest 211/211; Ruff, formato, mypy, compileall y Alembic PASS. Sin cambios backend; validacion completa repetida.
+- Frontend: Vitest 67/67; build PASS (warning existente de bundle principal ~1.20 MB); ESLint 0 errores/78 warnings heredados; Playwright serial 13/13 PASS. El QA headless ejercito detalles financieros, refresco y estados tras la fase previa; Chrome DevTools MCP no esta disponible, se uso el fallback Playwright.
+- QA manual pendiente para el final: abrir un detalle financiero y comparar LIQ_01, LIQ_02, SOL_01, REN_04 y REN_08 con las formulas de referencia; verificar cero como resultado de denominador cero en una empresa sin saldos relevantes; refrescar y confirmar valores estables; repetir una confirmacion financiera y verificar que el parser no altero el estado/versionado de S4-03; revisar que las pantallas conservan su diseno/copy.
+- Commits: feat(ue-s4-04): agregar parser financiero seguro y docs(ue-s4-04): registrar gramatica y validaciones.
+- Siguiente fase: UE-S4-05.
