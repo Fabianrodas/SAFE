@@ -31,7 +31,7 @@
 | UE-S4-05 | Usuario Empresa | Sprint 4 | Cálculo y persistencia de indicadores | ✅ | ⬜ |
 | UE-S4-06 | Usuario Empresa | Sprint 4 | Benchmarks, percentiles y comparación histórica | ✅ | ⬜ |
 | UE-S4-07 | Usuario Empresa | Sprint 4 | Dashboard agregado de Empresa | ✅ | ⬜ |
-| UE-S4-08 | Usuario Empresa | Sprint 4 | Catálogo normativo, obligaciones y reglas | ⬜ | ⬜ |
+| UE-S4-08 | Usuario Empresa | Sprint 4 | Catálogo normativo, obligaciones y reglas | ✅ | ⬜ |
 | UE-S4-09 | Usuario Empresa | Sprint 4 | Generación/calendario/cumplimiento de obligaciones | ⬜ | ⬜ |
 | UE-S4-10 | Usuario Empresa | Sprint 4 | Notificaciones y recordatorios tributarios | ⬜ | ⬜ |
 | UE-S5-01 | Usuario Empresa | Sprint 5 | Diagnóstico empresarial trazable | ⬜ | ⬜ |
