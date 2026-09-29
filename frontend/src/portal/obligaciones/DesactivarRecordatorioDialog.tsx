@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAccessibleDialog } from '@/portal/plan/useAccessibleDialog'
@@ -9,15 +10,26 @@ export function DesactivarRecordatorioDialog({
 }: {
   abierto: boolean
   onCerrar: () => void
-  onConfirmar: () => void
+  onConfirmar: () => void | Promise<void>
 }) {
   const { dialogRef, titleRef } = useAccessibleDialog(abierto, onCerrar)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   if (!abierto) return null
 
-  const confirmar = () => {
-    onConfirmar()
-    onCerrar()
+  const confirmar = async () => {
+    if (guardando) return
+    setGuardando(true)
+    setError(null)
+    try {
+      await onConfirmar()
+      onCerrar()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos desactivar el recordatorio.')
+    } finally {
+      setGuardando(false)
+    }
   }
 
   return (
@@ -62,10 +74,11 @@ export function DesactivarRecordatorioDialog({
           <Button variant="outline" onClick={onCerrar}>
             Volver
           </Button>
-          <Button className="bg-destructive text-white hover:bg-destructive/90" onClick={confirmar}>
-            Desactivar
+          <Button className="bg-destructive text-white hover:bg-destructive/90" onClick={() => void confirmar()} disabled={guardando}>
+            {guardando ? 'Guardando…' : 'Desactivar'}
           </Button>
         </div>
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       </div>
     </div>
   )

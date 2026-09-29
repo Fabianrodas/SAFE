@@ -7,6 +7,7 @@ export type PanelItem = {
   mensaje: string
   fecha: string
   tono: Tono
+  onSelect?: () => void | Promise<void>
 }
 
 export function NotificationsPanel({

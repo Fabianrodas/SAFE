@@ -260,6 +260,7 @@ export type CompanyObligationItem = {
   fecha_cumplimiento: string | null
   notas: string | null
   recordatorio_activo: boolean
+  antelacion_dias: number | null
 }
 
 export type CompanyObligations = {
@@ -282,6 +283,24 @@ export type ObligationCompletion = {
   notas: string | null
   verificacion_externa: false
   mensaje: string
+}
+
+export type ReminderPreference = { id: string; activo: boolean; dias_anticipacion: number }
+export type ApiNotification = {
+  id: string
+  tipo: string
+  titulo: string
+  mensaje: string
+  prioridad: string
+  leida: boolean
+  enlace_destino: string | null
+  created_at: string
+}
+export type NotificationList = { items: ApiNotification[] }
+export type ReminderProcessing = {
+  created_count: number
+  email_sent_count: number
+  email_failed_count: number
 }
 
 export type SaveFinancialDraft = {
@@ -787,6 +806,46 @@ export function getCompanyObligations(
   return request<CompanyObligations>(
     `/companies/${encodeURIComponent(companyId)}/obligations?${query.toString()}`,
   )
+}
+
+export async function updateCompanyObligationReminder(
+  companyId: string,
+  obligationId: string,
+  activo: boolean,
+  diasAnticipacion = 7,
+): Promise<ReminderPreference> {
+  const csrfToken = await getCsrfToken()
+  return request<ReminderPreference>(`/companies/${companyId}/obligations/${obligationId}/reminder`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ activo, dias_anticipacion: diasAnticipacion }),
+  })
+}
+
+export function getNotifications(): Promise<NotificationList> {
+  return request<NotificationList>('/notifications')
+}
+
+export async function markNotificationRead(id: string): Promise<{ id: string; leida: true; read_at: string }> {
+  const csrfToken = await getCsrfToken()
+  return request(`/notifications/${id}/read`, {
+    method: 'PATCH',
+    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+  })
+}
+
+function localDateIso(value: Date): string {
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${value.getFullYear()}-${month}-${day}`
+}
+
+export async function processTaxReminders(asOf = localDateIso(new Date())): Promise<ReminderProcessing> {
+  const csrfToken = await getCsrfToken()
+  return request<ReminderProcessing>(`/notifications/reminders/process?as_of=${encodeURIComponent(asOf)}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+  })
 }
 
 export function generateCompanyObligations(

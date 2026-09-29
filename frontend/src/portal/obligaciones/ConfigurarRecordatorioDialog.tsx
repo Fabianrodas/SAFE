@@ -16,17 +16,27 @@ export function ConfigurarRecordatorioDialog({
   abierto: boolean
   valorInicial?: number
   onCerrar: () => void
-  onGuardar: (dias: number) => void
+  onGuardar: (dias: number) => void | Promise<void>
 }) {
   const [dias, setDias] = useState(valorInicial ?? 7)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const { dialogRef, titleRef } = useAccessibleDialog(abierto, onCerrar)
 
   if (!abierto) return null
 
-  const confirmar = () => {
-    if (!Number.isFinite(dias) || dias < 1) return
-    onGuardar(dias)
-    onCerrar()
+  const confirmar = async () => {
+    if (!Number.isFinite(dias) || dias < 1 || dias > 90 || guardando) return
+    setGuardando(true)
+    setError(null)
+    try {
+      await onGuardar(dias)
+      onCerrar()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos guardar el recordatorio.')
+    } finally {
+      setGuardando(false)
+    }
   }
 
   return (
@@ -103,10 +113,11 @@ export function ConfigurarRecordatorioDialog({
           <Button variant="outline" onClick={onCerrar}>
             Cancelar
           </Button>
-          <Button onClick={confirmar} disabled={!Number.isFinite(dias) || dias < 1}>
-            Activar recordatorio
+          <Button onClick={() => void confirmar()} disabled={!Number.isFinite(dias) || dias < 1 || dias > 90 || guardando}>
+            {guardando ? 'Guardando…' : 'Activar recordatorio'}
           </Button>
         </div>
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       </div>
     </div>
   )

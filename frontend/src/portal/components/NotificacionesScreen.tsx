@@ -2,7 +2,7 @@ import { AlertsNotificationsScreen } from './AlertsNotificationsScreen'
 import { useNotificationItems } from './useTopbarItems'
 
 export function NotificacionesScreen() {
-  const items = useNotificationItems()
+  const items = useNotificationItems(true)
   return (
     <AlertsNotificationsScreen
       titulo="Notificaciones"

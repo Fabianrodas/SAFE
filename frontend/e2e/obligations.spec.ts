@@ -100,6 +100,24 @@ test('declara cumplimiento en backend sin atribuir verificación externa', async
   expect(diagnostics.consoleErrors).toEqual([])
 })
 
+test('persiste el intervalo del recordatorio desde el detalle de obligación', async ({ page }) => {
+  const diagnostics = await setup(page, [obligation])
+  let reminderPayload: unknown
+  await page.route(`**/api/v1/companies/${companyId}/obligations/${obligation.id}/reminder`, async (route) => {
+    reminderPayload = route.request().postDataJSON()
+    return route.fulfill({ json: { id: obligation.id, activo: true, dias_anticipacion: 5 } })
+  })
+  await page.goto(`/app/obligaciones/${obligation.id}`)
+  await page.getByRole('button', { name: 'Configurar recordatorio' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '5 días' }).first().click()
+  await page.getByRole('button', { name: 'Activar recordatorio' }).click()
+
+  await expect(page.getByRole('button', { name: 'Recordatorio activado · 5d antes' })).toBeVisible()
+  expect(reminderPayload).toEqual({ activo: true, dias_anticipacion: 5 })
+  expect(diagnostics.pageErrors).toEqual([])
+  expect(diagnostics.consoleErrors).toEqual([])
+})
+
 test('un deep link inexistente se consulta una sola vez y muestra el estado no encontrado', async ({ page }) => {
   const diagnostics = await setup(page, [])
   await page.goto('/app/obligaciones/22222222-2222-4222-8222-222222222222')

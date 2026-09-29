@@ -34,6 +34,9 @@ import {
   registerCompany,
   updateAccount,
   updateAccountPreferences,
+  updateCompanyObligationReminder,
+  getNotifications,
+  markNotificationRead,
   updateOwnedCompany,
   validateCompanyRuc,
   verifyEmail,
@@ -572,6 +575,32 @@ describe('public SAFE API client', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/account/preferences', expect.objectContaining({
       method: 'PATCH',
       body: JSON.stringify({ notificaciones_correo: false }),
+    }))
+  })
+
+  it('persists obligation reminder preferences and reads the server notification inbox', async () => {
+    const reminder = { id: 'obligation-1', activo: true, dias_anticipacion: 5 }
+    const inbox = { items: [{ id: 'notice-1', tipo: 'RECORDATORIO_TRIBUTARIO' }] }
+    const read = { id: 'notice-1', leida: true, read_at: '2026-09-29T12:00:00Z' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-reminder' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(reminder), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(inbox), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-read' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(read), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(updateCompanyObligationReminder('company-1', 'obligation-1', true, 5)).resolves.toEqual(reminder)
+    await expect(getNotifications()).resolves.toEqual(inbox)
+    await expect(markNotificationRead('notice-1')).resolves.toEqual(read)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/companies/company-1/obligations/obligation-1/reminder', expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({ activo: true, dias_anticipacion: 5 }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/notifications', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/notifications/notice-1/read', expect.objectContaining({
+      method: 'PATCH',
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-read' }),
     }))
   })
 

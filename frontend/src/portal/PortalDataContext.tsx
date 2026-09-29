@@ -6,6 +6,7 @@ import {
   getCompanyObligations,
   getCompanyDemoMarker,
   getOwnedCompanies,
+  updateCompanyObligationReminder,
   type ObligationCompletion,
   type ObligationGeneration,
   type OwnedCompanyRecord,
@@ -144,8 +145,8 @@ type PortalDataContextValue = {
   refreshCompanyObligations: (empresaId: string) => Promise<void>
   generateCompanyObligations: (empresaId: string) => Promise<ObligationGeneration>
   marcarObligacionCumplida: (empresaId: string, id: string) => Promise<ObligationCompletion | null>
-  activarRecordatorioObligacion: (empresaId: string, id: string, diasAnticipacion: number) => void
-  desactivarRecordatorioObligacion: (empresaId: string, id: string) => void
+  activarRecordatorioObligacion: (empresaId: string, id: string, diasAnticipacion: number) => Promise<void>
+  desactivarRecordatorioObligacion: (empresaId: string, id: string) => Promise<void>
   simulaciones: Record<string, Simulacion[]>
   guardarSimulacion: (empresaId: string, sim: Simulacion) => void
   solicitudesContacto: Record<string, SolicitudContacto[]>
@@ -436,6 +437,7 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
           ...(item.monto_estimado === null ? {} : { montoEstimado: Number(item.monto_estimado) }),
           ...(item.fecha_cumplimiento === null ? {} : { fechaCumplimiento: item.fecha_cumplimiento.slice(0, 10) }),
           recordatorioActivo: item.recordatorio_activo,
+          ...(item.antelacion_dias === null ? {} : { diasAnticipacion: item.antelacion_dias }),
           ...(item.notas === null ? {} : { notas: item.notas }),
         })),
       }))
@@ -511,7 +513,10 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     return null
   }
 
-  const activarRecordatorioObligacion = (empresaId: string, id: string, diasAnticipacion: number) => {
+  const activarRecordatorioObligacion = async (empresaId: string, id: string, diasAnticipacion: number) => {
+    if (serverOwnedCompanyIds.has(empresaId)) {
+      await updateCompanyObligationReminder(empresaId, id, true, diasAnticipacion)
+    }
     setObligacionesEmpresa((current) => ({
       ...current,
       [empresaId]: (current[empresaId] ?? []).map((o) =>
@@ -520,7 +525,11 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     }))
   }
 
-  const desactivarRecordatorioObligacion = (empresaId: string, id: string) => {
+  const desactivarRecordatorioObligacion = async (empresaId: string, id: string) => {
+    const obligation = (obligacionesEmpresa[empresaId] ?? []).find((item) => item.id === id)
+    if (serverOwnedCompanyIds.has(empresaId)) {
+      await updateCompanyObligationReminder(empresaId, id, false, obligation?.diasAnticipacion ?? 7)
+    }
     setObligacionesEmpresa((current) => ({
       ...current,
       [empresaId]: (current[empresaId] ?? []).map((o) =>

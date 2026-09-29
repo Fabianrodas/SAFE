@@ -37,16 +37,28 @@ export function AlertsNotificationsScreen({
         </p>
       ) : (
         <section className="overflow-hidden rounded-xl border border-line bg-card">
-          {items.map((item) => (
-            <div key={item.id} className="border-b border-line/70 px-4.5 py-3.5 last:border-b-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT_CLASSES[item.tono]}`} aria-hidden="true" />
-                <span className="text-[14px] font-semibold text-ink-900">{item.titulo}</span>
-                <span className="ml-auto whitespace-nowrap text-[12px] text-ink-500">{item.fecha}</span>
+          {items.map((item) => {
+            const content = (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT_CLASSES[item.tono]}`} aria-hidden="true" />
+                  <span className="text-[14px] font-semibold text-ink-900">{item.titulo}</span>
+                  <span className="ml-auto whitespace-nowrap text-[12px] text-ink-500">{item.fecha}</span>
+                </div>
+                <p className="mt-1.5 pl-4 text-left text-[13px] leading-relaxed text-ink-700">{item.mensaje}</p>
+              </>
+            )
+            return (
+              <div key={item.id} className="border-b border-line/70 px-4.5 py-3.5 last:border-b-0">
+                {item.onSelect ? (
+                  <button type="button" onClick={() => void item.onSelect?.()} className="w-full text-left">
+                    {content}
+                    <span className="sr-only">Marcar como leída</span>
+                  </button>
+                ) : content}
               </div>
-              <p className="mt-1.5 pl-4 text-[13px] leading-relaxed text-ink-700">{item.mensaje}</p>
-            </div>
-          ))}
+            )
+          })}
         </section>
       )}
     </section>
