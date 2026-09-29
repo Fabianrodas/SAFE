@@ -29,7 +29,7 @@
 | UE-S4-03 | Usuario Empresa | Sprint 4 | Cuadre, confirmación y versionamiento financiero | ✅ | ⬜ |
 | UE-S4-04 | Usuario Empresa | Sprint 4 | Parser seguro de fórmulas y AST | ✅ | ⬜ |
 | UE-S4-05 | Usuario Empresa | Sprint 4 | Cálculo y persistencia de indicadores | ✅ | ⬜ |
-| UE-S4-06 | Usuario Empresa | Sprint 4 | Benchmarks, percentiles y comparación histórica | ⬜ | ⬜ |
+| UE-S4-06 | Usuario Empresa | Sprint 4 | Benchmarks, percentiles y comparación histórica | ✅ | ⬜ |
 | UE-S4-07 | Usuario Empresa | Sprint 4 | Dashboard agregado de Empresa | ⬜ | ⬜ |
 | UE-S4-08 | Usuario Empresa | Sprint 4 | Catálogo normativo, obligaciones y reglas | ⬜ | ⬜ |
 | UE-S4-09 | Usuario Empresa | Sprint 4 | Generación/calendario/cumplimiento de obligaciones | ⬜ | ⬜ |

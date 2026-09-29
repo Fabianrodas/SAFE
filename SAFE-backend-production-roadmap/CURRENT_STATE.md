@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S4-06; **status:** IN_PROGRESS. UE-S4-05 is implemented and agent-verified; manual QA remains pending for final review.
-- **Ultima fase verificada por agente:** UE-S4-05. Manual QA for accumulated phases remains pending for final review.
+- **Active phase:** UE-S4-07; **status:** IN_PROGRESS. UE-S4-06 is implemented and agent-verified; manual QA for accumulated phases remains pending for final review.
+- **Ultima fase verificada por agente:** UE-S4-06. Manual QA for accumulated phases remains pending for final review.
 - **UE-S4-05 checkpoint:** Migration `0013_financial_indicators` seeds 23 validated MVP indicators and 12 derived magnitudes, persists configurable compatibility thresholds, makes result values nullable only for `NO_DISPONIBLE`, and stores immutable formula/version plus derived-formula snapshots. Confirmation calculates and inserts results in the same transaction; a nested authenticated read endpoint exposes saved history. `/app/indicadores` now loads real financial records/results and shows a recoverable provisional-view warning if the result endpoint is unavailable.
 - **D39:** Thresholds use the current UI cutoffs until the admin editor exposes them; industry percentiles remain comparison data. The two formula differences between `semilla.json` and current UI formulas are recorded in `14_DECISIONS_GATES.md`.
 - **S4-05 verification:** `backend/check.py` 7/7; pytest 231/231, including disposable migration downgrade/upgrade; `safe_dev` and `safe_test` at `0013_financial_indicators`; frontend Vitest 68/68, production build PASS (existing ~1.2 MB chunk warning), ESLint 0 errors/78 existing warnings, Playwright 13/13. Browser integration used Playwright headless because the required Node REPL tool for in-app Chrome DevTools was not available. S4-05 manual QA remains pending.
@@ -417,3 +417,15 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - QA manual pendiente para el final: abrir un detalle financiero y comparar LIQ_01, LIQ_02, SOL_01, REN_04 y REN_08 con las formulas de referencia; verificar cero como resultado de denominador cero en una empresa sin saldos relevantes; refrescar y confirmar valores estables; repetir una confirmacion financiera y verificar que el parser no altero el estado/versionado de S4-03; revisar que las pantallas conservan su diseno/copy.
 - Commits: feat(ue-s4-04): agregar parser financiero seguro y docs(ue-s4-04): registrar gramatica y validaciones.
 - Siguiente fase: UE-S4-05.
+
+### UE-S4-06 - checkpoint 2026-09-29
+
+- D40 cierra la fuente de benchmarks: `safe_dev` no tiene benchmarks activos y la semilla está sin procedencia verificable. Solo se comparan referencias activas compatibles con cluster/tamaño/periodo y con fuente y muestra válidas; sin match se informa “Sin benchmark aplicable” y no se extrapola fuera de P10–P90.
+- Se añadieron comparación de registros confirmados y consulta paginada de historial persistido, ambos con ownership server-side. Valores, variaciones, semáforos, percentiles y charts en Indicadores, Todos y Comparar leen los resultados guardados. No se requirió migración; bases siguen en `0013_financial_indicators`.
+- La revisión independiente detectó series históricas desalineadas cuando faltan valores. Se corrigió conservando el índice temporal y cortando líneas en huecos; nuevos tests cubren alineación y segmentación. También se corrigió la carrera de contexto de empresa al cargar un detalle tras refresh.
+- Backend: `check.py` 7/7 y pytest 240/240; Ruff, formato, mypy, compileall y Alembic PASS. Pruebas nuevas cubren interpolación, orden, límites percentiles, fecha/vigencia, ausencia de benchmark, ownership y validación de historial.
+- Frontend: Vitest 73/73; build PASS (aviso conocido de chunk principal ~1.20 MB); ESLint 0 errores y 77 warnings preexistentes; Playwright 14/14. El E2E financiero focal también pasó 3/3. El primer E2E integral dio un timeout transitorio de correo bajo carga; pasó 1/1 al aislarlo y el segundo pase integral quedó verde.
+- Browser QA: Chrome DevTools MCP no está disponible en este entorno; Playwright headless se usó como fallback documentado. Los E2E verificaron comparación con y sin benchmark, refresh financiero, reintento 503, historial persistido y ausencia de errores JS en el flujo focal.
+- QA manual pendiente para el cierre final: comparar dos periodos con y sin benchmark; revisar fuente, muestra y percentil; comprobar “Sin benchmark aplicable”; cambiar de empresa y confirmar que no persiste el historial anterior; refrescar y revisar charts con periodos faltantes; revisar copy/diseño y flujos S4-05.
+- Commits: `feat(ue-s4-06): comparar historial y benchmarks sectoriales` y fixes/registros asociados.
+- Siguiente fase: UE-S4-07.
