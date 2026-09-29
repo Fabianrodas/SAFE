@@ -60,10 +60,46 @@ const PASO_POR_BLOQUE: Record<FinancialConceptInput['bloque'], 2 | 3 | 4 | 5 | 6
   COMPLEMENTARIO: 9,
 }
 
-function campoKeyDeConcepto(codigo: string): CampoFinancieroKey {
+export function campoKeyDeConcepto(codigo: string): CampoFinancieroKey {
   const entry = Object.entries(CODIGO_POR_CAMPO).find(([, conceptCode]) => conceptCode === codigo)
   if (entry) return entry[0] as CampoFinancieroKey
   return codigo.toLowerCase().replace(/_([a-z0-9])/g, (_, character: string) => character.toUpperCase()) as CampoFinancieroKey
+}
+
+export function registroDesdeBorrador(remoto: {
+  id: string
+  periodo: string
+  version: number
+  observaciones: string | null
+  valores: Record<string, string>
+}): RegistroFinanciero {
+  const registro = crearRegistroVacio()
+  const values = { ...registro }
+  for (const [campo, codigo] of Object.entries(CODIGO_POR_CAMPO)) {
+    const value = remoto.valores[codigo]
+    if (value !== undefined) values[campo as CampoFinancieroKey] = Number(value)
+  }
+  return {
+    ...values,
+    id: remoto.id,
+    periodo: remoto.periodo,
+    version: remoto.version,
+    estado: 'BORRADOR',
+    observaciones: remoto.observaciones ?? '',
+  }
+}
+
+export function valoresDesdeRegistro(
+  registro: RegistroFinanciero,
+  conceptos: FinancialConceptInput[],
+): Record<string, string> {
+  const values: Record<string, string> = {}
+  for (const concept of conceptos) {
+    const key = campoKeyDeConcepto(concept.codigo)
+    const value = registro[key]
+    if (typeof value === 'number' && Number.isFinite(value)) values[concept.codigo] = String(value)
+  }
+  return values
 }
 
 export function camposPorEsquema(conceptos: FinancialConceptInput[]): Record<2 | 3 | 4 | 5 | 6 | 7 | 8 | 9, CampoDefinicion[]> {

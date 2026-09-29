@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getMyFinancialInputSchema, type FinancialInputSchema } from '@/api/public'
+import {
+  getCompanyFinancialDraft,
+  getMyFinancialInputSchema,
+  saveCompanyFinancialDraft,
+  type FinancialInputSchema,
+} from '@/api/public'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -8,7 +13,15 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
 import { activoTotal, descuadreBalance, pasivoTotal, patrimonio, utilidadNeta } from './calculo'
 import { formatUSD } from './formato'
-import { camposPorEsquema, crearRegistroVacio, PASOS, type CampoDefinicion, type WizardStep } from './wizard-steps'
+import {
+  camposPorEsquema,
+  crearRegistroVacio,
+  registroDesdeBorrador,
+  valoresDesdeRegistro,
+  PASOS,
+  type CampoDefinicion,
+  type WizardStep,
+} from './wizard-steps'
 
 function validarPaso(
   paso: WizardStep,
@@ -84,10 +97,17 @@ export function NuevaCargaScreen() {
   const [schemaErrorCompanyId, setSchemaErrorCompanyId] = useState<string | null>(null)
   const [schemaRetry, setSchemaRetry] = useState(0)
   const activeSchemaRequestKey = useRef<string | null>(null)
+  const activeDraftRequestKey = useRef<string | null>(null)
+  const [registroRemoto, setRegistroRemoto] = useState<RegistroFinanciero | null>(null)
+  const [draftLoadError, setDraftLoadError] = useState(false)
+  const [draftRetry, setDraftRetry] = useState(0)
+  const [draftSaveError, setDraftSaveError] = useState('')
+  const [savingDraft, setSavingDraft] = useState(false)
 
-  const registroExistente = id
+  const registroLocal = id
     ? (registrosFinancieros[empresaActiva.id] ?? []).find((r) => r.id === id)
     : undefined
+  const registroExistente = registroLocal ?? (registroRemoto?.id === id ? registroRemoto : undefined)
 
   const [draft, setDraft] = useState<RegistroFinanciero>(registroExistente ?? crearRegistroVacio())
   const [step, setStep] = useState<WizardStep>(1)
@@ -118,6 +138,23 @@ export function NuevaCargaScreen() {
       })
   }, [empresaActiva.id, schemaRetry, companyContextLoading, companyContextUnavailable])
 
+  useEffect(() => {
+    if (!id || registroLocal || companyContextLoading || companyContextUnavailable) return
+    const requestKey = `${empresaActiva.id}:${id}`
+    if (activeDraftRequestKey.current === requestKey) return
+    activeDraftRequestKey.current = requestKey
+    setDraftLoadError(false)
+    getCompanyFinancialDraft(empresaActiva.id, id)
+      .then((remote) => {
+        if (activeDraftRequestKey.current === requestKey) {
+          setRegistroRemoto(registroDesdeBorrador(remote))
+        }
+      })
+      .catch(() => {
+        if (activeDraftRequestKey.current === requestKey) setDraftLoadError(true)
+      })
+  }, [id, empresaActiva.id, registroLocal, companyContextLoading, companyContextUnavailable, draftRetry])
+
   // Si la empresa activa cambia (p. ej. desde el CompanySwitcher del Topbar) o la ruta
   // apunta a un :id distinto, el draft local (congelado por useState) queda desincronizado
   // de `registroExistente` (que sí se recalcula en cada render). Sin este efecto, "Guardar
@@ -128,7 +165,7 @@ export function NuevaCargaScreen() {
     setMaxStepReached(1)
     setErrores({})
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaActiva.id, id])
+  }, [empresaActiva.id, id, registroRemoto])
 
   const esEdicion = Boolean(registroExistente)
 
@@ -168,9 +205,31 @@ export function NuevaCargaScreen() {
     }
   }
 
-  const handleGuardarBorrador = () => {
-    persistir({ ...draft, estado: 'BORRADOR', updatedAt: new Date().toISOString() })
-    navigate('/app/financiero')
+  const handleGuardarBorrador = async () => {
+    const schema = financialSchema
+    if (!schema) return
+    if (!draft.periodo) {
+      setErrores({ periodo: 'Selecciona el periodo.' })
+      setStep(1)
+      return
+    }
+    setSavingDraft(true)
+    setDraftSaveError('')
+    try {
+      const remote = await saveCompanyFinancialDraft(empresaActiva.id, {
+        periodo: draft.periodo,
+        valores: valoresDesdeRegistro(draft, schema.conceptos),
+        observaciones: draft.observaciones || null,
+      })
+      const saved = registroDesdeBorrador(remote)
+      if (esEdicion) updateRegistroFinanciero(empresaActiva.id, draft.id, saved)
+      else addRegistroFinanciero(empresaActiva.id, saved)
+      navigate('/app/financiero')
+    } catch (error) {
+      setDraftSaveError(error instanceof Error ? error.message : 'No pudimos guardar el borrador. Inténtalo de nuevo.')
+    } finally {
+      setSavingDraft(false)
+    }
   }
 
   const descuadre = descuadreBalance(draft)
@@ -181,6 +240,28 @@ export function NuevaCargaScreen() {
   }
   if (companyContextUnavailable) {
     return <p role="alert" className="py-6 text-sm text-destructive">No pudimos confirmar la empresa activa. Recarga para intentarlo de nuevo.</p>
+  }
+  if (draftLoadError) {
+    return (
+      <section role="alert" className="rounded-xl border border-line bg-card p-6">
+        <h1 className="text-xl font-semibold">No pudimos cargar este borrador</h1>
+        <p className="mt-2 text-sm text-ink-700">Revisa tu conexión e intenta nuevamente.</p>
+        <button
+          type="button"
+          className="mt-4 min-h-11 rounded-lg bg-navy-600 px-4 text-sm font-semibold text-white"
+          onClick={() => {
+            activeDraftRequestKey.current = null
+            setDraftLoadError(false)
+            setDraftRetry((attempt) => attempt + 1)
+          }}
+        >
+          Reintentar
+        </button>
+      </section>
+    )
+  }
+  if (id && !registroExistente && !draftLoadError) {
+    return <p role="status" className="py-6 text-sm text-ink-500">Cargando borrador financiero…</p>
   }
   if (schemaErrorCompanyId === empresaActiva.id) {
     return (
@@ -261,6 +342,12 @@ export function NuevaCargaScreen() {
           </li>
         ))}
       </ol>
+
+      {draftSaveError && (
+        <p role="alert" className="rounded-lg border border-danger-soft bg-danger-soft p-3 text-sm text-destructive">
+          {draftSaveError}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-4.5 lg:grid-cols-[1fr_280px] lg:items-start">
       <section className="rounded-xl border border-line bg-card p-5">
@@ -354,9 +441,10 @@ export function NuevaCargaScreen() {
           <button
             type="button"
             onClick={handleGuardarBorrador}
+            disabled={savingDraft}
             className="min-h-11 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700"
           >
-            Guardar borrador
+            {savingDraft ? 'Guardando…' : 'Guardar borrador'}
           </button>
           {step < 10 ? (
             <button

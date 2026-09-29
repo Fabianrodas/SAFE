@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FinancialConceptInput } from '@/api/public'
-import { camposPorEsquema } from './wizard-steps'
+import { camposPorEsquema, registroDesdeBorrador, valoresDesdeRegistro } from './wizard-steps'
 
 function concept(overrides: Partial<FinancialConceptInput> & Pick<FinancialConceptInput, 'codigo' | 'bloque' | 'nombre'>): FinancialConceptInput {
   return {
@@ -36,5 +36,19 @@ describe('financial wizard schema mapping', () => {
     ])
     expect(fields[2]).toEqual([{ key: 'efectivoEquivalentes', label: 'Efectivo desde DB' }])
     expect(fields[9]).toEqual([])
+  })
+
+  it('maps persisted decimal values back into the wizard and serializes them as strings', () => {
+    const record = registroDesdeBorrador({
+      id: 'draft-1', periodo: '2026-08-01', version: 2, observaciones: null,
+      valores: { EFECTIVO: '1234.50', CAPEX: '1.2500' },
+    })
+    expect(record.efectivoEquivalentes).toBe(1234.5)
+    expect(record.capex).toBe(1.25)
+    expect(record.estado).toBe('BORRADOR')
+    expect(valoresDesdeRegistro(record, [
+      concept({ codigo: 'EFECTIVO', nombre: 'Efectivo', bloque: 'ACTIVO' }),
+      concept({ codigo: 'CAPEX', nombre: 'CAPEX', bloque: 'COMPLEMENTARIO' }),
+    ])).toEqual({ EFECTIVO: '1234.5', CAPEX: '1.25' })
   })
 })

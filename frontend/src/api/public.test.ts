@@ -8,6 +8,9 @@ import {
   getMyPayments,
   getMyTutorials,
   getMyFinancialInputSchema,
+  getMyFinancialDrafts,
+  getCompanyFinancialDraft,
+  saveCompanyFinancialDraft,
   createPaymentMethod,
   cancelScheduledSubscriptionPlan,
   getCompanyDemoMarker,
@@ -94,6 +97,56 @@ describe('financial input schema API', () => {
 
     await expect(getMyFinancialInputSchema()).resolves.toEqual(schema)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/financial-input-schema', { credentials: 'include' })
+  })
+})
+
+describe('financial drafts API', () => {
+  it('loads persisted drafts and fetches a draft for direct edit routes', async () => {
+    const draft = {
+      id: 'draft-1', empresa_id: 'company-1', periodo: '2026-08-01', version: 1,
+      estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00',
+      descuadre_balance: '0.00', balance_cuadrado: true, observaciones: null,
+      valores: { CAPEX: '1.2500' },
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([draft]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(draft), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMyFinancialDrafts()).resolves.toEqual([draft])
+    await expect(getCompanyFinancialDraft('company-1', 'draft-1')).resolves.toEqual(draft)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/me/financial-drafts', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/companies/company-1/financial-drafts/draft-1',
+      { credentials: 'include' },
+    )
+  })
+
+  it('saves exact decimal strings with CSRF protection', async () => {
+    const draft = { id: 'draft-1', estado: 'BORRADOR', valores: { CAPEX: '1.2500' } }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-finance' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(draft), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(saveCompanyFinancialDraft('company-1', {
+      periodo: '2026-08-01', valores: { CAPEX: '1.2500' }, observaciones: null,
+    })).resolves.toEqual(draft)
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/companies/company-1/financial-drafts',
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-finance',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ periodo: '2026-08-01', valores: { CAPEX: '1.2500' }, observaciones: null }),
+      },
+    )
   })
 })
 

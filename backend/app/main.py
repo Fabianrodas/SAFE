@@ -11,6 +11,7 @@ from app.api.v1.account import router as account_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.catalogs import router as catalogs_router
 from app.api.v1.companies import router as companies_router
+from app.api.v1.financial_drafts import router as financial_drafts_router
 from app.api.v1.financial_schema import router as financial_schema_router
 from app.api.v1.health import router as health_router
 from app.api.v1.legal import router as legal_router
@@ -95,6 +96,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.dependency_overrides[get_settings] = lambda: settings
     app.include_router(health_router, prefix=settings.api_v1_prefix)
     app.include_router(financial_schema_router, prefix=settings.api_v1_prefix)
+    app.include_router(financial_drafts_router, prefix=settings.api_v1_prefix)
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
     app.include_router(account_router, prefix=settings.api_v1_prefix)
     app.include_router(catalogs_router, prefix=settings.api_v1_prefix)

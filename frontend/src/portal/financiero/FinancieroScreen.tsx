@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { getMyFinancialDrafts } from '@/api/public'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Eye, Landmark, Lock, Search, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
@@ -10,6 +11,7 @@ import { AlertBox } from '@/portal/components/AlertBox'
 import { Badge } from '@/portal/components/Badge'
 import { Card } from '@/portal/components/Card'
 import { Pagination } from '@/portal/components/Pagination'
+import { registroDesdeBorrador } from './wizard-steps'
 
 const ESTADO_BADGE: Record<RegistroFinanciero['estado'], string> = {
   BORRADOR: 'bg-amber-soft text-amber-deep',
@@ -19,11 +21,53 @@ const ESTADO_BADGE: Record<RegistroFinanciero['estado'], string> = {
 
 export function FinancieroScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, registrosFinancieros } = usePortalData()
+  const {
+    empresaActiva,
+    registrosFinancieros,
+    companyContextLoading,
+    companyContextUnavailable,
+  } = usePortalData()
+  const [borradoresApi, setBorradoresApi] = useState<RegistroFinanciero[]>([])
+  const [empresaBorradoresApi, setEmpresaBorradoresApi] = useState<string | null>(null)
+  const [errorEmpresaBorradores, setErrorEmpresaBorradores] = useState<string | null>(null)
+  const [errorRevisionBorradores, setErrorRevisionBorradores] = useState(-1)
+  const [reintentoBorradores, setReintentoBorradores] = useState(0)
   const [filtroEstado, setFiltroEstado] = useState<'todos' | RegistroFinanciero['estado']>('todos')
   const [busqueda, setBusqueda] = useState('')
 
-  const registros = registrosFinancieros[empresaActiva.id] ?? []
+  useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
+    let cancelled = false
+    getMyFinancialDrafts()
+      .then((rows) => {
+        if (!cancelled) {
+          setBorradoresApi(rows.map(registroDesdeBorrador))
+          setEmpresaBorradoresApi(empresaActiva.id)
+          setErrorEmpresaBorradores(null)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setErrorEmpresaBorradores(empresaActiva.id)
+          setErrorRevisionBorradores(reintentoBorradores)
+        }
+      })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, reintentoBorradores, companyContextLoading, companyContextUnavailable])
+
+  const registrosLocales = registrosFinancieros[empresaActiva.id] ?? []
+  const registros = useMemo(() => {
+    const drafts = empresaBorradoresApi === empresaActiva.id ? borradoresApi : []
+    const periodosPersistidos = new Set(drafts.map((registro) => registro.periodo))
+    return [
+      ...drafts,
+      ...registrosLocales.filter(
+        (registro) => registro.estado !== 'BORRADOR' || !periodosPersistidos.has(registro.periodo),
+      ),
+    ]
+  }, [empresaActiva.id, empresaBorradoresApi, borradoresApi, registrosLocales])
+  const errorBorradores =
+    errorEmpresaBorradores === empresaActiva.id && errorRevisionBorradores === reintentoBorradores
   const elegiblesComparar = registros.filter((r) => r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO')
   const ultimoVigente = [...registros]
     .filter((r) => r.estado === 'VIGENTE')
@@ -83,6 +127,19 @@ export function FinancieroScreen() {
           </button>
         </div>
       </div>
+
+      {errorBorradores && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-card p-3.5">
+          <span className="text-sm text-destructive">No pudimos cargar los borradores guardados.</span>
+          <button
+            type="button"
+            className="min-h-10 rounded-md border border-line px-3 text-sm font-semibold text-navy-700"
+            onClick={() => setReintentoBorradores((attempt) => attempt + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <Card>

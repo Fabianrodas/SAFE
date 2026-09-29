@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { getCompanyFinancialDraft } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Badge } from '@/portal/components/Badge'
 import { Card } from '@/portal/components/Card'
-import type { FactorIndicador, SemaforoIndicador } from '@/portal/types'
+import type { FactorIndicador, RegistroFinanciero, SemaforoIndicador } from '@/portal/types'
 import { activoTotal, calcularDiagnostico, calcularIndicadores, patrimonio, pasivoTotal, utilidadNeta } from './calculo'
 import { formatPeriodo, formatUSD } from './formato'
-import { PASOS_CAMPOS } from './wizard-steps'
+import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
 
 const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
   VERDE: 'bg-emerald-soft text-emerald-deep',
@@ -36,7 +38,50 @@ export function DetalleRegistroScreen() {
   const { empresaActiva, registrosFinancieros } = usePortalData()
 
   const registros = registrosFinancieros[empresaActiva.id] ?? []
-  const registro = registros.find((r) => r.id === id)
+  const local = registros.find((r) => r.id === id)
+  const [remoto, setRemoto] = useState<RegistroFinanciero | null>(null)
+  const [error, setError] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
+  const registro = local ?? (remoto?.id === id ? remoto : undefined)
+
+  useEffect(() => {
+    if (!id || local) return
+    let cancelled = false
+    getCompanyFinancialDraft(empresaActiva.id, id)
+      .then((response) => {
+        if (!cancelled) setRemoto(registroDesdeBorrador(response))
+      })
+      .catch(() => {
+        if (!cancelled) setError(true)
+      })
+    return () => { cancelled = true }
+  }, [id, empresaActiva.id, local, retryCount])
+
+  if (!registro && id && !error) {
+    return <p role="status" className="py-6 text-sm text-ink-500">Cargando registro financiero…</p>
+  }
+
+  if (!registro && error) {
+    return (
+      <section role="alert" className="flex flex-col gap-4">
+        <p className="text-[14px] text-destructive">No pudimos cargar este registro. Comprueba tu conexión e intenta de nuevo.</p>
+        <button
+          type="button"
+          onClick={() => { setError(false); setRetryCount((attempt) => attempt + 1) }}
+          className="min-h-11 w-fit rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700"
+        >
+          Reintentar
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/app/financiero')}
+          className="min-h-11 w-fit rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700"
+        >
+          Volver a Estados financieros
+        </button>
+      </section>
+    )
+  }
 
   if (!registro) {
     return (

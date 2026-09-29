@@ -145,6 +145,64 @@ export function getMyFinancialInputSchema(): Promise<FinancialInputSchema> {
   return request<FinancialInputSchema>('/me/financial-input-schema')
 }
 
+export type FinancialDraftRecord = {
+  id: string
+  empresa_id: string
+  periodo: string
+  version: number
+  estado: 'BORRADOR'
+  cluster: string
+  utilidad_neta: string
+  descuadre_balance: string
+  balance_cuadrado: boolean
+  observaciones: string | null
+  valores: Record<string, string>
+}
+
+export type SaveFinancialDraft = {
+  periodo: string
+  valores: Record<string, string>
+  observaciones: string | null
+}
+
+let financialDraftListRequest: Promise<FinancialDraftRecord[]> | null = null
+const financialDraftRequests = new Map<string, Promise<FinancialDraftRecord>>()
+
+export function getMyFinancialDrafts(): Promise<FinancialDraftRecord[]> {
+  if (!financialDraftListRequest) {
+    financialDraftListRequest = request<FinancialDraftRecord[]>('/me/financial-drafts')
+      .finally(() => { financialDraftListRequest = null })
+  }
+  return financialDraftListRequest
+}
+
+export function getCompanyFinancialDraft(companyId: string, draftId: string): Promise<FinancialDraftRecord> {
+  const key = `${companyId}:${draftId}`
+  const existing = financialDraftRequests.get(key)
+  if (existing) return existing
+  const pending = request<FinancialDraftRecord>(
+    `/companies/${encodeURIComponent(companyId)}/financial-drafts/${encodeURIComponent(draftId)}`,
+  ).finally(() => { financialDraftRequests.delete(key) })
+  financialDraftRequests.set(key, pending)
+  return pending
+}
+
+export async function saveCompanyFinancialDraft(
+  companyId: string,
+  payload: SaveFinancialDraft,
+): Promise<FinancialDraftRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<FinancialDraftRecord>(`/companies/${encodeURIComponent(companyId)}/financial-drafts`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function createCheckoutIntent(
   planCode: PublicPlan['codigo'],
   idempotencyKey: string,

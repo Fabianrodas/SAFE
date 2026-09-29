@@ -163,6 +163,12 @@ def test_security_critical_constraints_survive_the_baseline(sync_connection: Con
             "'uq_metodo_pago_active_default_per_user'"
         )
     ).scalar_one_or_none()
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_indexes WHERE schemaname='public' AND indexname="
+            "'uq_registro_financiero_un_borrador_periodo' AND indexdef LIKE '%BORRADOR%'"
+        )
+    ).scalar_one_or_none()
 
 
 def test_company_registration_schema_has_representative_and_cluster_defaults(

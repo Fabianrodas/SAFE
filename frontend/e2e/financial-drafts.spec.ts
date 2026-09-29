@@ -1,0 +1,101 @@
+import { expect, test } from '@playwright/test'
+
+const user = {
+  user_id: 'financial-drafts-user-1', email: 'drafts@example.test', nombres: 'Ana',
+  apellidos: 'Empresa', telefono: '', pais: 'Ecuador', ciudad: 'Quito', role: 'EMPRESA',
+  mfa_enabled: false, permissions: [], profile_state: 'EMPRESA_ACTIVA',
+  active_company_id: 'draft-company-1', collaborator_id: null,
+}
+
+const company = {
+  id: 'draft-company-1', ruc: '1792146739001', razon_social: 'SAFE Empresa Cia Ltda',
+  nombre_comercial: 'SAFE Empresa', tipo_persona: 'JURIDICA', estructura_societaria: 'Compañía limitada',
+  estructura_societaria_id: 'structure-1', actividad_economica_id: 'activity-1', estado: 'ACTIVA',
+  is_active: true, regimen_tributario: 'GENERAL', actividad_economica_codigo: 'S9600',
+  actividad_economica_nombre: 'Servicios personales', fecha_constitucion: '2020-01-15',
+  numero_empleados: 12, tamano_empresa: 'PEQUENA', etapa_negocio: 'INICIO', lleva_contabilidad: true,
+  agente_retencion: false, correo_empresarial: 'contacto@example.test', telefono_empresarial: '+593 2 555 0101',
+  sitio_web: null, representante: { nombre: 'Ada Lovelace', cedula: '1710034065' },
+  provincia: 'Pichincha', ciudad: 'Quito', direccion: 'Av. SAFE 123', created_at: '2026-01-15',
+}
+
+const concepts = [
+  { id: 'concept-efectivo', codigo: 'EFECTIVO', nombre: 'Efectivo', descripcion: null,
+    bloque: 'ACTIVO', tipo_dato: 'NUMERICO', unidad: 'USD', obligatorio: false,
+    regla_validacion: { min: 0 }, orden_visualizacion: 10 },
+  { id: 'concept-capex', codigo: 'CAPEX', nombre: 'CAPEX', descripcion: null,
+    bloque: 'COMPLEMENTARIO', tipo_dato: 'NUMERICO', unidad: 'USD', obligatorio: false,
+    regla_validacion: { min: 0 }, orden_visualizacion: 720 },
+]
+
+test('crea borrador, recupera error, lo lista tras refresh y permite editar URL directa', async ({ page }) => {
+  let saved: Record<string, unknown> | null = null
+  let failNextSave = true
+  const statuses: number[] = []
+  const pageErrors: string[] = []
+  const consoleErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
+      consoleErrors.push(message.text())
+    }
+  })
+  page.on('response', (response) => {
+    if (
+      new URL(response.url()).pathname === '/api/v1/companies/draft-company-1/financial-drafts'
+      && response.request().method() === 'PUT'
+    ) statuses.push(response.status())
+  })
+
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/companies') return route.fulfill({ json: [company] })
+    if (url.pathname === '/api/v1/me/financial-input-schema') {
+      return route.fulfill({ json: { empresa_id: company.id, cluster: 'SERVICIOS', conceptos: concepts } })
+    }
+    if (url.pathname === '/api/v1/security/csrf-token') {
+      return route.fulfill({ json: { csrf_token: 'csrf-drafts' } })
+    }
+    if (url.pathname === '/api/v1/companies/draft-company-1/financial-drafts' && request.method() === 'PUT') {
+      const body = request.postDataJSON() as Record<string, unknown>
+      if (failNextSave) {
+        failNextSave = false
+        return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE', message: 'Intenta de nuevo.' } } })
+      }
+      saved = {
+        id: 'draft-period-1', empresa_id: company.id, periodo: body.periodo, version: 1,
+        estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00', descuadre_balance: '0.00',
+        balance_cuadrado: true, observaciones: body.observaciones,
+        valores: { EFECTIVO: (body.valores as Record<string, string>).EFECTIVO, CAPEX: (body.valores as Record<string, string>).CAPEX },
+      }
+      return route.fulfill({ json: saved })
+    }
+    if (url.pathname === '/api/v1/me/financial-drafts') {
+      return route.fulfill({ json: saved ? [saved] : [] })
+    }
+    if (url.pathname === '/api/v1/companies/draft-company-1/financial-drafts/draft-period-1') {
+      return route.fulfill(saved ? { json: saved } : { status: 404, json: { error: { code: 'NOT_FOUND' } } })
+    }
+    return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+  })
+
+  await page.goto('/app/financiero/nuevo')
+  await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
+  await page.locator('#nc-periodo').fill('2026-08')
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page.getByRole('alert')).toContainText('Intenta de nuevo.')
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page).toHaveURL(/\/app\/financiero$/)
+  await expect(page.locator('tbody').getByText('BORRADOR', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await expect(page.locator('tbody').getByText('BORRADOR', { exact: true })).toBeVisible()
+  await page.goto('/app/financiero/draft-period-1/editar')
+  await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
+  await expect(page.locator('#nc-periodo')).toHaveValue('2026-08')
+  expect(statuses).toEqual([503, 200])
+  expect(pageErrors).toEqual([])
+  expect(consoleErrors).toEqual([])
+})
