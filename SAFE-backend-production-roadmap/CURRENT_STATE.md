@@ -1,5 +1,16 @@
 # CURRENT STATE
 
+## Checkpoint 2026-09-29 - UE-S4-09 verificada por agente; UE-S4-10 en curso
+
+- UE-S4-09: generacion idempotente de obligaciones, listado/calendario persistido y registro de cumplimiento declarado por la persona usuaria. No se modifico el esquema: se reutiliza `uq_obligacion_empresa`.
+- Contrato implementado: `POST /api/v1/companies/{company_id}/obligations/generate`, `GET /api/v1/companies/{company_id}/obligations` y `PATCH /api/v1/companies/{company_id}/obligations/{obligation_id}/complete`; autenticacion, ownership y CSRF en escrituras.
+- La generacion solo habilita reglas revisadas para obligaciones MENSUALES y la formula de fecha exacta permitida; sin regla/parametro valido no inventa vencimientos. La UI solo usa backend para empresas propias, conserva Tour y muestra errores reintentables. El cumplimiento indica expresamente que no se verifico con SRI.
+- Validacion S4-09: backend `check.py` 7/7 y pytest 259/259; Alembic `0014_obligation_catalog`; frontend Vitest 80/80; build TypeScript/Vite PASS; ESLint 0 errores y 77 advertencias preexistentes; Playwright completo 19/19 y obligaciones 4/4. Chrome DevTools MCP no disponible, se uso Playwright headless con servidores aislados.
+- QA manual S4-09 pendiente: (1) abrir Obligaciones de una empresa real y refrescar; (2) generar con una regla revisada de prueba y comprobar vencimientos; (3) probar calendario/lista, filtros y enlace directo; (4) marcar una obligacion y confirmar que queda como declaracion de usuario, sin verificacion SRI; (5) provocar un error recuperable y usar Reintentar; (6) revisar que Tour y dashboard previo conserven su comportamiento.
+- Limite de dominio: el catalogo base no trae reglas tributarias activas; las formulas/reglas requieren revision. D02 (`formulario` persistido o derivado) sigue abierto. En instalaciones nuevas puede verse calendario vacio hasta que Admin cargue reglas revisadas.
+- Causa del 404 en E2E: Playwright reutilizaba un Uvicorn externo en localhost:8000, anterior a las rutas actuales. Las pruebas ahora inician servidores propios en puertos configurables (API 18000, Vite 15173) y ajustan `SAFE_FRONTEND_BASE_URL` para links de correo. No se detuvo ni modifico el proceso externo.
+- UE-S4-10 en curso; D07 sigue abierto. Implementar notificacion interna durable y preferencias; no integrar proveedor productivo/email hasta que el gate D07 este autorizado.
+
 ## Checkpoint 2026-09-29
 
 - **Active phase:** UE-S4-09; **status:** IN_PROGRESS. UE-S4-08 is implemented and agent-verified; manual QA for accumulated phases remains pending for final review.
