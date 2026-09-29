@@ -15,13 +15,15 @@ import { suscripcionSemilla } from '@/portal/data/semilla-portal'
 import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
 import { PREGUNTAS_PLAN, planPorCodigo } from './catalogo'
-import { estadisticasDeUso, modulosDelPlan } from './calculo'
+import { estadisticasDeUso } from './calculo'
 import { formatExpiracion } from './formato'
+import { usePlanCatalog } from './usePlanCatalog'
 
 const TOTAL_INDICADORES_MVP = listarIndicadores().length
 
 export function PlanScreen() {
   const navigate = useNavigate()
+  const { planes: planesActualizados, loading: planesCargando, error: planesError } = usePlanCatalog()
   const {
     planActivoCodigo,
     metodosPago,
@@ -32,9 +34,22 @@ export function PlanScreen() {
     suscripcionCancelada,
   } = usePortalData()
 
-  const plan = planPorCodigo(planActivoCodigo)
+  const plan = planesActualizados.find((item) => item.codigo === planActivoCodigo) ?? planPorCodigo(planActivoCodigo)
   const metodoPredeterminado = metodosPago.find((m) => m.predeterminado)
-  const modulos = modulosDelPlan(planActivoCodigo)
+  const modulosPlan = [
+    ['EMPRESAS', 'Empresas'],
+    ['FINANZAS', 'Estados financieros'],
+    ['OBLIGACIONES', 'Obligaciones tributarias'],
+    ['SIMULADOR', 'Simulador'],
+    ['MARKETPLACE', 'Marketplace de profesionales'],
+    ['TUTORIALES', 'Tutoriales'],
+    ['NOTIFICACIONES', 'Notificaciones'],
+    ['SUSCRIPCIONES', 'Suscripciones'],
+  ] as const
+  const modulos = modulosPlan.map(([code, nombre]) => ({
+    nombre,
+    incluido: ('moduleCodes' in plan ? plan.moduleCodes : []).includes(code),
+  }))
 
   const registros = registrosFinancieros[empresaActiva.id] ?? []
   const vigentes = registros.filter((r) => r.estado === 'VIGENTE').length
@@ -64,6 +79,8 @@ export function PlanScreen() {
           Tu suscripción es una función de cuenta: se administra igual con o sin empresas registradas.
         </p>
       </div>
+      {planesError && <p role="status" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos actualizar el catálogo de planes.</p>}
+      {planesCargando && <p role="status" className="text-sm text-ink-500">Cargando el catálogo vigente…</p>}
 
       <section className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5 sm:flex-row sm:items-stretch">
         <div className="flex flex-1 items-start gap-3.5">

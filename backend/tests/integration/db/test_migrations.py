@@ -188,6 +188,26 @@ def test_company_registration_schema_has_representative_and_cluster_defaults(
     )
 
 
+def test_plan_catalog_seed_matches_ue_s3_01_contract(sync_connection: Connection) -> None:
+    assert scalar(sync_connection, "SELECT count(*) FROM public.plan WHERE activo") == 3
+    assert scalar(sync_connection, "SELECT count(*) FROM public.modulo WHERE activo") == 8
+    assert scalar(sync_connection, "SELECT count(*) FROM public.plan_limite WHERE activo") == 12
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM public.plan_modulo WHERE habilitado",
+        )
+        == 22
+    )
+    corporate_unlimited = sync_connection.execute(
+        text(
+            "SELECT valor_limite FROM public.plan_limite l JOIN public.plan p USING(plan_id) "
+            "WHERE p.codigo='CORPORATIVO' AND l.tipo_limite='SIMULACIONES_MENSUALES'"
+        )
+    ).scalar_one()
+    assert corporate_unlimited == 999
+
+
 def test_alembic_records_a_single_head(migrated_database: str) -> None:
     script = ScriptDirectory.from_config(alembic_config(migrated_database))
     assert len(script.get_heads()) == 1

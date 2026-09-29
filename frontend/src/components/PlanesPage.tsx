@@ -23,9 +23,11 @@ import { PageHero } from '@/components/PageHero'
 import { useReveal } from '@/hooks/useReveal'
 import { useCountUp } from '@/hooks/useCountUp'
 import { cn } from '@/lib/utils'
-import { comparativa, planes, planesFaqs } from '@/lib/plans-data'
+import { comparativa, planesFaqs } from '@/lib/plans-data'
+import { usePlanCatalog } from '@/portal/plan/usePlanCatalog'
+import type { PlanView } from '@/portal/plan/usePlanCatalog'
 
-function PlanCard({ p, i, inView }: { p: (typeof planes)[number]; i: number; inView: boolean }) {
+function PlanCard({ p, i, inView }: { p: PlanView; i: number; inView: boolean }) {
   const price = useCountUp(p.precio, inView, 900)
 
   return (
@@ -101,17 +103,18 @@ function PlanCard({ p, i, inView }: { p: (typeof planes)[number]; i: number; inV
   )
 }
 
-function PlanCards() {
+function PlanCards({ serverPlans, loading, error }: { serverPlans: PlanView[]; loading: boolean; error: boolean }) {
   const { ref, inView } = useReveal<HTMLDivElement>()
 
   return (
     <section className="py-16">
       <div className="mx-auto max-w-6xl px-6 sm:px-8">
         <div ref={ref} className="grid gap-5 lg:grid-cols-3">
-          {planes.map((p, i) => (
+          {(loading ? [] : serverPlans).map((p, i) => (
             <PlanCard key={p.nombre} p={p} i={i} inView={inView} />
           ))}
         </div>
+        {error && <p role="status" className="mt-6 text-center text-sm text-rose-700">No pudimos cargar los planes. Actualiza la página para intentar de nuevo.</p>}
       </div>
     </section>
   )
@@ -135,7 +138,7 @@ const columnas = [
   { key: 'corporativo', nombre: 'Corporativo', destacado: false },
 ] as const
 
-function ComparisonTable() {
+function ComparisonTable({ serverPlans }: { serverPlans: PlanView[] }) {
   const { ref, inView } = useReveal<HTMLDivElement>()
 
   return (
@@ -156,7 +159,7 @@ function ComparisonTable() {
                   Módulo
                 </th>
                 {columnas.map((col) => {
-                  const plan = planes.find((p) => p.nombre.toLowerCase().includes(col.nombre.toLowerCase()))
+                  const plan = serverPlans.find((p) => p.nombre.toLowerCase().includes(col.nombre.toLowerCase()))
                   return (
                     <th
                       key={col.key}
@@ -277,6 +280,7 @@ function PlansFaq() {
 }
 
 export function PlanesPage() {
+  const { planes: serverPlans, loading, error } = usePlanCatalog()
   return (
     <>
       <PageHero
@@ -285,8 +289,8 @@ export function PlanesPage() {
         texto="Todos los planes incluyen tu dashboard, tu calendario tributario y tu histórico financiero. Sin permanencia."
       />
       <div className="view-tint relative">
-        <PlanCards />
-        <ComparisonTable />
+        <PlanCards serverPlans={serverPlans} loading={loading} error={error} />
+        <ComparisonTable serverPlans={serverPlans} />
         <PlansFaq />
       </div>
     </>

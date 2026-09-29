@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentLegalDocuments,
+  getPublicPlans,
   getCompanyDemoMarker,
   getCompanyOnboardingCatalogs,
   getOwnedCompanies,
@@ -20,6 +21,15 @@ import {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('public SAFE API client', () => {
+  it('loads active plans from the backend catalog', async () => {
+    const plans = [{ codigo: 'ESENCIAL', precio_mensual: '29.00', limits: { EMPRESAS: 1 }, modules: ['FINANZAS'] }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(plans), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getPublicPlans()).resolves.toEqual(plans)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/public/plans', { credentials: 'include' })
+  })
+
   it('loads server-owned onboarding catalogs', async () => {
     const catalogs = { provincias: ['Pichincha'], actividades_economicas: [{ codigo: 'F4100' }] }
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(catalogs), { status: 200 }))

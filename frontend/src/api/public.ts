@@ -10,6 +10,23 @@ export type LegalDocument = {
   effective_until: string | null
 }
 
+export type PublicPlan = {
+  codigo: 'ESENCIAL' | 'CRECIMIENTO' | 'CORPORATIVO'
+  nombre: string
+  descripcion: string | null
+  precio_mensual: string
+  moneda: string
+  dias_prueba: number
+  nivel_soporte: string | null
+  destacado: boolean
+  limits: Record<string, number>
+  modules: string[]
+}
+
+export function getPublicPlans(): Promise<PublicPlan[]> {
+  return request<PublicPlan[]>('/public/plans')
+}
+
 export type RegistrationRequest = {
   nombres: string
   apellidos: string

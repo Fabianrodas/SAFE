@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from tests.conftest import api_client
+from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_auth_sessions import cleanup_user, create_user
 from tests.integration.api.test_company_management import _cleanup_company_and_user
 from tests.integration.api.test_company_registration import _login, _registration_payload
@@ -54,7 +55,7 @@ async def test_tour_is_unavailable_after_company_registration(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     try:
         async with api_client(settings) as client:

@@ -7,10 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from tests.conftest import api_client
+from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_auth_sessions import (
     VALID_CREDENTIAL,
     cleanup_user,
-    create_user,
     csrf_token,
 )
 
@@ -73,6 +73,9 @@ async def _cleanup_registration(
     await session.execute(
         text("DELETE FROM public.auditoria_cambio WHERE usuario_id=:id"), {"id": user_id}
     )
+    await session.execute(
+        text("DELETE FROM public.suscripcion WHERE usuario_id=:id"), {"id": user_id}
+    )
     await session.commit()
     await cleanup_user(session, user_id)
 
@@ -81,7 +84,7 @@ async def test_company_registration_is_authenticated_and_csrf_protected(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     payload = await _registration_payload(db_session)
     try:
@@ -105,7 +108,7 @@ async def test_non_company_role_cannot_register_company(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     collaborator_role = await db_session.scalar(
         text("SELECT rol_id FROM public.rol WHERE codigo='COLABORADOR'")
     )
@@ -138,7 +141,7 @@ async def test_registration_rejects_extra_sensitive_fields_and_invalid_ruc(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     payload = await _registration_payload(db_session)
     try:
@@ -171,7 +174,7 @@ async def test_company_registration_persists_summary_and_representative_atomical
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     payload = await _registration_payload(db_session)
     company_id: str | None = None
@@ -227,7 +230,7 @@ async def test_duplicate_ruc_returns_conflict_without_creating_second_company(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     payload = await _registration_payload(db_session)
     company_id: str | None = None
@@ -259,8 +262,8 @@ async def test_company_list_does_not_expose_another_users_company(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    owner_id, owner_email = await create_user(db_session)
-    other_id, other_email = await create_user(db_session)
+    owner_id, owner_email = await create_company_user(db_session)
+    other_id, other_email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     payload = await _registration_payload(db_session)
     company_id: str | None = None
@@ -279,14 +282,14 @@ async def test_company_list_does_not_expose_another_users_company(
         assert result.json() == []
     finally:
         await _cleanup_registration(db_session, owner_id, company_id)
-        await cleanup_user(db_session, other_id)
+        await _cleanup_registration(db_session, other_id, None)
 
 
 async def test_invalid_catalog_reference_is_rejected_without_partial_company(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     payload = await _registration_payload(db_session)
     payload["actividad_economica_id"] = str(uuid.uuid4())
@@ -311,7 +314,7 @@ async def test_representative_insert_failure_rolls_back_company_and_audit(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     payload = await _registration_payload(db_session)
     await db_session.execute(

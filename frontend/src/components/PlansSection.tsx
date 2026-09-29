@@ -4,9 +4,10 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop'
 import { useReveal } from '@/hooks/useReveal'
 import { useCountUp } from '@/hooks/useCountUp'
 import { cn } from '@/lib/utils'
-import { planes } from '@/lib/plans-data'
+import { usePlanCatalog } from '@/portal/plan/usePlanCatalog'
+import type { PlanView } from '@/portal/plan/usePlanCatalog'
 
-function PlanCard({ p, i, inView }: { p: (typeof planes)[number]; i: number; inView: boolean }) {
+function PlanCard({ p, i, inView }: { p: PlanView; i: number; inView: boolean }) {
   const price = useCountUp(p.precio, inView, 900)
 
   return (
@@ -87,6 +88,7 @@ function PlanCard({ p, i, inView }: { p: (typeof planes)[number]; i: number; inV
 
 export function PlansSection({ onVerPlanes }: { onVerPlanes?: () => void }) {
   const { ref, inView } = useReveal<HTMLElement>()
+  const { planes: serverPlans, loading, error } = usePlanCatalog()
 
   return (
     <section ref={ref} className="relative overflow-hidden py-20">
@@ -114,11 +116,12 @@ export function PlansSection({ onVerPlanes }: { onVerPlanes?: () => void }) {
           </Button>
         </div>
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-3">
-          {planes.map((p, i) => (
+        {error && <p role="status" className="mt-6 text-sm text-rose-700">No pudimos cargar los planes. Actualiza la página para intentar de nuevo.</p>}
+        {!error && <div className="mt-10 grid gap-5 lg:grid-cols-3">
+          {(loading ? [] : serverPlans).map((p, i) => (
             <PlanCard key={p.nombre} p={p} i={i} inView={inView} />
           ))}
-        </div>
+        </div>}
       </div>
     </section>
   )

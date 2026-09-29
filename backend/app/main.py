@@ -13,6 +13,7 @@ from app.api.v1.catalogs import router as catalogs_router
 from app.api.v1.companies import router as companies_router
 from app.api.v1.health import router as health_router
 from app.api.v1.legal import router as legal_router
+from app.api.v1.plans import router as plans_router
 from app.api.v1.security import router as security_router
 from app.api.v1.tour import router as tour_router
 from app.core.config import Settings, get_settings
@@ -85,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(companies_router, prefix=settings.api_v1_prefix)
     app.include_router(tour_router, prefix=settings.api_v1_prefix)
     app.include_router(legal_router, prefix=settings.api_v1_prefix)
+    app.include_router(plans_router, prefix=settings.api_v1_prefix)
     app.include_router(security_router, prefix=settings.api_v1_prefix)
     return app
 

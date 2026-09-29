@@ -14,6 +14,7 @@ from app.core.errors import (
     NotFoundError,
     UnprocessableError,
 )
+from app.modules.billing.entitlements import enforce_limit
 from app.modules.companies.schemas import (
     CompanyPatchRequest,
     CompanyRecordResponse,
@@ -228,6 +229,16 @@ async def register_company(
         raise ForbiddenError(
             "COMPANY_ROLE_REQUIRED", "Solo una cuenta Empresa puede registrar una empresa."
         )
+    # Serialize quota checks per owner so concurrent requests cannot exceed
+    # the plan's company limit.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": str(user_id)}
+    )
+    current_companies = await session.scalar(
+        text("SELECT count(*) FROM public.empresa WHERE usuario_id=:user_id AND estado='ACTIVA'"),
+        {"user_id": user_id},
+    )
+    await enforce_limit(session, user_id, "EMPRESAS", int(current_companies or 0))
     structure_id = await session.scalar(
         _FIND_STRUCTURE,
         {"structure_id": payload.estructura_societaria_id, "person_type": payload.tipo_persona},

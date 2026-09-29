@@ -1,14 +1,14 @@
-"""Contrato público de catálogos y RUC para onboarding de empresa."""
+"""Contrato pÃºblico de catÃ¡logos y RUC para onboarding de empresa."""
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from tests.conftest import api_client
+from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_auth_sessions import (
     VALID_CREDENTIAL,
     cleanup_user,
-    create_user,
     csrf_token,
 )
 
@@ -61,7 +61,7 @@ async def test_company_catalogs_are_seeded_and_exclude_inactive_options(
 async def test_ruc_preflight_requires_session_csrf_and_uses_only_format_rules(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
-    user_id, email = await create_user(db_session)
+    user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     try:
         async with api_client(settings) as client:
@@ -108,4 +108,8 @@ async def test_ruc_preflight_requires_session_csrf_and_uses_only_format_rules(
         assert malformed.json()["code"] == "RUC_ESTABLISHMENT_INVALID"
         assert extra_payload.status_code == 422
     finally:
+        await db_session.execute(
+            text("DELETE FROM public.suscripcion WHERE usuario_id=:id"), {"id": user_id}
+        )
+        await db_session.commit()
         await cleanup_user(db_session, user_id)

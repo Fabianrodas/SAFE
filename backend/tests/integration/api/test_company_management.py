@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from tests.conftest import api_client
-from tests.integration.api.test_auth_sessions import cleanup_user, create_user
+from tests.integration.api.plan_test_helpers import create_company_user
+from tests.integration.api.test_auth_sessions import cleanup_user
 from tests.integration.api.test_company_registration import _login, _registration_payload
 
 
@@ -15,8 +16,8 @@ async def test_active_company_is_session_scoped_and_blocks_foreign_or_inactive_i
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    owner_id, owner_email = await create_user(db_session)
-    other_id, other_email = await create_user(db_session)
+    owner_id, owner_email = await create_company_user(db_session)
+    other_id, other_email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     first_id: str | None = None
     second_id: str | None = None
@@ -102,8 +103,8 @@ async def test_company_patch_is_owner_scoped_and_requires_sensitive_confirmation
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
-    owner_id, owner_email = await create_user(db_session)
-    other_id, other_email = await create_user(db_session)
+    owner_id, owner_email = await create_company_user(db_session)
+    other_id, other_email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
     company_id: str | None = None
     try:
@@ -207,7 +208,7 @@ async def test_company_patch_is_owner_scoped_and_requires_sensitive_confirmation
         assert forbidden.status_code == 404
     finally:
         await _cleanup_company_and_user(db_session, owner_id, company_id)
-        await cleanup_user(db_session, other_id)
+        await _cleanup_company_and_user(db_session, other_id)
 
 
 async def _cleanup_company_and_user(
@@ -222,6 +223,16 @@ async def _cleanup_company_and_user(
             "(SELECT empresa_id FROM public.empresa WHERE usuario_id=:id)"
         ),
         {"id": user_id},
+    )
+    await session.execute(
+        text(
+            "DELETE FROM public.pago p USING public.suscripcion s "
+            "WHERE p.suscripcion_id=s.suscripcion_id AND s.usuario_id=:id"
+        ),
+        {"id": user_id},
+    )
+    await session.execute(
+        text("DELETE FROM public.suscripcion WHERE usuario_id=:id"), {"id": user_id}
     )
     await session.commit()
     await cleanup_user(session, user_id)

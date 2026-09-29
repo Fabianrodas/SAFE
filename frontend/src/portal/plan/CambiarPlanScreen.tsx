@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
 import type { PlanCodigo } from '@/portal/types'
-import { COMPARATIVA_PLANES, PLANES } from './catalogo'
+import { COMPARATIVA_PLANES } from './catalogo'
 import { CambiarPlanModal } from './CambiarPlanModal'
+import { usePlanCatalog } from './usePlanCatalog'
 
 const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: string }[] = [
   { key: 'esencial', nombre: 'Esencial' },
@@ -17,6 +18,7 @@ const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: strin
 export function CambiarPlanScreen() {
   const navigate = useNavigate()
   const { planActivoCodigo } = usePortalData()
+  const { planes: planesVigentes, loading, error } = usePlanCatalog()
   const [planSeleccionado, setPlanSeleccionado] = useState<PlanCodigo | null>(null)
 
   return (
@@ -35,7 +37,7 @@ export function CambiarPlanScreen() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {PLANES.map((plan) => {
+        {(loading ? [] : planesVigentes).map((plan) => {
           const esActual = plan.codigo === planActivoCodigo
           return (
             <div
@@ -77,6 +79,7 @@ export function CambiarPlanScreen() {
           )
         })}
       </div>
+      {error && <p role="status" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos cargar el catálogo de planes.</p>}
 
       <section className="overflow-hidden rounded-xl border border-line bg-card">
         <h2 className="border-b border-line-soft px-4.5 py-4 text-base font-semibold text-ink-900">
