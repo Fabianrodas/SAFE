@@ -11,6 +11,8 @@ function div(a: number, b: number): number {
   return b === 0 ? 0 : a / b
 }
 
+export const BALANCE_TOLERANCE_USD = 1
+
 export function activoCorriente(r: RegistroFinanciero): number {
   return r.efectivoEquivalentes + r.cuentasPorCobrar + r.inventarios + r.otrosActivosCorrientes
 }
@@ -75,7 +77,7 @@ export function descuadreBalance(r: RegistroFinanciero): number {
 }
 
 export function balanceCuadrado(r: RegistroFinanciero): boolean {
-  return Math.abs(descuadreBalance(r)) < 0.01
+  return Math.abs(descuadreBalance(r)) <= BALANCE_TOLERANCE_USD
 }
 
 type DefinicionIndicador = {

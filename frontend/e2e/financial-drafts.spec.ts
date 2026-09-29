@@ -75,6 +75,9 @@ test('crea borrador, recupera error, lo lista tras refresh y permite editar URL 
     if (url.pathname === '/api/v1/me/financial-drafts') {
       return route.fulfill({ json: saved ? [saved] : [] })
     }
+    if (url.pathname === '/api/v1/me/financial-records') {
+      return route.fulfill({ json: saved ? [saved] : [] })
+    }
     if (url.pathname === '/api/v1/companies/draft-company-1/financial-drafts/draft-period-1') {
       return route.fulfill(saved ? { json: saved } : { status: 404, json: { error: { code: 'NOT_FOUND' } } })
     }
@@ -96,6 +99,80 @@ test('crea borrador, recupera error, lo lista tras refresh y permite editar URL 
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
   await expect(page.locator('#nc-periodo')).toHaveValue('2026-08')
   expect(statuses).toEqual([503, 200])
+  expect(pageErrors).toEqual([])
+  expect(consoleErrors).toEqual([])
+})
+
+test('confirma un registro, recupera un error y conserva su estado al recargar el detalle', async ({ page }) => {
+  let saved: Record<string, unknown> | null = null
+  let confirmationAttempts = 0
+  const pageErrors: string[] = []
+  const consoleErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
+      consoleErrors.push(message.text())
+    }
+  })
+
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/companies') return route.fulfill({ json: [company] })
+    if (url.pathname === '/api/v1/me/financial-input-schema') {
+      return route.fulfill({ json: { empresa_id: company.id, cluster: 'SERVICIOS', conceptos: concepts } })
+    }
+    if (url.pathname === '/api/v1/security/csrf-token') {
+      return route.fulfill({ json: { csrf_token: 'csrf-confirmation' } })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts`
+      && request.method() === 'PUT') {
+      const body = request.postDataJSON() as Record<string, unknown>
+      saved = {
+        id: 'financial-record-confirm-1', empresa_id: company.id, periodo: body.periodo, version: 1,
+        estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00', descuadre_balance: '0.00',
+        balance_cuadrado: true, observaciones: body.observaciones,
+        valores: body.valores,
+      }
+      return route.fulfill({ json: saved })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts/financial-record-confirm-1/confirm`
+      && request.method() === 'POST') {
+      confirmationAttempts += 1
+      if (confirmationAttempts === 1) {
+        return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE', message: 'Intenta de nuevo.' } } })
+      }
+      saved = { ...saved, estado: 'VIGENTE' }
+      return route.fulfill({ json: saved })
+    }
+    if (url.pathname === '/api/v1/me/financial-records') {
+      return route.fulfill({ json: saved && (saved as Record<string, unknown>).estado === 'VIGENTE' ? [saved] : [] })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-records/financial-record-confirm-1`) {
+      return saved && (saved as Record<string, unknown>).estado === 'VIGENTE'
+        ? route.fulfill({ json: saved })
+        : route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+    }
+    return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+  })
+
+  await page.goto('/app/financiero/nuevo')
+  await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
+  await page.locator('#nc-periodo').fill('2026-08')
+  for (let step = 1; step < 10; step += 1) {
+    await page.getByRole('button', { name: 'Continuar' }).click()
+  }
+  await expect(page.getByText(/tolerancia de USD 1.00/)).toBeVisible()
+  await page.getByRole('button', { name: 'Finalizar carga' }).click()
+  await expect(page.getByRole('alert')).toContainText('Intenta de nuevo.')
+  await page.getByRole('button', { name: 'Finalizar carga' }).click()
+  await expect(page).toHaveURL(/\/app\/financiero\/financial-record-confirm-1$/)
+  await expect(page.getByText('VIGENTE', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('VIGENTE', { exact: true })).toBeVisible()
+  expect(confirmationAttempts).toBe(2)
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
 })

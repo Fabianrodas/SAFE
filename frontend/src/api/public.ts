@@ -150,7 +150,7 @@ export type FinancialDraftRecord = {
   empresa_id: string
   periodo: string
   version: number
-  estado: 'BORRADOR'
+  estado: 'BORRADOR' | 'VIGENTE' | 'REEMPLAZADO'
   cluster: string
   utilidad_neta: string
   descuadre_balance: string
@@ -166,6 +166,7 @@ export type SaveFinancialDraft = {
 }
 
 let financialDraftListRequest: Promise<FinancialDraftRecord[]> | null = null
+let financialRecordListRequest: Promise<FinancialDraftRecord[]> | null = null
 const financialDraftRequests = new Map<string, Promise<FinancialDraftRecord>>()
 
 export function getMyFinancialDrafts(): Promise<FinancialDraftRecord[]> {
@@ -176,12 +177,31 @@ export function getMyFinancialDrafts(): Promise<FinancialDraftRecord[]> {
   return financialDraftListRequest
 }
 
+export function getMyFinancialRecords(): Promise<FinancialDraftRecord[]> {
+  if (!financialRecordListRequest) {
+    financialRecordListRequest = request<FinancialDraftRecord[]>('/me/financial-records')
+      .finally(() => { financialRecordListRequest = null })
+  }
+  return financialRecordListRequest
+}
+
 export function getCompanyFinancialDraft(companyId: string, draftId: string): Promise<FinancialDraftRecord> {
-  const key = `${companyId}:${draftId}`
+  const key = `draft:${companyId}:${draftId}`
   const existing = financialDraftRequests.get(key)
   if (existing) return existing
   const pending = request<FinancialDraftRecord>(
     `/companies/${encodeURIComponent(companyId)}/financial-drafts/${encodeURIComponent(draftId)}`,
+  ).finally(() => { financialDraftRequests.delete(key) })
+  financialDraftRequests.set(key, pending)
+  return pending
+}
+
+export function getCompanyFinancialRecord(companyId: string, recordId: string): Promise<FinancialDraftRecord> {
+  const key = `record:${companyId}:${recordId}`
+  const existing = financialDraftRequests.get(key)
+  if (existing) return existing
+  const pending = request<FinancialDraftRecord>(
+    `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}`,
   ).finally(() => { financialDraftRequests.delete(key) })
   financialDraftRequests.set(key, pending)
   return pending
@@ -201,6 +221,20 @@ export async function saveCompanyFinancialDraft(
     },
     body: JSON.stringify(payload),
   })
+}
+
+export async function confirmCompanyFinancialRecord(
+  companyId: string,
+  draftId: string,
+): Promise<FinancialDraftRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<FinancialDraftRecord>(
+    `/companies/${encodeURIComponent(companyId)}/financial-drafts/${encodeURIComponent(draftId)}/confirm`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    },
+  )
 }
 
 export async function createCheckoutIntent(

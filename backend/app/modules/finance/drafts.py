@@ -10,7 +10,14 @@ from sqlalchemy import text
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
+from app.core.errors import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    UnprocessableError,
+)
+
+BALANCE_TOLERANCE_USD = Decimal("1.00")
 
 FIXED_COLUMNS: dict[str, str] = {
     "EFECTIVO": "efectivo_equivalentes",
@@ -461,6 +468,54 @@ async def list_financial_drafts(
     return [await _draft_response(session, row) for row in rows]
 
 
+async def list_financial_records(
+    session: AsyncSession, user_id: UUID, session_id: UUID
+) -> list[dict[str, object]]:
+    active = (
+        (
+            await session.execute(
+                text(
+                    "SELECT role.codigo AS role, company.empresa_id FROM public.usuario account "
+                    "JOIN public.rol role ON role.rol_id=account.rol_id AND role.activo "
+                    "JOIN public.sesion_usuario session ON session.usuario_id=account.usuario_id "
+                    "AND session.sesion_id=:session_id AND NOT session.revocada "
+                    "AND session.fecha_cierre IS NULL AND session.fecha_expiracion>now() "
+                    "LEFT JOIN public.empresa company "
+                    "ON company.empresa_id=session.empresa_activa_id "
+                    "AND company.usuario_id=account.usuario_id AND company.estado='ACTIVA' "
+                    "WHERE account.usuario_id=:user_id AND account.estado='ACTIVO' "
+                    "AND account.deleted_at IS NULL"
+                ),
+                {"user_id": user_id, "session_id": session_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if active is None or active["role"] != "EMPRESA":
+        raise ForbiddenError(
+            "FINANCIAL_DRAFT_FORBIDDEN", "Solo una cuenta Empresa puede consultar registros."
+        )
+    if active["empresa_id"] is None:
+        raise ConflictError("COMPANY_REQUIRED", "Selecciona una empresa activa para continuar.")
+    rows = (
+        await session.execute(
+            text(
+                "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
+                "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+                "record.balance_cuadrado,record.observaciones,cluster.codigo AS cluster "
+                "FROM public.registro_financiero record "
+                "JOIN public.cluster_industria cluster "
+                "ON cluster.cluster_id=record.cluster_id_snapshot "
+                "WHERE record.empresa_id=:company_id "
+                "ORDER BY record.periodo DESC,record.version DESC LIMIT 100"
+            ),
+            {"company_id": active["empresa_id"]},
+        )
+    ).mappings()
+    return [await _draft_response(session, row) for row in rows]
+
+
 async def get_financial_draft(
     session: AsyncSession, user_id: UUID, company_id: UUID, draft_id: UUID
 ) -> dict[str, object]:
@@ -469,3 +524,117 @@ async def get_financial_draft(
     if row is None:
         raise NotFoundError("FINANCIAL_DRAFT_NOT_FOUND", "No encontramos el borrador solicitado.")
     return await _draft_response(session, row)
+
+
+async def get_financial_record(
+    session: AsyncSession, user_id: UUID, company_id: UUID, record_id: UUID
+) -> dict[str, object]:
+    await _company_context(session, user_id, company_id)
+    row = (
+        (
+            await session.execute(
+                text(
+                    "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
+                    "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+                    "record.balance_cuadrado,record.observaciones,cluster.codigo AS cluster "
+                    "FROM public.registro_financiero record "
+                    "JOIN public.cluster_industria cluster "
+                    "ON cluster.cluster_id=record.cluster_id_snapshot "
+                    "WHERE record.registro_financiero_id=:record_id "
+                    "AND record.empresa_id=:company_id"
+                ),
+                {"record_id": record_id, "company_id": company_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise NotFoundError("FINANCIAL_RECORD_NOT_FOUND", "No encontramos el registro solicitado.")
+    return await _draft_response(session, row)
+
+
+async def confirm_financial_record(
+    session: AsyncSession, user_id: UUID, company_id: UUID, record_id: UUID
+) -> dict[str, object]:
+    await _company_context(session, user_id, company_id)
+    period = await session.scalar(
+        text(
+            "SELECT periodo FROM public.registro_financiero "
+            "WHERE registro_financiero_id=:record_id AND empresa_id=:company_id"
+        ),
+        {"record_id": record_id, "company_id": company_id},
+    )
+    if period is None:
+        raise NotFoundError("FINANCIAL_DRAFT_NOT_FOUND", "No encontramos el borrador solicitado.")
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+        {"key": f"financial-draft:{company_id}:{period.isoformat()}"},
+    )
+    current = (
+        (
+            await session.execute(
+                text(
+                    "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
+                    "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+                    "record.balance_cuadrado,record.observaciones,cluster.codigo AS cluster "
+                    "FROM public.registro_financiero record "
+                    "JOIN public.cluster_industria cluster "
+                    "ON cluster.cluster_id=record.cluster_id_snapshot "
+                    "WHERE record.registro_financiero_id=:record_id "
+                    "AND record.empresa_id=:company_id FOR UPDATE OF record"
+                ),
+                {"record_id": record_id, "company_id": company_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if current is None:
+        raise NotFoundError("FINANCIAL_DRAFT_NOT_FOUND", "No encontramos el borrador solicitado.")
+    state = current["estado"]
+    if state == "VIGENTE":
+        return await _draft_response(session, current)
+    if state == "REEMPLAZADO":
+        raise ConflictError(
+            "FINANCIAL_RECORD_REPLACED", "Este registro fue reemplazado y ya no se puede confirmar."
+        )
+    if state != "BORRADOR":
+        raise ConflictError("FINANCIAL_DRAFT_STATE_INVALID", "El borrador no se puede confirmar.")
+    discrepancy = current["descuadre_balance"]
+    if not isinstance(discrepancy, Decimal):
+        discrepancy = Decimal(str(discrepancy))
+    if not current["balance_cuadrado"] or abs(discrepancy) > BALANCE_TOLERANCE_USD:
+        raise UnprocessableError(
+            "FINANCIAL_BALANCE_NOT_SQUARED",
+            "El balance supera la tolerancia permitida de USD 1.00.",
+            field_errors={"balance": ["out_of_tolerance"]},
+        )
+    await session.execute(
+        text(
+            "UPDATE public.registro_financiero SET estado='VIGENTE' "
+            "WHERE registro_financiero_id=:record_id AND empresa_id=:company_id "
+            "AND estado='BORRADOR'"
+        ),
+        {"record_id": record_id, "company_id": company_id},
+    )
+    confirmed = (
+        (
+            await session.execute(
+                text(
+                    "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
+                    "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+                    "record.balance_cuadrado,record.observaciones,cluster.codigo AS cluster "
+                    "FROM public.registro_financiero record "
+                    "JOIN public.cluster_industria cluster "
+                    "ON cluster.cluster_id=record.cluster_id_snapshot "
+                    "WHERE record.registro_financiero_id=:record_id "
+                    "AND record.empresa_id=:company_id"
+                ),
+                {"record_id": record_id, "company_id": company_id},
+            )
+        )
+        .mappings()
+        .one()
+    )
+    return await _draft_response(session, confirmed)

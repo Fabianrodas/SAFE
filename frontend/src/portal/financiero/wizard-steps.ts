@@ -70,6 +70,7 @@ export function registroDesdeBorrador(remoto: {
   id: string
   periodo: string
   version: number
+  estado?: RegistroFinanciero['estado']
   observaciones: string | null
   valores: Record<string, string>
 }): RegistroFinanciero {
@@ -84,7 +85,7 @@ export function registroDesdeBorrador(remoto: {
     id: remoto.id,
     periodo: remoto.periodo,
     version: remoto.version,
-    estado: 'BORRADOR',
+    estado: remoto.estado ?? 'BORRADOR',
     observaciones: remoto.observaciones ?? '',
   }
 }

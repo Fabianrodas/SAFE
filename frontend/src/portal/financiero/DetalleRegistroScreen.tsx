@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getCompanyFinancialDraft } from '@/api/public'
+import { getCompanyFinancialRecord } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Badge } from '@/portal/components/Badge'
 import { Card } from '@/portal/components/Card'
@@ -47,7 +47,7 @@ export function DetalleRegistroScreen() {
   useEffect(() => {
     if (!id || local) return
     let cancelled = false
-    getCompanyFinancialDraft(empresaActiva.id, id)
+    getCompanyFinancialRecord(empresaActiva.id, id)
       .then((response) => {
         if (!cancelled) setRemoto(registroDesdeBorrador(response))
       })

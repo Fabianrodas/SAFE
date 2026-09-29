@@ -11,8 +11,11 @@ from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.finance.drafts import (
+    confirm_financial_record,
     get_financial_draft,
+    get_financial_record,
     list_financial_drafts,
+    list_financial_records,
     save_financial_draft,
 )
 from app.modules.identity.sessions import AuthenticatedSession
@@ -61,6 +64,15 @@ async def get_my_financial_drafts(
     return await list_financial_drafts(uow.session, authenticated.user_id, authenticated.session_id)
 
 
+@router.get("/me/financial-records", summary="Listar versiones financieras de la empresa activa")
+async def get_my_financial_records(
+    uow: Uow, authenticated: CurrentSession
+) -> list[dict[str, object]]:
+    return await list_financial_records(
+        uow.session, authenticated.user_id, authenticated.session_id
+    )
+
+
 @router.get(
     "/companies/{company_id}/financial-drafts/{draft_id}",
     summary="Consultar un borrador propio",
@@ -72,3 +84,34 @@ async def get_company_financial_draft(
     authenticated: CurrentSession,
 ) -> dict[str, object]:
     return await get_financial_draft(uow.session, authenticated.user_id, company_id, draft_id)
+
+
+@router.get(
+    "/companies/{company_id}/financial-records/{record_id}",
+    summary="Consultar un registro financiero propio",
+)
+async def get_company_financial_record(
+    company_id: UUID,
+    record_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> dict[str, object]:
+    return await get_financial_record(uow.session, authenticated.user_id, company_id, record_id)
+
+
+@router.post(
+    "/companies/{company_id}/financial-drafts/{draft_id}/confirm",
+    summary="Confirmar un borrador como versión vigente",
+)
+async def post_confirm_financial_record(
+    company_id: UUID,
+    draft_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await confirm_financial_record(
+        uow.session, authenticated.user_id, company_id, draft_id
+    )
+    await uow.commit()
+    return result

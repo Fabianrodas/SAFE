@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
+  confirmCompanyFinancialRecord,
   getCompanyFinancialDraft,
   getMyFinancialInputSchema,
   saveCompanyFinancialDraft,
@@ -11,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
-import { activoTotal, descuadreBalance, pasivoTotal, patrimonio, utilidadNeta } from './calculo'
+import { activoTotal, BALANCE_TOLERANCE_USD, balanceCuadrado, descuadreBalance, pasivoTotal, patrimonio, utilidadNeta } from './calculo'
 import { formatUSD } from './formato'
 import {
   camposPorEsquema,
@@ -103,6 +104,8 @@ export function NuevaCargaScreen() {
   const [draftRetry, setDraftRetry] = useState(0)
   const [draftSaveError, setDraftSaveError] = useState('')
   const [savingDraft, setSavingDraft] = useState(false)
+  const [confirmationError, setConfirmationError] = useState('')
+  const [confirmingDraft, setConfirmingDraft] = useState(false)
 
   const registroLocal = id
     ? (registrosFinancieros[empresaActiva.id] ?? []).find((r) => r.id === id)
@@ -197,14 +200,6 @@ export function NuevaCargaScreen() {
     setStep(n)
   }
 
-  const persistir = (registro: RegistroFinanciero) => {
-    if (esEdicion) {
-      updateRegistroFinanciero(empresaActiva.id, registro.id, registro)
-    } else {
-      addRegistroFinanciero(empresaActiva.id, registro)
-    }
-  }
-
   const handleGuardarBorrador = async () => {
     const schema = financialSchema
     if (!schema) return
@@ -233,7 +228,7 @@ export function NuevaCargaScreen() {
   }
 
   const descuadre = descuadreBalance(draft)
-  const cuadrado = Math.abs(descuadre) < 0.01
+  const cuadrado = balanceCuadrado(draft)
 
   if (companyContextLoading) {
     return <p role="status" className="py-6 text-sm text-ink-500">Cargando empresa activa…</p>
@@ -293,11 +288,26 @@ export function NuevaCargaScreen() {
     )
   }
 
-  const handleFinalizar = () => {
-    if (!cuadrado) return
-    const registroFinal: RegistroFinanciero = { ...draft, estado: 'VIGENTE', updatedAt: new Date().toISOString() }
-    persistir(registroFinal)
-    navigate(`/app/financiero/${registroFinal.id}`)
+  const handleFinalizar = async () => {
+    const schema = financialSchema
+    if (!schema || !cuadrado || !draft.periodo) return
+    setConfirmingDraft(true)
+    setConfirmationError('')
+    try {
+      const saved = await saveCompanyFinancialDraft(empresaActiva.id, {
+        periodo: draft.periodo,
+        valores: valoresDesdeRegistro(draft, schema.conceptos),
+        observaciones: draft.observaciones || null,
+      })
+      const confirmed = await confirmCompanyFinancialRecord(empresaActiva.id, saved.id)
+      navigate(`/app/financiero/${confirmed.id}`)
+    } catch (error) {
+      setConfirmationError(
+        error instanceof Error ? error.message : 'No pudimos confirmar el registro. Inténtalo de nuevo.',
+      )
+    } finally {
+      setConfirmingDraft(false)
+    }
   }
 
   const pasoActual = PASOS[step - 1]
@@ -346,6 +356,11 @@ export function NuevaCargaScreen() {
       {draftSaveError && (
         <p role="alert" className="rounded-lg border border-danger-soft bg-danger-soft p-3 text-sm text-destructive">
           {draftSaveError}
+        </p>
+      )}
+      {confirmationError && (
+        <p role="alert" className="rounded-lg border border-danger-soft bg-danger-soft p-3 text-sm text-destructive">
+          {confirmationError}
         </p>
       )}
 
@@ -424,7 +439,7 @@ export function NuevaCargaScreen() {
               }`}
             >
               {cuadrado
-                ? 'El balance cuadra: activo total = pasivo + patrimonio.'
+                ? `El balance está dentro de la tolerancia de USD ${BALANCE_TOLERANCE_USD.toFixed(2)}.`
                 : `El balance no cuadra. Diferencia de ${formatUSD(Math.abs(descuadre))} — revisa los pasos anteriores antes de finalizar.`}
             </p>
           </div>
@@ -458,10 +473,10 @@ export function NuevaCargaScreen() {
             <button
               type="button"
               onClick={handleFinalizar}
-              disabled={!cuadrado}
+              disabled={!cuadrado || confirmingDraft}
               className="min-h-11 rounded-lg bg-emerald-brand px-4.5 text-sm font-semibold text-white disabled:opacity-50"
             >
-              Finalizar carga
+              {confirmingDraft ? 'Confirmando…' : 'Finalizar carga'}
             </button>
           )}
         </div>

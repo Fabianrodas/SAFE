@@ -166,6 +166,12 @@ def test_security_critical_constraints_survive_the_baseline(sync_connection: Con
     assert sync_connection.execute(
         text(
             "SELECT true FROM pg_indexes WHERE schemaname='public' AND indexname="
+            "'uq_rf_empresa_periodo_vigente' AND indexdef LIKE '%VIGENTE%'"
+        )
+    ).scalar_one_or_none()
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_indexes WHERE schemaname='public' AND indexname="
             "'uq_registro_financiero_un_borrador_periodo' AND indexdef LIKE '%BORRADOR%'"
         )
     ).scalar_one_or_none()

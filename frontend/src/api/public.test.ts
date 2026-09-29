@@ -10,6 +10,9 @@ import {
   getMyFinancialInputSchema,
   getMyFinancialDrafts,
   getCompanyFinancialDraft,
+  getMyFinancialRecords,
+  getCompanyFinancialRecord,
+  confirmCompanyFinancialRecord,
   saveCompanyFinancialDraft,
   createPaymentMethod,
   cancelScheduledSubscriptionPlan,
@@ -145,6 +148,51 @@ describe('financial drafts API', () => {
         },
         credentials: 'include',
         body: JSON.stringify({ periodo: '2026-08-01', valores: { CAPEX: '1.2500' }, observaciones: null }),
+      },
+    )
+  })
+})
+
+describe('financial confirmation API', () => {
+  it('loads all historical record states and exposes version detail', async () => {
+    const record = {
+      id: 'record-1', empresa_id: 'company-1', periodo: '2026-08-01', version: 1,
+      estado: 'REEMPLAZADO', cluster: 'SERVICIOS', utilidad_neta: '2.00',
+      descuadre_balance: '0.50', balance_cuadrado: true, observaciones: null,
+      valores: { EFECTIVO: '100.00' },
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([record]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(record), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMyFinancialRecords()).resolves.toEqual([record])
+    await expect(getCompanyFinancialRecord('company-1', 'record-1')).resolves.toEqual(record)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/me/financial-records', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/companies/company-1/financial-records/record-1',
+      { credentials: 'include' },
+    )
+  })
+
+  it('confirms a draft with CSRF protection', async () => {
+    const record = { id: 'record-1', estado: 'VIGENTE', version: 1 }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-confirm' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(record), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(confirmCompanyFinancialRecord('company-1', 'record-1')).resolves.toEqual(record)
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/companies/company-1/financial-drafts/record-1/confirm',
+      {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-confirm' },
+        credentials: 'include',
       },
     )
   })

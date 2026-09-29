@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getMyFinancialDrafts } from '@/api/public'
+import { getMyFinancialRecords } from '@/api/public'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Eye, Landmark, Lock, Search, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
@@ -27,7 +27,7 @@ export function FinancieroScreen() {
     companyContextLoading,
     companyContextUnavailable,
   } = usePortalData()
-  const [borradoresApi, setBorradoresApi] = useState<RegistroFinanciero[]>([])
+  const [registrosApi, setRegistrosApi] = useState<RegistroFinanciero[]>([])
   const [empresaBorradoresApi, setEmpresaBorradoresApi] = useState<string | null>(null)
   const [errorEmpresaBorradores, setErrorEmpresaBorradores] = useState<string | null>(null)
   const [errorRevisionBorradores, setErrorRevisionBorradores] = useState(-1)
@@ -38,10 +38,10 @@ export function FinancieroScreen() {
   useEffect(() => {
     if (companyContextLoading || companyContextUnavailable) return
     let cancelled = false
-    getMyFinancialDrafts()
+    getMyFinancialRecords()
       .then((rows) => {
         if (!cancelled) {
-          setBorradoresApi(rows.map(registroDesdeBorrador))
+          setRegistrosApi(rows.map(registroDesdeBorrador))
           setEmpresaBorradoresApi(empresaActiva.id)
           setErrorEmpresaBorradores(null)
         }
@@ -57,15 +57,13 @@ export function FinancieroScreen() {
 
   const registrosLocales = registrosFinancieros[empresaActiva.id] ?? []
   const registros = useMemo(() => {
-    const drafts = empresaBorradoresApi === empresaActiva.id ? borradoresApi : []
-    const periodosPersistidos = new Set(drafts.map((registro) => registro.periodo))
+    const persisted = empresaBorradoresApi === empresaActiva.id ? registrosApi : []
+    const periodosPersistidos = new Set(persisted.map((registro) => registro.periodo))
     return [
-      ...drafts,
-      ...registrosLocales.filter(
-        (registro) => registro.estado !== 'BORRADOR' || !periodosPersistidos.has(registro.periodo),
-      ),
+      ...persisted,
+      ...registrosLocales.filter((registro) => !periodosPersistidos.has(registro.periodo)),
     ]
-  }, [empresaActiva.id, empresaBorradoresApi, borradoresApi, registrosLocales])
+  }, [empresaActiva.id, empresaBorradoresApi, registrosApi, registrosLocales])
   const errorBorradores =
     errorEmpresaBorradores === empresaActiva.id && errorRevisionBorradores === reintentoBorradores
   const elegiblesComparar = registros.filter((r) => r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO')
