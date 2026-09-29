@@ -20,6 +20,7 @@ from app.api.v1.payment_methods import router as payment_methods_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.plans import router as plans_router
 from app.api.v1.security import router as security_router
+from app.api.v1.simulation_scenarios import router as simulation_scenarios_router
 from app.api.v1.subscriptions import router as subscriptions_router
 from app.api.v1.tour import router as tour_router
 from app.api.v1.tutorials import router as tutorials_router
@@ -111,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(payments_router, prefix=settings.api_v1_prefix)
     app.include_router(subscriptions_router, prefix=settings.api_v1_prefix)
     app.include_router(security_router, prefix=settings.api_v1_prefix)
+    app.include_router(simulation_scenarios_router, prefix=settings.api_v1_prefix)
     return app
 
 
