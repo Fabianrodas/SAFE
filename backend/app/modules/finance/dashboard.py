@@ -7,7 +7,17 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.finance.drafts import _company_context
+from app.core.errors import ForbiddenError, NotFoundError
+
+_DASHBOARD_COMPANY_ACCESS = text(
+    "SELECT role.codigo AS role, company.empresa_id "
+    "FROM public.usuario account "
+    "JOIN public.rol role ON role.rol_id=account.rol_id AND role.activo "
+    "JOIN public.empresa company ON company.usuario_id=account.usuario_id "
+    "AND company.empresa_id=:company_id AND company.estado='ACTIVA' "
+    "WHERE account.usuario_id=:user_id AND account.estado='ACTIVO' "
+    "AND account.deleted_at IS NULL"
+)
 
 _DASHBOARD_SQL = text(
     "WITH recent_records AS ("
@@ -84,7 +94,22 @@ async def get_company_dashboard(
     session: AsyncSession, user_id: UUID, company_id: UUID
 ) -> dict[str, Any]:
     """Return a company-owned dashboard snapshot with one aggregate data query."""
-    await _company_context(session, user_id, company_id)
+    company = (
+        (
+            await session.execute(
+                _DASHBOARD_COMPANY_ACCESS,
+                {"user_id": user_id, "company_id": company_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if company is None:
+        raise NotFoundError("FINANCIAL_DRAFT_NOT_FOUND", "No encontramos el borrador solicitado.")
+    if company["role"] != "EMPRESA":
+        raise ForbiddenError(
+            "FINANCIAL_DRAFT_FORBIDDEN", "Solo una cuenta Empresa puede consultar el dashboard."
+        )
     result = await session.execute(_DASHBOARD_SQL, {"company_id": company_id})
     row = result.mappings().one()
     latest = row["latest"]
