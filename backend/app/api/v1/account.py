@@ -1,0 +1,203 @@
+"""Endpoints autenticados para perfil, preferencias y MFA."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy.exc import IntegrityError
+
+from app.api.v1.auth import require_current_session
+from app.core.csrf import require_csrf_token
+from app.core.errors import ConflictError
+from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.identity.account import (
+    disable_mfa,
+    enable_mfa,
+    read_account,
+    read_preferences,
+    setup_mfa,
+    update_account,
+    update_preferences,
+)
+from app.modules.identity.email import EmailAdapter
+from app.modules.identity.recovery import change_password
+from app.modules.identity.registration import is_duplicate_email_violation
+from app.modules.identity.schemas import (
+    AccountPatchRequest,
+    AccountResponse,
+    MfaCodeRequest,
+    MfaDisableRequest,
+    MfaSetupRequest,
+    MfaSetupResponse,
+    PasswordChangeRequest,
+    PreferencesPatchRequest,
+    PreferencesResponse,
+)
+from app.modules.identity.sessions import AuthenticatedSession
+
+router = APIRouter(prefix="/account", tags=["account"])
+Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
+CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
+CsrfProtected = Annotated[None, Depends(require_csrf_token)]
+
+
+def _clear_auth_cookies(response: Response, request: Request) -> None:
+    settings = request.app.state.settings
+    response.delete_cookie(
+        settings.session_cookie_name,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite=settings.cookie_samesite,
+    )
+    response.delete_cookie(
+        settings.csrf_cookie_name,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=False,
+        samesite=settings.cookie_samesite,
+    )
+
+
+@router.get("", response_model=AccountResponse)
+async def get_account(uow: Uow, authenticated: CurrentSession) -> AccountResponse:
+    return await read_account(uow.session, authenticated.user_id)
+
+
+@router.patch("", response_model=AccountResponse)
+async def patch_account(
+    payload: AccountPatchRequest,
+    request: Request,
+    response: Response,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> AccountResponse:
+    adapter: EmailAdapter | None = getattr(request.app.state, "email_adapter", None)
+    try:
+        account, email_changed = await update_account(
+            uow.session,
+            authenticated.user_id,
+            payload,
+            settings=request.app.state.settings,
+            email_adapter=adapter,
+        )
+        await uow.commit()
+    except IntegrityError as exc:
+        if is_duplicate_email_violation(exc):
+            raise ConflictError(
+                "EMAIL_ALREADY_REGISTERED", "Este correo ya esta registrado."
+            ) from exc
+        raise
+    if email_changed:
+        _clear_auth_cookies(response, request)
+    return account
+
+
+@router.post("/password/change", status_code=status.HTTP_204_NO_CONTENT)
+async def password_change(
+    payload: PasswordChangeRequest,
+    request: Request,
+    response: Response,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> Response:
+    await change_password(uow.session, authenticated.user_id, payload)
+    await uow.commit()
+    _clear_auth_cookies(response, request)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
+
+
+@router.get("/preferences", response_model=PreferencesResponse)
+async def get_preferences(uow: Uow, authenticated: CurrentSession) -> PreferencesResponse:
+    result = await read_preferences(uow.session, authenticated.user_id)
+    await uow.commit()
+    return result
+
+
+@router.patch("/preferences", response_model=PreferencesResponse)
+async def patch_preferences(
+    payload: PreferencesPatchRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> PreferencesResponse:
+    result = await update_preferences(uow.session, authenticated.user_id, payload)
+    await uow.commit()
+    return result
+
+
+@router.post("/mfa/setup", response_model=MfaSetupResponse)
+async def mfa_setup(
+    payload: MfaSetupRequest,
+    request: Request,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> MfaSetupResponse:
+    result = await setup_mfa(
+        uow.session, authenticated.user_id, payload, request.app.state.settings
+    )
+    await uow.commit()
+    return result
+
+
+@router.post("/mfa/enable", status_code=status.HTTP_204_NO_CONTENT)
+async def mfa_enable(
+    payload: MfaCodeRequest,
+    request: Request,
+    response: Response,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> Response:
+    await enable_mfa(uow.session, authenticated.user_id, payload, request.app.state.settings)
+    await uow.commit()
+    settings = request.app.state.settings
+    response.delete_cookie(
+        settings.session_cookie_name,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite=settings.cookie_samesite,
+    )
+    response.delete_cookie(
+        settings.csrf_cookie_name,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=False,
+        samesite=settings.cookie_samesite,
+    )
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
+
+
+@router.delete("/mfa", status_code=status.HTTP_204_NO_CONTENT)
+async def mfa_disable(
+    payload: MfaDisableRequest,
+    request: Request,
+    response: Response,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> Response:
+    await disable_mfa(uow.session, authenticated.user_id, payload, request.app.state.settings)
+    await uow.commit()
+    settings = request.app.state.settings
+    response.delete_cookie(
+        settings.session_cookie_name,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite=settings.cookie_samesite,
+    )
+    response.delete_cookie(
+        settings.csrf_cookie_name,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=False,
+        samesite=settings.cookie_samesite,
+    )
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
