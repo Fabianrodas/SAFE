@@ -1,5 +1,7 @@
 """Payment-provider boundary; only the mock implementation exists in this phase."""
 
+import hashlib
+import hmac
 import secrets
 from dataclasses import dataclass
 from typing import Protocol
@@ -22,6 +24,9 @@ class PaymentGateway(Protocol):
 
 class MockPaymentGateway:
     """Return an opaque test token without retaining or logging card details."""
+
+    def __init__(self, webhook_secret: bytes | None = None) -> None:
+        self._webhook_secret = webhook_secret or secrets.token_bytes(32)
 
     async def tokenize_card(
         self, *, pan: str, cvc: str, expiration_month: int, expiration_year: int
@@ -58,3 +63,12 @@ class MockPaymentGateway:
             brand=brand,
             last_four=digits[-4:],
         )
+
+    def sign_webhook(self, body: bytes) -> str:
+        """Sign a raw mock event body; the production provider has its own adapter."""
+        return hmac.new(self._webhook_secret, body, hashlib.sha256).hexdigest()
+
+    def verify_webhook(self, body: bytes, signature: str) -> bool:
+        if len(signature) != 64 or any(char not in "0123456789abcdef" for char in signature):
+            return False
+        return hmac.compare_digest(self.sign_webhook(body), signature)

@@ -74,7 +74,7 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    assert count_tables(sync_connection) == BASELINE_TABLES + 1
+    assert count_tables(sync_connection) == BASELINE_TABLES + 2
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -99,8 +99,8 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 3
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 3
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 6
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 4
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS
     assert sync_connection.execute(
         text(
@@ -224,6 +224,35 @@ def test_plan_catalog_seed_matches_ue_s3_01_contract(sync_connection: Connection
     )
 
 
+def test_payment_checkout_schema_supports_idempotency_and_webhook_deduplication(
+    sync_connection: Connection,
+) -> None:
+    payment_columns = scalar(
+        sync_connection,
+        "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+        "AND table_name='pago' AND column_name IN "
+        "('plan_id','metodo_pago_id','clave_idempotencia','solicitud_hash')",
+    )
+    assert payment_columns == 4
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' "
+            "AND table_name='evento_pago_mock'",
+        )
+        == 1
+    )
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM pg_indexes WHERE schemaname='public' "
+            "AND indexname IN "
+            "('uq_pago_idempotency_subscription','uq_pago_one_pending_subscription')",
+        )
+        == 2
+    )
+
+
 def test_alembic_records_a_single_head(migrated_database: str) -> None:
     script = ScriptDirectory.from_config(alembic_config(migrated_database))
     assert len(script.get_heads()) == 1
@@ -241,7 +270,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 1
+    assert count_tables(sync_connection) == BASELINE_TABLES + 2
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

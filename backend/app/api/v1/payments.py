@@ -1,0 +1,99 @@
+"""Subscription checkout, payment history and the local-only mock webhook."""
+
+from decimal import Decimal
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.api.v1.auth import require_current_session
+from app.core.csrf import require_csrf_token
+from app.core.errors import NotFoundError, UnprocessableError
+from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.billing.payment_checkout import (
+    apply_mock_webhook,
+    list_user_payments,
+    require_valid_mock_signature,
+    start_checkout,
+)
+from app.modules.identity.sessions import AuthenticatedSession
+
+router = APIRouter(tags=["payments"])
+Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
+CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
+CsrfProtected = Annotated[None, Depends(require_csrf_token)]
+
+
+class CheckoutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    plan_code: Literal["ESENCIAL", "CRECIMIENTO", "CORPORATIVO"]
+
+
+class MockWebhookEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    event_id: str = Field(min_length=8, max_length=120, pattern=r"^[A-Za-z0-9._:-]+$")
+    type: Literal["payment.succeeded", "payment.failed"]
+    payment_id: UUID
+    amount: Decimal = Field(gt=0, max_digits=18, decimal_places=2)
+    currency: Literal["USD"]
+
+
+@router.get("/me/payments", summary="Consultar el historial propio de pagos")
+async def get_my_payments(uow: Uow, authenticated: CurrentSession) -> list[dict[str, object]]:
+    return await list_user_payments(uow.session, authenticated.user_id)
+
+
+@router.post(
+    "/me/subscription/checkout-intents",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un intento de renovación idempotente",
+)
+async def post_checkout_intent(
+    payload: CheckoutRequest,
+    response: Response,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=16, max_length=120)],
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    payment, created = await start_checkout(
+        uow.session, authenticated.user_id, idempotency_key, payload.plan_code
+    )
+    await uow.commit()
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return payment
+
+
+@router.post("/webhooks/payments/{provider}", summary="Aplicar evento de pago firmado")
+async def post_payment_webhook(
+    provider: str,
+    request: Request,
+    uow: Uow,
+    signature: Annotated[str | None, Header(alias="X-SAFE-Mock-Signature")] = None,
+) -> dict[str, bool]:
+    if provider != "SAFE_MOCK" or request.app.state.settings.environment not in ("local", "test"):
+        raise NotFoundError("PAYMENT_PROVIDER_NOT_FOUND", "No encontramos ese proveedor de pagos.")
+    body = await request.body()
+    if not body or len(body) > 16_384:
+        raise UnprocessableError("PAYMENT_EVENT_INVALID", "El evento de pago no es válido.")
+    gateway = request.app.state.payment_gateway
+    require_valid_mock_signature(gateway, body, signature)
+    try:
+        event = MockWebhookEvent.model_validate_json(body)
+    except ValidationError as error:
+        raise UnprocessableError(
+            "PAYMENT_EVENT_INVALID", "El evento de pago no es válido."
+        ) from error
+    duplicate = await apply_mock_webhook(
+        uow.session,
+        event_id=event.event_id,
+        event_type=event.type,
+        payment_id=event.payment_id,
+        amount=event.amount,
+        currency=event.currency,
+        raw_body=body,
+    )
+    await uow.commit()
+    return {"accepted": True, "duplicate": duplicate}

@@ -14,6 +14,7 @@ from app.api.v1.companies import router as companies_router
 from app.api.v1.health import router as health_router
 from app.api.v1.legal import router as legal_router
 from app.api.v1.payment_methods import router as payment_methods_router
+from app.api.v1.payments import router as payments_router
 from app.api.v1.plans import router as plans_router
 from app.api.v1.security import router as security_router
 from app.api.v1.subscriptions import router as subscriptions_router
@@ -67,7 +68,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept", CSRF_HEADER, "X-Request-ID"],
+        allow_headers=[
+            "Content-Type",
+            "Accept",
+            CSRF_HEADER,
+            "Idempotency-Key",
+            "X-Request-ID",
+            "X-SAFE-Mock-Signature",
+        ],
         expose_headers=["X-Request-ID"],
         max_age=600,
     )
@@ -92,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(legal_router, prefix=settings.api_v1_prefix)
     app.include_router(plans_router, prefix=settings.api_v1_prefix)
     app.include_router(payment_methods_router, prefix=settings.api_v1_prefix)
+    app.include_router(payments_router, prefix=settings.api_v1_prefix)
     app.include_router(subscriptions_router, prefix=settings.api_v1_prefix)
     app.include_router(security_router, prefix=settings.api_v1_prefix)
     return app
