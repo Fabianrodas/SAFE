@@ -1,14 +1,17 @@
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useAccessibleDialog } from '@/portal/plan/useAccessibleDialog'
+import type { VideoTutorial } from '@/portal/types'
 
 export function VideoModal({
-  titulo,
+  tutorial,
   onCerrar,
 }: {
-  titulo: string | null
+  tutorial: VideoTutorial | null
   onCerrar: () => void
 }) {
-  const abierto = titulo !== null
+  const abierto = tutorial !== null
+  const [falloReproduccion, setFalloReproduccion] = useState(false)
   const { dialogRef, titleRef } = useAccessibleDialog(abierto, onCerrar)
 
   if (!abierto) return null
@@ -32,7 +35,7 @@ export function VideoModal({
       >
         <div className="flex items-center justify-between gap-3 border-b border-line-soft px-4.5 py-3.5">
           <h2 ref={titleRef} id="video-modal-title" tabIndex={-1} className="text-base font-semibold text-ink-900 outline-none">
-            {titulo}
+            {tutorial?.titulo}
           </h2>
           <button
             type="button"
@@ -44,9 +47,17 @@ export function VideoModal({
           </button>
         </div>
         <div className="grid aspect-video w-full place-items-center bg-surface">
-          <p className="max-w-[80%] text-center font-mono text-xs text-ink-700">
-            reproductor de video · reemplazar con el video real del tutorial
-          </p>
+          {tutorial?.recurso_disponible && tutorial.url_video && !falloReproduccion ? (
+            <video className="h-full w-full" controls autoPlay src={tutorial.url_video} onError={() => setFalloReproduccion(true)}>
+              Tu navegador no pudo reproducir este video.
+            </video>
+          ) : (
+            <p role="status" className="max-w-[80%] text-center text-sm text-ink-700">
+              {falloReproduccion
+                ? 'No pudimos reproducir este video. Inténtalo más tarde.'
+                : 'Este tutorial todavía no tiene un video disponible. Inténtalo más tarde.'}
+            </p>
+          )}
         </div>
       </div>
     </div>

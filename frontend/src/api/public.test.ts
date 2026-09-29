@@ -6,6 +6,7 @@ import {
   getPaymentMethods,
   createCheckoutIntent,
   getMyPayments,
+  getMyTutorials,
   createPaymentMethod,
   cancelScheduledSubscriptionPlan,
   getCompanyDemoMarker,
@@ -60,6 +61,21 @@ describe('subscription payments API', () => {
       credentials: 'include',
       body: JSON.stringify({ plan_code: 'ESENCIAL' }),
     })
+  })
+})
+
+describe('company tutorials API', () => {
+  it('loads the authenticated account tutorial catalog', async () => {
+    const tutorials = [{
+      id: 'tutorial-1', titulo: 'Primeros pasos', descripcion: 'Descripción', categoria: 'Inicio',
+      url_video: null, url_miniatura: null, duracion_segundos: 90, orden_visualizacion: 1,
+      published_at: null, estado: 'PUBLICADO', audiencia: 'EMPRESA', recurso_disponible: false,
+    }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(tutorials), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMyTutorials()).resolves.toEqual(tutorials)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/tutorials', { credentials: 'include' })
   })
 })
 

@@ -103,6 +103,25 @@ export function getMyPayments(): Promise<PaymentHistoryRecord[]> {
   return request<PaymentHistoryRecord[]>('/me/payments')
 }
 
+export type CompanyTutorial = {
+  id: string
+  titulo: string
+  descripcion: string
+  categoria: string
+  url_video: string | null
+  url_miniatura: string | null
+  duracion_segundos: number | null
+  orden_visualizacion: number
+  published_at: string | null
+  estado: 'PUBLICADO'
+  audiencia: 'EMPRESA'
+  recurso_disponible: boolean
+}
+
+export function getMyTutorials(): Promise<CompanyTutorial[]> {
+  return request<CompanyTutorial[]>('/me/tutorials')
+}
+
 export async function createCheckoutIntent(
   planCode: PublicPlan['codigo'],
   idempotencyKey: string,

@@ -21,7 +21,7 @@ export function TutorialesGrid({
   const [categoria, setCategoria] = useState<string>('Todos')
   const [busqueda, setBusqueda] = useState('')
   const [pagina, setPagina] = useState(1)
-  const [videoAbierto, setVideoAbierto] = useState<string | null>(null)
+  const [videoAbierto, setVideoAbierto] = useState<VideoTutorial | null>(null)
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
@@ -86,10 +86,11 @@ export function TutorialesGrid({
             <button
               key={t.id}
               type="button"
-              onClick={() => setVideoAbierto(t.titulo)}
+              onClick={() => setVideoAbierto(t)}
               className="flex flex-col overflow-hidden rounded-xl border border-line bg-card text-left text-ink-900 transition-shadow hover:shadow-[var(--shadow-card)]"
             >
               <span className="relative block aspect-video w-full bg-surface">
+                {t.url_miniatura ? <img src={t.url_miniatura} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
                 <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-navy-700">
                     <Play className="h-5 w-5 fill-current" aria-hidden="true" />
@@ -102,6 +103,7 @@ export function TutorialesGrid({
               <span className="flex flex-col gap-1.5 p-3.5">
                 <span className="text-sm font-semibold leading-snug">{t.titulo}</span>
                 <span className="text-xs text-ink-500">{t.categoria}</span>
+                {t.recurso_disponible === false ? <span className="text-xs text-amber-700">Video no disponible</span> : null}
               </span>
             </button>
           ))}
@@ -110,7 +112,7 @@ export function TutorialesGrid({
 
       <Pagination paginaActual={paginaActual} totalPaginas={totalPaginas} onChange={setPagina} ariaLabel="Paginación de tutoriales" />
 
-      <VideoModal titulo={videoAbierto} onCerrar={() => setVideoAbierto(null)} />
+      <VideoModal key={videoAbierto?.id ?? 'closed'} tutorial={videoAbierto} onCerrar={() => setVideoAbierto(null)} />
     </section>
   )
 }

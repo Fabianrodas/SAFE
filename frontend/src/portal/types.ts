@@ -433,6 +433,9 @@ export type VideoTutorial = {
   duracion: string
   descripcion: string
   audiencia: AudienciaTutorial
+  url_video?: string | null
+  url_miniatura?: string | null
+  recurso_disponible?: boolean
 }
 
 export type PrioridadNotificacionColaborador = 'BAJA' | 'NORMAL' | 'ALTA' | 'URGENTE'
