@@ -157,6 +157,13 @@ def test_security_critical_constraints_survive_the_baseline(sync_connection: Con
     )
     assert {"auditoria_cambio", "log_sistema"} <= append_only
 
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_indexes WHERE schemaname='public' AND indexname="
+            "'uq_metodo_pago_active_default_per_user'"
+        )
+    ).scalar_one_or_none()
+
 
 def test_company_registration_schema_has_representative_and_cluster_defaults(
     sync_connection: Connection,

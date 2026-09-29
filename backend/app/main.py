@@ -13,6 +13,7 @@ from app.api.v1.catalogs import router as catalogs_router
 from app.api.v1.companies import router as companies_router
 from app.api.v1.health import router as health_router
 from app.api.v1.legal import router as legal_router
+from app.api.v1.payment_methods import router as payment_methods_router
 from app.api.v1.plans import router as plans_router
 from app.api.v1.security import router as security_router
 from app.api.v1.subscriptions import router as subscriptions_router
@@ -23,6 +24,7 @@ from app.core.errors import register_error_handlers
 from app.core.events import EventDispatcher
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
+from app.modules.billing.payment_gateway import MockPaymentGateway
 from app.modules.identity.email import LocalFileEmailAdapter
 
 
@@ -74,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.email_adapter = (
         LocalFileEmailAdapter(settings) if settings.environment in ("local", "test") else None
     )
+    app.state.payment_gateway = MockPaymentGateway()
     app.state.db_engine = engine
     # Punto único de suscripción de eventos de dominio; los módulos registran
     # sus handlers aquí a medida que existan.
@@ -88,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tour_router, prefix=settings.api_v1_prefix)
     app.include_router(legal_router, prefix=settings.api_v1_prefix)
     app.include_router(plans_router, prefix=settings.api_v1_prefix)
+    app.include_router(payment_methods_router, prefix=settings.api_v1_prefix)
     app.include_router(subscriptions_router, prefix=settings.api_v1_prefix)
     app.include_router(security_router, prefix=settings.api_v1_prefix)
     return app
