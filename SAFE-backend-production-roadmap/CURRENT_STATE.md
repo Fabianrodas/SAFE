@@ -1,6 +1,14 @@
 # CURRENT STATE
 
-## Checkpoint 2026-09-29 - UE-S4-09 verificada por agente; UE-S4-10 en curso
+## Checkpoint 2026-09-29 - UE-S4-10 implementada y verificada; UE-S5-01 en curso
+
+- UE-S4-10: migración `0015_durable_notifications` agrega destinatario de usuario y clave idempotente parcial a `notificacion_empresa`; se reutiliza `obligacion_empresa.antelacion_dias`. Inbox autenticado, lectura por usuario, configuración de recordatorio con ownership y procesamiento idempotente por fecha; respeta `recordatorios_tributarios` y `notificaciones_internas`. Notificación interna se confirma antes de intentar email; el fallo del adapter no la revierte.
+- `GET /api/v1/notifications`, `PATCH /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/reminders/process?as_of=YYYY-MM-DD` y `PATCH /api/v1/companies/{company_id}/obligations/{obligation_id}/reminder` requieren sesión; escrituras requieren CSRF. API/UI limitan intervalos a 1–90 días. El inbox muestra solo notificaciones del usuario, y deduplica concurrentemente por usuario e instancia de obligación.
+- D07 sigue OPEN: solo existe entrega opcional por el sink local JSON en `local/test`; no hay proveedor productivo. El procesamiento hoy ocurre al abrir Notificaciones; el scheduler durable corresponde a PROD-09.
+- Validación S4-10: `backend/check.py` 7/7, incluyendo suite completa, Alembic limpio/downgrade-upgrade y `safe_dev` en `0015_durable_notifications`; Vitest 83/83; build PASS; ESLint 0 errores / 77 warnings existentes; Playwright headless 20/20. Se aisló el procesamiento de recordatorios para no mutar solicitudes en el Topbar; Playwright headless por falta de Chrome DevTools MCP.
+- QA manual S4-10 pendiente para revisión final: desactivar y volver a activar `recordatorios_tributarios`; configurar 5 días en una obligación propia y refrescar; abrir Notificaciones en la fecha de aviso y verificar una sola entrada; marcarla leída y refrescar; repetir con el correo opcional local. Confirmar que las pantallas previas de obligaciones, Tour y suscripción siguen igual.
+- UE-S4-09 se mantiene: reglas normativas deben ser revisadas; SRI no se consulta y no se atribuye confirmación externa.
+- UE-S5-01 activo. Gate abierto: reglas y pesos de salud/recomendaciones requieren definición de negocio validada. Continuar con evidencia, disponibilidad de datos y contratos trazables sin inventar puntajes, pesos ni recomendaciones profesionales.
 
 - UE-S4-09: generacion idempotente de obligaciones, listado/calendario persistido y registro de cumplimiento declarado por la persona usuaria. No se modifico el esquema: se reutiliza `uq_obligacion_empresa`.
 - Contrato implementado: `POST /api/v1/companies/{company_id}/obligations/generate`, `GET /api/v1/companies/{company_id}/obligations` y `PATCH /api/v1/companies/{company_id}/obligations/{obligation_id}/complete`; autenticacion, ownership y CSRF en escrituras.
@@ -13,7 +21,7 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S4-09; **status:** IN_PROGRESS. UE-S4-08 is implemented and agent-verified; manual QA for accumulated phases remains pending for final review.
+- **Historical checkpoint:** UE-S4-09 was active when this section was written. Current phase is UE-S5-01; accumulated manual QA remains pending for final review.
 - **Ultima fase verificada por agente:** UE-S4-08. Manual QA for accumulated phases remains pending for final review.
 - **UE-S4-07 checkpoint:** `GET /api/v1/companies/{company_id}/dashboard` returns one bounded aggregate over up to 12 confirmed financial periods, saved indicator results and existing active obligations; company ownership is checked before the aggregate query. No schema change was needed. The dashboard now uses persisted values, preserves the Tour's explicit reference dataset without calling the real-company endpoint, handles company switches, retry and empty states, and avoids chart gaps shifting period labels. A race in initial account-preference loading was fixed so a concurrent user edit stays visible after the server response.
 - **S4-07 verification:** backend `check.py` 7/7; pytest 242/242; Ruff, format, mypy, compileall and Alembic pass at `0013_financial_indicators`. Frontend Vitest 74/74; production build passes (known ~1.21 MB main-chunk warning); ESLint 0 errors / 77 existing warnings; Playwright 15/15. Browser QA used Playwright headless because Chrome DevTools MCP was unavailable. Manual QA is pending.
