@@ -13,6 +13,32 @@ function div(a: number, b: number): number {
 
 export const BALANCE_TOLERANCE_USD = 1
 
+function centsFromAmount(value: number): bigint | null {
+  if (!Number.isFinite(value)) return null
+  const [mantissa, rawExponent] = value.toString().toLowerCase().split('e')
+  const exponent = rawExponent ? Number(rawExponent) : 0
+  const sign = mantissa.startsWith('-') ? -1n : 1n
+  const unsigned = mantissa.replace(/^[+-]/, '')
+  const [integer = '0', fraction = ''] = unsigned.split('.')
+  const digits = `${integer}${fraction}`.replace(/^0+(?=\d)/, '')
+  const coefficient = BigInt(digits || '0')
+  const centsPower = 2 + exponent - fraction.length
+  if (centsPower >= 0) return sign * coefficient * 10n ** BigInt(centsPower)
+  const divisor = 10n ** BigInt(-centsPower)
+  if (coefficient % divisor !== 0n) return null
+  return sign * (coefficient / divisor)
+}
+
+function sumCents(values: number[]): bigint | null {
+  let total = 0n
+  for (const value of values) {
+    const cents = centsFromAmount(value)
+    if (cents === null) return null
+    total += cents
+  }
+  return total
+}
+
 export function activoCorriente(r: RegistroFinanciero): number {
   return r.efectivoEquivalentes + r.cuentasPorCobrar + r.inventarios + r.otrosActivosCorrientes
 }
@@ -77,7 +103,27 @@ export function descuadreBalance(r: RegistroFinanciero): number {
 }
 
 export function balanceCuadrado(r: RegistroFinanciero): boolean {
-  return Math.abs(descuadreBalance(r)) <= BALANCE_TOLERANCE_USD
+  const assets = sumCents([
+    r.efectivoEquivalentes,
+    r.cuentasPorCobrar,
+    r.inventarios,
+    r.otrosActivosCorrientes,
+    r.activoFijoNeto,
+    r.otrosActivosNoCorrientes,
+  ])
+  const liabilitiesAndEquity = sumCents([
+    r.cuentasPorPagar,
+    r.deudaCortoPlazo,
+    r.otrosPasivosCorrientes,
+    r.deudaLargoPlazo,
+    r.otrosPasivosNoCorrientes,
+    r.capitalSocial,
+    r.resultadosAcumulados,
+  ])
+  if (assets === null || liabilitiesAndEquity === null) return false
+  const difference = assets - liabilitiesAndEquity
+  const toleranceCents = BigInt(BALANCE_TOLERANCE_USD * 100)
+  return (difference < 0n ? -difference : difference) <= toleranceCents
 }
 
 type DefinicionIndicador = {

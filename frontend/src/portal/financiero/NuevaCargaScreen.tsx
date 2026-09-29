@@ -106,6 +106,7 @@ export function NuevaCargaScreen() {
   const [savingDraft, setSavingDraft] = useState(false)
   const [confirmationError, setConfirmationError] = useState('')
   const [confirmingDraft, setConfirmingDraft] = useState(false)
+  const [pendingConfirmationId, setPendingConfirmationId] = useState<string | null>(null)
 
   const registroLocal = id
     ? (registrosFinancieros[empresaActiva.id] ?? []).find((r) => r.id === id)
@@ -164,6 +165,7 @@ export function NuevaCargaScreen() {
   // borrador" podría persistir el draft de la empresa anterior en la empresa nueva.
   useEffect(() => {
     setDraft(registroExistente ?? crearRegistroVacio())
+    setPendingConfirmationId(null)
     setStep(1)
     setMaxStepReached(1)
     setErrores({})
@@ -173,6 +175,7 @@ export function NuevaCargaScreen() {
   const esEdicion = Boolean(registroExistente)
 
   const actualizarCampo = (key: CampoDefinicion['key'], value: number) => {
+    setPendingConfirmationId(null)
     setDraft((d) => ({ ...d, [key]: value }))
   }
 
@@ -294,12 +297,24 @@ export function NuevaCargaScreen() {
     setConfirmingDraft(true)
     setConfirmationError('')
     try {
-      const saved = await saveCompanyFinancialDraft(empresaActiva.id, {
-        periodo: draft.periodo,
-        valores: valoresDesdeRegistro(draft, schema.conceptos),
-        observaciones: draft.observaciones || null,
-      })
-      const confirmed = await confirmCompanyFinancialRecord(empresaActiva.id, saved.id)
+      let recordId = pendingConfirmationId
+      if (!recordId) {
+        const saved = await saveCompanyFinancialDraft(empresaActiva.id, {
+          periodo: draft.periodo,
+          valores: valoresDesdeRegistro(draft, schema.conceptos),
+          observaciones: draft.observaciones || null,
+        })
+        recordId = saved.id
+        setPendingConfirmationId(saved.id)
+      }
+      const confirmed = await confirmCompanyFinancialRecord(empresaActiva.id, recordId)
+      const confirmedRecord = registroDesdeBorrador(confirmed)
+      if (registroLocal) {
+        updateRegistroFinanciero(empresaActiva.id, registroLocal.id, confirmedRecord)
+      } else {
+        addRegistroFinanciero(empresaActiva.id, confirmedRecord)
+      }
+      setPendingConfirmationId(null)
       navigate(`/app/financiero/${confirmed.id}`)
     } catch (error) {
       setConfirmationError(
@@ -378,7 +393,10 @@ export function NuevaCargaScreen() {
                 id="nc-periodo"
                 type="month"
                 value={draft.periodo ? draft.periodo.slice(0, 7) : ''}
-                onChange={(e) => setDraft((d) => ({ ...d, periodo: e.target.value ? `${e.target.value}-01` : '' }))}
+                onChange={(e) => {
+                  setPendingConfirmationId(null)
+                  setDraft((d) => ({ ...d, periodo: e.target.value ? `${e.target.value}-01` : '' }))
+                }}
                 className="mt-1.5"
               />
               {errores.periodo && (
@@ -397,7 +415,10 @@ export function NuevaCargaScreen() {
                 id="nc-observaciones"
                 rows={3}
                 value={draft.observaciones}
-                onChange={(e) => setDraft((d) => ({ ...d, observaciones: e.target.value }))}
+                onChange={(e) => {
+                  setPendingConfirmationId(null)
+                  setDraft((d) => ({ ...d, observaciones: e.target.value }))
+                }}
                 className="mt-1.5"
               />
             </div>

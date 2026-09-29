@@ -106,6 +106,7 @@ test('crea borrador, recupera error, lo lista tras refresh y permite editar URL 
 test('confirma un registro, recupera un error y conserva su estado al recargar el detalle', async ({ page }) => {
   let saved: Record<string, unknown> | null = null
   let confirmationAttempts = 0
+  let saveAttempts = 0
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -128,6 +129,7 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
     }
     if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts`
       && request.method() === 'PUT') {
+      saveAttempts += 1
       const body = request.postDataJSON() as Record<string, unknown>
       saved = {
         id: 'financial-record-confirm-1', empresa_id: company.id, periodo: body.periodo, version: 1,
@@ -141,13 +143,14 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
       && request.method() === 'POST') {
       confirmationAttempts += 1
       if (confirmationAttempts === 1) {
+        saved = { ...saved, estado: 'VIGENTE' }
         return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE', message: 'Intenta de nuevo.' } } })
       }
       saved = { ...saved, estado: 'VIGENTE' }
       return route.fulfill({ json: saved })
     }
     if (url.pathname === '/api/v1/me/financial-records') {
-      return route.fulfill({ json: saved && (saved as Record<string, unknown>).estado === 'VIGENTE' ? [saved] : [] })
+      return route.fulfill({ json: saved ? [saved] : [] })
     }
     if (url.pathname === `/api/v1/companies/${company.id}/financial-records/financial-record-confirm-1`) {
       return saved && (saved as Record<string, unknown>).estado === 'VIGENTE'
@@ -160,6 +163,10 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
   await page.goto('/app/financiero/nuevo')
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
   await page.locator('#nc-periodo').fill('2026-08')
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page).toHaveURL(/\/app\/financiero$/)
+  await page.getByRole('button', { name: /Continuar carga del periodo/ }).click()
+  await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
   for (let step = 1; step < 10; step += 1) {
     await page.getByRole('button', { name: 'Continuar' }).click()
   }
@@ -168,6 +175,7 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
   await expect(page.getByRole('alert')).toContainText('Intenta de nuevo.')
   await page.getByRole('button', { name: 'Finalizar carga' }).click()
   await expect(page).toHaveURL(/\/app\/financiero\/financial-record-confirm-1$/)
+  expect(saveAttempts).toBe(2)
   await expect(page.getByText('VIGENTE', { exact: true })).toBeVisible()
 
   await page.reload()
