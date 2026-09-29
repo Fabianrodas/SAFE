@@ -3,6 +3,10 @@ import { defineConfig, devices } from '@playwright/test'
 const browserPath =
   process.env.SAFE_PLAYWRIGHT_CHROME ??
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+const backendPort = process.env.SAFE_PLAYWRIGHT_API_PORT ?? '18000'
+const frontendPort = process.env.SAFE_PLAYWRIGHT_FRONTEND_PORT ?? '15173'
+process.env.SAFE_API_PROXY_TARGET = `http://localhost:${backendPort}`
+process.env.SAFE_FRONTEND_BASE_URL = `http://localhost:${frontendPort}`
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,22 +16,22 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: 'http://localhost:5173',
+    baseURL: `http://localhost:${frontendPort}`,
     launchOptions: { executablePath: browserPath },
     trace: 'retain-on-failure',
   },
   webServer: [
     {
-      command: '..\\backend\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host localhost --port 8000',
+      command: `..\\backend\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host localhost --port ${backendPort}`,
       cwd: '../backend',
-      url: 'http://localhost:8000/api/v1/health',
-      reuseExistingServer: !process.env.CI,
+      url: `http://localhost:${backendPort}/api/v1/health`,
+      reuseExistingServer: false,
       timeout: 30_000,
     },
     {
-      command: 'npm run dev -- --host localhost --port 5173',
-      url: 'http://localhost:5173',
-      reuseExistingServer: !process.env.CI,
+      command: `npm run dev -- --host localhost --port ${frontendPort}`,
+      url: `http://localhost:${frontendPort}`,
+      reuseExistingServer: false,
       timeout: 30_000,
     },
   ],
