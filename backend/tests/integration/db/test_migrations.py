@@ -253,6 +253,30 @@ def test_payment_checkout_schema_supports_idempotency_and_webhook_deduplication(
     )
 
 
+def test_financial_input_concepts_seed_legacy_and_complementary_fields(
+    sync_connection: Connection,
+) -> None:
+    assert scalar(sync_connection, "SELECT count(*) FROM public.concepto_financiero") == 31
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM public.concepto_financiero WHERE codigo IN "
+            "('COMPRAS_PERIODO','CAPEX','DEPRECIACION','NUMERO_EMPLEADOS_PERIODO',"
+            "'COSTO_LABORAL','GASTO_ID','UNIDADES_VENDIDAS')",
+        )
+        == 7
+    )
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM public.cluster_concepto_financiero cc "
+            "JOIN public.concepto_financiero c USING (concepto_financiero_id) "
+            "WHERE c.codigo='INVENTARIOS'",
+        )
+        == 3
+    )
+
+
 def test_alembic_records_a_single_head(migrated_database: str) -> None:
     script = ScriptDirectory.from_config(alembic_config(migrated_database))
     assert len(script.get_heads()) == 1

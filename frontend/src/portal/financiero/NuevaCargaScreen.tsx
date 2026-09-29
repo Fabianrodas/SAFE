@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { getMyFinancialInputSchema, type FinancialInputSchema } from '@/api/public'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -7,18 +8,22 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
 import { activoTotal, descuadreBalance, pasivoTotal, patrimonio, utilidadNeta } from './calculo'
 import { formatUSD } from './formato'
-import { crearRegistroVacio, PASOS, PASOS_CAMPOS, type CampoDefinicion, type WizardStep } from './wizard-steps'
+import { camposPorEsquema, crearRegistroVacio, PASOS, type CampoDefinicion, type WizardStep } from './wizard-steps'
 
-function validarPaso(paso: WizardStep, draft: RegistroFinanciero): Record<string, string> {
+function validarPaso(
+  paso: WizardStep,
+  draft: RegistroFinanciero,
+  camposPorPaso: ReturnType<typeof camposPorEsquema>,
+): Record<string, string> {
   const errores: Record<string, string> = {}
   if (paso === 1) {
     if (!draft.periodo) errores.periodo = 'Selecciona el periodo.'
     return errores
   }
   if (paso === 10) return errores
-  const campos = PASOS_CAMPOS[paso]
+  const campos = camposPorPaso[paso as 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9] ?? []
   for (const campo of campos) {
-    const valor = draft[campo.key]
+    const valor = Number(draft[campo.key])
     if (typeof campo.min === 'number' && valor < campo.min) {
       errores[campo.key] = `${campo.label} no puede ser menor a ${campo.min}.`
     }
@@ -47,7 +52,7 @@ function CamposPaso({
             type="number"
             step="0.01"
             min={campo.min}
-            value={draft[campo.key]}
+            value={typeof draft[campo.key] === 'number' ? draft[campo.key] : 0}
             onChange={(e) => onChange(campo.key, Number(e.target.value))}
             className="mt-1.5"
           />
@@ -66,7 +71,19 @@ function CamposPaso({
 export function NuevaCargaScreen() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
-  const { empresaActiva, registrosFinancieros, addRegistroFinanciero, updateRegistroFinanciero } = usePortalData()
+  const {
+    empresaActiva,
+    registrosFinancieros,
+    addRegistroFinanciero,
+    updateRegistroFinanciero,
+    companyContextLoading,
+    companyContextUnavailable,
+  } = usePortalData()
+  const [financialSchema, setFinancialSchema] = useState<FinancialInputSchema | null>(null)
+  const [schemaCompanyId, setSchemaCompanyId] = useState<string | null>(null)
+  const [schemaErrorCompanyId, setSchemaErrorCompanyId] = useState<string | null>(null)
+  const [schemaRetry, setSchemaRetry] = useState(0)
+  const activeSchemaRequestKey = useRef<string | null>(null)
 
   const registroExistente = id
     ? (registrosFinancieros[empresaActiva.id] ?? []).find((r) => r.id === id)
@@ -76,6 +93,30 @@ export function NuevaCargaScreen() {
   const [step, setStep] = useState<WizardStep>(1)
   const [maxStepReached, setMaxStepReached] = useState<WizardStep>(1)
   const [errores, setErrores] = useState<Record<string, string>>({})
+  const camposPorPaso = useMemo(
+    () => camposPorEsquema(financialSchema?.conceptos ?? []),
+    [financialSchema],
+  )
+
+  useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
+    const requestKey = `${empresaActiva.id}:${schemaRetry}`
+    if (activeSchemaRequestKey.current === requestKey) return
+    activeSchemaRequestKey.current = requestKey
+    getMyFinancialInputSchema()
+      .then((schema) => {
+        if (activeSchemaRequestKey.current === requestKey) {
+          setFinancialSchema(schema)
+          setSchemaCompanyId(schema.empresa_id)
+          setSchemaErrorCompanyId(null)
+        }
+      })
+      .catch(() => {
+        if (activeSchemaRequestKey.current === requestKey) {
+          setSchemaErrorCompanyId(empresaActiva.id)
+        }
+      })
+  }, [empresaActiva.id, schemaRetry, companyContextLoading, companyContextUnavailable])
 
   // Si la empresa activa cambia (p. ej. desde el CompanySwitcher del Topbar) o la ruta
   // apunta a un :id distinto, el draft local (congelado por useState) queda desincronizado
@@ -96,7 +137,7 @@ export function NuevaCargaScreen() {
   }
 
   const handleContinuar = () => {
-    const erroresPaso = validarPaso(step, draft)
+    const erroresPaso = validarPaso(step, draft, camposPorPaso)
     setErrores(erroresPaso)
     if (Object.keys(erroresPaso).length > 0) return
     const siguiente = Math.min(step + 1, 10) as WizardStep
@@ -134,6 +175,42 @@ export function NuevaCargaScreen() {
 
   const descuadre = descuadreBalance(draft)
   const cuadrado = Math.abs(descuadre) < 0.01
+
+  if (companyContextLoading) {
+    return <p role="status" className="py-6 text-sm text-ink-500">Cargando empresa activa…</p>
+  }
+  if (companyContextUnavailable) {
+    return <p role="alert" className="py-6 text-sm text-destructive">No pudimos confirmar la empresa activa. Recarga para intentarlo de nuevo.</p>
+  }
+  if (schemaErrorCompanyId === empresaActiva.id) {
+    return (
+      <section role="alert" className="rounded-xl border border-line bg-card p-6">
+        <h1 className="text-xl font-semibold">No pudimos cargar los campos financieros</h1>
+        <p className="mt-2 text-sm text-ink-700">Inténtalo de nuevo en unos momentos.</p>
+        <button
+          type="button"
+          className="mt-4 min-h-11 rounded-lg bg-navy-600 px-4 text-sm font-semibold text-white"
+          onClick={() => {
+            setSchemaErrorCompanyId(null)
+            setSchemaRetry((attempt) => attempt + 1)
+          }}
+        >
+          Reintentar
+        </button>
+      </section>
+    )
+  }
+  if (schemaCompanyId !== empresaActiva.id || !financialSchema) {
+    return <p role="status" className="py-6 text-sm text-ink-500">Cargando campos financieros…</p>
+  }
+  if (financialSchema.conceptos.length === 0) {
+    return (
+      <section role="status" className="rounded-xl border border-line bg-card p-6">
+        <h1 className="text-xl font-semibold">No hay conceptos financieros configurados</h1>
+        <p className="mt-2 text-sm text-ink-700">Pídele a un administrador que revise el esquema de tu industria.</p>
+      </section>
+    )
+  }
 
   const handleFinalizar = () => {
     if (!cuadrado) return
@@ -226,7 +303,7 @@ export function NuevaCargaScreen() {
         )}
 
         {step >= 2 && step <= 9 && (
-          <CamposPaso campos={PASOS_CAMPOS[step as 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9]} draft={draft} errores={errores} onChange={actualizarCampo} />
+          <CamposPaso campos={camposPorPaso[step as 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9]} draft={draft} errores={errores} onChange={actualizarCampo} />
         )}
 
         {step === 7 && (

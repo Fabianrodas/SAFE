@@ -7,6 +7,7 @@ import {
   createCheckoutIntent,
   getMyPayments,
   getMyTutorials,
+  getMyFinancialInputSchema,
   createPaymentMethod,
   cancelScheduledSubscriptionPlan,
   getCompanyDemoMarker,
@@ -76,6 +77,23 @@ describe('company tutorials API', () => {
 
     await expect(getMyTutorials()).resolves.toEqual(tutorials)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/tutorials', { credentials: 'include' })
+  })
+})
+
+describe('financial input schema API', () => {
+  it('loads the schema bound to the active company session', async () => {
+    const schema = {
+      empresa_id: 'company-1', cluster: 'MANUFACTURA', conceptos: [{
+        id: 'concept-1', codigo: 'INVENTARIOS', nombre: 'Inventarios', descripcion: null,
+        bloque: 'ACTIVO', tipo_dato: 'NUMERICO', unidad: 'USD', obligatorio: true,
+        regla_validacion: { min: 0 }, orden_visualizacion: 30,
+      }],
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(schema), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMyFinancialInputSchema()).resolves.toEqual(schema)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/financial-input-schema', { credentials: 'include' })
   })
 })
 

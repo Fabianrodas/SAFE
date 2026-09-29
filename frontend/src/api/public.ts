@@ -122,6 +122,29 @@ export function getMyTutorials(): Promise<CompanyTutorial[]> {
   return request<CompanyTutorial[]>('/me/tutorials')
 }
 
+export type FinancialConceptInput = {
+  id: string
+  codigo: string
+  nombre: string
+  descripcion: string | null
+  bloque: 'ACTIVO' | 'PASIVO' | 'PATRIMONIO' | 'INGRESO' | 'COSTO' | 'GASTO' | 'FLUJO_EFECTIVO' | 'COMPLEMENTARIO'
+  tipo_dato: 'NUMERICO' | 'TEXTO' | 'PORCENTAJE' | 'ENTERO'
+  unidad: string | null
+  obligatorio: boolean
+  regla_validacion: Record<string, string | number | boolean>
+  orden_visualizacion: number
+}
+
+export type FinancialInputSchema = {
+  empresa_id: string
+  cluster: string | null
+  conceptos: FinancialConceptInput[]
+}
+
+export function getMyFinancialInputSchema(): Promise<FinancialInputSchema> {
+  return request<FinancialInputSchema>('/me/financial-input-schema')
+}
+
 export async function createCheckoutIntent(
   planCode: PublicPlan['codigo'],
   idempotencyKey: string,

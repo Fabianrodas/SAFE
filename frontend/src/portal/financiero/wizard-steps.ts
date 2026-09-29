@@ -1,4 +1,5 @@
 import type { RegistroFinanciero } from '@/portal/types'
+import type { FinancialConceptInput } from '@/api/public'
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
 
@@ -12,6 +13,80 @@ export type CampoDefinicion = {
   label: string
   hint?: string
   min?: number
+}
+
+export const CODIGO_POR_CAMPO: Record<CampoFinancieroKey, string> = {
+  efectivoEquivalentes: 'EFECTIVO',
+  cuentasPorCobrar: 'CUENTAS_COBRAR',
+  inventarios: 'INVENTARIOS',
+  otrosActivosCorrientes: 'OTROS_ACTIVOS_CORRIENTES',
+  activoFijoNeto: 'ACTIVO_FIJO_NETO',
+  otrosActivosNoCorrientes: 'OTROS_ACTIVOS_NO_CORRIENTES',
+  cuentasPorPagar: 'CUENTAS_PAGAR',
+  deudaCortoPlazo: 'DEUDA_CORTO_PLAZO',
+  otrosPasivosCorrientes: 'OTROS_PASIVOS_CORRIENTES',
+  deudaLargoPlazo: 'DEUDA_LARGO_PLAZO',
+  otrosPasivosNoCorrientes: 'OTROS_PASIVOS_NO_CORRIENTES',
+  capitalSocial: 'CAPITAL_SOCIAL',
+  resultadosAcumulados: 'RESULTADOS_ACUMULADOS',
+  ingresosOperacionales: 'INGRESOS_OPERACIONALES',
+  otrosIngresos: 'OTROS_INGRESOS',
+  costoVentas: 'COSTO_VENTAS',
+  gastosAdministracion: 'GASTOS_ADMINISTRACION',
+  gastosVentas: 'GASTOS_VENTAS',
+  otrosGastosOperacionales: 'OTROS_GASTOS_OPERACIONALES',
+  gastosFinancieros: 'GASTOS_FINANCIEROS',
+  impuestoRenta: 'IMPUESTO_RENTA',
+  flujoOperacion: 'FLUJO_OPERACION',
+  flujoInversion: 'FLUJO_INVERSION',
+  flujoFinanciamiento: 'FLUJO_FINANCIAMIENTO',
+  comprasPeriodo: 'COMPRAS_PERIODO',
+  capex: 'CAPEX',
+  depreciacion: 'DEPRECIACION',
+  numeroEmpleadosPeriodo: 'NUMERO_EMPLEADOS_PERIODO',
+  costoLaboral: 'COSTO_LABORAL',
+  gastoID: 'GASTO_ID',
+  unidadesVendidas: 'UNIDADES_VENDIDAS',
+}
+
+const PASO_POR_BLOQUE: Record<FinancialConceptInput['bloque'], 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9> = {
+  ACTIVO: 2,
+  PASIVO: 3,
+  PATRIMONIO: 4,
+  INGRESO: 5,
+  COSTO: 6,
+  GASTO: 7,
+  FLUJO_EFECTIVO: 8,
+  COMPLEMENTARIO: 9,
+}
+
+function campoKeyDeConcepto(codigo: string): CampoFinancieroKey {
+  const entry = Object.entries(CODIGO_POR_CAMPO).find(([, conceptCode]) => conceptCode === codigo)
+  if (entry) return entry[0] as CampoFinancieroKey
+  return codigo.toLowerCase().replace(/_([a-z0-9])/g, (_, character: string) => character.toUpperCase()) as CampoFinancieroKey
+}
+
+export function camposPorEsquema(conceptos: FinancialConceptInput[]): Record<2 | 3 | 4 | 5 | 6 | 7 | 8 | 9, CampoDefinicion[]> {
+  const plantillaPorCodigo = new Map(
+    Object.values(PASOS_CAMPOS)
+      .flat()
+      .map((campo) => [CODIGO_POR_CAMPO[campo.key], campo]),
+  )
+  const result: Record<2 | 3 | 4 | 5 | 6 | 7 | 8 | 9, CampoDefinicion[]> = {
+    2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [], 9: [],
+  }
+  for (const concept of conceptos) {
+    const template = plantillaPorCodigo.get(concept.codigo)
+    const key = template?.key ?? campoKeyDeConcepto(concept.codigo)
+    const min = concept.regla_validacion.min
+    result[PASO_POR_BLOQUE[concept.bloque]].push({
+      key,
+      label: concept.nombre,
+      ...(template?.hint ? { hint: template.hint } : {}),
+      ...(typeof min === 'number' ? { min } : {}),
+    })
+  }
+  return result
 }
 
 export const PASOS: { n: WizardStep; label: string }[] = [
