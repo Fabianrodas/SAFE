@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S2-03; **status:** IN_PROGRESS. (UE-S2-02 completed and committed.)
-- **Ultima fase verificada por agente:** UE-S2-02. Manual QA from the prior phases remains pending for final review.
+- **Active phase:** UE-S2-04; **status:** IN_PROGRESS. (UE-S2-03 completed and committed.)
+- **Ultima fase verificada por agente:** UE-S2-03. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -12,7 +12,18 @@
 - **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
 - **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
 - **Commit UE-S1-04:** `5a00988`.
-- **Proximo paso exacto:** UE-S2-03, multi-company management and active company selection.
+- **Proximo paso exacto:** UE-S2-04, read-only tour mode without an owned company.
+
+### UE-S2-03 - checkpoint 2026-09-29
+
+- Migration `0006_session_active_company` stores active company per opaque server session; existing sessions backfill to the owner's first active company. `safe_dev` is at revision 0006.
+- `GET /api/v1/companies` remains owner-scoped and now returns status, structure/activity IDs and the active marker for this session. `POST /{id}/activate` verifies ownership and ACTIVA state and updates only the calling session. Company registration activates the newly created company for that session.
+- `PATCH /api/v1/companies/{id}` supports partial updates for business, contact, representative, structure, tax regime, economic activity and fiscal details; it rejects foreign IDs, inactive references, incompatible person/regime pairs and unconfirmed sensitive changes. Activity and industry cluster references update together. Audit values never contain representative ID.
+- The portal restores the active company from the API, calls the activation endpoint from CompanySwitcher, displays recoverable errors, loads persisted company edits, and offers matching structure options from backend catalogs. API calls carry CSRF.
+- D29 chooses the server session as active-context storage. Migration downgrade refuses to discard active session references.
+- Backend `check.py`: 7/7 gates; pytest 177/177; Ruff, format, mypy, compileall and Alembic PASS. Focused tests cover per-session context, cross-owner and inactive IDs, partial edits, confirmation gates, structure/regime compatibility, representative audit redaction and migration integrity.
+- Frontend: Vitest 32/32; ESLint 0 errors/78 inherited warnings; production build PASS (main bundle ~1.17 MB). Browser QA for multi-session switching and editing remains pending for final manual review.
+- Commit: `38340ab` (`feat(ue-s2-03): gestionar empresa activa por sesion`).
 
 ## Test evidence
 

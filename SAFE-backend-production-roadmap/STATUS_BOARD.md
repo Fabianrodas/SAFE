@@ -17,7 +17,7 @@
 | UE-S1-05 | Usuario Empresa | Sprint 1 | Password reset, cuenta, preferencias y MFA | ✅ | ☐ |
 | UE-S2-01 | Usuario Empresa | Sprint 2 | Catálogos empresariales y RUC validation | ✅ | ⬜ |
 | UE-S2-02 | Usuario Empresa | Sprint 2 | Registro guiado de empresa | ✅ | ⬜ |
-| UE-S2-03 | Usuario Empresa | Sprint 2 | Gestión multiempresa y empresa activa | ⬜ | ⬜ |
+| UE-S2-03 | Usuario Empresa | Sprint 2 | Gestión multiempresa y empresa activa | ✅ | ⬜ |
 | UE-S2-04 | Usuario Empresa | Sprint 2 | Modo Tour sin empresa | ⬜ | ⬜ |
 | UE-S3-01 | Usuario Empresa | Sprint 3 | Planes, módulos, límites y entitlements | ⬜ | ⬜ |
 | UE-S3-02 | Usuario Empresa | Sprint 3 | Suscripción state machine y trial | ⬜ | ⬜ |
