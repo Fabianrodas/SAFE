@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S3-01; **status:** IN_PROGRESS. (UE-S2-04 completed and committed.)
-- **Ultima fase verificada por agente:** UE-S2-04. Manual QA for accumulated phases remains pending for final review.
+- **Active phase:** UE-S3-02; **status:** IN_PROGRESS. (UE-S3-01 implemented, verified and committed.)
+- **Ultima fase verificada por agente:** UE-S3-01. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -12,7 +12,18 @@
 - **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
 - **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
 - **Commit UE-S1-04:** `5a00988`.
-- **Proximo paso exacto:** UE-S3-01, plans, modules, limits and entitlements.
+- **Proximo paso exacto:** UE-S3-02, subscription state machine and trial lifecycle.
+
+### UE-S3-01 - checkpoint 2026-09-29
+
+- D31 closes the plan pricing/limits gate from the current admin seed (`frontend/src/portal/admin/data/semilla.json`), cross-checked against `frontend/src/lib/plans-data.ts`: Esencial $29/1 company/5 simulations, Crecimiento $59/3/20, Corporativo $119/10/999 (the existing 999 sentinel means unlimited). Trials: 7/14/14 days. All prices are USD.
+- Migration `0007_plan_catalog_entitlements` seeds the canonical three plans, eight modules, 22 plan/module grants and 12 limits with deterministic reserved IDs. It fails before mutation if a matching code or reserved ID already exists; downgrade refuses to remove plans with subscriptions or modules used by another plan.
+- Added public `GET /api/v1/public/plans` and authenticated `GET /api/v1/me/entitlements`. The central billing service resolves the current subscription, modules and limits; inactive/expired/missing plans grant no access. Cancelled plans retain access through their explicit period end only.
+- Company creation enforces the active plan's company quota server-side and serializes concurrent quota checks per user. Company registration tests now create plan-backed fixtures; the next phase creates real trials for new accounts.
+- The public pricing cards and plan screens consume backend price and quota values, retaining existing editorial copy. A catalog failure shows a recoverable message and does not fall back to stale static prices.
+- Backend: pytest 184/184; Ruff, mypy and compileall PASS. Migration tests cover seed totals and a full downgrade/upgrade on the disposable DB. Development Alembic is at `0007_plan_catalog_entitlements`.
+- Frontend: Vitest 34/34; ESLint 0 errors/78 existing warnings; build PASS (bundle warning ~1.17 MB). Playwright catalog browser QA 2/2 PASS: actual public prices/limits, plus recoverable 503 with no stale prices.
+- User/manual QA remains pending for this phase and earlier phases as requested. Feature commit: `4f2c5d7` (`feat(ue-s3-01): planes y entitlements desde base de datos`).
 
 ### UE-S2-03 - checkpoint 2026-09-29
 
