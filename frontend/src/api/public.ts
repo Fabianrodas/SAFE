@@ -67,6 +67,34 @@ export type UserPreferences = {
 }
 export type PreferencePatch = Partial<UserPreferences>
 export type MfaSetupResponse = { secret: string; otpauth_uri: string }
+export type CompanyOnboardingCatalogs = {
+  tipos_persona: { codigo: string; nombre: string }[]
+  regimenes_tributarios: { codigo: string; nombre: string }[]
+  actividades_economicas: {
+    id: string
+    codigo: string
+    nombre: string
+    sector: string | null
+    categoria: string | null
+  }[]
+  estructuras_societarias: { id: string; codigo: string; nombre: string; tipo_persona: string }[]
+  tipos_contribuyente: {
+    id: string
+    codigo: string
+    nombre: string
+    tipo_persona: string
+    regimen_tributario: string
+  }[]
+  provincias: string[]
+  opciones_booleanas: { valor: boolean; nombre: string }[]
+}
+export type RucFormatValidation = {
+  is_valid: boolean
+  normalized_ruc: string
+  validation_level: 'FORMATO'
+  code: string | null
+  message: string
+}
 
 export class ApiRequestError extends Error {
   constructor(
@@ -107,6 +135,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function getCurrentLegalDocuments(): Promise<LegalDocument[]> {
   return request<LegalDocument[]>('/legal/documents/current')
+}
+
+export function getCompanyOnboardingCatalogs(): Promise<CompanyOnboardingCatalogs> {
+  return request<CompanyOnboardingCatalogs>('/catalogs/company-onboarding')
+}
+
+export async function validateCompanyRuc(ruc: string): Promise<RucFormatValidation> {
+  const csrfToken = await getCsrfToken()
+  return request<RucFormatValidation>('/catalogs/company-onboarding/validate-ruc', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ ruc }),
+  })
 }
 
 export function registerAccount(payload: RegistrationRequest): Promise<RegistrationResponse> {

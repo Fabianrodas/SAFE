@@ -1,18 +1,47 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentLegalDocuments,
+  getCompanyOnboardingCatalogs,
   getCurrentUser,
   loginAccount,
   logoutAccount,
   registerAccount,
   updateAccount,
   updateAccountPreferences,
+  validateCompanyRuc,
   verifyEmail,
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('public SAFE API client', () => {
+  it('loads server-owned onboarding catalogs', async () => {
+    const catalogs = { provincias: ['Pichincha'], actividades_economicas: [{ codigo: 'F4100' }] }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(catalogs), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCompanyOnboardingCatalogs()).resolves.toEqual(catalogs)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/catalogs/company-onboarding', {
+      credentials: 'include',
+    })
+  })
+
+  it('obtains CSRF and posts the RUC for server-side format validation', async () => {
+    const validation = { is_valid: true, normalized_ruc: '1792146739001', validation_level: 'FORMATO' }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-ruc' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(validation), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(validateCompanyRuc('1792146739001')).resolves.toEqual(validation)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/catalogs/company-onboarding/validate-ruc', expect.objectContaining({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-ruc' },
+      body: JSON.stringify({ ruc: '1792146739001' }),
+    }))
+  })
+
   it('loads only the current published legal documents', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify([{ id: 'doc-1', type: 'TERMINOS' }]), { status: 200 }),

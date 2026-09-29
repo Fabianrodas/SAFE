@@ -1,16 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { Empresa } from '@/portal/types'
+import { getCompanyOnboardingCatalogs, validateCompanyRuc, type CompanyOnboardingCatalogs } from '@/api/public'
 import {
-  ACTIVIDAD_ECONOMICA_OPTIONS,
-  PROVINCIA_OPTIONS,
-  REGIMEN_TRIBUTARIO_OPTIONS,
   SI_NO_OPTIONS,
-  TIPO_CONTRIBUYENTE_OPTIONS,
 } from './empresa-form-options'
 
 type WizardStep = 1 | 2 | 3 | 4
@@ -100,6 +97,29 @@ export function EmpresaRegistrarScreen() {
   const [step, setStep] = useState<WizardStep>(1)
   const [draft, setDraft] = useState<FormDraft>(EMPTY_DRAFT)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [catalogs, setCatalogs] = useState<CompanyOnboardingCatalogs | null>(null)
+  const [catalogError, setCatalogError] = useState('')
+  const [catalogLoading, setCatalogLoading] = useState(true)
+  const [catalogAttempt, setCatalogAttempt] = useState(0)
+  const [rucValidating, setRucValidating] = useState(false)
+  const [rucValidationMessage, setRucValidationMessage] = useState('')
+
+  useEffect(() => {
+    let mounted = true
+    getCompanyOnboardingCatalogs()
+      .then((value) => { if (mounted) setCatalogs(value) })
+      .catch((error: unknown) => {
+        if (mounted) setCatalogError(error instanceof Error ? error.message : 'No pudimos cargar los catálogos de empresa.')
+      })
+      .finally(() => { if (mounted) setCatalogLoading(false) })
+    return () => { mounted = false }
+  }, [catalogAttempt])
+
+  function retryCatalogs() {
+    setCatalogLoading(true)
+    setCatalogError('')
+    setCatalogAttempt((attempt) => attempt + 1)
+  }
 
   const updateGeneral = (patch: Partial<FormDraft['general']>) =>
     setDraft((d) => ({ ...d, general: { ...d.general, ...patch } }))
@@ -112,10 +132,31 @@ export function EmpresaRegistrarScreen() {
   const updateUbicacion = (patch: Partial<FormDraft['ubicacion']>) =>
     setDraft((d) => ({ ...d, ubicacion: { ...d.ubicacion, ...patch } }))
 
-  const handleNext = () => {
+  const handleNext = async () => {
+    if (!catalogs) {
+      setCatalogError('Los catálogos son necesarios para continuar. Vuelve a intentar cargarlos.')
+      return
+    }
     const stepErrors = step === 1 ? validateStep1(draft) : step === 2 ? validateStep2(draft) : validateStep3(draft)
     setErrors(stepErrors)
     if (Object.keys(stepErrors).length > 0) return
+    if (step === 1) {
+      setRucValidationMessage('')
+      setRucValidating(true)
+      try {
+        const validation = await validateCompanyRuc(draft.ruc)
+        if (!validation.is_valid) {
+          setErrors((current) => ({ ...current, ruc: validation.message }))
+          return
+        }
+        setRucValidationMessage(validation.message)
+      } catch (error) {
+        setCatalogError(error instanceof Error ? error.message : 'No pudimos validar el formato del RUC.')
+        return
+      } finally {
+        setRucValidating(false)
+      }
+    }
     setStep((s) => (s < 4 ? ((s + 1) as WizardStep) : s))
   }
 
@@ -187,6 +228,14 @@ export function EmpresaRegistrarScreen() {
         ))}
       </ol>
 
+      {catalogLoading ? <p role="status" className="text-sm text-ink-700">Cargando catálogos de empresa…</p> : null}
+      {catalogError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <span>{catalogError}</span>
+          <button type="button" className="font-semibold underline" onClick={retryCatalogs}>Reintentar</button>
+        </div>
+      ) : null}
+
       <section className="rounded-xl border border-line bg-card p-5">
         <h2 className="text-lg font-semibold">{STEPS[step - 1].label}</h2>
 
@@ -221,6 +270,7 @@ export function EmpresaRegistrarScreen() {
                 className="mt-1.5"
               />
               <FieldError message={errors.ruc} />
+              {rucValidationMessage ? <p role="status" className="mt-1.5 text-xs text-emerald-deep">{rucValidationMessage}</p> : null}
             </div>
             <div>
               <Label htmlFor="reg-tipo-contribuyente">Tipo de contribuyente</Label>
@@ -232,9 +282,9 @@ export function EmpresaRegistrarScreen() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TIPO_CONTRIBUYENTE_OPTIONS.map((o) => (
-                    <SelectItem key={o} value={o}>
-                      {o}
+                  {catalogs?.tipos_persona.map((option) => (
+                    <SelectItem key={option.codigo} value={option.nombre}>
+                      {option.nombre}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -276,9 +326,9 @@ export function EmpresaRegistrarScreen() {
                     <SelectValue placeholder="Selecciona una opción" />
                   </SelectTrigger>
                   <SelectContent>
-                    {REGIMEN_TRIBUTARIO_OPTIONS.map((o) => (
-                      <SelectItem key={o} value={o}>
-                        {o}
+                    {catalogs?.regimenes_tributarios.map((option) => (
+                      <SelectItem key={option.codigo} value={option.nombre}>
+                        {option.nombre}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -292,11 +342,10 @@ export function EmpresaRegistrarScreen() {
                     <SelectValue placeholder="Selecciona una opción" />
                   </SelectTrigger>
                   <SelectContent>
-                    {ACTIVIDAD_ECONOMICA_OPTIONS.map((o) => (
-                      <SelectItem key={o} value={o}>
-                        {o}
-                      </SelectItem>
-                    ))}
+                    {catalogs?.actividades_economicas.map((option) => {
+                      const label = `${option.codigo} - ${option.nombre}`
+                      return <SelectItem key={option.id} value={label}>{label}</SelectItem>
+                    })}
                   </SelectContent>
                 </Select>
                 <FieldError message={errors.actividadEconomica} />
@@ -406,7 +455,7 @@ export function EmpresaRegistrarScreen() {
                   <SelectValue placeholder="Selecciona una opción" />
                 </SelectTrigger>
                 <SelectContent>
-                  {PROVINCIA_OPTIONS.map((o) => (
+                  {catalogs?.provincias.map((o) => (
                     <SelectItem key={o} value={o}>
                       {o}
                     </SelectItem>
@@ -492,7 +541,8 @@ export function EmpresaRegistrarScreen() {
           {step < 4 ? (
             <button
               type="button"
-              onClick={handleNext}
+              onClick={() => void handleNext()}
+              disabled={catalogLoading || rucValidating || !catalogs}
               className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white"
             >
               Siguiente

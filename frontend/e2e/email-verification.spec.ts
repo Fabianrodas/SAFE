@@ -172,6 +172,30 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await page.getByRole('button', { name: 'Ingresar' }).click()
     await expect(page).toHaveURL(/\/app\/dashboard$/)
 
+    const catalogRequests: string[] = []
+    const rucValidationRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/catalogs/company-onboarding')) catalogRequests.push(request.url())
+      if (request.url().includes('/company-onboarding/validate-ruc')) rucValidationRequests.push(request.url())
+    })
+    await page.goto('/app/empresa/registrar')
+    await expect(page.getByRole('heading', { name: 'Registrar empresa' })).toBeVisible()
+    await expect(page.getByText('Cargando catálogos de empresa…')).toHaveCount(0)
+    await expect(page.locator('#reg-tipo-contribuyente')).toBeVisible()
+    await page.locator('#reg-razon-social').fill('QA Compañía')
+    await page.locator('#reg-nombre-comercial').fill('QA Comercial')
+    await page.locator('#reg-ruc').fill('1792146739002')
+    await page.locator('#reg-fecha-constitucion').fill('14 mar 2016')
+    await page.locator('#reg-num-empleados').fill('4')
+    await page.getByRole('button', { name: 'Siguiente' }).click()
+    await expect(page.getByRole('alert')).toContainText('terminar en 001')
+    await expect(page.getByRole('heading', { name: 'Datos generales' })).toBeVisible()
+    await page.locator('#reg-ruc').fill('1792146739001')
+    await page.getByRole('button', { name: 'Siguiente' }).click()
+    await expect(page.getByRole('heading', { name: 'Datos fiscales' })).toBeVisible()
+    expect(catalogRequests.length).toBeGreaterThan(0)
+    expect(rucValidationRequests.length).toBe(2)
+
     expect(pageErrors).toEqual([])
     expect(errorResponses).toContainEqual(expect.objectContaining({ status: 400 }))
     expect(errorResponses.some(({ url, status }) => url.includes('/auth/me') && status === 401)).toBe(true)

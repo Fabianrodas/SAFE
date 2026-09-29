@@ -28,9 +28,7 @@ Servir catálogos y validaciones server-side para onboarding.
 
 ## DECISION GATE
 
-Source of truth for Ecuador tax catalogs if seed uncertain
-
-No continuar más allá del punto que dependa de una decisión abierta.
+CLOSED as D26 in `14_DECISIONS_GATES.md`: use the onboarding existing CIIU subset, note it is not exhaustive, and perform only non-authoritative format preflight based on official SRI references.
 
 ## Procedimiento paso a paso
 

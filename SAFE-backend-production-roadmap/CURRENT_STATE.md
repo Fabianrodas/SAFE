@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** `UE-S2-01`; **status:** `IN_PROGRESS`. (UE-S1-05 completed and committed.)
-- **Ultima fase verificada por agente:** `UE-S1-05`. QA manual del usuario para UE-S1-01/02/03/04 sigue pendiente y se acumula para el final por instruccion del usuario.
+- **Active phase:** UE-S2-02; **status:** IN_PROGRESS. (UE-S2-01 completed and committed.)
+- **Ultima fase verificada por agente:** UE-S2-01. QA manual previo sigue pendiente.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -12,7 +12,7 @@
 - **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
 - **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
 - **Commit UE-S1-04:** `5a00988`.
-- **Proximo paso exacto:** abrir plan/prompt UE-S2-01 (catalogos empresariales y validacion de RUC), mantener las validaciones automatizadas antes de continuar y acumular QA manual para el cierre final por instruccion del usuario.
+- **Proximo paso exacto:** UE-S2-02 (registro guiado de empresa), resolver D01 o delimitar una implementaci?n que no dependa de representante legal.
 
 ## Test evidence
 
@@ -256,3 +256,15 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Playwright Chrome 390x844: registro/verificación/replay, login/logout/refresh, reset por correo, persistencia de notificación tras reload, enrollment MFA y login con TOTP: PASS 1/1; sin errores JS. El E2E espera un periodo TOTP antes del primer login debido a la protección de replay. Cleanup QA reforzado para borrar auditorías donde la cuenta fue actor y preservar safe_dev sin filas QA.
 - User QA manual sigue pendiente; realizarlo junto con las fases anteriores al cierre final.
 - **Siguiente fase:** `UE-S2-01`, catálogos empresariales y validación RUC.
+
+### UE-S2-01 ? checkpoint 2026-09-29
+
+- Cat?logos p?blicos de onboarding desde PostgreSQL para actividad econ?mica, estructura societaria y tipo de contribuyente; opciones auxiliares de r?gimen, provincia y s?/no. Seed determinista del subconjunto que ya mostraba el frontend; no se presenta como cat?logo CIIU exhaustivo.
+- POST /api/v1/catalogs/company-onboarding/validate-ruc requiere sesi?n y CSRF. Preflight normaliza y acepta solo 13 d?gitos ASCII con sufijo 001; no afirma asignaci?n, existencia o vigencia ante el SRI ni usa checksum gen?rico. D26 documenta alcance y fuentes oficiales.
+- Migraci?n 0004_company_onboarding_catalogs, con IDs deterministas, ON CONFLICT DO NOTHING y downgrade acotado a filas propias.
+- Frontend de registro obtiene opciones del backend, permite reintentar carga y bloquea el avance si falta cat?logo; valida el RUC en servidor y muestra error recuperable.
+- backend/check.py: 7/7 puertas; pytest 166/166; Ruff, formato, mypy, compileall y Alembic heads/current PASS. safe_dev en 0004_company_onboarding_catalogs (head).
+- Frontend Vitest 28/28, ESLint 0 errores/78 avisos heredados y build PASS (bundle principal ~1.16 MB).
+- Playwright Chrome: E2E completo 1/1 PASS, incluida sesi?n/MFA anterior y el flujo de cat?logos con RUC inv?lido y v?lido; assertions del flujo no observaron solicitudes duplicadas.
+- QA manual del usuario permanece pendiente junto con las fases previas, conforme a la instrucci?n de continuar sin esperar intervenci?n.
+- Commit: pendiente al cerrar el checkpoint.
