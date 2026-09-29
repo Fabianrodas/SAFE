@@ -88,6 +88,7 @@ class CompanyObligationItem(BaseModel):
     fecha_cumplimiento: datetime | None
     notas: str | None
     recordatorio_activo: bool
+    antelacion_dias: int | None
 
 
 class CompanyObligationsResponse(BaseModel):

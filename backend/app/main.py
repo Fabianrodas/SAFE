@@ -15,6 +15,7 @@ from app.api.v1.financial_drafts import router as financial_drafts_router
 from app.api.v1.financial_schema import router as financial_schema_router
 from app.api.v1.health import router as health_router
 from app.api.v1.legal import router as legal_router
+from app.api.v1.notifications import router as notifications_router
 from app.api.v1.payment_methods import router as payment_methods_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.plans import router as plans_router
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(account_router, prefix=settings.api_v1_prefix)
     app.include_router(catalogs_router, prefix=settings.api_v1_prefix)
     app.include_router(companies_router, prefix=settings.api_v1_prefix)
+    app.include_router(notifications_router, prefix=settings.api_v1_prefix)
     app.include_router(tour_router, prefix=settings.api_v1_prefix)
     app.include_router(tutorials_router, prefix=settings.api_v1_prefix)
     app.include_router(legal_router, prefix=settings.api_v1_prefix)

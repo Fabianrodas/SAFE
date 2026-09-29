@@ -14,6 +14,8 @@ class EmailAdapter(Protocol):
 
     async def send_password_reset(self, *, email: str, token: str) -> None: ...
 
+    async def send_notification(self, *, email: str, title: str, message: str) -> None: ...
+
 
 class LocalFileEmailAdapter:
     """Guarda correos locales para inspección manual, fuera del repositorio."""
@@ -41,6 +43,13 @@ class LocalFileEmailAdapter:
             "password_reset_url": f"{self._frontend_base_url}/reset-password?{query}",
         }
         await asyncio.to_thread(self._write_message, message)
+
+    async def send_notification(self, *, email: str, title: str, message: str) -> None:
+        """Write an optional notification to the local-only email sink (D07 remains open)."""
+        await asyncio.to_thread(
+            self._write_message,
+            {"to": email, "subject": title, "notification": message},
+        )
 
     def _write_message(self, message: dict[str, str]) -> None:
         self._directory.mkdir(parents=True, exist_ok=True)

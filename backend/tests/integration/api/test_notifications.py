@@ -1,0 +1,201 @@
+"""Durable reminders, preference enforcement, and user-scoped notification inbox."""
+
+import asyncio
+from uuid import UUID, uuid4
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from tests.conftest import api_client
+from tests.integration.api.plan_test_helpers import create_company_user
+from tests.integration.api.test_company_registration import _cleanup_registration, _login
+from tests.integration.api.test_financial_drafts import _register_company
+
+
+async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    other_user_id, other_email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    other_company_id: str | None = None
+    obligation_id = uuid4()
+    instance_id = uuid4()
+    code = f"NOTICE_{uuid4().hex[:12]}"
+    try:
+        async with api_client(settings) as client:
+            unauthenticated = await client.get("/api/v1/notifications")
+            company_id, _ = await _register_company(db_session, client, email)
+            other_company_id, _ = await _register_company(db_session, client, other_email)
+            csrf = await _login(client, email)
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion "
+                    "(obligacion_id,codigo,nombre,categoria,periodicidad) "
+                    "VALUES (:id,:code,'Recordatorio de prueba','TRIBUTARIA','MENSUAL')"
+                ),
+                {"id": obligation_id, "code": code},
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion_empresa "
+                    "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,fecha_limite,"
+                    "recordatorio_activo,antelacion_dias) "
+                    "VALUES (:id,:company,:obligation,'2026-08-01','2026-09-29',true,7)"
+                ),
+                {"id": instance_id, "company": UUID(company_id), "obligation": obligation_id},
+            )
+            await db_session.commit()
+
+            # A disabled preference must prevent both internal reminders and optional email.
+            await client.patch(
+                "/api/v1/account/preferences",
+                json={"recordatorios_tributarios": False},
+                headers={"X-CSRF-Token": csrf},
+            )
+            disabled = await client.post(
+                "/api/v1/notifications/reminders/process?as_of=2026-09-22",
+                headers={"X-CSRF-Token": csrf},
+            )
+            await client.patch(
+                "/api/v1/account/preferences",
+                json={"recordatorios_tributarios": True},
+                headers={"X-CSRF-Token": csrf},
+            )
+            configured = await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{instance_id}/reminder",
+                json={"activo": True, "dias_anticipacion": 7},
+                headers={"X-CSRF-Token": csrf},
+            )
+            missing_csrf = await client.post(
+                "/api/v1/notifications/reminders/process?as_of=2026-09-22"
+            )
+            first, concurrent = await asyncio.gather(
+                *(
+                    client.post(
+                        "/api/v1/notifications/reminders/process?as_of=2026-09-22",
+                        headers={"X-CSRF-Token": csrf},
+                    )
+                    for _ in range(2)
+                )
+            )
+            repeated = await client.post(
+                "/api/v1/notifications/reminders/process?as_of=2026-09-22",
+                headers={"X-CSRF-Token": csrf},
+            )
+            inbox = await client.get("/api/v1/notifications")
+            async with api_client(settings) as other_client:
+                other_csrf = await _login(other_client, other_email)
+                other_inbox = await other_client.get("/api/v1/notifications")
+                foreign_read = await other_client.patch(
+                    f"/api/v1/notifications/{inbox.json()['items'][0]['id']}/read",
+                    headers={"X-CSRF-Token": other_csrf},
+                )
+            mark_read = await client.patch(
+                f"/api/v1/notifications/{inbox.json()['items'][0]['id']}/read",
+                headers={"X-CSRF-Token": csrf},
+            )
+            read_inbox = await client.get("/api/v1/notifications")
+
+        assert disabled.status_code == 200 and disabled.json()["created_count"] == 0
+        assert unauthenticated.status_code == 401
+        assert missing_csrf.status_code == 403
+        assert configured.status_code == 200 and configured.json()["dias_anticipacion"] == 7
+        assert first.status_code == concurrent.status_code == 200
+        assert first.json()["created_count"] + concurrent.json()["created_count"] == 1
+        assert repeated.status_code == 200 and repeated.json()["created_count"] == 0
+        assert inbox.status_code == other_inbox.status_code == 200
+        assert len(inbox.json()["items"]) == 1
+        assert other_inbox.json()["items"] == []
+        assert foreign_read.status_code == 404
+        assert mark_read.status_code == 200 and mark_read.json()["leida"] is True
+        assert read_inbox.json()["items"][0]["leida"] is True
+    finally:
+        await db_session.execute(
+            text("DELETE FROM public.obligacion_empresa WHERE obligacion_empresa_id=:id"),
+            {"id": instance_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.obligacion WHERE obligacion_id=:id"), {"id": obligation_id}
+        )
+        await db_session.commit()
+        await _cleanup_registration(db_session, user_id, company_id)
+        await _cleanup_registration(db_session, other_user_id, other_company_id)
+
+
+async def test_email_failure_does_not_undo_internal_notification(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    obligation_id = uuid4()
+    instance_id = uuid4()
+    code = f"MAIL_{uuid4().hex[:12]}"
+
+    class FailingEmailAdapter:
+        async def send_verification(self, *, email: str, token: str) -> None:
+            raise AssertionError("Unexpected verification email")
+
+        async def send_password_reset(self, *, email: str, token: str) -> None:
+            raise AssertionError("Unexpected password email")
+
+        async def send_notification(self, *, email: str, title: str, message: str) -> None:
+            raise RuntimeError("mail sink unavailable")
+
+    def configure(app) -> None:
+        app.state.email_adapter = FailingEmailAdapter()
+
+    try:
+        async with api_client(settings, configure) as client:
+            company_id, _ = await _register_company(db_session, client, email)
+            csrf = await _login(client, email)
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion "
+                    "(obligacion_id,codigo,nombre,categoria,periodicidad) "
+                    "VALUES (:id,:code,'Correo de prueba','TRIBUTARIA','MENSUAL')"
+                ),
+                {"id": obligation_id, "code": code},
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion_empresa "
+                    "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,fecha_limite,"
+                    "recordatorio_activo,antelacion_dias) "
+                    "VALUES (:id,:company,:obligation,'2026-08-01','2026-09-29',true,7)"
+                ),
+                {"id": instance_id, "company": UUID(company_id), "obligation": obligation_id},
+            )
+            await db_session.commit()
+            await client.patch(
+                "/api/v1/account/preferences",
+                json={"notificaciones_correo": True},
+                headers={"X-CSRF-Token": csrf},
+            )
+            await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{instance_id}/reminder",
+                json={"activo": True, "dias_anticipacion": 7},
+                headers={"X-CSRF-Token": csrf},
+            )
+            processed = await client.post(
+                "/api/v1/notifications/reminders/process?as_of=2026-09-22",
+                headers={"X-CSRF-Token": csrf},
+            )
+            inbox = await client.get("/api/v1/notifications")
+        assert processed.status_code == 200, processed.text
+        assert processed.json()["created_count"] == 1
+        assert processed.json()["email_failed_count"] == 1
+        assert len(inbox.json()["items"]) == 1
+    finally:
+        await db_session.execute(
+            text("DELETE FROM public.obligacion_empresa WHERE obligacion_empresa_id=:id"),
+            {"id": instance_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.obligacion WHERE obligacion_id=:id"), {"id": obligation_id}
+        )
+        await db_session.commit()
+        await _cleanup_registration(db_session, user_id, company_id)

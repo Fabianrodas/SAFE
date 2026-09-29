@@ -26,6 +26,8 @@ from app.modules.companies.schemas import (
 )
 from app.modules.finance.dashboard import get_company_dashboard
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.notifications.schemas import ReminderPatchRequest, ReminderResponse
+from app.modules.notifications.service import update_reminder
 from app.modules.obligations.catalog import get_company_obligation_applicability
 from app.modules.obligations.instances import (
     complete_company_obligation,
@@ -135,6 +137,26 @@ async def patch_complete_company_obligation(
     _csrf: CsrfProtected,
 ) -> CompleteObligationResponse:
     result = await complete_company_obligation(
+        uow.session, authenticated.user_id, company_id, obligation_id, payload
+    )
+    await uow.commit()
+    return result
+
+
+@router.patch(
+    "/{company_id}/obligations/{obligation_id}/reminder",
+    response_model=ReminderResponse,
+    summary="Configurar recordatorio de una obligación propia",
+)
+async def patch_company_obligation_reminder(
+    company_id: UUID,
+    obligation_id: UUID,
+    payload: ReminderPatchRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> ReminderResponse:
+    result = await update_reminder(
         uow.session, authenticated.user_id, company_id, obligation_id, payload
     )
     await uow.commit()
