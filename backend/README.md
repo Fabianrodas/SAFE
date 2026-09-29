@@ -76,10 +76,16 @@ request:
 @router.post("/empresas")
 async def crear(payload: CrearEmpresa, uow: Annotated[UnitOfWork, Depends(get_unit_of_work)]):
     empresa = await crear_empresa(uow.session, payload)
-    await record_change(uow.session, table="empresa", record_id=empresa.id,
-                        action="INSERT", after=empresa.as_audit_values(), actor_id=actor.id)
+    await record_change(
+        uow.session,
+        table="empresa",
+        record_id=empresa.id,
+        action="INSERT",
+        after=empresa.as_audit_values(),
+        actor_id=actor.id,
+    )
     uow.record_event(EmpresaRegistrada(str(empresa.id)))
-    await uow.commit()          # sin este commit no se guarda nada
+    await uow.commit()  # sin este commit no se guarda nada
 ```
 
 Reglas que impone y por qué:

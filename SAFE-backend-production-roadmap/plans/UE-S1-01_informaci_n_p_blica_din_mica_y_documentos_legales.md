@@ -70,6 +70,14 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - límites de tamaño/paginación si aplica;
 - error externo no deja commit parcial si aplica.
 
+## Contrato acotado en esta implementación
+
+- `GET /api/v1/legal/documents/current` es anónimo y de solo lectura.
+- Respuesta: lista de `{id, type, title, version, content, url, published_on, effective_from, effective_until}`.
+- Solo incluye filas `PUBLICADO`, dentro de su vigencia (`vigente_desde`/`vigente_hasta`) y la versión vigente más reciente por `tipo`.
+- Borradores, documentos archivados y versiones vencidas no se exponen. La ruta no requiere cambios de esquema.
+- La API no sustituye aún los textos legales estáticos del frontend; la integración visual y la decisión de administración del copy siguen pendientes.
+
 ## Browser QA del agente — obligatorio
 
 Usar Chrome DevTools MCP sobre un entorno local/staging desechable:

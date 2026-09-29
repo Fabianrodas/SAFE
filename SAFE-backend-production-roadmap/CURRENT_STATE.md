@@ -1,12 +1,16 @@
 # CURRENT STATE
 
-- **Active phase:** `BOOT-07`
-- **Status:** `WAITING_USER_QA`
-- **Last completed phase:** `BOOT-06`
-- **Last commit:** `BOOT-07` phase commit (this commit)
-- **User QA:** pending
-- **Next action:** el bloque de foundation (`BOOT-02` → `BOOT-07`) está completo. El usuario ejecuta el QA manual; un `Continúa` sin fallos aprueba las seis fases y abre `UE-S1-01`.
-- **Blocking decision:** none at this phase.
+## Checkpoint 2026-09-29
+
+- **Active phase:** `UE-S1-02`; **status:** `IN_PROGRESS`.
+- **Last agent-verified phase:** `UE-S1-01` ? endpoint an?nimo de documentos legales vigentes, testado y listo para revisi?n manual final.
+- El usuario pidi? acumular todo el User QA manual hasta el final; por eso el tablero conserva esos checks pendientes y el avance t?cnico contin?a.
+- **UE-S1-01 tests:** 4/4 focalizados; suite backend 129/129; frontend Vitest 16/16. `check.py` 7/7, frontend production build PASS, `git diff --check` PASS.
+- Ruff frontend termina con 0 errores y 77 warnings preexistentes; build conserva el aviso de chunk JS de ~1.14 MB. Vitest deja dos avisos informativos de React Router.
+- **Ruling:** marketing copy sigue est?tico; decisi?n de administraci?n abierta, sin efecto en endpoints legales. Planes p?blicos corresponden a UE-S3-01.
+- **Manual QA final pendiente:** GET p?blico de documentos, contenido vigente en pantallas legales una vez se integre; revisar que ninguna ruta privada cambie. No hubo cambios visuales en esta fase, por lo que browser QA no aplica.
+- **Commits:** fase pendiente de commit enfocado tras este checkpoint.
+
 
 ## Test evidence
 
