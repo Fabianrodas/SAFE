@@ -294,6 +294,34 @@ def test_alembic_records_a_single_head(migrated_database: str) -> None:
     assert len(script.get_heads()) == 1
 
 
+def test_simulation_provenance_schema_is_present(sync_connection: Connection) -> None:
+    columns = {
+        (row[0], row[1])
+        for row in sync_connection.execute(
+            text(
+                "SELECT table_name,column_name FROM information_schema.columns "
+                "WHERE table_schema='public' AND table_name IN "
+                "('simulacion','entrada_simulacion','resultado_simulacion')"
+            )
+        )
+    }
+    assert {
+        ("simulacion", "escenario_codigo_snapshot"),
+        ("simulacion", "escenario_categoria_snapshot"),
+        ("entrada_simulacion", "variable_nombre_snapshot"),
+        ("entrada_simulacion", "valor_minimo_snapshot"),
+        ("resultado_simulacion", "formula_snapshot"),
+        ("resultado_simulacion", "formula_sha256"),
+        ("resultado_simulacion", "formula_validada_snapshot"),
+    } <= columns
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_indexes WHERE schemaname='public' "
+            "AND indexname='idx_simulacion_created_by_month'"
+        )
+    ).scalar_one_or_none()
+
+
 def test_migration_seeds_obligation_catalog_without_unreviewed_rules(
     sync_connection: Connection,
 ) -> None:
