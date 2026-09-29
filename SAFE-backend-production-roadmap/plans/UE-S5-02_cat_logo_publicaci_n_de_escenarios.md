@@ -57,7 +57,7 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Ejecución 2026-09-29
 
-- Estado de publicación derivado (D15 CLOSED): activo + al menos una entrada activa soportada + al menos un resultado activo validado + ningún resultado activo sin validar. No se añade columna. Escenarios que no califican se ocultan; no se ejecutan fórmulas ni se publican sus fuentes.
+- Estado de publicación derivado (D15 CLOSED): activo + al menos una entrada activa numérica soportada (`NUMERO`, `PORCENTAJE`, `MONEDA`) + al menos un resultado numérico activo validado + ningún resultado activo sin validar/no numérico. No se añade columna. Escenarios que no califican se ocultan; no se ejecutan fórmulas ni se publican sus fuentes.
 - API implementada: `GET /api/v1/simulation-scenarios` y `GET /api/v1/simulation-scenarios/{scenario_id}`, protegidos por sesión Empresa y entitlement `SIMULADOR`; detalle entrega metadatos de entrada/resultado y omite fórmulas.
 - Pruebas focales: autenticación, rol, plan, escenario activo/inactivo, configuración incompleta, resultado sin validar, tipo de entrada no soportado, campos de detalle y catálogo vacío. `backend/check.py` 7/7; pytest 267/267; Playwright regresión 20/20; backend y Alembic sin cambio de esquema. El inventario local tiene cero escenarios.
 - Browser QA específico no aplica porque la fase no integra UI; la regresión E2E existente pasó. QA manual queda pendiente hasta que ADM-S5-08 cargue una configuración revisada.
