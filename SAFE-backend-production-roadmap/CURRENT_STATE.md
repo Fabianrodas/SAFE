@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S3-05; **status:** IN_PROGRESS. UE-S3-04 is implemented and agent-verified; manual QA remains pending for final review.
-- **Ultima fase verificada por agente:** UE-S3-04. Manual QA for accumulated phases remains pending for final review.
+- **Active phase:** UE-S4-01; **status:** IN_PROGRESS. UE-S3-05 is implemented and agent-verified; manual QA remains pending for final review.
+- **Ultima fase verificada por agente:** UE-S3-05. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -351,3 +351,14 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Frontend: Vitest 42/42, build PASS, ESLint sin errores (78 warnings heredados). Playwright E2E serial completo: 9/9 PASS; incluye alta/verificacion, Tour, catálogos/RUC, preferencias tras reload, enrollment/login MFA, métodos de pago, checkout idempotente, historial, suscripción y planes. El E2E ahora registra empresa antes de probar ajustes de seguridad, porque el modo Tour bloquea controles de cuenta; Playwright queda con un worker para evitar falsos fallos por concurrencia entre archivos.
 - QA manual permanece pendiente.
 - **Siguiente fase:** `UE-S3-05`.
+
+### UE-S3-05 - checkpoint 2026-09-29
+
+- Added authenticated `GET /api/v1/me/tutorials`, limited to active Empresa sessions and a maximum of 200 records. The query returns only `PUBLICADO` rows with audience exactly `EMPRESA`; hidden, draft, collaborator and other-audience rows never reach this response.
+- The endpoint reports a missing/blank media URL as `recurso_disponible=false` and `url_video=null` while retaining the published catalog entry. No schema change or tutorial content seed was needed; the existing `video_tutorial` table is the source.
+- The Empresa portal now loads the catalog from the API, derives extra category filters from returned data, and keeps the existing search and category behavior. Load failures have a retry action. The video dialog plays a provided media URL and shows a recoverable state when a URL is absent or playback fails. The static company mock is no longer used by this screen.
+- Hosting decision D08 remains open for production object storage/provider selection. This phase uses only the URL already stored with each tutorial; no external hosting account or bucket was selected or provisioned.
+- Backend: `check.py` 7/7; pytest 200/200; Ruff, format, mypy, compileall and Alembic heads/current PASS. No migration; `safe_dev` remains at `0010_payment_checkout`.
+- Frontend: Vitest 45/45; ESLint 0 errors and 78 inherited warnings; production build PASS (existing main chunk warning, about 1.18 MB). Playwright serial regression 10/10 PASS. Tutorial browser QA verified recoverable 503 then successful retry, audience data rendering, search/category filter, missing media state, refresh, expected requests, and zero page/console errors. Chrome DevTools MCP was unavailable; Playwright headless was used as the documented fallback.
+- Manual QA remains pending. Suggested checks: sign in as Empresa and open `/app/tutoriales`; search by title/description and filter an existing plus a database-defined category; open a working media URL and a published record without a URL; refresh and verify a recoverable catalog error can be retried; confirm an unauthenticated request is denied.
+- **Siguiente fase:** `UE-S4-01`.
