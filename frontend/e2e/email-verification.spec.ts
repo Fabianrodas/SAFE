@@ -253,7 +253,7 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
         message.includes('401 (Unauthorized)') ||
         message.includes('403 (Forbidden)'),
       ),
-    ).toBe(true)
+    ).toBe(true, consoleErrors.join('\n'))
   } finally {
     execFileSync(python, [cleanupScript, email], { cwd: backendDirectory })
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -66,6 +66,8 @@ export function ConfiguracionScreen() {
   const [tema, setTema] = useTemaPreferencia()
   const [apiPreferencias, setApiPreferencias] = useState<PreferenciaUsuario | null>(null)
   const [preferenciasError, setPreferenciasError] = useState('')
+  const preferencesLoaded = useRef(false)
+  const editsDuringInitialLoad = useRef<Partial<PreferenciaUsuario>>({})
 
   const [pwd, setPwd] = useState<PasswordForm>({ actual: '', nueva: '', confirma: '' })
   const [pwdVisible, setPwdVisible] = useState(false)
@@ -84,10 +86,17 @@ export function ConfiguracionScreen() {
     let mounted = true
     getAccountPreferences()
       .then((value) => {
-        if (mounted) setApiPreferencias(fromApiPreferences(value))
+        if (mounted) {
+          setApiPreferencias({ ...fromApiPreferences(value), ...editsDuringInitialLoad.current })
+          editsDuringInitialLoad.current = {}
+          preferencesLoaded.current = true
+        }
       })
       .catch((error: unknown) => {
-        if (mounted) setPreferenciasError(error instanceof Error ? error.message : 'No pudimos cargar preferencias.')
+        if (mounted) {
+          preferencesLoaded.current = true
+          setPreferenciasError(error instanceof Error ? error.message : 'No pudimos cargar preferencias.')
+        }
       })
     return () => { mounted = false }
   }, [])
@@ -99,12 +108,14 @@ export function ConfiguracionScreen() {
 
   async function guardarPreferencia<K extends keyof PreferenciaUsuario>(key: K, value: PreferenciaUsuario[K]) {
     const previous = savedPreferences
+    if (!preferencesLoaded.current) editsDuringInitialLoad.current[key] = value
     setApiPreferencias({ ...previous, [key]: value })
     actualizarPreferencia(key, value)
     setPreferenciasError('')
     try {
       await updateAccountPreferences({ [PREFERENCE_API_KEY[key]]: value })
     } catch (error) {
+      if (!preferencesLoaded.current) editsDuringInitialLoad.current[key] = previous[key]
       setApiPreferencias(previous)
       actualizarPreferencia(key, previous[key])
       setPreferenciasError(error instanceof Error ? error.message : 'No pudimos guardar la preferencia.')
