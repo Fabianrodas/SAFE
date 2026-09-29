@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Calculator, CalendarDays, Check, CreditCard, Crown, FlaskConical, Receipt, ShieldCheck, Tag, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,11 @@ import { estadisticasDeUso } from './calculo'
 import { formatExpiracion } from './formato'
 import { usePlanCatalog } from './usePlanCatalog'
 import { useMySubscription } from './useMySubscription'
-import { cancelScheduledSubscriptionPlan } from '@/api/public'
+import {
+  cancelScheduledSubscriptionPlan,
+  getPaymentMethods,
+  type PaymentMethod,
+} from '@/api/public'
 
 const TOTAL_INDICADORES_MVP = listarIndicadores().length
 
@@ -27,11 +31,12 @@ export function PlanScreen() {
   const navigate = useNavigate()
   const [cancellingPlanChange, setCancellingPlanChange] = useState(false)
   const [planChangeError, setPlanChangeError] = useState(false)
+  const [defaultPaymentMethod, setDefaultPaymentMethod] = useState<PaymentMethod | null>(null)
+  const [paymentMethodError, setPaymentMethodError] = useState(false)
   const { planes: planesActualizados, loading: planesCargando, error: planesError } = usePlanCatalog()
   const { subscription, error: subscriptionError, reload: reloadSubscription } = useMySubscription()
   const {
     planActivoCodigo,
-    metodosPago,
     empresaActiva,
     registrosFinancieros,
     simulaciones,
@@ -41,7 +46,20 @@ export function PlanScreen() {
   const codigoPlanActual = subscription?.plan.codigo ?? planActivoCodigo
   const plan = planesActualizados.find((item) => item.codigo === codigoPlanActual) ?? planPorCodigo(codigoPlanActual)
   const suscripcionCancelada = subscription?.estado === 'CANCELADA' || subscription?.estado === 'VENCIDA'
-  const metodoPredeterminado = metodosPago.find((m) => m.predeterminado)
+  useEffect(() => {
+    let active = true
+    getPaymentMethods().then((methods) => {
+      if (active) {
+        setDefaultPaymentMethod(methods.find((method) => method.predeterminado) ?? null)
+        setPaymentMethodError(false)
+      }
+    }).catch(() => {
+      if (active) setPaymentMethodError(true)
+    })
+    return () => { active = false }
+  }, [])
+
+  const metodoPredeterminado = defaultPaymentMethod
   const modulosPlan = [
     ['EMPRESAS', 'Empresas'],
     ['FINANZAS', 'Estados financieros'],
@@ -88,6 +106,7 @@ export function PlanScreen() {
       {planesError && <p role="status" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos actualizar el catálogo de planes.</p>}
       {planesCargando && <p role="status" className="text-sm text-ink-500">Cargando el catálogo vigente…</p>}
       {subscriptionError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos cargar el estado de tu suscripción. <button type="button" className="underline" onClick={() => void reloadSubscription()}>Reintentar</button></p>}
+      {paymentMethodError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos cargar tu método de pago. <button type="button" className="underline" onClick={() => void getPaymentMethods().then((methods) => { setDefaultPaymentMethod(methods.find((method) => method.predeterminado) ?? null); setPaymentMethodError(false) }).catch(() => setPaymentMethodError(true))}>Reintentar</button></p>}
 
       <section className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5 sm:flex-row sm:items-stretch">
         <div className="flex flex-1 items-start gap-3.5">

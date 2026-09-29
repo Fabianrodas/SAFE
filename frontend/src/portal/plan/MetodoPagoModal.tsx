@@ -3,15 +3,28 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { usePortalData } from '@/portal/PortalDataContext'
-import type { MetodoPago } from '@/portal/types'
+import type { PaymentMethod } from '@/api/public'
 import { parseExpiracion, validarNuevoMetodo } from './calculo'
 import { formatExpiracionCorta } from './formato'
 import { useAccessibleDialog } from './useAccessibleDialog'
 
 type Props =
-  | { modo: 'agregar'; metodo?: undefined; abierto: boolean; onCerrar: () => void }
-  | { modo: 'editar'; metodo: MetodoPago; abierto: boolean; onCerrar: () => void }
+  | {
+      modo: 'agregar'
+      metodo?: undefined
+      abierto: boolean
+      onCerrar: () => void
+      onAgregar: (data: { pan: string; cvc: string; month: number; year: number }) => Promise<void>
+      onEditar?: never
+    }
+  | {
+      modo: 'editar'
+      metodo: PaymentMethod
+      abierto: boolean
+      onCerrar: () => void
+      onEditar: (id: string, month: number, year: number) => Promise<void>
+      onAgregar?: never
+    }
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -22,8 +35,8 @@ function FieldError({ message }: { message?: string }) {
   )
 }
 
-export function MetodoPagoModal({ modo, metodo, abierto, onCerrar }: Props) {
-  const { agregarMetodoPago, editarExpiracionMetodoPago } = usePortalData()
+export function MetodoPagoModal(props: Props) {
+  const { modo, metodo, abierto, onCerrar } = props
   const { dialogRef, titleRef } = useAccessibleDialog(abierto, onCerrar)
 
   const [numeroTarjeta, setNumeroTarjeta] = useState('')
@@ -32,18 +45,28 @@ export function MetodoPagoModal({ modo, metodo, abierto, onCerrar }: Props) {
   )
   const [cvc, setCvc] = useState('')
   const [errores, setErrores] = useState<{ numeroTarjeta?: string; expiracion?: string; cvc?: string }>({})
+  const [errorServidor, setErrorServidor] = useState('')
+  const [guardando, setGuardando] = useState(false)
 
   if (!abierto) return null
 
-  const guardar = () => {
+  const guardar = async () => {
+    setErrorServidor('')
     if (modo === 'editar') {
       const resultado = parseExpiracion(expiracion)
       if (resultado.error || resultado.mes === null || resultado.anio === null) {
         setErrores({ expiracion: resultado.error })
         return
       }
-      editarExpiracionMetodoPago(metodo.id, resultado.mes, resultado.anio)
-      onCerrar()
+      setGuardando(true)
+      try {
+        await props.onEditar(metodo.id, resultado.mes, resultado.anio)
+        onCerrar()
+      } catch {
+        setErrorServidor('No pudimos actualizar la expiración. Intenta nuevamente.')
+      } finally {
+        setGuardando(false)
+      }
       return
     }
 
@@ -57,12 +80,20 @@ export function MetodoPagoModal({ modo, metodo, abierto, onCerrar }: Props) {
       return
     }
 
-    agregarMetodoPago({
-      numeroTarjeta,
-      mesExpiracion: resultado.mesExpiracion,
-      anioExpiracion: resultado.anioExpiracion,
-    })
-    onCerrar()
+    setGuardando(true)
+    try {
+      await props.onAgregar({
+        pan: numeroTarjeta.replace(/\s+/g, ''),
+        cvc,
+        month: resultado.mesExpiracion,
+        year: resultado.anioExpiracion,
+      })
+      onCerrar()
+    } catch {
+      setErrorServidor('No pudimos guardar el método de pago. Revisa los datos e intenta nuevamente.')
+    } finally {
+      setGuardando(false)
+    }
   }
 
   return (
@@ -107,6 +138,8 @@ export function MetodoPagoModal({ modo, metodo, abierto, onCerrar }: Props) {
               <Label htmlFor="mp-numero">Número de tarjeta</Label>
               <Input
                 id="mp-numero"
+                inputMode="numeric"
+                autoComplete="cc-number"
                 value={numeroTarjeta}
                 onChange={(e) => setNumeroTarjeta(e.target.value)}
                 placeholder="4111 1111 1111 1111"
@@ -132,6 +165,8 @@ export function MetodoPagoModal({ modo, metodo, abierto, onCerrar }: Props) {
               <Input
                 id="mp-cvc"
                 type="password"
+                inputMode="numeric"
+                autoComplete="cc-csc"
                 value={cvc}
                 onChange={(e) => setCvc(e.target.value)}
                 placeholder="123"
@@ -142,11 +177,15 @@ export function MetodoPagoModal({ modo, metodo, abierto, onCerrar }: Props) {
           )}
         </div>
 
+        {errorServidor && <p role="alert" className="mt-3 text-xs font-semibold text-destructive">{errorServidor}</p>}
+
         <div className="mt-5 flex justify-end gap-2.5">
-          <Button variant="outline" onClick={onCerrar}>
+          <Button variant="outline" disabled={guardando} onClick={onCerrar}>
             Cancelar
           </Button>
-          <Button onClick={guardar}>Guardar</Button>
+          <Button disabled={guardando} onClick={() => void guardar()}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </Button>
         </div>
       </div>
     </div>

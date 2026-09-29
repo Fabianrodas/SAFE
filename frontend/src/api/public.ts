@@ -73,6 +73,100 @@ export function cancelScheduledSubscriptionPlan(): Promise<MySubscription> {
   return subscriptionMutation('/me/subscription/change-plan', 'DELETE')
 }
 
+export type PaymentMethod = {
+  id: string
+  tipo: 'Tarjeta de crédito' | 'Tarjeta de débito'
+  marca: 'Visa' | 'Mastercard' | 'Tarjeta'
+  ultimosCuatro: string
+  mesExpiracion: number
+  anioExpiracion: number
+  predeterminado: boolean
+  estado: 'ACTIVO'
+}
+
+type PaymentMethodRecord = {
+  id: string
+  tipo: PaymentMethod['tipo']
+  marca: PaymentMethod['marca']
+  ultimos_cuatro: string
+  mes_expiracion: number
+  anio_expiracion: number
+  predeterminado: boolean
+  estado: 'ACTIVO'
+}
+
+function mapPaymentMethods(records: PaymentMethodRecord[]): PaymentMethod[] {
+  return records.map((method) => ({
+    id: method.id,
+    tipo: method.tipo,
+    marca: method.marca,
+    ultimosCuatro: method.ultimos_cuatro,
+    mesExpiracion: method.mes_expiracion,
+    anioExpiracion: method.anio_expiracion,
+    predeterminado: method.predeterminado,
+    estado: method.estado,
+  }))
+}
+
+let paymentMethodsRequest: Promise<PaymentMethod[]> | null = null
+
+export function getPaymentMethods(): Promise<PaymentMethod[]> {
+  if (!paymentMethodsRequest) {
+    paymentMethodsRequest = request<PaymentMethodRecord[]>('/me/payment-methods')
+      .then(mapPaymentMethods)
+      .finally(() => { paymentMethodsRequest = null })
+  }
+  return paymentMethodsRequest
+}
+
+async function paymentMethodMutation(
+  path: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body?: unknown,
+): Promise<PaymentMethod[]> {
+  const csrfToken = await getCsrfToken()
+  const records = await request<PaymentMethodRecord[]>(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  return mapPaymentMethods(records)
+}
+
+export function createPaymentMethod(card: {
+  pan: string
+  cvc: string
+  month: number
+  year: number
+}): Promise<PaymentMethod[]> {
+  return paymentMethodMutation('/me/payment-methods', 'POST', {
+    pan: card.pan.replace(/\s+/g, ''),
+    cvc: card.cvc,
+    mes_expiracion: card.month,
+    anio_expiracion: card.year,
+    tipo: 'Tarjeta de crédito',
+  })
+}
+
+export function setDefaultPaymentMethod(id: string): Promise<PaymentMethod[]> {
+  return paymentMethodMutation(`/me/payment-methods/${encodeURIComponent(id)}/default`, 'PATCH')
+}
+
+export function updatePaymentMethodExpiration(
+  id: string,
+  month: number,
+  year: number,
+): Promise<PaymentMethod[]> {
+  return paymentMethodMutation(`/me/payment-methods/${encodeURIComponent(id)}/expiration`, 'PATCH', {
+    mes_expiracion: month,
+    anio_expiracion: year,
+  })
+}
+
+export function deletePaymentMethod(id: string): Promise<PaymentMethod[]> {
+  return paymentMethodMutation(`/me/payment-methods/${encodeURIComponent(id)}`, 'DELETE')
+}
+
 export type RegistrationRequest = {
   nombres: string
   apellidos: string

@@ -3,6 +3,8 @@ import {
   getCurrentLegalDocuments,
   getPublicPlans,
   getMySubscription,
+  getPaymentMethods,
+  createPaymentMethod,
   cancelScheduledSubscriptionPlan,
   getCompanyDemoMarker,
   getCompanyOnboardingCatalogs,
@@ -54,6 +56,42 @@ describe('public SAFE API client', () => {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
     }))
+  })
+
+  it('loads only safe payment-method metadata and maps it for the portal', async () => {
+    const records = [{
+      id: 'method-1', tipo: 'Tarjeta de crédito', marca: 'Visa', ultimos_cuatro: '4242',
+      mes_expiracion: 9, anio_expiracion: 2032, predeterminado: true, estado: 'ACTIVO',
+    }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(records), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getPaymentMethods()).resolves.toEqual([{
+      id: 'method-1', tipo: 'Tarjeta de crédito', marca: 'Visa', ultimosCuatro: '4242',
+      mesExpiracion: 9, anioExpiracion: 2032, predeterminado: true, estado: 'ACTIVO',
+    }])
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/payment-methods', { credentials: 'include' })
+  })
+
+  it('obtains CSRF and sends card data only to the mock tokenization endpoint', async () => {
+    const response = [{
+      id: 'method-1', tipo: 'Tarjeta de crédito', marca: 'Visa', ultimos_cuatro: '4242',
+      mes_expiracion: 9, anio_expiracion: 2032, predeterminado: true, estado: 'ACTIVO',
+    }]
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-card' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(response), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createPaymentMethod({ pan: '4242 4242 4242 4242', cvc: '123', month: 9, year: 2032 }))
+      .resolves.toMatchObject([{ id: 'method-1', ultimosCuatro: '4242' }])
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/me/payment-methods', expect.objectContaining({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-card' },
+      body: JSON.stringify({ pan: '4242424242424242', cvc: '123', mes_expiracion: 9, anio_expiracion: 2032, tipo: 'Tarjeta de crédito' }),
+    }))
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('token_proveedor')
   })
 
   it('loads server-owned onboarding catalogs', async () => {

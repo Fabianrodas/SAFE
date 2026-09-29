@@ -1,7 +1,5 @@
 import type { MarcaTarjeta, PagoSuscripcion, PlanCodigo } from '@/portal/types'
 
-export const HOY_PLAN = '2026-08-13'
-
 export type ModuloPlan = { nombre: string; incluido: boolean }
 
 export function modulosDelPlan(codigo: PlanCodigo): ModuloPlan[] {
@@ -52,7 +50,9 @@ export function parseExpiracion(expiracion: string): ExpiracionParseada {
 
   const mes = Number(match[1])
   const anio = 2000 + Number(match[2])
-  const [anioHoy, mesHoy] = HOY_PLAN.split('-').map(Number)
+  const now = new Date()
+  const anioHoy = now.getFullYear()
+  const mesHoy = now.getMonth() + 1
 
   if (anio < anioHoy || (anio === anioHoy && mes < mesHoy)) {
     return { mes: null, anio: null, error: 'La tarjeta está vencida.' }

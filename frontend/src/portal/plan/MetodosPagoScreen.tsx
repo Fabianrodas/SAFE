@@ -1,24 +1,81 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { usePortalData } from '@/portal/PortalDataContext'
-import type { MetodoPago } from '@/portal/types'
+import {
+  createPaymentMethod,
+  deletePaymentMethod,
+  getPaymentMethods,
+  setDefaultPaymentMethod,
+  updatePaymentMethodExpiration,
+  type PaymentMethod,
+} from '@/api/public'
 import { Card } from '@/portal/components/Card'
 import { formatExpiracion } from './formato'
 import { MetodoPagoModal } from './MetodoPagoModal'
 
 export function MetodosPagoScreen() {
   const navigate = useNavigate()
-  const { metodosPago, hacerMetodoPredeterminado, eliminarMetodoPago } = usePortalData()
-  const [modal, setModal] = useState<{ modo: 'agregar' } | { modo: 'editar'; metodo: MetodoPago } | null>(
+  const [modal, setModal] = useState<{ modo: 'agregar' } | { modo: 'editar'; metodo: PaymentMethod } | null>(
     null,
   )
-  const [errorEliminar, setErrorEliminar] = useState('')
+  const [metodosPago, setMetodosPago] = useState<PaymentMethod[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(false)
+  const [errorAccion, setErrorAccion] = useState('')
 
-  const eliminar = (id: string) => {
-    const ok = eliminarMetodoPago(id)
-    setErrorEliminar(ok ? '' : 'No puedes eliminar tu único método de pago.')
+  const cargarMetodos = useCallback(async () => {
+    try {
+      setMetodosPago(await getPaymentMethods())
+      setErrorCarga(false)
+    } catch {
+      setErrorCarga(true)
+    } finally {
+      setCargando(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    getPaymentMethods().then((methods) => {
+      if (active) {
+        setMetodosPago(methods)
+        setErrorCarga(false)
+      }
+    }).catch(() => {
+      if (active) setErrorCarga(true)
+    }).finally(() => {
+      if (active) setCargando(false)
+    })
+    return () => { active = false }
+  }, [])
+
+  const guardarNuevo = async (data: { pan: string; cvc: string; month: number; year: number }) => {
+    setMetodosPago(await createPaymentMethod(data))
+    setErrorAccion('')
+  }
+
+  const editarExpiracion = async (id: string, month: number, year: number) => {
+    setMetodosPago(await updatePaymentMethodExpiration(id, month, year))
+    setErrorAccion('')
+  }
+
+  const eliminar = async (id: string) => {
+    try {
+      setMetodosPago(await deletePaymentMethod(id))
+      setErrorAccion('')
+    } catch (error) {
+      setErrorAccion(error instanceof Error ? error.message : 'No pudimos eliminar el método de pago.')
+    }
+  }
+
+  const predeterminar = async (id: string) => {
+    try {
+      setMetodosPago(await setDefaultPaymentMethod(id))
+      setErrorAccion('')
+    } catch {
+      setErrorAccion('No pudimos actualizar el método predeterminado. Intenta nuevamente.')
+    }
   }
 
   return (
@@ -38,11 +95,9 @@ export function MetodosPagoScreen() {
         </div>
       </div>
 
-      {errorEliminar && (
-        <p role="alert" className="text-[13px] font-semibold text-destructive">
-          {errorEliminar}
-        </p>
-      )}
+      {errorCarga && <p role="alert" className="text-[13px] font-semibold text-destructive">No pudimos cargar tus métodos de pago. <button type="button" className="underline" onClick={() => void cargarMetodos()}>Reintentar</button></p>}
+      {errorAccion && <p role="alert" className="text-[13px] font-semibold text-destructive">{errorAccion}</p>}
+      {cargando && <p role="status" className="text-sm text-ink-500">Cargando métodos de pago…</p>}
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         {metodosPago.map((m) => (
@@ -68,14 +123,14 @@ export function MetodosPagoScreen() {
                 Editar expiración
               </Button>
               {!m.predeterminado && (
-                <Button variant="outline" onClick={() => hacerMetodoPredeterminado(m.id)}>
+                <Button variant="outline" onClick={() => void predeterminar(m.id)}>
                   Hacer predeterminado
                 </Button>
               )}
               <Button
                 variant="outline"
                 className="border-destructive text-destructive hover:bg-danger-soft"
-                onClick={() => eliminar(m.id)}
+                onClick={() => void eliminar(m.id)}
               >
                 Eliminar
               </Button>
@@ -85,10 +140,10 @@ export function MetodosPagoScreen() {
       </div>
 
       {modal?.modo === 'agregar' && (
-        <MetodoPagoModal modo="agregar" abierto onCerrar={() => setModal(null)} />
+        <MetodoPagoModal modo="agregar" abierto onCerrar={() => setModal(null)} onAgregar={guardarNuevo} />
       )}
       {modal?.modo === 'editar' && (
-        <MetodoPagoModal modo="editar" metodo={modal.metodo} abierto onCerrar={() => setModal(null)} />
+        <MetodoPagoModal modo="editar" metodo={modal.metodo} abierto onCerrar={() => setModal(null)} onEditar={editarExpiracion} />
       )}
     </div>
   )
