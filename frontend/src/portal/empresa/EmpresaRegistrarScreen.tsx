@@ -5,7 +5,12 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { Empresa } from '@/portal/types'
-import { getCompanyOnboardingCatalogs, validateCompanyRuc, type CompanyOnboardingCatalogs } from '@/api/public'
+import {
+  getCompanyOnboardingCatalogs,
+  registerCompany,
+  validateCompanyRuc,
+  type CompanyOnboardingCatalogs,
+} from '@/api/public'
 import {
   SI_NO_OPTIONS,
 } from './empresa-form-options'
@@ -31,13 +36,14 @@ const STEPS: { n: WizardStep; label: string }[] = [
   { n: 4, label: 'Revisión' },
 ]
 
-function validateStep1(draft: FormDraft) {
+function validateStep1(draft: FormDraft, structureId: string) {
   const errors: Record<string, string> = {}
   if (!draft.general.razonSocial.trim()) errors.razonSocial = 'La razón social es obligatoria.'
   if (!draft.nombre.trim()) errors.nombre = 'El nombre comercial es obligatorio.'
   if (!draft.ruc.trim()) errors.ruc = 'El RUC es obligatorio.'
   if (!draft.general.fechaConstitucion.trim()) errors.fechaConstitucion = 'La fecha de constitución es obligatoria.'
   if (!draft.general.numeroEmpleados.trim()) errors.numeroEmpleados = 'Indica el número de empleados.'
+  if (!structureId) errors.estructura = 'Selecciona la estructura societaria.'
   return errors
 }
 
@@ -103,6 +109,9 @@ export function EmpresaRegistrarScreen() {
   const [catalogAttempt, setCatalogAttempt] = useState(0)
   const [rucValidating, setRucValidating] = useState(false)
   const [rucValidationMessage, setRucValidationMessage] = useState('')
+  const [structureId, setStructureId] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -137,7 +146,11 @@ export function EmpresaRegistrarScreen() {
       setCatalogError('Los catálogos son necesarios para continuar. Vuelve a intentar cargarlos.')
       return
     }
-    const stepErrors = step === 1 ? validateStep1(draft) : step === 2 ? validateStep2(draft) : validateStep3(draft)
+    const stepErrors = step === 1
+      ? validateStep1(draft, structureId)
+      : step === 2
+        ? validateStep2(draft)
+        : validateStep3(draft)
     setErrors(stepErrors)
     if (Object.keys(stepErrors).length > 0) return
     if (step === 1) {
@@ -169,33 +182,84 @@ export function EmpresaRegistrarScreen() {
     setStep((s) => ((s - 1) as WizardStep))
   }
 
-  const handleConfirmar = () => {
-    const allErrors = { ...validateStep1(draft), ...validateStep2(draft), ...validateStep3(draft) }
+  const handleConfirmar = async () => {
+    const allErrors = {
+      ...validateStep1(draft, structureId),
+      ...validateStep2(draft),
+      ...validateStep3(draft),
+    }
     if (Object.keys(allErrors).length > 0) {
       setErrors(allErrors)
       setStep(1)
       return
     }
-    const id = crypto.randomUUID()
-    const nuevaEmpresa: Empresa = {
-      id,
-      nombre: draft.nombre,
-      ruc: draft.ruc,
-      iniciales: buildIniciales(draft.nombre),
-      estado: 'Activa',
-      plan: 'Plan Esencial',
-      general: draft.general,
-      fiscal: draft.fiscal,
-      contacto: draft.contacto,
-      representante: draft.representante,
-      ubicacion: draft.ubicacion,
-      meta: {
-        fechaRegistroSafe: new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'short', year: 'numeric' }),
-      },
+    if (!catalogs || submitting) return
+    const activity = catalogs.actividades_economicas.find(
+      (option) => option.codigo + ' - ' + option.nombre === draft.fiscal.actividadEconomica,
+    )
+    const regime = catalogs.regimenes_tributarios.find(
+      (option) => option.nombre === draft.fiscal.regimenTributario,
+    )
+    const personType = catalogs.tipos_persona.find(
+      (option) => option.nombre === draft.general.tipoContribuyente,
+    )
+    if (!activity || !regime || !personType) {
+      setSubmitError('Vuelve a seleccionar la actividad, el r?gimen y el tipo de contribuyente.')
+      return
     }
-    addEmpresa(nuevaEmpresa)
-    setEmpresaActiva(id)
-    navigate('/app/empresa')
+    setSubmitting(true)
+    setSubmitError('')
+    try {
+      const created = await registerCompany({
+        ruc: draft.ruc.trim(),
+        razon_social: draft.general.razonSocial.trim(),
+        nombre_comercial: draft.nombre.trim(),
+        tipo_persona: personType.codigo as 'NATURAL' | 'JURIDICA',
+        estructura_societaria_id: structureId,
+        regimen_tributario: regime.codigo,
+        actividad_economica_id: activity.id,
+        fecha_constitucion: draft.general.fechaConstitucion,
+        numero_empleados: Number(draft.general.numeroEmpleados),
+        lleva_contabilidad: draft.fiscal.obligadoContabilidad !== 'No',
+        agente_retencion: draft.fiscal.agenteRetencion !== 'No',
+        correo_empresarial: draft.contacto.correo.trim(),
+        telefono_empresarial: draft.contacto.telefono.trim(),
+        sitio_web: draft.contacto.sitioWeb.trim() || null,
+        representante: {
+          nombre: draft.representante.nombre.trim(),
+          cedula: draft.representante.cedula.trim(),
+        },
+        provincia: draft.ubicacion.provincia,
+        ciudad: draft.ubicacion.ciudad.trim(),
+        direccion: draft.ubicacion.direccion.trim(),
+      })
+      const id = created.id
+      const nuevaEmpresa: Empresa = {
+        id,
+        nombre: created.nombre_comercial,
+        ruc: created.ruc,
+        iniciales: buildIniciales(created.nombre_comercial),
+        estado: 'Activa',
+        plan: 'Plan Esencial',
+        general: draft.general,
+        fiscal: draft.fiscal,
+        contacto: draft.contacto,
+        representante: draft.representante,
+        ubicacion: draft.ubicacion,
+        meta: {
+          fechaRegistroSafe: new Date(created.created_at + 'T12:00:00').toLocaleDateString('es-EC', {
+            day: 'numeric', month: 'short', year: 'numeric',
+          }),
+        },
+      }
+      addEmpresa(nuevaEmpresa)
+      setEmpresaActiva(id)
+      navigate('/app/empresa')
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'No pudimos registrar la empresa. Intenta nuevamente.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -276,7 +340,10 @@ export function EmpresaRegistrarScreen() {
               <Label htmlFor="reg-tipo-contribuyente">Tipo de contribuyente</Label>
               <Select
                 value={draft.general.tipoContribuyente}
-                onValueChange={(v) => updateGeneral({ tipoContribuyente: v as Empresa['general']['tipoContribuyente'] })}
+                onValueChange={(v) => {
+                  updateGeneral({ tipoContribuyente: v as Empresa['general']['tipoContribuyente'] })
+                  setStructureId('')
+                }}
               >
                 <SelectTrigger id="reg-tipo-contribuyente" className="mt-1.5">
                   <SelectValue />
@@ -291,10 +358,26 @@ export function EmpresaRegistrarScreen() {
               </Select>
             </div>
             <div>
+              <Label htmlFor="reg-estructura">Estructura societaria</Label>
+              <Select value={structureId} onValueChange={setStructureId}>
+                <SelectTrigger id="reg-estructura" className="mt-1.5">
+                  <SelectValue placeholder="Selecciona una opción" />
+                </SelectTrigger>
+                <SelectContent>
+                  {catalogs?.estructuras_societarias
+                    .filter((option) => option.tipo_persona === (draft.general.tipoContribuyente === 'Persona Natural' ? 'NATURAL' : 'JURIDICA'))
+                    .map((option) => (
+                      <SelectItem key={option.id} value={option.id}>{option.nombre}</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <FieldError message={errors.estructura} />
+            </div>
+            <div>
               <Label htmlFor="reg-fecha-constitucion">Fecha de constitución</Label>
               <Input
                 id="reg-fecha-constitucion"
-                placeholder="Ej. 14 mar 2016"
+                type="date"
                 value={draft.general.fechaConstitucion}
                 onChange={(e) => updateGeneral({ fechaConstitucion: e.target.value })}
                 className="mt-1.5"
@@ -550,13 +633,15 @@ export function EmpresaRegistrarScreen() {
           ) : (
             <button
               type="button"
-              onClick={handleConfirmar}
+              onClick={() => void handleConfirmar()}
+              disabled={submitting}
               className="min-h-11 rounded-lg bg-emerald-brand px-4.5 text-sm font-semibold text-white"
             >
-              Registrar empresa
+              {submitting ? 'Registrando…' : 'Registrar empresa'}
             </button>
           )}
         </div>
+        {submitError ? <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{submitError}</p> : null}
       </section>
     </section>
   )

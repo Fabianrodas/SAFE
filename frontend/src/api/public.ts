@@ -96,6 +96,65 @@ export type RucFormatValidation = {
   message: string
 }
 
+export type CompanyRegistrationRequest = {
+  ruc: string
+  razon_social: string
+  nombre_comercial: string
+  tipo_persona: 'NATURAL' | 'JURIDICA'
+  estructura_societaria_id: string
+  regimen_tributario: string
+  actividad_economica_id: string
+  fecha_constitucion: string | null
+  numero_empleados: number | null
+  lleva_contabilidad: boolean
+  agente_retencion: boolean
+  correo_empresarial: string
+  telefono_empresarial: string
+  sitio_web: string | null
+  representante: { nombre: string; cedula: string }
+  provincia: string
+  ciudad: string
+  direccion: string
+}
+
+export type CompanyRegistrationResponse = {
+  id: string
+  ruc: string
+  razon_social: string
+  nombre_comercial: string
+  estado: string
+  tamano_empresa: 'MICRO' | 'PEQUENA' | 'MEDIANA' | 'GRANDE'
+  etapa_negocio: string
+  created_at: string
+  representante: { nombre: string }
+}
+
+export type OwnedCompanyRecord = {
+  id: string
+  ruc: string
+  razon_social: string
+  nombre_comercial: string
+  tipo_persona: 'NATURAL' | 'JURIDICA'
+  estructura_societaria: string
+  regimen_tributario: 'GENERAL' | 'RIMPE_EMPRENDEDOR' | 'RIMPE_NEGOCIO_POPULAR'
+  actividad_economica_codigo: string
+  actividad_economica_nombre: string
+  fecha_constitucion: string
+  numero_empleados: number
+  tamano_empresa: 'MICRO' | 'PEQUENA' | 'MEDIANA' | 'GRANDE'
+  etapa_negocio: string
+  lleva_contabilidad: boolean
+  agente_retencion: boolean
+  correo_empresarial: string | null
+  telefono_empresarial: string | null
+  sitio_web: string | null
+  representante: { nombre: string; cedula: string }
+  provincia: string | null
+  ciudad: string | null
+  direccion: string | null
+  created_at: string
+}
+
 export class ApiRequestError extends Error {
   constructor(
     message: string,
@@ -148,6 +207,21 @@ export async function validateCompanyRuc(ruc: string): Promise<RucFormatValidati
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
     body: JSON.stringify({ ruc }),
   })
+}
+
+export async function registerCompany(
+  payload: CompanyRegistrationRequest,
+): Promise<CompanyRegistrationResponse> {
+  const csrfToken = await getCsrfToken()
+  return request<CompanyRegistrationResponse>('/companies', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function getOwnedCompanies(): Promise<OwnedCompanyRecord[]> {
+  return request<OwnedCompanyRecord[]>('/companies')
 }
 
 export function registerAccount(payload: RegistrationRequest): Promise<RegistrationResponse> {

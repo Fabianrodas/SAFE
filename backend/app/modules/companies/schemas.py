@@ -1,8 +1,10 @@
 """Contratos de catálogos y validación para el onboarding de empresa."""
 
+from datetime import date
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class PersonTypeOption(BaseModel):
@@ -65,3 +67,71 @@ class RucFormatValidationResponse(BaseModel):
     validation_level: str = "FORMATO"
     code: str | None = None
     message: str
+
+
+class LegalRepresentativeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: str = Field(min_length=1, max_length=180)
+    cedula: str = Field(pattern=r"^[0-9]{10}$")
+
+
+class CompanyRegistrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ruc: str = Field(pattern=r"^[0-9]{13}$")
+    razon_social: str = Field(min_length=1, max_length=180)
+    nombre_comercial: str = Field(min_length=1, max_length=180)
+    tipo_persona: Literal["NATURAL", "JURIDICA"]
+    estructura_societaria_id: UUID
+    regimen_tributario: str = Field(min_length=1, max_length=50)
+    actividad_economica_id: UUID
+    fecha_constitucion: date
+    numero_empleados: int = Field(ge=0, le=10_000_000)
+    lleva_contabilidad: bool
+    agente_retencion: bool
+    correo_empresarial: EmailStr
+    telefono_empresarial: str = Field(min_length=1, max_length=30)
+    sitio_web: str | None = Field(default=None, max_length=2048)
+    representante: LegalRepresentativeRequest
+    provincia: str = Field(min_length=1, max_length=100)
+    ciudad: str = Field(min_length=1, max_length=100)
+    direccion: str = Field(min_length=1, max_length=2000)
+
+
+class CompanyRegistrationResponse(BaseModel):
+    id: UUID
+    ruc: str
+    razon_social: str
+    nombre_comercial: str
+    estado: str
+    tamano_empresa: str
+    etapa_negocio: str
+    created_at: date
+    representante: dict[str, str]
+
+
+class CompanyRecordResponse(BaseModel):
+    id: UUID
+    ruc: str
+    razon_social: str
+    nombre_comercial: str
+    tipo_persona: Literal["NATURAL", "JURIDICA"]
+    estructura_societaria: str
+    regimen_tributario: str
+    actividad_economica_codigo: str
+    actividad_economica_nombre: str
+    fecha_constitucion: date | None
+    numero_empleados: int | None
+    tamano_empresa: str
+    etapa_negocio: str
+    lleva_contabilidad: bool
+    agente_retencion: bool
+    correo_empresarial: str | None
+    telefono_empresarial: str | None
+    sitio_web: str | None
+    representante: dict[str, str]
+    provincia: str | None
+    ciudad: str | None
+    direccion: str | None
+    created_at: date

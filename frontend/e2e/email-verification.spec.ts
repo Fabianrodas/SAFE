@@ -23,7 +23,7 @@ function totp(secret: string, timestamp = Date.now()): string {
 }
 
 test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(180_000)
   const email = `qa-${randomUUID()}@example.org`
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
@@ -182,10 +182,14 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await expect(page.getByRole('heading', { name: 'Registrar empresa' })).toBeVisible()
     await expect(page.getByText('Cargando catálogos de empresa…')).toHaveCount(0)
     await expect(page.locator('#reg-tipo-contribuyente')).toBeVisible()
-    await page.locator('#reg-razon-social').fill('QA Compañía')
+    await page.locator('#reg-tipo-contribuyente').click()
+    await page.getByRole('option').nth(1).click()
+    await page.locator('#reg-estructura').click()
+    await page.getByRole('option').first().click()
+    await page.locator('#reg-razon-social').fill('QA Compania')
     await page.locator('#reg-nombre-comercial').fill('QA Comercial')
     await page.locator('#reg-ruc').fill('1792146739002')
-    await page.locator('#reg-fecha-constitucion').fill('14 mar 2016')
+    await page.locator('#reg-fecha-constitucion').fill('2016-03-14')
     await page.locator('#reg-num-empleados').fill('4')
     await page.getByRole('button', { name: 'Siguiente' }).click()
     await expect(page.getByRole('alert')).toContainText('terminar en 001')
@@ -193,6 +197,35 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await page.locator('#reg-ruc').fill('1792146739001')
     await page.getByRole('button', { name: 'Siguiente' }).click()
     await expect(page.getByRole('heading', { name: 'Datos fiscales' })).toBeVisible()
+    await page.locator('#reg-regimen').click()
+    await page.getByRole('option').first().click()
+    await page.locator('#reg-actividad').click()
+    await page.getByRole('option').first().click()
+    await page.getByRole('button', { name: 'Siguiente' }).click()
+    await expect(page.getByRole('heading', { name: /Contacto y representante/ })).toBeVisible()
+    await page.locator('#reg-correo').fill('contacto@qa.example')
+    await page.locator('#reg-telefono').fill('+593 2 555 0101')
+    await page.locator('#reg-rep-nombre').fill('Ada Lovelace')
+    await page.locator('#reg-rep-cedula').fill('1710034065')
+    await page.locator('#reg-provincia').click()
+    await page.getByRole('option').first().click()
+    await page.locator('#reg-ciudad').fill('Quito')
+    await page.locator('#reg-direccion').fill('Av. SAFE 123')
+    await page.getByRole('button', { name: 'Siguiente' }).click()
+    await expect(page.getByRole('heading', { name: /Revisi/ })).toBeVisible()
+    await expect(page.getByText('Ada Lovelace')).toBeVisible()
+    const registrationResponsePromise = page.waitForResponse((response) =>
+      response.url().endsWith('/api/v1/companies') && response.request().method() === 'POST',
+    )
+    await page.getByRole('button', { name: 'Registrar empresa' }).click()
+    const registrationResponse = await registrationResponsePromise
+    expect(registrationResponse.status()).toBe(201)
+    const registeredCompany = await registrationResponse.json() as { id: string; representante: { cedula?: string } }
+    expect(registeredCompany.id).toBeTruthy()
+    expect(registeredCompany.representante.cedula).toBeUndefined()
+    await expect(page).toHaveURL(/\/app\/empresa$/)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'QA Comercial' })).toBeVisible()
     expect(catalogRequests.length).toBeGreaterThan(0)
     expect(rucValidationRequests.length).toBe(2)
 

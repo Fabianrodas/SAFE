@@ -1,4 +1,6 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { getOwnedCompanies, type OwnedCompanyRecord } from '@/api/public'
+import { useAuth } from '@/auth/AuthContext'
 import type {
   Cita,
   CategoriaNotificacionColaborador,
@@ -60,6 +62,51 @@ const ICONOS_SERVICIO_SEMILLA: Record<string, ServiceIconKey> = {
   'srv-col-mfl-02': 'growth',
   'srv-col-mfl-03': 'calculator',
   'srv-col-mfl-04': 'business',
+}
+
+function toPortalCompany(record: OwnedCompanyRecord): Empresa {
+  const regimenes: Record<OwnedCompanyRecord['regimen_tributario'], string> = {
+    GENERAL: 'R\u00e9gimen General',
+    RIMPE_EMPRENDEDOR: 'RIMPE Emprendedor',
+    RIMPE_NEGOCIO_POPULAR: 'RIMPE Negocio Popular',
+  }
+  const words = record.nombre_comercial.trim().split(/\s+/).filter(Boolean)
+  return {
+    id: record.id,
+    nombre: record.nombre_comercial,
+    ruc: record.ruc,
+    iniciales: words.slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('') || '??',
+    estado: 'Activa',
+    plan: 'Plan Esencial',
+    general: {
+      razonSocial: record.razon_social,
+      tipoContribuyente: record.tipo_persona === 'NATURAL' ? 'Persona Natural' : 'Persona Jur\u00eddica',
+      fechaConstitucion: record.fecha_constitucion ?? '',
+      numeroEmpleados: String(record.numero_empleados ?? 0),
+    },
+    fiscal: {
+      regimenTributario: regimenes[record.regimen_tributario],
+      actividadEconomica: `${record.actividad_economica_codigo} - ${record.actividad_economica_nombre}`,
+      obligadoContabilidad: record.lleva_contabilidad ? 'S\u00ed' : 'No',
+      agenteRetencion: record.agente_retencion ? 'S\u00ed' : 'No',
+    },
+    contacto: {
+      correo: record.correo_empresarial ?? '',
+      telefono: record.telefono_empresarial ?? '',
+      sitioWeb: record.sitio_web ?? '',
+    },
+    representante: record.representante,
+    ubicacion: {
+      provincia: record.provincia ?? '',
+      ciudad: record.ciudad ?? '',
+      direccion: record.direccion ?? '',
+    },
+    meta: {
+      fechaRegistroSafe: new Date(record.created_at + 'T12:00:00').toLocaleDateString('es-EC', {
+        day: 'numeric', month: 'short', year: 'numeric',
+      }),
+    },
+  }
 }
 
 type PortalDataContextValue = {
@@ -211,6 +258,7 @@ function validarYAceptar({
 }
 
 export function PortalDataProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
   const [empresas, setEmpresas] = useState<Empresa[]>(empresasSemilla)
   const [empresaActivaId, setEmpresaActivaId] = useState(empresaSemilla.id)
   const [registrosFinancieros, setRegistrosFinancieros] = useState<Record<string, RegistroFinanciero[]>>(
@@ -257,6 +305,24 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   const [preferenciasNotificacionColaborador, setPreferenciasNotificacionColaborador] = useState<
     PreferenciaNotificacionColaborador[]
   >(PREFERENCIAS_NOTIFICACION_COLABORADOR_SEMILLA)
+
+  useEffect(() => {
+    if (user?.role !== 'EMPRESA') return
+    let active = true
+    getOwnedCompanies()
+      .then((records) => {
+        if (!active || records.length === 0) return
+        const owned = records.map(toPortalCompany)
+        setEmpresas(owned)
+        setEmpresaActivaId(owned[0]!.id)
+      })
+      .catch(() => {
+        // Si la API de empresas no está disponible, el portal conserva la semilla visible.
+      })
+    return () => {
+      active = false
+    }
+  }, [user?.role, user?.userId])
 
   const empresaActiva = useMemo(
     () => empresas.find((e) => e.id === empresaActivaId) ?? empresas[0],

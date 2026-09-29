@@ -24,7 +24,7 @@ Si D03 se confirma: entidad normalizada usuario/colaborador + category + channel
 
 ## Candidatos dependientes de decisión
 
-- Representante legal: D01.
+- Representante legal: D01 cerrado en UE-S2-02; tabla normalizada empresa_representante_legal.
 - `obligacion.formulario` o tabla/config normativa: D02.
 - comunicaciones/templates: D04.
 - security alerts: D05.

@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentLegalDocuments,
   getCompanyOnboardingCatalogs,
+  getOwnedCompanies,
   getCurrentUser,
   loginAccount,
   logoutAccount,
   registerAccount,
+  registerCompany,
   updateAccount,
   updateAccountPreferences,
   validateCompanyRuc,
@@ -40,6 +42,51 @@ describe('public SAFE API client', () => {
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-ruc' },
       body: JSON.stringify({ ruc: '1792146739001' }),
     }))
+  })
+
+  it('obtains CSRF and persists the complete company registration', async () => {
+    const result = { id: 'company-1', ruc: '1792146739001', estado: 'ACTIVA' }
+    const payload = {
+      ruc: '1792146739001',
+      razon_social: 'Acme Ecuador',
+      nombre_comercial: 'Acme',
+      tipo_persona: 'JURIDICA' as const,
+      estructura_societaria_id: 'structure-1',
+      regimen_tributario: 'GENERAL',
+      actividad_economica_id: 'activity-1',
+      fecha_constitucion: '2020-01-15',
+      numero_empleados: 12,
+      lleva_contabilidad: true,
+      agente_retencion: false,
+      correo_empresarial: 'contacto@acme.example',
+      telefono_empresarial: '+593 2 555 0101',
+      sitio_web: null,
+      representante: { nombre: 'Ada Lovelace', cedula: '1710034065' },
+      provincia: 'Pichincha',
+      ciudad: 'Quito',
+      direccion: 'Av. SAFE 123',
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-company' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(registerCompany(payload)).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/companies', expect.objectContaining({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-company' },
+      body: JSON.stringify(payload),
+    }))
+  })
+
+  it('loads only companies returned by the authenticated endpoint', async () => {
+    const companies = [{ id: 'company-1', ruc: '1792146739001' }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(companies), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getOwnedCompanies()).resolves.toEqual(companies)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies', { credentials: 'include' })
   })
 
   it('loads only the current published legal documents', async () => {

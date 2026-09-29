@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S2-02; **status:** IN_PROGRESS. (UE-S2-01 completed and committed.)
-- **Ultima fase verificada por agente:** UE-S2-01. QA manual previo sigue pendiente.
+- **Active phase:** UE-S2-03; **status:** IN_PROGRESS. (UE-S2-02 completed and committed.)
+- **Ultima fase verificada por agente:** UE-S2-02. Manual QA from the prior phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -12,7 +12,7 @@
 - **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
 - **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
 - **Commit UE-S1-04:** `5a00988`.
-- **Proximo paso exacto:** UE-S2-02 (registro guiado de empresa), resolver D01 o delimitar una implementaci?n que no dependa de representante legal.
+- **Proximo paso exacto:** UE-S2-03, multi-company management and active company selection.
 
 ## Test evidence
 
@@ -257,14 +257,28 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - User QA manual sigue pendiente; realizarlo junto con las fases anteriores al cierre final.
 - **Siguiente fase:** `UE-S2-01`, catálogos empresariales y validación RUC.
 
-### UE-S2-01 ? checkpoint 2026-09-29
+### UE-S2-01 - checkpoint 2026-09-29
 
-- Cat?logos p?blicos de onboarding desde PostgreSQL para actividad econ?mica, estructura societaria y tipo de contribuyente; opciones auxiliares de r?gimen, provincia y s?/no. Seed determinista del subconjunto que ya mostraba el frontend; no se presenta como cat?logo CIIU exhaustivo.
-- POST /api/v1/catalogs/company-onboarding/validate-ruc requiere sesi?n y CSRF. Preflight normaliza y acepta solo 13 d?gitos ASCII con sufijo 001; no afirma asignaci?n, existencia o vigencia ante el SRI ni usa checksum gen?rico. D26 documenta alcance y fuentes oficiales.
-- Migraci?n 0004_company_onboarding_catalogs, con IDs deterministas, ON CONFLICT DO NOTHING y downgrade acotado a filas propias.
-- Frontend de registro obtiene opciones del backend, permite reintentar carga y bloquea el avance si falta cat?logo; valida el RUC en servidor y muestra error recuperable.
-- backend/check.py: 7/7 puertas; pytest 166/166; Ruff, formato, mypy, compileall y Alembic heads/current PASS. safe_dev en 0004_company_onboarding_catalogs (head).
-- Frontend Vitest 28/28, ESLint 0 errores/78 avisos heredados y build PASS (bundle principal ~1.16 MB).
-- Playwright Chrome: E2E completo 1/1 PASS, incluida sesi?n/MFA anterior y el flujo de cat?logos con RUC inv?lido y v?lido; assertions del flujo no observaron solicitudes duplicadas.
-- QA manual del usuario permanece pendiente junto con las fases previas, conforme a la instrucci?n de continuar sin esperar intervenci?n.
-- Commit: pendiente al cerrar el checkpoint.
+- Public onboarding catalogs from PostgreSQL: economic activity, corporate structure, taxpayer type, regime, province, and yes/no choices. Deterministic seed contains the existing frontend subset, not a complete CIIU catalog.
+- POST /api/v1/catalogs/company-onboarding/validate-ruc requires session and CSRF. It accepts only 13 ASCII digits ending in 001 and does not claim SRI assignment or validity. D26 records the scope and official sources.
+- Migration 0004_company_onboarding_catalogs uses deterministic IDs, ON CONFLICT DO NOTHING, and a downgrade limited to its own seed rows.
+- Registration screen loads backend catalogs, can retry failures, blocks advancement when catalogs are unavailable, and displays recoverable server RUC errors.
+- backend/check.py: 7/7 gates; pytest 166/166; Ruff, formatting, mypy, compileall, and Alembic heads/current PASS. safe_dev at 0004 head.
+- Frontend: Vitest 28/28; ESLint 0 errors/78 inherited warnings; production build PASS (main bundle about 1.16 MB).
+- Playwright Chrome: full E2E 1/1 PASS, including account/MFA flow and onboarding catalogs with invalid and valid RUC; request assertions passed.
+- Manual user QA remains pending for the accumulated phases, following the instruction to keep going.
+- Commit: 341f2e6.
+
+### UE-S2-02 - checkpoint 2026-09-29
+
+- Added authenticated, CSRF-protected POST /api/v1/companies. The server validates required fields, verifies the company role, checks active catalog references and person/regime compatibility, performs conservative RUC format validation, and returns a stable conflict for duplicate RUC.
+- Company, normalized legal representative, audit events, and system log share one transaction. An injected representative insert failure verified rollback of the company and audit records.
+- Added GET /api/v1/companies scoped to the authenticated account. It returns only owned companies; other accounts get an empty list. PortalDataContext reloads those records after refresh so the saved company summary survives navigation and reload.
+- Migration 0005_guided_company_registration adds the representative relation, withholding-agent field, and default industry clusters that satisfy legacy company constraints. safe_dev is at revision 0005.
+- D01 was closed from the existing UI contract: legal representative is required. Representative ID is absent from create response and audit; owned-company GET is the only API response containing it. No checksum is claimed.
+- D27 records employee-band company size as an operational estimate, not a statutory Ecuador classification. D28 records INICIO as a technical default because the wizard does not collect business stage.
+- Backend: check.py 7/7; pytest 175/175; Ruff, formatting, mypy, compileall, and Alembic heads/current PASS. Migration downgrade-to-base and upgrade-to-head round trip PASS.
+- Frontend: Vitest 30/30; ESLint 0 errors/78 inherited warnings; production build PASS (main bundle ~1.16 MB).
+- Playwright Chrome headless: 1/1 PASS (25.8 sec). Full account, verification, recovery, MFA, registration flow, invalid RUC recovery, successful POST, and page reload with server-hydrated company. No JS errors; cleanup verified safe_dev has 0 QA accounts and 0 QA companies.
+- User manual QA remains pending together with previous phases under the instruction to continue without waiting.
+- Commit: pending.

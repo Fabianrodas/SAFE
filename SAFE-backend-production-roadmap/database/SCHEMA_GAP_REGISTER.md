@@ -2,7 +2,7 @@
 
 | Gap | Front | DB actual | Acción roadmap |
 |---|---|---|---|
-| Representante legal | requerido por UI | no existe | D01 + UE-S2-02 |
+| Representante legal | requerido por UI | tabla empresa_representante_legal desde 0005 | resuelto en UE-S2-02; lectura limitada al propietario |
 | Campos financieros complementarios | columnas del DTO mock | catálogo/valor genérico disponible | mapear a concepto/valor |
 | Formulario obligación | visible | no existe | D02 + UE-S4-08 |
 | Preferencias colaborador por categoría | visible | solo preferencia general | COL-S6-09 |

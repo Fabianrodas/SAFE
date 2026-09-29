@@ -22,7 +22,8 @@ def main(email: str) -> None:
             connection.execute(
                 text(
                     "DELETE FROM public.auditoria_cambio WHERE registro_id IN "
-                    "(SELECT usuario_id FROM public.usuario WHERE lower(correo) = :email) "
+                    "(SELECT empresa_id FROM public.empresa WHERE usuario_id IN "
+                    "(SELECT usuario_id FROM public.usuario WHERE lower(correo) = :email)) "
                     "OR usuario_id IN "
                     "(SELECT usuario_id FROM public.usuario WHERE lower(correo) = :email)"
                 ),
@@ -45,6 +46,13 @@ def main(email: str) -> None:
             connection.execute(
                 text(
                     "DELETE FROM public.log_sistema WHERE usuario_id IN "
+                    "(SELECT usuario_id FROM public.usuario WHERE lower(correo) = :email)"
+                ),
+                {"email": email.lower()},
+            )
+            connection.execute(
+                text(
+                    "DELETE FROM public.empresa WHERE usuario_id IN "
                     "(SELECT usuario_id FROM public.usuario WHERE lower(correo) = :email)"
                 ),
                 {"email": email.lower()},

@@ -74,7 +74,7 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    assert count_tables(sync_connection) == BASELINE_TABLES
+    assert count_tables(sync_connection) == BASELINE_TABLES + 1
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -99,12 +99,12 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 1
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 2
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS
     assert (
         scalar(sync_connection, "SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")
-        == BASELINE_TRIGGERS
+        == BASELINE_TRIGGERS + 1
     )
 
     functions = set(
@@ -152,6 +152,36 @@ def test_security_critical_constraints_survive_the_baseline(sync_connection: Con
     assert {"auditoria_cambio", "log_sistema"} <= append_only
 
 
+def test_company_registration_schema_has_representative_and_cluster_defaults(
+    sync_connection: Connection,
+) -> None:
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+            "AND table_name='empresa' AND column_name='agente_retencion'",
+        )
+        == 1
+    )
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' "
+            "AND table_name='empresa_representante_legal'",
+        )
+        == 1
+    )
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM public.actividad_economica "
+            "WHERE actividad_economica_id::text LIKE '50000000-0000-4000-8000-%' "
+            "AND cluster_predeterminado_id IS NOT NULL",
+        )
+        == 8
+    )
+
+
 def test_alembic_records_a_single_head(migrated_database: str) -> None:
     script = ScriptDirectory.from_config(alembic_config(migrated_database))
     assert len(script.get_heads()) == 1
@@ -169,7 +199,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES
+    assert count_tables(sync_connection) == BASELINE_TABLES + 1
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

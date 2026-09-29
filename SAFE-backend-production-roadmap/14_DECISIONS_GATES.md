@@ -4,7 +4,7 @@ Este archivo se actualiza durante ejecución. No borrar decisiones antiguas; mar
 
 | ID | Tema | Estado inicial | Decisión |
 |---|---|---|---|
-| D01 | Representante legal en Empresa | OPEN | Preguntar antes de schema final |
+| D01 | Representante legal en Empresa | CLOSED | El onboarding vigente exige nombre y cedula; se toma ese contrato como alcance. Se persiste en relacion normalizada 1:1 por empresa. La cedula no se incluye en auditoria ni en respuesta de creacion; la lectura de empresas propias la expone solo al propietario autenticado. Sin checksum no aprobado. |
 | D02 | `formulario` de obligación | OPEN | Persistente vs copy derivado |
 | D03 | Preferencias por categoría de colaborador | RECOMMENDED | Añadir persistencia normalizada |
 | D04 | Comunicaciones/email templates de Admin | OPEN | Confirmar alcance productivo |
@@ -30,3 +30,5 @@ Este archivo se actualiza durante ejecución. No borrar decisiones antiguas; mar
 | D24 | Correo verificado antes del login (UE-S1-04) | CLOSED | Solo iniciar sesion con correo verificado. `EMAIL_NOT_VERIFIED` se devuelve despues de validar correctamente la contrasena; el resto de credenciales invalidas conserva respuesta generica anti-enumeracion. |
 | D25 | Mecanismo MFA (UE-S1-05) | CLOSED | Se implementa TOTP RFC 6238 de 6 digitos, periodo de 30 segundos, ventana de desfase +/-1 y proteccion de replay por usuario. El secreto se cifra con pgcrypto y una clave de entorno de al menos 32 caracteres, requerida en staging/produccion. |
 | D26 | Fuente de catálogos y alcance de validación RUC (UE-S2-01) | CLOSED | El onboarding publica el subconjunto CIIU que ya presentaba el frontend, sembrado con IDs estables; no lo declara catálogo completo. La estructura CIIU se alinea con el clasificador del SRI. Preflight rechaza solo formato que incumple 13 dígitos ASCII o sufijo de establecimiento principal `001`; no hace checksum general ni afirma registro/vigencia en el SRI, porque el propio SRI indica que no hay algoritmo general para ciertas clases de RUC ni debe desconocerse un RUC por validación tecnológica. Fuentes: https://www.sri.gob.ec/ruc-sociedades y https://www.sri.gob.ec/web/intersri/buscador (ficha CRS, longitud/sufijo). |
+| D27 | Tamano operativo en onboarding (UE-S2-02) | CLOSED | La tabla heredada exige tamano_empresa y el formulario solo pide empleados. Se calcula una categoria operativa aproximada: 0-9 MICRO, 10-49 PEQUENA, 50-199 MEDIANA, 200+ GRANDE. No representa una clasificacion legal/tributaria ecuatoriana; ventas y reglas sectoriales quedan fuera del formulario. |
+| D28 | Etapa inicial de empresa (UE-S2-02) | CLOSED | La tabla heredada exige etapa_negocio, pero el onboarding no pregunta etapa. La creacion usa INICIO como estado tecnico inicial hasta que una fase de gestion permita seleccionar una etapa real. |
