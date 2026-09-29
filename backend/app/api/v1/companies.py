@@ -1,5 +1,6 @@
 """Operaciones de onboarding de empresas."""
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -25,6 +26,8 @@ from app.modules.companies.schemas import (
 )
 from app.modules.finance.dashboard import get_company_dashboard
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.obligations.catalog import get_company_obligation_applicability
+from app.modules.obligations.schemas import CompanyObligationApplicabilityResponse
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
@@ -46,6 +49,22 @@ async def get_company_dashboard_endpoint(
     company_id: UUID, uow: Uow, authenticated: CurrentSession
 ) -> dict[str, object]:
     return await get_company_dashboard(uow.session, authenticated.user_id, company_id)
+
+
+@router.get(
+    "/{company_id}/obligations/applicability",
+    summary="Consultar obligaciones activas y reglas vigentes de una empresa propia",
+    response_model=CompanyObligationApplicabilityResponse,
+)
+async def get_company_obligations_endpoint(
+    company_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    as_of: date | None = None,
+) -> dict[str, object]:
+    return await get_company_obligation_applicability(
+        uow.session, authenticated.user_id, company_id, as_of or date.today()
+    )
 
 
 @router.post(
