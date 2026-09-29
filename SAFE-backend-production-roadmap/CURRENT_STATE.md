@@ -2,14 +2,17 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** `UE-S1-02`; **status:** `IN_PROGRESS`.
-- **Last agent-verified phase:** `UE-S1-01` ? endpoint an?nimo de documentos legales vigentes, testado y listo para revisi?n manual final.
-- El usuario pidi? acumular todo el User QA manual hasta el final; por eso el tablero conserva esos checks pendientes y el avance t?cnico contin?a.
-- **UE-S1-01 tests:** 4/4 focalizados; suite backend 129/129; frontend Vitest 16/16. `check.py` 7/7, frontend production build PASS, `git diff --check` PASS.
-- Ruff frontend termina con 0 errores y 77 warnings preexistentes; build conserva el aviso de chunk JS de ~1.14 MB. Vitest deja dos avisos informativos de React Router.
-- **Ruling:** marketing copy sigue est?tico; decisi?n de administraci?n abierta, sin efecto en endpoints legales. Planes p?blicos corresponden a UE-S3-01.
-- **Manual QA final pendiente:** GET p?blico de documentos, contenido vigente en pantallas legales una vez se integre; revisar que ninguna ruta privada cambie. No hubo cambios visuales en esta fase, por lo que browser QA no aplica.
-- **Commits:** fase pendiente de commit enfocado tras este checkpoint.
+- **Active phase:** `UE-S1-03`; **status:** `IN_PROGRESS`.
+- **Last agent-verified phase:** `UE-S1-02`; User QA manual sigue pendiente junto con UE-S1-01, por instrucci?n expresa del usuario se acumula hasta el cierre del roadmap.
+- **UE-S1-02 implementado:** `POST /api/v1/auth/register` crea cuenta EMPRESA sin empresa, normaliza email, aplica pol?tica de contrase?a de 12?128 caracteres, usa Argon2id, guarda aceptaci?n versionada de T?RMINOS y PRIVACIDAD en la misma transacci?n y mantiene `correo_verificado=false`. La API rechaza campos extra y no devuelve hashes/secretos. El cat?logo legal se comparte entre consulta p?blica y registro.
+- **Migraci?n:** `0002_identity_catalog_seed` crea roles ADMIN/EMPRESA/COLABORADOR y documentos legales T?RMINOS/PRIVACIDAD 1.0. Upgrade/downgrade/upgrade pas? en `safe_test`; aplicada tambi?n en `safe_dev`, actual en `0002_identity_catalog_seed`. Consulta confirm? los 3 roles y los 2 documentos.
+- **Backend:** `backend/check.py` 7/7; pytest 135/135; Ruff check y format, mypy, compileall, Alembic heads y current pasan.
+- **Frontend:** `npm run test:run` 21/21; lint 0 errores y 77 warnings heredados; build PASS con aviso existente de chunk principal ~1.14 MB. UI de registro integrada con API y consentimiento legal din?mico. Mantiene dise?o actual.
+- **QA del navegador:** el skill `browser-use` est? cargado; en esta sesi?n no hay herramienta de navegador integrada/node_repl. Se probar? por fallback Playwright seg?n `07_TEST_STRATEGY.md`, document?ndolo expl?citamente.
+- **QA manual de usuario:** diferida hasta el final por instrucci?n expresa; checks User QA siguen sin marcar.
+- **Decisi?n pendiente no bloqueante para UE-S1-02:** exigir verificaci?n de email antes del login; se registrar? junto con pol?tica de login en UE-S1-04. Registro ya deja la cuenta sin verificar.
+- **Commit UE-S1-02:** pendiente de crear despu?s de `git diff --check` y revisi?n del diff.
+- **Pr?ximo paso exacto:** abrir el alcance UE-S1-03 en SRS, blueprint y modelo de datos; inspeccionar las columnas/tokens existentes para crear el lifecycle de verificaci?n email single-use, hasheado y con expiraci?n.
 
 
 ## Test evidence
@@ -224,3 +227,16 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Regresión completa: backend 125/125 PASS; frontend `npm run test:run` 16/16, `npm run lint` exit 0, `npm run build` PASS.
 - Higiene de datos verificada al final: `safe_test` queda con 0 filas en `auditoria_cambio` y `log_sistema`, y `safe_db` sigue con sus 63 objetos intactos (nunca se escribió en ella).
 - Browser QA: NOT APPLICABLE; esta fase no añade superficie visible.
+
+
+### UE-S1-02 ? evidencia de fase
+
+- Baseline antes de cambios: backend 129 tests y frontend 16 tests del checkpoint UE-S1-01; `safe_dev` estaba en 0001 y sin roles ni documentos publicados.
+- TDD RED: los tests de registro respond?an 404 antes de crear la ruta. Luego se agregaron creaci?n segura, duplicado case-insensitive, contrase?a d?bil, consentimiento incompleto y mass assignment; migraci?n/catalogo con fixture nuevo.
+- `python check.py`: 7/7; `pytest`: 135/135. La suite de migraciones ejecuta downgrade/upgrade sobre `safe_test` desechable.
+- `npm run test:run`: 21/21; `npm run lint`: PASS, 0 errores/77 warnings heredados; `npm run build`: PASS con aviso heredado de chunk >500 KB.
+- En `safe_dev`: `alembic upgrade head`, `alembic current` confirman 0002; consulta de solo lectura confirma roles ADMIN/EMPRESA/COLABORADOR y documentos legales publicados TERMINOS/PRIVACIDAD 1.0.
+- La inspecci?n de browser integrada no estaba disponible; Playwright queda en el checklist de validaci?n del flujo, sin reportar como ejecutado.
+- Sin cambios de UX visual solicitados; el formulario existente ahora consume API. QA manual final pendiente: completar registro, confirmar aceptaci?n de ambas versiones y que el estado muestre que la verificaci?n de correo est? pendiente.
+- Integraci?n: `GET /api/v1/legal/documents/current`; `POST /api/v1/auth/register`; cliente tipado bajo `frontend/src/api/public.ts`; proxy Vite `/api/v1`.
+- `git diff --check`: PASS. Commit de la fase se registra en el encabezado del pr?ximo checkpoint.

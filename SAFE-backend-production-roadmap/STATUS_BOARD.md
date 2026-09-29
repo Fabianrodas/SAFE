@@ -10,8 +10,8 @@
 | BOOT-05 | Shared | Pre-Sprint | Testing infrastructure frontend/backend | ✅ | ⬜ |
 | BOOT-06 | Shared | Sprint 1 prep | CORS, cookies, CSRF skeleton y security middleware | ✅ | ⬜ |
 | BOOT-07 | Shared | Pre-Sprint | Auditoría transversal y domain events base | ✅ | ⬜ |
-| UE-S1-01 | Usuario Empresa | Sprint 1 | Información pública dinámica y documentos legales | ? | ⬜ |
-| UE-S1-02 | Usuario Empresa | Sprint 1 | Registro de cuenta Empresa + aceptación legal | ⬜ | ⬜ |
+| UE-S1-01 | Usuario Empresa | Sprint 1 | Informaci?n p?blica din?mica y documentos legales | ? | ? |
+| UE-S1-02 | Usuario Empresa | Sprint 1 | Registro de cuenta Empresa + aceptaci?n legal | ? | ? |
 | UE-S1-03 | Usuario Empresa | Sprint 1 | Verificación de correo y lifecycle de tokens | ⬜ | ⬜ |
 | UE-S1-04 | Usuario Empresa | Sprint 1 | Login, sesión opaca, /auth/me y logout | ⬜ | ⬜ |
 | UE-S1-05 | Usuario Empresa | Sprint 1 | Password reset, cuenta, preferencias y MFA | ⬜ | ⬜ |

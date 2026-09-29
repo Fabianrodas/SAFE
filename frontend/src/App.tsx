@@ -14,6 +14,7 @@ import { PostulacionPage } from './components/PostulacionPage'
 import { LoginPage } from './components/LoginPage'
 import { ForgotPasswordPage } from './components/ForgotPasswordPage'
 import { SignupPage } from './components/SignupPage'
+import { registerAccount, type RegistrationRequest } from './api/public'
 import { ContactoPage } from './components/ContactoPage'
 import { TerminosPage } from './components/TerminosPage'
 import { PrivacidadPage } from './components/PrivacidadPage'
@@ -220,9 +221,8 @@ function PublicLayout() {
     navigate('/app/dashboard')
   }
 
-  function signupEmpresaDemo(_correoTipeado: string) {
-    login(usuarioEmpresaDemo)
-    navigate('/app/dashboard')
+  function signupEmpresa(payload: RegistrationRequest) {
+    return registerAccount(payload)
   }
 
   return (
@@ -286,7 +286,7 @@ function PublicLayout() {
           path="/signup"
           element={
             <SignupPage
-              onCrearCuenta={signupEmpresaDemo}
+              onCrearCuenta={signupEmpresa}
               onIrLogin={() => handleNavigate('login')}
               onIrInicio={() => handleNavigate('inicio')}
               onIrTerminos={() => handleNavigate('terminos')}

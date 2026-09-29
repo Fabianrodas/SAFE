@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { AuthPhotoPanel, SIGNUP_PHOTOS } from '@/components/AuthPhotoPanel'
 import { GoogleIcon } from '@/components/GoogleIcon'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { getCurrentLegalDocuments, type LegalDocument, type RegistrationRequest } from '@/api/public'
 import safeLogoDark from '@/assets/safe-logo-dark.png'
 
 export function SignupPage({
@@ -15,14 +16,80 @@ export function SignupPage({
   onIrTerminos,
   onIrPrivacidad,
 }: {
-  onCrearCuenta?: (correo: string) => void
+  onCrearCuenta?: (payload: RegistrationRequest) => Promise<unknown>
   onIrLogin: () => void
   onIrInicio?: () => void
   onIrTerminos?: () => void
   onIrPrivacidad?: () => void
 }) {
   const [showPassword, setShowPassword] = useState(false)
+  const [nombres, setNombres] = useState('')
+  const [apellidos, setApellidos] = useState('')
   const [correo, setCorreo] = useState('')
+  const [password, setPassword] = useState('')
+  const [aceptoLegal, setAceptoLegal] = useState(false)
+  const [legalDocuments, setLegalDocuments] = useState<LegalDocument[]>([])
+  const [legalLoading, setLegalLoading] = useState(true)
+  const [formError, setFormError] = useState('')
+  const [createdEmail, setCreatedEmail] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    let mounted = true
+    getCurrentLegalDocuments()
+      .then((documents) => {
+        if (mounted) setLegalDocuments(documents)
+      })
+      .catch((error: unknown) => {
+        if (mounted) {
+          setFormError(error instanceof Error ? error.message : 'No pudimos cargar los documentos legales.')
+        }
+      })
+      .finally(() => {
+        if (mounted) setLegalLoading(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const requiredDocuments = ['TERMINOS', 'PRIVACIDAD']
+    .map((type) => legalDocuments.find((document) => document.type === type))
+    .filter((document): document is LegalDocument => document !== undefined)
+  const legalReady = requiredDocuments.length === 2
+
+  async function submitRegistration(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFormError('')
+    if (!legalReady) {
+      setFormError('No están disponibles las versiones vigentes de Términos y Privacidad. Intenta más tarde.')
+      return
+    }
+    if (!onCrearCuenta) {
+      setFormError('El registro no está disponible en este momento. Intenta nuevamente más tarde.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await onCrearCuenta({
+        nombres,
+        apellidos,
+        correo,
+        password,
+        legal_document_ids: requiredDocuments.map((document) => document.id),
+      })
+      setCreatedEmail(correo.trim().toLowerCase())
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos crear la cuenta. Revisa los datos e intenta nuevamente.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <div className="grid min-h-[100dvh] bg-surface/60 lg:grid-cols-2">
@@ -45,21 +112,27 @@ export function SignupPage({
           <h1 className="mt-8 font-display text-3xl font-extrabold text-navy-900">Crear cuenta</h1>
           <p className="mt-2 text-sm text-ink-700">Es gratis y toma menos de un minuto.</p>
 
-          <form
-            className="mt-7 space-y-5"
-            onSubmit={(e) => {
-              e.preventDefault()
-              onCrearCuenta?.(correo)
-            }}
-          >
+          {createdEmail ? (
+            <div role="status" className="mt-7 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+              Cuenta creada para <strong>{createdEmail}</strong>. Quedó pendiente de verificación; recibirás ese paso cuando el servicio de correo esté habilitado.
+            </div>
+          ) : null}
+
+          {formError ? (
+            <p role="alert" aria-live="polite" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              {formError}
+            </p>
+          ) : null}
+
+          <form className="mt-7 space-y-5" onSubmit={submitRegistration}>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="signup-nombres">Nombres</Label>
-                <Input id="signup-nombres" placeholder="Mateo" className="mt-1.5 h-11" required />
+                <Input id="signup-nombres" placeholder="Mateo" className="mt-1.5 h-11" autoComplete="given-name" value={nombres} onChange={(event) => setNombres(event.target.value)} required />
               </div>
               <div>
                 <Label htmlFor="signup-apellidos">Apellidos</Label>
-                <Input id="signup-apellidos" placeholder="Villacís" className="mt-1.5 h-11" required />
+                <Input id="signup-apellidos" placeholder="Villacís" className="mt-1.5 h-11" autoComplete="family-name" value={apellidos} onChange={(event) => setApellidos(event.target.value)} required />
               </div>
             </div>
 
@@ -84,8 +157,10 @@ export function SignupPage({
                   id="signup-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
-                  placeholder="Mínimo 8 caracteres"
+                  placeholder="Mínimo 12 caracteres"
                   className="h-11 pr-11"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
                   required
                 />
                 <button
@@ -100,7 +175,14 @@ export function SignupPage({
             </div>
 
             <div className="flex items-start gap-2.5">
-              <Checkbox id="signup-acepto" required className="mt-0.5" />
+              <Checkbox
+                id="signup-acepto"
+                required
+                disabled={!legalReady || legalLoading || submitting}
+                checked={aceptoLegal}
+                onCheckedChange={(checked) => setAceptoLegal(checked === true)}
+                className="mt-0.5"
+              />
               <Label htmlFor="signup-acepto" className="text-sm font-normal leading-relaxed text-ink-700">
                 Acepto los{' '}
                 <button
@@ -118,12 +200,17 @@ export function SignupPage({
                 >
                   Política de Privacidad
                 </button>
-                , incluyendo el tratamiento de mis datos personales.
+                {legalReady ? ` (versiones ${requiredDocuments.map((document) => document.version).join(' y ')})` : ''}, incluyendo el tratamiento de mis datos personales.
               </Label>
             </div>
 
-            <Button type="submit" size="lg" className="w-full hover:scale-[1.01]">
-              Crear cuenta
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full hover:scale-[1.01]"
+              disabled={submitting || legalLoading || !legalReady || !aceptoLegal || Boolean(createdEmail)}
+            >
+              {submitting ? 'Creando cuenta…' : 'Crear cuenta'}
             </Button>
 
             <div className="flex items-center gap-3 text-xs text-ink-500">

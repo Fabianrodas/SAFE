@@ -93,7 +93,7 @@ async def test_public_endpoint_returns_only_the_latest_current_document_per_type
     assert document["content"] == "current"
 
 
-async def test_public_endpoint_returns_empty_list_when_no_documents_are_current(
+async def test_public_endpoint_returns_seeded_current_terms_and_privacy_documents(
     migrated_database: str,
 ) -> None:
     settings = Settings(_env_file=None, database_url=migrated_database)
@@ -101,7 +101,7 @@ async def test_public_endpoint_returns_empty_list_when_no_documents_are_current(
         response = await client.get("/api/v1/legal/documents/current")
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert {document["type"] for document in response.json()} == {"TERMINOS", "PRIVACIDAD"}
 
 
 async def test_public_endpoint_returns_controlled_error_without_database() -> None:
