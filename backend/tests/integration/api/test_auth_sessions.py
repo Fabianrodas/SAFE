@@ -16,9 +16,13 @@ VALID_CREDENTIAL = "CorrectHorseBattery123!"
 HASHER = PasswordHasher(type=Type.ID)
 
 
-async def create_user(session: AsyncSession, *, verified: bool = True) -> tuple[uuid.UUID, str]:
+async def create_user(
+    session: AsyncSession, *, verified: bool = True, role_code: str = "EMPRESA"
+) -> tuple[uuid.UUID, str]:
     email = f"sesion-{uuid.uuid4()}@example.org"
-    role_id = await session.scalar(text("SELECT rol_id FROM public.rol WHERE codigo='EMPRESA'"))
+    role_id = await session.scalar(
+        text("SELECT rol_id FROM public.rol WHERE codigo=:code"), {"code": role_code}
+    )
     user_id = await session.scalar(
         text(
             "INSERT INTO public.usuario "
@@ -37,6 +41,16 @@ async def create_user(session: AsyncSession, *, verified: bool = True) -> tuple[
 
 
 async def cleanup_user(session: AsyncSession, user_id: uuid.UUID) -> None:
+    await session.execute(
+        text(
+            "DELETE FROM public.pago p USING public.suscripcion s "
+            "WHERE p.suscripcion_id=s.suscripcion_id AND s.usuario_id=:id"
+        ),
+        {"id": user_id},
+    )
+    await session.execute(
+        text("DELETE FROM public.suscripcion WHERE usuario_id=:id"), {"id": user_id}
+    )
     await session.execute(
         text("DELETE FROM public.auditoria_cambio WHERE registro_id=:id OR usuario_id=:id"),
         {"id": user_id},

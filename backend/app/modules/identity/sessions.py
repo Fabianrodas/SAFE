@@ -19,6 +19,7 @@ from app.core.errors import (
     ServiceUnavailableError,
     UnauthenticatedError,
 )
+from app.modules.billing.subscriptions import ensure_initial_trial
 from app.modules.identity.registration import PASSWORD_HASHER
 from app.modules.identity.schemas import LoginRequest, SessionUserResponse
 from app.modules.identity.totp import valid_totp_step
@@ -188,6 +189,8 @@ async def login(
         raise UnauthenticatedError("INVALID_CREDENTIALS", "Correo o contraseña incorrectos.")
     if not row["correo_verificado"]:
         raise ForbiddenError("EMAIL_NOT_VERIFIED", "Verifica tu correo antes de iniciar sesión.")
+    if row["role"] == "EMPRESA":
+        await ensure_initial_trial(session, row["usuario_id"])
     if row["mfa_habilitado"]:
         if payload.mfa_code is None:
             raise ForbiddenError("MFA_CODE_REQUIRED", "Ingresa el codigo de autenticacion.")

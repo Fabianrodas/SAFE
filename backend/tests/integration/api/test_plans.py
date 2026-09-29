@@ -38,7 +38,7 @@ async def _cleanup_plan_user(session: AsyncSession, user_id: UUID) -> None:
     await cleanup_user(session, user_id)
 
 
-async def test_plan_catalog_and_empty_entitlements(
+async def test_plan_catalog_and_initial_trial_entitlements(
     migrated_database: str,
     db_session: AsyncSession,
 ) -> None:
@@ -58,13 +58,10 @@ async def test_plan_catalog_and_empty_entitlements(
             ("CORPORATIVO", "119.00"),
         ]
         assert entitlements.status_code == 200
-        assert entitlements.json() == {
-            "has_entitlements": False,
-            "subscription_state": None,
-            "plan": None,
-            "modules": [],
-            "limits": {},
-        }
+        assert entitlements.json()["has_entitlements"] is True
+        assert entitlements.json()["subscription_state"] == "PRUEBA"
+        assert entitlements.json()["plan"]["codigo"] == "ESENCIAL"
+        assert entitlements.json()["limits"]["EMPRESAS"] == 1
         assert csrf
     finally:
         await _cleanup_plan_user(db_session, user_id)
@@ -129,9 +126,7 @@ async def test_inactive_plan_is_hidden_and_grants_no_entitlements(
         assert denied.status_code == 409
         assert denied.json()["error"]["code"] == "PLAN_NOT_AVAILABLE"
     finally:
-        await db_session.execute(
-            text("UPDATE public.plan SET activo=true WHERE codigo='ESENCIAL'")
-        )
+        await db_session.execute(text("UPDATE public.plan SET activo=true WHERE codigo='ESENCIAL'"))
         await db_session.commit()
         await _cleanup_plan_user(db_session, user_id)
 
