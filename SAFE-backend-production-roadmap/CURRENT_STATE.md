@@ -2,7 +2,7 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S4-02; **status:** IN_PROGRESS. UE-S4-01 is implemented and agent-verified; manual QA remains pending for final review.
+- **Active phase:** UE-S4-04; **status:** IN_PROGRESS. UE-S4-03 is implemented and agent-verified; manual QA remains pending for final review.
 - **Ultima fase verificada por agente:** UE-S4-01. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
@@ -386,3 +386,16 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - QA manual queda pendiente para el cierre final, según instrucción de continuar sin esperar. Probar: (1) guardar un periodo Servicios con CAPEX `1.2345`, refrescar y reabrir la URL de edición; (2) guardar el mismo periodo otra vez y comprobar que actualiza la misma fila; (3) en Manufactura/Comercio omitir inventarios y confirmar bloqueo, y en Servicios confirmar que se permite; (4) provocar un fallo temporal de guardado y usar el reintento; (5) intentar abrir el ID de otra empresa/cuenta y confirmar que no expone datos; (6) revisar que el copy y la presentación existente del wizard se mantienen.
 - Commits de fase y checkpoint: `feat(ue-s4-02): borradores financieros por periodo` y `docs(ue-s4-02): registrar persistencia y validaciones`.
 - **Siguiente fase:** `UE-S4-03`.
+
+
+### UE-S4-03 - checkpoint 2026-09-29
+
+- D37 cierra el gate de tolerancia: se sigue el trigger heredado de PostgreSQL, que permite ABS(descuadre_balance) <= USD 1.00; con 1.01 la confirmacion se rechaza. No se redondean componentes de entrada antes de evaluar el balance; la escala de importes sigue en dos decimales.
+- Se agregaron POST /api/v1/companies/{company_id}/financial-drafts/{draft_id}/confirm, GET /api/v1/me/financial-records y GET /api/v1/companies/{company_id}/financial-records/{record_id}. Confirmacion exige sesion Empresa propietaria, empresa activa y CSRF; serializa por empresa/periodo con el advisory lock del guardado y bloquea la fila. Repetir confirmacion es idempotente, un registro reemplazado no se reactiva y el trigger/versionamiento conserva el historial.
+- Se confirmo que el indice parcial preexistente uq_rf_empresa_periodo_vigente y los triggers del baseline cubren una sola version VIGENTE y la inmutabilidad de versiones historicas; no se necesito migracion. safe_dev continua en 0012_financial_draft_idx.
+- UI: la tolerancia del wizard y los diagnosticos comparten USD 1.00; finalizar guarda y confirma por API, muestra error recuperable y el detalle/listado leen todas las versiones remotas.
+- Backend: tests enfocados de confirmacion 4/4; check.py 7/7; pytest 211/211; Ruff, formato, mypy, compileall y Alembic PASS. Cobertura añadida: idempotencia, limite 1.00/1.01, reemplazo/historial inmutable, confirmacion concurrente, ownership/rol/CSRF y sin commit parcial.
+- Frontend: Vitest 54/54, build PASS (warning existente de chunk principal ~1.19 MB), ESLint 0 errores/78 warnings heredados, Playwright serial 13/13. QA headless verifico guardado+confirmacion, fallo 503 recuperable y reintento, VIGENTE tras navegacion/refresco, listado/detalle y cero errores de pagina o consola. Chrome DevTools MCP no esta disponible en esta sesion; se uso el fallback Playwright indicado en el plan.
+- QA manual pendiente para el final: confirmar un periodo con discrepancia USD 1.00 y verificar VIGENTE; probar USD 1.01 y comprobar rechazo sin cambiar estado; confirmar otra version del periodo y verificar que la anterior queda REEMPLAZADO y conserva valores; abrir/refrescar el detalle historico; validar denegacion entre empresas y revisar que el copy preexistente del wizard no cambio fuera de la nota de tolerancia.
+- Commits: feat(ue-s4-03): confirmar y versionar registros financieros y docs(ue-s4-03): registrar tolerancia y QA pendiente.
+- Siguiente fase: UE-S4-04.
