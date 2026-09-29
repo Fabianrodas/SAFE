@@ -294,6 +294,36 @@ def test_alembic_records_a_single_head(migrated_database: str) -> None:
     assert len(script.get_heads()) == 1
 
 
+def test_migration_seeds_obligation_catalog_without_unreviewed_rules(
+    sync_connection: Connection,
+) -> None:
+    codes = {
+        row[0]
+        for row in sync_connection.execute(
+            text(
+                "SELECT codigo FROM public.obligacion WHERE codigo IN "
+                "('IVA_MENSUAL','RET_FUENTE_MENSUAL','IR_SOCIEDADES','ANTICIPO_IR','CUOTA_RIMPE')"
+            )
+        )
+    }
+    rule_count = scalar(
+        sync_connection,
+        "SELECT count(*) FROM public.regla_obligacion rule "
+        "JOIN public.obligacion obligation USING (obligacion_id) "
+        "WHERE obligation.codigo IN ('IVA_MENSUAL','RET_FUENTE_MENSUAL','IR_SOCIEDADES',"
+        "'ANTICIPO_IR','CUOTA_RIMPE')",
+    )
+
+    assert codes == {
+        "IVA_MENSUAL",
+        "RET_FUENTE_MENSUAL",
+        "IR_SOCIEDADES",
+        "ANTICIPO_IR",
+        "CUOTA_RIMPE",
+    }
+    assert rule_count == 0
+
+
 def test_downgrade_then_upgrade_returns_to_the_same_baseline(
     migrated_database: str, sync_connection: Connection
 ) -> None:
