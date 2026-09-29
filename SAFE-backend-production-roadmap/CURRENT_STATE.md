@@ -1,6 +1,12 @@
 # CURRENT STATE
 
-## Checkpoint 2026-09-29 - UE-S4-10 implementada y verificada; UE-S5-01 en curso
+## Checkpoint 2026-09-29 - UE-S5-01 implementada y verificada; UE-S5-02 en curso
+
+- UE-S5-01: agregado `GET /api/v1/companies/{company_id}/diagnostic`, de solo lectura y con ownership verificado. Lee el último registro financiero vigente y expone cobertura, valores/semaforización persistidos, fórmula y versión como evidencia; sin registro devuelve estado vacío explícito. La tarjeta del dashboard es recuperable ante fallos y solo consulta empresas reales, conservando el Tour.
+- DOD S5-01 y gate: las reglas/pesos siguen sin definición validada. Por ello el contrato no persiste ni inventa score, salud, recomendaciones ni obligación de revisión profesional; reporta `REGLAS_NO_VALIDADA`/`NOT_CONFIGURED`, listas vacías y disclaimer. Sin cambio de esquema.
+- Validación S5-01: `backend/check.py` 7/7, pytest 263/263, Ruff/format/mypy/compileall/Alembic PASS; base de desarrollo en `0015_durable_notifications`. Vitest 84/84; build PASS (aviso existente de chunk ~1.22 MB); ESLint 0 errores/77 warnings; Playwright headless completo 20/20 y test focal de dashboard PASS. Chrome DevTools MCP no está disponible; se documenta fallback Playwright.
+- QA manual S5-01 pendiente: abrir el dashboard con registro financiero confirmado y revisar periodo, cobertura, valores y fórmula/versiones; abrir otra empresa sin registros; provocar 503 y reintentar; confirmar que Tour no dispara la consulta y que los datos del dashboard previo siguen igual.
+- UE-S5-02 activo. D15 sigue OPEN; inspeccionar si la publicación puede derivarse con seguridad del estado activo y la configuración válida existente antes de elegir persistir un estado o servir catálogo.
 
 - UE-S4-10: migración `0015_durable_notifications` agrega destinatario de usuario y clave idempotente parcial a `notificacion_empresa`; se reutiliza `obligacion_empresa.antelacion_dias`. Inbox autenticado, lectura por usuario, configuración de recordatorio con ownership y procesamiento idempotente por fecha; respeta `recordatorios_tributarios` y `notificaciones_internas`. Notificación interna se confirma antes de intentar email; el fallo del adapter no la revierte.
 - `GET /api/v1/notifications`, `PATCH /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/reminders/process?as_of=YYYY-MM-DD` y `PATCH /api/v1/companies/{company_id}/obligations/{obligation_id}/reminder` requieren sesión; escrituras requieren CSRF. API/UI limitan intervalos a 1–90 días. El inbox muestra solo notificaciones del usuario, y deduplica concurrentemente por usuario e instancia de obligación.
