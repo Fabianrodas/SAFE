@@ -86,8 +86,8 @@
 | GET | `/companies/{company_id}/diagnosis` | UE-S5-01 | evidence/version/provenance + advisory disclaimer |
 | GET | `/simulation-scenarios` | UE-S5-02 | authenticated Empresa + SIMULADOR entitlement; only derived-published scenarios |
 | GET | `/simulation-scenarios/{id}` | UE-S5-02 | same access; active variables and result validation metadata; formulas are never exposed |
-| POST | `/companies/{company_id}/simulations` | UE-S5-03 | server formula evaluator only |
-| GET | `/companies/{company_id}/simulations/{id}` | UE-S5-03 | immutable result/provenance |
+| POST | `/companies/{company_id}/simulations` | UE-S5-03 | Empresa owner + CSRF + SIMULADOR + monthly quota; validated numeric inputs; bounded AST; atomic immutable snapshots; baseline `NOT_CONFIGURED` |
+| GET | `/companies/{company_id}/simulations/{id}` | UE-S5-03 | Empresa owner + SIMULADOR; immutable input/result/formula provenance; historical snapshot survives source edits |
 | GET | `/companies/{company_id}/exports/{kind}` | UE-S5-04 | authorization + generation policy |
 
 ## Marketplace — empresa

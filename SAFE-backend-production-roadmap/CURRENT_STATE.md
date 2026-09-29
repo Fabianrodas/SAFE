@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## Checkpoint 2026-09-29 - UE-S5-03 implementada y verificada; espera QA de usuario
+
+- S5-03 agrega `POST /api/v1/companies/{company_id}/simulations` y `GET /api/v1/companies/{company_id}/simulations/{id}`. El POST exige sesión Empresa, empresa propia activa, entitlement `SIMULADOR`, CSRF y cupo `SIMULACIONES_MENSUALES`; bloquea concurrencia del cupo con advisory lock por usuario. Rechaza campos desconocidos, claves/valores no numéricos, entradas faltantes/desconocidas, precisión excedida y valores fuera de rango.
+- El evaluador interpreta un AST aritmético limitado (`+`, `-`, `*`, `/`, unario y variables conocidas); limita longitud, nodos y profundidad, usa `Decimal`, y rechaza llamadas, atributos, potencia, nombres no definidos, divisiones por cero y resultados no finitos/fuera de rango. Run, entradas y resultados se escriben en una sola transacción.
+- Migración `0016_simulation_provenance`: snapshots inmutables de escenario, límites/definiciones de entradas, fórmula/versión SHA-256/resultados; rellena historial previo y añade índice mensual. El downgrade se protege si ya hay historial, para no borrar procedencia. La base de desarrollo se migró a `0016_simulation_provenance`.
+- La comparación con cifras reales queda `NOT_CONFIGURED`: el esquema no relaciona variables de escenario con conceptos/períodos financieros vigentes. El API expone comparación nula y disclaimer; no inventa recomendaciones ni niveles de riesgo. La ejecución requiere que Admin publique una configuración revisada. La base local no tiene escenarios configurados.
+- Validación S5-03: `backend/check.py` 7/7; pytest 278/278; Ruff, format, mypy y compileall PASS; Alembic head único y `safe_dev` en `0016_simulation_provenance`. Vitest 84/84, build PASS (aviso existente por chunk >500 kB), ESLint 0 errores/77 warnings existentes. Playwright headless de regresión 20/20. Chrome DevTools MCP no disponible; fallback Playwright. No se modificó el frontend; no hay UI conectada a la ejecución del simulador en este alcance.
+- QA manual pendiente: con ADM-S5-08 ya configurado, ejecutar escenario publicado con valores válidos y revisar resultado/disclaimer; probar fuera de rango y límite mensual; refrescar el detalle y editar/desactivar la configuración para comprobar snapshots; probar sesión/empresa incorrecta; revisar catálogo vacío mientras no existan escenarios. Sin UI de ejecución integrada en este alcance de backend, la interacción visual queda pendiente.
+- Próxima fase `UE-S5-04` sigue en cola; no iniciar hasta aprobar QA manual de S5-03.
+
 ## Checkpoint 2026-09-29 - UE-S5-01 implementada y verificada; UE-S5-02 en curso
 
 - UE-S5-01: agregado `GET /api/v1/companies/{company_id}/diagnostic`, de solo lectura y con ownership verificado. Lee el último registro financiero vigente y expone cobertura, valores/semaforización persistidos, fórmula y versión como evidencia; sin registro devuelve estado vacío explícito. La tarjeta del dashboard es recuperable ante fallos y solo consulta empresas reales, conservando el Tour.
