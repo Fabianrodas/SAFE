@@ -27,7 +27,19 @@ from app.modules.companies.schemas import (
 from app.modules.finance.dashboard import get_company_dashboard
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.obligations.catalog import get_company_obligation_applicability
-from app.modules.obligations.schemas import CompanyObligationApplicabilityResponse
+from app.modules.obligations.instances import (
+    complete_company_obligation,
+    generate_company_obligations,
+    list_company_obligations,
+)
+from app.modules.obligations.schemas import (
+    CompanyObligationApplicabilityResponse,
+    CompanyObligationsResponse,
+    CompleteObligationRequest,
+    CompleteObligationResponse,
+    GenerateObligationsRequest,
+    GenerateObligationsResponse,
+)
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
@@ -65,6 +77,68 @@ async def get_company_obligations_endpoint(
     return await get_company_obligation_applicability(
         uow.session, authenticated.user_id, company_id, as_of or date.today()
     )
+
+
+@router.post(
+    "/{company_id}/obligations/generate",
+    response_model=GenerateObligationsResponse,
+    summary="Generar de forma idempotente obligaciones respaldadas por reglas vigentes",
+)
+async def post_generate_company_obligations(
+    company_id: UUID,
+    payload: GenerateObligationsRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> GenerateObligationsResponse:
+    result = await generate_company_obligations(
+        uow.session, authenticated.user_id, company_id, payload
+    )
+    await uow.commit()
+    return result
+
+
+@router.get(
+    "/{company_id}/obligations",
+    response_model=CompanyObligationsResponse,
+    summary="Listar obligaciones guardadas de una empresa propia",
+)
+async def get_company_obligations(
+    company_id: UUID,
+    periodo_desde: date,
+    periodo_hasta: date,
+    uow: Uow,
+    authenticated: CurrentSession,
+    as_of: date | None = None,
+) -> dict[str, object]:
+    return await list_company_obligations(
+        uow.session,
+        authenticated.user_id,
+        company_id,
+        periodo_desde,
+        periodo_hasta,
+        as_of or date.today(),
+    )
+
+
+@router.patch(
+    "/{company_id}/obligations/{obligation_id}/complete",
+    response_model=CompleteObligationResponse,
+    summary="Registrar que el usuario declara cumplida una obligación",
+)
+async def patch_complete_company_obligation(
+    company_id: UUID,
+    obligation_id: UUID,
+    payload: CompleteObligationRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> CompleteObligationResponse:
+    result = await complete_company_obligation(
+        uow.session, authenticated.user_id, company_id, obligation_id, payload
+    )
+    await uow.commit()
+    return result
 
 
 @router.post(
