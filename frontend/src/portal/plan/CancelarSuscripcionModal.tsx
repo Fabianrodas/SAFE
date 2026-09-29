@@ -3,29 +3,39 @@ import { useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { usePortalData } from '@/portal/PortalDataContext'
-import { formatFecha } from '@/portal/obligaciones/formato'
-import { suscripcionSemilla } from '@/portal/data/semilla-portal'
+import { cancelCurrentSubscription, type MySubscription } from '@/api/public'
 import { useAccessibleDialog } from './useAccessibleDialog'
 
 export function CancelarSuscripcionModal({
   abierto,
   onCerrar,
+  onCancelled,
 }: {
   abierto: boolean
   onCerrar: () => void
+  onCancelled: (subscription: MySubscription) => void
 }) {
   const navigate = useNavigate()
-  const { cancelarSuscripcion } = usePortalData()
   const [motivo, setMotivo] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(false)
   const { dialogRef, titleRef } = useAccessibleDialog(abierto, onCerrar)
 
   if (!abierto) return null
 
-  const confirmar = () => {
-    cancelarSuscripcion(motivo)
-    onCerrar()
-    navigate('/app/plan/suscripcion')
+  const confirmar = async () => {
+    setSaving(true)
+    setError(false)
+    try {
+      const subscription = await cancelCurrentSubscription(motivo)
+      onCancelled(subscription)
+      onCerrar()
+      navigate('/app/plan/suscripcion')
+    } catch {
+      setError(true)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -64,8 +74,7 @@ export function CancelarSuscripcionModal({
           </button>
         </div>
         <p className="mt-2 text-sm leading-relaxed text-ink-700">
-          La cancelación detiene la renovación automática. Conservas el acceso hasta el{' '}
-          {formatFecha(suscripcionSemilla.proximaRenovacion)}.
+          La cancelación detiene la renovación automática. Conservas el acceso hasta el final del periodo vigente.
         </p>
         <div className="mt-4">
           <label htmlFor="cancelar-motivo" className="text-[13px] font-medium text-ink-700">
@@ -80,11 +89,12 @@ export function CancelarSuscripcionModal({
             rows={3}
           />
         </div>
+        {error && <p role="alert" className="mt-3 text-sm text-destructive">No pudimos cancelar la suscripción. Intenta nuevamente.</p>}
         <div className="mt-5 flex justify-end gap-2.5">
-          <Button variant="outline" onClick={onCerrar}>
+          <Button variant="outline" onClick={onCerrar} disabled={saving}>
             Volver
           </Button>
-          <Button className="bg-destructive text-white hover:bg-destructive/90" onClick={confirmar}>
+          <Button className="bg-destructive text-white hover:bg-destructive/90" onClick={() => void confirmar()} disabled={saving}>
             Confirmar cancelación
           </Button>
         </div>

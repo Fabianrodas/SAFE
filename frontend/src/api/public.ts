@@ -27,6 +27,52 @@ export function getPublicPlans(): Promise<PublicPlan[]> {
   return request<PublicPlan[]>('/public/plans')
 }
 
+export type MySubscription = {
+  estado: 'PRUEBA' | 'ACTIVA' | 'CANCELADA' | 'VENCIDA' | 'SUSPENDIDA' | 'PENDIENTE'
+  fecha_inicio: string
+  fecha_fin: string | null
+  proxima_renovacion: string | null
+  renovacion_automatica: boolean
+  fecha_cancelacion: string | null
+  plan: { codigo: PublicPlan['codigo']; nombre: string; precio_mensual: string; moneda: string; dias_prueba: number }
+  proximo_plan: { codigo: PublicPlan['codigo']; nombre: string; precio_mensual: string; moneda: string } | null
+  cambio_plan_efectivo_en: string | null
+  has_entitlements: boolean
+}
+
+export function getMySubscription(): Promise<MySubscription> {
+  return request<MySubscription>('/me/subscription')
+}
+
+async function subscriptionMutation<T>(
+  path: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body?: unknown,
+): Promise<T> {
+  const csrfToken = await getCsrfToken()
+  return request<T>(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+}
+
+export function setSubscriptionRenewal(enabled: boolean): Promise<MySubscription> {
+  return subscriptionMutation('/me/subscription/renewal', 'PATCH', { enabled })
+}
+
+export function cancelCurrentSubscription(reason?: string): Promise<MySubscription> {
+  return subscriptionMutation('/me/subscription/cancel', 'POST', { reason: reason?.trim() || null })
+}
+
+export function scheduleSubscriptionPlan(planCode: PublicPlan['codigo']): Promise<MySubscription> {
+  return subscriptionMutation('/me/subscription/change-plan', 'POST', { plan_code: planCode })
+}
+
+export function cancelScheduledSubscriptionPlan(): Promise<MySubscription> {
+  return subscriptionMutation('/me/subscription/change-plan', 'DELETE')
+}
+
 export type RegistrationRequest = {
   nombres: string
   apellidos: string

@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentLegalDocuments,
   getPublicPlans,
+  getMySubscription,
+  cancelScheduledSubscriptionPlan,
   getCompanyDemoMarker,
   getCompanyOnboardingCatalogs,
   getOwnedCompanies,
@@ -28,6 +30,30 @@ describe('public SAFE API client', () => {
 
     await expect(getPublicPlans()).resolves.toEqual(plans)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/public/plans', { credentials: 'include' })
+  })
+
+  it('loads the current subscription from the authenticated backend endpoint', async () => {
+    const subscription = { estado: 'PRUEBA', plan: { codigo: 'ESENCIAL' }, has_entitlements: true }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(subscription), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMySubscription()).resolves.toEqual(subscription)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/subscription', { credentials: 'include' })
+  })
+
+  it('obtains CSRF and deletes a scheduled subscription plan change', async () => {
+    const subscription = { estado: 'PRUEBA', proximo_plan: null }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-plan' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(subscription), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(cancelScheduledSubscriptionPlan()).resolves.toEqual(subscription)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/me/subscription/change-plan', expect.objectContaining({
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
+    }))
   })
 
   it('loads server-owned onboarding catalogs', async () => {

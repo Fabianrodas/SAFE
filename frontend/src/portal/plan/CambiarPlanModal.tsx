@@ -1,13 +1,11 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
-import { formatFecha } from '@/portal/obligaciones/formato'
-import { suscripcionSemilla } from '@/portal/data/semilla-portal'
+import { scheduleSubscriptionPlan } from '@/api/public'
 import type { PlanCodigo } from '@/portal/types'
 import { planPorCodigo } from './catalogo'
-import { formatUltimosCuatro } from './formato'
 import { useAccessibleDialog } from './useAccessibleDialog'
 
 export function CambiarPlanModal({
@@ -20,18 +18,25 @@ export function CambiarPlanModal({
   onCerrar: () => void
 }) {
   const navigate = useNavigate()
-  const { cambiarPlan, metodosPago } = usePortalData()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(false)
   const { dialogRef, titleRef } = useAccessibleDialog(abierto, onCerrar)
 
   if (!abierto) return null
 
   const nuevoPlan = planPorCodigo(codigo)
-  const metodoPredeterminado = metodosPago.find((m) => m.predeterminado)
-
-  const confirmar = () => {
-    cambiarPlan(codigo)
-    onCerrar()
-    navigate('/app/plan')
+  const confirmar = async () => {
+    setSaving(true)
+    setError(false)
+    try {
+      await scheduleSubscriptionPlan(codigo)
+      onCerrar()
+      navigate('/app/plan')
+    } catch {
+      setError(true)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -70,23 +75,15 @@ export function CambiarPlanModal({
           </button>
         </div>
         <p className="mt-2 text-sm leading-relaxed text-ink-700">
-          El nuevo precio será {formatUSD(nuevoPlan.precio)} por mes y se cobrará con tu método
-          predeterminado
-          {metodoPredeterminado
-            ? ` (${formatUltimosCuatro(metodoPredeterminado.marca, metodoPredeterminado.ultimosCuatro)})`
-            : ''}{' '}
-          en el siguiente ciclo, el {formatFecha(suscripcionSemilla.proximaRenovacion)}.
+          El cambio a {formatUSD(nuevoPlan.precio)} por mes quedará programado para el siguiente ciclo. No se hará
+          ningún cobro ahora; los cobros se procesarán al llegar la fecha de cambio.
         </p>
-        {!metodoPredeterminado && (
-          <p role="alert" className="mt-2 text-[13px] font-semibold text-destructive">
-            Agrega un método de pago para cambiar de plan.
-          </p>
-        )}
+        {error && <p role="alert" className="mt-2 text-[13px] font-semibold text-destructive">No pudimos programar el cambio. Intenta nuevamente.</p>}
         <div className="mt-5 flex justify-end gap-2.5">
-          <Button variant="outline" onClick={onCerrar}>
+          <Button variant="outline" onClick={onCerrar} disabled={saving}>
             Volver
           </Button>
-          <Button onClick={confirmar} disabled={!metodoPredeterminado}>
+          <Button onClick={() => void confirmar()} disabled={saving}>
             Confirmar cambio
           </Button>
         </div>

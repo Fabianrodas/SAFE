@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Calculator, CalendarDays, Check, CreditCard, Crown, FlaskConical, Receipt, ShieldCheck, Tag, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -11,19 +12,23 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import { listarIndicadores } from '@/portal/financiero/calculo'
-import { suscripcionSemilla } from '@/portal/data/semilla-portal'
 import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
 import { PREGUNTAS_PLAN, planPorCodigo } from './catalogo'
 import { estadisticasDeUso } from './calculo'
 import { formatExpiracion } from './formato'
 import { usePlanCatalog } from './usePlanCatalog'
+import { useMySubscription } from './useMySubscription'
+import { cancelScheduledSubscriptionPlan } from '@/api/public'
 
 const TOTAL_INDICADORES_MVP = listarIndicadores().length
 
 export function PlanScreen() {
   const navigate = useNavigate()
+  const [cancellingPlanChange, setCancellingPlanChange] = useState(false)
+  const [planChangeError, setPlanChangeError] = useState(false)
   const { planes: planesActualizados, loading: planesCargando, error: planesError } = usePlanCatalog()
+  const { subscription, error: subscriptionError, reload: reloadSubscription } = useMySubscription()
   const {
     planActivoCodigo,
     metodosPago,
@@ -31,10 +36,11 @@ export function PlanScreen() {
     registrosFinancieros,
     simulaciones,
     obligacionesEmpresa,
-    suscripcionCancelada,
   } = usePortalData()
 
-  const plan = planesActualizados.find((item) => item.codigo === planActivoCodigo) ?? planPorCodigo(planActivoCodigo)
+  const codigoPlanActual = subscription?.plan.codigo ?? planActivoCodigo
+  const plan = planesActualizados.find((item) => item.codigo === codigoPlanActual) ?? planPorCodigo(codigoPlanActual)
+  const suscripcionCancelada = subscription?.estado === 'CANCELADA' || subscription?.estado === 'VENCIDA'
   const metodoPredeterminado = metodosPago.find((m) => m.predeterminado)
   const modulosPlan = [
     ['EMPRESAS', 'Empresas'],
@@ -81,6 +87,7 @@ export function PlanScreen() {
       </div>
       {planesError && <p role="status" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos actualizar el catálogo de planes.</p>}
       {planesCargando && <p role="status" className="text-sm text-ink-500">Cargando el catálogo vigente…</p>}
+      {subscriptionError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos cargar el estado de tu suscripción. <button type="button" className="underline" onClick={() => void reloadSubscription()}>Reintentar</button></p>}
 
       <section className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5 sm:flex-row sm:items-stretch">
         <div className="flex flex-1 items-start gap-3.5">
@@ -92,7 +99,7 @@ export function PlanScreen() {
               size="xs"
               className={`font-bold uppercase tracking-wide ${suscripcionCancelada ? 'bg-surface text-ink-500' : 'bg-emerald-soft text-emerald-deep'}`}
             >
-              {suscripcionCancelada ? 'Cancelada' : 'Activa'}
+              {suscripcionCancelada ? subscription?.estado : subscription?.estado ?? 'Sincronizando'}
             </Badge>
             <h2 className="mt-1.5 text-xl font-bold text-ink-900">{plan.nombre}</h2>
             <p className="mt-1 text-[13px] text-ink-700">
@@ -114,14 +121,14 @@ export function PlanScreen() {
             <CalendarDays className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Próxima renovación</p>
-              <p className="text-[13.5px] font-semibold text-ink-900">{formatFecha(suscripcionSemilla.proximaRenovacion)}</p>
+              <p className="text-[13.5px] font-semibold text-ink-900">{subscription?.proxima_renovacion ? formatFecha(subscription.proxima_renovacion) : '—'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2.5">
             <Tag className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Precio</p>
-              <p className="text-[13.5px] font-semibold text-ink-900">{formatUSD(plan.precio)} / mes</p>
+              <p className="text-[13.5px] font-semibold text-ink-900">{formatUSD(Number(subscription?.plan.precio_mensual ?? plan.precio))} / mes</p>
             </div>
           </div>
           <Button onClick={() => navigate('/app/plan/suscripcion')} className="w-fit">
@@ -129,6 +136,34 @@ export function PlanScreen() {
           </Button>
         </div>
       </section>
+      {planChangeError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos deshacer el cambio de plan. Intenta nuevamente.</p>}
+      {subscription?.proximo_plan && (
+        <div className="flex flex-col gap-3 rounded-lg border border-navy-200 bg-navy-50 p-3 text-sm text-navy-900 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            Cambio a {subscription.proximo_plan.nombre} programado para el{' '}
+            {subscription.cambio_plan_efectivo_en ? formatFecha(subscription.cambio_plan_efectivo_en) : 'siguiente ciclo'}.
+          </p>
+          <Button
+            variant="outline"
+            disabled={cancellingPlanChange}
+            onClick={async () => {
+              setCancellingPlanChange(true)
+              setPlanChangeError(false)
+              try {
+                const updated = await cancelScheduledSubscriptionPlan()
+                await reloadSubscription()
+                if (updated.proximo_plan) setPlanChangeError(true)
+              } catch {
+                setPlanChangeError(true)
+              } finally {
+                setCancellingPlanChange(false)
+              }
+            }}
+          >
+            {cancellingPlanChange ? 'Deshaciendo…' : 'Deshacer cambio'}
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
         <Card as="section" padding="lg" className="relative flex-1 overflow-hidden">

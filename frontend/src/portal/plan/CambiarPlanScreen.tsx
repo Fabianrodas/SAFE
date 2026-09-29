@@ -8,6 +8,7 @@ import type { PlanCodigo } from '@/portal/types'
 import { COMPARATIVA_PLANES } from './catalogo'
 import { CambiarPlanModal } from './CambiarPlanModal'
 import { usePlanCatalog } from './usePlanCatalog'
+import { useMySubscription } from './useMySubscription'
 
 const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: string }[] = [
   { key: 'esencial', nombre: 'Esencial' },
@@ -18,6 +19,7 @@ const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: strin
 export function CambiarPlanScreen() {
   const navigate = useNavigate()
   const { planActivoCodigo } = usePortalData()
+  const { subscription } = useMySubscription()
   const { planes: planesVigentes, loading, error } = usePlanCatalog()
   const [planSeleccionado, setPlanSeleccionado] = useState<PlanCodigo | null>(null)
 
@@ -38,7 +40,7 @@ export function CambiarPlanScreen() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {(loading ? [] : planesVigentes).map((plan) => {
-          const esActual = plan.codigo === planActivoCodigo
+          const esActual = plan.codigo === (subscription?.plan.codigo ?? planActivoCodigo)
           return (
             <div
               key={plan.codigo}
