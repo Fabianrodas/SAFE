@@ -276,7 +276,8 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   const [serverOwnedCompanyIds, setServerOwnedCompanyIds] = useState<Set<string>>(() => new Set())
   const [isReadOnlyTour, setIsReadOnlyTour] = useState(false)
   const [companyContextUnavailable, setCompanyContextUnavailable] = useState(false)
-  const [companyContextLoading, setCompanyContextLoading] = useState(user?.role === 'EMPRESA')
+  // Wait for auth restoration before screens consume a demo company ID as active context.
+  const [companyContextLoading, setCompanyContextLoading] = useState(true)
   const [registrosFinancieros, setRegistrosFinancieros] = useState<Record<string, RegistroFinanciero[]>>(
     registrosFinancierosSemilla,
   )
@@ -673,7 +674,7 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         serverOwnedCompanyIds,
         isReadOnlyTour,
         companyContextUnavailable,
-        companyContextLoading,
+        companyContextLoading: user === null || (user.role === 'EMPRESA' && companyContextLoading),
         setEmpresaActiva,
         addEmpresa,
         updateEmpresa,

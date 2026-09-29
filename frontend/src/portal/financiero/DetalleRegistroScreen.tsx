@@ -36,7 +36,7 @@ const GRUPOS_BLOQUE: { titulo: string; pasos: (2 | 3 | 4 | 5 | 6 | 7 | 8 | 9)[] 
 export function DetalleRegistroScreen() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
-  const { empresaActiva, registrosFinancieros } = usePortalData()
+  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
 
   const registros = registrosFinancieros[empresaActiva.id] ?? []
   const local = registros.find((r) => r.id === id)
@@ -46,7 +46,7 @@ export function DetalleRegistroScreen() {
   const registro = local ?? (remoto?.id === id ? remoto : undefined)
 
   useEffect(() => {
-    if (!id || local) return
+    if (!id || companyContextLoading || companyContextUnavailable || local) return
     let cancelled = false
     getCompanyFinancialRecord(empresaActiva.id, id)
       .then((response) => {
@@ -56,7 +56,26 @@ export function DetalleRegistroScreen() {
         if (!cancelled) setError(true)
       })
     return () => { cancelled = true }
-  }, [id, empresaActiva.id, local, retryCount])
+  }, [id, empresaActiva.id, local, retryCount, companyContextLoading, companyContextUnavailable])
+
+  if (companyContextLoading) {
+    return <p role="status" className="py-6 text-sm text-ink-500">Verificando empresa activa…</p>
+  }
+
+  if (companyContextUnavailable) {
+    return (
+      <section role="alert" className="flex flex-col gap-4">
+        <p className="text-[14px] text-destructive">No pudimos verificar tu empresa activa. Vuelve a intentarlo desde Estados financieros.</p>
+        <button
+          type="button"
+          onClick={() => navigate('/app/financiero')}
+          className="min-h-11 w-fit rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700"
+        >
+          Volver a Estados financieros
+        </button>
+      </section>
+    )
+  }
 
   if (!registro && id && !error) {
     return <p role="status" className="py-6 text-sm text-ink-500">Cargando registro financiero…</p>
