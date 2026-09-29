@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S4-01; **status:** IN_PROGRESS. UE-S3-05 is implemented and agent-verified; manual QA remains pending for final review.
-- **Ultima fase verificada por agente:** UE-S3-05. Manual QA for accumulated phases remains pending for final review.
+- **Active phase:** UE-S4-02; **status:** IN_PROGRESS. UE-S4-01 is implemented and agent-verified; manual QA remains pending for final review.
+- **Ultima fase verificada por agente:** UE-S4-01. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -362,3 +362,14 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Frontend: Vitest 45/45; ESLint 0 errors and 78 inherited warnings; production build PASS (existing main chunk warning, about 1.18 MB). Playwright serial regression 10/10 PASS. Tutorial browser QA verified recoverable 503 then successful retry, audience data rendering, search/category filter, missing media state, refresh, expected requests, and zero page/console errors. Chrome DevTools MCP was unavailable; Playwright headless was used as the documented fallback.
 - Manual QA remains pending. Suggested checks: sign in as Empresa and open `/app/tutoriales`; search by title/description and filter an existing plus a database-defined category; open a working media URL and a published record without a URL; refresh and verify a recoverable catalog error can be retried; confirm an unauthenticated request is denied.
 - **Siguiente fase:** `UE-S4-01`.
+
+### UE-S4-01 - checkpoint 2026-09-29
+
+- Decision D35 closes the complementary-field mapping from the existing `RegistroFinanciero` keys to financial concept codes. The seven additional fields map to `COMPRAS_PERIODO`, `CAPEX`, `DEPRECIACION`, `NUMERO_EMPLEADOS_PERIODO`, `COSTO_LABORAL`, `GASTO_ID` and `UNIDADES_VENDIDAS`; calculated `UTILIDAD_NETA` is not a capture field. `INVENTARIOS` follows the current admin fixture's cluster rules.
+- Migration `0011_financial_input_concepts` seeds 31 canonical input concepts using reserved UUIDs, numeric/integer types, units, order and validation metadata. Inventory is not universal: Manufacturing and Commerce require it; Services may include it optionally. Migration conflicts fail before mutation; downgrade refuses removal if persisted financial values reference these concepts.
+- Added authenticated `GET /api/v1/me/financial-input-schema`. It uses the calling session's active company, rejects non-Empresa roles or accounts without an active company, selects only active concepts, and assembles universal plus matching cluster concepts. `safe_dev` is at `0011_financial_input_concepts`.
+- `NuevaCargaScreen` now loads and groups fields from that schema, using database labels and validation rules; inactive and cluster-unavailable concepts are omitted. It waits until active-company context is restored, deduplicates the StrictMode request, and shows retry/empty-configuration states. Existing draft saving is still the local mock and moves to UE-S4-02.
+- Backend: `check.py` 7/7; pytest 203/203; Ruff, format, mypy, compileall and Alembic heads/current PASS. The disposable database rebuilt from base and passed downgrade/upgrade with the new seed.
+- Frontend: Vitest 48/48; ESLint 0 errors and 78 existing warnings; production build PASS (existing main chunk warning, about 1.18 MB). Playwright serial regression 11/11 PASS; final focused wizard browser QA 1/1 PASS after refresh. The browser test verified one request per load, 503 recovery, DB-driven field labels, inactive field omission, and zero page/console errors. Chrome DevTools MCP was unavailable; Playwright headless was used as fallback.
+- Manual QA remains pending. Suggested checks: change active company/industry and inspect the field list; verify inventory availability/required status for Manufacturing, Commerce and Services; deactivate a concept and confirm it disappears after refresh; verify schema load failure is recoverable; confirm saving still behaves as documented for the current phase (local draft only).
+- **Siguiente fase:** `UE-S4-02`.

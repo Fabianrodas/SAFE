@@ -24,7 +24,7 @@
 | UE-S3-03 | Usuario Empresa | Sprint 3 | Métodos de pago tokenizados + gateway mock | ✅ | ⬜ |
 | UE-S3-04 | Usuario Empresa | Sprint 3 | Pago de suscripción, idempotencia y webhook contract | ✅ | ⬜ |
 | UE-S3-05 | Usuario Empresa | Sprint 3 | Tutoriales para Usuario Empresa | ✅ | ⬜ |
-| UE-S4-01 | Usuario Empresa | Sprint 4 | Financial input schema y conceptos configurables | ⬜ | ⬜ |
+| UE-S4-01 | Usuario Empresa | Sprint 4 | Financial input schema y conceptos configurables | ✅ | ⬜ |
 | UE-S4-02 | Usuario Empresa | Sprint 4 | Borradores financieros por periodo | ⬜ | ⬜ |
 | UE-S4-03 | Usuario Empresa | Sprint 4 | Cuadre, confirmación y versionamiento financiero | ⬜ | ⬜ |
 | UE-S4-04 | Usuario Empresa | Sprint 4 | Parser seguro de fórmulas y AST | ⬜ | ⬜ |
