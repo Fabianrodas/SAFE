@@ -60,6 +60,7 @@ const emptyDashboard = {
 test('carga el agregado persistido, recupera errores y refresca al cambiar de empresa', async ({ page }) => {
   let companyACalls = 0
   const dashboardCalls: string[] = []
+  const diagnosticCalls: string[] = []
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -80,6 +81,38 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
     if (url.pathname === '/api/v1/companies/dashboard-company-b/activate' && request.method() === 'POST') {
       return route.fulfill({ json: { active_company_id: 'dashboard-company-b' } })
     }
+    if (url.pathname.endsWith('/diagnostic')) {
+      const companyId = url.pathname.split('/')[4]!
+      diagnosticCalls.push(companyId)
+      if (companyId === 'dashboard-company-a') {
+        if (diagnosticCalls.filter((id) => id === companyId).length === 1) {
+          return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
+        }
+        return route.fulfill({ json: {
+          company_id: companyId,
+          status: 'REGLAS_NO_VALIDADA',
+          financial_record: { id: 'record-a', periodo: '2026-08-01', version: 1 },
+          score: null,
+          coverage: { available_indicators: 18, total_indicators: 23, percentage: '78.26' },
+          strengths: ['REN_04'], risks: [], recommendations: [],
+          professional_review_required: null, professional_review_status: 'NOT_CONFIGURED',
+          evidence: [{ id: 'indicator-a', codigo: 'REN_04', factor: 'RENTABILIDAD', nombre: 'Margen neto',
+            unidad: 'PORCENTAJE', valor: '0.150000', semaforo: 'VERDE', formula_version: '1.0', formula: 'UTILIDAD_NETA / INGRESOS_OPERACIONALES' }],
+          disclaimer: 'Resumen informativo basado en datos disponibles; no sustituye asesoría profesional.',
+        } })
+      }
+      return route.fulfill({ json: {
+        company_id: companyId,
+        status: 'NO_FINANCIAL_DATA',
+        financial_record: null,
+        score: null,
+        coverage: { available_indicators: 0, total_indicators: 0, percentage: null },
+        strengths: [], risks: [], recommendations: [],
+        professional_review_required: null, professional_review_status: 'NOT_CONFIGURED',
+        evidence: [],
+        disclaimer: 'Resumen informativo basado en datos disponibles; no sustituye asesoría profesional.',
+      } })
+    }
     if (url.pathname.endsWith('/dashboard')) {
       const companyId = url.pathname.split('/')[4]!
       dashboardCalls.push(companyId)
@@ -96,12 +129,17 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
   })
 
   await page.goto('/app/dashboard')
+  await expect(page.getByRole('alert', { name: 'diagnostic-load-error' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reintentar diagnóstico' }).click()
+  await expect(page.getByText('78.26% de indicadores con valor disponible')).toBeVisible()
+  await expect(page.getByText('No se generó un puntaje de salud')).toBeVisible()
+  await expect(page.getByText('no sustituye asesoría profesional')).toBeVisible()
   await expect(page.getByRole('alert')).toContainText('No pudimos cargar el dashboard')
   await page.getByRole('button', { name: 'Reintentar' }).click()
   await expect(page.getByText('$120.000', { exact: true })).toBeVisible()
   await expect(page.getByText('Capital de trabajo')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'IVA mensual' })).toBeVisible()
-  await expect(page.getByText('Margen neto', { exact: true })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Evidencia financiera' }).getByText('Margen neto', { exact: true })).toBeVisible()
   await expect(page.getByText('15.0', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: /Empresa Alfa RUC/ }).click()
@@ -112,7 +150,9 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
   await expect(page.getByText('Todavía no hay periodos financieros confirmados para mostrar.')).toBeVisible()
   await expect(page.getByText('No hay indicadores guardados para mostrar.')).toBeVisible()
   await expect(page.getByText('No hay obligaciones vigentes registradas.')).toBeVisible()
+  await expect(page.getByText('Confirma un registro financiero para ver la cobertura diagnóstica.')).toBeVisible()
   expect(companyACalls).toBe(2)
+  expect(diagnosticCalls).toContain('dashboard-company-b')
   expect(dashboardCalls).toContain('dashboard-company-b')
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])

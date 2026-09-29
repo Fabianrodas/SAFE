@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CalendarClock, ShieldCheck, TriangleAlert, TrendingUp, Wallet } from 'lucide-react'
-import { getCompanyDashboard, type CompanyDashboard } from '@/api/public'
+import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { AlertBox } from '@/portal/components/AlertBox'
 import { KpiCard } from '@/portal/components/KpiCard'
@@ -11,6 +11,7 @@ import { formatPeriodo } from '@/portal/financiero/formato'
 import { FinancialChart } from './FinancialChart'
 import { IndicatorsTable } from './IndicatorsTable'
 import { ObligationsTable } from './ObligationsTable'
+import { Card } from '@/portal/components/Card'
 
 function formatAmount(value: string | null): string {
   if (value === null) return 'Sin datos'
@@ -135,6 +136,73 @@ function dashboardKpis(snapshot: CompanyDashboard): Kpi[] {
   ]
 }
 
+function DiagnosticCard({
+  diagnostic,
+  loading,
+  failed,
+  onRetry,
+}: {
+  diagnostic: CompanyDiagnostic | null
+  loading: boolean
+  failed: boolean
+  onRetry: () => void
+}) {
+  return (
+    <Card as="section" aria-labelledby="diagnostico-evidencia-titulo" className="flex flex-col gap-3.5">
+      <div>
+        <h2 id="diagnostico-evidencia-titulo" className="text-[16px] font-semibold">Diagnóstico basado en evidencia</h2>
+        <p className="mt-1 text-[12.5px] text-ink-500">Resultados guardados del último periodo confirmado.</p>
+      </div>
+      {loading && <p role="status" className="text-sm text-ink-700">Cargando cobertura diagnóstica…</p>}
+      {failed && (
+        <div role="alert" aria-label="diagnostic-load-error" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <span>No pudimos cargar la evidencia diagnóstica.</span>
+          <button type="button" onClick={onRetry} className="font-semibold underline">Reintentar diagnóstico</button>
+        </div>
+      )}
+      {!loading && !failed && diagnostic?.status === 'NO_FINANCIAL_DATA' && (
+        <p className="text-sm text-ink-700">Confirma un registro financiero para ver la cobertura diagnóstica.</p>
+      )}
+      {!loading && !failed && diagnostic?.status === 'REGLAS_NO_VALIDADA' && (
+        <>
+          <div className="rounded-lg bg-surface p-3.5">
+            <p className="text-sm font-semibold text-ink-900">
+              {diagnostic.coverage.percentage === null
+                ? 'Sin indicadores disponibles'
+                : `${Number(diagnostic.coverage.percentage).toFixed(2)}% de indicadores con valor disponible`}
+            </p>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-700">
+              {diagnostic.coverage.available_indicators} de {diagnostic.coverage.total_indicators} indicadores tienen un valor guardado.
+            </p>
+          </div>
+          <p className="text-sm font-semibold text-ink-900">No se generó un puntaje de salud</p>
+          <p className="text-[12.5px] leading-relaxed text-ink-700">
+            Las reglas de evaluación y los pesos requieren validación. Las fortalezas, riesgos y recomendaciones profesionales no se estiman hasta entonces.
+          </p>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-ink-700">
+            <span>Indicadores favorables: {diagnostic.strengths.length}</span>
+            <span>Indicadores en riesgo: {diagnostic.risks.length}</span>
+            <span>Revisión profesional: no configurada</span>
+          </div>
+          <ul aria-label="Evidencia financiera" className="divide-y divide-line rounded-lg border border-line">
+            {diagnostic.evidence.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12px]">
+                <span className="font-semibold text-ink-900">{item.codigo}</span>
+                <span className="text-ink-700">{item.nombre}</span>
+                <span className="ml-auto text-ink-500">
+                  {item.valor === null ? 'No disponible' : `${item.valor} · ${item.semaforo ?? 'Sin umbral'}`}
+                </span>
+                <span className="w-full text-[11px] text-ink-500">Fórmula v{item.formula_version}: {item.formula}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {diagnostic && <p className="text-[11.5px] leading-relaxed text-ink-500">{diagnostic.disclaimer}</p>}
+    </Card>
+  )
+}
+
 export function DashboardScreen() {
   const { user } = useAuth()
   const {
@@ -146,6 +214,9 @@ export function DashboardScreen() {
   const [snapshot, setSnapshot] = useState<{ companyId: string; value: CompanyDashboard } | null>(null)
   const [errorCompanyId, setErrorCompanyId] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
+  const [diagnosticSnapshot, setDiagnosticSnapshot] = useState<{ companyId: string; value: CompanyDiagnostic } | null>(null)
+  const [diagnosticErrorCompanyId, setDiagnosticErrorCompanyId] = useState<string | null>(null)
+  const [diagnosticRetryCount, setDiagnosticRetryCount] = useState(0)
   const firstName = user?.nombres.split(' ')[0] ?? ''
 
   useEffect(() => {
@@ -163,6 +234,22 @@ export function DashboardScreen() {
       })
     return () => { cancelled = true }
   }, [empresaActiva.id, isReadOnlyTour, companyContextLoading, companyContextUnavailable, retryCount])
+
+  useEffect(() => {
+    if (isReadOnlyTour || companyContextLoading || companyContextUnavailable) return
+    let cancelled = false
+    getCompanyDiagnostic(empresaActiva.id)
+      .then((value) => {
+        if (!cancelled) {
+          setDiagnosticSnapshot({ companyId: empresaActiva.id, value })
+          setDiagnosticErrorCompanyId(null)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDiagnosticErrorCompanyId(empresaActiva.id)
+      })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, isReadOnlyTour, companyContextLoading, companyContextUnavailable, diagnosticRetryCount])
 
   if (companyContextUnavailable || companyContextLoading) {
     return (
@@ -199,6 +286,8 @@ export function DashboardScreen() {
   }
 
   const current = snapshot?.companyId === empresaActiva.id ? snapshot.value : null
+  const currentDiagnostic = diagnosticSnapshot?.companyId === empresaActiva.id ? diagnosticSnapshot.value : null
+  const diagnosticFailed = diagnosticErrorCompanyId === empresaActiva.id
   const failed = errorCompanyId === empresaActiva.id
   if (!current && !failed) {
     return (
@@ -222,6 +311,16 @@ export function DashboardScreen() {
           Este es el estado financiero y tributario de {empresaActiva.nombre} hoy.
         </p>
       </div>
+
+      <DiagnosticCard
+        diagnostic={currentDiagnostic}
+        loading={!currentDiagnostic && !diagnosticFailed}
+        failed={diagnosticFailed}
+        onRetry={() => {
+          setDiagnosticErrorCompanyId(null)
+          setDiagnosticRetryCount((attempt) => attempt + 1)
+        }}
+      />
 
       {failed && (
         <div role="alert">

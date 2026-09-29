@@ -237,6 +237,31 @@ export type CompanyDashboard = {
   }
 }
 
+export type CompanyDiagnostic = {
+  company_id: string
+  status: 'NO_FINANCIAL_DATA' | 'REGLAS_NO_VALIDADA'
+  financial_record: { id: string; periodo: string; version: number } | null
+  score: string | null
+  coverage: { available_indicators: number; total_indicators: number; percentage: string | null }
+  strengths: string[]
+  risks: string[]
+  recommendations: string[]
+  professional_review_required: null
+  professional_review_status: 'NOT_CONFIGURED'
+  evidence: {
+    id: string
+    codigo: string
+    factor: string
+    nombre: string
+    unidad: string | null
+    valor: string | null
+    semaforo: string | null
+    formula_version: string
+    formula: string
+  }[]
+  disclaimer: string
+}
+
 export type CompanyDashboardObligation = {
   id: string
   name: string
@@ -244,6 +269,10 @@ export type CompanyDashboardObligation = {
   due_date: string
   estimated_amount: string | null
   status: 'PENDIENTE' | 'PROXIMA' | 'VENCIDA'
+}
+
+export function getCompanyDiagnostic(companyId: string): Promise<CompanyDiagnostic> {
+  return request<CompanyDiagnostic>(`/companies/${companyId}/diagnostic`)
 }
 
 export type CompanyObligationItem = {

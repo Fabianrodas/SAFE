@@ -16,6 +16,7 @@ import {
   getCompanyFinancialRecordComparison,
   getCompanyFinancialIndicatorHistory,
   getCompanyDashboard,
+  getCompanyDiagnostic,
   getCompanyObligations,
   generateCompanyObligations,
   completeCompanyObligation,
@@ -65,6 +66,17 @@ describe('company dashboard API', () => {
     expect(second).toEqual(dashboard)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/company-1/dashboard', { credentials: 'include' })
+  })
+
+  it('loads the owner-scoped diagnostic evidence read model', async () => {
+    const diagnostic = { company_id: 'company-1', status: 'NO_FINANCIAL_DATA' }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(diagnostic), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCompanyDiagnostic('company-1')).resolves.toEqual(diagnostic)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/company-1/diagnostic', {
+      credentials: 'include',
+    })
   })
 })
 
