@@ -16,6 +16,9 @@ import {
   getCompanyFinancialRecordComparison,
   getCompanyFinancialIndicatorHistory,
   getCompanyDashboard,
+  getCompanyObligations,
+  generateCompanyObligations,
+  completeCompanyObligation,
   confirmCompanyFinancialRecord,
   saveCompanyFinancialDraft,
   createPaymentMethod,
@@ -59,6 +62,56 @@ describe('company dashboard API', () => {
     expect(second).toEqual(dashboard)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/company-1/dashboard', { credentials: 'include' })
+  })
+})
+
+describe('company obligations API', () => {
+  it('lists a bounded period range, generates idempotently and records user completion', async () => {
+    const obligations = {
+      empresa_id: 'company-1',
+      periodo_desde: '2026-08-01',
+      periodo_hasta: '2027-07-01',
+      items: [],
+    }
+    const generation = { created_count: 2, existing_count: 0, skipped: [] }
+    const completion = {
+      id: 'obligation-1',
+      estado: 'CUMPLIDA',
+      fecha_cumplimiento: '2026-09-29T12:00:00Z',
+      notas: null,
+      verificacion_externa: false,
+      mensaje: 'Marcada como cumplida por ti.',
+    }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(obligations), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-generate' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(generation), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-complete' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(completion), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCompanyObligations('company-1', '2026-08-01', '2027-07-01', '2026-09-29'))
+      .resolves.toEqual(obligations)
+    await expect(generateCompanyObligations('company-1', '2026-08-01', '2027-07-01'))
+      .resolves.toEqual(generation)
+    await expect(completeCompanyObligation('company-1', 'obligation-1'))
+      .resolves.toEqual(completion)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/companies/company-1/obligations?periodo_desde=2026-08-01&periodo_hasta=2027-07-01&as_of=2026-09-29',
+      { credentials: 'include' },
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/companies/company-1/obligations/generate', expect.objectContaining({
+      method: 'POST',
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-generate' }),
+      body: JSON.stringify({ periodo_desde: '2026-08-01', periodo_hasta: '2027-07-01' }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/companies/company-1/obligations/obligation-1/complete', expect.objectContaining({
+      method: 'PATCH',
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-complete' }),
+      body: JSON.stringify({ notas: null }),
+    }))
   })
 })
 

@@ -246,6 +246,44 @@ export type CompanyDashboardObligation = {
   status: 'PENDIENTE' | 'PROXIMA' | 'VENCIDA'
 }
 
+export type CompanyObligationItem = {
+  id: string
+  codigo: string
+  nombre: string
+  categoria: 'TRIBUTARIA' | 'LABORAL' | 'SOCIETARIA' | 'MUNICIPAL'
+  periodicidad: 'MENSUAL' | 'BIMESTRAL' | 'TRIMESTRAL' | 'SEMESTRAL' | 'ANUAL' | 'EVENTUAL'
+  periodo: string
+  fecha_limite: string
+  base_calculo: string | null
+  monto_estimado: string | null
+  estado: 'PENDIENTE' | 'PROXIMA' | 'VENCIDA' | 'CUMPLIDA' | 'NO_APLICA'
+  fecha_cumplimiento: string | null
+  notas: string | null
+  recordatorio_activo: boolean
+}
+
+export type CompanyObligations = {
+  empresa_id: string
+  periodo_desde: string
+  periodo_hasta: string
+  items: CompanyObligationItem[]
+}
+
+export type ObligationGeneration = {
+  created_count: number
+  existing_count: number
+  skipped: { codigo: string; reason: string }[]
+}
+
+export type ObligationCompletion = {
+  id: string
+  estado: 'CUMPLIDA'
+  fecha_cumplimiento: string
+  notas: string | null
+  verificacion_externa: false
+  mensaje: string
+}
+
 export type SaveFinancialDraft = {
   periodo: string
   valores: Record<string, string>
@@ -733,6 +771,46 @@ export function activateOwnedCompany(id: string): Promise<{ active_company_id: s
 
 export function updateOwnedCompany<T>(id: string, payload: unknown): Promise<T> {
   return companyMutation(`/companies/${encodeURIComponent(id)}`, 'PATCH', payload)
+}
+
+export function getCompanyObligations(
+  companyId: string,
+  periodoDesde: string,
+  periodoHasta: string,
+  asOf: string,
+): Promise<CompanyObligations> {
+  const query = new URLSearchParams({
+    periodo_desde: periodoDesde,
+    periodo_hasta: periodoHasta,
+    as_of: asOf,
+  })
+  return request<CompanyObligations>(
+    `/companies/${encodeURIComponent(companyId)}/obligations?${query.toString()}`,
+  )
+}
+
+export function generateCompanyObligations(
+  companyId: string,
+  periodoDesde: string,
+  periodoHasta: string,
+): Promise<ObligationGeneration> {
+  return companyMutation(
+    `/companies/${encodeURIComponent(companyId)}/obligations/generate`,
+    'POST',
+    { periodo_desde: periodoDesde, periodo_hasta: periodoHasta },
+  )
+}
+
+export function completeCompanyObligation(
+  companyId: string,
+  obligationId: string,
+  notas?: string,
+): Promise<ObligationCompletion> {
+  return companyMutation(
+    `/companies/${encodeURIComponent(companyId)}/obligations/${encodeURIComponent(obligationId)}/complete`,
+    'PATCH',
+    { notas: notas ?? null },
+  )
 }
 
 export function registerAccount(payload: RegistrationRequest): Promise<RegistrationResponse> {

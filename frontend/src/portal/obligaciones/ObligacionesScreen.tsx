@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarDays, List, TriangleAlert } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
@@ -27,12 +27,36 @@ const MESES = [
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ]
 
+function fechaLocalISO(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
 export function ObligacionesScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, obligacionesEmpresa } = usePortalData()
+  const {
+    empresaActiva,
+    obligacionesEmpresa,
+    serverOwnedCompanyIds,
+    obligationsLoading,
+    obligationsError,
+    refreshCompanyObligations,
+    generateCompanyObligations,
+  } = usePortalData()
+  const esEmpresaPersistida = serverOwnedCompanyIds.has(empresaActiva.id)
+  const [generando, setGenerando] = useState(false)
+  const [errorGeneracion, setErrorGeneracion] = useState<string | null>(null)
+  const [resultadoGeneracion, setResultadoGeneracion] = useState<string | null>(null)
+  const hoy = useMemo(
+    () => esEmpresaPersistida ? fechaLocalISO() : HOY_OBLIGACIONES,
+    [esEmpresaPersistida],
+  )
+  useEffect(() => {
+    if (esEmpresaPersistida) void refreshCompanyObligations(empresaActiva.id)
+  }, [empresaActiva.id, esEmpresaPersistida, refreshCompanyObligations])
   const [vista, setVista] = useState<'calendario' | 'lista'>('calendario')
   const [filtroLista, setFiltroLista] = useState<'todas' | EstadoObligacion>('todas')
-  const hoyDate = useMemo(() => new Date(`${HOY_OBLIGACIONES}T00:00:00`), [])
+  const hoyDate = useMemo(() => new Date(`${hoy}T00:00:00`), [hoy])
   const [mesMostrado, setMesMostrado] = useState({ anio: hoyDate.getFullYear(), mes: hoyDate.getMonth() + 1 })
 
   const items: ObligacionVista[] = useMemo(() => {
@@ -45,15 +69,15 @@ export function ObligacionesScreen() {
           obligacion: o,
           titulo: o.notas ? `${nombreBase} (${o.notas})` : nombreBase,
           formulario: catalogo?.formulario ?? '—',
-          estado: estadoObligacion(o, HOY_OBLIGACIONES),
+          estado: estadoObligacion(o, hoy),
         }
       })
       .sort((a, b) => a.obligacion.fechaLimite.localeCompare(b.obligacion.fechaLimite))
-  }, [obligacionesEmpresa, empresaActiva.id])
+  }, [obligacionesEmpresa, empresaActiva.id, hoy])
 
   const vencidas = items.filter((i) => i.estado === 'VENCIDA')
   const proximas = items.filter((i) => i.estado === 'PROXIMA')
-  const pasadas = items.filter((i) => diasHasta(i.obligacion.fechaLimite, HOY_OBLIGACIONES) < 0)
+  const pasadas = items.filter((i) => diasHasta(i.obligacion.fechaLimite, hoy) < 0)
   const cumplidasATiempo = pasadas.filter((i) => i.estado === 'CUMPLIDA')
   const cumplimientoPct = pasadas.length === 0 ? 100 : Math.round((cumplidasATiempo.length / pasadas.length) * 100)
   const montoVencido = vencidas.reduce((suma, i) => suma + (i.obligacion.montoEstimado ?? 0), 0)
@@ -94,17 +118,17 @@ export function ObligacionesScreen() {
     .map((i) => ({
       id: i.obligacion.id,
       etiqueta: 'Vencida',
-      texto: `${i.titulo} venció hace ${formatDias(diasHasta(i.obligacion.fechaLimite, HOY_OBLIGACIONES))}.`,
+      texto: `${i.titulo} venció hace ${formatDias(diasHasta(i.obligacion.fechaLimite, hoy))}.`,
       estado: i.estado,
     }))
     .slice(0, 4)
 
   const recomendacionesProximas = proximas
-    .filter((i) => diasHasta(i.obligacion.fechaLimite, HOY_OBLIGACIONES) <= 5)
+    .filter((i) => diasHasta(i.obligacion.fechaLimite, hoy) <= 5)
     .map((i) => ({
       id: i.obligacion.id,
       etiqueta: 'Próxima',
-      texto: `${i.titulo} vence en ${formatDias(diasHasta(i.obligacion.fechaLimite, HOY_OBLIGACIONES))}.`,
+      texto: `${i.titulo} vence en ${formatDias(diasHasta(i.obligacion.fechaLimite, hoy))}.`,
       estado: i.estado,
     }))
     .slice(0, 4)
@@ -121,6 +145,26 @@ export function ObligacionesScreen() {
   const mesSiguiente = () =>
     setMesMostrado((m) => (m.mes === 12 ? { anio: m.anio + 1, mes: 1 } : { anio: m.anio, mes: m.mes + 1 }))
 
+  const generarCalendario = async () => {
+    setGenerando(true)
+    setErrorGeneracion(null)
+    setResultadoGeneracion(null)
+    try {
+      const resultado = await generateCompanyObligations(empresaActiva.id)
+      const resumen = resultado.created_count > 0
+        ? `Se generaron ${resultado.created_count} obligaciones; ${resultado.existing_count} ya existían.`
+        : resultado.skipped.length > 0
+          ? 'No se generaron obligaciones porque faltan reglas revisadas y vigentes.'
+          : 'No había obligaciones nuevas para generar.'
+      const razones = resultado.skipped.map((item) => `${item.codigo}: ${item.reason}`).join(' ')
+      setResultadoGeneracion(razones ? `${resumen} ${razones}` : resumen)
+    } catch (error) {
+      setErrorGeneracion(error instanceof Error ? error.message : 'No pudimos generar el calendario.')
+    } finally {
+      setGenerando(false)
+    }
+  }
+
   return (
     <section className="flex flex-col gap-5">
       <div>
@@ -129,6 +173,37 @@ export function ObligacionesScreen() {
           Calendario de vencimientos generado según tu tipo de contribuyente y el noveno dígito del RUC.
         </p>
       </div>
+
+      {esEmpresaPersistida && (
+        <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+          <button
+            type="button"
+            onClick={() => void generarCalendario()}
+            disabled={generando || obligationsLoading}
+            className="min-h-10 rounded-lg bg-navy-600 px-4 text-[13px] font-semibold text-white disabled:opacity-60"
+          >
+            {generando ? 'Generando…' : 'Generar calendario'}
+          </button>
+          {obligationsLoading && <span className="text-[13px] text-ink-500">Cargando obligaciones…</span>}
+          {obligationsError && (
+            <div role="alert" className="flex items-center gap-2 text-[13px] text-red-700">
+              <span>{obligationsError}</span>
+              <button type="button" onClick={() => void refreshCompanyObligations(empresaActiva.id)} className="font-semibold underline">
+                Reintentar
+              </button>
+            </div>
+          )}
+          {errorGeneracion && (
+            <div role="alert" className="flex items-center gap-2 text-[13px] text-red-700">
+              <span>{errorGeneracion}</span>
+              <button type="button" onClick={() => void generarCalendario()} disabled={generando} className="font-semibold underline">
+                Reintentar
+              </button>
+            </div>
+          )}
+          {resultadoGeneracion && <p role="status" className="text-[13px] text-ink-700">{resultadoGeneracion}</p>}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         {kpis.map((k) => (
@@ -190,7 +265,7 @@ export function ObligacionesScreen() {
                     </span>
                   ))}
                   {celdasConItems.map((c) => {
-                    const esHoy = c.fecha === HOY_OBLIGACIONES
+                    const esHoy = c.fecha === hoy
                     return (
                       <div
                         key={c.fecha}
@@ -216,6 +291,9 @@ export function ObligacionesScreen() {
                   })}
                 </div>
               </div>
+              {items.length === 0 && (
+                <p className="mt-3 text-center text-[13px] text-ink-500">No existen obligaciones generadas</p>
+              )}
               <div className="mt-3 flex flex-wrap gap-3 text-[11.5px] text-ink-700">
                 {(['CUMPLIDA', 'PROXIMA', 'VENCIDA', 'PENDIENTE'] as EstadoObligacion[]).map((estado) => (
                   <span key={estado} className="flex items-center gap-1.5">

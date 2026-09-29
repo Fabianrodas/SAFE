@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatPeriodo, formatUSD } from '@/portal/financiero/formato'
@@ -16,19 +16,60 @@ export function DetalleObligacionScreen() {
   const {
     empresaActiva,
     obligacionesEmpresa,
+    serverOwnedCompanyIds,
+    obligationsLoading,
+    obligationsError,
+    refreshCompanyObligations,
     marcarObligacionCumplida,
     activarRecordatorioObligacion,
     desactivarRecordatorioObligacion,
   } = usePortalData()
   const [configurarAbierto, setConfigurarAbierto] = useState(false)
   const [desactivarAbierto, setDesactivarAbierto] = useState(false)
+  const [marcandoCumplida, setMarcandoCumplida] = useState(false)
+  const [errorCumplimiento, setErrorCumplimiento] = useState<string | null>(null)
+  const [confirmacionCumplimiento, setConfirmacionCumplimiento] = useState<string | null>(null)
+  const esEmpresaPersistida = serverOwnedCompanyIds.has(empresaActiva.id)
+  const solicitudDetalleRef = useRef<string | null>(null)
+  useEffect(() => {
+    const yaCargada = (obligacionesEmpresa[empresaActiva.id] ?? []).some((item) => item.id === id)
+    if (!esEmpresaPersistida || !id || yaCargada || obligationsLoading) return
+    const requestKey = `${empresaActiva.id}:${id}`
+    if (solicitudDetalleRef.current === requestKey) return
+    solicitudDetalleRef.current = requestKey
+    void refreshCompanyObligations(empresaActiva.id)
+  }, [empresaActiva.id, esEmpresaPersistida, id, obligationsError, obligationsLoading, obligacionesEmpresa, refreshCompanyObligations])
 
   const obligaciones = obligacionesEmpresa[empresaActiva.id] ?? []
   const obligacion = obligaciones.find((o) => o.id === id)
 
+  const completarObligacion = async () => {
+    if (!obligacion) return
+    setMarcandoCumplida(true)
+    setErrorCumplimiento(null)
+    setConfirmacionCumplimiento(null)
+    try {
+      const resultado = await marcarObligacionCumplida(empresaActiva.id, obligacion.id)
+      setConfirmacionCumplimiento(resultado?.mensaje ?? 'El cumplimiento se registró en esta vista de demostración.')
+    } catch (error) {
+      setErrorCumplimiento(error instanceof Error ? error.message : 'No pudimos registrar el cumplimiento.')
+    } finally {
+      setMarcandoCumplida(false)
+    }
+  }
+
   if (!obligacion) {
+    if (esEmpresaPersistida && obligationsLoading) {
+      return <p role="status" className="text-[14px] text-ink-700">Cargando detalle de la obligación…</p>
+    }
     return (
       <section className="flex flex-col gap-4">
+        {obligationsError && <p role="alert" className="text-[14px] text-red-700">{obligationsError}</p>}
+        {esEmpresaPersistida && obligationsError && (
+          <button type="button" onClick={() => void refreshCompanyObligations(empresaActiva.id)} className="min-h-10 w-fit font-semibold text-navy-700 underline">
+            Reintentar carga
+          </button>
+        )}
         <p className="text-[14px] text-ink-700">No se encontró esa obligación.</p>
         <button
           type="button"
@@ -123,10 +164,11 @@ export function DetalleObligacionScreen() {
           {puedeCumplir && (
             <button
               type="button"
-              onClick={() => marcarObligacionCumplida(empresaActiva.id, obligacion.id)}
+              onClick={() => void completarObligacion()}
+              disabled={marcandoCumplida}
               className="min-h-11 rounded-lg bg-navy-600 px-4 text-[13.5px] font-semibold text-white"
             >
-              Marcar como cumplida
+              {marcandoCumplida ? 'Registrando…' : 'Marcar como cumplida'}
             </button>
           )}
           {puedeCumplir && (
@@ -147,6 +189,13 @@ export function DetalleObligacionScreen() {
           )}
         </div>
       </div>
+
+      {errorCumplimiento && <p role="alert" className="text-[13px] text-red-700">{errorCumplimiento}</p>}
+      {confirmacionCumplimiento && (
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900">
+          {confirmacionCumplimiento} SAFE no verifica la recepción ni aceptación de esta obligación por el SRI.
+        </p>
+      )}
 
       {grupos.map((g) => (
         <Card as="section" key={g.titulo} padding="lg">
