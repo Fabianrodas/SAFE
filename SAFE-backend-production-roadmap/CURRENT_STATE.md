@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S3-02; **status:** IN_PROGRESS. (UE-S3-01 implemented, verified and committed.)
-- **Ultima fase verificada por agente:** UE-S3-01. Manual QA for accumulated phases remains pending for final review.
+- **Active phase:** UE-S3-03; **status:** IN_PROGRESS. (UE-S3-02 implemented and verified; manual QA is deferred to final review per user instruction.)
+- **Ultima fase verificada por agente:** UE-S3-02. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -12,7 +12,7 @@
 - **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
 - **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
 - **Commit UE-S1-04:** `5a00988`.
-- **Proximo paso exacto:** UE-S3-02, subscription state machine and trial lifecycle.
+- **Proximo paso exacto:** UE-S3-03, tokenized payment methods and mock gateway.
 
 ### UE-S3-01 - checkpoint 2026-09-29
 
@@ -24,6 +24,17 @@
 - Backend: pytest 184/184; Ruff, mypy and compileall PASS. Migration tests cover seed totals and a full downgrade/upgrade on the disposable DB. Development Alembic is at `0007_plan_catalog_entitlements`.
 - Frontend: Vitest 34/34; ESLint 0 errors/78 existing warnings; build PASS (bundle warning ~1.17 MB). Playwright catalog browser QA 2/2 PASS: actual public prices/limits, plus recoverable 503 with no stale prices.
 - User/manual QA remains pending for this phase and earlier phases as requested. Feature commit: `4f2c5d7` (`feat(ue-s3-01): planes y entitlements desde base de datos`).
+
+### UE-S3-02 - checkpoint 2026-09-29
+
+- D32 cierra el trial y la politica de cambios: primera autenticacion exitosa con correo verificado crea un trial ESENCIAL de 7 dias; cambio sin prorrateo al siguiente ciclo, condicionado a renovacion automatica activa, y se puede deshacer mientras este pendiente.
+- Migration `0008_subscription_plan_lifecycle` agrega el cambio de plan futuro con constraint pareado para plan/fecha. La expiracion pasa PRUEBA/ACTIVA/CANCELADA a VENCIDA y limpia cambios pendientes. Cancelar tambien limpia el cambio futuro.
+- El login de una cuenta Empresa verificada crea un solo trial aunque se repitan sesiones; `GET /api/v1/me/subscription`, renewal PATCH, cancel POST, change-plan POST y undo DELETE aplican ownership de cuenta, rol Empresa y CSRF en mutaciones.
+- La UI de suscripcion muestra estado/fechas reales y maneja errores recuperables; cambiar de plan conserva el vigente hasta el siguiente ciclo, y Mi plan permite deshacer la programacion.
+- Backend: `check.py` 7/7; pytest 189/189; Ruff, formato, mypy, compileall y Alembic PASS. La suite se ejecuto con basetemp dentro del workspace para evitar restricciones de cleanup en `%TEMP%`. `safe_dev` queda en 0008.
+- Frontend: Vitest 36/36; ESLint 0 errores/78 warnings heredados; build PASS (bundle principal ~1.17 MB). Playwright de suscripciones 2/2 PASS, sin errores de pagina.
+- QA manual sigue pendiente para el final. Probar trial al primer login y tras logout/login, fechas, activar/desactivar renovacion, cancelacion con acceso hasta fin de periodo, cambio de plan y deshacerlo, ademas de validar el copy en pantallas existentes.
+- Feature y documentacion se registran en commits separados; la siguiente fase es UE-S3-03.
 
 ### UE-S2-03 - checkpoint 2026-09-29
 
