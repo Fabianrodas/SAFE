@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balanceCuadrado } from './calculo'
+import { balanceCuadrado, calcularIndicadores } from './calculo'
 import { crearRegistroVacio } from './wizard-steps'
 
 describe('financial balance tolerance', () => {
@@ -24,5 +24,35 @@ describe('financial balance tolerance', () => {
 
     record.capitalSocial = 98.99
     expect(balanceCuadrado(record)).toBe(false)
+  })
+
+  it('keeps golden indicator values when formulas are evaluated by the safe parser', () => {
+    const record = crearRegistroVacio()
+    Object.assign(record, {
+      efectivoEquivalentes: 300,
+      cuentasPorCobrar: 200,
+      inventarios: 100,
+      otrosActivosCorrientes: 100,
+      activoFijoNeto: 500,
+      cuentasPorPagar: 150,
+      deudaCortoPlazo: 50,
+      deudaLargoPlazo: 100,
+      capitalSocial: 500,
+      resultadosAcumulados: 400,
+      ingresosOperacionales: 2000,
+      otrosIngresos: 100,
+      costoVentas: 1000,
+      gastosAdministracion: 200,
+      gastosVentas: 100,
+      otrosGastosOperacionales: 50,
+      gastosFinancieros: 50,
+      impuestoRenta: 100,
+    })
+    const values = Object.fromEntries(calcularIndicadores(record).map(({ codigo, valor }) => [codigo, valor]))
+
+    expect(values.LIQ_01).toBe(3.5)
+    expect(values.SOL_01).toBe(0.25)
+    expect(values.GES_04).toBe(36.5)
+    expect(values.REN_04).toBe(0.3)
   })
 })

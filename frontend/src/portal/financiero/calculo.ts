@@ -6,10 +6,7 @@ import type {
   SemaforoIndicador,
 } from '@/portal/types'
 import { formatPorcentaje } from './formato'
-
-function div(a: number, b: number): number {
-  return b === 0 ? 0 : a / b
-}
+import { evaluateFormula } from './formula'
 
 export const BALANCE_TOLERANCE_USD = 1
 
@@ -131,7 +128,7 @@ type DefinicionIndicador = {
   factor: FactorIndicador
   nombre: string
   unidad: IndicadorCalculado['unidad']
-  calcular: (r: RegistroFinanciero) => number
+  formula: string
   bueno: number
   regular: number
   mejorSiMayor: boolean
@@ -139,33 +136,87 @@ type DefinicionIndicador = {
 
 const CATALOGO_INDICADORES: DefinicionIndicador[] = [
   // Liquidez
-  { codigo: 'LIQ_01', factor: 'LIQUIDEZ', nombre: 'Liquidez corriente', unidad: 'RATIO', calcular: (r) => div(activoCorriente(r), pasivoCorriente(r)), bueno: 1.5, regular: 1.0, mejorSiMayor: true },
-  { codigo: 'LIQ_02', factor: 'LIQUIDEZ', nombre: 'Prueba ácida', unidad: 'RATIO', calcular: (r) => div(activoCorriente(r) - r.inventarios, pasivoCorriente(r)), bueno: 1.0, regular: 0.7, mejorSiMayor: true },
+  { codigo: 'LIQ_01', factor: 'LIQUIDEZ', nombre: 'Liquidez corriente', unidad: 'RATIO', formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE', bueno: 1.5, regular: 1.0, mejorSiMayor: true },
+  { codigo: 'LIQ_02', factor: 'LIQUIDEZ', nombre: 'Prueba ácida', unidad: 'RATIO', formula: '(ACTIVO_CORRIENTE - INVENTARIOS) / PASIVO_CORRIENTE', bueno: 1.0, regular: 0.7, mejorSiMayor: true },
   // Solvencia (MVP: SOL_01 a SOL_07; SOL_08-12 quedan marcados FASE_2 en el dump y fuera de esta fase)
-  { codigo: 'SOL_01', factor: 'SOLVENCIA', nombre: 'Endeudamiento del activo', unidad: 'PORCENTAJE', calcular: (r) => div(pasivoTotal(r), activoTotal(r)), bueno: 0.4, regular: 0.6, mejorSiMayor: false },
-  { codigo: 'SOL_02', factor: 'SOLVENCIA', nombre: 'Endeudamiento patrimonial', unidad: 'RATIO', calcular: (r) => div(pasivoTotal(r), patrimonio(r)), bueno: 1.0, regular: 2.0, mejorSiMayor: false },
-  { codigo: 'SOL_03', factor: 'SOLVENCIA', nombre: 'Endeudamiento del activo fijo', unidad: 'RATIO', calcular: (r) => div(patrimonio(r), r.activoFijoNeto), bueno: 1.0, regular: 0.75, mejorSiMayor: true },
-  { codigo: 'SOL_04', factor: 'SOLVENCIA', nombre: 'Endeudamiento a corto plazo', unidad: 'PORCENTAJE', calcular: (r) => div(pasivoCorriente(r), pasivoTotal(r)), bueno: 0.5, regular: 0.7, mejorSiMayor: false },
-  { codigo: 'SOL_05', factor: 'SOLVENCIA', nombre: 'Endeudamiento a largo plazo', unidad: 'PORCENTAJE', calcular: (r) => div(pasivoNoCorriente(r), pasivoTotal(r)), bueno: 0.5, regular: 0.3, mejorSiMayor: true },
-  { codigo: 'SOL_06', factor: 'SOLVENCIA', nombre: 'Cobertura de intereses', unidad: 'RATIO', calcular: (r) => div(utilidadOperacional(r), r.gastosFinancieros), bueno: 3, regular: 1.5, mejorSiMayor: true },
-  { codigo: 'SOL_07', factor: 'SOLVENCIA', nombre: 'Apalancamiento', unidad: 'RATIO', calcular: (r) => div(activoTotal(r), patrimonio(r)), bueno: 1.5, regular: 2.5, mejorSiMayor: false },
+  { codigo: 'SOL_01', factor: 'SOLVENCIA', nombre: 'Endeudamiento del activo', unidad: 'PORCENTAJE', formula: 'PASIVO_TOTAL / ACTIVO_TOTAL', bueno: 0.4, regular: 0.6, mejorSiMayor: false },
+  { codigo: 'SOL_02', factor: 'SOLVENCIA', nombre: 'Endeudamiento patrimonial', unidad: 'RATIO', formula: 'PASIVO_TOTAL / PATRIMONIO', bueno: 1.0, regular: 2.0, mejorSiMayor: false },
+  { codigo: 'SOL_03', factor: 'SOLVENCIA', nombre: 'Endeudamiento del activo fijo', unidad: 'RATIO', formula: 'PATRIMONIO / ACTIVO_FIJO_NETO', bueno: 1.0, regular: 0.75, mejorSiMayor: true },
+  { codigo: 'SOL_04', factor: 'SOLVENCIA', nombre: 'Endeudamiento a corto plazo', unidad: 'PORCENTAJE', formula: 'PASIVO_CORRIENTE / PASIVO_TOTAL', bueno: 0.5, regular: 0.7, mejorSiMayor: false },
+  { codigo: 'SOL_05', factor: 'SOLVENCIA', nombre: 'Endeudamiento a largo plazo', unidad: 'PORCENTAJE', formula: 'PASIVO_NO_CORRIENTE / PASIVO_TOTAL', bueno: 0.5, regular: 0.3, mejorSiMayor: true },
+  { codigo: 'SOL_06', factor: 'SOLVENCIA', nombre: 'Cobertura de intereses', unidad: 'RATIO', formula: 'UTILIDAD_OPERACIONAL / GASTOS_FINANCIEROS', bueno: 3, regular: 1.5, mejorSiMayor: true },
+  { codigo: 'SOL_07', factor: 'SOLVENCIA', nombre: 'Apalancamiento', unidad: 'RATIO', formula: 'ACTIVO_TOTAL / PATRIMONIO', bueno: 1.5, regular: 2.5, mejorSiMayor: false },
   // Gestión (MVP: GES_01-04, 06, 07; GES_05 queda marcado FASE_2 en el dump)
-  { codigo: 'GES_01', factor: 'GESTION', nombre: 'Rotación de cartera', unidad: 'VECES', calcular: (r) => div(r.ingresosOperacionales, r.cuentasPorCobrar), bueno: 8, regular: 4, mejorSiMayor: true },
-  { codigo: 'GES_02', factor: 'GESTION', nombre: 'Rotación de activo fijo', unidad: 'VECES', calcular: (r) => div(r.ingresosOperacionales, r.activoFijoNeto), bueno: 2, regular: 1, mejorSiMayor: true },
-  { codigo: 'GES_03', factor: 'GESTION', nombre: 'Rotación de ventas', unidad: 'VECES', calcular: (r) => div(r.ingresosOperacionales, activoTotal(r)), bueno: 1, regular: 0.5, mejorSiMayor: true },
-  { codigo: 'GES_04', factor: 'GESTION', nombre: 'Periodo medio de cobranza', unidad: 'DIAS', calcular: (r) => div(r.cuentasPorCobrar * 365, r.ingresosOperacionales), bueno: 30, regular: 60, mejorSiMayor: false },
-  { codigo: 'GES_06', factor: 'GESTION', nombre: 'Impacto de gastos de administración y ventas', unidad: 'PORCENTAJE', calcular: (r) => div(r.gastosAdministracion + r.gastosVentas, r.ingresosOperacionales), bueno: 0.2, regular: 0.35, mejorSiMayor: false },
-  { codigo: 'GES_07', factor: 'GESTION', nombre: 'Impacto de la carga financiera', unidad: 'PORCENTAJE', calcular: (r) => div(r.gastosFinancieros, r.ingresosOperacionales), bueno: 0.05, regular: 0.1, mejorSiMayor: false },
+  { codigo: 'GES_01', factor: 'GESTION', nombre: 'Rotación de cartera', unidad: 'VECES', formula: 'INGRESOS_OPERACIONALES / CUENTAS_COBRAR', bueno: 8, regular: 4, mejorSiMayor: true },
+  { codigo: 'GES_02', factor: 'GESTION', nombre: 'Rotación de activo fijo', unidad: 'VECES', formula: 'INGRESOS_OPERACIONALES / ACTIVO_FIJO_NETO', bueno: 2, regular: 1, mejorSiMayor: true },
+  { codigo: 'GES_03', factor: 'GESTION', nombre: 'Rotación de ventas', unidad: 'VECES', formula: 'INGRESOS_OPERACIONALES / ACTIVO_TOTAL', bueno: 1, regular: 0.5, mejorSiMayor: true },
+  { codigo: 'GES_04', factor: 'GESTION', nombre: 'Periodo medio de cobranza', unidad: 'DIAS', formula: 'CUENTAS_COBRAR * 365 / INGRESOS_OPERACIONALES', bueno: 30, regular: 60, mejorSiMayor: false },
+  { codigo: 'GES_06', factor: 'GESTION', nombre: 'Impacto de gastos de administración y ventas', unidad: 'PORCENTAJE', formula: '(GASTOS_ADMINISTRACION + GASTOS_VENTAS) / INGRESOS_OPERACIONALES', bueno: 0.2, regular: 0.35, mejorSiMayor: false },
+  { codigo: 'GES_07', factor: 'GESTION', nombre: 'Impacto de la carga financiera', unidad: 'PORCENTAJE', formula: 'GASTOS_FINANCIEROS / INGRESOS_OPERACIONALES', bueno: 0.05, regular: 0.1, mejorSiMayor: false },
   // Rentabilidad (MVP: REN_01-05, 07-09; REN_06 queda marcado FASE_2 en el dump)
-  { codigo: 'REN_01', factor: 'RENTABILIDAD', nombre: 'Rentabilidad neta del activo', unidad: 'PORCENTAJE', calcular: (r) => div(utilidadNeta(r), activoTotal(r)), bueno: 0.08, regular: 0.03, mejorSiMayor: true },
-  { codigo: 'REN_02', factor: 'RENTABILIDAD', nombre: 'Margen bruto', unidad: 'PORCENTAJE', calcular: (r) => div(utilidadBruta(r), r.ingresosOperacionales), bueno: 0.35, regular: 0.2, mejorSiMayor: true },
-  { codigo: 'REN_03', factor: 'RENTABILIDAD', nombre: 'Margen operacional', unidad: 'PORCENTAJE', calcular: (r) => div(utilidadOperacional(r), r.ingresosOperacionales), bueno: 0.15, regular: 0.05, mejorSiMayor: true },
-  { codigo: 'REN_04', factor: 'RENTABILIDAD', nombre: 'Rentabilidad neta de ventas', unidad: 'PORCENTAJE', calcular: (r) => div(utilidadNeta(r), r.ingresosOperacionales), bueno: 0.1, regular: 0.04, mejorSiMayor: true },
-  { codigo: 'REN_05', factor: 'RENTABILIDAD', nombre: 'Rentabilidad operacional del patrimonio', unidad: 'PORCENTAJE', calcular: (r) => div(utilidadOperacional(r), patrimonio(r)), bueno: 0.15, regular: 0.05, mejorSiMayor: true },
-  { codigo: 'REN_07', factor: 'RENTABILIDAD', nombre: 'Rentabilidad operacional del activo', unidad: 'PORCENTAJE', calcular: (r) => div(utilidadOperacional(r), activoTotal(r)), bueno: 0.1, regular: 0.04, mejorSiMayor: true },
-  { codigo: 'REN_08', factor: 'RENTABILIDAD', nombre: 'ROE', unidad: 'PORCENTAJE', calcular: (r) => div(utilidadNeta(r), patrimonio(r)), bueno: 0.15, regular: 0.06, mejorSiMayor: true },
-  { codigo: 'REN_09', factor: 'RENTABILIDAD', nombre: 'ROA', unidad: 'PORCENTAJE', calcular: (r) => div(utilidadNeta(r), activoTotal(r)), bueno: 0.08, regular: 0.03, mejorSiMayor: true },
+  { codigo: 'REN_01', factor: 'RENTABILIDAD', nombre: 'Rentabilidad neta del activo', unidad: 'PORCENTAJE', formula: 'UTILIDAD_NETA / ACTIVO_TOTAL', bueno: 0.08, regular: 0.03, mejorSiMayor: true },
+  { codigo: 'REN_02', factor: 'RENTABILIDAD', nombre: 'Margen bruto', unidad: 'PORCENTAJE', formula: 'UTILIDAD_BRUTA / INGRESOS_OPERACIONALES', bueno: 0.35, regular: 0.2, mejorSiMayor: true },
+  { codigo: 'REN_03', factor: 'RENTABILIDAD', nombre: 'Margen operacional', unidad: 'PORCENTAJE', formula: 'UTILIDAD_OPERACIONAL / INGRESOS_OPERACIONALES', bueno: 0.15, regular: 0.05, mejorSiMayor: true },
+  { codigo: 'REN_04', factor: 'RENTABILIDAD', nombre: 'Rentabilidad neta de ventas', unidad: 'PORCENTAJE', formula: 'UTILIDAD_NETA / INGRESOS_OPERACIONALES', bueno: 0.1, regular: 0.04, mejorSiMayor: true },
+  { codigo: 'REN_05', factor: 'RENTABILIDAD', nombre: 'Rentabilidad operacional del patrimonio', unidad: 'PORCENTAJE', formula: 'UTILIDAD_OPERACIONAL / PATRIMONIO', bueno: 0.15, regular: 0.05, mejorSiMayor: true },
+  { codigo: 'REN_07', factor: 'RENTABILIDAD', nombre: 'Rentabilidad operacional del activo', unidad: 'PORCENTAJE', formula: 'UTILIDAD_OPERACIONAL / ACTIVO_TOTAL', bueno: 0.1, regular: 0.04, mejorSiMayor: true },
+  { codigo: 'REN_08', factor: 'RENTABILIDAD', nombre: 'ROE', unidad: 'PORCENTAJE', formula: 'UTILIDAD_NETA / PATRIMONIO', bueno: 0.15, regular: 0.06, mejorSiMayor: true },
+  { codigo: 'REN_09', factor: 'RENTABILIDAD', nombre: 'ROA', unidad: 'PORCENTAJE', formula: 'UTILIDAD_NETA / ACTIVO_TOTAL', bueno: 0.08, regular: 0.03, mejorSiMayor: true },
 ]
+
+function variablesFormula(r: RegistroFinanciero): Record<string, number> {
+  const variables: Record<string, number> = {
+    EFECTIVO: r.efectivoEquivalentes,
+    CUENTAS_COBRAR: r.cuentasPorCobrar,
+    INVENTARIOS: r.inventarios,
+    OTROS_ACTIVOS_CORRIENTES: r.otrosActivosCorrientes,
+    ACTIVO_FIJO_NETO: r.activoFijoNeto,
+    OTROS_ACTIVOS_NO_CORRIENTES: r.otrosActivosNoCorrientes,
+    CUENTAS_PAGAR: r.cuentasPorPagar,
+    DEUDA_CORTO_PLAZO: r.deudaCortoPlazo,
+    OTROS_PASIVOS_CORRIENTES: r.otrosPasivosCorrientes,
+    DEUDA_LARGO_PLAZO: r.deudaLargoPlazo,
+    OTROS_PASIVOS_NO_CORRIENTES: r.otrosPasivosNoCorrientes,
+    CAPITAL_SOCIAL: r.capitalSocial,
+    RESULTADOS_ACUMULADOS: r.resultadosAcumulados,
+    INGRESOS_OPERACIONALES: r.ingresosOperacionales,
+    OTROS_INGRESOS: r.otrosIngresos,
+    COSTO_VENTAS: r.costoVentas,
+    GASTOS_ADMINISTRACION: r.gastosAdministracion,
+    GASTOS_VENTAS: r.gastosVentas,
+    OTROS_GASTOS_OPERACIONALES: r.otrosGastosOperacionales,
+    GASTOS_FINANCIEROS: r.gastosFinancieros,
+    IMPUESTO_RENTA: r.impuestoRenta,
+    FLUJO_OPERACION: r.flujoOperacion,
+    FLUJO_INVERSION: r.flujoInversion,
+    FLUJO_FINANCIAMIENTO: r.flujoFinanciamiento,
+    COMPRAS_PERIODO: r.comprasPeriodo,
+    CAPEX: r.capex,
+    DEPRECIACION: r.depreciacion,
+    NUMERO_EMPLEADOS_PERIODO: r.numeroEmpleadosPeriodo,
+    COSTO_LABORAL: r.costoLaboral,
+    GASTO_ID: r.gastoID,
+    UNIDADES_VENDIDAS: r.unidadesVendidas,
+  }
+  const derivedFormulas: Record<string, string> = {
+    ACTIVO_CORRIENTE: 'EFECTIVO + CUENTAS_COBRAR + INVENTARIOS + OTROS_ACTIVOS_CORRIENTES',
+    ACTIVO_NO_CORRIENTE: 'ACTIVO_FIJO_NETO + OTROS_ACTIVOS_NO_CORRIENTES',
+    ACTIVO_TOTAL: 'ACTIVO_CORRIENTE + ACTIVO_NO_CORRIENTE',
+    PASIVO_CORRIENTE: 'CUENTAS_PAGAR + DEUDA_CORTO_PLAZO + OTROS_PASIVOS_CORRIENTES',
+    PASIVO_NO_CORRIENTE: 'DEUDA_LARGO_PLAZO + OTROS_PASIVOS_NO_CORRIENTES',
+    PASIVO_TOTAL: 'PASIVO_CORRIENTE + PASIVO_NO_CORRIENTE',
+    PATRIMONIO: 'CAPITAL_SOCIAL + RESULTADOS_ACUMULADOS',
+    UTILIDAD_BRUTA: 'INGRESOS_OPERACIONALES - COSTO_VENTAS',
+    UTILIDAD_OPERACIONAL: 'UTILIDAD_BRUTA - GASTOS_ADMINISTRACION - GASTOS_VENTAS - OTROS_GASTOS_OPERACIONALES',
+    UAII: 'UTILIDAD_OPERACIONAL',
+    UAI: 'UAII + OTROS_INGRESOS - GASTOS_FINANCIEROS',
+    UTILIDAD_NETA: 'UAI - IMPUESTO_RENTA',
+  }
+  for (const [name, expression] of Object.entries(derivedFormulas)) {
+    variables[name] = evaluateFormula(expression, variables)
+  }
+  return variables
+}
 
 function calcularSemaforo(valor: number, def: DefinicionIndicador): SemaforoIndicador {
   if (def.mejorSiMayor) {
@@ -192,8 +243,9 @@ function formatearValor(unidad: IndicadorCalculado['unidad'], valor: number): st
 }
 
 export function calcularIndicadores(r: RegistroFinanciero): IndicadorCalculado[] {
+  const variables = variablesFormula(r)
   return CATALOGO_INDICADORES.map((def) => {
-    const valor = def.calcular(r)
+    const valor = evaluateFormula(def.formula, variables)
     return {
       codigo: def.codigo,
       factor: def.factor,
