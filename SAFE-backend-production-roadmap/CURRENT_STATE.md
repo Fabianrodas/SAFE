@@ -391,7 +391,7 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Portal conectado a API de metodos; panel de plan lee default desde backend. Expiracion compara con mes/anio real del sistema.
 - Backend: `check.py` 7/7; pytest 192/192; Ruff, format, mypy, compileall y Alembic PASS. `safe_dev` en revision 0009.
 - Frontend: Vitest 40/40; ESLint 0 errores/78 warnings heredados; build PASS (aviso de bundle grande existente). Playwright Chrome focal: metodos de pago 2/2 PASS; agrega tarjeta, cambia default, edita expiracion, elimina y confirma no exposicion de datos.
-- La regresion E2E completa ejecuto 8 pruebas previamente; planes fallaba por selector ambiguo y se corrigio. El E2E de registro/MFA todavia queda pendiente: el campo MFA permanece vacio tras `fill` en configuracion luego de recargar; no se cambio producto para ocultar la falla. La limpieza del E2E ahora elimina pago/suscripcion/metodos antes de la cuenta y esta restringida a `safe_dev` y `qa-*@example.org`.
+- La regresion E2E completa ejecuto 8 pruebas previamente; planes fallaba por selector ambiguo y se corrigio. El E2E de registro/MFA que habia quedado pendiente se ejecuto el 2026-09-29 y paso 1/1, incluido el llenado del campo de contrasena en Configuracion y el inicio de sesion con TOTP. La limpieza del E2E elimina pago/suscripcion/metodos antes de la cuenta y esta restringida a `safe_dev` y `qa-*@example.org`.
 - Commits: `8228939` (`feat(ue-s3-03): persistir metodos de pago tokenizados`), `63c138d` (`feat(ue-s3-03): conectar metodos de pago al portal`). QA manual de esta y fases previas pendiente.
 - **Siguiente fase:** `UE-S3-04`.
 
