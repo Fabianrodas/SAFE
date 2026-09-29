@@ -13,6 +13,8 @@ import {
   getMyFinancialRecords,
   getCompanyFinancialRecord,
   getCompanyFinancialIndicators,
+  getCompanyFinancialRecordComparison,
+  getCompanyFinancialIndicatorHistory,
   confirmCompanyFinancialRecord,
   saveCompanyFinancialDraft,
   createPaymentMethod,
@@ -210,6 +212,41 @@ describe('financial confirmation API', () => {
     await expect(getCompanyFinancialIndicators('company/1', 'record 1')).resolves.toEqual(results)
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/companies/company%2F1/financial-records/record%201/indicators',
+      { credentials: 'include' },
+    )
+  })
+
+  it('loads a deduplicated historical and benchmark comparison for owned records', async () => {
+    const result = {
+      periodo_a: { id: 'record-a', periodo: '2026-07-01', version: 1 },
+      periodo_b: { id: 'record-b', periodo: '2026-10-01', version: 1 },
+      indicadores: [],
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const first = getCompanyFinancialRecordComparison('company/1', 'record a', 'record/b')
+    const duplicate = getCompanyFinancialRecordComparison('company/1', 'record a', 'record/b')
+    await expect(first).resolves.toEqual(result)
+    await expect(duplicate).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/companies/company%2F1/financial-record-comparison?record_a_id=record+a&record_b_id=record%2Fb',
+      { credentials: 'include' },
+    )
+  })
+
+  it('loads the capped history of persisted indicators for the active company', async () => {
+    const result = [{
+      id: 'record-1', periodo: '2026-10-01', version: 1, estado: 'VIGENTE',
+      indicadores: [{ codigo: 'LIQ_01', valor: '2.000000', semaforo: 'VERDE' }],
+    }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCompanyFinancialIndicatorHistory('company/1')).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/companies/company%2F1/financial-indicator-history?limit=12',
       { credentials: 'include' },
     )
   })

@@ -4,17 +4,19 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, UnprocessableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.finance.comparisons import compare_indicator_records
 from app.modules.finance.drafts import (
     confirm_financial_record,
     get_financial_draft,
     get_financial_record,
+    list_company_financial_indicator_history,
     list_financial_drafts,
     list_financial_records,
     save_financial_draft,
@@ -26,6 +28,51 @@ router = APIRouter(tags=["financial-drafts"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
 CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
 CsrfProtected = Annotated[None, Depends(require_csrf_token)]
+
+
+@router.get(
+    "/companies/{company_id}/financial-record-comparison",
+    summary="Comparar indicadores históricos y referencias sectoriales",
+)
+async def get_company_financial_record_comparison(
+    company_id: UUID,
+    record_a_id: UUID,
+    record_b_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> dict[str, object]:
+    if record_a_id == record_b_id:
+        raise UnprocessableError(
+            "FINANCIAL_COMPARISON_RECORDS_MUST_DIFFER",
+            "Selecciona dos periodos financieros distintos.",
+        )
+    record_a = await get_financial_record(
+        uow.session, authenticated.user_id, company_id, record_a_id
+    )
+    record_b = await get_financial_record(
+        uow.session, authenticated.user_id, company_id, record_b_id
+    )
+    if record_a["estado"] == "BORRADOR" or record_b["estado"] == "BORRADOR":
+        raise ConflictError(
+            "FINANCIAL_COMPARISON_REQUIRES_CONFIRMED_RECORDS",
+            "Confirma ambos registros antes de comparar sus indicadores.",
+        )
+    return await compare_indicator_records(uow.session, record_a_id, record_b_id)
+
+
+@router.get(
+    "/companies/{company_id}/financial-indicator-history",
+    summary="Consultar indicadores guardados de periodos confirmados",
+)
+async def get_company_financial_indicator_history(
+    company_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    limit: int = Query(default=12, ge=1, le=24),
+) -> list[dict[str, object]]:
+    return await list_company_financial_indicator_history(
+        uow.session, authenticated.user_id, company_id, limit
+    )
 
 
 class FinancialDraftRequest(BaseModel):

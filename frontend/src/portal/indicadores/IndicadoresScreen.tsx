@@ -2,13 +2,17 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   getCompanyFinancialIndicators,
+  getCompanyFinancialIndicatorHistory,
+  getCompanyFinancialRecordComparison,
   getMyFinancialRecords,
   type FinancialDraftRecord,
+  type FinancialIndicatorComparison,
+  type FinancialIndicatorHistoryRecord,
   type PersistedFinancialIndicator,
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { FactorIndicador, IndicadorCalculado } from '@/portal/types'
-import { calcularIndicadores, calcularSaludFinanciera } from '@/portal/financiero/calculo'
+import { calcularIndicadores, calcularSaludDesdeIndicadores, calcularSaludFinanciera } from '@/portal/financiero/calculo'
 import { formatPeriodo, formatPorcentaje } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { DESCRIPCION_INDICADOR } from './descripciones'
@@ -76,6 +80,12 @@ export function IndicadoresScreen() {
   } | null>(null)
   const [registrosApiError, setRegistrosApiError] = useState(false)
   const [registrosRetry, setRegistrosRetry] = useState(0)
+  const [historyPersisted, setHistoryPersisted] = useState<{
+    companyId: string
+    rows: FinancialIndicatorHistoryRecord[]
+  } | null>(null)
+  const [historyApiError, setHistoryApiError] = useState(false)
+  const [historyRetry, setHistoryRetry] = useState(0)
   useEffect(() => {
     if (companyContextLoading || companyContextUnavailable) return
     let cancelled = false
@@ -98,6 +108,25 @@ export function IndicadoresScreen() {
     return () => { cancelled = true }
   }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, registrosRetry])
 
+  useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
+    let cancelled = false
+    getCompanyFinancialIndicatorHistory(empresaActiva.id)
+      .then((rows) => {
+        if (!cancelled) {
+          setHistoryPersisted({ companyId: empresaActiva.id, rows })
+          setHistoryApiError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHistoryPersisted(null)
+          setHistoryApiError(true)
+        }
+      })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, historyRetry])
+
   const registros = registrosPersistidos?.companyId === empresaActiva.id
     ? registrosPersistidos.rows
     : registrosFinancieros[empresaActiva.id] ?? []
@@ -107,12 +136,23 @@ export function IndicadoresScreen() {
 
   const [periodoId, setPeriodoId] = useState(elegibles[0]?.id ?? '')
   const registro = elegibles.find((r) => r.id === periodoId) ?? elegibles[0]
+  const anterior = registro
+    ? [...registros]
+        .filter((r) => r.estado === 'VIGENTE' && r.periodo < registro.periodo)
+        .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
+    : undefined
   const [indicadoresPersistidos, setIndicadoresPersistidos] = useState<{
     recordId: string
     rows: PersistedFinancialIndicator[]
   } | null>(null)
   const [indicadoresApiErrorRecordId, setIndicadoresApiErrorRecordId] = useState<string | null>(null)
   const [indicadoresRetry, setIndicadoresRetry] = useState(0)
+  const [comparacionPersistida, setComparacionPersistida] = useState<{
+    key: string
+    value: FinancialIndicatorComparison
+  } | null>(null)
+  const [comparisonApiError, setComparisonApiError] = useState(false)
+  const [comparisonRetry, setComparisonRetry] = useState(0)
 
   const selectedRecordId = registro?.id
   useEffect(() => {
@@ -130,6 +170,29 @@ export function IndicadoresScreen() {
       })
     return () => { cancelled = true }
   }, [empresaActiva.id, selectedRecordId, indicadoresRetry])
+
+  const previousRecordId = anterior?.id
+  const comparisonKey = previousRecordId && selectedRecordId
+    ? `${empresaActiva.id}:${previousRecordId}:${selectedRecordId}`
+    : ''
+  const comparisonLoading = Boolean(
+    anterior && comparacionPersistida?.key !== comparisonKey && !comparisonApiError,
+  )
+  useEffect(() => {
+    if (!previousRecordId || !selectedRecordId || previousRecordId === selectedRecordId) return
+    let cancelled = false
+    getCompanyFinancialRecordComparison(empresaActiva.id, previousRecordId, selectedRecordId)
+      .then((value) => {
+        if (!cancelled) {
+          setComparacionPersistida({ key: comparisonKey, value })
+          setComparisonApiError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setComparisonApiError(true)
+      })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, previousRecordId, selectedRecordId, comparisonKey, comparisonRetry])
 
   if (!registro) {
     return (
@@ -172,7 +235,9 @@ export function IndicadoresScreen() {
           ...local,
           valor,
           valorFormateado,
-          semaforo: row.valor === null ? 'NO_DISPONIBLE' as const : row.semaforo ?? local.semaforo,
+          semaforo: row.valor === null || row.semaforo === null
+            ? 'NO_DISPONIBLE' as const
+            : row.semaforo,
           nombre: row.nombre,
         }]
       })
@@ -181,16 +246,18 @@ export function IndicadoresScreen() {
     .map((codigo) => indicadores.find((i) => i.codigo === codigo))
     .filter((i): i is NonNullable<typeof i> => Boolean(i))
 
-  const anterior = [...registros]
-    .filter((r) => r.estado === 'VIGENTE' && r.periodo < registro.periodo)
-    .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
-  const indicadoresAnterior = anterior ? calcularIndicadores(anterior) : []
-
-  const variacionTexto = (codigo: string, valorActual: number, mejorSiMayor: boolean, unidad: IndicadorCalculado['unidad'], unavailable = false) => {
+  const variacionTexto = (codigo: string, mejorSiMayor: boolean, unidad: IndicadorCalculado['unidad'], unavailable = false) => {
     if (unavailable) return { texto: 'No disponible', fg: 'text-ink-500' }
-    const previo = indicadoresAnterior.find((i) => i.codigo === codigo)
-    if (!previo) return { texto: 'Sin periodo anterior', fg: 'text-ink-500' }
-    const dif = valorActual - previo.valor
+    if (!anterior) return { texto: 'Sin periodo anterior', fg: 'text-ink-500' }
+    if (comparisonLoading) return { texto: 'Cargando variación histórica…', fg: 'text-ink-500' }
+    const comparison = comparacionPersistida?.key === comparisonKey
+      ? comparacionPersistida.value.indicadores.find((row) => row.codigo === codigo)
+      : undefined
+    if (!comparison || comparison.variacion === null) {
+      return { texto: 'No disponible', fg: 'text-ink-500' }
+    }
+    const dif = Number(comparison.variacion)
+    if (!Number.isFinite(dif)) return { texto: 'No disponible', fg: 'text-ink-500' }
     const favorable = mejorSiMayor ? dif >= 0 : dif <= 0
     return {
       texto: `${formatVariacion(dif, unidad)} vs. periodo anterior`,
@@ -198,7 +265,12 @@ export function IndicadoresScreen() {
     }
   }
 
-  const salud = calcularSaludFinanciera(registro)
+  const salud = persistedRows
+    ? calcularSaludDesdeIndicadores(persistedRows.map((row) => ({
+        factor: row.factor,
+        semaforo: row.semaforo ?? 'NO_DISPONIBLE',
+      })))
+    : calcularSaludFinanciera(registro)
   const rojos = indicadores.filter((i) => i.semaforo === 'ROJO')
   const amarillos = indicadores.filter((i) => i.semaforo === 'AMARILLO').slice(0, 3)
   const irAMarketplace = () => navigate('/app/marketplace')
@@ -246,16 +318,24 @@ export function IndicadoresScreen() {
         </button>
       </div>
 
-      {(registrosApiError || indicadoresApiErrorRecordId === registro.id) && (
+      {(registrosApiError || historyApiError || comparisonApiError || indicadoresApiErrorRecordId === registro.id) && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <span>{registrosApiError
             ? 'No pudimos cargar los registros guardados. La vista local es provisional.'
-            : 'No pudimos verificar los indicadores guardados. Los valores visibles son una vista provisional.'}</span>
+            : historyApiError
+              ? 'No pudimos cargar el historial de indicadores guardados.'
+              : comparisonApiError
+                ? 'No pudimos cargar la variación histórica guardada.'
+                : 'No pudimos verificar los indicadores guardados. Los valores visibles son una vista provisional.'}</span>
           <button
             type="button"
             onClick={() => registrosApiError
               ? setRegistrosRetry((attempt) => attempt + 1)
-              : setIndicadoresRetry((attempt) => attempt + 1)}
+              : historyApiError
+                ? setHistoryRetry((attempt) => attempt + 1)
+                : comparisonApiError
+                  ? setComparisonRetry((attempt) => attempt + 1)
+                  : setIndicadoresRetry((attempt) => attempt + 1)}
             className="font-semibold underline"
           >
             Reintentar
@@ -266,7 +346,7 @@ export function IndicadoresScreen() {
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {principales.map((i) => {
           const unavailable = i.semaforo === 'NO_DISPONIBLE'
-          const variacion = variacionTexto(i.codigo, i.valor, i.mejorSiMayor, i.unidad, unavailable)
+          const variacion = variacionTexto(i.codigo, i.mejorSiMayor, i.unidad, unavailable)
           const FactorIcon = FACTOR_ICON[i.factor]
           const numeroColor =
             unavailable ? 'text-ink-500' : i.semaforo === 'VERDE' ? 'text-emerald-deep' : i.semaforo === 'AMARILLO' ? 'text-amber-deep' : 'text-destructive'
@@ -303,8 +383,8 @@ export function IndicadoresScreen() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <RentabilidadHistoricaChart registros={registros} />
-        <LiquidezHistoricaChart registros={registros} />
+        <RentabilidadHistoricaChart historial={historyPersisted?.companyId === empresaActiva.id ? historyPersisted.rows : []} />
+        <LiquidezHistoricaChart historial={historyPersisted?.companyId === empresaActiva.id ? historyPersisted.rows : []} />
       </div>
 
       <Card as="section" padding="lg">

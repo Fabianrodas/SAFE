@@ -306,10 +306,17 @@ function puntajeSemaforo(semaforo: SemaforoIndicador): number {
 }
 
 export function calcularSaludFinanciera(r: RegistroFinanciero): SaludFinanciera {
-  const indicadores = calcularIndicadores(r)
+  return calcularSaludDesdeIndicadores(calcularIndicadores(r))
+}
+
+export function calcularSaludDesdeIndicadores(
+  indicadores: Pick<IndicadorCalculado, 'factor' | 'semaforo'>[],
+): SaludFinanciera {
   const factores = (Object.keys(PESO_FACTOR) as FactorIndicador[]).map((factor) => {
     const delFactor = indicadores.filter((i) => i.factor === factor)
-    const puntaje = delFactor.reduce((suma, i) => suma + puntajeSemaforo(i.semaforo), 0) / delFactor.length
+    const puntaje = delFactor.length === 0
+      ? 0
+      : delFactor.reduce((suma, i) => suma + puntajeSemaforo(i.semaforo), 0) / delFactor.length
     return { factor, puntaje, peso: PESO_FACTOR[factor] }
   })
   const puntaje = factores.reduce((suma, f) => suma + f.puntaje * f.peso, 0)

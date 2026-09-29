@@ -65,6 +65,8 @@
 | GET | `/companies/{company_id}/financial-records/compare` | UE-S4-03 | explicit periods |
 | GET | `/companies/{company_id}/indicators` | UE-S4-05 | period + availability reason |
 | GET | `/companies/{company_id}/indicators/{indicator_id}` | UE-S4-05/06 | interpretation/history/benchmark |
+| GET | `/companies/{company_id}/financial-record-comparison?record_a_id=&record_b_id=` | UE-S4-06 | owned confirmed periods, saved results, applicable dated benchmark and interpolated percentile |
+| GET | `/companies/{company_id}/financial-indicator-history?limit=12` | UE-S4-06 | owned confirmed history, capped at 24 periods; returns immutable saved results |
 | GET | `/companies/{company_id}/dashboard` | UE-S4-07 | aggregate read optimized for screen |
 
 ## Tax / notifications

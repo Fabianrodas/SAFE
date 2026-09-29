@@ -517,6 +517,56 @@ async def list_financial_records(
     return [await _draft_response(session, row) for row in rows]
 
 
+async def list_company_financial_indicator_history(
+    session: AsyncSession, user_id: UUID, company_id: UUID, limit: int
+) -> list[dict[str, object]]:
+    """Return immutable, saved indicator values for recent confirmed periods."""
+    await _company_context(session, user_id, company_id)
+    rows = (
+        await session.execute(
+            text(
+                "WITH recent_records AS ("
+                "SELECT registro_financiero_id,periodo,version,estado "
+                "FROM public.registro_financiero WHERE empresa_id=:company_id "
+                "AND estado IN ('VIGENTE','REEMPLAZADO') "
+                "ORDER BY periodo DESC,version DESC LIMIT :limit) "
+                "SELECT record.registro_financiero_id,record.periodo,record.version,"
+                "record.estado,indicator.codigo,result.valor,result.semaforo::text AS semaforo "
+                "FROM recent_records record "
+                "LEFT JOIN public.resultado_indicador result "
+                "USING (registro_financiero_id) "
+                "LEFT JOIN public.indicador indicator USING (indicador_id) "
+                "ORDER BY record.periodo DESC,record.version DESC,indicator.factor,indicator.codigo"
+            ),
+            {"company_id": company_id, "limit": limit},
+        )
+    ).mappings()
+    history: dict[UUID, dict[str, object]] = {}
+    for row in rows:
+        record_id = row["registro_financiero_id"]
+        item = history.setdefault(
+            record_id,
+            {
+                "id": str(record_id),
+                "periodo": row["periodo"].isoformat(),
+                "version": row["version"],
+                "estado": row["estado"],
+                "indicadores": [],
+            },
+        )
+        if row["codigo"] is not None:
+            indicadores = item["indicadores"]
+            if isinstance(indicadores, list):
+                indicadores.append(
+                    {
+                        "codigo": str(row["codigo"]),
+                        "valor": str(row["valor"]) if row["valor"] is not None else None,
+                        "semaforo": row["semaforo"],
+                    }
+                )
+    return list(history.values())
+
+
 async def get_financial_draft(
     session: AsyncSession, user_id: UUID, company_id: UUID, draft_id: UUID
 ) -> dict[str, object]:

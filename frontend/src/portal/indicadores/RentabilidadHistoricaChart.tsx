@@ -1,40 +1,37 @@
-import type { RegistroFinanciero } from '@/portal/types'
-import { calcularIndicadores } from '@/portal/financiero/calculo'
+import type { FinancialIndicatorHistoryRecord } from '@/api/public'
 import { formatPeriodo } from '@/portal/financiero/formato'
 import { Card } from '@/portal/components/Card'
+import { buildTimeSeriesSegments, HISTORICAL_CHART_HEIGHT, HISTORICAL_CHART_WIDTH } from './chart-series'
 
-const CHART_HEIGHT = 200
-const CHART_WIDTH = 560
-
-function buildPoints(values: number[], max: number) {
-  if (values.length < 2) return ''
-  const step = CHART_WIDTH / (values.length - 1)
-  return values
-    .map((value, index) => `${(index * step).toFixed(1)},${(CHART_HEIGHT - (value / max) * CHART_HEIGHT).toFixed(1)}`)
-    .join(' ')
-}
-
-export function RentabilidadHistoricaChart({ registros }: { registros: RegistroFinanciero[] }) {
-  const ordenados = [...registros]
-    .filter((r) => r.estado === 'VIGENTE')
+export function RentabilidadHistoricaChart({ historial }: { historial: FinancialIndicatorHistoryRecord[] }) {
+  const ordenados = [...historial]
     .sort((a, b) => a.periodo.localeCompare(b.periodo))
     .slice(-12)
+  const valores = (codigo: string) => ordenados.map((record) => {
+    const value = record.indicadores.find((indicator) => indicator.codigo === codigo)?.valor
+    if (value === null || value === undefined) return null
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+  })
+  const margen = valores('REN_04')
+  const roe = valores('REN_08')
+  const datosDisponibles = [...margen, ...roe].filter((value): value is number => value !== null)
+  const max = Math.max(...datosDisponibles, 0.01) * 1.15
+  const margenSegments = buildTimeSeriesSegments(margen, max)
+  const roeSegments = buildTimeSeriesSegments(roe, max)
 
   return (
     <Card as="section" padding="lg">
       <h2 className="text-[16px] font-semibold">Rentabilidad histórica</h2>
       <p className="mt-1 text-[12px] text-ink-500">Margen neto (REN_04) y ROE (REN_08) · 12 periodos</p>
 
-      {ordenados.length < 2 ? (
+      {ordenados.length < 2 || (margenSegments.length === 0 && roeSegments.length === 0) ? (
         <div className="mt-4 grid place-items-center rounded-lg border border-dashed border-line py-14">
-          <p className="max-w-[30ch] text-center text-[13px] text-ink-500">Sin periodos para graficar</p>
+          <p className="max-w-[30ch] text-center text-[13px] text-ink-500">Sin suficientes resultados REN_04 y REN_08 guardados</p>
         </div>
       ) : (
         <>
           {(() => {
-            const margen = ordenados.map((r) => calcularIndicadores(r).find((i) => i.codigo === 'REN_04')!.valor)
-            const roe = ordenados.map((r) => calcularIndicadores(r).find((i) => i.codigo === 'REN_08')!.valor)
-            const max = Math.max(...margen, ...roe) * 1.15
             const yTicks = [max, max / 2, 0].map((v) => `${Math.round(v * 100)}%`)
 
             return (
@@ -42,7 +39,7 @@ export function RentabilidadHistoricaChart({ registros }: { registros: RegistroF
                 <div className="mt-3.5 flex gap-2.5">
                   <div
                     className="num flex flex-none flex-col justify-between py-0.5 text-right text-[11px] text-ink-500"
-                    style={{ height: CHART_HEIGHT }}
+                    style={{ height: HISTORICAL_CHART_HEIGHT }}
                   >
                     {yTicks.map((t) => (
                       <span key={t}>{t}</span>
@@ -50,16 +47,16 @@ export function RentabilidadHistoricaChart({ registros }: { registros: RegistroF
                   </div>
                   <div
                     className="relative min-w-0 flex-1 border-b border-l border-line/70"
-                    style={{ height: CHART_HEIGHT }}
+                    style={{ height: HISTORICAL_CHART_HEIGHT }}
                   >
                     <svg
-                      viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+                      viewBox={`0 0 ${HISTORICAL_CHART_WIDTH} ${HISTORICAL_CHART_HEIGHT}`}
                       preserveAspectRatio="none"
                       className="absolute inset-0 h-full w-full"
                       aria-label="Margen neto y ROE por periodo"
                     >
-                      <polyline points={buildPoints(margen, max)} fill="none" stroke="var(--color-navy-500)" strokeWidth={6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-                      <polyline points={buildPoints(roe, max)} fill="none" stroke="var(--color-emerald-brand)" strokeWidth={6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                      {margenSegments.map((points, index) => <polyline key={`margen-${index}`} points={points} fill="none" stroke="var(--color-navy-500)" strokeWidth={6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
+                      {roeSegments.map((points, index) => <polyline key={`roe-${index}`} points={points} fill="none" stroke="var(--color-emerald-brand)" strokeWidth={6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
                     </svg>
                   </div>
                 </div>

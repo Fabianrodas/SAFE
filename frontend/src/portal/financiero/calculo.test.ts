@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balanceCuadrado, calcularIndicadores } from './calculo'
+import { balanceCuadrado, calcularIndicadores, calcularSaludDesdeIndicadores } from './calculo'
 import { crearRegistroVacio } from './wizard-steps'
 
 describe('financial balance tolerance', () => {
@@ -54,5 +54,20 @@ describe('financial balance tolerance', () => {
     expect(values.SOL_01).toBe(0.25)
     expect(values.GES_04).toBe(36.5)
     expect(values.REN_04).toBe(0.3)
+  })
+})
+
+describe('persisted financial health score', () => {
+  it('derives the factor and total scores from persisted traffic lights', () => {
+    const result = calcularSaludDesdeIndicadores([
+      { factor: 'LIQUIDEZ', semaforo: 'VERDE' },
+      { factor: 'SOLVENCIA', semaforo: 'AMARILLO' },
+      { factor: 'GESTION', semaforo: 'ROJO' },
+      { factor: 'RENTABILIDAD', semaforo: 'NO_DISPONIBLE' },
+    ])
+
+    expect(result.factores.map((factor) => factor.puntaje)).toEqual([100, 55, 15, 0])
+    expect(result.puntaje).toBe(41.75)
+    expect(result.etiqueta).toBe('En riesgo')
   })
 })

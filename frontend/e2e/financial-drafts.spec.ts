@@ -109,12 +109,23 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
   let saveAttempts = 0
   const recordId = 'eb39519a-7654-4bc5-8f22-e0f9bdd98d25'
   const indicatorReads: number[] = []
+  const persistedRecordStatuses: number[] = []
+  const financialRecordResponses: string[] = []
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
       consoleErrors.push(message.text())
+    }
+  })
+  page.on('response', (response) => {
+    const url = new URL(response.url())
+    if (url.pathname.includes('financial-records')) {
+      financialRecordResponses.push(`${response.status()} ${url.pathname}`)
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-records/${recordId}`) {
+      persistedRecordStatuses.push(response.status())
     }
   })
 
@@ -153,6 +164,19 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
     }
     if (url.pathname === '/api/v1/me/financial-records') {
       return route.fulfill({ json: saved ? [saved] : [] })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-indicator-history`) {
+      return route.fulfill({ json: saved ? [{
+        id: recordId,
+        periodo: '2026-08-01',
+        version: 1,
+        estado: 'VIGENTE',
+        indicadores: [
+          { codigo: 'LIQ_01', valor: '2.000000', semaforo: 'VERDE' },
+          { codigo: 'REN_04', valor: '0.120000', semaforo: 'VERDE' },
+          { codigo: 'REN_08', valor: '0.300000', semaforo: 'VERDE' },
+        ],
+      }] : [] })
     }
     if (url.pathname === `/api/v1/companies/${company.id}/financial-records/${recordId}`) {
       return saved && (saved as Record<string, unknown>).estado === 'VIGENTE'
@@ -198,12 +222,77 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
   await expect(page.getByText('VIGENTE', { exact: true })).toBeVisible()
 
   await page.reload()
+  await expect.poll(() => persistedRecordStatuses, { message: JSON.stringify(financialRecordResponses) }).toEqual([200])
   await expect(page.getByText('VIGENTE', { exact: true })).toBeVisible()
   await page.goto('/app/indicadores')
   await expect(page.getByRole('heading', { name: 'Indicadores financieros' })).toBeVisible()
+  await expect(page.getByText('2.00', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Ver todos los indicadores' }).click()
+  await expect(page.getByRole('heading', { name: 'Todos los indicadores' })).toBeVisible()
   await expect(page.getByText('2.00', { exact: true })).toBeVisible()
   expect(indicatorReads.length).toBeGreaterThan(0)
   expect(confirmationAttempts).toBe(2)
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
+})
+
+test('compara resultados financieros guardados y percentiles sectoriales vigentes', async ({ page }) => {
+  const recordA = '822f2d4d-9e40-471a-8ae2-29185474eb33'
+  const recordB = '8f864f74-8e29-4f6b-ae6e-d9593b13c6e9'
+  const records = [
+    { id: recordB, empresa_id: company.id, periodo: '2026-10-01', version: 1, estado: 'VIGENTE' },
+    { id: recordA, empresa_id: company.id, periodo: '2026-07-01', version: 1, estado: 'REEMPLAZADO' },
+  ]
+  const comparison = {
+    periodo_a: { id: recordA, periodo: '2026-07-01', version: 1 },
+    periodo_b: { id: recordB, periodo: '2026-10-01', version: 1 },
+    indicadores: [{
+      codigo: 'LIQ_01', factor: 'LIQUIDEZ', nombre: 'Liquidez corriente', unidad: 'RATIO',
+      a: { valor: '2.000000', semaforo: 'VERDE' },
+      b: { valor: '5.000000', semaforo: 'VERDE' },
+      variacion: '3.000000', variacion_porcentual: '1.500000',
+      benchmark: {
+        id: 'benchmark-1', periodo_referencia: '2026-08-01', fuente: 'Muestra verificada',
+        cantidad_muestra: 100, percentiles: ['1', '2', '3', '4', '5'],
+        percentil_estimado: '90.000', posicion: 'DENTRO_P10_P90',
+      },
+    }],
+  }
+  const comparisonWithoutBenchmark = {
+    ...comparison,
+    periodo_a: comparison.periodo_b,
+    periodo_b: comparison.periodo_a,
+    indicadores: comparison.indicadores.map((row) => ({
+      ...row,
+      a: row.b,
+      b: row.a,
+      variacion: '-3.000000',
+      variacion_porcentual: '-0.600000',
+      benchmark: null,
+    })),
+  }
+  const calls: string[] = []
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/companies') return route.fulfill({ json: [company] })
+    if (url.pathname === '/api/v1/me/financial-records') return route.fulfill({ json: records })
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-record-comparison`) {
+      calls.push(url.search)
+      return route.fulfill({ json: url.searchParams.get('record_b_id') === recordA
+        ? comparisonWithoutBenchmark
+        : comparison })
+    }
+    return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+  })
+
+  await page.goto('/app/indicadores/comparar')
+  await expect(page.getByRole('heading', { name: 'Comparar indicadores' })).toBeVisible()
+  await expect(page.getByText('Liquidez corriente', { exact: true })).toBeVisible()
+  await expect(page.getByText('P90.0 · muestra 100', { exact: true })).toBeVisible()
+  await expect(page.getByText('Muestra verificada · Agosto de 2026', { exact: true })).toBeVisible()
+  await page.getByLabel('Periodo A').selectOption(recordB)
+  await page.getByLabel('Periodo B').selectOption(recordA)
+  await expect(page.getByText('Sin benchmark aplicable', { exact: true })).toBeVisible()
+  expect(calls.length).toBeGreaterThan(0)
 })

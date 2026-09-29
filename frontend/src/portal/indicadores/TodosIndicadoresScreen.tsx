@@ -1,11 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { TrendingDown, TrendingUp } from 'lucide-react'
+import {
+  getCompanyFinancialIndicators,
+  getMyFinancialRecords,
+  type FinancialDraftRecord,
+  type PersistedFinancialIndicator,
+} from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { FactorIndicador, SemaforoIndicador } from '@/portal/types'
 import { calcularIndicadores } from '@/portal/financiero/calculo'
 import { formatPeriodo } from '@/portal/financiero/formato'
-import { BENCHMARKS_SECTORIALES } from './benchmarks'
+import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { Badge } from '@/portal/components/Badge'
 
 const FACTOR_LABEL: Record<FactorIndicador, string> = {
@@ -22,35 +27,96 @@ const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
   NO_DISPONIBLE: 'bg-surface text-ink-500',
 }
 
-function formatBenchmark(codigo: string, unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS'): string {
-  const valor = BENCHMARKS_SECTORIALES[codigo]
-  if (valor === undefined) return '—'
-  if (unidad === 'PORCENTAJE') return `${(valor * 100).toFixed(1)}%`
-  if (unidad === 'DIAS') return `${Math.round(valor)} días`
-  if (unidad === 'VECES') return `${valor.toFixed(2)}x`
-  return valor.toFixed(2)
-}
-
 export function TodosIndicadoresScreen() {
   const navigate = useNavigate()
   const { empresaActiva, registrosFinancieros } = usePortalData()
   const [busqueda, setBusqueda] = useState('')
   const [factorFiltro, setFactorFiltro] = useState<'todos' | FactorIndicador>('todos')
   const [semaforoFiltro, setSemaforoFiltro] = useState<'todos' | SemaforoIndicador>('todos')
+  const [persistidos, setPersistidos] = useState<{ recordId: string; rows: PersistedFinancialIndicator[] } | null>(null)
+  const [apiError, setApiError] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [registrosPersistidos, setRegistrosPersistidos] = useState<{
+    companyId: string
+    rows: ReturnType<typeof registroDesdeBorrador>[]
+  } | null>(null)
+  const [recordsApiError, setRecordsApiError] = useState(false)
+  const [recordsRetry, setRecordsRetry] = useState(0)
 
-  const registros = registrosFinancieros[empresaActiva.id] ?? []
+  useEffect(() => {
+    let cancelled = false
+    getMyFinancialRecords()
+      .then((rows: FinancialDraftRecord[]) => {
+        if (!cancelled) {
+          setRegistrosPersistidos({
+            companyId: empresaActiva.id,
+            rows: rows.map(registroDesdeBorrador),
+          })
+          setRecordsApiError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRegistrosPersistidos(null)
+          setRecordsApiError(true)
+        }
+      })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, recordsRetry])
+
+  const registros = registrosPersistidos?.companyId === empresaActiva.id
+    ? registrosPersistidos.rows
+    : registrosFinancieros[empresaActiva.id] ?? []
   const registro = [...registros].filter((r) => r.estado === 'VIGENTE').sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
+  const currentRecordId = registro?.id
 
-  // Compute anterior before early return (plain derivation, safe when registro is undefined)
-  const anterior = [...registros]
-    .filter((r) => r.estado === 'VIGENTE' && r.periodo < (registro?.periodo ?? ''))
-    .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
-  const indicadoresAnterior = anterior ? calcularIndicadores(anterior) : []
+  useEffect(() => {
+    if (!currentRecordId || !/^[0-9a-f-]{36}$/i.test(currentRecordId)) return
+    let cancelled = false
+    getCompanyFinancialIndicators(empresaActiva.id, currentRecordId)
+      .then((rows) => {
+        if (!cancelled) {
+          setPersistidos({ recordId: currentRecordId, rows })
+          setApiError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPersistidos(null)
+          setApiError(true)
+        }
+      })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, currentRecordId, retry])
 
   // Memoize calcularIndicadores result on registro (MUST be unconditional, before early return)
   const indicadores = useMemo(() => {
-    return registro ? calcularIndicadores(registro) : []
-  }, [registro])
+    if (!registro) return []
+    const locales = calcularIndicadores(registro)
+    if (persistidos?.recordId !== registro.id) return locales
+    return persistidos.rows.flatMap((row) => {
+      const local = locales.find((item) => item.codigo === row.codigo)
+      if (!local) return []
+      const unavailable = row.valor === null
+      const value = unavailable ? 0 : Number(row.valor)
+      const formatted = unavailable
+        ? 'No disponible'
+        : row.unidad === 'PORCENTAJE'
+          ? `${(value * 100).toFixed(1)}%`
+          : row.unidad === 'DIAS'
+            ? `${Math.round(value)} días`
+            : row.unidad === 'VECES'
+              ? `${value.toFixed(2)}x`
+              : value.toFixed(2)
+      return [{
+        ...local,
+        nombre: row.nombre,
+        valor: value,
+        valorFormateado: formatted,
+        semaforo: unavailable || row.semaforo === null ? 'NO_DISPONIBLE' as const : row.semaforo,
+      }]
+    })
+  }, [registro, persistidos])
 
   // Memoize filtrados with stable indicadores reference (MUST be unconditional, before early return)
   const filtrados = useMemo(() => {
@@ -69,21 +135,23 @@ export function TodosIndicadoresScreen() {
         <button type="button" onClick={() => navigate('/app/indicadores')} className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500">
           ← Indicadores
         </button>
-        <p className="text-[14px] text-ink-700">{empresaActiva.nombre} todavía no tiene periodos vigentes.</p>
+        {recordsApiError ? (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <span>No pudimos cargar los periodos guardados.</span>
+            <button type="button" onClick={() => setRecordsRetry((attempt) => attempt + 1)} className="font-semibold underline">Reintentar</button>
+          </div>
+        ) : (
+          <p className="text-[14px] text-ink-700">{empresaActiva.nombre} todavía no tiene periodos vigentes.</p>
+        )}
       </section>
     )
   }
 
+  const indicadoresActuales = persistidos?.recordId === registro.id
+
   const grupos = (['LIQUIDEZ', 'SOLVENCIA', 'GESTION', 'RENTABILIDAD'] as FactorIndicador[])
     .map((factor) => ({ factor, items: filtrados.filter((i) => i.factor === factor) }))
     .filter((g) => g.items.length > 0)
-
-  const tendencia = (codigo: string, valorActual: number, mejorSiMayor: boolean) => {
-    const previo = indicadoresAnterior.find((i) => i.codigo === codigo)
-    if (!previo) return null
-    const sube = valorActual > previo.valor
-    return { sube, favorable: mejorSiMayor ? sube : !sube }
-  }
 
   return (
     <section className="flex flex-col gap-5">
@@ -94,6 +162,17 @@ export function TodosIndicadoresScreen() {
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Todos los indicadores</h1>
         <p className="mt-1.5 text-[14.5px] text-ink-700">Solo indicadores en fase MVP. {formatPeriodo(registro.periodo)}</p>
       </div>
+
+      {apiError ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>Los valores visibles son provisionales porque no pudimos cargar los resultados guardados.</span>
+          <button type="button" onClick={() => setRetry((attempt) => attempt + 1)} className="font-semibold underline">Reintentar</button>
+        </div>
+      ) : !indicadoresActuales ? (
+        <p role="status" className="text-sm text-ink-500">Cargando resultados financieros guardados…</p>
+      ) : (
+        <p className="text-sm text-ink-500">Los indicadores y semáforos corresponden al cálculo guardado al confirmar el periodo.</p>
+      )}
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
@@ -131,6 +210,7 @@ export function TodosIndicadoresScreen() {
             <option value="VERDE">Verde</option>
             <option value="AMARILLO">Amarillo</option>
             <option value="ROJO">Rojo</option>
+            <option value="NO_DISPONIBLE">No disponible</option>
           </select>
         </div>
       </div>
@@ -150,14 +230,12 @@ export function TodosIndicadoresScreen() {
                     <th scope="col" className="px-4.5 py-2.5 text-[11px] font-semibold uppercase">Indicador</th>
                     <th scope="col" className="px-2 py-2.5 text-right text-[11px] font-semibold uppercase">Valor</th>
                     <th scope="col" className="px-2 py-2.5 text-[11px] font-semibold uppercase">Unidad</th>
-                    <th scope="col" className="px-2 py-2.5 text-center text-[11px] font-semibold uppercase">Tendencia</th>
                     <th scope="col" className="px-2 py-2.5 text-[11px] font-semibold uppercase">Semáforo</th>
-                    <th scope="col" className="px-4.5 py-2.5 text-right text-[11px] font-semibold uppercase">Benchmark</th>
+                    <th scope="col" className="px-4.5 py-2.5 text-right text-[11px] font-semibold uppercase">Historial</th>
                   </tr>
                 </thead>
                 <tbody>
                   {g.items.map((i) => {
-                    const t = tendencia(i.codigo, i.valor, i.mejorSiMayor)
                     return (
                       <tr key={i.codigo} className="border-t border-line/70">
                         <td className="px-4.5 py-2.5">
@@ -166,21 +244,12 @@ export function TodosIndicadoresScreen() {
                         </td>
                         <td className="num px-2 py-2.5 text-right font-semibold">{i.valorFormateado}</td>
                         <td className="px-2 py-2.5 text-[12.5px] text-ink-700">{i.unidad}</td>
-                        <td className="px-2 py-2.5 text-center">
-                          {t ? (
-                            t.sube ? (
-                              <TrendingUp className={`inline h-[15px] w-[15px] ${t.favorable ? 'text-emerald-deep' : 'text-destructive'}`} aria-label="Sube vs. periodo anterior" />
-                            ) : (
-                              <TrendingDown className={`inline h-[15px] w-[15px] ${t.favorable ? 'text-emerald-deep' : 'text-destructive'}`} aria-label="Baja vs. periodo anterior" />
-                            )
-                          ) : (
-                            <span className="text-[11.5px] text-ink-500">—</span>
-                          )}
-                        </td>
                         <td className="px-2 py-2.5">
                           <Badge size="xs" className={SEMAFORO_BADGE[i.semaforo]}>{i.semaforo}</Badge>
                         </td>
-                        <td className="num px-4.5 py-2.5 text-right text-ink-700">{formatBenchmark(i.codigo, i.unidad)}</td>
+                        <td className="px-4.5 py-2.5 text-right">
+                          <button type="button" onClick={() => navigate('/app/indicadores/comparar')} className="font-semibold text-navy-600 underline">Comparar periodos</button>
+                        </td>
                       </tr>
                     )
                   })}

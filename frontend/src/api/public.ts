@@ -173,6 +173,42 @@ export type PersistedFinancialIndicator = {
   magnitudes: { codigo: string; version: string; expresion: string }[]
 }
 
+export type FinancialIndicatorComparison = {
+  periodo_a: { id: string; periodo: string; version: number }
+  periodo_b: { id: string; periodo: string; version: number }
+  indicadores: {
+    codigo: string
+    factor: PersistedFinancialIndicator['factor']
+    nombre: string
+    unidad: PersistedFinancialIndicator['unidad']
+    a: { valor: string | null; semaforo: PersistedFinancialIndicator['semaforo'] }
+    b: { valor: string | null; semaforo: PersistedFinancialIndicator['semaforo'] }
+    variacion: string | null
+    variacion_porcentual: string | null
+    benchmark: {
+      id: string
+      periodo_referencia: string
+      fuente: string
+      cantidad_muestra: number
+      percentiles: string[]
+      percentil_estimado: string | null
+      posicion: 'POR_DEBAJO_P10' | 'DENTRO_P10_P90' | 'POR_ENCIMA_P90'
+    } | null
+  }[]
+}
+
+export type FinancialIndicatorHistoryRecord = {
+  id: string
+  periodo: string
+  version: number
+  estado: 'VIGENTE' | 'REEMPLAZADO'
+  indicadores: {
+    codigo: string
+    valor: string | null
+    semaforo: PersistedFinancialIndicator['semaforo']
+  }[]
+}
+
 export type SaveFinancialDraft = {
   periodo: string
   valores: Record<string, string>
@@ -222,6 +258,8 @@ export function getCompanyFinancialRecord(companyId: string, recordId: string): 
 }
 
 const financialIndicatorRequests = new Map<string, Promise<PersistedFinancialIndicator[]>>()
+const financialComparisonRequests = new Map<string, Promise<FinancialIndicatorComparison>>()
+const financialHistoryRequests = new Map<string, Promise<FinancialIndicatorHistoryRecord[]>>()
 
 export function getCompanyFinancialIndicators(
   companyId: string,
@@ -234,6 +272,36 @@ export function getCompanyFinancialIndicators(
     `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}/indicators`,
   ).finally(() => { financialIndicatorRequests.delete(key) })
   financialIndicatorRequests.set(key, pending)
+  return pending
+}
+
+export function getCompanyFinancialRecordComparison(
+  companyId: string,
+  recordAId: string,
+  recordBId: string,
+): Promise<FinancialIndicatorComparison> {
+  const key = `${companyId}:${recordAId}:${recordBId}`
+  const existing = financialComparisonRequests.get(key)
+  if (existing) return existing
+  const query = new URLSearchParams({ record_a_id: recordAId, record_b_id: recordBId })
+  const pending = request<FinancialIndicatorComparison>(
+    `/companies/${encodeURIComponent(companyId)}/financial-record-comparison?${query.toString()}`,
+  ).finally(() => { financialComparisonRequests.delete(key) })
+  financialComparisonRequests.set(key, pending)
+  return pending
+}
+
+export function getCompanyFinancialIndicatorHistory(
+  companyId: string,
+  limit = 12,
+): Promise<FinancialIndicatorHistoryRecord[]> {
+  const key = `${companyId}:${limit}`
+  const existing = financialHistoryRequests.get(key)
+  if (existing) return existing
+  const pending = request<FinancialIndicatorHistoryRecord[]>(
+    `/companies/${encodeURIComponent(companyId)}/financial-indicator-history?limit=${limit}`,
+  ).finally(() => { financialHistoryRequests.delete(key) })
+  financialHistoryRequests.set(key, pending)
   return pending
 }
 
