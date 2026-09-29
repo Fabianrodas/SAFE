@@ -14,9 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_system_log
 from app.core.config import Settings
-from app.core.errors import ForbiddenError, UnauthenticatedError
+from app.core.errors import (
+    ForbiddenError,
+    ServiceUnavailableError,
+    UnauthenticatedError,
+)
 from app.modules.identity.registration import PASSWORD_HASHER
 from app.modules.identity.schemas import LoginRequest, SessionUserResponse
+from app.modules.identity.totp import valid_totp_step
 
 _DUMMY_ARGON2_DIGEST = (
     "$argon2id$v=19$m=65536,t=3,p=4$1Yk+ZUrrMQp8psoZ5W9/xg$"
@@ -171,6 +176,38 @@ async def login(
         raise UnauthenticatedError("INVALID_CREDENTIALS", "Correo o contraseña incorrectos.")
     if not row["correo_verificado"]:
         raise ForbiddenError("EMAIL_NOT_VERIFIED", "Verifica tu correo antes de iniciar sesión.")
+    if row["mfa_habilitado"]:
+        if payload.mfa_code is None:
+            raise ForbiddenError("MFA_CODE_REQUIRED", "Ingresa el codigo de autenticacion.")
+        if settings.mfa_encryption_key is None:
+            raise ServiceUnavailableError(
+                "MFA_ENCRYPTION_NOT_CONFIGURED", "La autenticacion en dos pasos no esta disponible."
+            )
+        secret = await session.scalar(
+            text(
+                "SELECT pgp_sym_decrypt(mfa_secret_enc, :key) "
+                "FROM public.usuario WHERE usuario_id=:id AND mfa_habilitado=true"
+            ),
+            {"key": settings.mfa_encryption_key.get_secret_value(), "id": row["usuario_id"]},
+        )
+        step = valid_totp_step(secret, payload.mfa_code) if secret else None
+        if step is None:
+            raise UnauthenticatedError(
+                "MFA_INVALID_CODE", "El codigo de autenticacion no es valido."
+            )
+        consumed_step = await session.scalar(
+            text(
+                "UPDATE public.usuario SET mfa_last_used_step=:step "
+                "WHERE usuario_id=:id AND mfa_habilitado=true "
+                "AND (mfa_last_used_step IS NULL OR mfa_last_used_step < :step) "
+                "RETURNING usuario_id"
+            ),
+            {"id": row["usuario_id"], "step": step},
+        )
+        if consumed_step is None:
+            raise UnauthenticatedError(
+                "MFA_INVALID_CODE", "El codigo de autenticacion no es valido."
+            )
 
     raw_session = secrets.token_urlsafe(32)
     duration = (

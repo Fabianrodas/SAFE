@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     database_echo: bool = False
 
     email_verification_ttl_minutes: int = Field(default=30, ge=5, le=1440)
+    password_reset_ttl_minutes: int = Field(default=30, ge=5, le=1440)
+    mfa_encryption_key: SecretStr | None = None
     frontend_base_url: str = "http://localhost:5173"
     email_sink_dir: Path = BACKEND_ROOT / ".email-sink"
 
@@ -141,6 +143,12 @@ class Settings(BaseSettings):
             insecure = [o for o in self.cors_origins if not o.startswith("https://")]
             if insecure:
                 raise ValueError(f"los orígenes de {self.environment} deben usar https: {insecure}")
+        if self.environment in ("staging", "production") and (
+            self.mfa_encryption_key is None or len(self.mfa_encryption_key.get_secret_value()) < 32
+        ):
+            raise ValueError(
+                "SAFE_MFA_ENCRYPTION_KEY es obligatoria y debe tener al menos 32 caracteres"
+            )
         if self.cookie_samesite == "none" and not self.cookie_secure:
             raise ValueError("SameSite=None exige cookies Secure")
         return self

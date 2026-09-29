@@ -10,6 +10,7 @@ PRODUCTION = {
     "environment": "production",
     "database_url": "postgresql://safe_app:x@db:5432/safe_prod",
     "cors_origins": ["https://app.safe.ec"],
+    "mfa_encryption_key": "test-only-key-that-is-at-least-32-characters-long",
 }
 
 
@@ -26,6 +27,9 @@ def test_reads_environment_with_safe_prefix(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("SAFE_DEBUG", "true")
     monkeypatch.setenv("SAFE_DATABASE_URL", "postgresql://safe_app:x@127.0.0.1:5432/s")
     monkeypatch.setenv("SAFE_CORS_ORIGINS", "https://staging.safe.ec")
+    monkeypatch.setenv(
+        "SAFE_MFA_ENCRYPTION_KEY", "test-only-key-that-is-at-least-32-characters-long"
+    )
 
     settings = Settings(_env_file=None)
 

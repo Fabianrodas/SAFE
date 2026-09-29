@@ -42,6 +42,31 @@ export type SessionUser = {
 }
 
 export type LoginResponse = { user: SessionUser }
+export type AccountResponse = {
+  user_id: string
+  nombres: string
+  apellidos: string
+  email: string
+  email_verified: boolean
+  telefono: string
+  pais: string
+  ciudad: string
+  mfa_enabled: boolean
+}
+export type AccountPatch = Partial<Pick<AccountResponse, 'nombres' | 'apellidos' | 'email' | 'telefono' | 'pais' | 'ciudad'>> & {
+  password?: string
+}
+export type UserPreferences = {
+  notificaciones_internas: boolean
+  notificaciones_correo: boolean
+  recordatorios_tributarios: boolean
+  notificaciones_contacto: boolean
+  notificaciones_suscripcion: boolean
+  frecuencia_resumen: 'NINGUNA' | 'SEMANAL' | 'MENSUAL'
+  modo_guiado: boolean
+}
+export type PreferencePatch = Partial<UserPreferences>
+export type MfaSetupResponse = { secret: string; otpauth_uri: string }
 
 export class ApiRequestError extends Error {
   constructor(
@@ -113,6 +138,7 @@ export async function loginAccount(
   correo: string,
   password: string,
   recordarme: boolean,
+  mfaCode?: string,
 ): Promise<LoginResponse> {
   const csrfToken = await getCsrfToken()
   return request<LoginResponse>('/auth/login', {
@@ -122,7 +148,7 @@ export async function loginAccount(
       Accept: 'application/json',
       'X-CSRF-Token': csrfToken,
     },
-    body: JSON.stringify({ correo, password, recordarme }),
+    body: JSON.stringify({ correo, password, recordarme, mfa_code: mfaCode }),
   })
 }
 
@@ -131,5 +157,86 @@ export async function logoutAccount(): Promise<void> {
   await request<void>('/auth/logout', {
     method: 'POST',
     headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+  })
+}
+
+export function getAccount(): Promise<AccountResponse> {
+  return request<AccountResponse>('/account')
+}
+
+export async function updateAccount(payload: AccountPatch): Promise<AccountResponse> {
+  const csrfToken = await getCsrfToken()
+  const { email, ...editable } = payload
+  return request<AccountResponse>('/account', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ ...editable, ...(email === undefined ? {} : { correo: email }) }),
+  })
+}
+
+export function getAccountPreferences(): Promise<UserPreferences> {
+  return request<UserPreferences>('/account/preferences')
+}
+
+export async function updateAccountPreferences(payload: PreferencePatch): Promise<UserPreferences> {
+  const csrfToken = await getCsrfToken()
+  return request<UserPreferences>('/account/preferences', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  await request<void>('/account/password/change', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  })
+}
+
+export async function requestPasswordReset(correo: string): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  await request<void>('/auth/password/forgot', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ correo }),
+  })
+}
+
+export async function resetPassword(token: string, password: string): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  await request<void>('/auth/password/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ token, password }),
+  })
+}
+
+export async function setupMfa(password: string): Promise<MfaSetupResponse> {
+  const csrfToken = await getCsrfToken()
+  return request<MfaSetupResponse>('/account/mfa/setup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ password }),
+  })
+}
+
+export async function enableMfa(code: string): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  await request<void>('/account/mfa/enable', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ code }),
+  })
+}
+
+export async function disableMfa(code: string, password: string): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  await request<void>('/account/mfa', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ code, password }),
   })
 }

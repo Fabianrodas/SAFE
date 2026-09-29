@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import safeLogoDark from '@/assets/safe-logo-dark.png'
+import { ApiRequestError } from '@/api/public'
 
 export function LoginPage({
   onIngresar,
@@ -14,7 +15,7 @@ export function LoginPage({
   onIrInicio,
   onIrCrearCuenta,
 }: {
-  onIngresar?: (correo: string, password: string, recordarme: boolean) => Promise<void>
+  onIngresar?: (correo: string, password: string, recordarme: boolean, mfaCode?: string) => Promise<void>
   onRecuperar: () => void
   onIrInicio?: () => void
   onIrCrearCuenta?: () => void
@@ -25,6 +26,8 @@ export function LoginPage({
   const [recordarme, setRecordarme] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  const [mfaCode, setMfaCode] = useState('')
+  const [requiresMfa, setRequiresMfa] = useState(false)
 
   async function submitLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -35,8 +38,13 @@ export function LoginPage({
     }
     setSubmitting(true)
     try {
-      await onIngresar(correo, password, recordarme)
+      await onIngresar(correo, password, recordarme, mfaCode || undefined)
     } catch (error) {
+      if (error instanceof ApiRequestError && error.code === 'MFA_CODE_REQUIRED') {
+        setRequiresMfa(true)
+        setFormError('Ingresa el código de tu aplicación de autenticación.')
+        return
+      }
       setFormError(error instanceof Error ? error.message : 'No pudimos iniciar sesión. Intenta nuevamente.')
     } finally {
       setSubmitting(false)
@@ -104,6 +112,22 @@ export function LoginPage({
                 </button>
               </div>
             </div>
+
+            {requiresMfa ? (
+              <div>
+                <Label htmlFor="login-mfa-code">Código de autenticación</Label>
+                <Input
+                  id="login-mfa-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={mfaCode}
+                  onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))}
+                  required
+                />
+              </div>
+            ) : null}
 
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
               <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700">

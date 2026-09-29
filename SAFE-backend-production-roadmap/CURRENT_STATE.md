@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** `UE-S1-05`; **status:** `IN_PROGRESS`.
-- **Ultima fase verificada por agente:** `UE-S1-04`. QA manual del usuario para UE-S1-01/02/03/04 sigue pendiente y se acumula para el final por instruccion del usuario.
+- **Active phase:** `UE-S2-01`; **status:** `IN_PROGRESS`. (UE-S1-05 completed and committed.)
+- **Ultima fase verificada por agente:** `UE-S1-05`. QA manual del usuario para UE-S1-01/02/03/04 sigue pendiente y se acumula para el final por instruccion del usuario.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -11,8 +11,8 @@
 - **Backend:** `python check.py` 7/7; pytest 149/149; Ruff, format, mypy, compileall y Alembic PASS. No hubo cambio de esquema.
 - **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
 - **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
-- **Commit UE-S1-04:** `PENDING` durante preparacion del checkpoint.
-- **Proximo paso exacto:** abrir plan/prompt UE-S1-05 (password reset, cuenta, preferencias y MFA), implementar primero flujo de restablecimiento con los tokens existentes y dejar preferencias/MFA dentro de los contratos de esta fase.
+- **Commit UE-S1-04:** `5a00988`.
+- **Proximo paso exacto:** abrir plan/prompt UE-S2-01 (catalogos empresariales y validacion de RUC), mantener las validaciones automatizadas antes de continuar y acumular QA manual para el cierre final por instruccion del usuario.
 
 ## Test evidence
 
@@ -244,3 +244,15 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - Playwright con Chrome local (fallback por falta de Chrome DevTools MCP): viewport 390x844; alta, acceptance legal, link local, verify, refresh y replay: PASS 1/1. Se detecto y arreglo doble POST bajo React StrictMode; ahora una request 200, sin request en refresh, replay 400. Sin errores JS; el navegador muestra el fallo HTTP 400 esperado para el caso negativo.
 - E2E limpio: `safe_dev` sigue en revision 0002, cero cuentas `qa-*`; solo se borraron archivos del sink de tests `duplicado-*`.
 - User QA sigue pendiente para el final: alta, abrir enlace del sink, verificar, recargar y reutilizar enlace para confirmar rechazo.
+
+### UE-S1-05 — checkpoint 2026-09-29
+
+- Fase implementada y verificada; D25 cierra la elección de TOTP en `14_DECISIONS_GATES.md`. El usuario instruyó continuar el roadmap sin detenerse a esperar QA manual; QA de aceptación humana permanece pendiente para revisión final.
+- Backend: solicitudes de recuperación anti-enumeración, token de un solo uso con hash/expiración, restablecer/cambiar contraseña con revocación de sesiones; perfil con cambio de correo y nueva verificación; preferencias persistidas con auditoría; MFA TOTP con secreto cifrado pgcrypto y bloqueo de replay.
+- Migración `0003_totp_account_security`; `safe_dev` y la base desechable están en head.
+- Frontend: recuperación y reset, formularios de cuenta, preferencias persistidas, cambio de contraseña y enrollment/login MFA integrados. Corregido un callback recursivo de preferencias detectado al integrar.
+- `backend/check.py`: 7/7 puertas; pytest 161/161; Ruff, formato, mypy, compileall, Alembic heads/current PASS.
+- Frontend: Vitest 26/26; ESLint 0 errores y 78 warnings heredados; `npm run build` PASS (warning existente de bundle principal ~1.16 MB).
+- Playwright Chrome 390x844: registro/verificación/replay, login/logout/refresh, reset por correo, persistencia de notificación tras reload, enrollment MFA y login con TOTP: PASS 1/1; sin errores JS. El E2E espera un periodo TOTP antes del primer login debido a la protección de replay. Cleanup QA reforzado para borrar auditorías donde la cuenta fue actor y preservar safe_dev sin filas QA.
+- User QA manual sigue pendiente; realizarlo junto con las fases anteriores al cierre final.
+- **Siguiente fase:** `UE-S2-01`, catálogos empresariales y validación RUC.

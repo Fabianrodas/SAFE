@@ -12,6 +12,8 @@ from app.core.config import Settings
 class EmailAdapter(Protocol):
     async def send_verification(self, *, email: str, token: str) -> None: ...
 
+    async def send_password_reset(self, *, email: str, token: str) -> None: ...
+
 
 class LocalFileEmailAdapter:
     """Guarda correos locales para inspección manual, fuera del repositorio."""
@@ -28,6 +30,15 @@ class LocalFileEmailAdapter:
             "to": email,
             "subject": "Verifica tu correo de SAFE",
             "verification_url": f"{self._frontend_base_url}/signup?{query}",
+        }
+        await asyncio.to_thread(self._write_message, message)
+
+    async def send_password_reset(self, *, email: str, token: str) -> None:
+        query = urlencode({"token": token})
+        message = {
+            "to": email,
+            "subject": "Restablece tu contrasena de SAFE",
+            "password_reset_url": f"{self._frontend_base_url}/reset-password?{query}",
         }
         await asyncio.to_thread(self._write_message, message)
 

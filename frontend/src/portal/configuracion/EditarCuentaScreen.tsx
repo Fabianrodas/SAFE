@@ -6,22 +6,57 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { updateAccount } from '@/api/public'
 
 export function EditarCuentaScreen() {
   const navigate = useNavigate()
-  const { user, updateUser } = useAuth()
+  const { user, updateUser, logout } = useAuth()
   const { empresas, empresaActiva, setEmpresaActiva } = usePortalData()
   const [nombres, setNombres] = useState(user?.nombres ?? '')
   const [apellidos, setApellidos] = useState(user?.apellidos ?? '')
   const [correo, setCorreo] = useState(user?.correo ?? '')
+  const [password, setPassword] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   if (!user) return null
 
   const handleCancelar = () => navigate('/app/configuracion')
 
-  const handleGuardar = () => {
-    updateUser({ nombres, apellidos, correo })
-    navigate('/app/configuracion')
+  const handleGuardar = async () => {
+    setSaveError('')
+    const emailChanged = correo.trim().toLowerCase() !== user.correo.toLowerCase()
+    if (emailChanged && !password) {
+      setSaveError('Confirma tu contraseña actual para cambiar el correo.')
+      return
+    }
+    setSaving(true)
+    try {
+      const account = await updateAccount({
+        nombres: nombres.trim(),
+        apellidos: apellidos.trim(),
+        email: correo.trim().toLowerCase(),
+        ...(emailChanged ? { password } : {}),
+      })
+      updateUser({
+        nombres: account.nombres,
+        apellidos: account.apellidos,
+        correo: account.email,
+        telefono: account.telefono,
+        pais: account.pais,
+        ciudad: account.ciudad,
+      })
+      if (emailChanged && !account.email_verified) {
+        await logout()
+        navigate('/login', { replace: true })
+        return
+      }
+      navigate('/app/configuracion')
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'No pudimos guardar los cambios.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -69,11 +104,27 @@ export function EditarCuentaScreen() {
             />
           </div>
         </div>
+        {correo.trim().toLowerCase() !== user.correo.toLowerCase() ? (
+          <div className="mt-4 max-w-sm">
+            <Label htmlFor="cuenta-current-password">Contraseña actual para confirmar el cambio de correo</Label>
+            <Input
+              id="cuenta-current-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="mt-1.5"
+            />
+          </div>
+        ) : null}
+        {saveError ? <p role="alert" className="mt-4 text-sm text-red-700">{saveError}</p> : null}
         <div className="mt-4.5 flex flex-wrap justify-end gap-2.5 border-t border-line-soft pt-4">
           <Button variant="outline" onClick={handleCancelar}>
             Cancelar
           </Button>
-          <Button onClick={handleGuardar}>Guardar</Button>
+          <Button onClick={() => void handleGuardar()} disabled={saving}>
+            {saving ? 'Guardando…' : 'Guardar'}
+          </Button>
         </div>
       </section>
 

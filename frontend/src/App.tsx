@@ -13,8 +13,16 @@ import { TrabajaConSafePage } from './components/TrabajaConSafePage'
 import { PostulacionPage } from './components/PostulacionPage'
 import { LoginPage } from './components/LoginPage'
 import { ForgotPasswordPage } from './components/ForgotPasswordPage'
+import { ResetPasswordPage } from './components/ResetPasswordPage'
 import { SignupPage } from './components/SignupPage'
-import { loginAccount, registerAccount, verifyEmail, type RegistrationRequest } from './api/public'
+import {
+  loginAccount,
+  registerAccount,
+  requestPasswordReset,
+  resetPassword,
+  verifyEmail,
+  type RegistrationRequest,
+} from './api/public'
 import { ContactoPage } from './components/ContactoPage'
 import { TerminosPage } from './components/TerminosPage'
 import { PrivacidadPage } from './components/PrivacidadPage'
@@ -186,8 +194,13 @@ function PublicLayout() {
   const goToPlanes = () => handleNavigate('planes')
   const goToPostulacion = () => handleNavigate('postulacion')
 
-  async function loginWithPassword(correo: string, password: string, recordarme: boolean) {
-    const response = await loginAccount(correo, password, recordarme)
+  async function loginWithPassword(
+    correo: string,
+    password: string,
+    recordarme: boolean,
+    mfaCode?: string,
+  ) {
+    const response = await loginAccount(correo, password, recordarme, mfaCode)
     login(mapSessionUser(response.user))
     const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
     navigate(destination?.startsWith('/app/') ? destination : '/app/dashboard', { replace: true })
@@ -257,6 +270,16 @@ function PublicLayout() {
             <ForgotPasswordPage
               onVolver={() => handleNavigate('login')}
               onIrInicio={() => handleNavigate('inicio')}
+              onSolicitar={requestPasswordReset}
+            />
+          }
+        />
+        <Route
+          path="/reset-password"
+          element={
+            <ResetPasswordPage
+              onRestablecer={resetPassword}
+              onIrLogin={() => handleNavigate('login')}
             />
           }
         />

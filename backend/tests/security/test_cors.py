@@ -86,6 +86,7 @@ def test_production_requires_explicit_https_origins() -> None:
         "_env_file": None,
         "environment": "production",
         "database_url": "postgresql://safe_app:x@db:5432/safe",
+        "mfa_encryption_key": "test-only-key-that-is-at-least-32-characters-long",
     }
 
     with pytest.raises(ValidationError, match="SAFE_CORS_ORIGINS"):

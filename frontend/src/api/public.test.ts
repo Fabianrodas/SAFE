@@ -5,6 +5,8 @@ import {
   loginAccount,
   logoutAccount,
   registerAccount,
+  updateAccount,
+  updateAccountPreferences,
   verifyEmail,
 } from './public'
 
@@ -21,6 +23,42 @@ describe('public SAFE API client', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/legal/documents/current', {
       credentials: 'include',
     })
+  })
+
+  it('sends TOTP with the second-factor login attempt', async () => {
+    const session = { user: { email: 'ana@example.org', role: 'EMPRESA' } }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(session), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(loginAccount('ana@example.org', 'CorrectHorseBattery123!', false, '123456')).resolves.toEqual(session)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/auth/login', expect.objectContaining({
+      body: JSON.stringify({ correo: 'ana@example.org', password: 'CorrectHorseBattery123!', recordarme: false, mfa_code: '123456' }),
+    }))
+  })
+
+  it('obtains CSRF and maps account/profile preference updates to the API contract', async () => {
+    const account = { email: 'ana@example.org', nombres: 'Ana' }
+    const preferences = { notificaciones_correo: false }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-account' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(account), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-preferences' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(preferences), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await updateAccount({ email: 'ana@example.org', nombres: 'Ana' })
+    await updateAccountPreferences({ notificaciones_correo: false })
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/account', expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({ nombres: 'Ana', correo: 'ana@example.org' }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/account/preferences', expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({ notificaciones_correo: false }),
+    }))
   })
 
   it('sends registration fields and preserves stable API errors', async () => {

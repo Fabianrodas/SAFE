@@ -9,16 +9,20 @@ from app.core.csrf import issue_csrf_cookie, require_csrf_token
 from app.core.errors import ConflictError, ServiceUnavailableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.email import EmailAdapter
+from app.modules.identity.recovery import issue_password_reset, reset_password
 from app.modules.identity.registration import (
     is_duplicate_email_violation,
     register_company_user,
 )
 from app.modules.identity.schemas import (
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
     LoginResponse,
     MeResponse,
     RegisterRequest,
     RegisterResponse,
+    ResetPasswordRequest,
     SessionUserResponse,
     VerifyEmailRequest,
     VerifyEmailResponse,
@@ -98,6 +102,51 @@ async def verify_email_endpoint(payload: VerifyEmailRequest, uow: Uow) -> Verify
     await verify_email(uow.session, payload.token.get_secret_value())
     await uow.commit()
     return VerifyEmailResponse(email_verified=True)
+
+
+@router.post(
+    "/password/forgot",
+    response_model=ForgotPasswordResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Solicitar un enlace de recuperacion de contrasena",
+)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    uow: Uow,
+    _csrf: CsrfProtected,
+) -> ForgotPasswordResponse:
+    adapter: EmailAdapter | None = getattr(request.app.state, "email_adapter", None)
+    if adapter is None:
+        raise ServiceUnavailableError(
+            "EMAIL_DELIVERY_NOT_CONFIGURED", "El envio de correo no esta configurado."
+        )
+
+    issued = await issue_password_reset(
+        uow.session,
+        str(payload.correo),
+        ttl_minutes=request.app.state.settings.password_reset_ttl_minutes,
+    )
+    if issued is not None:
+        email, token = issued
+        await adapter.send_password_reset(email=email, token=token)
+    await uow.commit()
+    return ForgotPasswordResponse(accepted=True)
+
+
+@router.post(
+    "/password/reset",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Restablecer contrasena mediante token de un solo uso",
+)
+async def reset_password_endpoint(
+    payload: ResetPasswordRequest,
+    uow: Uow,
+    _csrf: CsrfProtected,
+) -> Response:
+    await reset_password(uow.session, payload)
+    await uow.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/login", response_model=LoginResponse, summary="Iniciar sesión")

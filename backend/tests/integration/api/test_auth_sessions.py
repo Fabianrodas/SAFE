@@ -38,6 +38,10 @@ async def create_user(session: AsyncSession, *, verified: bool = True) -> tuple[
 
 async def cleanup_user(session: AsyncSession, user_id: uuid.UUID) -> None:
     await session.execute(
+        text("DELETE FROM public.auditoria_cambio WHERE registro_id=:id OR usuario_id=:id"),
+        {"id": user_id},
+    )
+    await session.execute(
         text("DELETE FROM public.log_sistema WHERE usuario_id=:id"), {"id": user_id}
     )
     await session.execute(

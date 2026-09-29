@@ -28,9 +28,7 @@ Recuperación, cambio password, preferences y MFA sin perder sesiones/auditoría
 
 ## DECISION GATE
 
-MFA mechanism TOTP vs email OTP; ask before final choice
-
-No continuar más allá del punto que dependa de una decisión abierta.
+CLOSED as D25 in `14_DECISIONS_GATES.md`: TOTP RFC 6238 with encrypted server-side secret and replay protection.
 
 ## Procedimiento paso a paso
 

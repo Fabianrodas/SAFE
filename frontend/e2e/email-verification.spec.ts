@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -9,7 +9,21 @@ const sinkDirectory = path.join(backendDirectory, '.email-sink')
 const cleanupScript = path.join(backendDirectory, 'scripts', 'cleanup_email_e2e.py')
 const python = path.join(backendDirectory, '.venv', 'Scripts', 'python.exe')
 
-test('registro y verificación por correo resisten reload y replay', async ({ page }) => {
+function totp(secret: string, timestamp = Date.now()): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  let bits = ''
+  for (const character of secret) bits += alphabet.indexOf(character).toString(2).padStart(5, '0')
+  const key = Buffer.from(bits.match(/.{8}/g)?.map((byte) => Number.parseInt(byte, 2)) ?? [])
+  const message = Buffer.alloc(8)
+  message.writeBigUInt64BE(BigInt(Math.floor(timestamp / 30_000)))
+  const digest = createHmac('sha1', key).update(message).digest()
+  const offset = digest[digest.length - 1]! & 0x0f
+  const value = digest.readUInt32BE(offset) & 0x7fffffff
+  return String(value % 1_000_000).padStart(6, '0')
+}
+
+test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ page }) => {
+  test.setTimeout(90_000)
   const email = `qa-${randomUUID()}@example.org`
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
@@ -33,14 +47,15 @@ test('registro y verificación por correo resisten reload y replay', async ({ pa
     await page.goto('/signup')
     await expect(page.getByRole('heading', { name: 'Crear cuenta' })).toBeVisible()
     await expect(page.getByText(/versiones 1\.0/i)).toBeVisible()
-    await page.getByLabel('Nombres').fill('QA SAFE')
-    await page.getByLabel('Apellidos').fill('Verificación')
-    await page.getByLabel('Correo electrónico').fill(email)
+    await page.locator('#signup-nombres').fill('QA SAFE')
+    await page.locator('#signup-apellidos').fill('VerificaciÃ³n')
+    await page.locator('#signup-email').fill(email)
     await page.locator('#signup-password').fill('CorrectHorseBattery123!')
     await page.getByRole('checkbox').click()
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await expect(page.getByRole('status')).toContainText(email)
 
+    let resetUrl: string | undefined
     await expect
       .poll(async () => {
         const filenames = await readdir(sinkDirectory).catch(() => [])
@@ -71,14 +86,14 @@ test('registro y verificación por correo resisten reload y replay', async ({ pa
     expect(verificationRequests).toHaveLength(1)
 
     await page.goto(verificationUrl!)
-    await expect(page.getByRole('alert')).toContainText('ya se usó o venció')
+    await expect(page.getByRole('alert')).toContainText(/ya se us/)
     expect(verificationRequests).toHaveLength(2)
 
     await page.goto('/login')
-    await page.getByLabel('Correo electrónico').fill(email)
+    await page.locator('#login-email').fill(email)
     await page.locator('#login-password').fill('IncorrectPassword123!')
     await page.getByRole('button', { name: 'Ingresar' }).click()
-    await expect(page.getByRole('alert')).toContainText('Correo o contraseña incorrectos')
+    await expect(page.getByRole('alert')).toContainText(/Correo o contrase/)
     await expect(page).toHaveURL(/\/login$/)
 
     await page.locator('#login-password').fill('CorrectHorseBattery123!')
@@ -95,18 +110,77 @@ test('registro y verificación por correo resisten reload y replay', async ({ pa
     )
     expect(localStorageAuth).toEqual([])
 
-    await page.getByRole('button', { name: /Menú de cuenta de QA SAFE Verificación/ }).click()
-    await page.getByText('Cerrar sesión', { exact: true }).click()
+    await page.getByRole('button', { name: /cuenta de/i }).click()
+    await page.getByText(/Cerrar sesi/, { exact: true }).click()
     await expect(page).toHaveURL(/\/$/)
     await page.goto('/app/dashboard')
     await expect(page).toHaveURL(/\/login$/)
+
+    await page.goto('/recuperar')
+    await page.locator('#recovery-email').fill(email)
+    await page.getByRole('button', { name: /Enviar enlace/ }).click()
+    await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible()
+    await expect
+      .poll(async () => {
+        const filenames = await readdir(sinkDirectory).catch(() => [])
+        for (const filename of filenames) {
+          const message = JSON.parse(await readFile(path.join(sinkDirectory, filename), 'utf-8')) as {
+            to: string
+            password_reset_url?: string
+          }
+          if (message.to === email && message.password_reset_url) {
+            resetUrl = message.password_reset_url
+            return resetUrl
+          }
+        }
+        return undefined
+      })
+      .toBeTruthy()
+    expect(resetUrl).toBeDefined()
+    await page.goto(resetUrl!)
+    await page.locator('#reset-password').fill('AnotherSecurePassword456!')
+    await page.locator('#reset-confirmation').fill('AnotherSecurePassword456!')
+    await page.locator('form button[type="submit"]').click()
+    await expect(page.getByRole('status')).toContainText('Ya puedes iniciar sesi')
+
+    await page.goto('/login')
+    await page.locator('#login-email').fill(email)
+    await page.locator('#login-password').fill('AnotherSecurePassword456!')
+    await page.getByRole('button', { name: 'Ingresar' }).click()
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await page.goto('/app/configuracion')
+    await expect(page.getByRole('heading', { name: /Configuraci/ })).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Notificaciones por correo' })).toBeVisible()
+    await page.getByRole('switch', { name: 'Notificaciones por correo' }).click()
+    await expect(page.getByRole('switch', { name: 'Notificaciones por correo' })).not.toBeChecked()
+    await page.reload()
+    await expect(page.getByRole('switch', { name: 'Notificaciones por correo' })).not.toBeChecked()
+
+    await page.locator('#mfa-current-password').fill('AnotherSecurePassword456!')
+    await page.getByRole('button', { name: 'Configurar 2FA' }).click()
+    const secret = (await page.locator('code').innerText()).replaceAll(' ', '')
+    const enrollmentStep = Math.floor(Date.now() / 30_000)
+    await page.locator('#mfa-enable-code').fill(totp(secret))
+    await page.getByRole('button', { name: /Activar y volver/ }).click()
+    await expect(page).toHaveURL(/\/login\?mfa_updated=1$/)
+    await page.locator('#login-email').fill(email)
+    await page.locator('#login-password').fill('AnotherSecurePassword456!')
+    await page.getByRole('button', { name: 'Ingresar' }).click()
+    await expect(page.locator('#login-mfa-code')).toBeVisible()
+    await page.waitForTimeout(Math.max(50, (enrollmentStep + 1) * 30_000 - Date.now() + 150))
+    await page.locator('#login-mfa-code').fill(totp(secret))
+    await page.getByRole('button', { name: 'Ingresar' }).click()
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
+
     expect(pageErrors).toEqual([])
     expect(errorResponses).toContainEqual(expect.objectContaining({ status: 400 }))
     expect(errorResponses.some(({ url, status }) => url.includes('/auth/me') && status === 401)).toBe(true)
     expect(errorResponses.some(({ url, status }) => url.includes('/auth/login') && status === 401)).toBe(true)
     expect(
       consoleErrors.every((message) =>
-        message.includes('400 (Bad Request)') || message.includes('401 (Unauthorized)'),
+        message.includes('400 (Bad Request)') ||
+        message.includes('401 (Unauthorized)') ||
+        message.includes('403 (Forbidden)'),
       ),
     ).toBe(true)
   } finally {

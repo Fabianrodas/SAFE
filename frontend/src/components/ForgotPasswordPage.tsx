@@ -9,12 +9,29 @@ import safeLogoDark from '@/assets/safe-logo-dark.png'
 export function ForgotPasswordPage({
   onVolver,
   onIrInicio,
+  onSolicitar,
 }: {
   onVolver: () => void
   onIrInicio?: () => void
+  onSolicitar: (email: string) => Promise<void>
 }) {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  async function requestReset() {
+    setSubmitting(true)
+    setError('')
+    try {
+      await onSolicitar(email)
+      setSent(true)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'No pudimos procesar la solicitud.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <div className="grid min-h-[100dvh] bg-surface/60 lg:grid-cols-2">
@@ -45,12 +62,13 @@ export function ForgotPasswordPage({
               <p className="mt-2 text-sm text-ink-700">
                 Ingresa tu correo corporativo y te enviaremos un enlace para restablecerla.
               </p>
+              {error ? <p role="alert" className="mt-4 text-sm text-red-700">{error}</p> : null}
 
               <form
                 className="mt-7 space-y-5"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  setSent(true)
+                  void requestReset()
                 }}
               >
                 <div>
@@ -67,8 +85,8 @@ export function ForgotPasswordPage({
                   />
                 </div>
 
-                <Button type="submit" size="lg" className="w-full hover:scale-[1.01]">
-                  Enviar enlace de recuperación
+                <Button type="submit" size="lg" className="w-full hover:scale-[1.01]" disabled={submitting}>
+                  {submitting ? 'Enviando…' : 'Enviar enlace de recuperación'}
                 </Button>
               </form>
             </>

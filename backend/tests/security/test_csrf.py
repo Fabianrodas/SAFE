@@ -117,5 +117,6 @@ def test_cookies_are_secure_outside_local_by_default() -> None:
         environment="production",
         database_url="postgresql://safe_app:x@db:5432/safe",
         cors_origins=["https://app.safe.ec"],
+        mfa_encryption_key="test-only-key-that-is-at-least-32-characters-long",
     )
     assert produccion.cookie_secure is True
