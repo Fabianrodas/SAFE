@@ -34,6 +34,20 @@ def main(email: str) -> None:
                 {"email": email.lower()},
             )
             connection.execute(
+                text(
+                    "DELETE FROM public.sesion_usuario WHERE usuario_id IN "
+                    "(SELECT usuario_id FROM public.usuario WHERE lower(correo) = :email)"
+                ),
+                {"email": email.lower()},
+            )
+            connection.execute(
+                text(
+                    "DELETE FROM public.log_sistema WHERE usuario_id IN "
+                    "(SELECT usuario_id FROM public.usuario WHERE lower(correo) = :email)"
+                ),
+                {"email": email.lower()},
+            )
+            connection.execute(
                 text("DELETE FROM public.usuario WHERE lower(correo) = :email"),
                 {"email": email.lower()},
             )

@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
+
+const { getCurrentUser, logoutAccount } = vi.hoisted(() => ({
+  getCurrentUser: vi.fn(),
+  logoutAccount: vi.fn(),
+}))
+
+vi.mock('@/api/public', () => ({ getCurrentUser, logoutAccount }))
 
 import { AuthProvider, useAuth, type AuthUser } from './AuthContext'
-
-const STORAGE_KEY = 'safe.auth.user'
 
 const usuarioValido: AuthUser = {
   role: 'EMPRESA',
@@ -18,13 +23,14 @@ const usuarioValido: AuthUser = {
 }
 
 function Sonda() {
-  const { user, login, logout, updateUser, toggleMfa } = useAuth()
+  const { user, isLoading, login, logout, updateUser, toggleMfa } = useAuth()
   return (
     <div>
       <span data-testid="estado">{user ? `${user.iniciales}:${user.correo}` : 'sin-sesion'}</span>
+      <span data-testid="loading">{isLoading ? 'cargando' : 'listo'}</span>
       <span data-testid="mfa">{user?.mfaHabilitado ? 'mfa-on' : 'mfa-off'}</span>
       <button onClick={() => login(usuarioValido)}>entrar</button>
-      <button onClick={() => logout()}>salir</button>
+      <button onClick={() => void logout()}>salir</button>
       <button onClick={() => updateUser({ nombres: 'Beatriz', apellidos: 'Quiroz' })}>renombrar</button>
       <button onClick={() => toggleMfa()}>mfa</button>
     </div>
@@ -44,67 +50,76 @@ function estado() {
 }
 
 describe('AuthProvider', () => {
-  it('arranca sin sesión cuando el almacenamiento está vacío', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    getCurrentUser.mockReset().mockResolvedValue({ user: null })
+    logoutAccount.mockReset().mockResolvedValue(undefined)
+  })
+
+  it('restaura la identidad preguntando al servidor', async () => {
+    getCurrentUser.mockResolvedValue({
+      user: {
+        user_id: 'user-1',
+        email: 'ana@empresa.ec',
+        nombres: 'Ana',
+        apellidos: 'Pérez',
+        telefono: '0999999999',
+        pais: 'Ecuador',
+        ciudad: 'Quito',
+        role: 'EMPRESA',
+        mfa_enabled: false,
+        collaborator_id: null,
+      },
+    })
     montar()
+
+    await waitFor(() => expect(estado()).toBe('AP:ana@empresa.ec'))
+    expect(getCurrentUser).toHaveBeenCalledOnce()
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('no crea una sesión local si /me falla', async () => {
+    getCurrentUser.mockRejectedValue(new Error('UNAUTHENTICATED'))
+    montar()
+
+    await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
     expect(estado()).toBe('sin-sesion')
+    expect(localStorage.length).toBe(0)
   })
 
-  it('restaura una sesión guardada completa', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(usuarioValido))
+  it('solo mantiene identidad en memoria y llama al servidor al cerrar sesión', async () => {
     montar()
-    expect(estado()).toBe('AP:ana@empresa.ec')
-  })
-
-  it('persiste la sesión al iniciar y la borra al salir', () => {
-    montar()
+    await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
 
     act(() => screen.getByText('entrar').click())
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toMatchObject({
-      correo: 'ana@empresa.ec',
-    })
+    expect(estado()).toBe('AP:ana@empresa.ec')
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
 
-    act(() => screen.getByText('salir').click())
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    await act(async () => screen.getByText('salir').click())
+    expect(logoutAccount).toHaveBeenCalledOnce()
     expect(estado()).toBe('sin-sesion')
   })
 
-  it('recalcula las iniciales cuando cambia el nombre', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(usuarioValido))
+  it('recalcula iniciales y conserva MFA solo en el estado actual', async () => {
     montar()
-
+    await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
+    act(() => screen.getByText('entrar').click())
     act(() => screen.getByText('renombrar').click())
-
     expect(estado()).toBe('BQ:ana@empresa.ec')
-  })
-
-  it('alterna MFA sin perder el resto de la sesión', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(usuarioValido))
-    montar()
-
     act(() => screen.getByText('mfa').click())
-
-    expect(screen.getByTestId('mfa').textContent).toBe('mfa-on')
-    expect(estado()).toBe('AP:ana@empresa.ec')
+    expect(screen.getByTestId('mfa')).toHaveTextContent('mfa-on')
+    expect(localStorage.length).toBe(0)
   })
-})
 
-describe('sesión guardada inválida', () => {
-  // El almacenamiento del navegador es manipulable: cualquier forma inesperada
-  // debe descartarse en vez de propagarse como una sesión a medias.
-  const casos: Array<[string, string]> = [
-    ['json corrupto', '{no-es-json'],
-    ['objeto vacío', '{}'],
-    ['rol desconocido', JSON.stringify({ ...usuarioValido, role: 'SUPERADMIN' })],
-    ['sin apellidos', JSON.stringify({ ...usuarioValido, apellidos: '   ' })],
-    ['sin correo', JSON.stringify({ ...usuarioValido, correo: '' })],
-    ['mfa no booleano', JSON.stringify({ ...usuarioValido, mfaHabilitado: 'si' })],
-    ['formato anterior sin nombres/apellidos', JSON.stringify({ role: 'EMPRESA', nombre: 'Ana' })],
-    ['no es objeto', JSON.stringify('ana')],
-  ]
-
-  it.each(casos)('descarta %s', (_caso, contenido) => {
-    localStorage.setItem(STORAGE_KEY, contenido)
+  it('ignora cualquier usuario serializado manipulable', async () => {
+    localStorage.setItem('safe.auth.user', JSON.stringify({ role: 'ADMIN', correo: 'root@safe.ec' }))
+    getCurrentUser.mockRejectedValue(new Error('UNAUTHENTICATED'))
     montar()
+
+    await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
     expect(estado()).toBe('sin-sesion')
   })
 })

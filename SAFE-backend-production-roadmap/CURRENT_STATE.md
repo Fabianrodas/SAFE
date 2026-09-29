@@ -2,18 +2,17 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** `UE-S1-04`; **status:** `IN_PROGRESS`.
-- **Ultima fase verificada por agente:** `UE-S1-03`; User QA manual de UE-S1-01/02/03 sigue pendiente y se acumula para el final por instruccion del usuario.
-- **UE-S1-03:** `POST /api/v1/auth/register` crea token aleatorio de 256 bits; solo persiste SHA-256 en `token_usuario`, tipo `VERIFICACION_CORREO`, expiracion configurable con 30 min por omision y uso unico. Adapter `LocalFileEmailAdapter` escribe JSON en `backend/.email-sink/` solo en local/test, ignorado por Git; la respuesta y los logs no revelan el token. Produccion/staging devuelve servicio no configurado hasta resolver D07. Fallo del sink hace rollback de cuenta/aceptaciones/token.
-- **Verificacion:** `POST /api/v1/auth/verify-email` es publico, usa `SecretStr`, consume el token en la misma transaccion que marca `correo_verificado=true` y registra auditoria. Token desconocido, expirado o repetido -> 400 `EMAIL_TOKEN_INVALID`; payload extra -> 422. Sin cambio de esquema: tabla/enum/indice ya estaban en el baseline.
-- **Frontend:** el correo local apunta a `/signup?token=...`; la pantalla verifica y limpia el token de la barra/historial, conserva el estado completado al recargar y muestra error recuperable en enlace invalido/replay. La promesa se deduplica por token bajo React StrictMode.
-- **Browser QA:** Chrome headless via Playwright (fallback documentado porque Chrome DevTools MCP/node_repl no estan disponibles); viewport movil 390x844. Alta real, documento legal, enlace, verificacion, refresh y replay: PASS; una request 200 y una 400 esperadas, cero errores JavaScript. La consola reporta el HTTP 400 esperado durante replay. Limpieza confirmada: 0 usuarios `qa-*` en `safe_dev`, revision 0002.
-- **Backend:** `python check.py` 7/7; pytest 141/141; Ruff, format, mypy, compileall, Alembic heads/current PASS.
-- **Frontend:** Vitest 24/24; lint PASS, 0 errores/77 warnings preexistentes; build PASS con warning heredado de chunk ~1.15 MB; Playwright `test:e2e -- --workers=1` 1/1 PASS.
-- **Dependencias:** `npm audit` reporta 8 alertas (5 moderadas, 2 altas, 1 critica; Vite/Vitest/React Router y transitivas). Se agrego Playwright; actualizar toolchain mayor queda para PROD-05.
-- **Decisiones:** D07 sigue OPEN: proveedor de correo productivo, credenciales, DNS, reintentos/outbox y rate limiting son posteriores (PROD-03/09/10). No pedir intervencion por directiva del usuario. La politica de exigir correo verificado antes del login se decide en UE-S1-04.
-- **Commit UE-S1-03:** pendiente tras revision final de diff y `git diff --check`.
-- **Proximo paso exacto:** abrir plan/prompt UE-S1-04, resolver acceso para cuenta no verificada con requisito funcional y probar sesion opaca/cookies/CSRF.
+- **Active phase:** `UE-S1-05`; **status:** `IN_PROGRESS`.
+- **Ultima fase verificada por agente:** `UE-S1-04`. QA manual del usuario para UE-S1-01/02/03/04 sigue pendiente y se acumula para el final por instruccion del usuario.
+- **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
+- **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
+- **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
+- **Frontend:** eliminado mock de login y el usuario auth de localStorage; identidad en memoria restaurada via `/auth/me`. Login real recoge correo/contrasena/Recuerdame, rutas privadas esperan el chequeo y logout invalida cookie en servidor.
+- **Backend:** `python check.py` 7/7; pytest 149/149; Ruff, format, mypy, compileall y Alembic PASS. No hubo cambio de esquema.
+- **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
+- **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
+- **Commit UE-S1-04:** `PENDING` durante preparacion del checkpoint.
+- **Proximo paso exacto:** abrir plan/prompt UE-S1-05 (password reset, cuenta, preferencias y MFA), implementar primero flujo de restablecimiento con los tokens existentes y dejar preferencias/MFA dentro de los contratos de esta fase.
 
 ## Test evidence
 

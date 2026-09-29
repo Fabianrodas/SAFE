@@ -14,13 +14,34 @@ export function LoginPage({
   onIrInicio,
   onIrCrearCuenta,
 }: {
-  onIngresar?: (correo: string) => void
+  onIngresar?: (correo: string, password: string, recordarme: boolean) => Promise<void>
   onRecuperar: () => void
   onIrInicio?: () => void
   onIrCrearCuenta?: () => void
 }) {
   const [showPassword, setShowPassword] = useState(false)
   const [correo, setCorreo] = useState('')
+  const [password, setPassword] = useState('')
+  const [recordarme, setRecordarme] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState('')
+
+  async function submitLogin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFormError('')
+    if (!onIngresar) {
+      setFormError('El inicio de sesión no está disponible en este momento.')
+      return
+    }
+    setSubmitting(true)
+    try {
+      await onIngresar(correo, password, recordarme)
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'No pudimos iniciar sesión. Intenta nuevamente.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <div className="grid min-h-[100dvh] bg-surface/60 lg:grid-cols-2">
@@ -39,13 +60,13 @@ export function LoginPage({
           </h1>
           <p className="mt-2 text-sm text-ink-700">Ingresa con tu correo corporativo.</p>
 
-          <form
-            className="mt-7 space-y-5"
-            onSubmit={(e) => {
-              e.preventDefault()
-              onIngresar?.(correo)
-            }}
-          >
+          {formError ? (
+            <p role="alert" aria-live="polite" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              {formError}
+            </p>
+          ) : null}
+
+          <form className="mt-7 space-y-5" onSubmit={submitLogin}>
             <div>
               <Label htmlFor="login-email">Correo electrónico</Label>
               <Input
@@ -70,6 +91,8 @@ export function LoginPage({
                   placeholder="••••••••"
                   className="h-11 pr-11"
                   required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
                 />
                 <button
                   type="button"
@@ -84,7 +107,7 @@ export function LoginPage({
 
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
               <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700">
-                <Checkbox />
+                <Checkbox checked={recordarme} onCheckedChange={(checked) => setRecordarme(checked === true)} />
                 Recuérdame
               </label>
               <button
@@ -96,8 +119,8 @@ export function LoginPage({
               </button>
             </div>
 
-            <Button type="submit" size="lg" className="w-full hover:scale-[1.01]">
-              Ingresar
+            <Button type="submit" size="lg" className="w-full hover:scale-[1.01]" disabled={submitting}>
+              {submitting ? 'Ingresando…' : 'Ingresar'}
             </Button>
 
             <div className="flex items-center gap-3 text-xs text-ink-500">

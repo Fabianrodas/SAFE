@@ -14,12 +14,18 @@ test('registro y verificación por correo resisten reload y replay', async ({ pa
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
   const verificationRequests: string[] = []
+  const errorResponses: { url: string; status: number }[] = []
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text())
   })
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('request', (request) => {
     if (request.url().includes('/api/v1/auth/verify-email')) verificationRequests.push(request.url())
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400) {
+      errorResponses.push({ url: response.url(), status: response.status() })
+    }
   })
 
   try {
@@ -63,13 +69,46 @@ test('registro y verificación por correo resisten reload y replay', async ({ pa
     await page.reload()
     await expect(page.getByRole('status')).toContainText('Correo verificado')
     expect(verificationRequests).toHaveLength(1)
-    expect(consoleErrors).toEqual([])
 
     await page.goto(verificationUrl!)
     await expect(page.getByRole('alert')).toContainText('ya se usó o venció')
     expect(verificationRequests).toHaveLength(2)
+
+    await page.goto('/login')
+    await page.getByLabel('Correo electrónico').fill(email)
+    await page.locator('#login-password').fill('IncorrectPassword123!')
+    await page.getByRole('button', { name: 'Ingresar' }).click()
+    await expect(page.getByRole('alert')).toContainText('Correo o contraseña incorrectos')
+    await expect(page).toHaveURL(/\/login$/)
+
+    await page.locator('#login-password').fill('CorrectHorseBattery123!')
+    await page.getByRole('checkbox').click()
+    await page.getByRole('button', { name: 'Ingresar' }).click()
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+    await page.reload()
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+
+    const localStorageAuth = await page.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.toLowerCase().includes('auth') || key.toLowerCase().includes('token')),
+    )
+    expect(localStorageAuth).toEqual([])
+
+    await page.getByRole('button', { name: /Menú de cuenta de QA SAFE Verificación/ }).click()
+    await page.getByText('Cerrar sesión', { exact: true }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await page.goto('/app/dashboard')
+    await expect(page).toHaveURL(/\/login$/)
     expect(pageErrors).toEqual([])
-    expect(consoleErrors.every((message) => message.includes('400 (Bad Request)'))).toBe(true)
+    expect(errorResponses).toContainEqual(expect.objectContaining({ status: 400 }))
+    expect(errorResponses.some(({ url, status }) => url.includes('/auth/me') && status === 401)).toBe(true)
+    expect(errorResponses.some(({ url, status }) => url.includes('/auth/login') && status === 401)).toBe(true)
+    expect(
+      consoleErrors.every((message) =>
+        message.includes('400 (Bad Request)') || message.includes('401 (Unauthorized)'),
+      ),
+    ).toBe(true)
   } finally {
     execFileSync(python, [cleanupScript, email], { cwd: backendDirectory })
   }

@@ -14,12 +14,12 @@ import { PostulacionPage } from './components/PostulacionPage'
 import { LoginPage } from './components/LoginPage'
 import { ForgotPasswordPage } from './components/ForgotPasswordPage'
 import { SignupPage } from './components/SignupPage'
-import { registerAccount, verifyEmail, type RegistrationRequest } from './api/public'
+import { loginAccount, registerAccount, verifyEmail, type RegistrationRequest } from './api/public'
 import { ContactoPage } from './components/ContactoPage'
 import { TerminosPage } from './components/TerminosPage'
 import { PrivacidadPage } from './components/PrivacidadPage'
 import { Footer } from './components/Footer'
-import { useAuth, type AppRole, type AuthUser } from './auth/AuthContext'
+import { mapSessionUser, useAuth, type AppRole } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
 import { PortalLayout } from './portal/PortalLayout'
 import { PortalDataProvider } from './portal/PortalDataContext'
@@ -60,7 +60,6 @@ import { SolicitudesScreen } from './portal/colaborador/solicitudes/SolicitudesS
 import { NotificacionesScreen } from './portal/components/NotificacionesScreen'
 import { AlertasScreen } from './portal/components/AlertasScreen'
 import { tituloParaRuta } from './titulos'
-import { ADMIN_DEMO_EMAIL, ADMIN_DEMO_USER } from './portal/admin/catalogo'
 import { assertNever } from './portal/navigation'
 
 import { AdminDataBoundary } from './portal/admin/AdminDataBoundary'
@@ -94,8 +93,6 @@ const PATH_TO_NAV_KEY: Record<string, string> = Object.fromEntries(
   Object.entries(NAV_KEY_TO_PATH).map(([key, path]) => [path, key]),
 )
 
-const CORREO_COLABORADOR_DEMO = 'maria.lopez@safe-demo.ec'
-
 function DocumentTitle() {
   const location = useLocation()
 
@@ -104,31 +101,6 @@ function DocumentTitle() {
   }, [location.pathname])
 
   return null
-}
-
-const usuarioEmpresaDemo: AuthUser = {
-  role: 'EMPRESA',
-  nombres: 'María Fernanda',
-  apellidos: 'Torres',
-  correo: 'maria.torres@textilesandina.ec',
-  telefono: '+593 99 812 4410',
-  pais: 'Ecuador',
-  ciudad: 'Quito',
-  iniciales: 'MT',
-  mfaHabilitado: false,
-}
-
-const usuarioColaboradorDemo: AuthUser = {
-  role: 'COLABORADOR',
-  nombres: 'María Fernanda',
-  apellidos: 'López Goncalves',
-  correo: CORREO_COLABORADOR_DEMO,
-  telefono: '+593 99 920 0113',
-  pais: 'Ecuador',
-  ciudad: 'Guayaquil',
-  iniciales: 'ML',
-  mfaHabilitado: false,
-  colaboradorId: 'col-mfl',
 }
 
 function RoleRoute({ allow, children }: { allow: AppRole[]; children: ReactNode }) {
@@ -214,12 +186,11 @@ function PublicLayout() {
   const goToPlanes = () => handleNavigate('planes')
   const goToPostulacion = () => handleNavigate('postulacion')
 
-  function loginDemo(correoTipeado: string) {
-    const correoNormalizado = correoTipeado.trim().toLowerCase()
-    if (correoNormalizado === ADMIN_DEMO_EMAIL) login(ADMIN_DEMO_USER)
-    else if (correoNormalizado === CORREO_COLABORADOR_DEMO) login(usuarioColaboradorDemo)
-    else login(usuarioEmpresaDemo)
-    navigate('/app/dashboard')
+  async function loginWithPassword(correo: string, password: string, recordarme: boolean) {
+    const response = await loginAccount(correo, password, recordarme)
+    login(mapSessionUser(response.user))
+    const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
+    navigate(destination?.startsWith('/app/') ? destination : '/app/dashboard', { replace: true })
   }
 
   function signupEmpresa(payload: RegistrationRequest) {
@@ -273,7 +244,7 @@ function PublicLayout() {
           path="/login"
           element={
             <LoginPage
-              onIngresar={loginDemo}
+              onIngresar={loginWithPassword}
               onRecuperar={() => handleNavigate('recuperar')}
               onIrInicio={() => handleNavigate('inicio')}
               onIrCrearCuenta={() => handleNavigate('signup')}

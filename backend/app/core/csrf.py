@@ -48,6 +48,12 @@ def require_csrf(request: Request) -> None:
     if settings.session_cookie_name not in request.cookies:
         return
 
+    require_csrf_token(request)
+
+
+def require_csrf_token(request: Request) -> None:
+    """Exige doble envío incluso antes de autenticar (p. ej. login)."""
+    settings: Settings = getattr(request.app.state, "settings", None) or get_settings()
     cookie_token = request.cookies.get(settings.csrf_cookie_name)
     header_token = request.headers.get(CSRF_HEADER)
     if not cookie_token or not header_token:

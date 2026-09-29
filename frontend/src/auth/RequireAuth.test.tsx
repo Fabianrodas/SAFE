@@ -1,20 +1,21 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+
+const { getCurrentUser } = vi.hoisted(() => ({ getCurrentUser: vi.fn() }))
+vi.mock('@/api/public', () => ({ getCurrentUser }))
 
 import { AuthProvider, type AuthUser } from './AuthContext'
 import { RequireAuth } from './RequireAuth'
-
-const STORAGE_KEY = 'safe.auth.user'
 
 const usuario: AuthUser = {
   role: 'EMPRESA',
   nombres: 'Ana',
   apellidos: 'Pérez',
   correo: 'ana@empresa.ec',
-  telefono: '0999999999',
-  pais: 'Ecuador',
-  ciudad: 'Quito',
+  telefono: '',
+  pais: '',
+  ciudad: '',
   iniciales: 'AP',
   mfaHabilitado: false,
 }
@@ -40,27 +41,46 @@ function montar(ruta: string) {
 }
 
 describe('RequireAuth', () => {
-  it('manda al login cuando no hay sesión', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    getCurrentUser.mockReset().mockResolvedValue({ user: null })
+  })
+
+  it('espera la respuesta del servidor antes de decidir el redirect', async () => {
+    let resolveSession!: (value: { user: null }) => void
+    getCurrentUser.mockImplementation(
+      () => new Promise((resolve) => { resolveSession = resolve }),
+    )
     montar('/app/dashboard')
 
-    expect(screen.getByText('pantalla de login')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    resolveSession({ user: null })
+    await waitFor(() => expect(screen.getByText('pantalla de login')).toBeInTheDocument())
     expect(screen.queryByText('contenido privado')).not.toBeInTheDocument()
   })
 
-  it('muestra el contenido cuando hay sesión', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(usuario))
-
+  it('muestra contenido privado solo si /me devuelve una sesión', async () => {
+    getCurrentUser.mockResolvedValue({ user: {
+      user_id: 'user-1',
+      email: usuario.correo,
+      nombres: usuario.nombres,
+      apellidos: usuario.apellidos,
+      telefono: '',
+      pais: '',
+      ciudad: '',
+      role: usuario.role,
+      mfa_enabled: false,
+      collaborator_id: null,
+    } })
     montar('/app/dashboard')
-
-    expect(screen.getByText('contenido privado')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('contenido privado')).toBeInTheDocument())
   })
 
-  it('no deja pasar con una sesión guardada inválida', () => {
-    // Este guard es solo de UX: el backend vuelve a autorizar cada request.
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ role: 'ADMIN' }))
-
+  it('ignora una identidad falsificada en localStorage', async () => {
+    localStorage.setItem('safe.auth.user', JSON.stringify(usuario))
+    getCurrentUser.mockResolvedValue({ user: null })
     montar('/app/dashboard')
-
-    expect(screen.getByText('pantalla de login')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('pantalla de login')).toBeInTheDocument())
+    expect(screen.queryByText('contenido privado')).not.toBeInTheDocument()
   })
 })

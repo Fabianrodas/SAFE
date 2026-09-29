@@ -73,6 +73,8 @@ class Settings(BaseSettings):
 
     session_cookie_name: str = "safe_session"
     csrf_cookie_name: str = "safe_csrf"
+    session_max_age_hours: int = Field(default=12, ge=1, le=24)
+    remember_session_days: int = Field(default=14, ge=1, le=30)
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     # `None` significa "decide por entorno": inseguro solo en local, sobre http.
     cookie_secure_override: bool | None = None

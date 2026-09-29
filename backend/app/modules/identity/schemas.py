@@ -1,5 +1,6 @@
 """Schemas de entrada/salida para identidad."""
 
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
@@ -30,3 +31,35 @@ class VerifyEmailRequest(BaseModel):
 
 class VerifyEmailResponse(BaseModel):
     email_verified: bool
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    correo: EmailStr
+    password: SecretStr
+    recordarme: bool = False
+
+
+class SessionUserResponse(BaseModel):
+    user_id: UUID
+    email: EmailStr
+    nombres: str
+    apellidos: str
+    telefono: str
+    pais: str
+    ciudad: str
+    role: Literal["EMPRESA", "COLABORADOR", "ADMIN"]
+    mfa_enabled: bool
+    permissions: list[str]
+    profile_state: str
+    active_company_id: UUID | None
+    collaborator_id: UUID | None
+
+
+class LoginResponse(BaseModel):
+    user: SessionUserResponse
+
+
+class MeResponse(BaseModel):
+    user: SessionUserResponse

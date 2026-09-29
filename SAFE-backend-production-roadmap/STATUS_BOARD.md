@@ -13,7 +13,7 @@
 | UE-S1-01 | Usuario Empresa | Sprint 1 | Información pública dinámica y documentos legales | ✅ | ⬜ |
 | UE-S1-02 | Usuario Empresa | Sprint 1 | Registro de cuenta Empresa + aceptación legal | ✅ | ⬜ |
 | UE-S1-03 | Usuario Empresa | Sprint 1 | Verificación de correo y lifecycle de tokens | ✅ | ⬜ |
-| UE-S1-04 | Usuario Empresa | Sprint 1 | Login, sesión opaca, /auth/me y logout | ⬜ | ⬜ |
+| UE-S1-04 | Usuario Empresa | Sprint 1 | Login, sesion opaca, /auth/me y logout | ✅ | ☐ |
 | UE-S1-05 | Usuario Empresa | Sprint 1 | Password reset, cuenta, preferencias y MFA | ⬜ | ⬜ |
 | UE-S2-01 | Usuario Empresa | Sprint 2 | Catálogos empresariales y RUC validation | ⬜ | ⬜ |
 | UE-S2-02 | Usuario Empresa | Sprint 2 | Registro guiado de empresa | ⬜ | ⬜ |
