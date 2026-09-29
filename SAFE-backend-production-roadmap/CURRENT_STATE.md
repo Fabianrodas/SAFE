@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S3-03; **status:** IN_PROGRESS. (UE-S3-02 implemented and verified; manual QA is deferred to final review per user instruction.)
-- **Ultima fase verificada por agente:** UE-S3-02. Manual QA for accumulated phases remains pending for final review.
+- **Active phase:** UE-S3-04; **status:** IN_PROGRESS. UE-S3-03 is implemented and agent-verified; manual QA remains pending for final review.
+- **Ultima fase verificada por agente:** UE-S3-03. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -12,7 +12,7 @@
 - **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
 - **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
 - **Commit UE-S1-04:** `5a00988`.
-- **Proximo paso exacto:** UE-S3-03, tokenized payment methods and mock gateway.
+- **Proximo paso exacto:** UE-S3-04, checkout de suscripcion, idempotencia y webhook mock firmado.
 
 ### UE-S3-01 - checkpoint 2026-09-29
 
@@ -327,3 +327,15 @@ User QA approved on 2026-09-04: the user answered `Sigue con el roadmap` without
 - User manual QA remains pending together with previous phases under the instruction to continue without waiting.
 - Commit: 734c5a0 (`feat(ue-s2-02): registro empresarial persistido`).
 
+
+
+### UE-S3-03 - checkpoint 2026-09-29
+
+- Gateway `SAFE_MOCK` y API autenticada/CSRF de metodos de pago; PAN/CVC se reciben solo en memoria y nunca se persisten ni exponen. Respuestas presentan token opaco solo indirectamente (marca, ultimos cuatro y expiracion).
+- Migracion `0009_metodo_default_unique` depura defaults activos duplicados y crea indice unico parcial por cuenta. Borrado tombstone limpia el token, desconecta suscripcion y reasigna default; se bloquea borrar el ultimo metodo.
+- Portal conectado a API de metodos; panel de plan lee default desde backend. Expiracion compara con mes/anio real del sistema.
+- Backend: `check.py` 7/7; pytest 192/192; Ruff, format, mypy, compileall y Alembic PASS. `safe_dev` en revision 0009.
+- Frontend: Vitest 40/40; ESLint 0 errores/78 warnings heredados; build PASS (aviso de bundle grande existente). Playwright Chrome focal: metodos de pago 2/2 PASS; agrega tarjeta, cambia default, edita expiracion, elimina y confirma no exposicion de datos.
+- La regresion E2E completa ejecuto 8 pruebas previamente; planes fallaba por selector ambiguo y se corrigio. El E2E de registro/MFA todavia queda pendiente: el campo MFA permanece vacio tras `fill` en configuracion luego de recargar; no se cambio producto para ocultar la falla. La limpieza del E2E ahora elimina pago/suscripcion/metodos antes de la cuenta y esta restringida a `safe_dev` y `qa-*@example.org`.
+- Commits: `8228939` (`feat(ue-s3-03): persistir metodos de pago tokenizados`), `63c138d` (`feat(ue-s3-03): conectar metodos de pago al portal`). QA manual de esta y fases previas pendiente.
+- **Siguiente fase:** `UE-S3-04`.
