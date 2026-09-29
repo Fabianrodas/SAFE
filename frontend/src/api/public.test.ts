@@ -4,6 +4,8 @@ import {
   getPublicPlans,
   getMySubscription,
   getPaymentMethods,
+  createCheckoutIntent,
+  getMyPayments,
   createPaymentMethod,
   cancelScheduledSubscriptionPlan,
   getCompanyDemoMarker,
@@ -23,6 +25,43 @@ import {
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('subscription payments API', () => {
+  it('loads account-scoped payment history', async () => {
+    const rows = [{
+      id: 'payment-1', estado: 'PENDIENTE', monto: '29.00', moneda: 'USD', referencia: 'mock_1',
+      fecha_intento: '2026-09-29T12:00:00Z', fecha_confirmacion: null, plan_codigo: 'ESENCIAL',
+      plan_nombre: 'Plan Esencial', proveedor: 'SAFE_MOCK', factura: null, mensaje: null,
+    }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(rows), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMyPayments()).resolves.toEqual(rows)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/payments', { credentials: 'include' })
+  })
+
+  it('posts checkout with CSRF and a stable idempotency key', async () => {
+    const payment = { id: 'payment-1', estado: 'PENDIENTE', monto: '29.00', moneda: 'USD' }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-payment' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(payment), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createCheckoutIntent('ESENCIAL', 'same-key-on-retry')).resolves.toEqual(payment)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/me/subscription/checkout-intents', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': 'csrf-payment',
+        'Idempotency-Key': 'same-key-on-retry',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ plan_code: 'ESENCIAL' }),
+    })
+  })
+})
 
 describe('public SAFE API client', () => {
   it('loads active plans from the backend catalog', async () => {

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, CreditCard } from 'lucide-react'
+import { getMyPayments, getMySubscription, type MySubscription } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
-import { suscripcionSemilla } from '@/portal/data/semilla-portal'
 import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
 import { planPorCodigo } from './catalogo'
@@ -13,11 +13,32 @@ import { formatExpiracion } from './formato'
 
 export function HistorialPagosScreen() {
   const navigate = useNavigate()
-  const { historialPagos, metodosPago, planActivoCodigo } = usePortalData()
+  const { metodosPago, planActivoCodigo } = usePortalData()
   const metodoPredeterminado = metodosPago.find((m) => m.predeterminado)
   const plan = planPorCodigo(planActivoCodigo)
+  const [historialPagos, setHistorialPagos] = useState<ReturnType<typeof mapPaymentHistory>>([])
+  const [subscription, setSubscription] = useState<MySubscription | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [pagina, setPagina] = useState(1)
   const [abierto, setAbierto] = useState<string | null>(null)
+
+  const loadPayments = useCallback(async () => {
+    try {
+      const [payments, currentSubscription] = await Promise.all([getMyPayments(), getMySubscription()])
+      setHistorialPagos(mapPaymentHistory(payments))
+      setSubscription(currentSubscription)
+      setLoadError(false)
+    } catch {
+      setLoadError(true)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // The initial request synchronizes this view with persisted server data.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { void loadPayments() }, [loadPayments])
 
   const { items, totalPaginas, pagina: paginaActual } = paginarPagos({
     pagos: historialPagos,
@@ -48,8 +69,10 @@ export function HistorialPagosScreen() {
       <Card as="section" padding="lg">
         <p className="text-[12.5px] font-semibold text-ink-500">Tu próximo pago</p>
         <p className="mt-1.5 text-[15px] font-semibold text-ink-900">
-          <span className="num text-xl font-bold text-navy-600">{formatUSD(plan.precio)}</span>
-          {' '}el {formatFecha(suscripcionSemilla.proximaRenovacion)}
+          <span className="num text-xl font-bold text-navy-600">
+            {formatUSD(Number(subscription?.proximo_plan?.precio_mensual ?? subscription?.plan.precio_mensual ?? plan.precio))}
+          </span>
+          {subscription?.proxima_renovacion ? ` el ${formatFecha(subscription.proxima_renovacion)}` : ' · Sin fecha programada'}
         </p>
         {metodoPredeterminado && (
           <div className="mt-3 flex items-center gap-2.5 text-[13px] text-ink-700">
@@ -69,8 +92,15 @@ export function HistorialPagosScreen() {
         </div>
       </Card>
 
+      {loading && <p role="status" className="text-sm text-ink-500">Cargando pagos…</p>}
+      {loadError && (
+        <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+          No pudimos cargar el historial de pagos.{' '}
+          <button type="button" className="underline" onClick={() => { setLoading(true); setLoadError(false); void loadPayments() }}>Reintentar</button>
+        </p>
+      )}
       {items.length === 0 ? (
-        <p className="text-sm text-ink-700">Sin pagos registrados.</p>
+        !loading && !loadError && <p className="text-sm text-ink-700">Sin pagos registrados.</p>
       ) : (
         <section className="overflow-hidden rounded-xl border border-line bg-card">
           {items.map((pago) => {
@@ -91,7 +121,9 @@ export function HistorialPagosScreen() {
                     className={
                       pago.estado === 'PAGADO'
                         ? 'bg-emerald-soft text-emerald-deep'
-                        : 'bg-danger-soft text-destructive'
+                        : pago.estado === 'PENDIENTE'
+                          ? 'bg-amber-soft text-amber-deep'
+                          : 'bg-danger-soft text-destructive'
                     }
                   >
                     {pago.estado}
@@ -154,4 +186,19 @@ export function HistorialPagosScreen() {
       )}
     </div>
   )
+}
+
+function mapPaymentHistory(payments: Awaited<ReturnType<typeof getMyPayments>>) {
+  return payments.map((payment) => ({
+    id: payment.id,
+    fecha: payment.fecha_intento.slice(0, 10),
+    monto: Number(payment.monto),
+    estado: payment.estado === 'APROBADO' ? 'PAGADO' as const : payment.estado,
+    proveedor: payment.proveedor,
+    referencia: payment.referencia,
+    factura: payment.factura,
+    mensaje: payment.mensaje,
+    planNombre: payment.plan_nombre,
+    createdAt: payment.fecha_intento,
+  }))
 }

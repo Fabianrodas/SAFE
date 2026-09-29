@@ -390,7 +390,7 @@ export type NuevoMetodoPago = {
   anioExpiracion: number
 }
 
-export type EstadoPagoSuscripcion = 'PAGADO' | 'RECHAZADO'
+export type EstadoPagoSuscripcion = 'PAGADO' | 'PENDIENTE' | 'RECHAZADO' | 'REEMBOLSADO'
 
 export type PagoSuscripcion = {
   id: string

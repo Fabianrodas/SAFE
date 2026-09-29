@@ -84,6 +84,42 @@ export type PaymentMethod = {
   estado: 'ACTIVO'
 }
 
+export type PaymentHistoryRecord = {
+  id: string
+  estado: 'APROBADO' | 'PENDIENTE' | 'RECHAZADO' | 'REEMBOLSADO'
+  monto: string
+  moneda: 'USD'
+  referencia: string
+  fecha_intento: string
+  fecha_confirmacion: string | null
+  plan_codigo: PublicPlan['codigo']
+  plan_nombre: string
+  proveedor: string
+  factura: string | null
+  mensaje: string | null
+}
+
+export function getMyPayments(): Promise<PaymentHistoryRecord[]> {
+  return request<PaymentHistoryRecord[]>('/me/payments')
+}
+
+export async function createCheckoutIntent(
+  planCode: PublicPlan['codigo'],
+  idempotencyKey: string,
+): Promise<PaymentHistoryRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<PaymentHistoryRecord>('/me/subscription/checkout-intents', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify({ plan_code: planCode }),
+  })
+}
+
 type PaymentMethodRecord = {
   id: string
   tipo: PaymentMethod['tipo']

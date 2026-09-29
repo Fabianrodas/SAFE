@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Calculator, CalendarDays, Check, CreditCard, Crown, FlaskConical, Receipt, ShieldCheck, Tag, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ import { usePlanCatalog } from './usePlanCatalog'
 import { useMySubscription } from './useMySubscription'
 import {
   cancelScheduledSubscriptionPlan,
+  createCheckoutIntent,
   getPaymentMethods,
   type PaymentMethod,
 } from '@/api/public'
@@ -33,6 +34,10 @@ export function PlanScreen() {
   const [planChangeError, setPlanChangeError] = useState(false)
   const [defaultPaymentMethod, setDefaultPaymentMethod] = useState<PaymentMethod | null>(null)
   const [paymentMethodError, setPaymentMethodError] = useState(false)
+  const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [checkoutError, setCheckoutError] = useState('')
+  const [checkoutReference, setCheckoutReference] = useState('')
+  const checkoutKey = useRef<string | null>(null)
   const { planes: planesActualizados, loading: planesCargando, error: planesError } = usePlanCatalog()
   const { subscription, error: subscriptionError, reload: reloadSubscription } = useMySubscription()
   const {
@@ -107,6 +112,51 @@ export function PlanScreen() {
       {planesCargando && <p role="status" className="text-sm text-ink-500">Cargando el catálogo vigente…</p>}
       {subscriptionError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos cargar el estado de tu suscripción. <button type="button" className="underline" onClick={() => void reloadSubscription()}>Reintentar</button></p>}
       {paymentMethodError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos cargar tu método de pago. <button type="button" className="underline" onClick={() => void getPaymentMethods().then((methods) => { setDefaultPaymentMethod(methods.find((method) => method.predeterminado) ?? null); setPaymentMethodError(false) }).catch(() => setPaymentMethodError(true))}>Reintentar</button></p>}
+
+      {subscription?.estado === 'VENCIDA' && (
+        <section className="rounded-xl border border-amber-300 bg-amber-50 p-4" aria-label="Renovación de plan">
+          <h2 className="font-semibold text-amber-deep">Renueva tu plan</h2>
+          <p className="mt-1 text-sm text-ink-700">
+            El servidor calculará el importe vigente y activará el periodo cuando confirme el pago.
+          </p>
+          {checkoutError && <p role="alert" className="mt-2 text-sm text-rose-800">{checkoutError}</p>}
+          {checkoutReference && <p role="status" className="mt-2 text-sm text-emerald-deep">Intento {checkoutReference} registrado como pendiente. La confirmación aparecerá en el historial.</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              disabled={checkoutBusy || Boolean(checkoutReference)}
+              onClick={async () => {
+                if (!subscription) return
+                setCheckoutBusy(true)
+                setCheckoutError('')
+                checkoutKey.current ??= crypto.randomUUID()
+                try {
+                  const payment = await createCheckoutIntent(
+                    subscription.proximo_plan?.codigo ?? subscription.plan.codigo,
+                    checkoutKey.current,
+                  )
+                  setCheckoutReference(payment.referencia)
+                } catch (error) {
+                  setCheckoutError(error instanceof Error ? error.message : 'No pudimos iniciar la renovación.')
+                } finally {
+                  setCheckoutBusy(false)
+                }
+              }}
+            >
+              {checkoutBusy ? 'Registrando…' : 'Solicitar renovación'}
+            </Button>
+            {!metodoPredeterminado && (
+              <Button variant="outline" onClick={() => navigate('/app/plan/metodos-pago')}>
+                Agregar método de pago
+              </Button>
+            )}
+            {checkoutReference && (
+              <Button variant="outline" onClick={() => navigate('/app/plan/historial-pagos')}>
+                Ver historial de pagos
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5 sm:flex-row sm:items-stretch">
         <div className="flex flex-1 items-start gap-3.5">
