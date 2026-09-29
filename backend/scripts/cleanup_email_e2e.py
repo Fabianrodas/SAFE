@@ -38,6 +38,28 @@ def main(email: str) -> None:
             )
             connection.execute(
                 text(
+                    "DELETE FROM public.pago p USING public.suscripcion s "
+                    "WHERE p.suscripcion_id=s.suscripcion_id AND s.usuario_id IN "
+                    "(SELECT usuario_id FROM public.usuario WHERE lower(correo)=:email)"
+                ),
+                {"email": email.lower()},
+            )
+            connection.execute(
+                text(
+                    "DELETE FROM public.suscripcion WHERE usuario_id IN "
+                    "(SELECT usuario_id FROM public.usuario WHERE lower(correo)=:email)"
+                ),
+                {"email": email.lower()},
+            )
+            connection.execute(
+                text(
+                    "DELETE FROM public.metodo_pago WHERE usuario_id IN "
+                    "(SELECT usuario_id FROM public.usuario WHERE lower(correo)=:email)"
+                ),
+                {"email": email.lower()},
+            )
+            connection.execute(
+                text(
                     "DELETE FROM public.sesion_usuario WHERE usuario_id IN "
                     "(SELECT usuario_id FROM public.usuario WHERE lower(correo) = :email)"
                 ),

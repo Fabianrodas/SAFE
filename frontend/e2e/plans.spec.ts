@@ -18,9 +18,9 @@ test('la página de planes presenta precios y límites del catálogo del backend
   await expect(page.getByText('1 empresa', { exact: true })).toBeVisible()
   await expect(page.getByText('3 empresas', { exact: true })).toBeVisible()
   await expect(page.getByText('10 empresas', { exact: true })).toBeVisible()
-  await expect(page.getByText('$29', { exact: false })).toBeVisible()
-  await expect(page.getByText('$59', { exact: false })).toBeVisible()
-  await expect(page.getByText('$119', { exact: false })).toBeVisible()
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Plan Esencial' }) })).toContainText('$29 /mes')
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Plan Crecimiento' }) })).toContainText('$59 /mes')
+  await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Plan Corporativo' }) })).toContainText('$119 /mes')
   expect(planRequests).toHaveLength(1)
 
   await page.reload()
