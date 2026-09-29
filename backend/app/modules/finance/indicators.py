@@ -241,14 +241,34 @@ async def _record_variables(session: AsyncSession, record_id: UUID) -> dict[str,
     return values
 
 
+def _select_applicable_magnitudes(
+    magnitudes: Sequence[Mapping[Any, Any]], cluster_id: UUID
+) -> list[Mapping[Any, Any]]:
+    """Keep one definition per code, preferring the matching cluster override."""
+    selected: dict[str, Mapping[Any, Any]] = {}
+    for magnitude in magnitudes:
+        code = str(magnitude["codigo"])
+        current = selected.get(code)
+        if current is None:
+            selected[code] = magnitude
+            continue
+        candidate_specific = magnitude["cluster_id"] == cluster_id
+        current_specific = current["cluster_id"] == cluster_id
+        candidate_version = int(magnitude["version"])
+        current_version = int(current["version"])
+        if (candidate_specific, candidate_version) > (current_specific, current_version):
+            selected[code] = magnitude
+    return [selected[code] for code in sorted(selected)]
+
+
 async def _catalog(
     session: AsyncSession, cluster_id: UUID
-) -> tuple[list[RowMapping], list[RowMapping]]:
+) -> tuple[list[Mapping[Any, Any]], list[RowMapping]]:
     magnitudes = (
         (
             await session.execute(
                 text(
-                    "SELECT codigo,expresion,version FROM public.magnitud_derivada "
+                    "SELECT codigo,expresion,version,cluster_id FROM public.magnitud_derivada "
                     "WHERE activo AND formula_validada "
                     "AND (cluster_id IS NULL OR cluster_id=:cluster_id) "
                     "ORDER BY (cluster_id IS NOT NULL),codigo,version"
@@ -272,11 +292,11 @@ async def _catalog(
         .mappings()
         .all()
     )
-    return list(magnitudes), list(indicators)
+    return _select_applicable_magnitudes(magnitudes, cluster_id), list(indicators)
 
 
 def _resolve_variables(
-    base: Mapping[str, Decimal], magnitudes: Sequence[RowMapping]
+    base: Mapping[str, Decimal], magnitudes: Sequence[Mapping[Any, Any]]
 ) -> tuple[dict[str, Decimal], list[dict[str, str]]]:
     values = dict(base)
     pending = list(magnitudes)

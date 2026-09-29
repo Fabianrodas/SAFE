@@ -1,10 +1,16 @@
 """Safe formula evaluation for persisted financial indicators."""
 
 from decimal import Decimal
+from uuid import UUID
 
 import pytest
 
-from app.modules.finance.indicators import FormulaSyntaxError, evaluate_formula
+from app.modules.finance.indicators import (
+    FormulaSyntaxError,
+    _resolve_variables,
+    _select_applicable_magnitudes,
+    evaluate_formula,
+)
 
 
 @pytest.mark.parametrize(
@@ -64,3 +70,37 @@ def test_formula_input_and_token_limits_are_enforced():
 def test_parenthesis_depth_limit_is_enforced():
     with pytest.raises(FormulaSyntaxError):
         evaluate_formula("(" * 33 + "1" + ")" * 33, {})
+
+
+def test_cluster_magnitude_overrides_global_and_snapshot_matches_used_formula():
+    cluster_id = UUID("00000000-0000-0000-0000-000000000001")
+    magnitudes = [
+        {"codigo": "ACTIVO_CORRIENTE", "expresion": "EFECTIVO", "version": 1, "cluster_id": None},
+        {
+            "codigo": "ACTIVO_CORRIENTE",
+            "expresion": "EFECTIVO + OTROS_ACTIVOS_CORRIENTES",
+            "version": 2,
+            "cluster_id": cluster_id,
+        },
+        {
+            "codigo": "ACTIVO_CORRIENTE",
+            "expresion": "EFECTIVO",
+            "version": 10,
+            "cluster_id": UUID(int=2),
+        },
+    ]
+
+    selected = _select_applicable_magnitudes(magnitudes, cluster_id)
+    values, snapshot = _resolve_variables(
+        {"EFECTIVO": Decimal("10"), "OTROS_ACTIVOS_CORRIENTES": Decimal("3")},
+        selected,
+    )
+
+    assert values["ACTIVO_CORRIENTE"] == Decimal("13.000000")
+    assert snapshot == [
+        {
+            "codigo": "ACTIVO_CORRIENTE",
+            "version": "2",
+            "expresion": "EFECTIVO + OTROS_ACTIVOS_CORRIENTES",
+        }
+    ]
