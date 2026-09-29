@@ -2,8 +2,8 @@
 
 ## Checkpoint 2026-09-29
 
-- **Active phase:** UE-S2-04; **status:** IN_PROGRESS. (UE-S2-03 completed and committed.)
-- **Ultima fase verificada por agente:** UE-S2-03. Manual QA for accumulated phases remains pending for final review.
+- **Active phase:** UE-S3-01; **status:** IN_PROGRESS. (UE-S2-04 completed and committed.)
+- **Ultima fase verificada por agente:** UE-S2-04. Manual QA for accumulated phases remains pending for final review.
 - **UE-S1-04:** login real en `POST /api/v1/auth/login`, sesion opaca almacenada solo como SHA-256 en `sesion_usuario`, restauracion en `GET /api/v1/auth/me` y revocacion en `POST /api/v1/auth/logout`. Cookie `HttpOnly`, SameSite y Secure segun ambiente; login/logout protegidos por double-submit CSRF y rotacion CSRF al login. Se requiere correo verificado antes de crear sesion.
 - **Politica D23:** sesion normal de 12 horas con cookie de navegador (sin Max-Age); Recuerdame dura 14 dias y persiste cookie por el mismo plazo. Valores configurables dentro de limites tipados.
 - **Politica D24:** cuenta no verificada recibe `EMAIL_NOT_VERIFIED` despues de validar la contrasena; usuario inexistente, bloqueado o contrasena incorrecta comparten `INVALID_CREDENTIALS` y el mismo mensaje.
@@ -12,7 +12,7 @@
 - **Frontend:** Vitest 20/20; lint PASS (0 errores, 78 warnings heredados); build PASS con warning de bundle principal ~1.15 MB.
 - **Browser QA:** Chrome headless con Playwright (fallback documentado por falta de Chrome DevTools MCP/node_repl), viewport 390x844. Registro/verificacion/replay, credencial incorrecta, login, dashboard, refresh, sin token en localStorage, logout y ruta protegida: PASS 1/1; cero excepciones JavaScript. Respuestas HTTP 400/401 corresponden a casos negativos esperados. Cleanup deja sin cuentas QA en `safe_dev`.
 - **Commit UE-S1-04:** `5a00988`.
-- **Proximo paso exacto:** UE-S2-04, read-only tour mode without an owned company.
+- **Proximo paso exacto:** UE-S3-01, plans, modules, limits and entitlements.
 
 ### UE-S2-03 - checkpoint 2026-09-29
 
@@ -24,6 +24,17 @@
 - Backend `check.py`: 7/7 gates; pytest 177/177; Ruff, format, mypy, compileall and Alembic PASS. Focused tests cover per-session context, cross-owner and inactive IDs, partial edits, confirmation gates, structure/regime compatibility, representative audit redaction and migration integrity.
 - Frontend: Vitest 32/32; ESLint 0 errors/78 inherited warnings; production build PASS (main bundle ~1.17 MB). Browser QA for multi-session switching and editing remains pending for final manual review.
 - Commit: `38340ab` (`feat(ue-s2-03): gestionar empresa activa por sesion`).
+
+### UE-S2-04 - checkpoint 2026-09-29
+
+- D30 selects the existing curated fixture `frontend/src/portal/data/semilla-portal.ts` as the single source of Tour content. No demo finance data is copied into PostgreSQL.
+- Added authenticated `GET /api/v1/tour/company-demo`. It permits only Empresa accounts with no company records and returns `is_demo`, `read_only`, the fixture path and an explicit fictional-data notice. Accounts with a registered company receive `COMPANY_ALREADY_REGISTERED`; other roles are forbidden. The route defines no write methods.
+- The portal only enables Tour after the backend marker succeeds. It labels fixture data as fictional/reference, makes the page content inert while allowing navigation, blocks the company switcher, offers a retry after context failure and preserves the real company-registration path.
+- Integration tests verify unauthenticated denial, registered-company denial, all mutation methods returning 405, and no company rows after attempted writes. Frontend client test verifies marker retrieval.
+- Backend `check.py`: 7/7 gates; pytest 179/179; Ruff, format, mypy, compileall and Alembic PASS. No migration was needed.
+- Frontend: Vitest 33/33; ESLint 0 errors/78 inherited warnings; production build PASS (main bundle ~1.17 MB). Playwright headless: 1/1 PASS at desktop viewport, including injected 503 recovery, referential Tour label, inert edit control, real registration CTA, zero write requests, expected HTTP error classification and no JavaScript/Console errors.
+- Manual QA for Tour and accumulated phases remains pending for final review.
+- Commit: `2952714` (`feat(ue-s2-04): modo tour sin empresa`).
 
 ## Test evidence
 
