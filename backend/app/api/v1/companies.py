@@ -25,6 +25,8 @@ from app.modules.companies.schemas import (
     CompanyRegistrationResponse,
 )
 from app.modules.finance.dashboard import get_company_dashboard
+from app.modules.finance.diagnostics import get_company_diagnostic
+from app.modules.finance.schemas import CompanyDiagnosticResponse
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.notifications.schemas import ReminderPatchRequest, ReminderResponse
 from app.modules.notifications.service import update_reminder
@@ -63,6 +65,17 @@ async def get_company_dashboard_endpoint(
     company_id: UUID, uow: Uow, authenticated: CurrentSession
 ) -> dict[str, object]:
     return await get_company_dashboard(uow.session, authenticated.user_id, company_id)
+
+
+@router.get(
+    "/{company_id}/diagnostic",
+    response_model=CompanyDiagnosticResponse,
+    summary="Consultar evidencia y cobertura del último periodo financiero confirmado",
+)
+async def get_company_diagnostic_endpoint(
+    company_id: UUID, uow: Uow, authenticated: CurrentSession
+) -> CompanyDiagnosticResponse:
+    return await get_company_diagnostic(uow.session, authenticated.user_id, company_id)
 
 
 @router.get(
