@@ -10,7 +10,7 @@ from app.modules.billing.entitlements import get_entitlements
 
 _SUPPORTED_INPUT_TYPES = ("NUMERO", "PORCENTAJE", "MONEDA")
 
-_PUBLISHED_FILTER = (
+PUBLISHED_FILTER_SQL = (
     "scenario.activo "
     "AND EXISTS (SELECT 1 FROM public.variable_escenario input "
     "WHERE input.escenario_id=scenario.escenario_id AND input.activo "
@@ -64,7 +64,7 @@ async def list_published_scenarios(session: AsyncSession, user_id: UUID) -> list
                 "SELECT scenario.escenario_id,scenario.codigo,scenario.nombre,"
                 "scenario.categoria::text AS categoria,scenario.descripcion "
                 "FROM public.escenario_simulacion scenario WHERE "
-                + _PUBLISHED_FILTER
+                + PUBLISHED_FILTER_SQL
                 + " ORDER BY scenario.categoria,scenario.nombre,scenario.escenario_id LIMIT 100"
             )
         )
@@ -93,7 +93,7 @@ async def get_published_scenario(
                     "SELECT scenario.escenario_id,scenario.codigo,scenario.nombre,"
                     "scenario.categoria::text AS categoria,scenario.descripcion "
                     "FROM public.escenario_simulacion scenario WHERE scenario.escenario_id=:id "
-                    "AND " + _PUBLISHED_FILTER
+                    "AND " + PUBLISHED_FILTER_SQL
                 ),
                 {"id": scenario_id},
             )
