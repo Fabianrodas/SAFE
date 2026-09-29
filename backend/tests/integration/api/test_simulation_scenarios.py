@@ -40,14 +40,24 @@ async def test_catalog_and_detail_only_expose_active_validated_config(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
     user_id, email = await create_company_user(db_session)
-    scenario_ids = [uuid4() for _ in range(5)]
-    published, inactive, unvalidated, without_input, unsupported_input = scenario_ids
+    scenario_ids = [uuid4() for _ in range(7)]
+    (
+        published,
+        inactive,
+        unvalidated,
+        without_input,
+        unsupported_input,
+        boolean_input,
+        text_output,
+    ) = scenario_ids
     records = [
         (published, "PUBLISHED", True),
         (inactive, "INACTIVE", False),
         (unvalidated, "UNVALIDATED", True),
         (without_input, "WITHOUT_INPUT", True),
         (unsupported_input, "UNSUPPORTED_INPUT", True),
+        (boolean_input, "BOOLEAN_INPUT", True),
+        (text_output, "TEXT_OUTPUT", True),
     ]
     for scenario_id, code, active in records:
         await db_session.execute(
@@ -58,8 +68,21 @@ async def test_catalog_and_detail_only_expose_active_validated_config(
             ),
             {"id": scenario_id, "code": code, "name": f"Scenario {code}", "active": active},
         )
-    for scenario_id in (published, inactive, unvalidated, unsupported_input):
-        tipo_dato = "FECHA" if scenario_id == unsupported_input else "MONEDA"
+    for scenario_id in (
+        published,
+        inactive,
+        unvalidated,
+        unsupported_input,
+        boolean_input,
+        text_output,
+    ):
+        tipo_dato = (
+            "FECHA"
+            if scenario_id == unsupported_input
+            else "BOOLEANO"
+            if scenario_id == boolean_input
+            else "MONEDA"
+        )
         await db_session.execute(
             text(
                 "INSERT INTO public.variable_escenario "
@@ -74,14 +97,20 @@ async def test_catalog_and_detail_only_expose_active_validated_config(
         (inactive, True),
         (unvalidated, False),
         (unsupported_input, True),
+        (boolean_input, True),
+        (text_output, True),
     ):
         await db_session.execute(
             text(
                 "INSERT INTO public.resultado_escenario "
                 "(escenario_id,codigo,nombre,formula,formula_validada,tipo_resultado,unidad) "
-                "VALUES (:id,'TOTAL','Total','amount * 2',:validated,'MONEDA','USD')"
+                "VALUES (:id,'TOTAL','Total','amount * 2',:validated,:tipo_resultado,'USD')"
             ),
-            {"id": scenario_id, "validated": validated},
+            {
+                "id": scenario_id,
+                "validated": validated,
+                "tipo_resultado": "TEXTO" if scenario_id == text_output else "MONEDA",
+            },
         )
     await db_session.commit()
 
@@ -98,6 +127,8 @@ async def test_catalog_and_detail_only_expose_active_validated_config(
             hidden_unsupported = await client.get(
                 f"/api/v1/simulation-scenarios/{unsupported_input}"
             )
+            hidden_boolean = await client.get(f"/api/v1/simulation-scenarios/{boolean_input}")
+            hidden_text_output = await client.get(f"/api/v1/simulation-scenarios/{text_output}")
         assert anonymous.status_code == 401
         assert catalog.status_code == 200, catalog.text
         assert [item["codigo"] for item in catalog.json()] == ["PUBLISHED"]
@@ -123,6 +154,8 @@ async def test_catalog_and_detail_only_expose_active_validated_config(
         assert hidden_unvalidated.status_code == 404
         assert hidden_incomplete.status_code == 404
         assert hidden_unsupported.status_code == 404
+        assert hidden_boolean.status_code == 404
+        assert hidden_text_output.status_code == 404
     finally:
         await _cleanup_scenarios(db_session, [user_id], scenario_ids)
 

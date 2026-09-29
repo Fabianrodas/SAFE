@@ -8,22 +8,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ForbiddenError, NotFoundError
 from app.modules.billing.entitlements import get_entitlements
 
-_SUPPORTED_INPUT_TYPES = ("NUMERO", "PORCENTAJE", "MONEDA", "BOOLEANO")
+_SUPPORTED_INPUT_TYPES = ("NUMERO", "PORCENTAJE", "MONEDA")
 
 _PUBLISHED_FILTER = (
     "scenario.activo "
     "AND EXISTS (SELECT 1 FROM public.variable_escenario input "
     "WHERE input.escenario_id=scenario.escenario_id AND input.activo "
-    "AND input.tipo_dato IN ('NUMERO','PORCENTAJE','MONEDA','BOOLEANO')) "
+    "AND input.tipo_dato IN ('NUMERO','PORCENTAJE','MONEDA')) "
     "AND NOT EXISTS (SELECT 1 FROM public.variable_escenario input "
     "WHERE input.escenario_id=scenario.escenario_id AND input.activo "
-    "AND input.tipo_dato NOT IN ('NUMERO','PORCENTAJE','MONEDA','BOOLEANO')) "
+    "AND input.tipo_dato NOT IN ('NUMERO','PORCENTAJE','MONEDA')) "
     "AND EXISTS (SELECT 1 FROM public.resultado_escenario output "
     "WHERE output.escenario_id=scenario.escenario_id AND output.activo "
-    "AND output.formula_validada) "
+    "AND output.formula_validada "
+    "AND output.tipo_resultado IN ('NUMERO','PORCENTAJE','MONEDA')) "
     "AND NOT EXISTS (SELECT 1 FROM public.resultado_escenario output "
     "WHERE output.escenario_id=scenario.escenario_id AND output.activo "
-    "AND NOT output.formula_validada)"
+    "AND (NOT output.formula_validada "
+    "OR output.tipo_resultado NOT IN ('NUMERO','PORCENTAJE','MONEDA')))"
 )
 
 
