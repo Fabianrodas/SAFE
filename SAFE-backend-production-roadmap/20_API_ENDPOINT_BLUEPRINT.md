@@ -46,13 +46,13 @@
 |---|---|---|---|
 | GET | `/plans` | UE-S3-01 | modules/limits/price presentation |
 | GET | `/subscription` | UE-S3-02 | current state/renewal/entitlements |
-| POST | `/subscription/checkout-intents` | UE-S3-04 | price computed server-side |
+| POST | `/me/subscription/checkout-intents` | UE-S3-04 | server-priced; idempotency key required |
 | POST | `/subscription/change-plan` | UE-S3-02/04 | explicit effective-date/proration decision |
 | POST | `/subscription/cancel-renewal` | UE-S3-02 | idempotent state transition |
 | POST | `/subscription/reactivate` | UE-S3-02 | allowed states only |
 | GET/POST/PATCH/DELETE | `/payment-methods...` | UE-S3-03 | only provider tokens; no PAN/CVV storage |
-| GET | `/payments` | UE-S3-04 | user-scoped history |
-| POST | `/webhooks/payments/{provider}` | UE-S3-04/PROD-11 | verify signature + dedupe + replay-safe |
+| GET | `/me/payments` | UE-S3-04 | authenticated, account-scoped history |
+| POST | `/webhooks/payments/{provider}` | UE-S3-04/PROD-11 | signed provider event; dedupe + replay-safe |
 
 ## Finanzas e indicadores
 

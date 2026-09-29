@@ -22,7 +22,7 @@
 | UE-S3-01 | Usuario Empresa | Sprint 3 | Planes, módulos, límites y entitlements | ✅ | ⬜ |
 | UE-S3-02 | Usuario Empresa | Sprint 3 | Suscripción state machine y trial | ✅ | ⬜ |
 | UE-S3-03 | Usuario Empresa | Sprint 3 | Métodos de pago tokenizados + gateway mock | ✅ | ⬜ |
-| UE-S3-04 | Usuario Empresa | Sprint 3 | Pago de suscripción, idempotencia y webhook contract | ⬜ | ⬜ |
+| UE-S3-04 | Usuario Empresa | Sprint 3 | Pago de suscripción, idempotencia y webhook contract | ✅ | ⬜ |
 | UE-S3-05 | Usuario Empresa | Sprint 3 | Tutoriales para Usuario Empresa | ⬜ | ⬜ |
 | UE-S4-01 | Usuario Empresa | Sprint 4 | Financial input schema y conceptos configurables | ⬜ | ⬜ |
 | UE-S4-02 | Usuario Empresa | Sprint 4 | Borradores financieros por periodo | ⬜ | ⬜ |
