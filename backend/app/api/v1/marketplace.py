@@ -12,6 +12,10 @@ from app.core.csrf import require_csrf_token
 from app.core.errors import ServiceUnavailableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.marketplace.company_requests import (
+    get_company_marketplace_request,
+    list_company_marketplace_requests,
+)
 from app.modules.marketplace.payments import (
     create_marketplace_checkout,
     get_marketplace_payment_status,
@@ -26,8 +30,11 @@ from app.modules.marketplace.reservations import create_marketplace_reservation
 from app.modules.marketplace.schemas import (
     MarketplaceAvailabilityResponse,
     MarketplaceCheckoutRequest,
+    MarketplaceCompanyRequest,
+    MarketplaceCompanyRequestsResponse,
     MarketplacePaymentStatusResponse,
     MarketplaceProfileResponse,
+    MarketplaceRequestState,
     MarketplaceReservationRequest,
     MarketplaceReservationResponse,
     MarketplaceReviewsResponse,
@@ -39,6 +46,46 @@ router = APIRouter(prefix="/marketplace", tags=["marketplace"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
 CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
 CsrfProtected = Annotated[None, Depends(require_csrf_token)]
+
+
+@router.get(
+    "/requests",
+    response_model=MarketplaceCompanyRequestsResponse,
+    summary="Listar solicitudes de la empresa activa",
+)
+async def get_company_marketplace_requests(
+    uow: Uow,
+    authenticated: CurrentSession,
+    estado: Annotated[MarketplaceRequestState | None, Query()] = None,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> MarketplaceCompanyRequestsResponse:
+    return await list_company_marketplace_requests(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        state=estado,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get(
+    "/requests/{request_id}",
+    response_model=MarketplaceCompanyRequest,
+    summary="Consultar una solicitud propia con contacto condicionado por su estado",
+)
+async def get_company_marketplace_request_detail(
+    request_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> MarketplaceCompanyRequest:
+    return await get_company_marketplace_request(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        request_id=request_id,
+    )
 
 
 @router.post(

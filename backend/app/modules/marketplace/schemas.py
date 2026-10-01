@@ -214,3 +214,99 @@ class MarketplacePaymentStatusResponse(BaseModel):
     hold_vigente: bool
     pago: MarketplacePaymentSummary | None
     simulacion_permitida: bool
+
+
+MarketplaceRequestState = Literal[
+    "PENDIENTE_PAGO",
+    "PAGADA",
+    "ENVIADA",
+    "ACEPTADA",
+    "RECHAZADA",
+    "CONTACTO_LIBERADO",
+    "FINALIZADA",
+]
+
+
+class MarketplaceCompanyRequestAppointment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    fecha_inicio: datetime
+    fecha_fin: datetime
+    modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"]
+    estado: Literal["PROGRAMADA", "CONFIRMADA", "COMPLETADA", "CANCELADA"]
+    enlace_reunion: str | None
+    ubicacion: str | None
+
+
+class MarketplaceProfessionalContact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    correo: str | None
+    telefono: str | None
+
+
+class MarketplaceRequestProfessional(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    nombres: str
+    apellidos: str
+    profesion: str
+    area_especializacion: str
+    zona_horaria: str
+
+
+class MarketplaceRequestService(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID | None
+    nombre: str | None
+
+
+class MarketplaceCompanyRequestPayment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    estado: Literal["PENDIENTE", "APROBADO", "RECHAZADO", "REEMBOLSADO"]
+    monto: Decimal
+    moneda: Literal["USD"]
+    proveedor: str
+    fecha_intento: datetime
+    fecha_confirmacion: datetime | None
+    comision_porcentaje: Decimal
+    comision: Decimal
+    neto_profesional: Decimal
+
+
+class MarketplaceCompanyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    estado: MarketplaceRequestState
+    fecha_preferida: date
+    hora_preferida: time
+    descripcion: str
+    monto_cotizado: Decimal
+    moneda: Literal["USD"]
+    hold_expira_at: datetime
+    hold_vigente: bool
+    created_at: datetime
+    fecha_respuesta: datetime | None
+    motivo_rechazo: str | None
+    contacto_liberado_at: datetime | None
+    profesional: MarketplaceRequestProfessional
+    servicio: MarketplaceRequestService
+    pago: MarketplaceCompanyRequestPayment | None
+    cita: MarketplaceCompanyRequestAppointment | None
+    contacto_profesional: MarketplaceProfessionalContact | None
+
+
+class MarketplaceCompanyRequestsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[MarketplaceCompanyRequest]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
