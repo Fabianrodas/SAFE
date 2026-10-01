@@ -11,6 +11,9 @@ PRODUCTION = {
     "database_url": "postgresql://safe_app:x@db:5432/safe_prod",
     "cors_origins": ["https://app.safe.ec"],
     "mfa_encryption_key": "test-only-key-that-is-at-least-32-characters-long",
+    "upload_storage_backend": "s3",
+    "upload_s3_bucket": "safe-private-test",
+    "clamd_host": "clamav-test.internal",
 }
 
 
@@ -27,6 +30,9 @@ def test_reads_environment_with_safe_prefix(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("SAFE_DEBUG", "true")
     monkeypatch.setenv("SAFE_DATABASE_URL", "postgresql://safe_app:x@127.0.0.1:5432/s")
     monkeypatch.setenv("SAFE_CORS_ORIGINS", "https://staging.safe.ec")
+    monkeypatch.setenv("SAFE_UPLOAD_STORAGE_BACKEND", "s3")
+    monkeypatch.setenv("SAFE_UPLOAD_S3_BUCKET", "safe-private-staging")
+    monkeypatch.setenv("SAFE_CLAMD_HOST", "clamav-staging.internal")
     monkeypatch.setenv(
         "SAFE_MFA_ENCRYPTION_KEY", "test-only-key-that-is-at-least-32-characters-long"
     )
@@ -52,6 +58,40 @@ def test_production_cannot_run_with_debug_enabled() -> None:
 def test_production_disables_interactive_docs() -> None:
     assert Settings(**PRODUCTION).docs_enabled is False  # type: ignore[arg-type]
     assert Settings(_env_file=None, environment="local").docs_enabled is True
+
+
+def test_staging_requires_private_object_storage_and_malware_scanner() -> None:
+    staging = {
+        **PRODUCTION,
+        "environment": "staging",
+        "upload_storage_backend": "s3",
+        "upload_s3_bucket": "safe-private-staging",
+        "clamd_host": "clamav.internal",
+    }
+    configured = Settings(**staging)  # type: ignore[arg-type]
+    assert configured.upload_storage_backend == "s3"
+    assert configured.clamd_host == "clamav.internal"
+
+    for missing in (
+        {"upload_storage_backend": "local"},
+        {"upload_s3_bucket": None},
+        {"clamd_host": None},
+    ):
+        with pytest.raises(ValidationError):
+            Settings(**(staging | missing))  # type: ignore[arg-type]
+
+
+def test_non_tls_s3_endpoint_is_rejected_outside_local_and_test() -> None:
+    with pytest.raises(ValidationError, match="HTTPS"):
+        Settings(
+            **{
+                **PRODUCTION,
+                "upload_storage_backend": "s3",
+                "upload_s3_bucket": "safe-private",
+                "upload_s3_endpoint_url": "http://storage.internal",
+                "clamd_host": "clamav.internal",
+            }
+        )  # type: ignore[arg-type]
 
 
 def test_get_settings_is_cached() -> None:

@@ -74,7 +74,7 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    assert count_tables(sync_connection) == BASELINE_TABLES + 2
+    assert count_tables(sync_connection) == BASELINE_TABLES + 3
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -99,8 +99,8 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 7
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 12
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 8
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 18
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS
     assert sync_connection.execute(
         text(
@@ -324,7 +324,7 @@ def test_marketplace_reservation_migration_downgrades_and_reapplies_cleanly(
         command.upgrade(config, "head")
     assert (
         sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
-        == "0019_marketplace_payment"
+        == "0020_prof_app_files"
     )
 
 
@@ -467,7 +467,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 2
+    assert count_tables(sync_connection) == BASELINE_TABLES + 3
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

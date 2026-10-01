@@ -6,7 +6,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
+from app.api.middleware import (
+    RequestBodyLimitMiddleware,
+    RequestContextMiddleware,
+    SecurityHeadersMiddleware,
+)
 from app.api.v1.account import router as account_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.catalogs import router as catalogs_router
@@ -21,6 +25,7 @@ from app.api.v1.notifications import router as notifications_router
 from app.api.v1.payment_methods import router as payment_methods_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.plans import router as plans_router
+from app.api.v1.professional_applications import router as professional_applications_router
 from app.api.v1.security import router as security_router
 from app.api.v1.simulation_scenarios import router as simulation_scenarios_router
 from app.api.v1.simulations import router as simulations_router
@@ -35,6 +40,8 @@ from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.billing.payment_gateway import MockPaymentGateway
 from app.modules.identity.email import LocalFileEmailAdapter
+from app.modules.professional_applications.files import ClamAVScanner, build_object_storage
+from app.modules.professional_applications.service import MAX_REQUEST_BYTES
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -61,6 +68,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if settings.docs_enabled else None,
         openapi_url="/openapi.json" if settings.docs_enabled else None,
         lifespan=lifespan,
+    )
+    app.add_middleware(
+        RequestBodyLimitMiddleware,
+        path=f"{settings.api_v1_prefix}/professional-applications",
+        max_bytes=MAX_REQUEST_BYTES,
     )
     # El orden importa: el último añadido es el más externo. CORS debe envolver
     # todo para responder también los preflight y los errores.
@@ -93,6 +105,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         LocalFileEmailAdapter(settings) if settings.environment in ("local", "test") else None
     )
     app.state.payment_gateway = MockPaymentGateway()
+    app.state.professional_application_storage = build_object_storage(settings)
+    app.state.professional_application_scanner = ClamAVScanner(
+        settings.clamd_host,
+        port=settings.clamd_port,
+        timeout_seconds=settings.clamd_timeout_seconds,
+    )
     app.state.db_engine = engine
     # Punto único de suscripción de eventos de dominio; los módulos registran
     # sus handlers aquí a medida que existan.
@@ -112,6 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tutorials_router, prefix=settings.api_v1_prefix)
     app.include_router(legal_router, prefix=settings.api_v1_prefix)
     app.include_router(marketplace_router, prefix=settings.api_v1_prefix)
+    app.include_router(professional_applications_router, prefix=settings.api_v1_prefix)
     app.include_router(plans_router, prefix=settings.api_v1_prefix)
     app.include_router(payment_methods_router, prefix=settings.api_v1_prefix)
     app.include_router(payments_router, prefix=settings.api_v1_prefix)

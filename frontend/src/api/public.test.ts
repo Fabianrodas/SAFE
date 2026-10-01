@@ -53,9 +53,63 @@ import {
   validateCompanyRuc,
   verifyEmail,
   getCompanyExport,
+  submitProfessionalApplication,
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('professional application API', () => {
+  it('posts the application as multipart with CSRF and keeps file bytes out of JSON', async () => {
+    const result = { id: 'application-1', estado: 'PENDIENTE', created_at: '2026-10-01T10:00:00Z' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-application' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const uploads = {
+      cv: new File(['%PDF-1.7'], 'cv.pdf', { type: 'application/pdf' }),
+      credencial: new File(['%PDF-1.7'], 'credential.pdf', { type: 'application/pdf' }),
+      foto: new File(['png-bytes'], 'profile.png', { type: 'image/png' }),
+    }
+    const payload = {
+      nombres: 'Ada',
+      apellidos: 'Lovelace',
+      correo: 'ada@example.com',
+      telefono: '+593999111222',
+      pais: 'Ecuador',
+      ciudad: 'Quito',
+      area_especializacion: 'Contabilidad y tributación',
+      especialidad_principal: 'Tributación',
+      trabajo_actual: 'Consultora',
+      numero_licencia: 'MAT-1234',
+      entidad_emisora: 'Colegio profesional',
+      como_llego_safe: 'Referido',
+      descripcion_profesional: 'Asesoría a empresas.',
+      modalidad_atencion: 'AMBAS' as const,
+      tarifa_referencial: '45.00',
+      dias_disponibles: [1, 2, 3, 4, 5],
+      hora_inicio_referencial: '09:00',
+      hora_fin_referencial: '17:00',
+      acepta_validacion: true,
+      acepta_terminos: true,
+    }
+
+    await expect(submitProfessionalApplication(payload, uploads)).resolves.toEqual(result)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', { credentials: 'include' })
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(url).toBe('/api/v1/professional-applications')
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('include')
+    expect(init.headers).toEqual({ Accept: 'application/json', 'X-CSRF-Token': 'csrf-application' })
+    expect(init.body).toBeInstanceOf(FormData)
+    const form = init.body as FormData
+    expect(form.get('dias_disponibles')).toBe('[1,2,3,4,5]')
+    expect(form.get('modalidad_atencion')).toBe('AMBAS')
+    expect(form.get('cv')).toBe(uploads.cv)
+    expect(form.get('credencial')).toBe(uploads.credencial)
+    expect(form.get('foto')).toBe(uploads.foto)
+  })
+})
 
 describe('company dashboard API', () => {
   it('loads one company aggregate and deduplicates concurrent requests', async () => {

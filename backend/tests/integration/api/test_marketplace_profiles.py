@@ -133,6 +133,25 @@ async def test_public_profile_returns_active_data_without_private_credentials(
         assert filtered.json()["items"][0]["calificacion"] == 5
         assert best_rated.json()["page_size"] == 1
         assert best_rated.json()["items"][0]["calificacion"] == 5
+
+        await db_session.execute(
+            text(
+                "UPDATE public.colaborador SET "
+                "cv_url='private-asset://applications/private/cv',"
+                "foto_perfil_url='private-asset://applications/private/photo' "
+                "WHERE colaborador_id=:id"
+            ),
+            {"id": profile[2]},
+        )
+        await db_session.commit()
+        async with api_client(settings) as client:
+            await _login(client, email)
+            private_cv = await client.get(f"/api/v1/marketplace/professionals/{profile[2]}")
+
+        assert private_cv.status_code == 200, private_cv.text
+        assert private_cv.json()["profesional"]["cv_visible"] is True
+        assert private_cv.json()["profesional"]["cv_url"] is None
+        assert private_cv.json()["profesional"]["foto_perfil_url"] is None
     finally:
         await _cleanup_marketplace(db_session, requester_id, company_id, profiles)
 

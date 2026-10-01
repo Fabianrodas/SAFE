@@ -10,6 +10,41 @@ export type LegalDocument = {
   effective_until: string | null
 }
 
+export type ProfessionalApplicationInput = {
+  nombres: string
+  apellidos: string
+  correo: string
+  telefono: string
+  pais?: string
+  ciudad?: string
+  area_especializacion: string
+  especialidad_principal?: string
+  trabajo_actual?: string
+  numero_licencia?: string
+  entidad_emisora?: string
+  como_llego_safe?: string
+  descripcion_profesional: string
+  modalidad_atencion: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+  tarifa_referencial?: string
+  dias_disponibles: number[]
+  hora_inicio_referencial?: string
+  hora_fin_referencial?: string
+  acepta_validacion: boolean
+  acepta_terminos: boolean
+}
+
+export type ProfessionalApplicationUploads = {
+  cv: File
+  credencial?: File | null
+  foto?: File | null
+}
+
+export type ProfessionalApplicationResponse = {
+  id: string
+  estado: 'PENDIENTE'
+  created_at: string
+}
+
 export type PublicPlan = {
   codigo: 'ESENCIAL' | 'CRECIMIENTO' | 'CORPORATIVO'
   nombre: string
@@ -1206,6 +1241,44 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function getCurrentLegalDocuments(): Promise<LegalDocument[]> {
   return request<LegalDocument[]>('/legal/documents/current')
+}
+
+export async function submitProfessionalApplication(
+  payload: ProfessionalApplicationInput,
+  uploads: ProfessionalApplicationUploads,
+): Promise<ProfessionalApplicationResponse> {
+  const csrfToken = await getCsrfToken()
+  const form = new FormData()
+  const optionalFields = [
+    'pais',
+    'ciudad',
+    'especialidad_principal',
+    'trabajo_actual',
+    'numero_licencia',
+    'entidad_emisora',
+    'como_llego_safe',
+    'tarifa_referencial',
+    'hora_inicio_referencial',
+    'hora_fin_referencial',
+  ] as const
+  for (const [key, value] of Object.entries(payload)) {
+    if (key === 'dias_disponibles') {
+      form.append(key, JSON.stringify(value))
+    } else if (optionalFields.includes(key as (typeof optionalFields)[number]) && value === '') {
+      continue
+    } else {
+      form.append(key, String(value))
+    }
+  }
+  form.append('cv', uploads.cv)
+  if (uploads.credencial) form.append('credencial', uploads.credencial)
+  if (uploads.foto) form.append('foto', uploads.foto)
+
+  return request<ProfessionalApplicationResponse>('/professional-applications', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: form,
+  })
 }
 
 export function getCompanyOnboardingCatalogs(): Promise<CompanyOnboardingCatalogs> {

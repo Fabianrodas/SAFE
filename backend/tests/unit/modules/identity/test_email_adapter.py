@@ -36,6 +36,9 @@ def test_local_sink_cannot_be_enabled_for_production(tmp_path) -> None:
         database_url="postgresql://safe_app:secret@localhost/safe",
         cors_origins=["https://app.example.org"],
         mfa_encryption_key="test-only-key-that-is-at-least-32-characters-long",
+        upload_storage_backend="s3",
+        upload_s3_bucket="safe-private-test",
+        clamd_host="clamav-test.internal",
         email_sink_dir=tmp_path,
     )
 

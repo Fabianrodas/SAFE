@@ -20,6 +20,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 Environment = Literal["local", "test", "staging", "production"]
+UploadStorageBackend = Literal["local", "s3"]
 
 DB_URL_PREFIX = "postgresql://"
 ASYNC_DB_DRIVER = "postgresql+asyncpg://"
@@ -62,6 +63,15 @@ class Settings(BaseSettings):
     mfa_encryption_key: SecretStr | None = None
     frontend_base_url: str = "http://localhost:5173"
     email_sink_dir: Path = BACKEND_ROOT / ".email-sink"
+
+    upload_storage_backend: UploadStorageBackend = "local"
+    upload_storage_dir: Path = BACKEND_ROOT / ".private-uploads"
+    upload_s3_bucket: str | None = None
+    upload_s3_region: str = "us-east-1"
+    upload_s3_endpoint_url: str | None = None
+    clamd_host: str | None = None
+    clamd_port: int = Field(default=3310, ge=1, le=65535)
+    clamd_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
 
     log_level: str = "INFO"
 
@@ -143,6 +153,17 @@ class Settings(BaseSettings):
             insecure = [o for o in self.cors_origins if not o.startswith("https://")]
             if insecure:
                 raise ValueError(f"los orígenes de {self.environment} deben usar https: {insecure}")
+            if self.upload_storage_backend != "s3" or not self.upload_s3_bucket:
+                raise ValueError(
+                    "SAFE_UPLOAD_STORAGE_BACKEND=s3 and SAFE_UPLOAD_S3_BUCKET are required in "
+                    f"{self.environment}"
+                )
+            if not self.clamd_host:
+                raise ValueError(f"SAFE_CLAMD_HOST es obligatorio en {self.environment}")
+            if self.upload_s3_endpoint_url and not self.upload_s3_endpoint_url.startswith(
+                "https://"
+            ):
+                raise ValueError("SAFE_UPLOAD_S3_ENDPOINT_URL debe usar HTTPS fuera de local/test")
         if self.environment in ("staging", "production") and (
             self.mfa_encryption_key is None or len(self.mfa_encryption_key.get_secret_value()) < 32
         ):

@@ -10,7 +10,7 @@ import time
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
-from app.core.errors import unexpected_error_response
+from app.core.errors import PayloadTooLargeError, unexpected_error_response
 from app.core.request_context import normalize_incoming_request_id, request_id_context
 
 logger = logging.getLogger("app.http")
@@ -21,6 +21,46 @@ Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 
 REQUEST_ID_HEADER = b"x-request-id"
+
+
+class RequestBodyLimitMiddleware:
+    """Bounds streamed bodies for one route even when Content-Length is absent."""
+
+    def __init__(
+        self,
+        app: Callable[[Scope, Receive, Send], Awaitable[None]],
+        *,
+        path: str,
+        max_bytes: int,
+    ) -> None:
+        self.app = app
+        self.path = path
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or scope.get("method") != "POST"
+            or scope.get("path") != self.path
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        received_bytes = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received_bytes
+            message = await receive()
+            if message["type"] == "http.request":
+                received_bytes += len(message.get("body", b""))
+                if received_bytes > self.max_bytes:
+                    raise PayloadTooLargeError(
+                        "PROFESSIONAL_APPLICATION_REQUEST_TOO_LARGE",
+                        "La postulaciÃ³n supera el tamaÃ±o mÃ¡ximo permitido.",
+                    )
+            return message
+
+        await self.app(scope, limited_receive, send)
 
 
 class RequestContextMiddleware:

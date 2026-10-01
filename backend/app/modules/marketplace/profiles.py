@@ -58,8 +58,10 @@ SELECT c.colaborador_id AS id,
        )::double precision AS tarifa_referencial,
        COALESCE(c.anios_experiencia, 0) AS anios_experiencia,
        c.cv_visible,
-       CASE WHEN c.cv_visible THEN c.cv_url ELSE NULL END AS cv_url,
-       c.foto_perfil_url,
+       CASE WHEN c.cv_visible AND c.cv_url NOT LIKE 'private-asset://%'
+            THEN c.cv_url ELSE NULL END AS cv_url,
+       CASE WHEN c.foto_perfil_url NOT LIKE 'private-asset://%'
+            THEN c.foto_perfil_url ELSE NULL END AS foto_perfil_url,
        c.estado_disponibilidad,
        c.visible_marketplace,
        c.estado,

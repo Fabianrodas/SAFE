@@ -11,6 +11,9 @@ PRODUCTION = {
     "database_url": "postgresql://safe_app:x@db:5432/safe",
     "cors_origins": ["https://app.safe.ec"],
     "mfa_encryption_key": "test-only-key-that-is-at-least-32-characters-long",
+    "upload_storage_backend": "s3",
+    "upload_s3_bucket": "safe-private-test",
+    "clamd_host": "clamav-test.internal",
 }
 
 
