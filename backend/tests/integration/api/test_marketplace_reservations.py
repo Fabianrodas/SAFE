@@ -1,6 +1,7 @@
 """Reservation intent creation is server-priced, slot-safe and idempotent."""
 
 import asyncio
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -8,6 +9,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,12 +26,24 @@ from tests.integration.api.test_marketplace_search import (
 
 
 @asynccontextmanager
-async def _prepared_marketplace(migrated_database: str, db_session: AsyncSession):
+async def _prepared_marketplace(
+    migrated_database: str,
+    db_session: AsyncSession,
+    *,
+    configure: Callable[[FastAPI], None] | None = None,
+):
     requester_id, email = await create_company_user(db_session)
     company_id: str | None = None
     profiles: list[tuple[UUID, UUID, UUID, UUID]] = []
     settings = Settings(_env_file=None, database_url=migrated_database)
-    async with api_client(settings) as client:
+    app_ref: dict[str, FastAPI] = {}
+
+    def configure_app(app: FastAPI) -> None:
+        app_ref["app"] = app
+        if configure is not None:
+            configure(app)
+
+    async with api_client(settings, configure=configure_app) as client:
         try:
             company_id, csrf = await _register_company(db_session, client, email)
             profile = await _create_professional(
@@ -81,6 +95,7 @@ async def _prepared_marketplace(migrated_database: str, db_session: AsyncSession
                 "service_id": service_id,
                 "booking_date": booking_date,
                 "profiles": profiles,
+                "app": app_ref["app"],
             }
         finally:
             await _cleanup_marketplace(db_session, requester_id, company_id, profiles)

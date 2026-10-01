@@ -18,6 +18,14 @@ from app.modules.billing.payment_checkout import (
     start_checkout,
 )
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.marketplace.payments import (
+    marketplace_mock_checkout_enabled,
+    simulate_marketplace_payment_event,
+)
+from app.modules.marketplace.schemas import (
+    MarketplacePaymentEventRequest,
+    MarketplacePaymentStatusResponse,
+)
 
 router = APIRouter(tags=["payments"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
@@ -64,6 +72,33 @@ async def post_checkout_intent(
     if not created:
         response.status_code = status.HTTP_200_OK
     return payment
+
+
+@router.post(
+    "/me/mock-marketplace-payments/{payment_id}/events",
+    response_model=MarketplacePaymentStatusResponse,
+    summary="Simular un resultado de pago Marketplace en desarrollo",
+)
+async def post_mock_marketplace_payment_event(
+    payment_id: UUID,
+    payload: MarketplacePaymentEventRequest,
+    request: Request,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> MarketplacePaymentStatusResponse:
+    if not marketplace_mock_checkout_enabled(request.app.state.settings.environment):
+        raise NotFoundError("PAYMENT_PROVIDER_NOT_FOUND", "No encontramos ese proveedor de pagos.")
+    payment_status = await simulate_marketplace_payment_event(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        payment_id=payment_id,
+        event_type=payload.type,
+        gateway=request.app.state.payment_gateway,
+    )
+    await uow.commit()
+    return payment_status
 
 
 @router.post("/webhooks/payments/{provider}", summary="Aplicar evento de pago firmado")

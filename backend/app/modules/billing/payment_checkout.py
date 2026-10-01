@@ -3,7 +3,7 @@
 import hashlib
 import json
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -239,12 +239,28 @@ async def apply_mock_webhook(
     session: AsyncSession,
     *,
     event_id: str,
-    event_type: str,
+    event_type: Literal["payment.succeeded", "payment.failed"],
     payment_id: UUID,
     amount: Decimal,
     currency: str,
     raw_body: bytes,
 ) -> bool:
+    payment_type = await session.scalar(
+        text("SELECT tipo_pago::text FROM public.pago WHERE pago_id=:id"), {"id": payment_id}
+    )
+    if payment_type == "CONTACTO_PROFESIONAL":
+        from app.modules.marketplace.payments import apply_marketplace_mock_webhook
+
+        return await apply_marketplace_mock_webhook(
+            session,
+            event_id=event_id,
+            event_type=event_type,
+            payment_id=payment_id,
+            amount=amount,
+            currency=currency,
+            raw_body=raw_body,
+        )
+
     payload_hash = hashlib.sha256(raw_body).hexdigest()
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),

@@ -5,12 +5,18 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
+from app.core.errors import ServiceUnavailableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.marketplace.payments import (
+    create_marketplace_checkout,
+    get_marketplace_payment_status,
+    marketplace_mock_checkout_enabled,
+)
 from app.modules.marketplace.profiles import (
     get_marketplace_availability,
     get_marketplace_public_profile,
@@ -19,6 +25,8 @@ from app.modules.marketplace.profiles import (
 from app.modules.marketplace.reservations import create_marketplace_reservation
 from app.modules.marketplace.schemas import (
     MarketplaceAvailabilityResponse,
+    MarketplaceCheckoutRequest,
+    MarketplacePaymentStatusResponse,
     MarketplaceProfileResponse,
     MarketplaceReservationRequest,
     MarketplaceReservationResponse,
@@ -34,6 +42,72 @@ CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 
 
 @router.post(
+    "/requests/{request_id}/checkout-intents",
+    response_model=MarketplacePaymentStatusResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un intento de pago Marketplace con importe cotizado por servidor",
+)
+async def post_marketplace_checkout_intent(
+    request_id: UUID,
+    payload: MarketplaceCheckoutRequest,
+    request: Request,
+    response: Response,
+    idempotency_key: Annotated[
+        str,
+        Header(
+            alias="Idempotency-Key",
+            min_length=16,
+            max_length=120,
+            pattern=r"^[A-Za-z0-9._:-]+$",
+        ),
+    ],
+    uow: Uow,
+    authenticated: CurrentSession,
+    _: CsrfProtected,
+) -> MarketplacePaymentStatusResponse:
+    simulacion_permitida = marketplace_mock_checkout_enabled(request.app.state.settings.environment)
+    if not simulacion_permitida:
+        raise ServiceUnavailableError(
+            "PAYMENT_PROVIDER_NOT_CONFIGURED",
+            "El proveedor de pago de Marketplace todavía no está habilitado.",
+        )
+    payment, created = await create_marketplace_checkout(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        request_id=request_id,
+        idempotency_key=idempotency_key,
+        simulacion_permitida=simulacion_permitida,
+    )
+    await uow.commit()
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return payment
+
+
+@router.get(
+    "/requests/{request_id}/payment-status",
+    response_model=MarketplacePaymentStatusResponse,
+    summary="Consultar el pago y estado de una solicitud propia",
+)
+async def get_marketplace_request_payment_status(
+    request_id: UUID,
+    request: Request,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> MarketplacePaymentStatusResponse:
+    return await get_marketplace_payment_status(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        request_id=request_id,
+        simulacion_permitida=marketplace_mock_checkout_enabled(
+            request.app.state.settings.environment
+        ),
+    )
+
+
+@router.post(
     "/professionals/{professional_id}/requests",
     response_model=MarketplaceReservationResponse,
     status_code=status.HTTP_201_CREATED,
@@ -42,6 +116,7 @@ CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 async def post_marketplace_reservation(
     professional_id: UUID,
     payload: MarketplaceReservationRequest,
+    request: Request,
     uow: Uow,
     authenticated: CurrentSession,
     _: CsrfProtected,
@@ -55,6 +130,11 @@ async def post_marketplace_reservation(
         ),
     ],
 ) -> MarketplaceReservationResponse:
+    if not marketplace_mock_checkout_enabled(request.app.state.settings.environment):
+        raise ServiceUnavailableError(
+            "PAYMENT_PROVIDER_NOT_CONFIGURED",
+            "El proveedor de pago de Marketplace todavÃ­a no estÃ¡ habilitado.",
+        )
     reservation = await create_marketplace_reservation(
         uow.session,
         user_id=authenticated.user_id,

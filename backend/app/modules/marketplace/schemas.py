@@ -169,3 +169,48 @@ class MarketplaceReservationResponse(BaseModel):
     moneda: Literal["USD"]
     hold_expira_at: datetime
     created_at: datetime
+
+
+class MarketplaceCheckoutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class MarketplacePaymentEventRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["payment.succeeded", "payment.failed"]
+
+
+class MarketplacePaymentSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    estado: Literal["PENDIENTE", "APROBADO", "RECHAZADO", "REEMBOLSADO"]
+    monto: Decimal
+    moneda: Literal["USD"]
+    comision_porcentaje: Decimal
+    comision: Decimal
+    neto_profesional: Decimal
+    proveedor: Literal["SAFE_MOCK"]
+    fecha_intento: datetime
+    fecha_confirmacion: datetime | None
+    contacto_liberado_at: datetime | None
+
+
+class MarketplacePaymentStatusResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    solicitud_id: UUID
+    solicitud_estado: Literal[
+        "PENDIENTE_PAGO",
+        "PAGADA",
+        "ENVIADA",
+        "ACEPTADA",
+        "RECHAZADA",
+        "CONTACTO_LIBERADO",
+        "FINALIZADA",
+    ]
+    hold_expira_at: datetime
+    hold_vigente: bool
+    pago: MarketplacePaymentSummary | None
+    simulacion_permitida: bool

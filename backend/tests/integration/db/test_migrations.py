@@ -100,7 +100,7 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
     assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 7
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 9
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 12
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS
     assert sync_connection.execute(
         text(
@@ -324,7 +324,7 @@ def test_marketplace_reservation_migration_downgrades_and_reapplies_cleanly(
         command.upgrade(config, "head")
     assert (
         sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
-        == "0018_market_res_holds"
+        == "0019_marketplace_payment"
     )
 
 
@@ -335,9 +335,10 @@ def test_payment_checkout_schema_supports_idempotency_and_webhook_deduplication(
         sync_connection,
         "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
         "AND table_name='pago' AND column_name IN "
-        "('plan_id','metodo_pago_id','clave_idempotencia','solicitud_hash')",
+        "('plan_id','metodo_pago_id','clave_idempotencia','solicitud_hash',"
+        "'comision_porcentaje','comision','neto_profesional')",
     )
-    assert payment_columns == 4
+    assert payment_columns == 7
     assert (
         scalar(
             sync_connection,
@@ -351,9 +352,19 @@ def test_payment_checkout_schema_supports_idempotency_and_webhook_deduplication(
             sync_connection,
             "SELECT count(*) FROM pg_indexes WHERE schemaname='public' "
             "AND indexname IN "
-            "('uq_pago_idempotency_subscription','uq_pago_one_pending_subscription')",
+            "('uq_pago_idempotency_subscription','uq_pago_one_pending_subscription',"
+            "'uq_pago_idempotency_marketplace','uq_pago_one_pending_marketplace')",
         )
-        == 2
+        == 4
+    )
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM pg_constraint WHERE conname IN "
+            "('ck_pago_marketplace_snapshot','ck_pago_marketplace_rate',"
+            "'ck_pago_marketplace_split')",
+        )
+        == 3
     )
 
 
