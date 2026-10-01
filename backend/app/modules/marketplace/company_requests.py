@@ -14,6 +14,7 @@ from app.modules.marketplace.schemas import (
     MarketplaceCompanyRequestAppointment,
     MarketplaceCompanyRequestPayment,
     MarketplaceCompanyRequestsResponse,
+    MarketplaceCompanyReview,
     MarketplaceProfessionalContact,
     MarketplaceRequestProfessional,
     MarketplaceRequestService,
@@ -61,7 +62,12 @@ SELECT request.solicitud_contacto_id, request.estado, request.fecha_preferida,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN professional_user.correo END AS profesional_correo,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
-            THEN professional_user.telefono END AS profesional_telefono
+            THEN professional_user.telefono END AS profesional_telefono,
+       CASE WHEN request.estado='FINALIZADA' THEN review.resena_id END AS review_id,
+       CASE WHEN request.estado='FINALIZADA' THEN review.calificacion END AS review_calificacion,
+       CASE WHEN request.estado='FINALIZADA' THEN review.comentario END AS review_comentario,
+       CASE WHEN request.estado='FINALIZADA' THEN review.estado END AS review_estado,
+       CASE WHEN request.estado='FINALIZADA' THEN review.created_at END AS review_created_at
 FROM public.solicitud_contacto request
 JOIN public.colaborador professional
   ON professional.colaborador_id=request.colaborador_id
@@ -77,6 +83,8 @@ LEFT JOIN LATERAL (
 ) payment ON true
 LEFT JOIN public.cita appointment
   ON appointment.solicitud_contacto_id=request.solicitud_contacto_id
+LEFT JOIN public.resena_colaborador review
+  ON review.solicitud_contacto_id=request.solicitud_contacto_id
 """
 
 
@@ -120,6 +128,16 @@ def _request_projection(row: RowMapping) -> MarketplaceCompanyRequest:
             telefono=row["profesional_telefono"],
         )
 
+    review = None
+    if row["review_id"] is not None:
+        review = MarketplaceCompanyReview(
+            id=row["review_id"],
+            calificacion=row["review_calificacion"],
+            comentario=row["review_comentario"],
+            estado=row["review_estado"],
+            created_at=row["review_created_at"],
+        )
+
     return MarketplaceCompanyRequest(
         id=row["solicitud_contacto_id"],
         estado=row["estado"],
@@ -146,6 +164,7 @@ def _request_projection(row: RowMapping) -> MarketplaceCompanyRequest:
         pago=payment,
         cita=appointment,
         contacto_profesional=contact,
+        resena=review,
     )
 
 

@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 
 class MarketplaceSpecialty(BaseModel):
@@ -279,6 +279,29 @@ class MarketplaceCompanyRequestPayment(BaseModel):
     neto_profesional: Decimal
 
 
+class MarketplaceCompanyReviewCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    calificacion: int = Field(ge=1, le=5)
+    comentario: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("comentario")
+    @classmethod
+    def normalize_comment(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value is not None else None
+        return normalized or None
+
+
+class MarketplaceCompanyReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    calificacion: int
+    comentario: str | None
+    estado: Literal["PUBLICADA", "OCULTA"]
+    created_at: datetime
+
+
 class MarketplaceCompanyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -300,6 +323,7 @@ class MarketplaceCompanyRequest(BaseModel):
     pago: MarketplaceCompanyRequestPayment | None
     cita: MarketplaceCompanyRequestAppointment | None
     contacto_profesional: MarketplaceProfessionalContact | None
+    resena: MarketplaceCompanyReview | None
 
 
 class MarketplaceCompanyRequestsResponse(BaseModel):

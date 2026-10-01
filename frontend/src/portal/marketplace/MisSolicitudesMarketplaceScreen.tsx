@@ -1,7 +1,7 @@
 import { ArrowLeft, CalendarClock, CircleAlert, Mail, MapPin, Phone, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ApiRequestError, getMarketplaceRequest, getMarketplaceRequests } from '@/api/public'
+import { ApiRequestError, createMarketplaceCompanyReview, getMarketplaceRequest, getMarketplaceRequests } from '@/api/public'
 import type {
   MarketplaceCompanyRequestDto,
   MarketplaceRequestState,
@@ -117,6 +117,28 @@ function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
 
 function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
   const contactReleased = request.contacto_profesional !== null
+  const [rating, setRating] = useState('5')
+  const [comment, setComment] = useState('')
+  const [review, setReview] = useState(request.resena ?? null)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  const [reviewSending, setReviewSending] = useState(false)
+
+  const submitReview = async () => {
+    if (reviewSending) return
+    setReviewSending(true)
+    setReviewError(null)
+    try {
+      const created = await createMarketplaceCompanyReview(request.id, {
+        calificacion: Number(rating),
+        ...(comment.trim() ? { comentario: comment.trim() } : {}),
+      })
+      setReview(created)
+    } catch (error) {
+      setReviewError(error instanceof ApiRequestError ? error.message : 'No pudimos guardar la reseña. Intenta otra vez.')
+    } finally {
+      setReviewSending(false)
+    }
+  }
   return (
     <div className="space-y-4">
       <Card as="section" className="space-y-4">
@@ -265,6 +287,33 @@ function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
           </p>
         )}
       </Card>
+
+      {request.estado === 'FINALIZADA' && (
+        <Card as="section" aria-labelledby="request-review-heading" className="space-y-3">
+          <h2 id="request-review-heading" className="text-sm font-semibold text-ink-900">Reseña del servicio</h2>
+          {review ? (
+            <div role="status" className="space-y-1 text-sm text-ink-700">
+              <p>Tu reseña: {review.calificacion}/5 · {review.estado === 'PUBLICADA' ? 'Publicada' : 'Oculta'}</p>
+              {review.comentario && <p className="whitespace-pre-wrap">{review.comentario}</p>}
+            </div>
+          ) : request.cita?.estado === 'COMPLETADA' ? (
+            <div className="space-y-3">
+              <label className="block text-sm text-ink-700" htmlFor="marketplace-review-rating">Calificación</label>
+              <select id="marketplace-review-rating" value={rating} onChange={(event) => setRating(event.target.value)} className="min-h-10 rounded-lg border border-line px-3">
+                {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value}/5</option>)}
+              </select>
+              <label className="block text-sm text-ink-700" htmlFor="marketplace-review-comment">Comentario (opcional)</label>
+              <textarea id="marketplace-review-comment" value={comment} maxLength={2000} onChange={(event) => setComment(event.target.value)} className="min-h-24 w-full rounded-lg border border-line p-3" />
+              {reviewError && <p role="alert" className="text-sm text-red-700">{reviewError}</p>}
+              <Button type="button" onClick={submitReview} disabled={reviewSending}>
+                {reviewSending ? 'Guardando…' : 'Publicar reseña'}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-ink-600">Podrás dejar una reseña cuando la cita figure como completada.</p>
+          )}
+        </Card>
+      )}
     </div>
   )
 }
@@ -401,7 +450,7 @@ export function MisSolicitudesMarketplaceScreen() {
               </Button>
             </Card>
           ) : detail ? (
-            <RequestDetail request={detail} />
+            <RequestDetail key={detail.id} request={detail} />
           ) : (
             <Card role="status">No encontramos esta solicitud.</Card>
           )}

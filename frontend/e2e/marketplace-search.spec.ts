@@ -641,6 +641,38 @@ test('el deep link revela cita y contacto solo en estado liberado', async ({ pag
   )
 })
 
+test('publica una reseña solo después de completar la cita y permite reintentar', async ({ page }) => {
+  let attempts = 0
+  let submitted: unknown
+  await mockAuthenticatedPortal(page)
+  await page.route('**/api/v1/marketplace/requests/request-marketplace-1', (route) =>
+    route.fulfill({ json: { ...trackedRequest('FINALIZADA', true), resena: null, cita: {
+      id: 'appointment-1', fecha_inicio: '2026-10-04T15:00:00Z', fecha_fin: '2026-10-04T16:00:00Z',
+      modalidad: 'VIRTUAL', estado: 'COMPLETADA', enlace_reunion: null, ubicacion: null,
+    } } }),
+  )
+  await page.route('**/api/v1/marketplace/requests/request-marketplace-1/reviews', async (route) => {
+    attempts += 1
+    submitted = route.request().postDataJSON()
+    if (attempts === 1) return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
+    return route.fulfill({ status: 201, json: {
+      id: 'review-1', calificacion: 4, comentario: 'Atención clara', estado: 'PUBLICADA', created_at: '2026-10-04T16:00:00Z',
+    } })
+  })
+
+  await page.goto('/app/marketplace/solicitudes/request-marketplace-1')
+  await expect(page.getByRole('heading', { name: 'Reseña del servicio' })).toBeVisible()
+  await page.getByLabel('Calificación').selectOption('4')
+  await page.getByLabel('Comentario (opcional)').fill('Atención clara')
+  await page.getByRole('button', { name: 'Publicar reseña' }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.getByRole('button', { name: 'Publicar reseña' }).click()
+  await expect(page.getByRole('status')).toContainText('4/5 · Publicada')
+  await expect(page.getByText('Atención clara')).toBeVisible()
+  expect(submitted).toEqual({ calificacion: 4, comentario: 'Atención clara' })
+  expect(attempts).toBe(2)
+})
+
 test('recupera un error temporal al cargar solicitudes de la empresa', async ({ page }) => {
   let attempts = 0
   await mockAuthenticatedPortal(page)

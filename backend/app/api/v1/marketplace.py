@@ -16,6 +16,7 @@ from app.modules.marketplace.company_requests import (
     get_company_marketplace_request,
     list_company_marketplace_requests,
 )
+from app.modules.marketplace.company_reviews import create_company_marketplace_review
 from app.modules.marketplace.payments import (
     create_marketplace_checkout,
     get_marketplace_payment_status,
@@ -32,6 +33,8 @@ from app.modules.marketplace.schemas import (
     MarketplaceCheckoutRequest,
     MarketplaceCompanyRequest,
     MarketplaceCompanyRequestsResponse,
+    MarketplaceCompanyReview,
+    MarketplaceCompanyReviewCreate,
     MarketplacePaymentStatusResponse,
     MarketplaceProfileResponse,
     MarketplaceRequestState,
@@ -86,6 +89,30 @@ async def get_company_marketplace_request_detail(
         session_id=authenticated.session_id,
         request_id=request_id,
     )
+
+
+@router.post(
+    "/requests/{request_id}/reviews",
+    response_model=MarketplaceCompanyReview,
+    status_code=status.HTTP_201_CREATED,
+    summary="Publicar una reseña de una solicitud propia completada",
+)
+async def post_company_marketplace_review(
+    request_id: UUID,
+    payload: MarketplaceCompanyReviewCreate,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _: CsrfProtected,
+) -> MarketplaceCompanyReview:
+    review = await create_company_marketplace_review(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        request_id=request_id,
+        payload=payload,
+    )
+    await uow.commit()
+    return review
 
 
 @router.post(

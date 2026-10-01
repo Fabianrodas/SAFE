@@ -217,6 +217,15 @@ export type MarketplaceCompanyRequestDto = {
     ubicacion: string | null
   } | null
   contacto_profesional: { correo: string | null; telefono: string | null } | null
+  resena: MarketplaceCompanyReviewDto | null
+}
+
+export type MarketplaceCompanyReviewDto = {
+  id: string
+  calificacion: number
+  comentario: string | null
+  estado: 'PUBLICADA' | 'OCULTA'
+  created_at: string
 }
 
 export type MarketplaceCompanyRequestsResponse = {
@@ -377,6 +386,25 @@ export function getMarketplaceRequest(
 ): Promise<MarketplaceCompanyRequestDto> {
   return marketplaceRead<MarketplaceCompanyRequestDto>(
     `/marketplace/requests/${encodeURIComponent(requestId)}`,
+  )
+}
+
+export async function createMarketplaceCompanyReview(
+  requestId: string,
+  payload: { calificacion: number; comentario?: string },
+): Promise<MarketplaceCompanyReviewDto> {
+  const csrfToken = await getCsrfToken()
+  return request<MarketplaceCompanyReviewDto>(
+    `/marketplace/requests/${encodeURIComponent(requestId)}/reviews`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(payload),
+    },
   )
 }
 

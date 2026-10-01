@@ -7,6 +7,7 @@ import {
   getMarketplaceAvailability,
   createMarketplaceReservation,
   createMarketplaceCheckoutIntent,
+  createMarketplaceCompanyReview,
   getMarketplacePaymentStatus,
   getMarketplaceRequests,
   getMarketplaceRequest,
@@ -92,6 +93,22 @@ describe('company dashboard API', () => {
 })
 
 describe('marketplace profile API', () => {
+  it('creates a CSRF-protected company review with an encoded request ID', async () => {
+    const review = { id: 'review-1', calificacion: 5, comentario: 'Excelente', estado: 'PUBLICADA', created_at: '2026-10-01T10:00:00Z' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-review' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(review), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createMarketplaceCompanyReview('request/1', { calificacion: 5, comentario: 'Excelente' }))
+      .resolves.toEqual(review)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/marketplace/requests/request%2F1/reviews', expect.objectContaining({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-review' },
+      body: JSON.stringify({ calificacion: 5, comentario: 'Excelente' }),
+    }))
+  })
+
   it('deduplicates identical in-flight profile reads', async () => {
     const profile = { profesional: { id: 'professional-1' }, especialidades: [], servicios: [], horarios: [] }
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(profile), { status: 200 }))
