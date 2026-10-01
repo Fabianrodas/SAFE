@@ -9,6 +9,7 @@ import type {
 import { Button } from '@/components/ui/button'
 import { Card } from '@/portal/components/Card'
 import { Pagination } from '@/portal/components/Pagination'
+import { usePortalData } from '@/portal/PortalDataContext'
 
 type RequestFilter = 'TODAS' | MarketplaceRequestState
 
@@ -271,6 +272,7 @@ function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
 export function MisSolicitudesMarketplaceScreen() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { empresaActivaId, companyContextLoading, companyContextUnavailable } = usePortalData()
   const [filter, setFilter] = useState<RequestFilter>('TODAS')
   const [page, setPage] = useState(1)
   const [requests, setRequests] = useState<MarketplaceCompanyRequestDto[]>([])
@@ -280,13 +282,24 @@ export function MisSolicitudesMarketplaceScreen() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
+  const [loadedViewKey, setLoadedViewKey] = useState<string | null>(null)
+  const viewKey = JSON.stringify([empresaActivaId, id ?? null, filter, page])
 
   useEffect(() => {
     let current = true
+    const requestViewKey = JSON.stringify([empresaActivaId, id ?? null, filter, page])
+    if (companyContextLoading || companyContextUnavailable) {
+      return () => {
+        current = false
+      }
+    }
     if (id) {
       void getMarketplaceRequest(id)
         .then((result) => {
-          if (current) setDetail(result)
+          if (current) {
+            setDetail(result)
+            setError(null)
+          }
         })
         .catch((reason: unknown) => {
           if (!current) return
@@ -294,7 +307,10 @@ export function MisSolicitudesMarketplaceScreen() {
           setError(reason instanceof ApiRequestError ? reason.message : 'No pudimos cargar la solicitud.')
         })
         .finally(() => {
-          if (current) setLoading(false)
+          if (current) {
+            setLoadedViewKey(requestViewKey)
+            setLoading(false)
+          }
         })
     } else {
       void getMarketplaceRequests({
@@ -307,6 +323,7 @@ export function MisSolicitudesMarketplaceScreen() {
             setRequests(result.items)
             setTotal(result.total)
             setTotalPages(result.total_pages)
+            setError(null)
           }
         })
         .catch((reason: unknown) => {
@@ -314,13 +331,20 @@ export function MisSolicitudesMarketplaceScreen() {
           setError(reason instanceof ApiRequestError ? reason.message : 'No pudimos cargar tus solicitudes.')
         })
         .finally(() => {
-          if (current) setLoading(false)
+          if (current) {
+            setLoadedViewKey(requestViewKey)
+            setLoading(false)
+          }
         })
     }
     return () => {
       current = false
     }
-  }, [filter, id, page, retry])
+  }, [companyContextLoading, companyContextUnavailable, empresaActivaId, filter, id, page, retry])
+
+  const waitingForCurrentView =
+    companyContextLoading ||
+    (!companyContextUnavailable && (loading || loadedViewKey !== viewKey))
 
   const retryLoad = () => {
     setLoading(true)
@@ -363,7 +387,9 @@ export function MisSolicitudesMarketplaceScreen() {
               Revisa el estado del pago, la respuesta del profesional y los detalles de la cita.
             </p>
           </header>
-          {loading ? (
+          {companyContextUnavailable ? (
+            <Card role="alert">No pudimos confirmar la empresa activa. Recarga para intentarlo de nuevo.</Card>
+          ) : waitingForCurrentView ? (
             <p role="status" className="rounded-xl border border-line bg-card p-5 text-sm text-ink-600">
               Cargando seguimiento…
             </p>
@@ -408,7 +434,9 @@ export function MisSolicitudesMarketplaceScreen() {
               ))}
             </select>
           </div>
-          {loading ? (
+          {companyContextUnavailable ? (
+            <Card role="alert">No pudimos confirmar la empresa activa. Recarga para intentarlo de nuevo.</Card>
+          ) : waitingForCurrentView ? (
             <p role="status" className="rounded-xl border border-line bg-card p-5 text-sm text-ink-600">
               Cargando solicitudes…
             </p>

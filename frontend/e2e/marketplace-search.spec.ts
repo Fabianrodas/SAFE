@@ -660,3 +660,46 @@ test('recupera un error temporal al cargar solicitudes de la empresa', async ({ 
   await expect(page.getByText('Todavía no tienes solicitudes de servicios.')).toBeVisible()
   expect(attempts).toBe(2)
 })
+
+test('retira contacto del detalle al cambiar la empresa activa', async ({ page }) => {
+  const secondCompany = {
+    ...company,
+    id: 'marketplace-company-2',
+    ruc: '1792146739002',
+    nombre_comercial: 'Segunda empresa',
+    razon_social: 'Segunda empresa Cia Ltda',
+    is_active: false,
+  }
+  let activeCompanyId = company.id
+  let activationCalls = 0
+  const requestCompanyIds: string[] = []
+  await mockAuthenticatedPortal(page)
+  await page.route('**/api/v1/companies', (route) => route.fulfill({
+    json: [
+      { ...company, is_active: activeCompanyId === company.id },
+      { ...secondCompany, is_active: activeCompanyId === secondCompany.id },
+    ],
+  }))
+  await page.route('**/api/v1/companies/*/activate', async (route) => {
+    activationCalls += 1
+    activeCompanyId = new URL(route.request().url()).pathname.split('/').at(-2) ?? ''
+    return route.fulfill({ json: { active_company_id: activeCompanyId } })
+  })
+  await page.route('**/api/v1/marketplace/requests/**', async (route) => {
+    requestCompanyIds.push(activeCompanyId)
+    if (activeCompanyId !== company.id) {
+      return route.fulfill({ status: 404, json: { error: { code: 'MARKETPLACE_REQUEST_NOT_FOUND' } } })
+    }
+    return route.fulfill({ json: trackedRequest('CONTACTO_LIBERADO', true) })
+  })
+
+  await page.goto('/app/marketplace/solicitudes/request-marketplace-1')
+  await expect(page.getByText('profesional@example.test')).toBeVisible()
+  await page.getByRole('button', { name: /Empresa Marketplace/ }).click()
+  await page.getByRole('menuitem', { name: /Segunda empresa/ }).click()
+  await expect(page.getByRole('button', { name: /Segunda empresa/ })).toBeVisible()
+  await expect(page.getByText('profesional@example.test')).toHaveCount(0)
+
+  expect(activationCalls).toBe(1)
+  expect(requestCompanyIds).toContain(secondCompany.id)
+})
