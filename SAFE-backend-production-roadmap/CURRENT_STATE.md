@@ -1,5 +1,18 @@
 # CURRENT STATE
 
+## Checkpoint 2026-10-01 - COL-S6-01 implementada/verificada; COL-S6-02 en curso
+
+- D50 cierra la política de archivos: local/test usan almacenamiento privado fuera del webroot; staging/production exigen S3 compatible privado y ClamAV. CV PDF hasta 10 MiB, credencial PDF/JPEG/PNG hasta 10 MiB, foto JPEG/PNG hasta 5 MiB; la solicitud completa queda limitada a 28 MiB. Las imágenes se decodifican y reserializan para retirar metadatos. No hay URL pública ni lectura de archivos en esta fase. La retención de D11 sigue siendo un gate legal.
+- Backend: `POST /api/v1/professional-applications` valida CSRF, campos y archivos estrictamente; acepta como máximo tres archivos, limita cuerpo incluso en streaming/chunked, valida firmas/nombres/tamaños, analiza ClamAV y guarda bytes con claves UUID privadas. Si el escáner/almacenamiento falla, no persiste la postulación y compensa objetos, incluso cuando falla el ACK después de una escritura.
+- DB: `0020_prof_app_files` agrega metadatos privados con checks para tipo/MIME/tamaño/hash/escaneo/clave, hace opcional el locator heredado de CV y evita downgrade mientras haya aplicaciones con locator nulo. Los perfiles públicos omiten locators internos. `safe_dev` y `safe_test` están en `0020_prof_app_files`.
+- Frontend: el wizard envía multipart con CSRF, conserva el borrador entre pasos, valida extensión y tamaño, exige CV/consentimiento, conserva errores recuperables y evita doble envío. El error de CV faltante permanece visible al volver al perfil y se limpia cuando el usuario adjunta el CV.
+- Backend: `check.py` 7/7; suite completa 343/343. Ruff, formato, mypy y compileall pasan. Tests focales 77/77 incluyen MIME falso, extensiones/nombres manipulados, consentimiento/CSRF, infección, ClamAV no disponible, tamaño, cuerpo chunked >28 MiB, multipart malformado, storage con ACK perdido, compensación, migración downgrade/re-upgrade y privacidad de perfiles.
+- Frontend: Vitest 104/104; TypeScript `tsc -b` PASS; build de producción PASS (bundle principal ~1.255 MB, 324.5 kB gzip, advertencia de tamaño); ESLint 0 errores y 77 advertencias existentes en el repo.
+- Browser QA: no hay Chrome DevTools MCP ni navegador integrado en esta sesión; usé Playwright/Chrome como fallback. El build de producción se probó con respuesta 503 y reintento 201, confirmando CSRF y los campos/archivos multipart, sin excepciones JS. Una segunda pasada de extremo a extremo cruzó el proxy a FastAPI real con `safe_test`, obtuvo 201, verificó persistencia de los tres metadatos en PostgreSQL, probó doble clic y refresh (un solo POST y formulario reiniciado); la fila de QA se borró después. Scanner y storage fueron dobles en memoria; no se usaron credenciales reales de S3 ni un daemon ClamAV externo.
+- Los 401 de `/auth/me` en el browser son la respuesta esperada para visitante anónimo; el 503 del primer browser check fue intencional para probar recuperación. Google Fonts se aisló porque la red del sandbox bloquea recursos externos.
+- QA manual de esta fase queda diferida al cierre final por instrucción explícita de continuar sin intervención; la marca † del board significa avance autorizado, no aprobación manual.
+- **Siguiente fase en curso:** COL-S6-02, lifecycle de postulación y activación de cuenta.
+
 ## Checkpoint 2026-10-01 - UE-S6-06 implementada/verificada; COL-S6-01 en curso
 
 - D49: la empresa propietaria puede dejar una resena cuando la solicitud esta FINALIZADA y la cita COMPLETADA. Se publica de inmediato conforme al default y lectura publica heredados. Esta fase no incluye moderacion; OCULTA queda disponible para trabajo futuro.
