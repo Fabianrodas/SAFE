@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## Checkpoint 2026-10-01 - UE-S6-03 implementada y verificada
+
+- D46 fija un hold de 10 minutos desde la inserción. Se conserva la cotización del servicio y el intervalo como snapshot UTC; solo bloquean disponibilidad las solicitudes PENDIENTE_PAGO cuyo hold no venció. Idempotency-Key queda limitado por empresa: mismo contenido devuelve la intención existente, otro contenido responde conflicto. El pago de UE-S6-04 debe validar la expiración.
+- Backend: `POST /api/v1/marketplace/professionals/{id}/requests` toma la empresa activa de la sesión validada, exige rol/entitlement y CSRF, rechaza campos del cliente como precio/empresa y vuelve a calcular el slot exacto antes de insertar. Bloqueos advisory serializan clave y profesional/fecha local; servicio y perfil se leen con lock compartido. Slots activos también aparecen ocupados en disponibilidad.
+- DB: `0018_market_res_holds` agrega precio, intervalo UTC, expiración e idempotencia con constraints/índices parciales. Upgrade limpio, downgrade a 0017 y upgrade a head se probaron contra DB desechable. `safe_dev` se migró a `0018_market_res_holds`.
+- Frontend: ReservaModal envía al backend con CSRF y clave estable para reintentos; muestra PENDIENTE DE PAGO, cotización retornada y vencimiento del hold. Un conflicto por slot ocupado refresca disponibilidad y permite elegir otro. Se eliminó el escritor local que marcaba la solicitud ENVIADA.
+- Backend final: `check.py` 7/7; pytest 303/303; Ruff check/formato, mypy, compileall y Alembic heads/current PASS.
+- Frontend final: Vitest 95/95; build PASS (aviso existente del bundle principal ~1.229 MB); ESLint 0 errores/77 advertencias, igual que baseline; Playwright 25/25. Chrome DevTools MCP no está disponible, por lo que se verificó el flujo en navegador headless con Playwright. El E2E usa fixtures HTTP interceptadas; endpoints y persistencia se probaron contra PostgreSQL desechable.
+- QA manual acumulada pendiente para el cierre final: confirmar reserva con una empresa real; cambiar de empresa en una sesión multicompañía; comprobar retención de 10 minutos y liberación después de vencer; comprobar que el pago no se complete tras vencer (UE-S6-04); revisar el conflicto visible y la elección de un nuevo horario. Mantener también los casos manuales acumulados de S5-04, S6-01 y S6-02.
+- **Siguiente fase:** UE-S6-04, pago Marketplace, comisión y trazabilidad; debe consumir `monto_cotizado` y bloquear intents vencidas.
 ## Checkpoint 2026-10-01 - UE-S6-02 implementada y verificada
 
 - D43 fija slots anclados al inicio de cada franja, duración completa del servicio, intervalos semiabiertos, horario IANA y política DST; D44 restringe CV y excluye credenciales/licencia del perfil público; D45 limita servicios individuales públicos a modalidad VIRTUAL o PRESENCIAL porque el flujo de cita no puede confirmar AMBAS.

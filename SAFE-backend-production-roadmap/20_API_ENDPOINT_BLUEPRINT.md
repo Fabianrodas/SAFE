@@ -97,7 +97,7 @@
 | GET | `/marketplace/professionals` | UE-S6-01 | approved + visible only; pagination/filter whitelist |
 | GET | `/marketplace/professionals/{id}` | UE-S6-02 | public-safe projection only |
 | GET | `/marketplace/professionals/{id}/availability` | UE-S6-02 | timezone explicit |
-| POST | `/companies/{company_id}/service-requests/intents` | UE-S6-03 | revalidate slot/service/price |
+| POST | `/marketplace/professionals/{id}/requests` | UE-S6-03 | active company from session; current server quote; exact slot revalidation; 10-minute hold; `Idempotency-Key` |
 | POST | `/companies/{company_id}/service-requests/{id}/checkout` | UE-S6-04 | commission server-side; idempotent |
 | GET | `/companies/{company_id}/service-requests` | UE-S6-05 | own company only |
 | POST | `/companies/{company_id}/service-requests/{id}/reviews` | UE-S6-06 | only completed, one active review |

@@ -40,7 +40,7 @@
 | UE-S5-04 | Usuario Empresa | Sprint 5 | Exportaciones de finanzas/diagnóstico/simulación | ✅ | ✅† |
 | UE-S6-01 | Usuario Empresa | Sprint 6 | Búsqueda paginada de profesionales | ✅ | ✅† |
 | UE-S6-02 | Usuario Empresa | Sprint 6 | Perfil, servicios, reseñas y disponibilidad | ✅ | ✅† |
-| UE-S6-03 | Usuario Empresa | Sprint 6 | Crear intención de reserva y validar slot | ⬜ | ⬜ |
+| UE-S6-03 | Usuario Empresa | Sprint 6 | Crear intención de reserva y validar slot | ✅ | ✅† |
 | UE-S6-04 | Usuario Empresa | Sprint 6 | Pago marketplace, comisión y trazabilidad | ⬜ | ⬜ |
 | UE-S6-05 | Usuario Empresa | Sprint 6 | Seguimiento de solicitud y cita para Empresa | ⬜ | ⬜ |
 | UE-S6-06 | Usuario Empresa | Sprint 6 | Reseña post-servicio | ⬜ | ⬜ |
