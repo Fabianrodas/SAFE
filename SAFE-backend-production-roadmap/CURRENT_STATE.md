@@ -1,5 +1,17 @@
 # CURRENT STATE
 
+## Checkpoint 2026-10-01 - UE-S6-01 implementada y verificada; UE-S6-02 siguiente
+
+- D42 define el contrato público del Marketplace: solo se listan perfiles de postulaciones aprobadas, cuentas activas y verificadas, rol Colaborador activo, perfil activo/visible/disponible y tarifa pública definida. El módulo `MARKETPLACE` es obligatorio. La búsqueda/acento, filtros, orden y paginación corren en SQL parametrizado; no se devuelven correo, teléfono, CV ni credenciales.
+- `0017_marketplace_specialties` agrega las 17 especialidades que ya mostraba el filtro local, sin publicar perfiles ficticios. `safe_dev` quedó en `0017_marketplace_specialties`; no tiene colaboradores ni postulaciones, por lo que la pantalla muestra el estado vacío real.
+- `GET /api/v1/marketplace/professionals` cubre búsqueda, filtros combinados, todas las órdenes soportadas, inclusión de perfiles mixtos, página acotada/clamp y selección de destacados. `MarketplaceScreen` consume catálogo/resultados destacados desde el endpoint, con estados de carga/error/reintento/catálogo vacío y filtros enviados al servidor. UE-S6-02 conectará a continuación las fichas públicas: los perfiles de marketplace ya usan UUIDs reales, mientras la ruta de detalle aún pertenece al flujo anterior.
+- Backend: `check.py` 7/7; pytest 290/290; Ruff, formato, mypy, compileall, `alembic heads/current` PASS. Los nuevos tests verifican sesión, rol/entitlement, correo verificado, aprobaciones/visibilidad/estado, privacidad de respuesta, query literal/inyección, filtros y orden, modalidad mixta y límites de paginación. Migración probada desde cero y test de downgrade/upgrade completo PASS.
+- Frontend: Vitest 91/91; build TypeScript/Vite PASS (aviso conocido del bundle principal ~1.225 MB); ESLint 0 errores/77 advertencias, igual a la línea base. Playwright integral 22/22, incluidos los 2 casos nuevos de búsqueda/filtros/paginación y recuperación 503/empty state; sin errores de página/consola en los casos Marketplace. La UI E2E usa respuestas interceptadas porque `safe_dev` no tiene perfiles reales; el endpoint y la persistencia se verificaron con la base PostgreSQL desechable.
+- Chrome DevTools MCP no está disponible en este entorno; se usó Playwright headless según el fallback del plan. Un test enfocado coincidió inicialmente con otro proceso que reseteaba el mismo schema desechable; las suites se ejecutaron en serie y ambas pasaron sin fallos funcionales.
+- QA manual acumulado pendiente para el cierre: revisar filtros y paginación con perfiles reales aprobados, estado vacío hasta que existan perfiles públicos, refresh del catálogo, recuperación de fallo, navegación al perfil (siguiente fase UE-S6-02) y que ningún dato privado aparezca; también revisar exportaciones de UE-S5-04 y flujos previos.
+- Commit de fase: `feat(ue-s6-01): búsqueda paginada de profesionales`.
+- **Siguiente fase:** `UE-S6-02`.
+
 ## Checkpoint 2026-10-01 - UE-S5-04 implementada y verificada; UE-S6-01 siguiente
 
 - UE-S5-03 y UE-S5-04 quedaron aceptadas por el protocolo de continuidad: el usuario pidió proseguir con todo el roadmap y no reportó fallos. Esto registra aprobación para avanzar; no afirma que se haya realizado QA manual humano. La revisión manual acumulada queda para el cierre final.
@@ -8,7 +20,7 @@
 - La configuración reemplaza su mensaje ficticio de exportación por selector/descarga conectados. Tour queda bloqueado y los errores son reintentables. Pruebas cubren JSON/tamaño, datos financieros e indicadores, snapshots de simulación, ownership/rol/estado, sesión ausente, tipo inválido, límite 413 sin log de éxito y descarga de diagnóstico real.
 - Validación final de fase: `backend/check.py` 7/7; pytest 284/284; Ruff, format, mypy, compileall y Alembic PASS en `0016_simulation_provenance`; Vitest 89/89; build TypeScript/Vite PASS (aviso existente: chunk JS ~1.22 MB); ESLint 0 errores/77 advertencias existentes; Playwright completo 20/20. Playwright headless se usó como fallback documentado porque Chrome DevTools MCP no está disponible. El flujo E2E revisa el contenido del archivo JSON descargado, además de respuesta, nombre y estado.
 - QA manual acumulado para cierre: descargar finanzas, diagnóstico y simulaciones desde una empresa propia; repetir con empresa sin datos y Tour; comprobar denegación de rol/entitlement y empresa inactiva; verificar que un intento sobredimensionado no crea un evento de éxito; revisar que el diagnóstico mantiene `NO_FINANCIAL_DATA` cuando no hay registro. Simulaciones requieren entitlement y configuración revisada.
-- UE-S6-01 es la siguiente fase. Antes de implementarla, ejecutar baseline completo backend/frontend y confirmar el estado de `MarketplaceScreen`, contratos de profesionales y dependencias aprobadas.
+- UE-S6-01 terminó en checkpoint posterior; continuar desde `UE-S6-02`.
 
 ## Checkpoint 2026-09-29 - UE-S5-03 implementada y verificada; espera QA de usuario
 

@@ -38,7 +38,7 @@
 | UE-S5-02 | Usuario Empresa | Sprint 5 | Catálogo/publicación de escenarios | ✅ | ⬜ |
 | UE-S5-03 | Usuario Empresa | Sprint 5 | Ejecución y persistencia de simulaciones | ✅ | ✅† |
 | UE-S5-04 | Usuario Empresa | Sprint 5 | Exportaciones de finanzas/diagnóstico/simulación | ✅ | ✅† |
-| UE-S6-01 | Usuario Empresa | Sprint 6 | Búsqueda paginada de profesionales | ⬜ | ⬜ |
+| UE-S6-01 | Usuario Empresa | Sprint 6 | Búsqueda paginada de profesionales | ✅ | ✅† |
 | UE-S6-02 | Usuario Empresa | Sprint 6 | Perfil, servicios, reseñas y disponibilidad | ⬜ | ⬜ |
 | UE-S6-03 | Usuario Empresa | Sprint 6 | Crear intención de reserva y validar slot | ⬜ | ⬜ |
 | UE-S6-04 | Usuario Empresa | Sprint 6 | Pago marketplace, comisión y trazabilidad | ⬜ | ⬜ |

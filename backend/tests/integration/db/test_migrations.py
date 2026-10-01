@@ -236,6 +236,37 @@ def test_plan_catalog_seed_matches_ue_s3_01_contract(sync_connection: Connection
     )
 
 
+def test_marketplace_specialty_seed_preserves_the_existing_filter_catalog(
+    sync_connection: Connection,
+) -> None:
+    codes = set(
+        sync_connection.execute(
+            text("SELECT codigo FROM public.especialidad_profesional WHERE activo ORDER BY codigo")
+        )
+        .scalars()
+        .all()
+    )
+    assert codes >= {
+        "TRIBUTARIO",
+        "FISCALIZACION",
+        "LABORAL",
+        "REMUNERACIONES",
+        "IESS",
+        "FINANZAS",
+        "PRESUPUESTOS",
+        "FINANCIAMIENTO",
+        "COSTOS",
+        "SOCIETARIO",
+        "MERCANTIL",
+        "CONTABILIDAD",
+        "NIIF",
+        "AUDITORIA",
+        "PLANIFICACION_FINANCIERA",
+        "FINANZAS_CORPORATIVAS",
+        "ANALISIS_FINANCIERO",
+    }
+
+
 def test_payment_checkout_schema_supports_idempotency_and_webhook_deduplication(
     sync_connection: Connection,
 ) -> None:

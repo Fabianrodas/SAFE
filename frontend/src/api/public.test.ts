@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentLegalDocuments,
+  getMarketplaceProfessionals,
   getPublicPlans,
   getMySubscription,
   getPaymentMethods,
@@ -383,6 +384,41 @@ describe('financial confirmation API', () => {
 })
 
 describe('public SAFE API client', () => {
+  it('sends marketplace filters and server pagination as URL parameters', async () => {
+    const result = {
+      items: [], featured: [], especialidades: [], total: 0, page: 1, page_size: 6, total_pages: 0,
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMarketplaceProfessionals({
+      q: '  María José  ',
+      especialidadId: 'specialty/1',
+      modalidad: 'VIRTUAL',
+      calificacionMinima: 4.5,
+      tarifaMaxima: 40,
+      orden: 'MENOR_PRECIO',
+      page: 2,
+      pageSize: 12,
+    })).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/marketplace/professionals?q=Mar%C3%ADa+Jos%C3%A9&especialidad_id=specialty%2F1&modalidad=VIRTUAL&calificacion_minima=4.5&tarifa_maxima=40&orden=MENOR_PRECIO&page=2&page_size=12',
+      { credentials: 'include' },
+    )
+  })
+
+  it('omits blank optional marketplace filters', async () => {
+    const result = { items: [], featured: [], especialidades: [], total: 0, page: 0, page_size: 6, total_pages: 0 }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMarketplaceProfessionals({ orden: 'RELEVANCIA', page: 1, pageSize: 6 })).resolves.toEqual(result)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/marketplace/professionals?orden=RELEVANCIA&page=1&page_size=6',
+      { credentials: 'include' },
+    )
+  })
+
   it('loads active plans from the backend catalog', async () => {
     const plans = [{ codigo: 'ESENCIAL', precio_mensual: '29.00', limits: { EMPRESAS: 1 }, modules: ['FINANZAS'] }]
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(plans), { status: 200 }))

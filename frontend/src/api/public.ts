@@ -23,6 +23,84 @@ export type PublicPlan = {
   modules: string[]
 }
 
+export type MarketplaceSort =
+  | 'RELEVANCIA'
+  | 'MEJOR_CALIFICADOS'
+  | 'MAS_RESENAS'
+  | 'MENOR_PRECIO'
+  | 'MAYOR_EXPERIENCIA'
+
+export type MarketplaceProfessionalDto = {
+  id: string
+  nombres: string
+  apellidos: string
+  area_especializacion: string
+  profesion: string
+  trabajo_actual: string | null
+  descripcion_profesional: string
+  modalidad_atencion: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+  pais_atencion: string
+  ciudad_atencion: string
+  zona_horaria: string
+  tarifa_referencial: number
+  anios_experiencia: number
+  cv_visible: boolean
+  estado_disponibilidad: 'DISPONIBLE'
+  visible_marketplace: true
+  estado: 'ACTIVO'
+  especialidad_ids: string[]
+  especialidad_principal_id: string | null
+  calificacion_promedio: number
+  cantidad_resenas: number
+  tiene_servicios_activos: boolean
+}
+
+export type MarketplaceSpecialtyDto = {
+  id: string
+  codigo: string
+  nombre: string
+  categoria: string | null
+}
+
+export type MarketplaceSearchResponse = {
+  items: MarketplaceProfessionalDto[]
+  featured: MarketplaceProfessionalDto[]
+  especialidades: MarketplaceSpecialtyDto[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export type MarketplaceSearchQuery = {
+  q?: string
+  especialidadId?: string
+  modalidad?: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+  calificacionMinima?: number
+  tarifaMaxima?: number
+  orden: MarketplaceSort
+  page: number
+  pageSize: number
+}
+
+export function getMarketplaceProfessionals(
+  query: MarketplaceSearchQuery,
+): Promise<MarketplaceSearchResponse> {
+  const params = new URLSearchParams()
+  const search = query.q?.trim()
+  if (search) params.set('q', search)
+  if (query.especialidadId) params.set('especialidad_id', query.especialidadId)
+  if (query.modalidad) params.set('modalidad', query.modalidad)
+  if (query.calificacionMinima !== undefined) {
+    params.set('calificacion_minima', String(query.calificacionMinima))
+  }
+  if (query.tarifaMaxima !== undefined) params.set('tarifa_maxima', String(query.tarifaMaxima))
+  params.set('orden', query.orden)
+  params.set('page', String(query.page))
+  params.set('page_size', String(query.pageSize))
+  return request<MarketplaceSearchResponse>(`/marketplace/professionals?${params.toString()}`)
+}
+
 export function getPublicPlans(): Promise<PublicPlan[]> {
   return request<PublicPlan[]>('/public/plans')
 }

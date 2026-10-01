@@ -34,26 +34,26 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(ue-s6-01): búsqueda paginada de profesionales` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **1. Reconstruir contexto.** Git status/log, plan/prompt, contrato, pruebas y dependencias aprobadas revisados.
+- [x] **2. Baseline antes de cambiar código.** Backend completo y frontend build, lint, Vitest y Playwright ejecutados antes de cambios.
+- [x] **3. Capturar comportamiento actual.** Se documentaron catálogo local, resultados ficticios, filtros, destacados, paginación, vacío y perfil anterior.
+- [x] **4. Definir contrato mínimo.** Endpoint autenticado Empresa, `MARKETPLACE`, DTO público, errores FastAPI, límites y parámetros server-side.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Unit, integración/API, migración, cliente API y browser QA.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Se verificó el 404 previo al endpoint y luego los casos nuevos.
+- [x] **7. Implementar dominio/application primero.** Normalización, filtros, acceso y consultas de búsqueda.
+- [x] **8. Implementar persistencia/migración.** Semilla segura de especialidades preexistentes; sin profesionales ficticios.
+- [x] **9. Implementar endpoint/adapters.** Endpoint, tipos y contratos revisados contra datos reales y respuestas sensibles excluidas.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** `MarketplaceScreen` consume API y deja de filtrar el catálogo ficticio local.
+- [x] **11. Tests focalizados por consola.** API/unit 5/5 y E2E focal 2/2 PASS.
+- [x] **12. Regresión backend completa.** 290/290 PASS.
+- [x] **13. Regresión frontend completa.** Vitest 91/91, build PASS, ESLint 0 errores/77 avisos y Playwright 22/22.
+- [x] **14. DB disposable check.** Upgrade limpio, suite de migraciones 13/13 y downgrade/upgrade PASS.
+- [x] **15. Revisar seguridad.** Sesión/rol/entitlement, cuenta no verificada, perfiles no publicables, inyección literal y privacidad probados.
+- [x] **16. Browser QA del agente.** Playwright headless completado; fallback documentado por indisponibilidad de Chrome DevTools MCP.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Sin whitespace inválido ni artefactos de aplicación.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Decisión D42, resultados, estado y siguiente fase registrados.
+- [x] **19. Commit único y enfocado.** `feat(ue-s6-01): búsqueda paginada de profesionales`.
+- [x] **20. QA manual acumulado pendiente del cierre final.** Por instrucción explícita del usuario, continuar con el roadmap sin interrumpir para esperar intervención.
 
 ## Tests específicos esperados
 

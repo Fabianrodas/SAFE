@@ -1,23 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ColaboradorMarketplace } from '@/portal/types'
 import {
-  COLABORADORES_MARKETPLACE,
-  ESPECIALIDADES_PROFESIONALES,
-  serviciosActivosDeColaborador,
-} from './catalogo'
+  getMarketplaceProfessionals,
+  type MarketplaceProfessionalDto,
+  type MarketplaceSearchResponse,
+} from '@/api/public'
 import {
   FILTROS_INICIALES,
-  derivarDestacados,
-  filtrarProfesionales,
-  ordenarProfesionales,
-  paginar,
   type FiltrosMarketplace,
   type OrdenMarketplace,
 } from './calculo'
 import { DestacadosCarousel } from './DestacadosCarousel'
 import { ProfesionalCard } from './ProfesionalCard'
-import { ReservaModal } from './ReservaModal'
 import { Card } from '@/portal/components/Card'
 
 const OPCIONES_ORDEN: { value: OrdenMarketplace; label: string }[] = [
@@ -28,41 +23,89 @@ const OPCIONES_ORDEN: { value: OrdenMarketplace; label: string }[] = [
   { value: 'MAYOR_EXPERIENCIA', label: 'Mayor experiencia' },
 ]
 
+function mapearProfesional(dto: MarketplaceProfessionalDto): ColaboradorMarketplace {
+  return {
+    id: dto.id,
+    nombres: dto.nombres,
+    apellidos: dto.apellidos,
+    areaEspecializacion: dto.area_especializacion,
+    profesion: dto.profesion,
+    ...(dto.trabajo_actual ? { trabajoActual: dto.trabajo_actual } : {}),
+    descripcionProfesional: dto.descripcion_profesional,
+    modalidadAtencion: dto.modalidad_atencion,
+    paisAtencion: dto.pais_atencion,
+    ciudadAtencion: dto.ciudad_atencion,
+    zonaHoraria: dto.zona_horaria,
+    tarifaReferencial: dto.tarifa_referencial,
+    aniosExperiencia: dto.anios_experiencia,
+    cvVisible: dto.cv_visible,
+    estadoDisponibilidad: dto.estado_disponibilidad,
+    visibleMarketplace: dto.visible_marketplace,
+    estado: dto.estado,
+    especialidadIds: dto.especialidad_ids,
+    especialidadPrincipalId: dto.especialidad_principal_id ?? '',
+    calificacionPromedio: dto.calificacion_promedio,
+    cantidadResenas: dto.cantidad_resenas,
+    especialidades: dto.especialidad_ids.map((especialidadId) => ({
+      especialidadId,
+      esPrincipal: especialidadId === dto.especialidad_principal_id,
+      aniosExperiencia: dto.anios_experiencia,
+      activo: true,
+    })),
+  }
+}
+
 export function MarketplaceScreen() {
   const navigate = useNavigate()
   const [filtros, setFiltros] = useState<FiltrosMarketplace>(FILTROS_INICIALES)
   const [pagina, setPagina] = useState(1)
-  const [profesionalSolicitud, setProfesionalSolicitud] =
-    useState<ColaboradorMarketplace | null>(null)
+  const [respuesta, setRespuesta] = useState<MarketplaceSearchResponse | null>(null)
+  const [cargando, setCargando] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(false)
+  const [reintento, setReintento] = useState(0)
 
-  const destacados = useMemo(
-    () => derivarDestacados({ profesionales: COLABORADORES_MARKETPLACE }),
-    [],
-  )
+  useEffect(() => {
+    let vigente = true
+    const temporizador = window.setTimeout(() => {
+      if (!vigente) return
+      setCargando(true)
+      setErrorCarga(false)
+      setRespuesta(null)
+      void getMarketplaceProfessionals({
+        ...(filtros.busqueda ? { q: filtros.busqueda } : {}),
+        ...(filtros.especialidadId ? { especialidadId: filtros.especialidadId } : {}),
+        ...(filtros.modalidad ? { modalidad: filtros.modalidad } : {}),
+        ...(filtros.calificacionMinima !== null
+          ? { calificacionMinima: filtros.calificacionMinima }
+          : {}),
+        ...(filtros.tarifaMaxima !== null ? { tarifaMaxima: filtros.tarifaMaxima } : {}),
+        orden: filtros.orden,
+        page: pagina,
+        pageSize: 6,
+      }).then((resultado) => {
+        if (vigente) setRespuesta(resultado)
+      }).catch(() => {
+        if (vigente) setErrorCarga(true)
+      }).finally(() => {
+        if (vigente) setCargando(false)
+      })
+    }, filtros.busqueda ? 250 : 0)
 
-  const filtrados = useMemo(
-    () => filtrarProfesionales({
-      profesionales: COLABORADORES_MARKETPLACE,
-      especialidades: ESPECIALIDADES_PROFESIONALES,
-      filtros,
-    }),
-    [filtros],
-  )
+    return () => {
+      vigente = false
+      window.clearTimeout(temporizador)
+    }
+  }, [filtros, pagina, reintento])
 
-  const ordenados = useMemo(
-    () => ordenarProfesionales({
-      profesionales: filtrados,
-      especialidades: ESPECIALIDADES_PROFESIONALES,
-      orden: filtros.orden,
-      busqueda: filtros.busqueda,
-    }),
-    [filtrados, filtros.busqueda, filtros.orden],
-  )
-
-  const resultado = useMemo(
-    () => paginar({ profesionales: ordenados, paginaSolicitada: pagina, porPagina: 6 }),
-    [ordenados, pagina],
-  )
+  const especialidades = respuesta?.especialidades.map((especialidad) => ({
+    ...especialidad,
+    categoria: especialidad.categoria ?? '',
+  })) ?? []
+  const destacados = respuesta?.featured.map(mapearProfesional) ?? []
+  const profesionales = respuesta?.items.map(mapearProfesional) ?? []
+  const total = respuesta?.total ?? 0
+  const totalPaginas = respuesta?.total_pages ?? 0
+  const paginaActual = respuesta?.page ?? 0
 
   const actualizarFiltros = (
     patch: Partial<FiltrosMarketplace>,
@@ -120,7 +163,7 @@ export function MarketplaceScreen() {
               className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-navy-500/40"
             >
               <option value="">Todas</option>
-              {ESPECIALIDADES_PROFESIONALES.map((especialidad) => (
+              {especialidades.map((especialidad) => (
                 <option key={especialidad.id} value={especialidad.id}>{especialidad.nombre}</option>
               ))}
             </select>
@@ -164,6 +207,31 @@ export function MarketplaceScreen() {
           </div>
 
           <div>
+            <label htmlFor="marketplace-tarifa-maxima" className="mb-1.5 block text-[11.5px] font-semibold text-ink-500">
+              Tarifa máxima por hora
+            </label>
+            <input
+              id="marketplace-tarifa-maxima"
+              type="number"
+              min="0"
+              max="1000000000"
+              step="0.01"
+              inputMode="decimal"
+              value={filtros.tarifaMaxima ?? ''}
+              onChange={(event) => {
+                const rawValue = event.currentTarget.value
+                const value = event.currentTarget.valueAsNumber
+                if (rawValue === '') {
+                  actualizarFiltros({ tarifaMaxima: null })
+                } else if (Number.isFinite(value) && value >= 0 && value <= 1_000_000_000) {
+                  actualizarFiltros({ tarifaMaxima: value })
+                }
+              }}
+              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-navy-500/40"
+            />
+          </div>
+
+          <div>
             <label htmlFor="marketplace-orden" className="mb-1.5 block text-[11.5px] font-semibold text-ink-500">
               Ordenar por
             </label>
@@ -196,7 +264,7 @@ export function MarketplaceScreen() {
 
       <DestacadosCarousel
         profesionales={destacados}
-        especialidades={ESPECIALIDADES_PROFESIONALES}
+        especialidades={especialidades}
         onVerPerfil={(id) => navigate(`/app/marketplace/${id}`)}
       />
 
@@ -206,61 +274,79 @@ export function MarketplaceScreen() {
             Profesionales disponibles
           </h2>
           <p className="mt-1 text-[13px] text-ink-500" aria-live="polite">
-            {resultado.total}{' '}
-            {resultado.total === 1 ? 'profesional encontrado' : 'profesionales encontrados'}
+            {cargando ? 'Buscando profesionales…' : errorCarga ? 'Resultados no disponibles' : total}{' '}
+            {!cargando && !errorCarga && (total === 1 ? 'profesional encontrado' : 'profesionales encontrados')}
           </p>
         </div>
 
-        {resultado.total === 0 ? (
+        {cargando ? (
+          <div role="status" className="mt-3.5 rounded-xl border border-line bg-card px-5 py-8 text-center text-[13px] text-ink-500">
+            Cargando profesionales disponibles…
+          </div>
+        ) : errorCarga ? (
+          <div role="alert" aria-label="marketplace-load-error" className="mt-3.5 rounded-xl border border-danger/30 bg-danger-soft px-5 py-6 text-center">
+            <p className="text-[14px] font-semibold text-ink-900">No pudimos cargar el Marketplace.</p>
+            <p className="mt-1.5 text-[13px] text-ink-500">Verifica tu conexión e intenta nuevamente.</p>
+            <button
+              type="button"
+              onClick={() => setReintento((actual) => actual + 1)}
+              className="mt-4 min-h-11 rounded-lg bg-navy-600 px-4 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+            >
+              Reintentar
+            </button>
+          </div>
+        ) : total === 0 ? (
           <div
             role="status"
             className="mt-3.5 rounded-xl border border-dashed border-line bg-card px-5 py-10 text-center"
           >
             <p className="text-[14px] font-semibold text-ink-900">
-              Ningún profesional coincide con tu búsqueda.
+              {filtrosActivos
+                ? 'Ningún profesional coincide con tu búsqueda.'
+                : 'No hay profesionales disponibles por ahora.'}
             </p>
             <p className="mt-1.5 text-[13px] text-ink-500">
-              Prueba otra combinación o restablece los filtros.
+              {filtrosActivos
+                ? 'Prueba otra combinación o restablece los filtros.'
+                : 'Vuelve más tarde para consultar nuevos perfiles aprobados.'}
             </p>
-            <button
-              type="button"
-              onClick={limpiarFiltros}
-              className="mt-4 min-h-11 w-full rounded-lg border border-line bg-card px-4 text-[13px] font-semibold text-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 sm:w-auto"
-            >
-              Limpiar filtros
-            </button>
+            {filtrosActivos && (
+              <button
+                type="button"
+                onClick={limpiarFiltros}
+                className="mt-4 min-h-11 w-full rounded-lg border border-line bg-card px-4 text-[13px] font-semibold text-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 sm:w-auto"
+              >
+                Limpiar filtros
+              </button>
+            )}
           </div>
         ) : (
           <div className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {resultado.items.map((profesional) => (
+            {profesionales.map((profesional) => (
               <ProfesionalCard
                 key={profesional.id}
                 profesional={profesional}
-                especialidades={ESPECIALIDADES_PROFESIONALES.filter((especialidad) =>
+                especialidades={especialidades.filter((especialidad) =>
                   profesional.especialidadIds.includes(especialidad.id),
                 )}
                 onVerPerfil={(id) => navigate(`/app/marketplace/${id}`)}
-                onSolicitarContacto={setProfesionalSolicitud}
-                puedeSolicitarContacto={
-                  serviciosActivosDeColaborador(profesional.id).length > 0
-                }
               />
             ))}
           </div>
         )}
 
-        {resultado.totalPaginas > 1 && (
+        {totalPaginas > 1 && !cargando && !errorCarga && (
           <nav aria-label="Páginas de profesionales" className="mt-4 flex justify-center gap-1.5">
-            {Array.from({ length: resultado.totalPaginas }, (_, indice) => indice + 1).map(
+            {Array.from({ length: totalPaginas }, (_, indice) => indice + 1).map(
               (numero) => (
                 <button
                   key={numero}
                   type="button"
                   onClick={() => setPagina(numero)}
-                  aria-current={resultado.pagina === numero ? 'page' : undefined}
+                  aria-current={paginaActual === numero ? 'page' : undefined}
                   aria-label={`Ir a la página ${numero}`}
                   className={`min-h-10 min-w-10 rounded-lg border px-2 text-[12.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${
-                    resultado.pagina === numero
+                    paginaActual === numero
                       ? 'border-navy-600 bg-navy-600 text-white'
                       : 'border-line bg-card text-ink-700'
                   }`}
@@ -273,13 +359,6 @@ export function MarketplaceScreen() {
         )}
       </section>
 
-      {profesionalSolicitud && (
-        <ReservaModal
-          abierto
-          profesional={profesionalSolicitud}
-          onCerrar={() => setProfesionalSolicitud(null)}
-        />
-      )}
     </section>
   )
 }
