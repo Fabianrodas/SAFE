@@ -1,5 +1,6 @@
 """Company marketplace search API."""
 
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -9,7 +10,17 @@ from fastapi import APIRouter, Depends, Query
 from app.api.v1.auth import require_current_session
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.sessions import AuthenticatedSession
-from app.modules.marketplace.schemas import MarketplaceSearchResponse
+from app.modules.marketplace.profiles import (
+    get_marketplace_availability,
+    get_marketplace_public_profile,
+    list_marketplace_reviews,
+)
+from app.modules.marketplace.schemas import (
+    MarketplaceAvailabilityResponse,
+    MarketplaceProfileResponse,
+    MarketplaceReviewsResponse,
+    MarketplaceSearchResponse,
+)
 from app.modules.marketplace.search import search_marketplace_professionals
 
 router = APIRouter(prefix="/marketplace", tags=["marketplace"])
@@ -51,4 +62,69 @@ async def get_marketplace_professionals(
         sort=orden,
         page=page,
         page_size=page_size,
+    )
+
+
+@router.get(
+    "/professionals/{professional_id}",
+    response_model=MarketplaceProfileResponse,
+    summary="Consultar la ficha pública permitida de un profesional",
+)
+async def get_marketplace_professional_profile(
+    professional_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> MarketplaceProfileResponse:
+    return await get_marketplace_public_profile(
+        uow.session,
+        authenticated.user_id,
+        professional_id,
+    )
+
+
+@router.get(
+    "/professionals/{professional_id}/reviews",
+    response_model=MarketplaceReviewsResponse,
+    summary="Listar reseñas publicadas de un profesional",
+)
+async def get_marketplace_professional_reviews(
+    professional_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    calificacion: Annotated[int | None, Query(ge=1, le=5)] = None,
+    orden: Literal["RECIENTES", "MEJOR_VALORADAS"] = "RECIENTES",
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=24)] = 6,
+) -> MarketplaceReviewsResponse:
+    return await list_marketplace_reviews(
+        uow.session,
+        authenticated.user_id,
+        professional_id,
+        rating=calificacion,
+        sort=orden,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get(
+    "/professionals/{professional_id}/availability",
+    response_model=MarketplaceAvailabilityResponse,
+    summary="Consultar slots públicos derivados de duración y agenda",
+)
+async def get_marketplace_professional_availability(
+    professional_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    service_id: UUID,
+    fecha_desde: date | None = None,
+    dias: Annotated[int, Query(ge=1, le=30)] = 30,
+) -> MarketplaceAvailabilityResponse:
+    return await get_marketplace_availability(
+        uow.session,
+        authenticated.user_id,
+        professional_id,
+        service_id,
+        start_date=fecha_desde,
+        days=dias,
     )

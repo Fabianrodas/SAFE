@@ -149,6 +149,19 @@ async def _cleanup_marketplace(
     if collaborator_ids:
         await session.execute(
             text(
+                "DELETE FROM public.cita appointment "
+                "USING public.solicitud_contacto request "
+                "WHERE appointment.solicitud_contacto_id=request.solicitud_contacto_id "
+                "AND request.colaborador_id=ANY(:ids)"
+            ),
+            {"ids": collaborator_ids},
+        )
+        await session.execute(
+            text("DELETE FROM public.horario_disponibilidad WHERE colaborador_id=ANY(:ids)"),
+            {"ids": collaborator_ids},
+        )
+        await session.execute(
+            text(
                 "DELETE FROM public.resena_colaborador review "
                 "USING public.solicitud_contacto request "
                 "WHERE review.solicitud_contacto_id=request.solicitud_contacto_id "
