@@ -32,6 +32,8 @@ File format if UI/SRS does not fix it: ask
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
+**Resolución aplicada:** D41 cierra el formato como JSON versionado. La decisión y su costo están registrados en `14_DECISIONS_GATES.md`; la aprobación para avanzar sigue el protocolo explícito de continuidad del usuario, y la QA manual acumulada queda para el cierre final.
+
 ## Procedimiento paso a paso
 
 - [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.

@@ -223,6 +223,26 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     expect((await preferenceLoad).status()).toBe(200)
     await expect(page.getByRole('switch', { name: 'Notificaciones por correo' })).not.toBeChecked()
 
+    const exportResponsePromise = page.waitForResponse((response) =>
+      response.url().includes('/exports/diagnostic') && response.request().method() === 'GET',
+    )
+    const exportDownloadPromise = page.waitForEvent('download')
+    await page.getByLabel('Tipo de datos').selectOption('diagnostic')
+    await page.getByRole('button', { name: 'Descargar JSON' }).click()
+    const [exportResponse, exportDownload] = await Promise.all([
+      exportResponsePromise,
+      exportDownloadPromise,
+    ])
+    expect(exportResponse.status()).toBe(200)
+    expect(exportDownload.suggestedFilename()).toMatch(/^safe-diagnostic-\d{4}-\d{2}-\d{2}\.json$/)
+    const exportedDiagnostic = JSON.parse(await readFile(await exportDownload.path(), 'utf-8')) as {
+      kind: string
+      data: { status: string; score: string | null }
+    }
+    expect(exportedDiagnostic.kind).toBe('diagnostic')
+    expect(exportedDiagnostic.data.status).toBe('NO_FINANCIAL_DATA')
+    expect(exportedDiagnostic.data.score).toBeNull()
+
     const currentPassword = page.locator('#mfa-current-password')
     await currentPassword.fill('AnotherSecurePassword456!')
     expect(await currentPassword.evaluate((element) => (element as HTMLInputElement).value.length)).toBeGreaterThan(0)

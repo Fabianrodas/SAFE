@@ -28,6 +28,7 @@ import type { PreferenciaUsuario } from '@/portal/types'
 import { DOCUMENTOS_LEGALES } from './catalogo'
 import { useTemaPreferencia } from './useTemaPreferencia'
 import { EliminarCuentaModal } from './EliminarCuentaModal'
+import { CompanyDataExport } from './CompanyDataExport'
 
 const OPCIONES_RESUMEN: { valor: FrecuenciaResumen; etiqueta: string }[] = [
   { valor: 'NINGUNA', etiqueta: 'Ninguna' },
@@ -71,7 +72,6 @@ export function ConfiguracionScreen() {
 
   const [pwd, setPwd] = useState<PasswordForm>({ actual: '', nueva: '', confirma: '' })
   const [pwdVisible, setPwdVisible] = useState(false)
-  const [exportarMensaje, setExportarMensaje] = useState<string | null>(null)
   const [documentoAbierto, setDocumentoAbierto] = useState<string | null>(null)
   const [eliminarAbierto, setEliminarAbierto] = useState(false)
   const [mfaSetupData, setMfaSetupData] = useState<MfaSetupResponse | null>(null)
@@ -170,12 +170,6 @@ export function ConfiguracionScreen() {
     } catch (error) {
       setPasswordError(error instanceof Error ? error.message : 'No pudimos cambiar la contrasena.')
     }
-  }
-
-  const handleExportar = () => {
-    setExportarMensaje(
-      'Exportación generada: usuario, empresas, finanzas, indicadores, obligaciones, simulaciones, solicitudes, suscripción, pagos y preferencias.',
-    )
   }
 
   return (
@@ -476,15 +470,9 @@ export function ConfiguracionScreen() {
 
       <section className="rounded-xl border border-line bg-surface p-4.5">
         <h2 className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
-        {exportarMensaje && (
-          <p role="status" className="mt-3.5 rounded-lg bg-card px-3.5 py-2.5 text-[13px] font-semibold text-ink-700">
-            {exportarMensaje}
-          </p>
-        )}
+        <p className="mt-1.5 text-sm text-ink-600">Descarga datos disponibles de la empresa seleccionada como JSON.</p>
+        <CompanyDataExport />
         <div className="mt-3.5 flex flex-wrap gap-2.5">
-          <Button variant="outline" onClick={handleExportar}>
-            Exportar mis datos
-          </Button>
           <Button variant="destructive" onClick={() => setEliminarAbierto(true)}>
             Eliminar cuenta
           </Button>

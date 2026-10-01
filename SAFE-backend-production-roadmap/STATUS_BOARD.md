@@ -36,8 +36,8 @@
 | UE-S4-10 | Usuario Empresa | Sprint 4 | Notificaciones y recordatorios tributarios | ✅ | ⬜ |
 | UE-S5-01 | Usuario Empresa | Sprint 5 | Diagnóstico empresarial trazable | ✅ | ⬜ |
 | UE-S5-02 | Usuario Empresa | Sprint 5 | Catálogo/publicación de escenarios | ✅ | ⬜ |
-| UE-S5-03 | Usuario Empresa | Sprint 5 | Ejecución y persistencia de simulaciones | ✅ | ⬜ |
-| UE-S5-04 | Usuario Empresa | Sprint 5 | Exportaciones de finanzas/diagnóstico/simulación | ⬜ | ⬜ |
+| UE-S5-03 | Usuario Empresa | Sprint 5 | Ejecución y persistencia de simulaciones | ✅ | ✅† |
+| UE-S5-04 | Usuario Empresa | Sprint 5 | Exportaciones de finanzas/diagnóstico/simulación | ✅ | ✅† |
 | UE-S6-01 | Usuario Empresa | Sprint 6 | Búsqueda paginada de profesionales | ⬜ | ⬜ |
 | UE-S6-02 | Usuario Empresa | Sprint 6 | Perfil, servicios, reseñas y disponibilidad | ⬜ | ⬜ |
 | UE-S6-03 | Usuario Empresa | Sprint 6 | Crear intención de reserva y validar slot | ⬜ | ⬜ |
@@ -88,3 +88,5 @@
 | PROD-18 | Production / Cross-cutting | Post-Sprint hardening | Adversarial security verification | ⬜ | ⬜ |
 | PROD-19 | Production / Cross-cutting | Post-Sprint hardening | Data integrity and reconciliation audit | ⬜ | ⬜ |
 | PROD-20 | Production / Cross-cutting | Post-Sprint hardening | Release candidate, user acceptance y production checklist | ⬜ | ⬜ |
+
+† QA aceptada para avanzar por la instrucción explícita de continuar el roadmap; no representa una sesión manual del usuario. La verificación manual de fases acumuladas queda para el cierre final.

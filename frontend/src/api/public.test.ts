@@ -41,6 +41,7 @@ import {
   updateOwnedCompany,
   validateCompanyRuc,
   verifyEmail,
+  getCompanyExport,
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -76,6 +77,42 @@ describe('company dashboard API', () => {
     await expect(getCompanyDiagnostic('company-1')).resolves.toEqual(diagnostic)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/company-1/diagnostic', {
       credentials: 'include',
+    })
+  })
+})
+
+describe('company data export API', () => {
+  it('downloads the owner-scoped JSON as a Blob using the session cookie', async () => {
+    const payload = { schema_version: 1, kind: 'diagnostic', company_id: 'company / 1', data: {} }
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const blob = await getCompanyExport('company / 1', 'diagnostic')
+
+    expect(await blob.text()).toBe(JSON.stringify(payload))
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/companies/company%20%2F%201/exports/diagnostic',
+      { credentials: 'include', headers: { Accept: 'application/json' } },
+    )
+  })
+
+  it('keeps the stable resource-limit error for an oversized export', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ error: { code: 'EXPORT_RESOURCE_LIMIT', message: 'Demasiado grande.' } }),
+        { status: 413, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCompanyExport('company-1', 'financial')).rejects.toMatchObject({
+      code: 'EXPORT_RESOURCE_LIMIT',
+      status: 413,
     })
   })
 })

@@ -55,6 +55,10 @@ class ConflictError(AppError):
     status_code = status.HTTP_409_CONFLICT
 
 
+class PayloadTooLargeError(AppError):
+    status_code = status.HTTP_413_CONTENT_TOO_LARGE
+
+
 class UnprocessableError(AppError):
     status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
 
