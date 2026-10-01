@@ -319,6 +319,24 @@ async def get_marketplace_availability(
         )
         for row in busy_result.mappings()
     ]
+    hold_result = await session.execute(
+        text(
+            "SELECT fecha_slot_inicio AS fecha_inicio,fecha_slot_fin AS fecha_fin "
+            "FROM public.solicitud_contacto WHERE colaborador_id=:professional_id "
+            "AND estado='PENDIENTE_PAGO' AND hold_expira_at>:now "
+            "AND fecha_slot_inicio<:range_end AND fecha_slot_fin>:range_start"
+        ),
+        {
+            "professional_id": professional_id,
+            "now": now,
+            "range_start": range_start,
+            "range_end": range_end,
+        },
+    )
+    busy_intervals.extend(
+        BusyInterval(fecha_inicio=row["fecha_inicio"], fecha_fin=row["fecha_fin"])
+        for row in hold_result.mappings()
+    )
     slots = build_service_availability(
         timezone_name=timezone_name,
         duration_minutes=service_row["duracion_estimada_minutos"],

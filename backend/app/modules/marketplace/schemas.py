@@ -1,11 +1,11 @@
 """Safe response contracts for marketplace search."""
 
-from datetime import date, time
+from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
 
 class MarketplaceSpecialty(BaseModel):
@@ -136,3 +136,36 @@ class MarketplaceAvailabilityResponse(BaseModel):
     fecha_desde: date
     fecha_hasta: date
     dias: list[MarketplaceAvailabilityDay]
+
+
+class MarketplaceReservationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    servicio_id: UUID
+    fecha_preferida: date
+    hora_preferida: time
+    descripcion: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+    ]
+
+    @field_validator("hora_preferida")
+    @classmethod
+    def require_minute_precision(cls, value: time) -> time:
+        if value.second or value.microsecond or value.tzinfo is not None:
+            raise ValueError("La hora debe expresarse en minutos locales sin zona horaria.")
+        return value
+
+
+class MarketplaceReservationResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    servicio_id: UUID
+    estado: Literal["PENDIENTE_PAGO"]
+    fecha_preferida: date
+    hora_preferida: time
+    descripcion: str
+    monto_cotizado: Decimal
+    moneda: Literal["USD"]
+    hold_expira_at: datetime
+    created_at: datetime

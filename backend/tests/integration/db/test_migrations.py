@@ -100,7 +100,7 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
     assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 7
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 5
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 9
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS
     assert sync_connection.execute(
         text(
@@ -175,6 +175,34 @@ def test_security_critical_constraints_survive_the_baseline(sync_connection: Con
             "'uq_registro_financiero_un_borrador_periodo' AND indexdef LIKE '%BORRADOR%'"
         )
     ).scalar_one_or_none()
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_indexes WHERE schemaname='public' AND indexname="
+            "'uq_solicitud_empresa_idempotency' AND indexdef LIKE '%clave_idempotencia%'"
+        )
+    ).scalar_one_or_none()
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_indexes WHERE schemaname='public' AND indexname="
+            "'idx_solicitud_active_marketplace_holds' AND indexdef LIKE '%PENDIENTE_PAGO%'"
+        )
+    ).scalar_one_or_none()
+    reservation_constraints = set(
+        sync_connection.execute(
+            text(
+                "SELECT conname FROM pg_constraint WHERE conrelid="
+                "'public.solicitud_contacto'::regclass"
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert {
+        "ck_solicitud_slot_bounds",
+        "ck_solicitud_quote_nonnegative",
+        "ck_solicitud_hold_after_creation",
+        "ck_solicitud_idempotency_pair",
+    } <= reservation_constraints
 
 
 def test_company_registration_schema_has_representative_and_cluster_defaults(
@@ -265,6 +293,39 @@ def test_marketplace_specialty_seed_preserves_the_existing_filter_catalog(
         "FINANZAS_CORPORATIVAS",
         "ANALISIS_FINANCIERO",
     }
+
+
+def test_marketplace_reservation_migration_downgrades_and_reapplies_cleanly(
+    migrated_database: str,
+    sync_connection: Connection,
+) -> None:
+    config = alembic_config(migrated_database)
+    sync_connection.commit()
+    command.downgrade(config, "0017_marketplace_specialties")
+    try:
+        assert (
+            scalar(
+                sync_connection,
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_schema='public' AND table_name='solicitud_contacto' "
+                "AND column_name IN ('fecha_slot_inicio','fecha_slot_fin','monto_cotizado',"
+                "'hold_expira_at','clave_idempotencia','hash_solicitud')",
+            )
+            == 0
+        )
+        assert (
+            sync_connection.execute(
+                text("SELECT version_num FROM public.alembic_version")
+            ).scalar_one()
+            == "0017_marketplace_specialties"
+        )
+    finally:
+        sync_connection.commit()
+        command.upgrade(config, "head")
+    assert (
+        sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
+        == "0018_market_res_holds"
+    )
 
 
 def test_payment_checkout_schema_supports_idempotency_and_webhook_deduplication(

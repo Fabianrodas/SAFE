@@ -5,9 +5,10 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query, status
 
 from app.api.v1.auth import require_current_session
+from app.core.csrf import require_csrf_token
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.marketplace.profiles import (
@@ -15,9 +16,12 @@ from app.modules.marketplace.profiles import (
     get_marketplace_public_profile,
     list_marketplace_reviews,
 )
+from app.modules.marketplace.reservations import create_marketplace_reservation
 from app.modules.marketplace.schemas import (
     MarketplaceAvailabilityResponse,
     MarketplaceProfileResponse,
+    MarketplaceReservationRequest,
+    MarketplaceReservationResponse,
     MarketplaceReviewsResponse,
     MarketplaceSearchResponse,
 )
@@ -26,6 +30,41 @@ from app.modules.marketplace.search import search_marketplace_professionals
 router = APIRouter(prefix="/marketplace", tags=["marketplace"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
 CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
+CsrfProtected = Annotated[None, Depends(require_csrf_token)]
+
+
+@router.post(
+    "/professionals/{professional_id}/requests",
+    response_model=MarketplaceReservationResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear una solicitud de servicio con retención temporal de horario",
+)
+async def post_marketplace_reservation(
+    professional_id: UUID,
+    payload: MarketplaceReservationRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _: CsrfProtected,
+    idempotency_key: Annotated[
+        str,
+        Header(
+            alias="Idempotency-Key",
+            min_length=16,
+            max_length=128,
+            pattern=r"^[A-Za-z0-9._:-]+$",
+        ),
+    ],
+) -> MarketplaceReservationResponse:
+    reservation = await create_marketplace_reservation(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        professional_id=professional_id,
+        request=payload,
+        idempotency_key=idempotency_key,
+    )
+    await uow.commit()
+    return reservation
 
 
 @router.get(
