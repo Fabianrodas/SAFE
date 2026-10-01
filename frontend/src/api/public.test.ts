@@ -8,6 +8,8 @@ import {
   createMarketplaceReservation,
   createMarketplaceCheckoutIntent,
   getMarketplacePaymentStatus,
+  getMarketplaceRequests,
+  getMarketplaceRequest,
   simulateMarketplacePaymentEvent,
   getPublicPlans,
   getMySubscription,
@@ -248,6 +250,29 @@ describe('marketplace profile API', () => {
         headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-payment' }),
         body: JSON.stringify({ type: 'payment.succeeded' }),
       }),
+    )
+  })
+
+  it('lists company requests with server filters and loads an encoded private detail', async () => {
+    const response = { items: [], total: 0, page: 1, page_size: 10, total_pages: 0 }
+    const detail = { id: 'request-1', estado: 'ENVIADA', contacto_profesional: null }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(response), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(detail), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMarketplaceRequests({ estado: 'RECHAZADA', page: 1, pageSize: 10 }))
+      .resolves.toEqual(response)
+    await expect(getMarketplaceRequest('request/1')).resolves.toEqual(detail)
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/marketplace/requests?page=1&page_size=10&estado=RECHAZADA',
+      { credentials: 'include' },
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/marketplace/requests/request%2F1',
+      { credentials: 'include' },
     )
   })
 })

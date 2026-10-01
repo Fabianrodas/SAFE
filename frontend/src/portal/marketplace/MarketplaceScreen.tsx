@@ -132,6 +132,13 @@ export function MarketplaceScreen() {
     <section className="flex flex-col gap-5">
       <div>
         <h1 className="text-[28px] font-bold leading-tight">Marketplace de profesionales</h1>
+        <button
+          type="button"
+          onClick={() => navigate('/app/marketplace/solicitudes')}
+          className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-line bg-card px-3 text-sm font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+        >
+          Mis solicitudes
+        </button>
         <p className="mt-1.5 text-[14.5px] text-ink-700">
           Contadores, abogados y asesores financieros verificados para acompañar a tu empresa.
         </p>

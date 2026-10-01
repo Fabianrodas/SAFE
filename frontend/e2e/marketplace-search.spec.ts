@@ -92,6 +92,43 @@ function searchResponse(items: ReturnType<typeof professional>[], total: number,
   }
 }
 
+function trackedRequest(state: string, released = false) {
+  return {
+    id: 'request-marketplace-1',
+    estado: state,
+    fecha_preferida: '2026-10-04',
+    hora_preferida: '10:00:00',
+    descripcion: 'Revisar cierre contable.',
+    monto_cotizado: '67.25',
+    moneda: 'USD',
+    hold_expira_at: '2026-10-01T10:00:00Z',
+    hold_vigente: false,
+    created_at: '2026-10-01T09:00:00Z',
+    fecha_respuesta: released ? '2026-10-01T09:20:00Z' : null,
+    motivo_rechazo: state === 'RECHAZADA' ? 'No puedo atender el horario.' : null,
+    contacto_liberado_at: released ? '2026-10-01T09:20:00Z' : null,
+    profesional: {
+      id: 'professional-1', nombres: 'María', apellidos: 'Vega', profesion: 'Contadora',
+      area_especializacion: 'Tributaria', zona_horaria: 'America/Guayaquil',
+    },
+    servicio: { id: 'service-1', nombre: 'Asesoría contable' },
+    pago: {
+      id: 'payment-1', estado: state === 'RECHAZADA' ? 'REEMBOLSADO' : 'APROBADO',
+      monto: '67.25', moneda: 'USD', proveedor: 'SAFE_MOCK', fecha_intento: '2026-10-01T09:05:00Z',
+      fecha_confirmacion: '2026-10-01T09:06:00Z', comision_porcentaje: '0.00',
+      comision: '0.00', neto_profesional: '67.25',
+    },
+    cita: released ? {
+      id: 'appointment-1', fecha_inicio: '2026-10-04T15:00:00Z', fecha_fin: '2026-10-04T16:00:00Z',
+      modalidad: 'VIRTUAL', estado: 'CONFIRMADA', enlace_reunion: 'https://meet.example.org/appointment-1',
+      ubicacion: null,
+    } : null,
+    contacto_profesional: released
+      ? { correo: 'profesional@example.test', telefono: '+593999111222' }
+      : null,
+  }
+}
+
 async function mockAuthenticatedPortal(page: Page) {
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
@@ -555,4 +592,71 @@ test('rechaza el pago sin enviar la solicitud y permite un nuevo intento', async
   expect(idempotencyKeys).toHaveLength(2)
   expect(idempotencyKeys[0]).not.toBe(idempotencyKeys[1])
   expect(outcomes).toEqual(['payment.failed', 'payment.succeeded'])
+})
+
+test('filtra solicitudes rechazadas, muestra reembolso y protege contacto en el detalle', async ({ page }) => {
+  const filteredStates: string[] = []
+  await mockAuthenticatedPortal(page)
+  await page.route('**/api/v1/marketplace/requests**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/request-marketplace-1')) {
+      return route.fulfill({ json: trackedRequest('RECHAZADA') })
+    }
+    const state = url.searchParams.get('estado') ?? ''
+    filteredStates.push(state)
+    const item = trackedRequest(state === 'RECHAZADA' ? 'RECHAZADA' : 'ENVIADA')
+    return route.fulfill({ json: { items: [item], total: 1, page: 1, page_size: 10, total_pages: 1 } })
+  })
+
+  await page.goto('/app/marketplace/solicitudes')
+  await expect(page.getByRole('heading', { name: 'Mis solicitudes' })).toBeVisible()
+  await expect(page.getByText('Solicitudes encontradas: 1')).toBeVisible()
+  await page.getByLabel('Filtrar por estado').selectOption('RECHAZADA')
+  await page.getByRole('link', { name: 'Ver seguimiento' }).click()
+  await expect(page).toHaveURL(/\/app\/marketplace\/solicitudes\/request-marketplace-1$/)
+  await expect(page.getByText('Rechazada')).toBeVisible()
+  await expect(page.getByText('No puedo atender el horario.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Estado del pago' })).toBeVisible()
+  await expect(page.getByText('REEMBOLSADO')).toBeVisible()
+  await expect(page.getByText('El contacto se habilitará cuando el profesional acepte y se confirme la cita.')).toBeVisible()
+  await expect(page.getByText('profesional@example.test')).toHaveCount(0)
+  expect(filteredStates).toContain('RECHAZADA')
+})
+
+test('el deep link revela cita y contacto solo en estado liberado', async ({ page }) => {
+  await mockAuthenticatedPortal(page)
+  await page.route('**/api/v1/marketplace/requests/**', (route) =>
+    route.fulfill({ json: trackedRequest('CONTACTO_LIBERADO', true) }),
+  )
+
+  await page.goto('/app/marketplace/solicitudes/request-marketplace-1')
+  await expect(page.getByRole('heading', { name: 'Seguimiento de solicitud' })).toBeVisible()
+  await expect(page.getByText('Contacto liberado')).toBeVisible()
+  await expect(page.getByText('profesional@example.test')).toBeVisible()
+  await expect(page.getByText('+593999111222')).toBeVisible()
+  await expect(page.getByText(/CONFIRMADA · VIRTUAL/)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Abrir enlace de reunión' })).toHaveAttribute(
+    'href',
+    'https://meet.example.org/appointment-1',
+  )
+})
+
+test('recupera un error temporal al cargar solicitudes de la empresa', async ({ page }) => {
+  let attempts = 0
+  await mockAuthenticatedPortal(page)
+  await page.route('**/api/v1/marketplace/requests**', (route) => {
+    attempts += 1
+    if (attempts === 1) {
+      return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
+    }
+    return route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 10, total_pages: 0 } })
+  })
+
+  await page.goto('/app/marketplace/solicitudes')
+  await expect(page.getByRole('alert')).toContainText(
+    'No pudimos completar la solicitud. Revisa los datos e intenta nuevamente.',
+  )
+  await page.getByRole('button', { name: /Reintentar/ }).click()
+  await expect(page.getByText('Todavía no tienes solicitudes de servicios.')).toBeVisible()
+  expect(attempts).toBe(2)
 })

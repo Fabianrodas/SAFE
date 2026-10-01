@@ -49,6 +49,7 @@ import { DetalleObligacionScreen } from './portal/obligaciones/DetalleObligacion
 import { SimuladorScreen } from './portal/simulador/SimuladorScreen'
 import { DetalleSimulacionScreen } from './portal/simulador/DetalleSimulacionScreen'
 import { MarketplaceScreen } from './portal/marketplace/MarketplaceScreen'
+import { MisSolicitudesMarketplaceScreen } from './portal/marketplace/MisSolicitudesMarketplaceScreen'
 import { PerfilProfesionalScreen } from './portal/marketplace/PerfilProfesionalScreen'
 import { PlanScreen } from './portal/plan/PlanScreen'
 import { AdministrarSuscripcionScreen } from './portal/plan/AdministrarSuscripcionScreen'
@@ -534,6 +535,22 @@ export default function App() {
           element={
             <RoleRoute allow={['EMPRESA']}>
               <MarketplaceScreen />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="marketplace/solicitudes"
+          element={
+            <RoleRoute allow={['EMPRESA']}>
+              <MisSolicitudesMarketplaceScreen />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="marketplace/solicitudes/:id"
+          element={
+            <RoleRoute allow={['EMPRESA']}>
+              <MisSolicitudesMarketplaceScreen />
             </RoleRoute>
           }
         />

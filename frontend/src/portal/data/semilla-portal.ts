@@ -131,9 +131,10 @@ export const navItemsEmpresa: NavItem[] = [
   { key: 'financiero', label: 'Financiero', path: '/app/financiero', icon: LineChart },
   { key: 'indicadores', label: 'Indicadores', path: '/app/indicadores', icon: Gauge },
   { key: 'obligaciones', label: 'Obligaciones', path: '/app/obligaciones', icon: Landmark },
-  { key: 'simulador', label: 'Simulador', path: '/app/simulador', icon: Calculator },
-  { key: 'marketplace', label: 'Marketplace', path: '/app/marketplace', icon: Store },
-  { key: 'plan', label: 'Plan', path: '/app/plan', icon: CreditCard },
+    { key: 'simulador', label: 'Simulador', path: '/app/simulador', icon: Calculator },
+    { key: 'marketplace', label: 'Marketplace', path: '/app/marketplace', icon: Store },
+    { key: 'marketplace-requests', label: 'Mis solicitudes', path: '/app/marketplace/solicitudes', icon: ClipboardList },
+    { key: 'plan', label: 'Plan', path: '/app/plan', icon: CreditCard },
   { key: 'configuracion', label: 'Configuración', path: '/app/configuracion', icon: Settings },
   { key: 'tutoriales', label: 'Video Tutoriales', path: '/app/tutoriales', icon: Video },
 ]

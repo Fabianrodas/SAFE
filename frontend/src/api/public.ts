@@ -170,6 +170,69 @@ export type MarketplacePaymentStatusResponse = {
   } | null
 }
 
+export type MarketplaceRequestState = MarketplacePaymentStatusResponse['solicitud_estado']
+
+export type MarketplaceCompanyRequestDto = {
+  id: string
+  estado: MarketplaceRequestState
+  fecha_preferida: string
+  hora_preferida: string
+  descripcion: string
+  monto_cotizado: string
+  moneda: 'USD'
+  hold_expira_at: string
+  hold_vigente: boolean
+  created_at: string
+  fecha_respuesta: string | null
+  motivo_rechazo: string | null
+  contacto_liberado_at: string | null
+  profesional: {
+    id: string
+    nombres: string
+    apellidos: string
+    profesion: string
+    area_especializacion: string
+    zona_horaria: string
+  }
+  servicio: { id: string | null; nombre: string | null }
+  pago: {
+    id: string
+    estado: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'REEMBOLSADO'
+    monto: string
+    moneda: 'USD'
+    proveedor: string
+    fecha_intento: string
+    fecha_confirmacion: string | null
+    comision_porcentaje: string
+    comision: string
+    neto_profesional: string
+  } | null
+  cita: {
+    id: string
+    fecha_inicio: string
+    fecha_fin: string
+    modalidad: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+    estado: 'PROGRAMADA' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA'
+    enlace_reunion: string | null
+    ubicacion: string | null
+  } | null
+  contacto_profesional: { correo: string | null; telefono: string | null } | null
+}
+
+export type MarketplaceCompanyRequestsResponse = {
+  items: MarketplaceCompanyRequestDto[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export type MarketplaceCompanyRequestsQuery = {
+  estado?: MarketplaceRequestState
+  page?: number
+  pageSize?: number
+}
+
 const marketplaceReadRequests = new Map<string, Promise<unknown>>()
 
 function marketplaceRead<T>(path: string): Promise<T> {
@@ -293,6 +356,27 @@ export function getMarketplacePaymentStatus(
 ): Promise<MarketplacePaymentStatusResponse> {
   return request<MarketplacePaymentStatusResponse>(
     `/marketplace/requests/${encodeURIComponent(requestId)}/payment-status`,
+  )
+}
+
+export function getMarketplaceRequests(
+  query: MarketplaceCompanyRequestsQuery = {},
+): Promise<MarketplaceCompanyRequestsResponse> {
+  const params = new URLSearchParams({
+    page: String(query.page ?? 1),
+    page_size: String(query.pageSize ?? 10),
+  })
+  if (query.estado) params.set('estado', query.estado)
+  return marketplaceRead<MarketplaceCompanyRequestsResponse>(
+    `/marketplace/requests?${params.toString()}`,
+  )
+}
+
+export function getMarketplaceRequest(
+  requestId: string,
+): Promise<MarketplaceCompanyRequestDto> {
+  return marketplaceRead<MarketplaceCompanyRequestDto>(
+    `/marketplace/requests/${encodeURIComponent(requestId)}`,
   )
 }
 
