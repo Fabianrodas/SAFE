@@ -111,3 +111,10 @@ El usuario prueba. Si reporta un problema, la fase continúa abierta.
 - documentación/state actualizados;
 - un commit enfocado;
 - ningún TODO/TBD de implementación escondido dentro de la fase.
+
+## Registro de ejecución — 2026-10-01
+
+- Pasos 1–19 completados. D51 está cerrada; la implementación y sus pruebas están en `5cb888e`.
+- El paso 20 de QA manual queda diferido al cierre global por la instrucción explícita del usuario de continuar sin intervención. La marca `†` del board significa automatización y browser QA verificadas con aceptación manual pendiente; no significa aprobación manual.
+- QA Playwright de esta fase: enlace de activación y refresh; token vencido con error recuperable; backend real a través del proxy Vite, verificación en PostgreSQL, sin sesión automática y login posterior.
+- La siguiente fase del roadmap es `COL-S2-03`.

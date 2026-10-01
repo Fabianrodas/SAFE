@@ -1,5 +1,18 @@
 # CURRENT STATE
 
+## Checkpoint 2026-10-01 - COL-S6-02 implementada/verificada; COL-S2-03 en curso
+
+- D51 decide que solo una revisión administrativa provisiona la cuenta Colaborador. La cuenta nace inactiva y fuera del Marketplace; la persona crea su contraseña con un enlace aleatorio de un solo uso, guardado como hash y válido por defecto 24 horas, configurable entre 5 minutos y 24 horas. No se envían contraseñas temporales ni se abre sesión automáticamente; un correo ya ligado a otro rol causa conflicto. La decisión quedó en `14_DECISIONS_GATES.md`.
+- Backend: `review_professional_application` valida un actor ADMIN activo, bloquea la postulación y permite `PENDIENTE/EN_REVISION` → `EN_REVISION/APROBADA/RECHAZADA`. El rechazo no crea usuario. Aprobar valida perfil/CV y correo único, y crea postulación, usuario inactivo, colaborador inactivo/no visible, token y auditoría en la misma unidad de trabajo. Una segunda revisión o actor no admin se rechazan.
+- Migración `0021_collaborator_activation` agrega el tipo de token de activación y protege downgrade si quedan tokens activos. `POST /api/v1/auth/activate-collaborator` exige CSRF, verifica token vigente/no usado, cuenta Colaborador y postulación aprobada; valida contraseña de 12–128 caracteres, activa/verifica la cuenta y no crea sesión. Los tokens vencidos, repetidos o alterados no habilitan acceso. `safe_dev` y `safe_test` están en `0021_collaborator_activation`.
+- Email: el adapter local escribe un enlace cuya credencial está en el fragmento URL, no en query/referrer; `index.html` usa `no-referrer`. La fase administrativa `ADM-S6-03` debe llamar el caso de uso de revisión y enviar `ActivationEmail`. El proveedor productivo sigue sujeto a D07.
+- Frontend: página `/activate-account`, confirmación de contraseña, estados/error recuperables y llamada CSRF protegida. El fragmento permite refresh hasta completar; se quita de la barra tras éxito. La página de postulación ahora explica que la persona elegirá su contraseña tras aprobación.
+- Verificación: `backend/check.py` **7/7**, pytest completo **349/349**, Ruff/format/mypy/compileall/Alembic PASS. `safe_dev` y `safe_test` migradas al head. Frontend Vitest **109/109**, TypeScript/build PASS, ESLint **0 errores / 77 advertencias** preexistentes; build mantiene aviso por bundle principal de ~1.259 MB (~325 kB gzip).
+- Browser QA: Playwright **3/3** para activación: link y refresh, error de expiración visible, activación real pasando por Vite → FastAPI → PostgreSQL en `safe_test`, ausencia de sesión automática y login posterior correcto. Los fixtures de navegador se borraron.
+- QA manual se difiere al cierre global por la instrucción explícita de continuar; no se marca como aprobada. Los pasos de aceptación pendientes se entregarán al final.
+- Commits: decisión D51 `cfa3986`; implementación `5cb888e`; límite de vigencia `efab719`.
+- **Siguiente fase en curso:** `COL-S2-03`, perfil profesional base.
+
 ## Checkpoint 2026-10-01 - COL-S6-01 implementada/verificada; COL-S6-02 en curso
 
 - D50 cierra la política de archivos: local/test usan almacenamiento privado fuera del webroot; staging/production exigen S3 compatible privado y ClamAV. CV PDF hasta 10 MiB, credencial PDF/JPEG/PNG hasta 10 MiB, foto JPEG/PNG hasta 5 MiB; la solicitud completa queda limitada a 28 MiB. Las imágenes se decodifican y reserializan para retirar metadatos. No hay URL pública ni lectura de archivos en esta fase. La retención de D11 sigue siendo un gate legal.
