@@ -1,6 +1,16 @@
 # CURRENT STATE
 
-## Checkpoint 2026-10-01 - UE-S6-04 implementada y verificada; UE-S6-05 en curso
+## Checkpoint 2026-10-01 - UE-S6-05 implementada y verificada; UE-S6-06 en curso
+
+- UE-S6-05 agrega `GET /api/v1/marketplace/requests` con filtro/paginación y `GET /api/v1/marketplace/requests/{id}`. Ambos usan la empresa activa de la sesión; los IDs ajenos se ocultan como 404 y la API exige rol/entitlement Marketplace.
+- La proyección SQL omite cita, ubicación/enlace y correo/teléfono antes de CONTACTO_LIBERADO. CONTACTO_LIBERADO y FINALIZADA conservan cita/contacto según D48. El listado expone el último snapshot de pago y el motivo de rechazo; solo lectura, sin migración. `safe_dev` sigue en `0019_marketplace_payment`.
+- Frontend: la empresa puede filtrar/paginar solicitudes, abrir URL directa de seguimiento y consultar pago, reembolso, motivo, cita y contacto según el estado. Incluye vacíos, 404/error recuperable y reintento. La navegación conserva la ruta protegida de Empresa.
+- Backend final: `check.py` 7/7; pytest 324/324; Ruff, formato, mypy, compileall y Alembic heads/current PASS. Los tests focales verifican 401 anónimo, 404 entre empresas, filtro/límite/paginación, REEMBOLSADO, contacto oculto antes de liberar y persistencia histórica en FINALIZADA.
+- Frontend final: Vitest 97/97; TypeScript y build de producción PASS; ESLint 0 errores/77 advertencias del repo; Playwright headless de Marketplace 9/9. Browser QA revisó listado/filtro, detalle con contacto oculto, deep link con cita/contacto liberados y recuperación de 503. Chrome DevTools MCP no está disponible; el navegador headless se usó como fallback. Los endpoints reales se cubrieron con PostgreSQL desechable en integration tests; browser usa respuestas HTTP interceptadas.
+- QA manual acumulada pendiente: cambiar empresa activa y validar aislamiento; revisar ENVIADA/Rechazada/REEMBOLSADO antes de liberar; comprobar aceptación/contacto/cita en CONTACTO_LIBERADO y acceso histórico FINALIZADA; refrescar un deep link; filtrar/paginar y recuperar error temporal; validar la regresión del pago S6-04 y el diseño/copy.
+- **Siguiente fase en curso:** UE-S6-06, reseña post-servicio; habilitar una única reseña para una solicitud finalizada y propia, respetando el estado de moderación definido por el esquema.
+
+## Checkpoint 2026-10-01 - UE-S6-04 implementada y verificada
 
 - D47 cierra la tasa del MVP SAFE_MOCK en 0.00%: no existe fuente aprobada para una comision positiva. Cada pago conserva tasa, bruto, comision y neto con Decimal; D06 sigue abierto para proveedor/cobro real. Reserva y pago se rechazan fuera de local/test mientras no haya proveedor habilitado.
 - Backend: `POST /api/v1/marketplace/requests/{id}/checkout-intents` calcula desde la cotizacion persistida, exige metodo SAFE_MOCK activo predeterminado, autentica y autoriza empresa propietaria, CSRF e idempotencia. El webhook firmado y deduplicado solo cambia PENDIENTE_PAGO a ENVIADA al confirmar antes de expirar el hold. Expiracion, discrepancia de importe/moneda, replay, firma invalida y fallos no liberan contacto.
@@ -10,7 +20,7 @@
 - Frontend: Vitest 96/96; `tsc -b` + Vite production build PASS; ESLint 0 errores/77 advertencias preexistentes; Playwright headless completo 26/26. Chrome DevTools MCP no esta disponible. Se sirvio el bundle de produccion y FastAPI real por proxy; las pruebas E2E usan fixtures HTTP salvo el flujo de verificacion de correo. Google Fonts se aislo en esa prueba porque la red del sandbox bloquea el recurso externo. El cargador CLI Vite/esbuild no puede leer directorios padre fuera del sandbox; build y Vitest se ejecutaron por API con `configFile:false` y los mismos plugins/configuracion.
 - QA manual acumulada pendiente para el cierre final: SAFE_MOCK con metodo valido, total/comision 0.00%, fallo y reintento con clave nueva, misma clave tras perdida de respuesta, expiracion del hold y rechazo de confirmacion tardia; mantener las comprobaciones previas de S5-04 y UE-S6-01..03. No probar cobro real: D06 sigue abierto.
 - D48 conserva la politica del mock/modelo: contacto privado solo en CONTACTO_LIBERADO/FINALIZADA, despues de aceptar y crear cita confirmada. La fuente binaria original del SRS no esta en el checkout; queda registrada como decision conservadora y revisable.
-- **Siguiente fase en curso:** UE-S6-05, seguimiento de solicitud y cita para Empresa; listado/detalle privado de la empresa activa, contacto condicionado por D48 y sin mutaciones en esta superficie.
+- **Siguiente fase entonces:** UE-S6-05, seguimiento de solicitud y cita para Empresa.
 
 ## Checkpoint 2026-10-01 - UE-S6-03 implementada y verificada
 
