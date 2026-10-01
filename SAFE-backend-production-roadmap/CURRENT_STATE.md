@@ -2,9 +2,9 @@
 
 ## Checkpoint 2026-10-01 - UE-S6-06 implementada/verificada; COL-S6-01 en curso
 
-- D49: solo la empresa propietaria puede rese?ar una solicitud FINALIZADA cuya cita este COMPLETADA; la rese?a se publica de inmediato conforme al default/lectura publica heredados. No existe moderacion administrativa en esta fase; el estado OCULTA queda disponible para trabajo futuro.
-- UE-S6-06 agrega `POST /api/v1/marketplace/requests/{id}/reviews`, valida sesion/CSRF/empresa activa, rating 1-5, payload estricto, cita completada y duplicados con conflicto estable. El bloqueo de solicitud y la restriccion UNIQUE hacen segura la repeticion concurrente. El detalle devuelve la rese?a solo al due?o y solo tras FINALIZADA.
-- Frontend: el seguimiento permite calificar/comentar una solicitud finalizada con cita completada, conserva errores recuperables y muestra la rese?a publicada. El cliente envia CSRF y no admite escribir empresa/autor.
+- D49: la empresa propietaria puede dejar una resena cuando la solicitud esta FINALIZADA y la cita COMPLETADA. Se publica de inmediato conforme al default y lectura publica heredados. Esta fase no incluye moderacion; OCULTA queda disponible para trabajo futuro.
+- UE-S6-06 agrega POST /api/v1/marketplace/requests/{id}/reviews; valida sesion, CSRF, empresa activa, rating 1-5, payload estricto, cita completada y duplicados con conflicto estable. Bloqueo de solicitud y UNIQUE cubren concurrencia. El detalle devuelve la resena al dueno solo tras FINALIZADA.
+- Frontend: el seguimiento permite calificar y comentar una solicitud finalizada con cita completada, conserva errores recuperables y muestra la resena publicada. El cliente envia CSRF y no acepta empresa/autor en el payload.
 - Verificacion: pytest backend completo 324/324; tests focales 3/3; Vitest 98/98; TypeScript/build/Ruff/mypy focal PASS; Playwright Marketplace 11/11 incluyendo publicar/reintentar y cambio de empresa; check.py --fast 4/4.
 - QA manual acumulada para el cierre final: crear/seguir y pagar solicitud; cambiar empresa activa; revisar liberacion de contacto/cita; finalizar cita y publicar una rese?a; confirmar duplicado 409, intento antes de finalizar y otra empresa, rating fuera de rango y comentario >2000; revisar que OCULTA no sea publica cuando moderacion exista.
 

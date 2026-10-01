@@ -53,7 +53,7 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [x] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
 - [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
 - [x] **19. Commit único y enfocado.** Mensaje sugerido: `feat(ue-s6-06): reseña post-servicio` (adaptar `fix/test/chore` si corresponde).
-- [x] **20. QA manual acumulada para el cierre final; continuar roadmap. Ruling: prevalece la instrucci?n expl?cita del usuario de no detenerse por QA humana y seguir hasta terminar el roadmap; el board marca QA aceptada para avanzar, no probada manualmente.`WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **20. QA manual acumulada para el cierre final; continuar roadmap. Ruling: prevalece la instruccion explicita del usuario de no detenerse por QA humana y seguir hasta terminar; el board acepta QA para avanzar sin afirmar prueba manual.**
 
 ## Tests específicos esperados
 
