@@ -1,5 +1,16 @@
 # CURRENT STATE
 
+## Checkpoint 2026-10-01 - UE-S6-02 implementada y verificada
+
+- D43 fija slots anclados al inicio de cada franja, duración completa del servicio, intervalos semiabiertos, horario IANA y política DST; D44 restringe CV y excluye credenciales/licencia del perfil público; D45 limita servicios individuales públicos a modalidad VIRTUAL o PRESENCIAL porque el flujo de cita no puede confirmar AMBAS.
+- Backend: `GET /api/v1/marketplace/professionals/{id}`, `/reviews` y `/availability`. La proyección pública incluye solo datos permitidos, servicios/horarios activos, reseñas publicadas paginadas y slots derivados de citas no canceladas. El CV URL solo se entrega con consentimiento explícito. Sin migración; Alembic conserva `0017_marketplace_specialties`.
+- Frontend: ficha profunda desde UUID real; detalle, especialidades, servicios, horarios, reseñas y agenda vienen del backend. Los filtros de reseñas y slots son server-side. Se deduplican lecturas simultáneas de React StrictMode y hay carga, no encontrado, error y reintento recuperables. La vista previa privada de Colaborador conserva licencia y credenciales; la vista Empresa las omite.
+- Backend: `check.py` 7/7; pytest 297/297; Ruff, formato, mypy, compileall, `alembic heads/current` PASS. La limpieza de temporales se confinó a `backend/.pytest-s602-tmp` por restricciones del sandbox.
+- Frontend: Vitest 94/94; TypeScript/Vite build PASS con aviso conocido del bundle principal ~1.229 MB; ESLint 0 errores y 77 advertencias heredadas; Playwright integral 24/24, incluidos deep link, filtro de reseñas, CV permitido, privacidad, disponibilidad libre/ocupada y reintentos de 503. Los casos Marketplace no registraron errores de página/consola.
+- Chrome DevTools MCP no está disponible; se usó Playwright headless como fallback. El E2E usa fixtures interceptadas porque `safe_dev` no tiene perfiles Marketplace; los endpoints reales se probaron contra PostgreSQL desechable.
+- QA manual acumulado pendiente para el cierre final: abrir un perfil real aprobado; revisar especialidades/servicios/horarios y CV visible/no visible; probar filtros/paginación de reseñas; elegir un slot libre y verificar los ocupados; confirmar errores recuperables y ausencia de licencia/credenciales. Mantener también las comprobaciones acumuladas de S5-04 y fases anteriores.
+- Commit de fase: `feat(ue-s6-02): perfil público y disponibilidad`.
+- **Siguiente fase:** `UE-S6-03`, crear intención de reserva y validar slot.
 ## Checkpoint 2026-10-01 - UE-S6-01 implementada y verificada; UE-S6-02 siguiente
 
 - D42 define el contrato público del Marketplace: solo se listan perfiles de postulaciones aprobadas, cuentas activas y verificadas, rol Colaborador activo, perfil activo/visible/disponible y tarifa pública definida. El módulo `MARKETPLACE` es obligatorio. La búsqueda/acento, filtros, orden y paginación corren en SQL parametrizado; no se devuelven correo, teléfono, CV ni credenciales.
