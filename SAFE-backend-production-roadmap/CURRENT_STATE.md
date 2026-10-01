@@ -1,5 +1,17 @@
 # CURRENT STATE
 
+## Checkpoint 2026-10-01 - UE-S6-04 implementada y verificada; UE-S6-05 en curso
+
+- D47 cierra la tasa del MVP SAFE_MOCK en 0.00%: no existe fuente aprobada para una comision positiva. Cada pago conserva tasa, bruto, comision y neto con Decimal; D06 sigue abierto para proveedor/cobro real. Reserva y pago se rechazan fuera de local/test mientras no haya proveedor habilitado.
+- Backend: `POST /api/v1/marketplace/requests/{id}/checkout-intents` calcula desde la cotizacion persistida, exige metodo SAFE_MOCK activo predeterminado, autentica y autoriza empresa propietaria, CSRF e idempotencia. El webhook firmado y deduplicado solo cambia PENDIENTE_PAGO a ENVIADA al confirmar antes de expirar el hold. Expiracion, discrepancia de importe/moneda, replay, firma invalida y fallos no liberan contacto.
+- DB: `0019_marketplace_payment` agrega snapshots Decimal de comision/neto, constraints e indices parciales para idempotencia y un solo intento pendiente. `safe_dev` esta en `0019_marketplace_payment`; la prueba de migracion incluye upgrade/downgrade/reupgrade limpio.
+- Frontend: el modal usa quote y estado del servidor, conserva `Idempotency-Key` en reintento de red y crea otra clave para un intento rechazado; SAFE_MOCK solo se muestra en local/test. La solicitud se presenta como enviada despues de confirmacion.
+- Backend final: `check.py` 7/7; pytest 321/321; Ruff, format, mypy, compileall y Alembic heads/current PASS. Las temporales de pytest se limitaron a `backend/.pytest-s604-validation` por permisos del sandbox.
+- Frontend: Vitest 96/96; `tsc -b` + Vite production build PASS; ESLint 0 errores/77 advertencias preexistentes; Playwright headless completo 26/26. Chrome DevTools MCP no esta disponible. Se sirvio el bundle de produccion y FastAPI real por proxy; las pruebas E2E usan fixtures HTTP salvo el flujo de verificacion de correo. Google Fonts se aislo en esa prueba porque la red del sandbox bloquea el recurso externo. El cargador CLI Vite/esbuild no puede leer directorios padre fuera del sandbox; build y Vitest se ejecutaron por API con `configFile:false` y los mismos plugins/configuracion.
+- QA manual acumulada pendiente para el cierre final: SAFE_MOCK con metodo valido, total/comision 0.00%, fallo y reintento con clave nueva, misma clave tras perdida de respuesta, expiracion del hold y rechazo de confirmacion tardia; mantener las comprobaciones previas de S5-04 y UE-S6-01..03. No probar cobro real: D06 sigue abierto.
+- D48 conserva la politica del mock/modelo: contacto privado solo en CONTACTO_LIBERADO/FINALIZADA, despues de aceptar y crear cita confirmada. La fuente binaria original del SRS no esta en el checkout; queda registrada como decision conservadora y revisable.
+- **Siguiente fase en curso:** UE-S6-05, seguimiento de solicitud y cita para Empresa; listado/detalle privado de la empresa activa, contacto condicionado por D48 y sin mutaciones en esta superficie.
+
 ## Checkpoint 2026-10-01 - UE-S6-03 implementada y verificada
 
 - D46 fija un hold de 10 minutos desde la inserción. Se conserva la cotización del servicio y el intervalo como snapshot UTC; solo bloquean disponibilidad las solicitudes PENDIENTE_PAGO cuyo hold no venció. Idempotency-Key queda limitado por empresa: mismo contenido devuelve la intención existente, otro contenido responde conflicto. El pago de UE-S6-04 debe validar la expiración.

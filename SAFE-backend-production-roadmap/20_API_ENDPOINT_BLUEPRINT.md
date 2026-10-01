@@ -98,8 +98,11 @@
 | GET | `/marketplace/professionals/{id}` | UE-S6-02 | public-safe projection only |
 | GET | `/marketplace/professionals/{id}/availability` | UE-S6-02 | timezone explicit |
 | POST | `/marketplace/professionals/{id}/requests` | UE-S6-03 | active company from session; current server quote; exact slot revalidation; 10-minute hold; `Idempotency-Key` |
-| POST | `/companies/{company_id}/service-requests/{id}/checkout` | UE-S6-04 | commission server-side; idempotent |
-| GET | `/companies/{company_id}/service-requests` | UE-S6-05 | own company only |
+| POST | `/marketplace/requests/{id}/checkout-intents` | UE-S6-04 | active company from session; amount from saved quote; `Idempotency-Key`; SAFE_MOCK local/test only |
+| GET | `/marketplace/requests/{id}/payment-status` | UE-S6-04 | own company only; server hold status and payment/fee snapshots |
+| POST | `/me/mock-marketplace-payments/{payment_id}/events` | UE-S6-04 | CSRF + owner; local/test simulation through signed/deduplicated webhook path |
+| GET | `/marketplace/requests` | UE-S6-05 | active company from session; read-only; paginate/filter; contact fields withheld before release |
+| GET | `/marketplace/requests/{id}` | UE-S6-05 | own company only; appointment and contact projection gated by D48 |
 | POST | `/companies/{company_id}/service-requests/{id}/reviews` | UE-S6-06 | only completed, one active review |
 
 ## Colaborador
