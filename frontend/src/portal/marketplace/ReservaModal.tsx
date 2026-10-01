@@ -20,9 +20,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { usePortalData } from '@/portal/PortalDataContext'
 import {
   ApiRequestError,
+  createMarketplaceCheckoutIntent,
   createMarketplaceReservation,
   getMarketplaceAvailability,
+  getMarketplacePaymentStatus,
+  simulateMarketplacePaymentEvent,
   type MarketplaceAvailabilityResponse,
+  type MarketplacePaymentEventType,
+  type MarketplacePaymentStatusResponse,
   type MarketplaceReservationResponse,
 } from '@/api/public'
 import { formatUSD } from '@/portal/financiero/formato'
@@ -42,7 +47,7 @@ import {
   formatRangoHorario,
 } from './formato'
 
-type PasoReserva = 1 | 2 | 3 | 'EXITO'
+type PasoReserva = 1 | 2 | 3 | 'PAGO' | 'EXITO'
 
 type ReservaModalProps = {
   abierto: boolean
@@ -156,7 +161,9 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
   const [enviando, setEnviando] = useState(false)
   const [errorEnvio, setErrorEnvio] = useState('')
   const [solicitudCreada, setSolicitudCreada] = useState<MarketplaceReservationResponse | null>(null)
+  const [estadoPago, setEstadoPago] = useState<MarketplacePaymentStatusResponse | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
+  const [clavePago, setClavePago] = useState(() => crypto.randomUUID())
   const [empresaOrigenNombre, setEmpresaOrigenNombre] = useState('')
   const [availabilityResponse, setAvailabilityResponse] = useState<{
     clave: string
@@ -191,7 +198,9 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setEnviando(false)
     setErrorEnvio('')
     setSolicitudCreada(null)
+    setEstadoPago(null)
     setIdempotencyKey(crypto.randomUUID())
+    setClavePago(crypto.randomUUID())
     setEmpresaOrigenNombre('')
     enviandoRef.current = false
     pasoAnteriorRef.current = null
@@ -276,6 +285,35 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     () => slots.find((slot) => slot.horaInicio === horaSeleccionada && !slot.ocupado),
     [horaSeleccionada, slots],
   )
+
+  useEffect(() => {
+    const requestId = solicitudCreada?.id
+    if (!abierto || paso !== 'PAGO' || !requestId) return
+
+    let vigente = true
+    let temporizador: number | undefined
+    const consultarEstado = async () => {
+      try {
+        const estado = await getMarketplacePaymentStatus(requestId)
+        if (!vigente) return
+        setEstadoPago(estado)
+        if (estado.solicitud_estado === 'ENVIADA') {
+          setPaso('EXITO')
+          return
+        }
+        if (estado.pago?.estado === 'RECHAZADO') return
+        temporizador = window.setTimeout(() => void consultarEstado(), 2500)
+      } catch {
+        if (vigente) temporizador = window.setTimeout(() => void consultarEstado(), 5000)
+      }
+    }
+    void consultarEstado()
+
+    return () => {
+      vigente = false
+      if (temporizador !== undefined) window.clearTimeout(temporizador)
+    }
+  }, [abierto, paso, solicitudCreada?.id, estadoPago?.pago?.id])
 
   useEffect(() => {
     if (!abierto) return
@@ -365,6 +403,12 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
   const servicioResumen = servicioSeleccionado && solicitudCreada
     ? { ...servicioSeleccionado, tarifaReferencial: Number(solicitudCreada.monto_cotizado) }
     : servicioSeleccionado
+  const pagoMarketplace = estadoPago?.pago ?? null
+  const retencionVencida = Boolean(estadoPago && !estadoPago.hold_vigente)
+  const puedeReintentarPago = Boolean(
+    solicitudCreada && !retencionVencida &&
+    (!pagoMarketplace || pagoMarketplace.estado === 'RECHAZADO'),
+  )
 
   const seleccionarServicio = (id: string) => {
     if (id === servicioId) return
@@ -375,6 +419,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setIntentoPasoDos(false)
     setErrorEnvio('')
     setIdempotencyKey(crypto.randomUUID())
+    setClavePago(crypto.randomUUID())
   }
 
   const seleccionarFecha = (fecha: string) => {
@@ -382,6 +427,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setHoraSeleccionada('')
     setErrorEnvio('')
     setIdempotencyKey(crypto.randomUUID())
+    setClavePago(crypto.randomUUID())
   }
 
   const continuarDesdeAgenda = () => {
@@ -419,20 +465,26 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setEnviando(true)
     setErrorEnvio('')
 
+    let reservaActual = solicitudCreada
     try {
-      const creada = await createMarketplaceReservation(
-        colaborador.id,
-        {
-          servicio_id: servicioSeleccionado.id,
-          fecha_preferida: fechaSeleccionada,
-          hora_preferida: slotSeleccionado.horaInicio,
-          descripcion: descripcionLimpia,
-        },
-        idempotencyKey,
-      )
-      setSolicitudCreada(creada)
-      setEmpresaOrigenNombre(empresaActiva.nombre)
-      setPaso('EXITO')
+      if (!reservaActual) {
+        reservaActual = await createMarketplaceReservation(
+          colaborador.id,
+          {
+            servicio_id: servicioSeleccionado.id,
+            fecha_preferida: fechaSeleccionada,
+            hora_preferida: slotSeleccionado.horaInicio,
+            descripcion: descripcionLimpia,
+          },
+          idempotencyKey,
+        )
+        setSolicitudCreada(reservaActual)
+        setEmpresaOrigenNombre(empresaActiva.nombre)
+      }
+      setPaso('PAGO')
+      const pago = await createMarketplaceCheckoutIntent(reservaActual.id, clavePago)
+      setEstadoPago(pago)
+      if (pago.solicitud_estado === 'ENVIADA') setPaso('EXITO')
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'MARKETPLACE_SLOT_UNAVAILABLE') {
         setPaso(2)
@@ -441,14 +493,71 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
         setErrorEnvio('Ese horario acaba de ocuparse. Elige otro horario disponible.')
       } else if (error instanceof ApiRequestError) {
         setErrorEnvio(error.message)
+        if (reservaActual) {
+          setSolicitudCreada(reservaActual)
+          setEmpresaOrigenNombre(empresaActiva.nombre)
+          setPaso('PAGO')
+        }
       } else {
         setErrorEnvio('No pudimos enviar la solicitud. Intenta nuevamente.')
+        if (reservaActual) setPaso('PAGO')
       }
     } finally {
       enviandoRef.current = false
       setEnviando(false)
     }
   }
+
+  const reintentarPago = async () => {
+    if (enviandoRef.current || !solicitudCreada) return
+    enviandoRef.current = true
+    setEnviando(true)
+    setErrorEnvio('')
+    const key = estadoPago?.pago?.estado === 'RECHAZADO' ? crypto.randomUUID() : clavePago
+    if (key !== clavePago) setClavePago(key)
+    try {
+      const pago = await createMarketplaceCheckoutIntent(solicitudCreada.id, key)
+      setEstadoPago(pago)
+      if (pago.solicitud_estado === 'ENVIADA') setPaso('EXITO')
+    } catch (error) {
+      setErrorEnvio(error instanceof ApiRequestError
+        ? error.message
+        : 'No pudimos iniciar el pago. Intenta nuevamente.')
+      try {
+        setEstadoPago(await getMarketplacePaymentStatus(solicitudCreada.id))
+      } catch {
+        // Keep the recoverable checkout error visible if status refresh is unavailable.
+      }
+    } finally {
+      enviandoRef.current = false
+      setEnviando(false)
+    }
+  }
+
+  const simularResultadoPago = async (type: MarketplacePaymentEventType) => {
+    const paymentId = estadoPago?.pago?.id
+    if (enviandoRef.current || !paymentId) return
+    enviandoRef.current = true
+    setEnviando(true)
+    setErrorEnvio('')
+    try {
+      const resultado = await simulateMarketplacePaymentEvent(paymentId, type)
+      setEstadoPago(resultado)
+      if (resultado.solicitud_estado === 'ENVIADA') {
+        setPaso('EXITO')
+      } else if (resultado.pago?.estado === 'RECHAZADO') {
+        setErrorEnvio('El pago de prueba fue rechazado. La solicitud no se envió; puedes intentarlo de nuevo mientras siga vigente la retención.')
+      }
+    } catch (error) {
+      setErrorEnvio(error instanceof ApiRequestError
+        ? error.message
+        : 'No pudimos simular el resultado del pago. Intenta nuevamente.')
+    } finally {
+      enviandoRef.current = false
+      setEnviando(false)
+    }
+  }
+
   const fechaResumen = solicitudCreada?.fecha_preferida ?? fechaSeleccionada
   const horaResumen = solicitudCreada?.hora_preferida.slice(0, 5) ?? slotSeleccionado?.horaInicio ?? ''
   const horaFinResumen = slotSeleccionado?.horaFin ?? horaResumen
@@ -690,6 +799,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                             setHoraSeleccionada(slot.horaInicio)
                             setErrorEnvio('')
                             setIdempotencyKey(crypto.randomUUID())
+                            setClavePago(crypto.randomUUID())
                           }}
                           className={[
                             'min-h-11 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40',
@@ -728,6 +838,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                   onChange={(event) => {
                     setDescripcion(event.target.value)
                     setIdempotencyKey(crypto.randomUUID())
+                    setClavePago(crypto.randomUUID())
                   }}
                   aria-invalid={errorDescripcion}
                   aria-describedby={
@@ -796,21 +907,89 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                   tabIndex={-1}
                   className="mt-3 text-lg font-semibold text-ink-900 outline-none"
                 >
-                  Solicitud retenida temporalmente
+                  Solicitud enviada al profesional
                 </h3>
                 <span className="mt-2 inline-flex rounded-full bg-emerald-soft px-3 py-1 text-xs font-semibold text-emerald-deep">
-                  PENDIENTE DE PAGO
+                  PAGO CONFIRMADO · SOLICITUD ENVIADA
                 </span>
                 <p className="mt-3 text-sm leading-6 text-ink-500">
-                  El horario queda retenido por 10 minutos. Completa el pago antes de las{' '}
+                  El pago quedó confirmado y la solicitud se envió. La fecha y hora siguen siendo preferidas; todavía no constituyen una cita confirmada.
+                </p>
+              </div>
+
+              <ResumenSolicitud
+                empresaNombre={empresaOrigenNombre}
+                colaborador={colaborador}
+                servicio={servicioResumen ?? servicioSeleccionado}
+                fecha={fechaResumen}
+                horaInicio={horaResumen}
+                horaFin={horaFinResumen}
+                descripcion={descripcionResumen}
+              />
+            </section>
+          )}
+
+          {paso === 'PAGO' && servicioSeleccionado && solicitudCreada && (
+            <section role="status" aria-live="polite" aria-labelledby="reserva-pago-titulo">
+              <div className="mb-5 text-center">
+                <Clock className="mx-auto h-12 w-12 text-navy-600" aria-hidden="true" />
+                <h3
+                  ref={pasoTitleRef}
+                  id="reserva-pago-titulo"
+                  tabIndex={-1}
+                  className="mt-3 text-lg font-semibold text-ink-900 outline-none"
+                >
+                  Confirma el pago de tu solicitud
+                </h3>
+                <span className="mt-2 inline-flex rounded-full bg-amber-soft px-3 py-1 text-xs font-semibold text-amber-deep">
+                  {pagoMarketplace?.estado === 'RECHAZADO'
+                    ? 'PAGO RECHAZADO'
+                    : pagoMarketplace?.estado === 'APROBADO'
+                      ? 'PAGO CONFIRMADO'
+                      : 'PENDIENTE DE PAGO'}
+                </span>
+                <p className="mt-3 text-sm leading-6 text-ink-500">
+                  {retencionVencida
+                    ? 'La retención venció. No se envió la solicitud; vuelve a elegir un horario disponible.'
+                    : pagoMarketplace?.estado === 'RECHAZADO'
+                      ? 'El pago no se confirmó y la solicitud no se envió. Puedes intentarlo de nuevo mientras siga vigente la retención.'
+                      : pagoMarketplace?.estado === 'APROBADO'
+                        ? 'El pago fue confirmado. Estamos verificando el envío de la solicitud.'
+                        : 'El horario queda retenido por 10 minutos. El profesional recibirá la solicitud solo después de confirmar el pago.'}
+                </p>
+              </div>
+
+              <dl className="mb-4 divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <dt className="text-sm text-ink-500">Total de la cotización</dt>
+                  <dd className="num text-sm font-semibold text-ink-900">
+                    {formatUSD(Number(pagoMarketplace?.monto ?? solicitudCreada.monto_cotizado))}
+                  </dd>
+                </div>
+                <div className="px-4 py-3 text-xs leading-5 text-ink-500">
+                  No se agrega una comisión al total cotizado en esta versión de prueba.
+                </div>
+                <div className="px-4 py-3 text-xs leading-5 text-ink-500">
+                  Retención hasta las{' '}
                   {new Intl.DateTimeFormat('es-EC', {
                     timeZone: availability?.zona_horaria ?? colaborador.zonaHoraria,
                     hour: '2-digit',
                     minute: '2-digit',
-                  }).format(new Date(solicitudCreada.hold_expira_at))} ({availability?.zona_horaria ?? colaborador.zonaHoraria})
-                  {' '}para continuar; todavía no es una cita confirmada.
+                  }).format(new Date(solicitudCreada.hold_expira_at))}{' '}
+                  ({availability?.zona_horaria ?? colaborador.zonaHoraria}). La reserva no confirma una cita.
+                </div>
+              </dl>
+
+              {estadoPago?.simulacion_permitida && pagoMarketplace?.estado === 'PENDIENTE' && (
+                <p className="mb-4 rounded-lg border border-amber-brand/40 bg-amber-soft px-3 py-2 text-sm text-ink-700">
+                  Modo de pruebas SAFE_MOCK. No se realiza un cobro real.
                 </p>
-              </div>
+              )}
+              {errorEnvio && (
+                <p role="alert" className="mb-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-destructive">
+                  {errorEnvio}
+                </p>
+              )}
 
               <ResumenSolicitud
                 empresaNombre={empresaOrigenNombre}
@@ -875,6 +1054,45 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                 <Send aria-hidden="true" />
                 {enviando ? 'Enviando…' : 'Enviar solicitud'}
               </Button>
+            </>
+          )}
+
+          {paso === 'PAGO' && (
+            <>
+              <Button type="button" variant="outline" size="lg" onClick={cerrar}>
+                Cerrar por ahora
+              </Button>
+              {estadoPago?.simulacion_permitida && pagoMarketplace?.estado === 'PENDIENTE' && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    disabled={enviando || retencionVencida}
+                    onClick={() => void simularResultadoPago('payment.failed')}
+                  >
+                    Simular pago rechazado (SAFE_MOCK)
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={enviando || retencionVencida}
+                    onClick={() => void simularResultadoPago('payment.succeeded')}
+                  >
+                    {enviando ? 'Procesando…' : 'Simular pago aprobado (SAFE_MOCK)'}
+                  </Button>
+                </>
+              )}
+              {puedeReintentarPago && (
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={enviando}
+                  onClick={() => void reintentarPago()}
+                >
+                  {enviando ? 'Procesando…' : pagoMarketplace ? 'Reintentar pago' : 'Intentar pago'}
+                </Button>
+              )}
             </>
           )}
 

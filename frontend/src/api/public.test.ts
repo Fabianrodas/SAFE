@@ -6,6 +6,9 @@ import {
   getMarketplaceProfessionalReviews,
   getMarketplaceAvailability,
   createMarketplaceReservation,
+  createMarketplaceCheckoutIntent,
+  getMarketplacePaymentStatus,
+  simulateMarketplacePaymentEvent,
   getPublicPlans,
   getMySubscription,
   getPaymentMethods,
@@ -180,6 +183,70 @@ describe('marketplace profile API', () => {
           hora_preferida: '09:00',
           descripcion: 'Necesito asesoría',
         }),
+      }),
+    )
+  })
+
+  it('creates an idempotent payment, reads status, and simulates only a named mock outcome', async () => {
+    const status = {
+      solicitud_id: 'request-1',
+      solicitud_estado: 'PENDIENTE_PAGO',
+      hold_expira_at: '2026-10-01T09:40:00Z',
+      hold_vigente: true,
+      simulacion_permitida: true,
+      pago: {
+        id: 'payment-1',
+        estado: 'PENDIENTE',
+        monto: '67.25',
+        moneda: 'USD',
+        comision_porcentaje: '0.00',
+        comision: '0.00',
+        neto_profesional: '67.25',
+        proveedor: 'SAFE_MOCK',
+        fecha_intento: '2026-10-01T09:30:00Z',
+        fecha_confirmacion: null,
+        contacto_liberado_at: null,
+      },
+    }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-payment' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(status), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(status), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-payment' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(status), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createMarketplaceCheckoutIntent('request/1', 'payment-key-12345678'))
+      .resolves.toEqual(status)
+    await expect(getMarketplacePaymentStatus('request/1')).resolves.toEqual(status)
+    await expect(simulateMarketplacePaymentEvent('payment-1', 'payment.succeeded'))
+      .resolves.toEqual(status)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/marketplace/requests/request%2F1/checkout-intents',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        headers: expect.objectContaining({
+          'X-CSRF-Token': 'csrf-payment',
+          'Idempotency-Key': 'payment-key-12345678',
+        }),
+        body: '{}',
+      }),
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/v1/marketplace/requests/request%2F1/payment-status',
+      { credentials: 'include' },
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      5,
+      '/api/v1/me/mock-marketplace-payments/payment-1/events',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-payment' }),
+        body: JSON.stringify({ type: 'payment.succeeded' }),
       }),
     )
   })

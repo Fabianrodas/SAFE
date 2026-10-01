@@ -140,6 +140,36 @@ export type MarketplaceReservationResponse = {
   created_at: string
 }
 
+export type MarketplacePaymentEventType = 'payment.succeeded' | 'payment.failed'
+
+export type MarketplacePaymentStatusResponse = {
+  solicitud_id: string
+  solicitud_estado:
+    | 'PENDIENTE_PAGO'
+    | 'PAGADA'
+    | 'ENVIADA'
+    | 'ACEPTADA'
+    | 'RECHAZADA'
+    | 'CONTACTO_LIBERADO'
+    | 'FINALIZADA'
+  hold_expira_at: string
+  hold_vigente: boolean
+  simulacion_permitida: boolean
+  pago: {
+    id: string
+    estado: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'REEMBOLSADO'
+    monto: string
+    moneda: 'USD'
+    comision_porcentaje: string
+    comision: string
+    neto_profesional: string
+    proveedor: 'SAFE_MOCK'
+    fecha_intento: string
+    fecha_confirmacion: string | null
+    contacto_liberado_at: string | null
+  } | null
+}
+
 const marketplaceReadRequests = new Map<string, Promise<unknown>>()
 
 function marketplaceRead<T>(path: string): Promise<T> {
@@ -234,6 +264,53 @@ export async function createMarketplaceReservation(
         'Idempotency-Key': idempotencyKey,
       },
       body: JSON.stringify(payload),
+    },
+  )
+}
+
+export async function createMarketplaceCheckoutIntent(
+  requestId: string,
+  idempotencyKey: string,
+): Promise<MarketplacePaymentStatusResponse> {
+  const csrfToken = await getCsrfToken()
+  return request<MarketplacePaymentStatusResponse>(
+    `/marketplace/requests/${encodeURIComponent(requestId)}/checkout-intents`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify({}),
+    },
+  )
+}
+
+export function getMarketplacePaymentStatus(
+  requestId: string,
+): Promise<MarketplacePaymentStatusResponse> {
+  return request<MarketplacePaymentStatusResponse>(
+    `/marketplace/requests/${encodeURIComponent(requestId)}/payment-status`,
+  )
+}
+
+export async function simulateMarketplacePaymentEvent(
+  paymentId: string,
+  type: MarketplacePaymentEventType,
+): Promise<MarketplacePaymentStatusResponse> {
+  const csrfToken = await getCsrfToken()
+  return request<MarketplacePaymentStatusResponse>(
+    `/me/mock-marketplace-payments/${encodeURIComponent(paymentId)}/events`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify({ type }),
     },
   )
 }

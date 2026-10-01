@@ -185,6 +185,9 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   const serviceId = '86000000-0000-4000-8000-000000000099'
   const requests: string[] = []
   const reservationAttempts: { body: unknown; idempotencyKey: string | undefined; csrf: string | undefined }[] = []
+  const checkoutAttempts: { body: unknown; idempotencyKey: string | undefined; csrf: string | undefined }[] = []
+  const mockOutcomes: string[] = []
+  let paymentConfirmed = false
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -208,7 +211,7 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
         id: 'request-marketplace-1', servicio_id: serviceId, estado: 'PENDIENTE_PAGO',
         fecha_preferida: body.fecha_preferida, hora_preferida: body.hora_preferida,
         descripcion: body.descripcion, monto_cotizado: '45.00', moneda: 'USD',
-        hold_expira_at: '2026-10-01T09:40:00Z', created_at: '2026-10-01T09:30:00Z',
+        hold_expira_at: '2027-10-01T09:40:00Z', created_at: '2026-10-01T09:30:00Z',
       } })
     }
     if (url.pathname.endsWith('/reviews')) {
@@ -239,6 +242,40 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
     } })
   })
 
+  const paymentStatus = (sent: boolean) => ({
+    solicitud_id: 'request-marketplace-1',
+    solicitud_estado: sent ? 'ENVIADA' : 'PENDIENTE_PAGO',
+    hold_expira_at: '2027-10-01T09:40:00Z',
+    hold_vigente: true,
+    simulacion_permitida: true,
+    pago: {
+      id: 'payment-marketplace-1', estado: sent ? 'APROBADO' : 'PENDIENTE',
+      monto: '45.00', moneda: 'USD', comision_porcentaje: '0.00', comision: '0.00',
+      neto_profesional: '45.00', proveedor: 'SAFE_MOCK', fecha_intento: '2026-10-01T09:30:00Z',
+      fecha_confirmacion: sent ? '2026-10-01T09:31:00Z' : null, contacto_liberado_at: null,
+    },
+  })
+  await page.route('**/api/v1/marketplace/requests/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/checkout-intents')) {
+      checkoutAttempts.push({
+        body: route.request().postDataJSON(),
+        idempotencyKey: route.request().headers()['idempotency-key'],
+        csrf: route.request().headers()['x-csrf-token'],
+      })
+      return route.fulfill({ status: 201, json: paymentStatus(false) })
+    }
+    if (url.pathname.endsWith('/payment-status')) {
+      return route.fulfill({ status: 200, json: paymentStatus(paymentConfirmed) })
+    }
+    return route.continue()
+  })
+  await page.route('**/api/v1/me/mock-marketplace-payments/**/events', async (route) => {
+    mockOutcomes.push(route.request().postDataJSON().type)
+    paymentConfirmed = true
+    return route.fulfill({ status: 200, json: paymentStatus(true) })
+  })
+
   await page.goto(`/app/marketplace/${professionalId}`)
   await expect(page.getByRole('heading', { name: 'Profesional 99 Aprobado' })).toBeVisible()
   await expect(page.getByText('Asesoría inicial')).toBeVisible()
@@ -261,8 +298,10 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   await page.getByLabel('Describe tu necesidad').fill('Revisar obligaciones tributarias')
   await page.getByRole('button', { name: 'Revisar solicitud' }).click()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
-  await expect(page.getByRole('heading', { name: 'Solicitud retenida temporalmente' })).toBeVisible()
-  await expect(page.getByText('PENDIENTE DE PAGO')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Confirma el pago de tu solicitud' })).toBeVisible()
+  await expect(page.getByText('Modo de pruebas SAFE_MOCK. No se realiza un cobro real.')).toBeVisible()
+  await page.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }).click()
+  await expect(page.getByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeVisible()
   expect(reservationAttempts).toHaveLength(1)
   expect(reservationAttempts[0]).toEqual({
     body: {
@@ -275,6 +314,11 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
     csrf: 'csrf-marketplace',
   })
   expect(reservationAttempts[0].idempotencyKey).toHaveLength(36)
+  expect(checkoutAttempts).toEqual([{
+    body: {}, idempotencyKey: expect.any(String), csrf: 'csrf-marketplace',
+  }])
+  expect(checkoutAttempts[0].idempotencyKey).toHaveLength(36)
+  expect(mockOutcomes).toEqual(['payment.succeeded'])
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
 })
@@ -284,6 +328,7 @@ test('recupera el slot después de un conflicto de reserva y permite reintentar'
   const serviceId = '86000000-0000-4000-8000-000000000077'
   let availabilityAttempts = 0
   const reservationKeys: string[] = []
+  let paymentConfirmed = false
   let reservationAttempts = 0
   await mockAuthenticatedPortal(page)
   await page.route(`**/api/v1/marketplace/professionals/${professionalId}**`, async (route) => {
@@ -315,7 +360,7 @@ test('recupera el slot después de un conflicto de reserva y permite reintentar'
         id: 'request-marketplace-retry', servicio_id: serviceId, estado: 'PENDIENTE_PAGO',
         fecha_preferida: body.fecha_preferida, hora_preferida: body.hora_preferida,
         descripcion: body.descripcion, monto_cotizado: '45.00', moneda: 'USD',
-        hold_expira_at: '2026-10-01T09:40:00Z', created_at: '2026-10-01T09:30:00Z',
+        hold_expira_at: '2027-10-01T09:40:00Z', created_at: '2026-10-01T09:30:00Z',
       } })
     }
     return route.fulfill({ json: {
@@ -325,6 +370,34 @@ test('recupera el slot después de un conflicto de reserva y permite reintentar'
         duracion_estimada_minutos: 60, tarifa_referencial: '45.00', moneda: 'USD', modalidad: 'VIRTUAL' }],
       horarios: [],
     } })
+  })
+
+  const paymentStatus = (sent: boolean) => ({
+    solicitud_id: 'request-marketplace-retry',
+    solicitud_estado: sent ? 'ENVIADA' : 'PENDIENTE_PAGO',
+    hold_expira_at: '2027-10-01T09:40:00Z',
+    hold_vigente: true,
+    simulacion_permitida: true,
+    pago: {
+      id: 'payment-marketplace-retry', estado: sent ? 'APROBADO' : 'PENDIENTE',
+      monto: '45.00', moneda: 'USD', comision_porcentaje: '0.00', comision: '0.00',
+      neto_profesional: '45.00', proveedor: 'SAFE_MOCK', fecha_intento: '2026-10-01T09:30:00Z',
+      fecha_confirmacion: sent ? '2026-10-01T09:31:00Z' : null, contacto_liberado_at: null,
+    },
+  })
+  await page.route('**/api/v1/marketplace/requests/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/checkout-intents')) {
+      return route.fulfill({ status: 201, json: paymentStatus(false) })
+    }
+    if (url.pathname.endsWith('/payment-status')) {
+      return route.fulfill({ status: 200, json: paymentStatus(paymentConfirmed) })
+    }
+    return route.continue()
+  })
+  await page.route('**/api/v1/me/mock-marketplace-payments/**/events', async (route) => {
+    paymentConfirmed = true
+    return route.fulfill({ status: 200, json: paymentStatus(true) })
   })
 
   await page.goto(`/app/marketplace/${professionalId}`)
@@ -340,7 +413,9 @@ test('recupera el slot después de un conflicto de reserva y permite reintentar'
   await page.getByRole('button', { name: /^10:00/ }).click()
   await page.getByRole('button', { name: 'Revisar solicitud' }).click()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
-  await expect(page.getByRole('heading', { name: 'Solicitud retenida temporalmente' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Confirma el pago de tu solicitud' })).toBeVisible()
+  await page.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }).click()
+  await expect(page.getByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeVisible()
 
   expect(reservationAttempts).toBe(2)
   expect(reservationKeys[0]).not.toBe(reservationKeys[1])
@@ -382,4 +457,102 @@ test('recupera errores del perfil y la disponibilidad sin recargar la página', 
   await expect(page.getByText(/No encontramos fechas con horarios seleccionables/)).toBeVisible()
   expect(profileAttempts).toBe(2)
   expect(availabilityAttempts).toBe(2)
+})
+
+test('rechaza el pago sin enviar la solicitud y permite un nuevo intento', async ({ page }) => {
+  const professionalId = '85000000-0000-4000-8000-000000000066'
+  const serviceId = '86000000-0000-4000-8000-000000000066'
+  let paymentAttempt = 0
+  let paymentState: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' = 'PENDIENTE'
+  let requestSent = false
+  const idempotencyKeys: string[] = []
+  const outcomes: string[] = []
+  await mockAuthenticatedPortal(page)
+  await page.route(`**/api/v1/marketplace/professionals/${professionalId}**`, async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/reviews')) {
+      return route.fulfill({ json: { items: [], total: 0, page: 0, page_size: 6, total_pages: 0 } })
+    }
+    if (url.pathname.endsWith('/availability')) {
+      return route.fulfill({ json: {
+        zona_horaria: 'America/Guayaquil', fecha_desde: '2026-10-02', fecha_hasta: '2026-10-31',
+        dias: [{ fecha: '2026-10-05', slots: [
+          { hora_inicio: '09:00:00', hora_fin: '10:00:00', ocupado: false },
+        ] }],
+      } })
+    }
+    if (url.pathname.endsWith('/requests') && route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: {
+        id: 'request-marketplace-retry-payment', servicio_id: serviceId, estado: 'PENDIENTE_PAGO',
+        fecha_preferida: body.fecha_preferida, hora_preferida: body.hora_preferida,
+        descripcion: body.descripcion, monto_cotizado: '45.00', moneda: 'USD',
+        hold_expira_at: '2027-10-01T09:40:00Z', created_at: '2026-10-01T09:30:00Z',
+      } })
+    }
+    return route.fulfill({ json: {
+      profesional: { ...professional(66), id: professionalId, foto_perfil_url: null, cv_url: null },
+      especialidades: [specialty],
+      servicios: [{ id: serviceId, nombre: 'Consulta inicial', descripcion: null,
+        duracion_estimada_minutos: 60, tarifa_referencial: '45.00', moneda: 'USD', modalidad: 'VIRTUAL' }],
+      horarios: [],
+    } })
+  })
+  const paymentStatus = () => ({
+    solicitud_id: 'request-marketplace-retry-payment',
+    solicitud_estado: requestSent ? 'ENVIADA' : 'PENDIENTE_PAGO',
+    hold_expira_at: '2027-10-01T09:40:00Z',
+    hold_vigente: true,
+    simulacion_permitida: true,
+    pago: {
+      id: `payment-marketplace-${paymentAttempt}`, estado: paymentState,
+      monto: '45.00', moneda: 'USD', comision_porcentaje: '0.00', comision: '0.00',
+      neto_profesional: '45.00', proveedor: 'SAFE_MOCK', fecha_intento: '2026-10-01T09:30:00Z',
+      fecha_confirmacion: paymentState === 'PENDIENTE' ? null : '2026-10-01T09:31:00Z',
+      contacto_liberado_at: null,
+    },
+  })
+  await page.route('**/api/v1/marketplace/requests/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/checkout-intents')) {
+      paymentAttempt += 1
+      paymentState = 'PENDIENTE'
+      idempotencyKeys.push(route.request().headers()['idempotency-key'] ?? '')
+      return route.fulfill({ status: 201, json: paymentStatus() })
+    }
+    if (url.pathname.endsWith('/payment-status')) {
+      return route.fulfill({ status: 200, json: paymentStatus() })
+    }
+    return route.continue()
+  })
+  await page.route('**/api/v1/me/mock-marketplace-payments/**/events', async (route) => {
+    const type = route.request().postDataJSON().type as string
+    outcomes.push(type)
+    if (type === 'payment.failed') paymentState = 'RECHAZADO'
+    else {
+      paymentState = 'APROBADO'
+      requestSent = true
+    }
+    return route.fulfill({ status: 200, json: paymentStatus() })
+  })
+
+  await page.goto(`/app/marketplace/${professionalId}`)
+  await page.getByRole('button', { name: 'Solicitar contacto' }).click()
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('button', { name: /lun/i }).click()
+  await page.getByRole('button', { name: /^09:00/ }).click()
+  await page.getByLabel('Describe tu necesidad').fill('Consulta de obligaciones')
+  await page.getByRole('button', { name: 'Revisar solicitud' }).click()
+  await page.getByRole('button', { name: 'Enviar solicitud' }).click()
+  await page.getByRole('button', { name: 'Simular pago rechazado (SAFE_MOCK)' }).click()
+  await expect(page.getByText('PAGO RECHAZADO')).toBeVisible()
+  await expect(page.getByRole('alert').getByText(/La solicitud no se envió/)).toBeVisible()
+  await page.getByRole('button', { name: 'Reintentar pago' }).click()
+  await expect.poll(() => paymentAttempt).toBe(2)
+  await page.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }).click()
+  await expect(page.getByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeVisible()
+
+  expect(idempotencyKeys).toHaveLength(2)
+  expect(idempotencyKeys[0]).not.toBe(idempotencyKeys[1])
+  expect(outcomes).toEqual(['payment.failed', 'payment.succeeded'])
 })
