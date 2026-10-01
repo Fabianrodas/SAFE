@@ -41,6 +41,9 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
       errorResponses.push({ url: response.url(), status: response.status() })
     }
   })
+  await page.route('https://fonts.googleapis.com/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/css; charset=utf-8', body: '' }),
+  )
 
   try {
     await page.setViewportSize({ width: 390, height: 844 })
