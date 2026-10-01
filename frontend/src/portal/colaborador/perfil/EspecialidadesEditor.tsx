@@ -17,14 +17,15 @@ type EspecialidadesEditorProps = {
   value: EspecialidadColaboradorRelacion[]
   onChange: (value: EspecialidadColaboradorRelacion[]) => void
   headingRef?: RefObject<HTMLHeadingElement>
+  readOnly?: boolean
 }
 
-export function EspecialidadesEditor({ value, onChange, headingRef }: EspecialidadesEditorProps) {
+export function EspecialidadesEditor({ value, onChange, headingRef, readOnly = false }: EspecialidadesEditorProps) {
   const disponibles = ESPECIALIDADES_PROFESIONALES.filter(
     (especialidad) => !value.some((relacion) => relacion.especialidadId === especialidad.id),
   )
 
-  const mensajeError = validarEspecialidades(value)
+  const mensajeError = readOnly ? undefined : validarEspecialidades(value)
 
   const handleAgregar = (especialidadId: string) => {
     if (!especialidadId || value.some((relacion) => relacion.especialidadId === especialidadId)) return

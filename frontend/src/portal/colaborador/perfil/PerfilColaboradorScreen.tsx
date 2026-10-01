@@ -11,6 +11,9 @@ import { formatDuracion, formatModalidad, formatTarifaHora } from '@/portal/mark
 import { formatEstadoDisponibilidad, formatModalidadEtiqueta, formatPrecioServicio } from '@/portal/colaborador/formato'
 import { ICONO_SERVICIO } from '@/portal/colaborador/iconos-servicio'
 import { formatFecha } from '@/portal/obligaciones/formato'
+import { mapOwnCollaboratorProfile } from './profile-mapping'
+import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
+import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 
 type Campo = { label: string; valor: ReactNode }
 
@@ -30,7 +33,21 @@ function CamposDl({ campos }: { campos: Campo[] }) {
 export function PerfilColaboradorScreen() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { colaboradorPerfil, serviciosColaborador, horariosColaborador, iconosServicio } = usePortalData()
+  const { serviciosColaborador, horariosColaborador, iconosServicio } = usePortalData()
+  const ownProfile = useOwnCollaboratorProfile()
+  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile) {
+    return (
+      <OwnCollaboratorProfileState
+        loading={ownProfile.isLoading}
+        error={ownProfile.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
+        onRetry={ownProfile.reload}
+      />
+    )
+  }
+
+  const colaboradorPerfil = mapOwnCollaboratorProfile(ownProfile.profile)
+  const serviciosPropios = serviciosColaborador.filter((item) => item.colaboradorId === colaboradorPerfil.id)
+  const horariosPropios = horariosColaborador.filter((item) => item.colaboradorId === colaboradorPerfil.id)
 
   const especialidadPrincipal = especialidadProfesionalPorId(colaboradorPerfil.especialidadPrincipalId)
   const resenas = RESENAS_COLABORADORES.filter((r) => r.colaboradorId === colaboradorPerfil.id)
@@ -86,7 +103,9 @@ export function PerfilColaboradorScreen() {
       label: 'Hoja de vida',
       valor: colaboradorPerfil.cvUrl
         ? enlaceArchivo(colaboradorPerfil.cvUrl, nombreArchivoCv ?? 'Ver hoja de vida')
-        : 'No cargada',
+        : colaboradorPerfil.cvPresente
+          ? 'Cargada · acceso privado'
+          : 'No cargada',
     },
     { label: 'Hoja de vida visible públicamente', valor: colaboradorPerfil.cvVisible ? 'Sí' : 'No' },
     {
@@ -98,8 +117,8 @@ export function PerfilColaboradorScreen() {
     { label: 'Estado de disponibilidad', valor: formatEstadoDisponibilidad(colaboradorPerfil.estadoDisponibilidad) },
   ]
 
-  const serviciosActivos = serviciosColaborador.filter((servicio) => servicio.activo)
-  const disponibilidad = agruparDisponibilidadPorDia(horariosColaborador)
+  const serviciosActivos = serviciosPropios.filter((servicio) => servicio.activo)
+  const disponibilidad = agruparDisponibilidadPorDia(horariosPropios)
   const resenasRecientes = resenas
     .filter((r) => r.estado === 'PUBLICADA')
     .sort((a, b) => b.fecha.localeCompare(a.fecha))

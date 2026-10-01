@@ -45,6 +45,47 @@ export type ProfessionalApplicationResponse = {
   created_at: string
 }
 
+export type CollaboratorProfileDto = {
+  id: string
+  nombres: string
+  apellidos: string
+  correo: string
+  telefono: string | null
+  pais: string | null
+  ciudad: string | null
+  area_especializacion: string
+  profesion: string
+  trabajo_actual: string | null
+  descripcion_profesional: string
+  modalidad_atencion: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+  pais_atencion: string | null
+  ciudad_atencion: string | null
+  zona_horaria: string
+  tarifa_referencial: string | null
+  anios_experiencia: number | null
+  cv_presente: boolean
+  cv_visible: boolean
+  estado_disponibilidad: 'DISPONIBLE' | 'NO_DISPONIBLE'
+}
+
+export type CollaboratorProfilePatch = Partial<{
+  nombres: string
+  apellidos: string
+  telefono: string | null
+  pais: string | null
+  ciudad: string | null
+  area_especializacion: string
+  profesion: string
+  trabajo_actual: string | null
+  descripcion_profesional: string
+  modalidad_atencion: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+  pais_atencion: string | null
+  ciudad_atencion: string | null
+  zona_horaria: string
+  tarifa_referencial: string | null
+  anios_experiencia: number | null
+}>
+
 export type PublicPlan = {
   codigo: 'ESENCIAL' | 'CRECIMIENTO' | 'CORPORATIVO'
   nombre: string
@@ -1432,6 +1473,25 @@ export function verifyEmail(token: string): Promise<{ email_verified: true }> {
 
 export function getCurrentUser(): Promise<LoginResponse> {
   return request<LoginResponse>('/auth/me')
+}
+
+export function getMyCollaboratorProfile(): Promise<CollaboratorProfileDto> {
+  return request<CollaboratorProfileDto>('/collaborators/me/profile')
+}
+
+export async function updateMyCollaboratorProfile(
+  payload: CollaboratorProfilePatch,
+): Promise<CollaboratorProfileDto> {
+  const csrfToken = await getCsrfToken()
+  return request<CollaboratorProfileDto>('/collaborators/me/profile', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(payload),
+  })
 }
 
 async function getCsrfToken(): Promise<string> {

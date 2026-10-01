@@ -55,6 +55,8 @@ import {
   getCompanyExport,
   submitProfessionalApplication,
   activateCollaboratorAccount,
+  getMyCollaboratorProfile,
+  updateMyCollaboratorProfile,
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -133,6 +135,68 @@ describe('collaborator activation API', () => {
       'X-CSRF-Token': 'csrf-activation',
     })
     expect(init.body).toBe(JSON.stringify({ token: 'opaque-activation-token-value', password: 'Reloj-Menta-Cafe-382!' }))
+  })
+})
+
+describe('collaborator self-service profile API', () => {
+  it('loads only the authenticated collaborator profile without an ID in the URL', async () => {
+    const profile = {
+      id: 'collaborator-1',
+      nombres: 'Ada',
+      apellidos: 'Lovelace',
+      correo: 'ada@example.org',
+      telefono: null,
+      pais: 'Ecuador',
+      ciudad: 'Quito',
+      area_especializacion: 'Finanzas',
+      profesion: 'Contadora',
+      trabajo_actual: null,
+      descripcion_profesional: 'Asesora a pequeñas empresas.',
+      modalidad_atencion: 'VIRTUAL',
+      pais_atencion: 'Ecuador',
+      ciudad_atencion: 'Quito',
+      zona_horaria: 'America/Guayaquil',
+      tarifa_referencial: '92.50',
+      anios_experiencia: 9,
+      cv_presente: true,
+      cv_visible: false,
+      estado_disponibilidad: 'NO_DISPONIBLE',
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(profile), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMyCollaboratorProfile()).resolves.toEqual(profile)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/collaborators/me/profile',
+      { credentials: 'include' },
+    )
+  })
+
+  it('patches editable profile fields with CSRF and no caller-selected identity', async () => {
+    const updated = { id: 'collaborator-1', nombres: 'Ada María' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-profile' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const patch = { nombres: 'Ada María', profesion: 'Asesora financiera' }
+
+    await expect(updateMyCollaboratorProfile(patch)).resolves.toEqual(updated)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/collaborators/me/profile', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': 'csrf-profile',
+      },
+      credentials: 'include',
+      body: JSON.stringify(patch),
+    })
+    const sentPayload = JSON.parse(
+      (fetchMock.mock.calls[1]?.[1] as RequestInit).body as string,
+    ) as Record<string, unknown>
+    expect(sentPayload).not.toHaveProperty('correo')
+    expect(sentPayload).not.toHaveProperty('estado')
   })
 })
 

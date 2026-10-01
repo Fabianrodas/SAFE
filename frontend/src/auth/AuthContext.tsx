@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { getCurrentUser, logoutAccount, type SessionUser } from '@/api/public'
 
 export type AppRole = 'EMPRESA' | 'COLABORADOR' | 'ADMIN'
@@ -105,14 +105,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const updateUser = (patch: Partial<Pick<AuthUser, 'nombres' | 'apellidos' | 'correo' | 'telefono' | 'pais' | 'ciudad'>>) => {
+  const updateUser = useCallback((
+    patch: Partial<Pick<AuthUser, 'nombres' | 'apellidos' | 'correo' | 'telefono' | 'pais' | 'ciudad'>>,
+  ) => {
     setUser((current) => {
       if (!current) return current
       const nombres = patch.nombres ?? current.nombres
       const apellidos = patch.apellidos ?? current.apellidos
       return { ...current, ...patch, iniciales: calcularIniciales(nombres, apellidos) }
     })
-  }
+  }, [])
 
   const toggleMfa = () => {
     setUser((current) => (current ? { ...current, mfaHabilitado: !current.mfaHabilitado } : current))

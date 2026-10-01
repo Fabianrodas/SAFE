@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject 
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, FileText } from 'lucide-react'
 import { useAuth, type AuthUser } from '@/auth/AuthContext'
+import {
+  type CollaboratorProfileDto,
+  type CollaboratorProfilePatch,
+} from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,7 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card } from '@/portal/components/Card'
 import { formatEstadoDisponibilidad, formatModalidadEtiqueta } from '@/portal/colaborador/formato'
-import { inicialesDeNombre, validarEspecialidades } from '@/portal/colaborador/calculo'
+import { inicialesDeNombre } from '@/portal/colaborador/calculo'
 import { EspecialidadesEditor } from '@/portal/colaborador/perfil/EspecialidadesEditor'
 import { ServiciosEditor } from '@/portal/colaborador/perfil/ServiciosEditor'
 import { DisponibilidadEditor } from '@/portal/colaborador/perfil/DisponibilidadEditor'
@@ -21,6 +25,9 @@ import type {
   HorarioDisponibilidad,
   ModalidadAtencion,
 } from '@/portal/types'
+import { mapOwnCollaboratorProfile } from './profile-mapping'
+import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
+import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 
 // Estado local del formulario. Copia editable de los campos de `usuario` y `colaborador` que Sección 13
 // del prompt agrupa como "Editar perfil". Las Tareas 6-8 (especialidades, servicios, disponibilidad) NO
@@ -159,9 +166,13 @@ function nombreArchivoDesdeUrl(url: string | undefined, fallback: string): strin
 function validarInformacionPersonal(f: FormularioPerfil): Record<string, string> {
   const errores: Record<string, string> = {}
   if (!f.nombres.trim()) errores.nombres = 'Ingresa los nombres.'
+  else if (f.nombres.trim().length > 100) errores.nombres = 'Los nombres no pueden superar 100 caracteres.'
   if (!f.apellidos.trim()) errores.apellidos = 'Ingresa los apellidos.'
+  else if (f.apellidos.trim().length > 100) errores.apellidos = 'Los apellidos no pueden superar 100 caracteres.'
   if (!/^\S+@\S+\.\S+$/.test(f.correo)) errores.correo = 'Ingresa un correo electrónico válido.'
   if (f.telefono.length > 30) errores.telefono = 'El teléfono no puede superar los 30 caracteres.'
+  if (f.pais.length > 80) errores.pais = 'El país no puede superar los 80 caracteres.'
+  if (f.ciudad.length > 100) errores.ciudad = 'La ciudad no puede superar los 100 caracteres.'
   return errores
 }
 
@@ -169,18 +180,86 @@ function validarInformacionPersonal(f: FormularioPerfil): Record<string, string>
 function validarInformacionProfesional(f: FormularioPerfil): Record<string, string> {
   const errores: Record<string, string> = {}
   if (!f.areaEspecializacion.trim()) errores.areaEspecializacion = 'Ingresa el área de especialización.'
+  else if (f.areaEspecializacion.trim().length > 120) {
+    errores.areaEspecializacion = 'El área no puede superar los 120 caracteres.'
+  }
   if (!f.profesion.trim()) errores.profesion = 'Ingresa la profesión.'
+  else if (f.profesion.trim().length > 120) errores.profesion = 'La profesión no puede superar los 120 caracteres.'
+  if (f.trabajoActual.trim().length > 180) {
+    errores.trabajoActual = 'El trabajo actual no puede superar los 180 caracteres.'
+  }
   if (!f.descripcionProfesional.trim()) errores.descripcionProfesional = 'Ingresa una descripción profesional.'
-  if (!Number.isFinite(f.aniosExperiencia) || f.aniosExperiencia < 0) {
-    errores.aniosExperiencia = 'Ingresa un número de años válido.'
+  else if (f.descripcionProfesional.trim().length > 5000) {
+    errores.descripcionProfesional = 'La descripción no puede superar los 5000 caracteres.'
+  }
+  if (!Number.isInteger(f.aniosExperiencia) || f.aniosExperiencia < 0 || f.aniosExperiencia > 120) {
+    errores.aniosExperiencia = 'Ingresa un número entero de años entre 0 y 120.'
   }
   if (!f.paisAtencion.trim()) errores.paisAtencion = 'Selecciona el país de atención.'
+  else if (f.paisAtencion.trim().length > 80) errores.paisAtencion = 'El país no puede superar los 80 caracteres.'
   if (!f.ciudadAtencion.trim()) errores.ciudadAtencion = 'Selecciona la ciudad de atención.'
+  else if (f.ciudadAtencion.trim().length > 100) {
+    errores.ciudadAtencion = 'La ciudad no puede superar los 100 caracteres.'
+  }
   if (!f.zonaHoraria.trim()) errores.zonaHoraria = 'Selecciona una zona horaria.'
-  if (!Number.isFinite(f.tarifaReferencial) || f.tarifaReferencial < 0) {
-    errores.tarifaReferencial = 'Ingresa una tarifa referencial válida.'
+  else if (f.zonaHoraria.trim().length > 50) {
+    errores.zonaHoraria = 'La zona horaria no puede superar los 50 caracteres.'
+  }
+  if (
+    !Number.isFinite(f.tarifaReferencial) ||
+    f.tarifaReferencial < 0 ||
+    f.tarifaReferencial >= 10_000_000_000_000_000 ||
+    Math.abs(f.tarifaReferencial * 100 - Math.round(f.tarifaReferencial * 100)) > 1e-7
+  ) {
+    errores.tarifaReferencial = 'Ingresa una tarifa válida con hasta dos decimales.'
   }
   return errores
+}
+
+function construirActualizacionPerfil(
+  formulario: FormularioPerfil,
+  inicial: FormularioPerfil,
+): CollaboratorProfilePatch {
+  const patch: CollaboratorProfilePatch = {}
+  const nombre = formulario.nombres.trim()
+  const apellido = formulario.apellidos.trim()
+  const telefono = formulario.telefono.trim() || null
+  const pais = formulario.pais.trim() || null
+  const ciudad = formulario.ciudad.trim() || null
+  const area = formulario.areaEspecializacion.trim()
+  const profesion = formulario.profesion.trim()
+  const trabajo = formulario.trabajoActual.trim() || null
+  const descripcion = formulario.descripcionProfesional.trim()
+  const paisAtencion = formulario.paisAtencion.trim() || null
+  const ciudadAtencion = formulario.ciudadAtencion.trim() || null
+  const zonaHoraria = formulario.zonaHoraria.trim()
+
+  if (nombre !== inicial.nombres.trim()) patch.nombres = nombre
+  if (apellido !== inicial.apellidos.trim()) patch.apellidos = apellido
+  if (telefono !== (inicial.telefono.trim() || null)) patch.telefono = telefono
+  if (pais !== (inicial.pais.trim() || null)) patch.pais = pais
+  if (ciudad !== (inicial.ciudad.trim() || null)) patch.ciudad = ciudad
+  if (area !== inicial.areaEspecializacion.trim()) patch.area_especializacion = area
+  if (profesion !== inicial.profesion.trim()) patch.profesion = profesion
+  if (trabajo !== (inicial.trabajoActual.trim() || null)) patch.trabajo_actual = trabajo
+  if (descripcion !== inicial.descripcionProfesional.trim()) {
+    patch.descripcion_profesional = descripcion
+  }
+  if (formulario.modalidadAtencion !== inicial.modalidadAtencion) {
+    patch.modalidad_atencion = formulario.modalidadAtencion
+  }
+  if (paisAtencion !== (inicial.paisAtencion.trim() || null)) patch.pais_atencion = paisAtencion
+  if (ciudadAtencion !== (inicial.ciudadAtencion.trim() || null)) {
+    patch.ciudad_atencion = ciudadAtencion
+  }
+  if (zonaHoraria !== inicial.zonaHoraria.trim()) patch.zona_horaria = zonaHoraria
+  if (formulario.tarifaReferencial !== inicial.tarifaReferencial) {
+    patch.tarifa_referencial = formulario.tarifaReferencial.toFixed(2)
+  }
+  if (formulario.aniosExperiencia !== inicial.aniosExperiencia) {
+    patch.anios_experiencia = formulario.aniosExperiencia
+  }
+  return patch
 }
 
 function FieldError({ message }: { message?: string }) {
@@ -193,19 +272,56 @@ function FieldError({ message }: { message?: string }) {
 }
 
 export function EditarPerfilScreen() {
+  const ownProfile = useOwnCollaboratorProfile()
+  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile) {
+    return (
+      <OwnCollaboratorProfileState
+        loading={ownProfile.isLoading}
+        error={ownProfile.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
+        onRetry={ownProfile.reload}
+      />
+    )
+  }
+  return (
+    <EditarPerfilForm
+      key={ownProfile.profile.id}
+      profile={ownProfile.profile}
+      onSave={ownProfile.save}
+    />
+  )
+}
+
+function EditarPerfilForm({
+  profile,
+  onSave,
+}: {
+  profile: CollaboratorProfileDto
+  onSave: (patch: CollaboratorProfilePatch) => Promise<CollaboratorProfileDto>
+}) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { user, updateUser } = useAuth()
-  const {
-    colaboradorPerfil,
-    actualizarColaboradorPerfil,
-    actualizarEspecialidadesColaborador,
-    horariosColaborador,
-    guardarHorariosColaborador,
-  } = usePortalData()
+  const { user } = useAuth()
+  const { horariosColaborador } = usePortalData()
+  const colaboradorPerfil = mapOwnCollaboratorProfile(profile)
+  const authenticatedUser: AuthUser | null = user
+    ? {
+        ...user,
+        nombres: profile.nombres,
+        apellidos: profile.apellidos,
+        correo: profile.correo,
+        telefono: profile.telefono ?? '',
+        pais: profile.pais ?? '',
+        ciudad: profile.ciudad ?? '',
+        iniciales: inicialesDeNombre(`${profile.nombres} ${profile.apellidos}`),
+      }
+    : null
 
-  const [formularioInicial] = useState<FormularioPerfil>(() => construirFormulario(user, colaboradorPerfil))
-  const [formulario, setFormulario] = useState<FormularioPerfil>(() => construirFormulario(user, colaboradorPerfil))
+  const [formularioInicial] = useState<FormularioPerfil>(() =>
+    construirFormulario(authenticatedUser, colaboradorPerfil),
+  )
+  const [formulario, setFormulario] = useState<FormularioPerfil>(() =>
+    construirFormulario(authenticatedUser, colaboradorPerfil),
+  )
   const [errores, setErrores] = useState<Record<string, string>>({})
 
   // Tarea 6: especialidades. Vive en su propio estado (fuera de `FormularioPerfil`) y se integra al guardado
@@ -219,9 +335,12 @@ export function EditarPerfilScreen() {
   // especialidades. `disponibilidadValida` es la compuerta booleana que reporta `DisponibilidadEditor` vía
   // `onValidityChange` — a diferencia de especialidades, la validez depende de `formulario.modalidadAtencion`
   // además del propio arreglo, así que no puede derivarse con una función pura desde aquí.
-  const [horariosIniciales] = useState<HorarioDisponibilidad[]>(() => horariosColaborador)
-  const [horarios, setHorarios] = useState<HorarioDisponibilidad[]>(() => horariosColaborador)
-  const [disponibilidadValida, setDisponibilidadValida] = useState(true)
+  const horariosPropios = horariosColaborador.filter(
+    (horario) => horario.colaboradorId === colaboradorPerfil.id,
+  )
+  const [horariosIniciales] = useState<HorarioDisponibilidad[]>(() => horariosPropios)
+  const [horarios, setHorarios] = useState<HorarioDisponibilidad[]>(() => horariosPropios)
+  const [, setDisponibilidadValida] = useState(true)
   const disponibilidadHeadingRef = useRef<HTMLHeadingElement>(null)
 
   // Encabezados de cada sección "bloqueante" del guardado (Tarea 9, hallazgo de feedback de guardado).
@@ -234,15 +353,13 @@ export function EditarPerfilScreen() {
   // Nombres de las secciones que están bloqueando el guardado en el intento más reciente (vacío si no hubo
   // intento bloqueado, o si el guardado tuvo éxito). Alimenta el banner de resumen junto al footer sticky.
   const [seccionesBloqueando, setSeccionesBloqueando] = useState<string[]>([])
+  const [errorGuardado, setErrorGuardado] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
 
   const [errorFoto, setErrorFoto] = useState<string | undefined>(undefined)
   const [errorCv, setErrorCv] = useState<string | undefined>(undefined)
   const [errorCredencial, setErrorCredencial] = useState<string | undefined>(undefined)
 
-  const apellidoParaCv = (user?.apellidos ?? colaboradorPerfil.apellidos ?? 'colaborador').split(' ')[0]
-  const [nombreArchivoCv, setNombreArchivoCv] = useState<string>(() =>
-    nombreArchivoDesdeUrl(colaboradorPerfil.cvUrl, `CV-${apellidoParaCv}.pdf`),
-  )
   const [nombreArchivoCredencial, setNombreArchivoCredencial] = useState<string | undefined>(() =>
     colaboradorPerfil.archivoCredencialUrl
       ? nombreArchivoDesdeUrl(colaboradorPerfil.archivoCredencialUrl, 'credencial.pdf')
@@ -309,7 +426,6 @@ export function EditarPerfilScreen() {
       return
     }
     setErrorCv(undefined)
-    setNombreArchivoCv(file.name)
     actualizar('cvUrl', URL.createObjectURL(file))
   }
 
@@ -332,18 +448,9 @@ export function EditarPerfilScreen() {
     actualizar('archivoCredencialUrl', undefined)
   }
 
-  const handleGuardar = () => {
+  const handleGuardar = async () => {
     const erroresPersonales = validarInformacionPersonal(formulario)
     const erroresProfesionales = validarInformacionProfesional(formulario)
-    // Tarea 7 (servicios) no agrega nada aquí — sus mutaciones son inmediatas contra `PortalDataContext`
-    // (ver comentario en el tipo `FormularioPerfil`). Tarea 6 (especialidades) usa `validarEspecialidades`,
-    // que devuelve un mensaje único en vez de un Record — `EspecialidadesEditor` ya muestra ese mensaje en
-    // vivo bajo su propia sección, así que aquí solo se usa como compuerta booleana para bloquear el
-    // guardado, sin duplicar el mensaje en `errores`. Tarea 8 (disponibilidad) sigue el mismo patrón de
-    // compuerta booleana, pero vía `disponibilidadValida` (reportado por `DisponibilidadEditor` a través de
-    // `onValidityChange` — ver comentario junto a su declaración) en vez de una función pura, porque su
-    // validez depende también de `formulario.modalidadAtencion`.
-    const errorEspecialidades = validarEspecialidades(especialidades)
     const todosLosErrores: Record<string, string> = { ...erroresPersonales, ...erroresProfesionales }
 
     setErrores(todosLosErrores)
@@ -359,13 +466,6 @@ export function EditarPerfilScreen() {
     if (Object.keys(erroresProfesionales).length > 0) {
       bloqueos.push({ nombre: 'Información profesional', ref: informacionProfesionalHeadingRef })
     }
-    if (errorEspecialidades) {
-      bloqueos.push({ nombre: 'Especialidades', ref: especialidadesHeadingRef })
-    }
-    if (!disponibilidadValida) {
-      bloqueos.push({ nombre: 'Disponibilidad', ref: disponibilidadHeadingRef })
-    }
-
     if (bloqueos.length > 0) {
       setSeccionesBloqueando(bloqueos.map((b) => b.nombre))
       const primeraRef = bloqueos[0].ref
@@ -377,39 +477,23 @@ export function EditarPerfilScreen() {
     }
 
     setSeccionesBloqueando([])
-
-    updateUser({
-      nombres: formulario.nombres,
-      apellidos: formulario.apellidos,
-      correo: formulario.correo,
-      telefono: formulario.telefono,
-      pais: formulario.pais,
-      ciudad: formulario.ciudad,
-    })
-    actualizarColaboradorPerfil({
-      nombres: formulario.nombres,
-      apellidos: formulario.apellidos,
-      areaEspecializacion: formulario.areaEspecializacion,
-      profesion: formulario.profesion,
-      trabajoActual: formulario.trabajoActual || undefined,
-      descripcionProfesional: formulario.descripcionProfesional,
-      aniosExperiencia: formulario.aniosExperiencia,
-      modalidadAtencion: formulario.modalidadAtencion,
-      paisAtencion: formulario.paisAtencion,
-      ciudadAtencion: formulario.ciudadAtencion,
-      zonaHoraria: formulario.zonaHoraria,
-      tarifaReferencial: formulario.tarifaReferencial,
-      cvVisible: formulario.cvVisible,
-      estadoDisponibilidad: formulario.estadoDisponibilidad,
-      fotoPerfilUrl: formulario.fotoPerfilUrl,
-      cvUrl: formulario.cvUrl,
-      numeroLicencia: formulario.numeroLicencia || undefined,
-      entidadEmisora: formulario.entidadEmisora || undefined,
-      archivoCredencialUrl: formulario.archivoCredencialUrl,
-    })
-    actualizarEspecialidadesColaborador(especialidades)
-    guardarHorariosColaborador(horarios)
-    navigate('/app/perfil')
+    setErrorGuardado(null)
+    setGuardando(true)
+    const patch = construirActualizacionPerfil(formulario, formularioInicial)
+    if (Object.keys(patch).length === 0) {
+      navigate('/app/perfil')
+      return
+    }
+    try {
+      await onSave(patch)
+      navigate('/app/perfil')
+    } catch (cause) {
+      setErrorGuardado(
+        cause instanceof Error ? cause.message : 'No se pudo guardar tu perfil. Intenta nuevamente.',
+      )
+    } finally {
+      setGuardando(false)
+    }
   }
 
   return (
@@ -426,6 +510,7 @@ export function EditarPerfilScreen() {
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Editar perfil profesional</h1>
       </div>
 
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <Card
         as="section"
         aria-labelledby="disponibilidad-solicitudes-titulo"
@@ -448,7 +533,7 @@ export function EditarPerfilScreen() {
               </span>
             </div>
             <p className="mt-1.5 max-w-[70ch] text-[13px] leading-relaxed text-ink-500">
-              Indica si puedes recibir nuevas solicitudes. El cambio se aplica cuando guardas el perfil.
+              Puedes revisar tu estado de disponibilidad. Los cambios se habilitarán en esta sección.
             </p>
           </div>
           <Switch
@@ -464,6 +549,7 @@ export function EditarPerfilScreen() {
           />
         </div>
       </Card>
+      </fieldset>
 
       {hayCambiosSinGuardar && (
         <p
@@ -475,6 +561,7 @@ export function EditarPerfilScreen() {
       )}
 
       {/* 13.1 Foto */}
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <Card as="section" padding="lg">
         <h2 className="text-[16px] font-semibold text-ink-900">Foto de perfil</h2>
         <div className="mt-3.5 flex flex-wrap items-center gap-4">
@@ -504,6 +591,8 @@ export function EditarPerfilScreen() {
           </div>
         </div>
       </Card>
+      </fieldset>
+      <p className="-mt-3 text-[12px] text-ink-500">La edición de la foto se habilitará aquí próximamente.</p>
 
       {/* 13.2 Información personal */}
       <Card as="section" padding="lg">
@@ -543,11 +632,13 @@ export function EditarPerfilScreen() {
               id="perfil-correo"
               type="email"
               value={formulario.correo}
-              onChange={(e) => actualizar('correo', e.target.value)}
+              disabled
               className="mt-1.5"
               aria-invalid={Boolean(errores.correo)}
             />
-            <FieldError message={errores.correo} />
+            <p className="mt-1 text-[12px] text-ink-500">
+              Para cambiar tu correo, usa la configuración de cuenta.
+            </p>
           </div>
           <div>
             <Label htmlFor="perfil-telefono">Teléfono</Label>
@@ -750,7 +841,7 @@ export function EditarPerfilScreen() {
           <FieldError message={errores.descripcionProfesional} />
         </div>
 
-        <div className="mt-4.5 flex flex-col gap-3.5 border-t border-line-soft pt-4">
+        <fieldset disabled className="mt-4.5 flex flex-col gap-3.5 border-t border-line-soft pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-[13.5px] font-semibold text-ink-900">Hoja de vida visible públicamente</p>
@@ -764,16 +855,30 @@ export function EditarPerfilScreen() {
               label="Hoja de vida visible públicamente"
             />
           </div>
-        </div>
+        </fieldset>
+        <p className="mt-2 text-[12px] text-ink-500">
+          La visibilidad del CV se administrará desde una sección segura del perfil.
+        </p>
       </Card>
 
       {/* 13.6 Especialidades */}
-      <EspecialidadesEditor value={especialidades} onChange={setEspecialidades} headingRef={especialidadesHeadingRef} />
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
+      <EspecialidadesEditor
+        value={especialidades}
+        onChange={setEspecialidades}
+        headingRef={especialidadesHeadingRef}
+        readOnly
+      />
 
       {/* 13.7 Servicios */}
       <ServiciosEditor />
+      </fieldset>
+      <p className="-mt-3 text-[12px] text-ink-500">
+        Especialidades y servicios se administrarán desde esta pantalla cuando la edición esté disponible.
+      </p>
 
       {/* 13.4 CV */}
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <Card as="section" padding="lg">
         <h2 className="text-[16px] font-semibold text-ink-900">Hoja de vida (CV)</h2>
         <div className="mt-3.5 flex flex-wrap items-center gap-3 rounded-lg border border-line/70 bg-surface p-3.5">
@@ -781,8 +886,10 @@ export function EditarPerfilScreen() {
             <FileText className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13.5px] font-semibold text-ink-900">{nombreArchivoCv}</p>
-            <p className="text-[12px] text-ink-500">PDF</p>
+            <p className="truncate text-[13.5px] font-semibold text-ink-900">
+              Archivo privado asociado a tu postulación
+            </p>
+            <p className="text-[12px] text-ink-500">El archivo se gestiona de forma segura.</p>
           </div>
           <input
             ref={cvInputRef}
@@ -798,8 +905,13 @@ export function EditarPerfilScreen() {
         <p className="mt-1.5 text-[12px] text-ink-500">Solo PDF. Máx. 10 MB. No puede quedar vacío.</p>
         <FieldError message={errorCv} />
       </Card>
+      </fieldset>
+      <p className="-mt-3 text-[12px] text-ink-500">
+        Los archivos del perfil no se pueden reemplazar desde esta pantalla todavía.
+      </p>
 
       {/* 13.5 Credenciales */}
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <Card as="section" padding="lg">
         <h2 className="text-[16px] font-semibold text-ink-900">Credenciales</h2>
         <div className="mt-3.5 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
@@ -870,8 +982,13 @@ export function EditarPerfilScreen() {
           <FieldError message={errorCredencial} />
         </div>
       </Card>
+      </fieldset>
+      <p className="-mt-3 text-[12px] text-ink-500">
+        Las credenciales se administrarán desde una sección segura del perfil.
+      </p>
 
       {/* 13.8 Disponibilidad */}
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <DisponibilidadEditor
         value={horarios}
         onChange={setHorarios}
@@ -880,6 +997,10 @@ export function EditarPerfilScreen() {
         onValidityChange={setDisponibilidadValida}
         headingRef={disponibilidadHeadingRef}
       />
+      </fieldset>
+      <p className="-mt-3 text-[12px] text-ink-500">
+        La edición de horarios se habilitará desde esta sección.
+      </p>
 
       <div className="sticky bottom-0 flex flex-col gap-2.5 border-t border-line bg-background py-3.5">
         {seccionesBloqueando.length > 0 && (
@@ -887,12 +1008,17 @@ export function EditarPerfilScreen() {
             No se pudo guardar. Revisa: {seccionesBloqueando.join(', ')}.
           </p>
         )}
+        {errorGuardado && (
+          <p role="alert" className="rounded-lg bg-danger-soft px-3.5 py-2.5 text-[13px] font-semibold text-destructive">
+            No se guardaron los cambios. {errorGuardado}
+          </p>
+        )}
         <div className="flex flex-wrap justify-end gap-2.5">
           <Button type="button" variant="outline" onClick={handleCancelar}>
             Cancelar
           </Button>
-          <Button type="button" onClick={handleGuardar}>
-            Guardar cambios
+          <Button type="button" onClick={handleGuardar} disabled={guardando}>
+            {guardando ? 'Guardando…' : 'Guardar cambios'}
           </Button>
         </div>
       </div>

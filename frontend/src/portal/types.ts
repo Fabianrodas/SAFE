@@ -282,6 +282,7 @@ export type ColaboradorMarketplace = {
   tarifaReferencial: number
   aniosExperiencia: number
   cvVisible: boolean
+  cvPresente?: boolean
   estadoDisponibilidad: 'DISPONIBLE' | 'NO_DISPONIBLE'
   visibleMarketplace: boolean
   estado: 'ACTIVO' | 'SUSPENDIDO' | 'INACTIVO'

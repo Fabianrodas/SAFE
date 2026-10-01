@@ -4,17 +4,40 @@ import { ArrowLeft } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { RESENAS_COLABORADORES } from '@/portal/marketplace/catalogo'
 import { PerfilProfesionalContenido } from '@/portal/marketplace/PerfilProfesionalContenido'
+import { mapOwnCollaboratorProfile } from './profile-mapping'
+import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
+import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 
 export function VistaPreviaPerfilScreen() {
   const navigate = useNavigate()
-  const { colaboradorPerfil, serviciosColaborador, horariosColaborador } = usePortalData()
+  const { serviciosColaborador, horariosColaborador } = usePortalData()
+  const ownProfile = useOwnCollaboratorProfile()
   const resenas = RESENAS_COLABORADORES.filter(
-    (r) => r.colaboradorId === colaboradorPerfil.id && r.estado === 'PUBLICADA',
+    (r) => r.estado === 'PUBLICADA',
   )
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])
+
+  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile) {
+    return (
+      <OwnCollaboratorProfileState
+        loading={ownProfile.isLoading}
+        error={ownProfile.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
+        onRetry={ownProfile.reload}
+      />
+    )
+  }
+
+  const colaboradorPerfil = mapOwnCollaboratorProfile(ownProfile.profile)
+  const serviciosPropios = serviciosColaborador.filter(
+    (servicio) => servicio.colaboradorId === colaboradorPerfil.id && servicio.activo,
+  )
+  const horariosPropios = horariosColaborador.filter(
+    (horario) => horario.colaboradorId === colaboradorPerfil.id && horario.activo,
+  )
+  const resenasPropias = resenas.filter((review) => review.colaboradorId === colaboradorPerfil.id)
 
   return (
     <section className="flex flex-col gap-4.5">
@@ -29,9 +52,9 @@ export function VistaPreviaPerfilScreen() {
       </div>
       <PerfilProfesionalContenido
         profesional={colaboradorPerfil}
-        servicios={serviciosColaborador.filter((s) => s.activo)}
-        horarios={horariosColaborador.filter((h) => h.activo)}
-        resenas={resenas}
+        servicios={serviciosPropios}
+        horarios={horariosPropios}
+        resenas={resenasPropias}
         modo="vista-previa"
       />
     </section>

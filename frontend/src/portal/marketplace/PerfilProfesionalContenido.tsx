@@ -273,7 +273,9 @@ export function PerfilProfesionalContenido({
                     {cvEnlazable
                       ? 'Publicada para empresas'
                       : profesional.cvVisible
-                        ? 'Marcada como pública · archivo no cargado'
+                        ? profesional.cvPresente
+                          ? 'Marcada como pública · enlace protegido en esta vista'
+                          : 'Marcada como pública · archivo no cargado'
                         : 'No publicada'}
                   </p>
                   {cvEnlazable && profesional.cvUrl && (
