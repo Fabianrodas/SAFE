@@ -72,6 +72,64 @@ export type MarketplaceSearchResponse = {
   total_pages: number
 }
 
+export type MarketplaceProfileResponse = {
+  profesional: MarketplaceProfessionalDto & {
+    cv_url: string | null
+    foto_perfil_url: string | null
+  }
+  especialidades: MarketplaceSpecialtyDto[]
+  servicios: {
+    id: string
+    nombre: string
+    descripcion: string | null
+    duracion_estimada_minutos: number | null
+    tarifa_referencial: string
+    moneda: 'USD'
+    modalidad: 'VIRTUAL' | 'PRESENCIAL'
+  }[]
+  horarios: {
+    id: string
+    dia_semana: number
+    hora_inicio: string
+    hora_fin: string
+    modalidad: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+  }[]
+}
+
+export type MarketplaceReviewsResponse = {
+  items: {
+    id: string
+    autor_empresa: string
+    calificacion: 1 | 2 | 3 | 4 | 5
+    comentario: string
+    fecha: string
+  }[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export type MarketplaceAvailabilityResponse = {
+  zona_horaria: string
+  fecha_desde: string
+  fecha_hasta: string
+  dias: {
+    fecha: string
+    slots: { hora_inicio: string; hora_fin: string; ocupado: boolean }[]
+  }[]
+}
+
+const marketplaceReadRequests = new Map<string, Promise<unknown>>()
+
+function marketplaceRead<T>(path: string): Promise<T> {
+  const existing = marketplaceReadRequests.get(path)
+  if (existing) return existing as Promise<T>
+  const pending = request<T>(path).finally(() => marketplaceReadRequests.delete(path))
+  marketplaceReadRequests.set(path, pending)
+  return pending
+}
+
 export type MarketplaceSearchQuery = {
   q?: string
   especialidadId?: string
@@ -99,6 +157,44 @@ export function getMarketplaceProfessionals(
   params.set('page', String(query.page))
   params.set('page_size', String(query.pageSize))
   return request<MarketplaceSearchResponse>(`/marketplace/professionals?${params.toString()}`)
+}
+
+export function getMarketplaceProfessionalProfile(professionalId: string): Promise<MarketplaceProfileResponse> {
+  return marketplaceRead<MarketplaceProfileResponse>(
+    `/marketplace/professionals/${encodeURIComponent(professionalId)}`,
+  )
+}
+
+export function getMarketplaceProfessionalReviews(
+  professionalId: string,
+  query: {
+    calificacion?: number
+    orden: 'RECIENTES' | 'MEJOR_VALORADAS'
+    page: number
+    pageSize: number
+  },
+): Promise<MarketplaceReviewsResponse> {
+  const params = new URLSearchParams()
+  if (query.calificacion !== undefined) params.set('calificacion', String(query.calificacion))
+  params.set('orden', query.orden)
+  params.set('page', String(query.page))
+  params.set('page_size', String(query.pageSize))
+  return marketplaceRead<MarketplaceReviewsResponse>(
+    `/marketplace/professionals/${encodeURIComponent(professionalId)}/reviews?${params.toString()}`,
+  )
+}
+
+export function getMarketplaceAvailability(
+  professionalId: string,
+  query: { serviceId: string; fechaDesde?: string; dias?: number },
+): Promise<MarketplaceAvailabilityResponse> {
+  const params = new URLSearchParams()
+  params.set('service_id', query.serviceId)
+  if (query.fechaDesde) params.set('fecha_desde', query.fechaDesde)
+  if (query.dias !== undefined) params.set('dias', String(query.dias))
+  return marketplaceRead<MarketplaceAvailabilityResponse>(
+    `/marketplace/professionals/${encodeURIComponent(professionalId)}/availability?${params.toString()}`,
+  )
 }
 
 export function getPublicPlans(): Promise<PublicPlan[]> {

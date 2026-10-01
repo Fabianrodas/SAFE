@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { getMarketplaceAvailability, type MarketplaceAvailabilityResponse } from '@/api/public'
 import { formatUSD } from '@/portal/financiero/formato'
 import type {
   ColaboradorMarketplace,
@@ -25,15 +26,8 @@ import type {
   SolicitudContacto,
 } from '@/portal/types'
 import {
-  bloqueosDeColaborador,
-  horariosActivosDeColaborador,
-  serviciosActivosDeColaborador,
-} from './catalogo'
-import {
-  generarSlots,
   nombreCompleto,
   obtenerIniciales,
-  proximasFechasDisponibles,
 } from './calculo'
 import {
   formatDuracion,
@@ -48,6 +42,7 @@ type PasoReserva = 1 | 2 | 3 | 'EXITO'
 type ReservaModalProps = {
   abierto: boolean
   profesional: ColaboradorMarketplace
+  servicios: ServicioProfesional[]
   onCerrar: () => void
 }
 
@@ -115,7 +110,7 @@ function ResumenSolicitud({
           <div className="min-w-0">
             <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Horario preferido</dt>
             <dd className="mt-0.5 text-sm font-medium text-ink-900">
-              {formatRangoHorario({ horaInicio, horaFin })} · GMT-5
+              {formatRangoHorario({ horaInicio, horaFin })} · {colaborador.zonaHoraria}
             </dd>
             <dd className="text-xs text-ink-500">
               {formatDuracion(servicio.duracionEstimadaMinutos)} · {formatModalidad(servicio.modalidad)}
@@ -142,23 +137,10 @@ function ResumenSolicitud({
   )
 }
 
-export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalProps) {
+export function ReservaModal({ abierto, profesional, servicios, onCerrar }: ReservaModalProps) {
   const { empresaActiva, empresaActivaId, enviarSolicitudContacto } = usePortalData()
   const colaborador = profesional
   const colaboradorId = profesional.id
-
-  const servicios = useMemo(
-    () => serviciosActivosDeColaborador(colaboradorId),
-    [colaboradorId],
-  )
-  const horarios = useMemo(
-    () => horariosActivosDeColaborador(colaboradorId),
-    [colaboradorId],
-  )
-  const bloqueos = useMemo(
-    () => bloqueosDeColaborador(colaboradorId),
-    [colaboradorId],
-  )
 
   const [paso, setPaso] = useState<PasoReserva>(1)
   const [servicioId, setServicioId] = useState('')
@@ -170,6 +152,13 @@ export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalPro
   const [errorEnvio, setErrorEnvio] = useState('')
   const [solicitudCreada, setSolicitudCreada] = useState<SolicitudContacto | null>(null)
   const [empresaOrigenNombre, setEmpresaOrigenNombre] = useState('')
+  const [availabilityResponse, setAvailabilityResponse] = useState<{
+    clave: string
+    datos?: MarketplaceAvailabilityResponse
+    error: boolean
+  } | null>(null)
+  const [reintentoDisponibilidad, setReintentoDisponibilidad] = useState(0)
+  const [versionSeleccionServicio, setVersionSeleccionServicio] = useState(0)
 
   const dialogRef = useRef<HTMLDivElement>(null)
   const dialogTitleRef = useRef<HTMLHeadingElement>(null)
@@ -228,14 +217,38 @@ export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalPro
     [servicioId, servicios],
   )
 
+  const claveDisponibilidad = JSON.stringify([
+    abierto,
+    colaboradorId,
+    servicioId,
+    versionSeleccionServicio,
+    reintentoDisponibilidad,
+  ])
+  useEffect(() => {
+    if (!abierto || !servicioId) return
+    let vigente = true
+    void getMarketplaceAvailability(colaboradorId, { serviceId: servicioId, dias: 30 })
+      .then((result) => {
+        if (vigente) setAvailabilityResponse({ clave: claveDisponibilidad, datos: result, error: false })
+      })
+      .catch(() => {
+        if (vigente) setAvailabilityResponse({ clave: claveDisponibilidad, error: true })
+      })
+    return () => { vigente = false }
+  }, [abierto, claveDisponibilidad, colaboradorId, servicioId])
+
+  const respuestaDisponibilidad = availabilityResponse?.clave === claveDisponibilidad
+    ? availabilityResponse
+    : null
+  const availability = respuestaDisponibilidad?.datos ?? null
+  const cargandoDisponibilidad = Boolean(abierto && servicioId && !respuestaDisponibilidad)
+  const errorDisponibilidad = respuestaDisponibilidad?.error ?? false
+
   const fechasDisponibles = useMemo(() => {
-    if (!servicioSeleccionado) return []
-    return proximasFechasDisponibles({
-      servicio: servicioSeleccionado,
-      horarios,
-      bloqueos,
-    })
-  }, [bloqueos, horarios, servicioSeleccionado])
+    return availability?.dias
+      .filter((dia) => dia.slots.some((slot) => !slot.ocupado))
+      .map((dia) => dia.fecha) ?? []
+  }, [availability])
 
   useEffect(() => {
     if (!abierto || !servicioSeleccionado) return
@@ -244,14 +257,13 @@ export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalPro
   }, [abierto, fechasDisponibles, servicioSeleccionado])
 
   const slots = useMemo(() => {
-    if (!servicioSeleccionado || !fechaSeleccionada) return []
-    return generarSlots({
-      fecha: fechaSeleccionada,
-      servicio: servicioSeleccionado,
-      horarios,
-      bloqueos,
-    })
-  }, [bloqueos, fechaSeleccionada, horarios, servicioSeleccionado])
+    const dia = availability?.dias.find((item) => item.fecha === fechaSeleccionada)
+    return dia?.slots.map((slot) => ({
+      horaInicio: slot.hora_inicio.slice(0, 5),
+      horaFin: slot.hora_fin.slice(0, 5),
+      ocupado: slot.ocupado,
+    })) ?? []
+  }, [availability, fechaSeleccionada])
 
   const slotSeleccionado = useMemo(
     () => slots.find((slot) => slot.horaInicio === horaSeleccionada && !slot.ocupado),
@@ -349,6 +361,7 @@ export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalPro
     setServicioId(id)
     setFechaSeleccionada('')
     setHoraSeleccionada('')
+    setVersionSeleccionServicio((version) => version + 1)
     setIntentoPasoDos(false)
     setErrorEnvio('')
   }
@@ -575,7 +588,7 @@ export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalPro
                 Elige fecha y hora preferidas
               </h3>
               <p className="mt-1 text-sm text-ink-500">
-                Horarios mostrados en GMT-5 · {colaborador.zonaHoraria}
+                Horarios mostrados en {availability?.zona_horaria ?? colaborador.zonaHoraria}.
               </p>
 
               <div
@@ -585,7 +598,16 @@ export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalPro
                 aria-describedby={errorFecha ? 'reserva-error-fecha' : undefined}
               >
                 <p className="text-xs font-semibold text-ink-700">Fecha</p>
-                {fechasDisponibles.length === 0 ? (
+                {cargandoDisponibilidad ? (
+                  <p role="status" className="mt-2 text-sm text-ink-500">Consultando horarios disponibles...</p>
+                ) : errorDisponibilidad ? (
+                  <div role="alert" className="mt-2 rounded-xl border border-danger/30 bg-danger-soft p-4 text-sm text-destructive">
+                    <p>No pudimos consultar los horarios. Puedes intentarlo nuevamente.</p>
+                    <Button type="button" variant="outline" className="mt-3" onClick={() => setReintentoDisponibilidad((value) => value + 1)}>
+                      Reintentar horarios
+                    </Button>
+                  </div>
+                ) : fechasDisponibles.length === 0 ? (
                   <div className="mt-2 rounded-xl border border-dashed border-line bg-surface p-4 text-sm text-ink-500">
                     No encontramos fechas con horarios seleccionables durante los próximos 30 días.
                   </div>
@@ -623,7 +645,11 @@ export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalPro
                 aria-describedby={errorHora ? 'reserva-error-hora' : undefined}
               >
                 <p className="text-xs font-semibold text-ink-700">Hora</p>
-                {!fechaSeleccionada ? (
+                {cargandoDisponibilidad ? (
+                  <p role="status" className="mt-2 text-sm text-ink-500">Consultando horarios disponibles...</p>
+                ) : errorDisponibilidad ? (
+                  <p className="mt-2 text-sm text-destructive">Reintenta la consulta de horarios para continuar.</p>
+                ) : !fechaSeleccionada ? (
                   <p className="mt-2 text-sm text-ink-500">Primero elige una fecha.</p>
                 ) : slots.length === 0 ? (
                   <p className="mt-2 rounded-xl border border-dashed border-line bg-surface p-4 text-sm text-ink-500">
@@ -787,7 +813,7 @@ export function ReservaModal({ abierto, profesional, onCerrar }: ReservaModalPro
               <Button
                 type="button"
                 size="lg"
-                disabled={fechasDisponibles.length === 0}
+                disabled={cargandoDisponibilidad || errorDisponibilidad || fechasDisponibles.length === 0}
                 onClick={continuarDesdeAgenda}
               >
                 Revisar solicitud

@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getCurrentLegalDocuments,
   getMarketplaceProfessionals,
+  getMarketplaceProfessionalProfile,
+  getMarketplaceProfessionalReviews,
+  getMarketplaceAvailability,
   getPublicPlans,
   getMySubscription,
   getPaymentMethods,
@@ -79,6 +82,51 @@ describe('company dashboard API', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/company-1/diagnostic', {
       credentials: 'include',
     })
+  })
+})
+
+describe('marketplace profile API', () => {
+  it('deduplicates identical in-flight profile reads', async () => {
+    const profile = { profesional: { id: 'professional-1' }, especialidades: [], servicios: [], horarios: [] }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(profile), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const [first, second] = await Promise.all([
+      getMarketplaceProfessionalProfile('professional-1'),
+      getMarketplaceProfessionalProfile('professional-1'),
+    ])
+
+    expect(first).toEqual(profile)
+    expect(second).toEqual(profile)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads a public profile, paginated reviews, and service availability with encoded IDs', async () => {
+    const profile = { profesional: { id: 'professional/1' }, especialidades: [], servicios: [], horarios: [] }
+    const reviews = { items: [], total: 0, page: 0, page_size: 6, total_pages: 0 }
+    const availability = { zona_horaria: 'America/Guayaquil', fecha_desde: '2026-10-02', fecha_hasta: '2026-10-05', dias: [] }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(profile), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(reviews), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(availability), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMarketplaceProfessionalProfile('professional/1')).resolves.toEqual(profile)
+    await expect(getMarketplaceProfessionalReviews('professional/1', {
+      calificacion: 5, orden: 'MEJOR_VALORADAS', page: 2, pageSize: 3,
+    })).resolves.toEqual(reviews)
+    await expect(getMarketplaceAvailability('professional/1', {
+      serviceId: 'service 1', fechaDesde: '2026-10-02', dias: 4,
+    })).resolves.toEqual(availability)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1,
+      '/api/v1/marketplace/professionals/professional%2F1', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(2,
+      '/api/v1/marketplace/professionals/professional%2F1/reviews?calificacion=5&orden=MEJOR_VALORADAS&page=2&page_size=3',
+      { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(3,
+      '/api/v1/marketplace/professionals/professional%2F1/availability?service_id=service+1&fecha_desde=2026-10-02&dias=4',
+      { credentials: 'include' })
   })
 })
 

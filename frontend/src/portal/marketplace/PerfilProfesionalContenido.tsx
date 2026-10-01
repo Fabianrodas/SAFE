@@ -2,6 +2,7 @@ import { type RefObject } from 'react'
 import { Clock, ExternalLink, FileText, Star } from 'lucide-react'
 import type {
   ColaboradorMarketplace,
+  EspecialidadProfesional,
   HorarioDisponibilidad,
   ResenaColaborador,
   ServicioProfesional,
@@ -42,6 +43,7 @@ export function PerfilProfesionalContenido({
   servicios,
   horarios,
   resenas,
+  especialidadesPublicas,
   modo,
   onSolicitarContacto,
   tituloRef,
@@ -50,11 +52,12 @@ export function PerfilProfesionalContenido({
   servicios: ServicioProfesional[]
   horarios: HorarioDisponibilidad[]
   resenas: ResenaColaborador[]
+  especialidadesPublicas?: EspecialidadProfesional[]
   modo: 'marketplace' | 'vista-previa'
   onSolicitarContacto?: () => void
   tituloRef?: RefObject<HTMLHeadingElement>
 }) {
-  const especialidades = especialidadesDeColaborador(profesional)
+  const especialidades = especialidadesPublicas ?? especialidadesDeColaborador(profesional)
   const puedeSolicitarContacto = modo === 'marketplace' && servicios.length > 0
   const nombreCompleto = `${profesional.nombres} ${profesional.apellidos}`
   const resumenCalificacion = formatResumenCalificacion({
@@ -80,10 +83,10 @@ export function PerfilProfesionalContenido({
     { label: 'Experiencia', valor: `${profesional.aniosExperiencia} años` },
     { label: 'Disponibilidad semanal', valor: `${horarios.length} franjas` },
     { label: 'Calificación', valor: resumenCalificacion },
-    ...(profesional.numeroLicencia
+    ...(modo === 'vista-previa' && profesional.numeroLicencia
       ? [{ label: 'Número de licencia', valor: profesional.numeroLicencia }]
       : []),
-    ...(profesional.entidadEmisora
+    ...(modo === 'vista-previa' && profesional.entidadEmisora
       ? [{ label: 'Entidad emisora', valor: profesional.entidadEmisora }]
       : []),
   ]
@@ -92,7 +95,7 @@ export function PerfilProfesionalContenido({
     profesional.cvVisible &&
     Boolean(profesional.cvUrl) &&
     esUrlDocumentoPermitida(profesional.cvUrl)
-  const credencialEnlazable =
+  const credencialEnlazable = modo === 'vista-previa' &&
     Boolean(profesional.archivoCredencialUrl) &&
     esUrlDocumentoPermitida(profesional.archivoCredencialUrl)
 
@@ -288,7 +291,7 @@ export function PerfilProfesionalContenido({
                 </div>
               </article>
 
-              <article className="flex min-w-0 items-start gap-3 pt-4">
+              {modo === 'vista-previa' && <article className="flex min-w-0 items-start gap-3 pt-4">
                 <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700">
                   <FileText className="h-5 w-5" />
                 </span>
@@ -312,13 +315,13 @@ export function PerfilProfesionalContenido({
                     </a>
                   )}
                 </div>
-              </article>
+              </article>}
             </div>
           </Card>
         </aside>
       </div>
 
-      <ResenasProfesionalPanel resenas={resenas} />
+      <ResenasProfesionalPanel resenas={resenas} profesionalId={modo === 'marketplace' ? profesional.id : undefined} />
     </>
   )
 }

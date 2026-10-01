@@ -178,3 +178,107 @@ test('recupera un error de red y distingue catálogo vacío de una búsqueda sin
   await page.getByLabel('Buscar por nombre, especialidad o palabra clave').fill('contadora')
   await expect(page.getByText('Ningún profesional coincide con tu búsqueda.')).toBeVisible()
 })
+
+test('abre una ficha pública por deep link y carga disponibilidad por servicio', async ({ page }) => {
+  const professionalId = '85000000-0000-4000-8000-000000000099'
+  const serviceId = '86000000-0000-4000-8000-000000000099'
+  const requests: string[] = []
+  const pageErrors: string[] = []
+  const consoleErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
+      consoleErrors.push(message.text())
+    }
+  })
+  await mockAuthenticatedPortal(page)
+  await page.route(`**/api/v1/marketplace/professionals/${professionalId}**`, async (route) => {
+    const url = new URL(route.request().url())
+    requests.push(`${url.pathname}${url.search}`)
+    if (url.pathname.endsWith('/reviews')) {
+      return route.fulfill({ json: {
+        items: [{ id: 'review-1', autor_empresa: 'Cliente seguro', calificacion: 5, comentario: 'Buen servicio', fecha: '2026-09-20' }],
+        total: 1, page: 1, page_size: 6, total_pages: 1,
+      } })
+    }
+    if (url.pathname.endsWith('/availability')) {
+      return route.fulfill({ json: {
+        zona_horaria: 'America/Guayaquil', fecha_desde: '2026-10-02', fecha_hasta: '2026-10-31',
+        dias: [{ fecha: '2026-10-05', slots: [
+          { hora_inicio: '09:00:00', hora_fin: '10:00:00', ocupado: false },
+          { hora_inicio: '10:00:00', hora_fin: '11:00:00', ocupado: true },
+        ] }],
+      } })
+    }
+    return route.fulfill({ json: {
+      profesional: {
+        ...professional(99), cv_visible: true, cv_url: 'https://files.example/cv.pdf',
+        foto_perfil_url: null, numero_licencia: 'NO-EXPONER', entidad_emisora: 'PRIVADA',
+        archivo_credencial_url: 'https://files.example/credential.pdf', correo: 'privado@example.test',
+      },
+      especialidades: [specialty],
+      servicios: [{ id: serviceId, nombre: 'Asesoría inicial', descripcion: 'Consulta de 60 minutos',
+        duracion_estimada_minutos: 60, tarifa_referencial: '45.00', moneda: 'USD', modalidad: 'VIRTUAL' }],
+      horarios: [{ id: 'schedule-1', dia_semana: 1, hora_inicio: '09:00:00', hora_fin: '13:00:00', modalidad: 'VIRTUAL' }],
+    } })
+  })
+
+  await page.goto(`/app/marketplace/${professionalId}`)
+  await expect(page.getByRole('heading', { name: 'Profesional 99 Aprobado' })).toBeVisible()
+  await expect(page.getByText('Asesoría inicial')).toBeVisible()
+  await expect(page.getByText('Buen servicio')).toBeVisible()
+  await expect(page.getByRole('link', { name: /cv\.pdf/ })).toBeVisible()
+  await expect(page.getByText(/NO-EXPONER|PRIVADA|credential\.pdf|privado@example\.test/)).toHaveCount(0)
+  await page.getByLabel('Calificación', { exact: true }).selectOption('5')
+  await expect.poll(() => requests.some((request) => request.includes('/reviews?calificacion=5'))).toBe(true)
+
+  await page.getByRole('button', { name: 'Solicitar contacto' }).click()
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.getByRole('button', { name: /lun/i })).toBeVisible()
+  await page.getByRole('button', { name: /lun/i }).click()
+  await expect(page.getByRole('button', { name: /^09:00/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^10:00.*ocupado/ })).toBeDisabled()
+  await expect.poll(() => requests.some((request) => request.includes('/availability?service_id='))).toBe(true)
+  expect(requests.filter((request) => request.endsWith(`/professionals/${professionalId}`))).toHaveLength(1)
+  expect(requests.filter((request) => request.includes('/availability?'))).toHaveLength(1)
+  expect(pageErrors).toEqual([])
+  expect(consoleErrors).toEqual([])
+})
+
+test('recupera errores del perfil y la disponibilidad sin recargar la página', async ({ page }) => {
+  const professionalId = '85000000-0000-4000-8000-000000000088'
+  let profileAttempts = 0
+  let availabilityAttempts = 0
+  await mockAuthenticatedPortal(page)
+  await page.route(`**/api/v1/marketplace/professionals/${professionalId}**`, async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/reviews')) {
+      return route.fulfill({ json: { items: [], total: 0, page: 0, page_size: 6, total_pages: 0 } })
+    }
+    if (url.pathname.endsWith('/availability')) {
+      availabilityAttempts += 1
+      if (availabilityAttempts === 1) return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
+      return route.fulfill({ json: { zona_horaria: 'America/Guayaquil', fecha_desde: '2026-10-02', fecha_hasta: '2026-10-31', dias: [] } })
+    }
+    profileAttempts += 1
+    if (profileAttempts === 1) return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
+    return route.fulfill({ json: {
+      profesional: { ...professional(88), id: professionalId }, especialidades: [specialty],
+      servicios: [{ id: '86000000-0000-4000-8000-000000000088', nombre: 'Consulta', descripcion: null,
+        duracion_estimada_minutos: 45, tarifa_referencial: '35.00', moneda: 'USD', modalidad: 'VIRTUAL' }],
+      horarios: [],
+    } })
+  })
+
+  await page.goto(`/app/marketplace/${professionalId}`)
+  await expect(page.getByRole('heading', { name: 'No pudimos cargar el perfil' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await expect(page.getByRole('heading', { name: 'Profesional 88 Aprobado' })).toBeVisible()
+  await page.getByRole('button', { name: 'Solicitar contacto' }).click()
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.getByRole('alert').getByText(/No pudimos consultar los horarios/)).toBeVisible()
+  await page.getByRole('button', { name: 'Reintentar horarios' }).click()
+  await expect(page.getByText(/No encontramos fechas con horarios seleccionables/)).toBeVisible()
+  expect(profileAttempts).toBe(2)
+  expect(availabilityAttempts).toBe(2)
+})

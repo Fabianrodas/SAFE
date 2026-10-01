@@ -15,6 +15,7 @@ export function formatModalidad(modalidad: ModalidadAtencion): string {
 }
 
 export function formatDuracion(minutos: number): string {
+  if (!Number.isFinite(minutos) || minutos <= 0) return 'Duración por confirmar'
   if (minutos < 60) return `${minutos} min`
   const horas = Math.floor(minutos / 60)
   const minutosRestantes = minutos % 60
