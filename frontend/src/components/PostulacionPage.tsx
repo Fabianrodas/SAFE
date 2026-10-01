@@ -369,8 +369,8 @@ function PasoConfirmacion({ onEnviar, enviando, onIrPrivacidad }: {
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-navy-100 text-navy-700"><Mail className="h-4 w-4" /></span>
           <p className="mt-3 text-sm font-semibold text-ink-900">2. Notificación</p>
           <p className="mt-1 text-[13px] leading-relaxed text-ink-700">
-            Si tu perfil es validado, recibirás tus credenciales de acceso por correo electrónico. Si no cumple los
-            requisitos, te enviaremos un correo con el motivo del rechazo.
+            Si tu perfil es validado, recibirás un enlace seguro para activar tu cuenta y elegir una contraseña. Si no
+            cumple los requisitos, te enviaremos un correo con el motivo del rechazo.
           </p>
         </div>
       </div>

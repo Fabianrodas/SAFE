@@ -14,12 +14,14 @@ import { PostulacionPage } from './components/PostulacionPage'
 import { LoginPage } from './components/LoginPage'
 import { ForgotPasswordPage } from './components/ForgotPasswordPage'
 import { ResetPasswordPage } from './components/ResetPasswordPage'
+import { ActivateCollaboratorPage } from './components/ActivateCollaboratorPage'
 import { SignupPage } from './components/SignupPage'
 import {
   loginAccount,
   registerAccount,
   requestPasswordReset,
   resetPassword,
+  activateCollaboratorAccount,
   verifyEmail,
   type RegistrationRequest,
 } from './api/public'
@@ -181,7 +183,7 @@ function PublicLayout() {
   const searchParams = new URLSearchParams(location.search)
   const { login } = useAuth()
   const activePage = PATH_TO_NAV_KEY[location.pathname] ?? 'inicio'
-  const isAuthPage = activePage === 'login' || activePage === 'recuperar' || activePage === 'signup'
+  const isAuthPage = activePage === 'login' || activePage === 'recuperar' || activePage === 'signup' || location.pathname === '/activate-account'
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -280,6 +282,15 @@ function PublicLayout() {
           element={
             <ResetPasswordPage
               onRestablecer={resetPassword}
+              onIrLogin={() => handleNavigate('login')}
+            />
+          }
+        />
+        <Route
+          path="/activate-account"
+          element={
+            <ActivateCollaboratorPage
+              onActivate={activateCollaboratorAccount}
               onIrLogin={() => handleNavigate('login')}
             />
           }

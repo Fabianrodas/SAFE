@@ -83,6 +83,13 @@ class ResetPasswordRequest(BaseModel):
     password: SecretStr
 
 
+class ActivateCollaboratorRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    token: SecretStr = Field(min_length=32, max_length=128)
+    password: SecretStr
+
+
 class PasswordChangeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

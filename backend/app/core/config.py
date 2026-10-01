@@ -60,6 +60,7 @@ class Settings(BaseSettings):
 
     email_verification_ttl_minutes: int = Field(default=30, ge=5, le=1440)
     password_reset_ttl_minutes: int = Field(default=30, ge=5, le=1440)
+    collaborator_activation_ttl_minutes: int = Field(default=1440, ge=5, le=10080)
     mfa_encryption_key: SecretStr | None = None
     frontend_base_url: str = "http://localhost:5173"
     email_sink_dir: Path = BACKEND_ROOT / ".email-sink"

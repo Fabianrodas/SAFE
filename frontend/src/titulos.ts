@@ -11,6 +11,7 @@ const TITULOS_EXACTOS: Record<string, string> = {
   '/login': 'Iniciar sesión SAFE',
   '/recuperar': 'Recuperar contraseña SAFE',
   '/signup': 'Crear cuenta SAFE',
+  '/activate-account': 'Activar cuenta de colaborador SAFE',
   '/app': 'Portal SAFE',
   '/app/dashboard': 'Dashboard SAFE',
   '/app/admin/usuarios': 'Usuarios SAFE Admin',

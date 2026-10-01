@@ -14,6 +14,8 @@ class EmailAdapter(Protocol):
 
     async def send_password_reset(self, *, email: str, token: str) -> None: ...
 
+    async def send_collaborator_activation(self, *, email: str, token: str) -> None: ...
+
     async def send_notification(self, *, email: str, title: str, message: str) -> None: ...
 
 
@@ -41,6 +43,15 @@ class LocalFileEmailAdapter:
             "to": email,
             "subject": "Restablece tu contrasena de SAFE",
             "password_reset_url": f"{self._frontend_base_url}/reset-password?{query}",
+        }
+        await asyncio.to_thread(self._write_message, message)
+
+    async def send_collaborator_activation(self, *, email: str, token: str) -> None:
+        activation_url = f"{self._frontend_base_url}/activate-account#{urlencode({'token': token})}"
+        message = {
+            "to": email,
+            "subject": "Activa tu cuenta de colaborador en SAFE",
+            "activation_url": activation_url,
         }
         await asyncio.to_thread(self._write_message, message)
 

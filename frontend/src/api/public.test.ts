@@ -54,6 +54,7 @@ import {
   verifyEmail,
   getCompanyExport,
   submitProfessionalApplication,
+  activateCollaboratorAccount,
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -108,6 +109,30 @@ describe('professional application API', () => {
     expect(form.get('cv')).toBe(uploads.cv)
     expect(form.get('credencial')).toBe(uploads.credencial)
     expect(form.get('foto')).toBe(uploads.foto)
+  })
+})
+
+describe('collaborator activation API', () => {
+  it('sends the one-time token and new password with CSRF protection', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-activation' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(activateCollaboratorAccount('opaque-activation-token-value', 'Reloj-Menta-Cafe-382!'))
+      .resolves.toBeUndefined()
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', { credentials: 'include' })
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(url).toBe('/api/v1/auth/activate-collaborator')
+    expect(init.method).toBe('POST')
+    expect(init.credentials).toBe('include')
+    expect(init.headers).toEqual({
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': 'csrf-activation',
+    })
+    expect(init.body).toBe(JSON.stringify({ token: 'opaque-activation-token-value', password: 'Reloj-Menta-Cafe-382!' }))
   })
 })
 

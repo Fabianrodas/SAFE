@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.csrf import issue_csrf_cookie, require_csrf_token
 from app.core.errors import ConflictError, ServiceUnavailableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.identity.activation import activate_collaborator_account
 from app.modules.identity.email import EmailAdapter
 from app.modules.identity.recovery import issue_password_reset, reset_password
 from app.modules.identity.registration import (
@@ -15,6 +16,7 @@ from app.modules.identity.registration import (
     register_company_user,
 )
 from app.modules.identity.schemas import (
+    ActivateCollaboratorRequest,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
@@ -145,6 +147,25 @@ async def reset_password_endpoint(
     _csrf: CsrfProtected,
 ) -> Response:
     await reset_password(uow.session, payload)
+    await uow.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/activate-collaborator",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Activar cuenta Colaborador con enlace de un solo uso",
+)
+async def activate_collaborator_endpoint(
+    payload: ActivateCollaboratorRequest,
+    uow: Uow,
+    _csrf: CsrfProtected,
+) -> Response:
+    await activate_collaborator_account(
+        uow.session,
+        token=payload.token.get_secret_value(),
+        password=payload.password.get_secret_value(),
+    )
     await uow.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

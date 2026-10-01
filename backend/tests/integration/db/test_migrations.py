@@ -6,10 +6,13 @@ números deben cambiar en el mismo commit de forma deliberada.
 """
 
 import logging
+import uuid
 
+import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from tests.conftest import alembic_config
 
@@ -324,7 +327,63 @@ def test_marketplace_reservation_migration_downgrades_and_reapplies_cleanly(
         command.upgrade(config, "head")
     assert (
         sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
+        == "0021_collaborator_activation"
+    )
+
+
+def test_collaborator_activation_migration_prevents_downgrade_with_live_tokens(
+    migrated_database: str,
+    sync_connection: Connection,
+) -> None:
+    config = alembic_config(migrated_database)
+    sync_connection.commit()
+    role_id = sync_connection.execute(
+        text("SELECT rol_id FROM public.rol WHERE codigo='EMPRESA'")
+    ).scalar_one()
+    user_id = sync_connection.execute(
+        text(
+            "INSERT INTO public.usuario "
+            "(rol_id,nombres,apellidos,correo,password_hash) "
+            "VALUES (:role,'Migration','Activation',:email,'unused') RETURNING usuario_id"
+        ),
+        {"role": role_id, "email": f"migration-{uuid.uuid4()}@example.org"},
+    ).scalar_one()
+    token_hash = uuid.uuid4().hex * 2
+    sync_connection.execute(
+        text(
+            "INSERT INTO public.token_usuario(usuario_id,tipo,token_hash,expires_at) "
+            "VALUES (:user,'ACTIVACION_COLABORADOR',:token,now()+interval '1 day')"
+        ),
+        {"user": user_id, "token": token_hash},
+    )
+    sync_connection.commit()
+
+    with pytest.raises(
+        SQLAlchemyError, match="Cannot downgrade while collaborator activation tokens exist"
+    ):
+        command.downgrade(config, "0020_prof_app_files")
+
+    sync_connection.commit()
+    assert (
+        sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
+        == "0021_collaborator_activation"
+    )
+    sync_connection.execute(
+        text("DELETE FROM public.token_usuario WHERE token_hash=:token"), {"token": token_hash}
+    )
+    sync_connection.execute(
+        text("DELETE FROM public.usuario WHERE usuario_id=:user"), {"user": user_id}
+    )
+    sync_connection.commit()
+    command.downgrade(config, "0020_prof_app_files")
+    assert (
+        sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
         == "0020_prof_app_files"
+    )
+    command.upgrade(config, "head")
+    assert (
+        sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
+        == "0021_collaborator_activation"
     )
 
 

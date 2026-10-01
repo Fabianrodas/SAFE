@@ -1519,6 +1519,19 @@ export async function resetPassword(token: string, password: string): Promise<vo
   })
 }
 
+export async function activateCollaboratorAccount(token: string, password: string): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  await request<void>('/auth/activate-collaborator', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify({ token, password }),
+  })
+}
+
 export async function setupMfa(password: string): Promise<MfaSetupResponse> {
   const csrfToken = await getCsrfToken()
   return request<MfaSetupResponse>('/account/mfa/setup', {
