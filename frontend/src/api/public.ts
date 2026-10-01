@@ -120,6 +120,26 @@ export type MarketplaceAvailabilityResponse = {
   }[]
 }
 
+export type MarketplaceReservationRequest = {
+  servicio_id: string
+  fecha_preferida: string
+  hora_preferida: string
+  descripcion: string
+}
+
+export type MarketplaceReservationResponse = {
+  id: string
+  servicio_id: string
+  estado: 'PENDIENTE_PAGO'
+  fecha_preferida: string
+  hora_preferida: string
+  descripcion: string
+  monto_cotizado: string
+  moneda: 'USD'
+  hold_expira_at: string
+  created_at: string
+}
+
 const marketplaceReadRequests = new Map<string, Promise<unknown>>()
 
 function marketplaceRead<T>(path: string): Promise<T> {
@@ -194,6 +214,27 @@ export function getMarketplaceAvailability(
   if (query.dias !== undefined) params.set('dias', String(query.dias))
   return marketplaceRead<MarketplaceAvailabilityResponse>(
     `/marketplace/professionals/${encodeURIComponent(professionalId)}/availability?${params.toString()}`,
+  )
+}
+
+export async function createMarketplaceReservation(
+  professionalId: string,
+  payload: MarketplaceReservationRequest,
+  idempotencyKey: string,
+): Promise<MarketplaceReservationResponse> {
+  const csrfToken = await getCsrfToken()
+  return request<MarketplaceReservationResponse>(
+    `/marketplace/professionals/${encodeURIComponent(professionalId)}/requests`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    },
   )
 }
 

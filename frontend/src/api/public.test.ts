@@ -5,6 +5,7 @@ import {
   getMarketplaceProfessionalProfile,
   getMarketplaceProfessionalReviews,
   getMarketplaceAvailability,
+  createMarketplaceReservation,
   getPublicPlans,
   getMySubscription,
   getPaymentMethods,
@@ -127,6 +128,60 @@ describe('marketplace profile API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(3,
       '/api/v1/marketplace/professionals/professional%2F1/availability?service_id=service+1&fecha_desde=2026-10-02&dias=4',
       { credentials: 'include' })
+  })
+
+  it('creates a CSRF-protected reservation with an idempotency key', async () => {
+    const reservation = {
+      id: 'request-1',
+      servicio_id: 'service-1',
+      estado: 'PENDIENTE_PAGO',
+      fecha_preferida: '2026-10-02',
+      hora_preferida: '09:00:00',
+      descripcion: 'Necesito asesoría',
+      monto_cotizado: '67.25',
+      moneda: 'USD',
+      hold_expira_at: '2026-10-01T09:40:00Z',
+      created_at: '2026-10-01T09:30:00Z',
+    }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-reservation' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(reservation), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createMarketplaceReservation(
+      'professional/1',
+      {
+        servicio_id: 'service-1',
+        fecha_preferida: '2026-10-02',
+        hora_preferida: '09:00',
+        descripcion: 'Necesito asesoría',
+      },
+      'intent-key-12345678',
+    )).resolves.toEqual(reservation)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', {
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/marketplace/professionals/professional%2F1/requests',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-CSRF-Token': 'csrf-reservation',
+          'Idempotency-Key': 'intent-key-12345678',
+        },
+        body: JSON.stringify({
+          servicio_id: 'service-1',
+          fecha_preferida: '2026-10-02',
+          hora_preferida: '09:00',
+          descripcion: 'Necesito asesoría',
+        }),
+      }),
+    )
   })
 })
 

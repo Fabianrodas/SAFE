@@ -22,7 +22,6 @@ import type {
   MetodoPago,
   ModalidadAtencion,
   NotificacionColaborador,
-  NuevaSolicitudContacto,
   NuevoMetodoPago,
   ObligacionEmpresa,
   PagoSuscripcion,
@@ -54,7 +53,7 @@ import {
   HORARIOS_DISPONIBILIDAD,
   SERVICIOS_PROFESIONALES,
 } from './marketplace/catalogo'
-import { AHORA_MARKETPLACE, diaSemanaIso } from './marketplace/calculo'
+import { diaSemanaIso } from './marketplace/calculo'
 import { detectarMarca } from './plan/calculo'
 import {
   CITAS_COLABORADOR_SEMILLA,
@@ -150,10 +149,6 @@ type PortalDataContextValue = {
   simulaciones: Record<string, Simulacion[]>
   guardarSimulacion: (empresaId: string, sim: Simulacion) => void
   solicitudesContacto: Record<string, SolicitudContacto[]>
-  enviarSolicitudContacto: (
-    empresaId: string,
-    nueva: NuevaSolicitudContacto,
-  ) => SolicitudContacto | null
   planActivoCodigo: PlanCodigo
   cambiarPlan: (codigo: PlanCodigo) => void
   renovacionAutomatica: boolean
@@ -545,46 +540,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     }))
   }
 
-  const enviarSolicitudContacto = (
-    empresaId: string,
-    nueva: NuevaSolicitudContacto,
-  ): SolicitudContacto | null => {
-    const empresaExiste = empresas.some((empresa) => empresa.id === empresaId)
-    const servicio = SERVICIOS_PROFESIONALES.find(
-      (item) =>
-        item.id === nueva.servicioId &&
-        item.colaboradorId === nueva.colaboradorId &&
-        item.activo,
-    )
-    const descripcion = nueva.descripcion.trim()
-
-    if (
-      !empresaExiste ||
-      !servicio ||
-      !nueva.fechaPreferida ||
-      !nueva.horaPreferida ||
-      !descripcion
-    ) {
-      return null
-    }
-
-    const solicitud: SolicitudContacto = {
-      ...nueva,
-      empresaId,
-      descripcion,
-      id: crypto.randomUUID(),
-      estado: 'ENVIADA',
-      createdAt: AHORA_MARKETPLACE,
-    }
-
-    setSolicitudesContacto((current) => ({
-      ...current,
-      [empresaId]: [solicitud, ...(current[empresaId] ?? [])],
-    }))
-
-    return solicitud
-  }
-
   const cambiarPlan = (codigo: PlanCodigo) => {
     setPlanActivoCodigo(codigo)
   }
@@ -791,7 +746,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         simulaciones,
         guardarSimulacion,
         solicitudesContacto,
-        enviarSolicitudContacto,
         planActivoCodigo,
         cambiarPlan,
         renovacionAutomatica,

@@ -97,6 +97,7 @@ async function mockAuthenticatedPortal(page: Page) {
     const request = route.request()
     const url = new URL(request.url())
     if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/security/csrf-token') return route.fulfill({ json: { csrf_token: 'csrf-marketplace' } })
     if (url.pathname === '/api/v1/companies' && request.method() === 'GET') {
       return route.fulfill({ json: [company] })
     }
@@ -183,6 +184,7 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   const professionalId = '85000000-0000-4000-8000-000000000099'
   const serviceId = '86000000-0000-4000-8000-000000000099'
   const requests: string[] = []
+  const reservationAttempts: { body: unknown; idempotencyKey: string | undefined; csrf: string | undefined }[] = []
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -195,6 +197,20 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   await page.route(`**/api/v1/marketplace/professionals/${professionalId}**`, async (route) => {
     const url = new URL(route.request().url())
     requests.push(`${url.pathname}${url.search}`)
+    if (url.pathname.endsWith('/requests') && route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      reservationAttempts.push({
+        body,
+        idempotencyKey: route.request().headers()['idempotency-key'],
+        csrf: route.request().headers()['x-csrf-token'],
+      })
+      return route.fulfill({ status: 201, json: {
+        id: 'request-marketplace-1', servicio_id: serviceId, estado: 'PENDIENTE_PAGO',
+        fecha_preferida: body.fecha_preferida, hora_preferida: body.hora_preferida,
+        descripcion: body.descripcion, monto_cotizado: '45.00', moneda: 'USD',
+        hold_expira_at: '2026-10-01T09:40:00Z', created_at: '2026-10-01T09:30:00Z',
+      } })
+    }
     if (url.pathname.endsWith('/reviews')) {
       return route.fulfill({ json: {
         items: [{ id: 'review-1', autor_empresa: 'Cliente seguro', calificacion: 5, comentario: 'Buen servicio', fecha: '2026-09-20' }],
@@ -241,10 +257,95 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   await expect.poll(() => requests.some((request) => request.includes('/availability?service_id='))).toBe(true)
   expect(requests.filter((request) => request.endsWith(`/professionals/${professionalId}`))).toHaveLength(1)
   expect(requests.filter((request) => request.includes('/availability?'))).toHaveLength(1)
+  await page.getByRole('button', { name: /^09:00/ }).click()
+  await page.getByLabel('Describe tu necesidad').fill('Revisar obligaciones tributarias')
+  await page.getByRole('button', { name: 'Revisar solicitud' }).click()
+  await page.getByRole('button', { name: 'Enviar solicitud' }).click()
+  await expect(page.getByRole('heading', { name: 'Solicitud retenida temporalmente' })).toBeVisible()
+  await expect(page.getByText('PENDIENTE DE PAGO')).toBeVisible()
+  expect(reservationAttempts).toHaveLength(1)
+  expect(reservationAttempts[0]).toEqual({
+    body: {
+      servicio_id: serviceId,
+      fecha_preferida: '2026-10-05',
+      hora_preferida: '09:00',
+      descripcion: 'Revisar obligaciones tributarias',
+    },
+    idempotencyKey: expect.any(String),
+    csrf: 'csrf-marketplace',
+  })
+  expect(reservationAttempts[0].idempotencyKey).toHaveLength(36)
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
 })
 
+test('recupera el slot después de un conflicto de reserva y permite reintentar', async ({ page }) => {
+  const professionalId = '85000000-0000-4000-8000-000000000077'
+  const serviceId = '86000000-0000-4000-8000-000000000077'
+  let availabilityAttempts = 0
+  const reservationKeys: string[] = []
+  let reservationAttempts = 0
+  await mockAuthenticatedPortal(page)
+  await page.route(`**/api/v1/marketplace/professionals/${professionalId}**`, async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/reviews')) {
+      return route.fulfill({ json: { items: [], total: 0, page: 0, page_size: 6, total_pages: 0 } })
+    }
+    if (url.pathname.endsWith('/availability')) {
+      availabilityAttempts += 1
+      const firstAvailable = availabilityAttempts === 1
+      return route.fulfill({ json: {
+        zona_horaria: 'America/Guayaquil', fecha_desde: '2026-10-02', fecha_hasta: '2026-10-31',
+        dias: [{ fecha: '2026-10-05', slots: [
+          { hora_inicio: '09:00:00', hora_fin: '10:00:00', ocupado: !firstAvailable },
+          { hora_inicio: '10:00:00', hora_fin: '11:00:00', ocupado: firstAvailable },
+        ] }],
+      } })
+    }
+    if (url.pathname.endsWith('/requests') && route.request().method() === 'POST') {
+      reservationAttempts += 1
+      reservationKeys.push(route.request().headers()['idempotency-key'] ?? '')
+      if (reservationAttempts === 1) {
+        return route.fulfill({ status: 409, json: { error: {
+          code: 'MARKETPLACE_SLOT_UNAVAILABLE', message: 'Ese horario dejó de estar disponible.',
+        } } })
+      }
+      const body = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: {
+        id: 'request-marketplace-retry', servicio_id: serviceId, estado: 'PENDIENTE_PAGO',
+        fecha_preferida: body.fecha_preferida, hora_preferida: body.hora_preferida,
+        descripcion: body.descripcion, monto_cotizado: '45.00', moneda: 'USD',
+        hold_expira_at: '2026-10-01T09:40:00Z', created_at: '2026-10-01T09:30:00Z',
+      } })
+    }
+    return route.fulfill({ json: {
+      profesional: { ...professional(77), id: professionalId, foto_perfil_url: null, cv_url: null },
+      especialidades: [specialty],
+      servicios: [{ id: serviceId, nombre: 'Asesoria inicial', descripcion: 'Consulta de 60 minutos',
+        duracion_estimada_minutos: 60, tarifa_referencial: '45.00', moneda: 'USD', modalidad: 'VIRTUAL' }],
+      horarios: [],
+    } })
+  })
+
+  await page.goto(`/app/marketplace/${professionalId}`)
+  await page.getByRole('button', { name: 'Solicitar contacto' }).click()
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('button', { name: /lun/i }).click()
+  await page.getByRole('button', { name: /^09:00/ }).click()
+  await page.getByLabel('Describe tu necesidad').fill('Consulta de obligaciones')
+  await page.getByRole('button', { name: 'Revisar solicitud' }).click()
+  await page.getByRole('button', { name: 'Enviar solicitud' }).click()
+  await expect(page.getByRole('alert').getByText(/acaba de ocuparse/)).toBeVisible()
+  await expect.poll(() => availabilityAttempts).toBe(2)
+  await page.getByRole('button', { name: /^10:00/ }).click()
+  await page.getByRole('button', { name: 'Revisar solicitud' }).click()
+  await page.getByRole('button', { name: 'Enviar solicitud' }).click()
+  await expect(page.getByRole('heading', { name: 'Solicitud retenida temporalmente' })).toBeVisible()
+
+  expect(reservationAttempts).toBe(2)
+  expect(reservationKeys[0]).not.toBe(reservationKeys[1])
+  expect(availabilityAttempts).toBe(2)
+})
 test('recupera errores del perfil y la disponibilidad sin recargar la página', async ({ page }) => {
   const professionalId = '85000000-0000-4000-8000-000000000088'
   let profileAttempts = 0

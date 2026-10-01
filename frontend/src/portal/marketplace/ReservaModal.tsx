@@ -18,12 +18,17 @@ import {
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { getMarketplaceAvailability, type MarketplaceAvailabilityResponse } from '@/api/public'
+import {
+  ApiRequestError,
+  createMarketplaceReservation,
+  getMarketplaceAvailability,
+  type MarketplaceAvailabilityResponse,
+  type MarketplaceReservationResponse,
+} from '@/api/public'
 import { formatUSD } from '@/portal/financiero/formato'
 import type {
   ColaboradorMarketplace,
   ServicioProfesional,
-  SolicitudContacto,
 } from '@/portal/types'
 import {
   nombreCompleto,
@@ -138,7 +143,7 @@ function ResumenSolicitud({
 }
 
 export function ReservaModal({ abierto, profesional, servicios, onCerrar }: ReservaModalProps) {
-  const { empresaActiva, empresaActivaId, enviarSolicitudContacto } = usePortalData()
+  const { empresaActiva, empresaActivaId } = usePortalData()
   const colaborador = profesional
   const colaboradorId = profesional.id
 
@@ -150,7 +155,8 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
   const [intentoPasoDos, setIntentoPasoDos] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [errorEnvio, setErrorEnvio] = useState('')
-  const [solicitudCreada, setSolicitudCreada] = useState<SolicitudContacto | null>(null)
+  const [solicitudCreada, setSolicitudCreada] = useState<MarketplaceReservationResponse | null>(null)
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [empresaOrigenNombre, setEmpresaOrigenNombre] = useState('')
   const [availabilityResponse, setAvailabilityResponse] = useState<{
     clave: string
@@ -185,6 +191,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setEnviando(false)
     setErrorEnvio('')
     setSolicitudCreada(null)
+    setIdempotencyKey(crypto.randomUUID())
     setEmpresaOrigenNombre('')
     enviandoRef.current = false
     pasoAnteriorRef.current = null
@@ -355,6 +362,9 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
   const errorFecha = intentoPasoDos && !fechaSeleccionada
   const errorHora = intentoPasoDos && !slotSeleccionado
   const errorDescripcion = intentoPasoDos && !descripcionLimpia
+  const servicioResumen = servicioSeleccionado && solicitudCreada
+    ? { ...servicioSeleccionado, tarifaReferencial: Number(solicitudCreada.monto_cotizado) }
+    : servicioSeleccionado
 
   const seleccionarServicio = (id: string) => {
     if (id === servicioId) return
@@ -364,12 +374,14 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setVersionSeleccionServicio((version) => version + 1)
     setIntentoPasoDos(false)
     setErrorEnvio('')
+    setIdempotencyKey(crypto.randomUUID())
   }
 
   const seleccionarFecha = (fecha: string) => {
     setFechaSeleccionada(fecha)
     setHoraSeleccionada('')
     setErrorEnvio('')
+    setIdempotencyKey(crypto.randomUUID())
   }
 
   const continuarDesdeAgenda = () => {
@@ -392,7 +404,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setPaso(3)
   }
 
-  const enviar = () => {
+  const enviar = async () => {
     if (
       enviandoRef.current ||
       !servicioSeleccionado ||
@@ -407,30 +419,38 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setEnviando(true)
     setErrorEnvio('')
 
-    const empresaNombre = empresaActiva.nombre
-    const creada = enviarSolicitudContacto(empresaActivaId, {
-      colaboradorId: colaborador.id,
-      servicioId: servicioSeleccionado.id,
-      fechaPreferida: fechaSeleccionada,
-      horaPreferida: slotSeleccionado.horaInicio,
-      descripcion: descripcionLimpia,
-    })
-
-    if (!creada) {
+    try {
+      const creada = await createMarketplaceReservation(
+        colaborador.id,
+        {
+          servicio_id: servicioSeleccionado.id,
+          fecha_preferida: fechaSeleccionada,
+          hora_preferida: slotSeleccionado.horaInicio,
+          descripcion: descripcionLimpia,
+        },
+        idempotencyKey,
+      )
+      setSolicitudCreada(creada)
+      setEmpresaOrigenNombre(empresaActiva.nombre)
+      setPaso('EXITO')
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.code === 'MARKETPLACE_SLOT_UNAVAILABLE') {
+        setPaso(2)
+        setHoraSeleccionada('')
+        setReintentoDisponibilidad((version) => version + 1)
+        setErrorEnvio('Ese horario acaba de ocuparse. Elige otro horario disponible.')
+      } else if (error instanceof ApiRequestError) {
+        setErrorEnvio(error.message)
+      } else {
+        setErrorEnvio('No pudimos enviar la solicitud. Intenta nuevamente.')
+      }
+    } finally {
       enviandoRef.current = false
       setEnviando(false)
-      setErrorEnvio('No pudimos enviar la solicitud. Vuelve a elegir el servicio e inténtalo otra vez.')
-      return
     }
-
-    setSolicitudCreada(creada)
-    setEmpresaOrigenNombre(empresaNombre)
-    setEnviando(false)
-    setPaso('EXITO')
   }
-
-  const fechaResumen = solicitudCreada?.fechaPreferida ?? fechaSeleccionada
-  const horaResumen = solicitudCreada?.horaPreferida ?? slotSeleccionado?.horaInicio ?? ''
+  const fechaResumen = solicitudCreada?.fecha_preferida ?? fechaSeleccionada
+  const horaResumen = solicitudCreada?.hora_preferida.slice(0, 5) ?? slotSeleccionado?.horaInicio ?? ''
   const horaFinResumen = slotSeleccionado?.horaFin ?? horaResumen
   const descripcionResumen = solicitudCreada?.descripcion ?? descripcionLimpia
 
@@ -666,7 +686,11 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                           disabled={slot.ocupado}
                           aria-disabled={slot.ocupado}
                           aria-pressed={seleccionado}
-                          onClick={() => setHoraSeleccionada(slot.horaInicio)}
+                          onClick={() => {
+                            setHoraSeleccionada(slot.horaInicio)
+                            setErrorEnvio('')
+                            setIdempotencyKey(crypto.randomUUID())
+                          }}
                           className={[
                             'min-h-11 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40',
                             slot.ocupado
@@ -701,7 +725,10 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                   required
                   maxLength={500}
                   rows={4}
-                  onChange={(event) => setDescripcion(event.target.value)}
+                  onChange={(event) => {
+                    setDescripcion(event.target.value)
+                    setIdempotencyKey(crypto.randomUUID())
+                  }}
                   aria-invalid={errorDescripcion}
                   aria-describedby={
                     errorDescripcion
@@ -720,6 +747,11 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                 {errorDescripcion && (
                   <p id="reserva-error-descripcion" role="alert" className="mt-2 text-xs text-destructive">
                     Describe brevemente tu necesidad para continuar.
+                  </p>
+                )}
+                {errorEnvio && (
+                  <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-destructive">
+                    {errorEnvio}
                   </p>
                 )}
               </div>
@@ -764,20 +796,26 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                   tabIndex={-1}
                   className="mt-3 text-lg font-semibold text-ink-900 outline-none"
                 >
-                  Solicitud enviada al profesional
+                  Solicitud retenida temporalmente
                 </h3>
                 <span className="mt-2 inline-flex rounded-full bg-emerald-soft px-3 py-1 text-xs font-semibold text-emerald-deep">
-                  ENVIADA
+                  PENDIENTE DE PAGO
                 </span>
                 <p className="mt-3 text-sm leading-6 text-ink-500">
-                  El profesional podrá revisar tu necesidad y responder por medio de SAFE.
+                  El horario queda retenido por 10 minutos. Completa el pago antes de las{' '}
+                  {new Intl.DateTimeFormat('es-EC', {
+                    timeZone: availability?.zona_horaria ?? colaborador.zonaHoraria,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }).format(new Date(solicitudCreada.hold_expira_at))} ({availability?.zona_horaria ?? colaborador.zonaHoraria})
+                  {' '}para continuar; todavía no es una cita confirmada.
                 </p>
               </div>
 
               <ResumenSolicitud
                 empresaNombre={empresaOrigenNombre}
                 colaborador={colaborador}
-                servicio={servicioSeleccionado}
+                servicio={servicioResumen ?? servicioSeleccionado}
                 fecha={fechaResumen}
                 horaInicio={horaResumen}
                 horaFin={horaFinResumen}
