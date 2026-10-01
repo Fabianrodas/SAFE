@@ -97,8 +97,8 @@ async def review_professional_application(
         raise UnprocessableError(
             "APPLICATION_STATUS_INVALID", "El estado de revisión no es válido."
         )
-    if not 5 <= activation_ttl_minutes <= 10_080:
-        raise ValueError("activation_ttl_minutes must be between 5 and 10080")
+    if not 5 <= activation_ttl_minutes <= 1440:
+        raise ValueError("activation_ttl_minutes must be between 5 and 1440")
 
     rejection_reason = reason.strip() if reason is not None else None
     if target_status == "RECHAZADA":

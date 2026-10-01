@@ -23,6 +23,10 @@ def test_defaults_are_local_and_not_debug() -> None:
     assert settings.environment == "local"
     assert settings.debug is False
     assert settings.api_v1_prefix == "/api/v1"
+    assert settings.collaborator_activation_ttl_minutes == 1440
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, collaborator_activation_ttl_minutes=1441)
 
 
 def test_reads_environment_with_safe_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
