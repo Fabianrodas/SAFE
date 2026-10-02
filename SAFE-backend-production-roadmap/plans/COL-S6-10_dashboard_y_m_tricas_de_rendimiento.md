@@ -46,13 +46,13 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [x] **10. Integrar frontend.** KPIs, solicitudes recientes y métricas cargan desde API con estados de carga/error/reintento; disponibilidad sigue derivando del perfil propio.
 - [x] **11. Tests focalizados por consola.** Pruebas de dashboard y aislamiento entre colaboradores verdes.
 - [x] **12. Regresión backend completa.** `check.py`: 7/7 puertas, 432 pruebas.
-- [x] **13. Regresión frontend completa.** Vitest 194/194, ESLint 0 errores (77 avisos existentes), `build:ci` PASS.
+- [x] **13. Regresión frontend completa.** Vitest 195/195, ESLint 0 errores (77 avisos existentes), `build:ci` PASS.
 - [x] **14. DB disposable check.** Sin schema nuevo; Alembic head/current verificados en `0026_col_notif_prefs`.
 - [x] **15. Revisar seguridad.** Autenticación/rol, ownership y aislamiento de solicitudes, citas y reseñas de otros colaboradores.
 - [x] **16. Browser QA del agente.** Playwright de producción focal 12/12 y recorrido integral de la app 43/43; Chrome DevTools MCP no disponible, fallback documentado.
-- [x] **17. Revisar `git diff` y `git diff --check`.** Se revisaron cambios de la fase y se eliminó estado mock de los KPIs de esta pantalla.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Revisión independiente sin hallazgos críticos/importantes; se corrigió la fecha UTC de la solicitud reciente para usar la zona horaria del perfil y se repitió la suite frontend y Playwright integral.
 - [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Checkpoint, pruebas, QA manual pendiente y siguiente fase documentados.
-- [x] **19. Commits enfocados.** Separar backend, pruebas, frontend, E2E y checkpoint documental según la instrucción del usuario.
+- [x] **19. Commits enfocados.** `cc92da1`, `9cbf7db`, `97fb454`, `56b0b26`, `90db9d1` y checkpoint documental separado.
 - [x] **20. Cerrar seguro y continuar roadmap.** El usuario autorizó continuar sin intervención humana; QA manual se mantiene pendiente para el cierre global y no se representa como aceptación manual. Siguiente fase COL-S3-11.
 
 ## Tests específicos esperados
