@@ -1,5 +1,17 @@
 # CURRENT STATE
 
+## Punto seguro ADM-S6-04 implementado y verificado - 2026-10-02
+
+- **Estado:** verificación automatizada completada; QA manual del usuario pendiente. Este checkpoint es local y seguro para retomar el roadmap.
+- **Contrato:** la lista ADMIN expone active_appointments, contado desde citas PROGRAMADA o CONFIRMADA cuya hora de fin sigue vigente. Citas canceladas, completadas o vencidas no se cuentan. La suspensión conserva las citas y el perfil profesional; la consulta pública ya excluye cuentas que no están ACTIVO, y la reactivación restablece la visibilidad cuando el resto del perfil es publicable. Se reutiliza la revocación de sesiones existente. No se agregó migración.
+- **Backend:** check.py 7/7 puertas, 458/458 tests; Ruff check/formato, mypy (153 archivos), compileall y Alembic head/current PASS. La migración actual permanece en 0027_admin_step_up.
+- **Frontend:** Vitest 233/233 en 43 archivos; ESLint 0 errores / 75 avisos existentes; build:ci PASS. Persiste la advertencia de chunk principal (~1,271 kB).
+- **Browser QA:** Playwright de producción 47/47. El flujo ADMIN mostró 1 cita confirmada vigente, completó suspensión/reactivación con TOTP y refresco; no hubo errores de página. Chrome DevTools MCP no está disponible, así que se documenta Playwright headless como fallback. El runner limpió sus fixtures desechables.
+- **Cobertura nueva:** test de integración confirma conteo de programada/confirmada e ignora cancelada/completada/vencida; el ciclo real confirma perfil oculto en búsqueda y ficha durante suspensión, cita preservada y visibilidad restaurada al reactivar. Vitest verifica aviso con y sin citas. git diff --check PASS.
+- **Commits ADM-S6-04:** 479035d backend/reglas y pruebas; 11961b6 contrato UI, aviso y Playwright. No se hizo push.
+- **QA manual pendiente:** (1) abrir Administración > Colaboradores y confirmar el conteo; (2) suspender a alguien con citas vigentes y verificar el aviso; (3) enviar TOTP inválido y confirmar que no cambia estado; (4) suspender con TOTP válido y comprobar que el perfil no aparece en Marketplace, la sesión queda revocada y la cita sigue confirmada; (5) reactivar y comprobar que requiere iniciar sesión otra vez y vuelve a ser visible si el perfil cumple los otros requisitos; (6) repetir con cero citas y revisar que el mensaje no invente reservas; (7) revisar diseño/copy y que empresa, finanzas y expediente no sean editables desde esta pantalla.
+- **Siguiente fase autorizada:** ADM-S3-05, orden 59/86. La instrucción del usuario autoriza seguir sin esperar la QA manual; esta queda pendiente para el cierre de roadmap.
+
 ## Punto seguro ADM-S6-03 completado - 2026-10-02
 
 - **Estado:** fase implementada y verificada por automatización; QA manual del usuario pendiente. Los commits locales están en `main`; no se hizo push. Este es el checkpoint desde el que otra persona puede retomar sin fixtures E2E.
