@@ -70,7 +70,6 @@ async def test_admin_authorization_rejects_anonymous_and_non_admin_sessions(
                 headers={"X-CSRF-Token": csrf},
             )
             assert login.status_code == 200
-            assert login.json()["user"]["permissions"] == []
             denied = await client.get("/api/v1/admin/me/authorization")
 
         assert anonymous.status_code == 401
@@ -99,6 +98,7 @@ async def test_admin_without_mfa_can_only_reach_own_enrollment_flow(
                 headers={"X-CSRF-Token": csrf},
             )
             assert login.status_code == 200
+            assert login.json()["user"]["permissions"] == []
             csrf = login.cookies.get("safe_csrf", csrf)
             authorization = await client.get("/api/v1/admin/me/authorization")
             account = await client.get("/api/v1/account")
@@ -142,6 +142,7 @@ async def test_admin_permission_is_loaded_from_current_role_mapping_each_request
         mfa_encryption_key=MFA_KEY,
     )
     role_permission_removed = False
+    permission_disabled = False
     try:
         async with api_client(settings) as client:
             csrf = await csrf_token(client)
@@ -170,12 +171,36 @@ async def test_admin_permission_is_loaded_from_current_role_mapping_each_request
             role_permission_removed = True
             denied = await client.get("/api/v1/admin/me/authorization")
             refreshed_me = await client.get("/api/v1/auth/me")
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.rol_permiso (rol_id,permiso_id) VALUES (:r,:p) "
+                    "ON CONFLICT (rol_id,permiso_id) DO NOTHING"
+                ),
+                {"r": role_id, "p": permission_id},
+            )
+            await db_session.commit()
+            role_permission_removed = False
+            await db_session.execute(
+                text("UPDATE public.permiso SET activo=false WHERE permiso_id=:id"),
+                {"id": permission_id},
+            )
+            await db_session.commit()
+            permission_disabled = True
+            inactive_permission = await client.get("/api/v1/admin/me/authorization")
 
         assert denied.status_code == 403
         assert denied.json()["error"]["code"] == "ADMIN_PERMISSION_REQUIRED"
         assert refreshed_me.status_code == 200
         assert refreshed_me.json()["user"]["permissions"] == []
+        assert inactive_permission.status_code == 403
+        assert inactive_permission.json()["error"]["code"] == "ADMIN_PERMISSION_REQUIRED"
     finally:
+        if permission_disabled:
+            await db_session.execute(
+                text("UPDATE public.permiso SET activo=true WHERE permiso_id=:id"),
+                {"id": permission_id},
+            )
+            await db_session.commit()
         if role_permission_removed:
             await db_session.execute(
                 text(
@@ -232,14 +257,16 @@ async def test_admin_step_up_is_single_use_and_locks_after_five_failures(
                 headers={"X-CSRF-Token": csrf},
             )
             bad_code = invalid_totp(secret)
-            failures = [
-                await client.post(
-                    "/api/v1/admin/step-up",
-                    json={"code": bad_code},
-                    headers={"X-CSRF-Token": csrf},
+            failures = await asyncio.gather(
+                *(
+                    client.post(
+                        "/api/v1/admin/step-up",
+                        json={"code": bad_code},
+                        headers={"X-CSRF-Token": csrf},
+                    )
+                    for _ in range(4)
                 )
-                for _ in range(4)
-            ]
+            )
             locked_attempt = await client.post(
                 "/api/v1/admin/step-up",
                 json={"code": bad_code},
@@ -251,8 +278,9 @@ async def test_admin_step_up_is_single_use_and_locks_after_five_failures(
         assert stepped_up.json()["step_up_valid_until"] is not None
         assert replayed.status_code == 403
         assert replayed.json()["error"]["code"] == "ADMIN_STEP_UP_INVALID"
-        assert [response.status_code for response in failures] == [403, 403, 403, 429]
-        assert failures[-1].json()["error"]["code"] == "ADMIN_STEP_UP_LOCKED"
+        assert sorted(response.status_code for response in failures) == [403, 403, 403, 429]
+        locked_response = next(response for response in failures if response.status_code == 429)
+        assert locked_response.json()["error"]["code"] == "ADMIN_STEP_UP_LOCKED"
         assert locked_attempt.status_code == 429
         row = (
             await db_session.execute(
