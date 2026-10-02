@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## ADM-S3-05 en curso - 2026-10-02
+
+- **Inicio seguro:** HEAD era 02c0f3d y el arbol estaba limpio. Aun no cambia codigo de producto; D58 y la investigacion se registran en un commit documental separado.
+- **Baseline antes del codigo:** backend check.py 7/7, 458/458; frontend Vitest 233/233, ESLint 0 errores/75 avisos, build:ci PASS; Playwright produccion 47/47. Son los resultados inmediatamente anteriores; los commits intermedios solo cambiaron documentacion.
+- **Comportamiento actual:** entitlements leen el precio, modulos y limites del plan actual; checkout de renovacion toma el precio actual de ese plan. Editar esos campos in-place cambia beneficios y el siguiente cobro sin fecha efectiva versionada ni snapshot.
+- **D58 resuelta por autorizacion explicita del usuario:** proteger suscripciones vigentes y pagos pendientes de cambios contractuales. Separar disponibilidad para nuevas ventas del estado que concede entitlements. Ocultar un plan de nuevas ventas preserva sus renovaciones. La politica completa esta en 14_DECISIONS_GATES.md.
+- **Direccion tecnica:** gestion agregada de planes/modulos/limites con validacion server-side, auditoria before/after y step-up + CSRF; permisos por rol se leen del catalogo DB y siguen de solo lectura. Se necesita una migracion aditiva para plan.disponible_venta; los snapshots de precio de pagos existentes no cambian.
+- **Siguiente:** definir contrato y tests rojos para autorizacion, limites y seguridad de suscripciones; luego implementar API y AdminPlansScreen.
+
 ## Punto seguro ADM-S6-04 implementado y verificado - 2026-10-02
 
 - **Estado:** verificación automatizada completada; QA manual del usuario pendiente. Este checkpoint es local y seguro para retomar el roadmap.
