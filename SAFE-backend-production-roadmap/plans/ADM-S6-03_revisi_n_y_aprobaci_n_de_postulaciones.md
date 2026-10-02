@@ -32,6 +32,16 @@ Credential verification is human process; backend records evidence/state only
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
+## Resolución autónoma del gate y contrato de la fase — 2026-10-02
+
+La instrucción vigente del usuario autoriza completar el roadmap sin intervención humana y tomar la decisión más segura. Se conserva el juicio profesional como responsabilidad humana: SAFE no determina si una licencia o credencial es auténtica, vigente o suficiente.
+
+- El ADMIN debe registrar una nota breve de evidencia al aprobar, indicando fuente consultada y resultado, sin copiar identificadores completos ni secretos. El backend exige la nota, registra actor, instante, estado y evidencia en la auditoría append-only existente y rechaza decisiones repetidas. Rechazar requiere motivo; mover a `EN_REVISION` no provisiona identidad.
+- Listado/detalle son proyecciones ADMIN paginadas y filtrables. No exponen `storage_key`, URLs cargadas por el postulante ni metadatos internos del proveedor. Los adjuntos solo se descargan por el API tras comprobar sesión ADMIN con MFA y `ADMIN_ACCESS`; la respuesta es privada, sin caché y `attachment`.
+- Todas las transiciones llaman `review_professional_application` y comparten su bloqueo/auditoría con la transacción de activación. Aprobar crea cuenta y colaborador `INACTIVO`, genera token de un uso y envía el enlace por el adapter existente; la respuesta del API nunca incluye el token. La persona activa su cuenta por el flujo ya implementado antes de poder usar el perfil.
+- No se agrega motor de validación de credenciales ni estado de “verificado automáticamente”. Se reutilizan los archivos privados y el ledger de auditoría; la fase no requiere migración salvo que la inspección del código demuestre una brecha real para conservar evidencia.
+- Coste si este contrato fuese incorrecto: una nota libre podría ser insuficiente para auditoría normativa; la decisión es reversible a una tabla de revisiones dedicada y no afecta la autenticidad ni los archivos originales.
+
 ## Procedimiento paso a paso
 
 - [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
