@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
 import {
+  createAdminFinancialRecord,
+  getAdminFinancialCatalog,
+  updateAdminFinancialRecord,
   createAdminNormativeRecord,
   getAdminNormativeCatalog,
   stepUpAdminAuthorization,
@@ -14,14 +17,15 @@ vi.mock('@/api/public', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/public')>()
   return {
     ...original,
+    createAdminFinancialRecord: vi.fn(),
+    getAdminFinancialCatalog: vi.fn(),
+    updateAdminFinancialRecord: vi.fn(),
     createAdminNormativeRecord: vi.fn(),
     getAdminNormativeCatalog: vi.fn(),
     stepUpAdminAuthorization: vi.fn(),
     updateAdminNormativeRecord: vi.fn(),
   }
 })
-
-afterEach(() => vi.resetAllMocks())
 
 const emptyCatalog = {
   norms: [],
@@ -32,6 +36,25 @@ const emptyCatalog = {
   formulas_require_expert_review: true,
   current_date: '2026-10-02',
 }
+
+const emptyFinancialCatalog = {
+  concepts: [],
+  cluster_concepts: [],
+  magnitudes: [],
+  indicators: [],
+  cluster_indicators: [],
+  benchmarks: [],
+  clusters: [],
+  audits: [],
+  current_date: '2026-10-02',
+}
+
+afterEach(() => vi.resetAllMocks())
+
+beforeEach(() => {
+  vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
+  vi.mocked(getAdminFinancialCatalog).mockResolvedValue(emptyFinancialCatalog)
+})
 
 function renderScreen() {
   return render(
@@ -44,6 +67,116 @@ function renderScreen() {
 }
 
 describe('AdminParametersScreen', () => {
+  it('does not show seed financial rows after an API failure and can retry', async () => {
+    vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
+    vi.mocked(getAdminFinancialCatalog)
+      .mockRejectedValueOnce(new Error('Catálogo financiero no disponible'))
+      .mockResolvedValueOnce(emptyFinancialCatalog)
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Indicadores' }))
+
+    expect(await screen.findByText('Catálogo financiero no disponible')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Reintentar catálogo financiero/ })).toBeInTheDocument()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Conceptos financieros')
+    expect(screen.getByText('No hay datos financieros disponibles.')).toBeInTheDocument()
+    expect(screen.queryByText('ACTIVO_CORRIENTE')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar catálogo financiero' }))
+    await waitFor(() => expect(getAdminFinancialCatalog).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('No hay datos financieros disponibles.')).toBeInTheDocument()
+  })
+
+  it('requires step-up and creates a financial concept through the database API', async () => {
+    const catalog = {
+      ...emptyFinancialCatalog,
+      concepts: [{
+        id: 'concept-db-1', codigo: 'DB_CONCEPT', nombre: 'Concepto de base', bloque: 'ACTIVO',
+        tipo_dato: 'NUMERICO', activo: true,
+      }],
+    }
+    const saved = {
+      id: 'concept-db-2', codigo: 'ROADMAP_UI_CONCEPT', nombre: 'Concepto creado desde UI',
+      bloque: 'ACTIVO', tipo_dato: 'NUMERICO', activo: true,
+    }
+    vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
+    vi.mocked(getAdminFinancialCatalog)
+      .mockResolvedValueOnce(catalog)
+      .mockResolvedValueOnce({ ...catalog, concepts: [saved, ...catalog.concepts] })
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'],
+      step_up_valid_until: '2026-10-02T18:00:00Z',
+    })
+    vi.mocked(createAdminFinancialRecord).mockResolvedValue(saved)
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Indicadores' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Conceptos financieros')
+    expect(await screen.findByText('Concepto de base')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Código'), 'ROADMAP_UI_CONCEPT')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Concepto creado desde UI')
+    await user.selectOptions(within(dialog).getByLabelText('Bloque'), 'ACTIVO')
+    await user.selectOptions(within(dialog).getByLabelText('Tipo de dato'), 'NUMERICO')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(createAdminFinancialRecord).toHaveBeenCalledTimes(1))
+    expect(stepUpAdminAuthorization).toHaveBeenCalledWith('123456')
+    expect(createAdminFinancialRecord).toHaveBeenCalledWith('concepts', expect.objectContaining({
+      codigo: 'ROADMAP_UI_CONCEPT', nombre: 'Concepto creado desde UI', bloque: 'ACTIVO', tipo_dato: 'NUMERICO',
+      orden_visualizacion: 0,
+      regla_validacion: {},
+    }))
+    expect(await screen.findByText('Concepto creado desde UI')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('updates indicator thresholds and maps the direction without exposing formula validation', async () => {
+    const indicator = {
+      id: 'indicator-db-1', codigo: 'EDITABLE_INDICATOR', nombre: 'Indicador editable',
+      factor: 'LIQUIDEZ', formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE', unidad: 'veces',
+      peso_salud_financiera: 0.5, umbral_bueno: 2, umbral_regular: 5,
+      mejor_si_mayor: false, formula_validada: true, activo: true,
+    }
+    const updated = { ...indicator, umbral_bueno: 6, umbral_regular: 3, mejor_si_mayor: true }
+    const catalog = { ...emptyFinancialCatalog, indicators: [indicator] }
+    vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
+    vi.mocked(getAdminFinancialCatalog)
+      .mockResolvedValueOnce(catalog)
+      .mockResolvedValueOnce({ ...catalog, indicators: [updated] })
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'],
+      step_up_valid_until: '2026-10-02T18:00:00Z',
+    })
+    vi.mocked(updateAdminFinancialRecord).mockResolvedValue(updated)
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Indicadores' }))
+    const row = await screen.findByRole('row', { name: /EDITABLE_INDICATOR/ })
+    await user.click(within(row).getByRole('button', { name: 'Editar indicador' }))
+    const dialog = screen.getByRole('dialog')
+    const direction = within(dialog).getByLabelText('Dirección del umbral')
+    expect(direction).toHaveValue('MENOR')
+    await user.clear(within(dialog).getByLabelText('Umbral bueno'))
+    await user.type(within(dialog).getByLabelText('Umbral bueno'), '6')
+    await user.clear(within(dialog).getByLabelText('Umbral regular'))
+    await user.type(within(dialog).getByLabelText('Umbral regular'), '3')
+    await user.selectOptions(direction, 'MAYOR')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(updateAdminFinancialRecord).toHaveBeenCalledTimes(1))
+    expect(updateAdminFinancialRecord).toHaveBeenCalledWith('indicators', indicator.id, expect.objectContaining({
+      umbral_bueno: 6,
+      umbral_regular: 3,
+      mejor_si_mayor: true,
+    }))
+    expect(vi.mocked(updateAdminFinancialRecord).mock.calls[0]?.[2]).not.toHaveProperty('formula_validada')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('uses the database catalog for the tax area and never falls back to seed rows on API errors', async () => {
     vi.mocked(getAdminNormativeCatalog)
       .mockRejectedValueOnce(new Error('Servicio no disponible'))

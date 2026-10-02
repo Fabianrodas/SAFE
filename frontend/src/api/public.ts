@@ -164,6 +164,28 @@ export type AdminNormativeCatalog = {
 
 export type AdminNormativeCollection = 'norms' | 'obligations' | 'rules' | 'parameters'
 
+export type AdminFinancialRecord = Record<string, unknown> & { id: string }
+
+export type AdminFinancialCatalog = {
+  concepts: AdminFinancialRecord[]
+  cluster_concepts: AdminFinancialRecord[]
+  magnitudes: AdminFinancialRecord[]
+  indicators: AdminFinancialRecord[]
+  cluster_indicators: AdminFinancialRecord[]
+  benchmarks: AdminFinancialRecord[]
+  clusters: AdminFinancialRecord[]
+  audits: AdminNormativeCatalog['audits']
+  current_date: string | null
+}
+
+export type AdminFinancialCollection =
+  | 'concepts'
+  | 'cluster-concepts'
+  | 'magnitudes'
+  | 'indicators'
+  | 'cluster-indicators'
+  | 'benchmarks'
+
 export type AdminManagedUsersQuery = {
   page?: number
   pageSize?: number
@@ -2107,6 +2129,46 @@ export function getAdminRolePermissions(): Promise<AdminRolePermissions> {
 
 export function getAdminNormativeCatalog(): Promise<AdminNormativeCatalog> {
   return request<AdminNormativeCatalog>('/admin/normative-catalog')
+}
+
+export function getAdminFinancialCatalog(): Promise<AdminFinancialCatalog> {
+  return request<AdminFinancialCatalog>('/admin/financial-catalog')
+}
+
+export async function createAdminFinancialRecord(
+  collection: AdminFinancialCollection,
+  input: Record<string, unknown>,
+): Promise<AdminFinancialRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminFinancialRecord>(`/admin/financial-catalog/${collection}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateAdminFinancialRecord(
+  collection: AdminFinancialCollection,
+  id: string,
+  input: Record<string, unknown>,
+): Promise<AdminFinancialRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminFinancialRecord>(
+    `/admin/financial-catalog/${collection}/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(input),
+    },
+  )
 }
 
 export async function createAdminNormativeRecord(

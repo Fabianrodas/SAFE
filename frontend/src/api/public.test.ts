@@ -78,6 +78,9 @@ import {
   getAdminNormativeCatalog,
   createAdminNormativeRecord,
   updateAdminNormativeRecord,
+  getAdminFinancialCatalog,
+  createAdminFinancialRecord,
+  updateAdminFinancialRecord,
   createAdminPlan,
   updateAdminPlan,
   deleteAdminPlan,
@@ -313,6 +316,41 @@ describe('admin normative catalog API', () => {
         credentials: 'include',
       },
     )
+  })
+})
+
+describe('admin financial catalog API', () => {
+  it('loads the database aggregate and protects create/update writes with CSRF', async () => {
+    const catalog = {
+      concepts: [], cluster_concepts: [], magnitudes: [], indicators: [],
+      cluster_indicators: [], benchmarks: [], clusters: [], audits: [], current_date: '2026-10-02',
+    }
+    const created = { id: 'benchmark-1', fuente: 'https://example.org/data' }
+    const updated = { id: 'benchmark-1', fuente: 'https://example.org/updated' }
+    const input = { fuente: 'https://example.org/data', cantidad_muestra: 50 }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(catalog), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-financial' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(created), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-financial' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminFinancialCatalog()).resolves.toEqual(catalog)
+    await expect(createAdminFinancialRecord('benchmarks', input)).resolves.toEqual(created)
+    await expect(updateAdminFinancialRecord('benchmarks', 'benchmark/1', input)).resolves.toEqual(updated)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/financial-catalog', {
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/admin/financial-catalog/benchmarks', expect.objectContaining({
+      method: 'POST', body: JSON.stringify(input),
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-financial' }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/admin/financial-catalog/benchmarks/benchmark%2F1', expect.objectContaining({
+      method: 'PUT', body: JSON.stringify(input),
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-financial' }),
+    }))
   })
 })
 

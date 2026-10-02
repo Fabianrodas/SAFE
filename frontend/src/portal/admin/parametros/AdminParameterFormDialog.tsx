@@ -15,10 +15,12 @@ function initialValues(
   record: EntityRecord | null,
   defaults: Record<string, unknown>,
 ): Record<string, unknown> {
-  return Object.fromEntries(schema.fields.map((field) => [
-    field.key,
-    record?.[field.key] ?? defaults[field.key] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : ''),
-  ]))
+  return Object.fromEntries(schema.fields.map((field) => {
+    const value = record?.[field.key] ?? defaults[field.key] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : '')
+    return [field.key, field.key === 'mejor_si_mayor' && typeof value === 'boolean'
+      ? value ? 'MAYOR' : 'MENOR'
+      : value]
+  }))
 }
 
 function relationOptions(data: AdminData, source: ParameterEntityId | 'modules', labelKey = 'nombre') {
