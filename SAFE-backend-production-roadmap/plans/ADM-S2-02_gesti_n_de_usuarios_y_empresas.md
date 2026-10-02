@@ -32,6 +32,16 @@ Confirm destructive/suspension side effects
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
+## Resolucion autonoma del decision gate y contrato de la fase - 2026-10-02
+
+El usuario autorizo continuar el roadmap sin intervencion y tomar decisiones optimas. Para mantener el cambio reversible y conservar trazabilidad:
+
+- El alcance de escritura es suspender/reactivar una cuenta no ADMIN mediante usuario.estado (ACTIVO <-> SUSPENDIDO). Suspender revoca sus sesiones activas en la misma transaccion; reactivar no restaura sesiones anteriores.
+- No se hacen borrados fisicos, cambios en empresa.estado, cambios en datos de negocio/finanzas ni cambios a cuentas ADMIN desde esta fase. Los registros financieros quedan fuera de DTOs y payloads mutables.
+- Todo cambio de estado exige ADMIN MFA, ADMIN_ACCESS, CSRF y step-up reciente; rechaza cambios repetidos, estados no administrables y auto-bloqueo. Auditoria antes/despues y revocacion comparten la transaccion.
+- Lecturas de cuentas, empresas y colaboradores usan proyecciones paginadas, filtros validados y autorizacion server-side. El frontend no presenta acciones de registro/borrado que hoy solo mutan el seed local.
+- Coste si esta decision fuese incorrecta: el borrado definitivo y la suspension de una empresa quedan fuera de ADM-S2-02 y requeriran su fase/contrato propio; no se pierde ni altera informacion productiva.
+
 ## Procedimiento paso a paso
 
 - [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.

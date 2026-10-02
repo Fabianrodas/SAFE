@@ -9,6 +9,14 @@
 - QA manual del usuario sigue pendiente y no se declara aprobada. No se hizo push.
 - Punto seguro: ADM-S2-01 queda cerrado tras este fix pass; siguiente fase autorizada: `ADM-S2-02`, gestion de usuarios y empresas.
 
+## Fase activa - ADM-S2-02 - 2026-10-02
+
+- **Estado:** IN_PROGRESS. ADM-S2-01 queda en commit 16ce8c6; rama main limpia y base local safe_dev en 0027_admin_step_up al inicio.
+- **Baseline previo a cambios:** backend check.py 7/7, 445 tests; frontend Vitest 221, lint 0 errores/77 warnings existentes, build:ci PASS; Playwright produccion focal 13/13.
+- **Comportamiento actual observado:** AdminUsersScreen lee colecciones del seed de AdminDataProvider; cambiar estado/eliminar/registrar solo muta ese estado local. Todavia no existen endpoints de gestion ADMIN de cuentas o empresas.
+- **Decision del gate:** cuenta ACTIVO<->SUSPENDIDO, revoca sesiones al suspender, exige ADMIN MFA + permiso + CSRF + step-up + auditoria atomica. No borrar ni editar finanzas; empresas en lectura solamente. Se dejan anotados los efectos y limites en el plan ADM-S2-02.
+- **Siguiente accion:** definir contratos de proyeccion y tests RED para listados, autorizacion, estado, auditoria y aislamiento de finanzas.
+
 ## Checkpoint 2026-10-02 - ADM-S2-01 implementada y verificada
 
 - **Estado:** verificacion automatizada del agente completada. QA manual se conserva pendiente para el cierre global; no se presenta como aprobacion visual del usuario.
