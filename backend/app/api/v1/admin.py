@@ -3,8 +3,9 @@
 from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from app.api.v1.auth import require_current_session
@@ -12,6 +13,22 @@ from app.core.authorization import AdminAccess, require_admin_permissions
 from app.core.csrf import require_csrf_token
 from app.core.errors import ForbiddenError, RateLimitedError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.admin.management import (
+    list_managed_collaborators,
+    list_managed_companies,
+    list_managed_users,
+    update_managed_user_state,
+)
+from app.modules.admin.management_schemas import (
+    AccountState,
+    AdminManagedCollaboratorsPage,
+    AdminManagedCompaniesPage,
+    AdminManagedUsersPage,
+    AdminManagedUserStatePatch,
+    AdminManagedUserStateResponse,
+    CollaboratorState,
+    CompanyState,
+)
 from app.modules.identity.admin_authorization import (
     load_admin_access,
     perform_admin_step_up,
@@ -48,6 +65,9 @@ def require_admin_permission(code: str, *, step_up: bool = False) -> Callable[..
 
 
 AdminAccessRequired = Annotated[AdminAccess, Depends(require_admin_permission("ADMIN_ACCESS"))]
+AdminStepUpRequired = Annotated[
+    AdminAccess, Depends(require_admin_permission("ADMIN_ACCESS", step_up=True))
+]
 
 
 @router.get("/me/authorization", response_model=AdminAuthorizationResponse)
@@ -89,3 +109,83 @@ async def admin_step_up(
         permissions=list(authorization.permissions),
         step_up_valid_until=authorization.step_up_valid_until,
     )
+
+
+@router.get("/management/users", response_model=AdminManagedUsersPage)
+async def get_managed_users(
+    uow: Uow,
+    _access: AdminAccessRequired,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    estado: Annotated[AccountState | None, Query()] = None,
+    sin_empresa: bool = False,
+) -> AdminManagedUsersPage:
+    return await list_managed_users(
+        uow.session,
+        page=page,
+        page_size=page_size,
+        search=q,
+        state=estado,
+        without_company=sin_empresa,
+    )
+
+
+@router.get("/management/companies", response_model=AdminManagedCompaniesPage)
+async def get_managed_companies(
+    uow: Uow,
+    _access: AdminAccessRequired,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    estado: Annotated[CompanyState | None, Query()] = None,
+) -> AdminManagedCompaniesPage:
+    return await list_managed_companies(
+        uow.session,
+        page=page,
+        page_size=page_size,
+        search=q,
+        state=estado,
+    )
+
+
+@router.get("/management/collaborators", response_model=AdminManagedCollaboratorsPage)
+async def get_managed_collaborators(
+    uow: Uow,
+    _access: AdminAccessRequired,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    estado_cuenta: Annotated[AccountState | None, Query()] = None,
+    estado_perfil: Annotated[CollaboratorState | None, Query()] = None,
+) -> AdminManagedCollaboratorsPage:
+    return await list_managed_collaborators(
+        uow.session,
+        page=page,
+        page_size=page_size,
+        search=q,
+        account_state=estado_cuenta,
+        profile_state=estado_perfil,
+    )
+
+
+@router.patch(
+    "/management/users/{user_id}/state",
+    response_model=AdminManagedUserStateResponse,
+)
+async def patch_managed_user_state(
+    user_id: UUID,
+    payload: AdminManagedUserStatePatch,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> AdminManagedUserStateResponse:
+    result = await update_managed_user_state(
+        uow.session,
+        user_id=user_id,
+        next_state=payload.estado,
+        actor_id=authenticated.user_id,
+    )
+    await uow.commit()
+    return result
