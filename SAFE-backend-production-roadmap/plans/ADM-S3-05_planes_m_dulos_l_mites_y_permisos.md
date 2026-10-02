@@ -32,14 +32,24 @@ Price/change effective-date policy if impacting current subscribers
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
+## Contrato ADM-S3-05
+
+- `GET /api/v1/admin/plans`: `{items, modules}`. Cada plan lleva identidad, terminos, `activo`, `disponible_venta`, modulos, los cuatro limites, usuarios con historial, suscripciones protegidas y pagos pendientes. No incluye datos personales de suscriptores.
+- `POST /api/v1/admin/plans` crea un plan y sus modulos/limites como un solo agregado. `PUT /api/v1/admin/plans/{plan_id}` reemplaza el agregado completo con validacion y bloqueo D58. `DELETE /api/v1/admin/plans/{plan_id}` exige ausencia de historial y nunca elimina ESENCIAL.
+- `GET /api/v1/admin/roles/permissions` lee roles y permisos activos de `rol`, `rol_permiso` y `permiso`; solo lectura.
+- Lecturas exigen sesion ADMIN/MFA y `ADMIN_ACCESS`. Mutaciones exigen tambien step-up TOTP reciente y CSRF. Cada INSERT/UPDATE/DELETE de plan registra auditoria before/after en la misma transaccion.
+- `codigo` se normaliza a mayusculas; moneda USD; limits debe contener exactamente EMPRESAS, SIMULACIONES_MENSUALES, CONTACTOS_MENSUALES e INFORMES_MENSUALES con enteros no negativos; modules solo admite catalogo activo.
+- D58: mientras haya suscripcion vigente que use el plan, cambio programado hacia el plan, o pago pendiente que lo referencie, no se cambian codigo/precio/moneda/trial/soporte/auto-renew/activo/modulos/limites. Nombre/descripcion/orden/disponible_venta siguen editables. Ocultar venta conserva entitlements, renovaciones y cambios ya programados; nuevos catalogos, trials y cambios exigen disponible_venta.
+
 ## Procedimiento paso a paso
 
+
 - [x] **1. Reconstruir contexto.** Revisados estado, plan, fuentes y dependencias; la QA manual anterior sigue pendiente y el usuario autorizo continuar. D58 se resolvio verificando entitlements y renovacion reales.
-- [x] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
+- [x] **2. Baseline antes de cambiar codigo.** Backend `check.py` PASS, 458/458 y 7/7. Frontend `build:ci` PASS; ESLint 0 errores/75 avisos; Vitest 43/43 archivos, 233/233 con 2 workers y timeout 15 s. La corrida default paralela dio timeouts; el archivo de login paso aislado y la suite controlada completa paso. `npm run build` fallo dos veces al cargar vite.config.ts por acceso denegado del sandbox a ../../..; `build:ci` valido TypeScript y bundle de produccion sin esa carga. Alembic actual/head 0027.
+- [x] **3. Capturar comportamiento actual.** AdminPlansScreen usa AdminDataContext semilla para planes/modulos; permisos se hardcodean; el formulario incluye CONTACTOS_MARKETPLACE, rechazado por la constraint DB. Entitlements/renovacion toman precio/modulos/limites actuales; disponible_venta no existe.
+- [x] **4. Definir contrato minimo.** API agregada de planes y catalogo de modulos; GET de permisos DB read-only por rol; POST/PUT/DELETE con ADMIN_ACCESS + step-up + CSRF; before/after transaccional. Ver Contrato ADM-S3-05.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Ocho casos de integración API cubren acceso/roles, step-up/CSRF, CRUD/auditoría, límites/módulos, vigencia de suscripciones, renovación, pruebas nuevas y cambios programados; un caso DB cubre upgrade/downgrade seguro. Ruff y formato pasan.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** RED confirmado: 9/9 fallan antes de implementar; las 8 API reciben 404 por rutas ausentes y la migración no encuentra `plan.disponible_venta`. Los errores de limpieza por columna ausente son consecuencia de la migración no implementada.
 - [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
 - [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
 - [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.

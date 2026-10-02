@@ -3,11 +3,12 @@
 ## ADM-S3-05 en curso - 2026-10-02
 
 - **Inicio seguro:** HEAD era 02c0f3d y el arbol estaba limpio. Aun no cambia codigo de producto; D58 y la investigacion se registran en un commit documental separado.
-- **Baseline antes del codigo:** backend check.py 7/7, 458/458; frontend Vitest 233/233, ESLint 0 errores/75 avisos, build:ci PASS; Playwright produccion 47/47. Son los resultados inmediatamente anteriores; los commits intermedios solo cambiaron documentacion.
+- **Baseline antes del codigo:** backend check.py PASS, 458/458 y 7/7 controles. Frontend build:ci PASS; ESLint 0 errores/75 avisos; Vitest 43/43 archivos, 233/233 con 2 workers/timeout 15 s; Playwright produccion previo 47/47. La corrida default paralela fallo por timeouts, pero la suite controlada completa paso. `npm run build` se intento dos veces y Vite no pudo cargar vite.config.ts porque el sandbox denego acceso a ../../..; build:ci valida TypeScript y produccion sin cargar ese archivo. Alembic actual/head 0027.
 - **Comportamiento actual:** entitlements leen el precio, modulos y limites del plan actual; checkout de renovacion toma el precio actual de ese plan. Editar esos campos in-place cambia beneficios y el siguiente cobro sin fecha efectiva versionada ni snapshot.
-- **D58 resuelta por autorizacion explicita del usuario:** proteger suscripciones vigentes y pagos pendientes de cambios contractuales. Separar disponibilidad para nuevas ventas del estado que concede entitlements. Ocultar un plan de nuevas ventas preserva sus renovaciones. La politica completa esta en 14_DECISIONS_GATES.md.
+- **D58 resuelta por autorizacion explicita del usuario:** proteger suscripciones vigentes, cambios programados hacia un plan y pagos pendientes de cambios contractuales. Separar disponibilidad para nuevas ventas del estado que concede entitlements. Ocultar un plan preserva renovaciones y cambios ya programados. La politica completa esta en 14_DECISIONS_GATES.md.
 - **Direccion tecnica:** gestion agregada de planes/modulos/limites con validacion server-side, auditoria before/after y step-up + CSRF; permisos por rol se leen del catalogo DB y siguen de solo lectura. Se necesita una migracion aditiva para plan.disponible_venta; los snapshots de precio de pagos existentes no cambian.
-- **Siguiente:** definir contrato y tests rojos para autorizacion, limites y seguridad de suscripciones; luego implementar API y AdminPlansScreen.
+- **Contrato acordado:** agregado `GET/POST /admin/plans`, `PUT/DELETE /admin/plans/{id}` y `GET /admin/roles/permissions`; mutaciones con step-up + CSRF, auditoria transaccional y proteccion D58, incluso para cambios programados que apunten al plan.
+- **TDD RED confirmado:** se agregaron 8 pruebas API y 1 de migracion. Las 9 fallan antes de implementar por rutas ausentes (404) y falta de `plan.disponible_venta`; Ruff y formato de los tests pasan. Siguiente: migracion aditiva y servicio/API administrativa.
 
 ## Punto seguro ADM-S6-04 implementado y verificado - 2026-10-02
 
