@@ -104,8 +104,8 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
     assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 8
     # 0023 adds the icon allowlist and paired idempotency metadata constraints.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 20
-    assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 21
+    assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 1
     assert sync_connection.execute(
         text(
             "SELECT true FROM information_schema.columns WHERE table_schema='public' "
@@ -145,6 +145,12 @@ def test_security_critical_constraints_survive_the_baseline(sync_connection: Con
 
     assert sync_connection.execute(
         text("SELECT true FROM pg_constraint WHERE conname = 'ex_cita_sin_solapamiento'")
+    ).scalar_one_or_none()
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_constraint "
+            "WHERE conname = 'ex_horario_disponibilidad_sin_solapamiento'"
+        )
     ).scalar_one_or_none()
 
     append_only = set(

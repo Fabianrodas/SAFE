@@ -1,5 +1,6 @@
 """Public contracts for the authenticated collaborator profile."""
 
+from datetime import time
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -32,6 +33,16 @@ class CollaboratorSpecialtyRequest(BaseModel):
     anios_experiencia: int | None = Field(default=None, strict=True, ge=0, le=120)
 
 
+class CollaboratorScheduleResponse(BaseModel):
+    id: UUID
+    colaborador_id: UUID
+    dia_semana: int
+    hora_inicio: time
+    hora_fin: time
+    modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"] | None
+    activo: bool
+
+
 class CollaboratorProfileResponse(BaseModel):
     id: UUID
     nombres: str
@@ -56,8 +67,26 @@ class CollaboratorProfileResponse(BaseModel):
     numero_licencia: str | None
     entidad_emisora: str | None
     credencial_presente: bool
+    disponibilidad_version: int
+    horarios_disponibilidad: list[CollaboratorScheduleResponse]
     especialidades: list[CollaboratorSpecialtyResponse]
     catalogo_especialidades: list[SpecialtyCatalogItem]
+
+
+class CollaboratorScheduleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID | None = None
+    dia_semana: int = Field(strict=True, ge=1, le=7)
+    hora_inicio: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    hora_fin: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"] | None
+
+    @model_validator(mode="after")
+    def finish_follows_start(self) -> "CollaboratorScheduleRequest":
+        if self.hora_fin <= self.hora_inicio:
+            raise ValueError("La hora de fin debe ser posterior a la hora de inicio.")
+        return self
 
 
 class CollaboratorProfilePatchRequest(BaseModel):
@@ -84,6 +113,10 @@ class CollaboratorProfilePatchRequest(BaseModel):
     entidad_emisora: str | None = Field(default=None, min_length=1, max_length=180)
     especialidades: list[CollaboratorSpecialtyRequest] | None = Field(
         default=None, min_length=1, max_length=50
+    )
+    disponibilidad_version: int | None = Field(default=None, strict=True, ge=0)
+    horarios_disponibilidad: list[CollaboratorScheduleRequest] | None = Field(
+        default=None, max_length=100
     )
 
     @field_validator("nombres", "apellidos", mode="before")
@@ -123,6 +156,7 @@ class CollaboratorProfilePatchRequest(BaseModel):
             "modalidad_atencion",
             "zona_horaria",
             "especialidades",
+            "horarios_disponibilidad",
         }
         for field in self.model_fields_set.intersection(non_nullable):
             if getattr(self, field) is None:
@@ -133,4 +167,14 @@ class CollaboratorProfilePatchRequest(BaseModel):
                 raise ValueError("No puedes repetir la misma especialidad.")
             if sum(item.es_principal for item in self.especialidades) != 1:
                 raise ValueError("Debes marcar exactamente una especialidad principal.")
+        availability_fields = {"modalidad_atencion", "zona_horaria", "horarios_disponibilidad"}
+        if availability_fields.intersection(self.model_fields_set):
+            if self.disponibilidad_version is None:
+                raise ValueError("Envía la versión actual de disponibilidad.")
+        elif self.disponibilidad_version is not None:
+            raise ValueError("La versión solo se envía al editar disponibilidad.")
+        if self.horarios_disponibilidad is not None:
+            identities = [item.id for item in self.horarios_disponibilidad if item.id is not None]
+            if len(set(identities)) != len(identities):
+                raise ValueError("No puedes repetir un bloque de horario.")
         return self

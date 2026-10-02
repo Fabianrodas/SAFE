@@ -1,5 +1,6 @@
 """Use cases for the profile owned by the authenticated collaborator."""
 
+from datetime import time
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -8,10 +9,21 @@ from sqlalchemy import column, func, table, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_change
-from app.core.errors import ForbiddenError, UnauthenticatedError, UnprocessableError
+from app.core.errors import (
+    ConflictError,
+    ForbiddenError,
+    UnauthenticatedError,
+    UnprocessableError,
+)
+from app.modules.collaborators.availability import (
+    ScheduleWindow,
+    schedule_signature,
+    validate_availability,
+)
 from app.modules.collaborators.schemas import (
     CollaboratorProfilePatchRequest,
     CollaboratorProfileResponse,
+    CollaboratorScheduleRequest,
 )
 from app.modules.collaborators.specialties import get_specialty_context, replace_specialty_set
 
@@ -31,7 +43,8 @@ _OWN_PROFILE = text(
            c.tarifa_referencial, c.anios_experiencia, c.cv_url IS NOT NULL AS cv_presente,
            c.cv_visible,
            c.estado_disponibilidad,c.numero_licencia,c.entidad_emisora,
-           c.archivo_credencial_url IS NOT NULL AS credencial_presente
+           c.archivo_credencial_url IS NOT NULL AS credencial_presente,
+           c.availability_version AS disponibilidad_version
     FROM public.usuario u
     JOIN public.rol r ON r.rol_id=u.rol_id AND r.codigo='COLABORADOR' AND r.activo
     JOIN public.colaborador c ON c.usuario_id=u.usuario_id AND c.estado='ACTIVO'
@@ -90,6 +103,7 @@ _COLLABORATOR_TABLE = table(
     column("anios_experiencia"),
     column("numero_licencia"),
     column("entidad_emisora"),
+    column("availability_version"),
     column("updated_at"),
     schema="public",
 )
@@ -127,7 +141,148 @@ async def get_own_collaborator_profile(
 ) -> CollaboratorProfileResponse:
     row = await _require_own_profile(session, user_id)
     row.update(await get_specialty_context(session, row["id"]))
+    row["horarios_disponibilidad"] = await get_own_schedule_rows(session, row["id"])
     return CollaboratorProfileResponse.model_validate(row)
+
+
+async def get_own_schedule_rows(
+    session: AsyncSession, collaborator_id: UUID
+) -> list[dict[str, Any]]:
+    rows = (
+        (
+            await session.execute(
+                text(
+                    "SELECT horario_id AS id,colaborador_id,dia_semana,hora_inicio,hora_fin,"
+                    "modalidad::text AS modalidad,activo FROM public.horario_disponibilidad "
+                    "WHERE colaborador_id=:id AND activo ORDER BY dia_semana,hora_inicio,horario_id"
+                ),
+                {"id": collaborator_id},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    return [dict(row) for row in rows]
+
+
+def _to_owned_window(row: dict[str, Any]) -> ScheduleWindow:
+    return ScheduleWindow(
+        id=row["id"],
+        dia_semana=row["dia_semana"],
+        hora_inicio=row["hora_inicio"],
+        hora_fin=row["hora_fin"],
+        modalidad=row["modalidad"],
+    )
+
+
+def _to_requested_windows(
+    requested: list[CollaboratorScheduleRequest], current_rows: list[dict[str, Any]]
+) -> list[ScheduleWindow]:
+    current_by_id = {row["id"]: row for row in current_rows}
+    windows: list[ScheduleWindow] = []
+    for item in requested:
+        previous = current_by_id.get(item.id) if item.id is not None else None
+        start = time.fromisoformat(item.hora_inicio)
+        end = time.fromisoformat(item.hora_fin)
+        if previous is not None:
+            if item.hora_inicio == previous["hora_inicio"].strftime("%H:%M"):
+                start = previous["hora_inicio"]
+            if item.hora_fin == previous["hora_fin"].strftime("%H:%M"):
+                end = previous["hora_fin"]
+        windows.append(
+            ScheduleWindow(
+                id=item.id,
+                dia_semana=item.dia_semana,
+                hora_inicio=start,
+                hora_fin=end,
+                modalidad=item.modalidad,
+            )
+        )
+    return windows
+
+
+async def _replace_schedule(
+    session: AsyncSession,
+    *,
+    collaborator_id: UUID,
+    actor_id: UUID,
+    current_rows: list[dict[str, Any]],
+    requested_windows: list[ScheduleWindow],
+) -> None:
+    current_by_id = {row["id"]: row for row in current_rows}
+    if any(
+        window.id is not None and window.id not in current_by_id for window in requested_windows
+    ):
+        raise UnprocessableError(
+            "SCHEDULE_ID_INVALID", "Uno de los bloques ya no está disponible para editar."
+        )
+
+    before = [
+        {
+            "id": str(row["id"]),
+            "dia_semana": row["dia_semana"],
+            "hora_inicio": row["hora_inicio"].isoformat(),
+            "hora_fin": row["hora_fin"].isoformat(),
+            "modalidad": row["modalidad"],
+        }
+        for row in current_rows
+    ]
+    await session.execute(
+        text(
+            "UPDATE public.horario_disponibilidad SET activo=false "
+            "WHERE colaborador_id=:id AND activo"
+        ),
+        {"id": collaborator_id},
+    )
+    after: list[dict[str, Any]] = []
+    for window in requested_windows:
+        values = {
+            "collaborator": collaborator_id,
+            "day": window.dia_semana,
+            "start": window.hora_inicio,
+            "end": window.hora_fin,
+            "mode": window.modalidad,
+        }
+        if window.id is None:
+            row_id = await session.scalar(
+                text(
+                    "INSERT INTO public.horario_disponibilidad "
+                    "(colaborador_id,dia_semana,hora_inicio,hora_fin,modalidad,activo) "
+                    "VALUES (:collaborator,:day,:start,:end,"
+                    "CAST(:mode AS public.modalidad_atencion_enum),true) "
+                    "RETURNING horario_id"
+                ),
+                values,
+            )
+        else:
+            row_id = window.id
+            await session.execute(
+                text(
+                    "UPDATE public.horario_disponibilidad SET dia_semana=:day,hora_inicio=:start,"
+                    "hora_fin=:end,modalidad="
+                    "CAST(:mode AS public.modalidad_atencion_enum),activo=true "
+                    "WHERE horario_id=:schedule_id AND colaborador_id=:collaborator"
+                ),
+                {**values, "schedule_id": window.id},
+            )
+        after.append(
+            {
+                "id": str(row_id),
+                "dia_semana": window.dia_semana,
+                "hora_inicio": window.hora_inicio.isoformat(),
+                "hora_fin": window.hora_fin.isoformat(),
+                "modalidad": window.modalidad,
+            }
+        )
+    await record_change(
+        session,
+        table="colaborador",
+        record_id=collaborator_id,
+        actor_id=actor_id,
+        action="UPDATE",
+        before={"horarios_disponibilidad": before},
+        after={"horarios_disponibilidad": after},
+    )
 
 
 async def update_own_collaborator_profile(
@@ -136,6 +291,9 @@ async def update_own_collaborator_profile(
     current = await _require_own_profile(session, user_id, lock=True)
     updates = payload.model_dump(exclude_unset=True)
     updates.pop("especialidades", None)
+    updates.pop("horarios_disponibilidad", None)
+    requested_windows = payload.horarios_disponibilidad
+    expected_availability_version = updates.pop("disponibilidad_version", None)
     if {"numero_licencia", "entidad_emisora"}.intersection(updates):
         number = updates.get("numero_licencia", current["numero_licencia"])
         issuer = updates.get("entidad_emisora", current["entidad_emisora"])
@@ -153,6 +311,46 @@ async def update_own_collaborator_profile(
         for key in _UPDATE_COLLABORATOR_COLUMNS
         if key in updates and updates[key] != current[key]
     }
+
+    availability_requested = expected_availability_version is not None
+    current_windows: list[dict[str, Any]] = []
+    availability_changed = False
+    if availability_requested:
+        current_windows = await get_own_schedule_rows(session, current["id"])
+        target_modality = str(updates.get("modalidad_atencion", current["modalidad_atencion"]))
+        target_timezone = str(updates.get("zona_horaria", current["zona_horaria"]))
+        proposed_windows = (
+            _to_requested_windows(requested_windows, current_windows)
+            if requested_windows is not None
+            else [_to_owned_window(row) for row in current_windows]
+        )
+        validate_availability(
+            timezone_name=target_timezone,
+            profile_modality=target_modality,
+            windows=proposed_windows,
+        )
+        valid_ids = {row["id"] for row in current_windows}
+        if any(window.id is not None and window.id not in valid_ids for window in proposed_windows):
+            raise UnprocessableError(
+                "SCHEDULE_ID_INVALID", "Uno de los bloques ya no está disponible para editar."
+            )
+        same_schedule = schedule_signature(proposed_windows) == schedule_signature(
+            [_to_owned_window(row) for row in current_windows]
+        )
+        same_availability = (
+            target_modality == current["modalidad_atencion"]
+            and target_timezone == current["zona_horaria"]
+            and same_schedule
+        )
+        current_version = int(current["disponibilidad_version"])
+        if expected_availability_version != current_version and not same_availability:
+            raise ConflictError(
+                "AVAILABILITY_VERSION_CONFLICT",
+                "La disponibilidad cambió en otra sesión. Recarga el perfil antes de guardar.",
+            )
+        availability_changed = not same_availability
+        if availability_changed:
+            collaborator_updates["availability_version"] = current_version + 1
 
     if user_updates:
         await session.execute(
@@ -185,8 +383,24 @@ async def update_own_collaborator_profile(
             record_id=current["id"],
             action="UPDATE",
             actor_id=user_id,
-            before={key: _audit_value(current[key]) for key in collaborator_updates},
+            before={
+                key: _audit_value(
+                    current["disponibilidad_version"]
+                    if key == "availability_version"
+                    else current[key]
+                )
+                for key in collaborator_updates
+            },
             after={key: _audit_value(value) for key, value in collaborator_updates.items()},
+        )
+
+    if availability_changed and requested_windows is not None:
+        await _replace_schedule(
+            session,
+            collaborator_id=current["id"],
+            actor_id=user_id,
+            current_rows=current_windows,
+            requested_windows=proposed_windows,
         )
 
     if payload.especialidades is not None:
