@@ -1,5 +1,18 @@
 # CURRENT STATE
 
+## Punto seguro ADM-S4-06 implementado y verificado - 2026-10-02
+
+- **Estado:** implementación de backend/frontend completa y automatizada; QA manual queda pendiente para el cierre global por instrucción expresa del usuario. El goal del roadmap sigue activo y continúa en ADM-S4-07.
+- **Migración y base:** `0029_norm_param_versions` permite versiones fechadas del mismo código sin solapamiento; downgrade comprueba duplicados antes de recrear la unicidad. `safe_dev` está en `0029_norm_param_versions`, con cero filas normativas de prueba residuales.
+- **Backend:** catálogo agregado y CRUD de normas/obligaciones/reglas/parámetros con ADMIN_ACCESS, step-up TOTP y CSRF en mutaciones, auditoría transaccional, validación de fuente/formato/tipo y versionado prospectivo. Fórmulas se parsean como sintaxis, nunca se ejecutan ni se aprueban; instancias existentes quedan intactas.
+- **Pruebas:** pruebas focales de esta fase 15/15; `backend/check.py` 7/7 gates y pytest 482/482; `backend/check.py --fast` 4/4. Frontend Vitest 251/251 en 46 archivos; `build:ci` PASS; ESLint 0 errores/73 avisos preexistentes; Playwright de producción 50/50. `git diff --check` PASS.
+- **Browser QA:** Chrome DevTools MCP no está disponible; Playwright headless sobre preview de producción verificó recuperación desde 503 al catálogo real, refresh, mutaciones administrativas/regresiones y ausencia de errores de página. Los fixtures E2E fueron limpiados por el runner. Los helpers TOTP de dos suites se hicieron robustos al cambio de ventana.
+- **Limitación conocida:** build mantiene un warning preexistente de chunk grande (~1,281 kB); ESLint mantiene 73 warnings heredados. No bloquean build ni lint.
+- **QA manual pendiente para el cierre global:** (1) crear una norma con fuente HTTPS y revisar el catálogo tras refresh; (2) crear y versionar un parámetro con fecha futura, confirmar cierre de la versión anterior y auditoría; (3) comprobar rechazo de fechas pasadas/solapadas y de sintaxis de fórmula inválida; (4) confirmar que no se puede marcar una fórmula revisada desde el formulario; (5) verificar mutación con TOTP/CSRF y regresión de planes de ADM-S3-05, además de diseño/copy.
+- **Final review:** self-review (no subagent tool); se revisaron migración reversible y constraint de rangos, schemas estrictos, permisos/transacción/auditoría, versión concurrente, errores recuperables de UI y alcance de las pruebas.
+- **Commits de la fase:** `5998bf3` migración/downgrade; `17144b4` backend y cobertura; `0331000` portal admin/E2E. Este checkpoint documental se registra por separado.
+- **Siguiente fase:** `ADM-S4-07`, orden 61/86 — indicadores, benchmarks y conceptos.
+
 ## Punto seguro ADM-S3-05 implementado y verificado - 2026-10-02
 
 - **Estado:** backend y frontend integrados; commits locales descriptivos en `main`; QA manual pendiente para el cierre global a solicitud del usuario. Se continúa con ADM-S4-06 sin esperar intervención.
@@ -14,7 +27,7 @@
 - **QA manual pendiente al cierre global:** administrar un plan de prueba con step-up válido/inválido; confirmar contrato bloqueado con historial y disponibilidad de venta editable; ocultar y comprobar renovación existente/nuevo cambio bloqueado; revisar roles DB-backed; alta de un plan con límites válidos y rechazo de inválidos; probar catálogo, checkout y suscripción con código nuevo; revisar refresh, errores recuperables y diseño/copy; repetir regresión de ADM-S6-04.
 - **Siguiente fase:** `ADM-S4-06`, orden 60/86 — normativa, obligaciones y parámetros.
 
-## ADM-S4-06 en curso - 2026-10-02
+## Investigación inicial ADM-S4-06 (superada) - 2026-10-02
 
 - **Baseline:** backend `check.py` PASS 7/7, pytest 467/467, Alembic current/head 0028. Se aisló pytest en `.pytest-adm-s4-06-baseline-check` para evitar que el cleanup toque temporales protegidos de AppData. Frontend de HEAD: build:ci PASS, Vitest 245/245, ESLint 0 errores/74 warnings; Playwright preview producción 33 pasó y 16 omitidos por fixtures/credenciales ausentes.
 - **Dependencias:** ADM-S2-01 y UE-S4-08 implementadas por agente; QA manual queda pospuesta al cierre global por instrucción del usuario.

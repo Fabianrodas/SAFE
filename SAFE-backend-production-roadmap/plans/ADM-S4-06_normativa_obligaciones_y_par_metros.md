@@ -40,20 +40,20 @@ El usuario autorizó expresamente decidir sin intervención humana y diferir su 
 - [x] **4. Definir contrato mínimo.** GET agregado del catálogo tributario y auditoría; escrituras ADMIN con `ADMIN_ACCESS`, step-up TOTP, CSRF y auditoría transaccional. Normas/obligaciones no se borran; reglas/parámetros efectivos se versionan hacia adelante. D59 fija rangos inclusivos sin retroactividad ni recálculo de instancias. Validación de fórmulas no ejecuta ni reemplaza revisión experta D02.
 - [x] **5. Escribir tests que demuestren el comportamiento.** Se agregaron pruebas unitarias de sintaxis segura de fórmulas, integración de autorización/versionado/auditoría API y constraints/downgrade de migración.
 - [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** RED confirmado: falta el módulo validador, no existe la ruta del catálogo y `UNIQUE(codigo)` bloquea la segunda versión; se usó pytest con basetemp dentro del workspace.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s4-06): normativa, obligaciones y parámetros` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino. Servicio dedicado valida fórmulas sin ejecutarlas, fechas, referencias y tipos.
+- [x] **8. Implementar persistencia/migración** solo si la fase la necesita. Migración `0029_norm_param_versions`; downgrade protegido por preflight de duplicados y roundtrip verificado.
+- [x] **9. Implementar endpoint/adapters.** Catálogo agregado y mutaciones bajo `ADMIN_ACCESS`, TOTP step-up, CSRF, validación y auditoría dentro de la transacción.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** El área Tributarios usa catálogo real y conserva mocks de las demás áreas; errores permiten reintentar.
+- [x] **11. Tests focalizados por consola.** 15/15 focales; cubren negativos, step-up/CSRF, auditoría, fórmulas, vigencia y concurrencia.
+- [x] **12. Regresión backend completa.** `backend/check.py`: 7/7 gates, pytest 482/482; `--fast`: 4/4.
+- [x] **13. Regresión frontend completa.** Vitest 251/251 en 46 archivos; `build:ci` PASS; ESLint 0 errores/73 warnings heredados.
+- [x] **14. DB disposable check.** Upgrade limpio, downgrade/upgrade, constraint y datos revisados; `safe_dev` quedó en 0029 sin fixtures normativos.
+- [x] **15. Revisar seguridad.** Cobertura de acceso anónimo/rol, step-up, CSRF, payload/formula inválida, solapamientos, auditoría y repetición/concurrencia.
+- [x] **16. Browser QA del agente** según el bloque siguiente. DevTools MCP no está disponible; fallback Playwright de producción PASS 50/50, incluye retry tras 503, refresh y cero errores de página.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Diff revisado; sin debug/secrets, `git diff --check` limpio.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Checkpoint ADM-S4-06, evidencia, QA manual acumulada y ADM-S4-07 como siguiente.
+- [x] **19. Commits descriptivos y enfocados.** Migración, backend, frontend/E2E y checkpoint documental se separan para facilitar reversión.
+- [x] **20. Marcar `WAITING_USER_QA`.** QA manual de esta fase queda pendiente para el cierre global, según autorización expresa del usuario; continuar el roadmap no se bloquea.
 
 ## Tests específicos esperados
 
@@ -110,5 +110,5 @@ El usuario prueba. Si reporta un problema, la fase continúa abierta.
 - browser QA del agente completada si aplica;
 - usuario pendiente/aprobado según board;
 - documentación/state actualizados;
-- un commit enfocado;
+- commits enfocados y reversibles;
 - ningún TODO/TBD de implementación escondido dentro de la fase.
