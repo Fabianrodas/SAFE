@@ -141,7 +141,8 @@ describe('EditarPerfilScreen', () => {
     const license = await screen.findByLabelText('Número de licencia')
     expect(license).toBeEnabled()
     await user.type(license, ' LIC-456 ')
-    await user.type(screen.getByLabelText('Entidad emisora'), ' Organismo declarado ')
+    await user.click(screen.getByLabelText('Entidad emisora'))
+    await user.paste(' Organismo declarado ')
     await user.click(screen.getByRole('combobox', { name: 'Agregar especialidad' }))
     await user.click(screen.getByRole('option', { name: 'Finanzas' }))
     const newRow = screen.getByText('Finanzas', { selector: 'p' }).closest('li')!

@@ -21,13 +21,20 @@ describe('PostulacionPage', () => {
       .mockResolvedValueOnce({ id: 'application-1', estado: 'PENDIENTE', created_at: '2026-10-01T10:00:00Z' })
     render(<PostulacionPage />)
 
+    // Exercise normal typing and paste without spending a timer/render per character
+    // on every field; this test verifies the complete wizard state and retry.
+    const paste = async (label: string, value: string) => {
+      await user.click(screen.getByLabelText(label))
+      await user.paste(value)
+    }
+
     await user.type(screen.getByLabelText('Nombres'), 'Ada')
     await user.type(screen.getByLabelText('Apellidos'), 'Lovelace')
-    await user.type(screen.getByLabelText('Correo electrónico'), 'ada@example.com')
-    await user.type(screen.getByLabelText('Teléfono'), '+593999111222')
+    await paste('Correo electrónico', 'ada@example.com')
+    await paste('Teléfono', '+593999111222')
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
-    await user.type(screen.getByLabelText('Especialidad principal'), 'Tributación')
+    await paste('Especialidad principal', 'Tributación')
     const cv = new File(['%PDF-1.7\n%%EOF'], 'cv.pdf', { type: 'application/pdf' })
     const credential = new File(['credential'], 'credential.pdf', { type: 'application/pdf' })
     const photo = new File(['photo'], 'profile.png', { type: 'image/png' })
@@ -36,7 +43,7 @@ describe('PostulacionPage', () => {
     fireEvent.change(screen.getByLabelText('Foto de perfil'), { target: { files: [photo] } })
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
-    await user.type(screen.getByLabelText('Descripción profesional'), 'Asesoría a empresas.')
+    await paste('Descripción profesional', 'Asesoría a empresas.')
     await user.click(screen.getByRole('button', { name: 'Revisar y enviar' }))
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Enviar postulación' }))
