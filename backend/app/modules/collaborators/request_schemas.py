@@ -36,6 +36,18 @@ class CollaboratorRequestService(BaseModel):
     modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"] | None
 
 
+class CollaboratorRequestAppointment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    fecha_inicio: datetime
+    fecha_fin: datetime
+    modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"]
+    estado: Literal["PROGRAMADA", "CONFIRMADA", "COMPLETADA", "CANCELADA"]
+    enlace_reunion: str | None
+    ubicacion: str | None
+
+
 class CollaboratorRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -52,6 +64,7 @@ class CollaboratorRequest(BaseModel):
     contacto_liberado_at: datetime | None
     empresa: CollaboratorRequestCompany
     servicio: CollaboratorRequestService
+    cita: CollaboratorRequestAppointment | None
 
 
 class CollaboratorRequestsResponse(BaseModel):

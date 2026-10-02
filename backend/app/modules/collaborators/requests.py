@@ -10,6 +10,7 @@ from app.core.errors import NotFoundError
 from app.modules.collaborators.profile import _require_own_profile
 from app.modules.collaborators.request_schemas import (
     CollaboratorRequest,
+    CollaboratorRequestAppointment,
     CollaboratorRequestCompany,
     CollaboratorRequestContact,
     CollaboratorRequestService,
@@ -47,11 +48,28 @@ SELECT request.solicitud_contacto_id AS id,
        service.nombre AS servicio_nombre,
        service.descripcion AS servicio_descripcion,
        service.duracion_estimada_minutos AS servicio_duracion,
-       service.modalidad::text AS servicio_modalidad
+       service.modalidad::text AS servicio_modalidad,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.cita_id END AS cita_id,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.fecha_inicio END AS cita_fecha_inicio,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.fecha_fin END AS cita_fecha_fin,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.modalidad::text END AS cita_modalidad,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.estado END AS cita_estado,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.enlace_reunion END AS cita_enlace_reunion,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.ubicacion END AS cita_ubicacion
 FROM public.solicitud_contacto request
 JOIN public.empresa company ON company.empresa_id=request.empresa_id
 LEFT JOIN public.servicio_profesional service
   ON service.servicio_id=request.servicio_id
+LEFT JOIN public.cita appointment
+  ON appointment.solicitud_contacto_id=request.solicitud_contacto_id
+ AND appointment.colaborador_id=request.colaborador_id
 """
 
 
@@ -62,6 +80,17 @@ def _project_request(row: RowMapping) -> CollaboratorRequest:
         contact = CollaboratorRequestContact(
             correo=row["empresa_correo"],
             telefono=row["empresa_telefono"],
+        )
+    appointment = None
+    if row["cita_id"] is not None:
+        appointment = CollaboratorRequestAppointment(
+            id=row["cita_id"],
+            fecha_inicio=row["cita_fecha_inicio"],
+            fecha_fin=row["cita_fecha_fin"],
+            modalidad=row["cita_modalidad"],
+            estado=row["cita_estado"],
+            enlace_reunion=row["cita_enlace_reunion"],
+            ubicacion=row["cita_ubicacion"],
         )
 
     return CollaboratorRequest(
@@ -87,6 +116,7 @@ def _project_request(row: RowMapping) -> CollaboratorRequest:
             duracion_estimada_minutos=row["servicio_duracion"],
             modalidad=row["servicio_modalidad"],
         ),
+        cita=appointment,
     )
 
 

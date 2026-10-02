@@ -1,7 +1,7 @@
 """Collaborator request reads are owner-scoped and release company contact safely."""
 
 from collections.abc import AsyncIterator
-from datetime import date, time
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
 import pytest
@@ -189,10 +189,29 @@ async def test_collaborator_request_detail_hides_company_contact_until_release(
     fixture = collaborator_requests
     client = fixture["client"]
     request_id = fixture["own_pending"]
+    start = datetime(2030, 4, 5, 9, 30, tzinfo=UTC)
+    await db_session.execute(
+        text(
+            "INSERT INTO public.cita "
+            "(cita_id,solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,"
+            "modalidad,estado,enlace_reunion,ubicacion) "
+            "VALUES (:id,:request,:collaborator,:start,:end,'VIRTUAL','CONFIRMADA',"
+            "'https://meet.example/private','Sala privada de prueba')"
+        ),
+        {
+            "id": UUID("a2bc0038-40ce-4f7f-ae53-fd8d28ea8e31"),
+            "request": request_id,
+            "collaborator": fixture["owner_id"],
+            "start": start,
+            "end": start + timedelta(minutes=60),
+        },
+    )
+    await db_session.commit()
     before = await client.get(f"{PATH}/{request_id}")
     assert before.status_code == 200, before.text
     safe = before.json()
     assert safe["empresa"]["contacto"] is None
+    assert safe["cita"] is None
     assert safe["servicio"]["nombre"] == "Asesoría inicial"
     assert safe["monto_cotizado"] == "67.25"
     assert "ruc" not in safe["empresa"]
@@ -213,6 +232,9 @@ async def test_collaborator_request_detail_hides_company_contact_until_release(
         "correo": "contacto@acme.example",
         "telefono": "+593 2 555 0101",
     }
+    assert after.json()["cita"]["estado"] == "CONFIRMADA"
+    assert after.json()["cita"]["enlace_reunion"] == "https://meet.example/private"
+    assert after.json()["cita"]["ubicacion"] == "Sala privada de prueba"
     assert after.json()["contacto_liberado_at"] is not None
 
 
