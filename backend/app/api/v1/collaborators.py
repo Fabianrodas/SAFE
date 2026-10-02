@@ -12,6 +12,12 @@ from app.modules.collaborators.profile import (
     get_own_collaborator_profile,
     update_own_collaborator_profile,
 )
+from app.modules.collaborators.request_schemas import (
+    CollaboratorRequest,
+    CollaboratorRequestsResponse,
+    CollaboratorRequestState,
+)
+from app.modules.collaborators.requests import get_own_request, list_own_requests
 from app.modules.collaborators.schemas import (
     CollaboratorProfilePatchRequest,
     CollaboratorProfileResponse,
@@ -63,6 +69,32 @@ async def get_my_services(
     return await list_own_services(
         uow.session, authenticated.user_id, page=page, page_size=page_size, active_only=active_only
     )
+
+
+@router.get("/me/requests", response_model=CollaboratorRequestsResponse)
+async def get_my_requests(
+    uow: Uow,
+    authenticated: CurrentSession,
+    estado: Annotated[CollaboratorRequestState | None, Query()] = None,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> CollaboratorRequestsResponse:
+    return await list_own_requests(
+        uow.session,
+        authenticated.user_id,
+        state=estado,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/me/requests/{request_id}", response_model=CollaboratorRequest)
+async def get_my_request_detail(
+    request_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> CollaboratorRequest:
+    return await get_own_request(uow.session, authenticated.user_id, request_id)
 
 
 @router.post("/me/services", response_model=ServiceResponse, status_code=201)

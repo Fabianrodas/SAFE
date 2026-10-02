@@ -1,0 +1,64 @@
+"""Safe read contracts for the authenticated collaborator's Marketplace requests."""
+
+from datetime import date, datetime, time
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+
+CollaboratorRequestState = Literal[
+    "ENVIADA", "ACEPTADA", "RECHAZADA", "CONTACTO_LIBERADO", "FINALIZADA"
+]
+
+
+class CollaboratorRequestContact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    correo: str | None
+    telefono: str | None
+
+
+class CollaboratorRequestCompany(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: str
+    contacto: CollaboratorRequestContact | None
+
+
+class CollaboratorRequestService(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID | None
+    nombre: str | None
+    descripcion: str | None
+    duracion_estimada_minutos: int | None
+    modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"] | None
+
+
+class CollaboratorRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    estado: CollaboratorRequestState
+    fecha_preferida: date
+    hora_preferida: time
+    descripcion: str
+    monto_cotizado: Decimal
+    moneda: Literal["USD"]
+    created_at: datetime
+    fecha_respuesta: datetime | None
+    motivo_rechazo: str | None
+    contacto_liberado_at: datetime | None
+    empresa: CollaboratorRequestCompany
+    servicio: CollaboratorRequestService
+
+
+class CollaboratorRequestsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[CollaboratorRequest]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
