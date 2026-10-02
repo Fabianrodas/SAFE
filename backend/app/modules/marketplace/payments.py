@@ -12,11 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.modules.billing.payment_gateway import MockPaymentGateway
+from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
+from app.modules.collaborators.notifications import create_collaborator_notification
 from app.modules.marketplace.schemas import (
     MarketplacePaymentStatusResponse,
     MarketplacePaymentSummary,
 )
 from app.modules.marketplace.search import _require_marketplace_access
+from app.modules.notifications.email_delivery import EmailNotification
 
 MARKETPLACE_COMMISSION_RATE = Decimal("0.00")
 _USD_CENT = Decimal("0.01")
@@ -344,6 +347,7 @@ async def apply_marketplace_mock_webhook(
     amount: Decimal,
     currency: str,
     raw_body: bytes,
+    notification_emails: list[EmailNotification] | None = None,
 ) -> bool:
     payload_hash = hashlib.sha256(raw_body).hexdigest()
     await session.execute(
@@ -386,7 +390,7 @@ async def apply_marketplace_mock_webhook(
         (
             await session.execute(
                 text(
-                    "SELECT estado,hold_expira_at FROM public.solicitud_contacto "
+                    "SELECT estado,hold_expira_at,colaborador_id FROM public.solicitud_contacto "
                     "WHERE solicitud_contacto_id=:id FOR UPDATE"
                 ),
                 {"id": payment["solicitud_contacto_id"]},
@@ -447,6 +451,20 @@ async def apply_marketplace_mock_webhook(
             "id": payment_id,
         },
     )
+    if request_sent:
+        email_notification = await create_collaborator_notification(
+            session,
+            collaborator_id=reservation["colaborador_id"],
+            category=CollaboratorNotificationCategory.NEW_REQUEST,
+            title="Nueva solicitud de servicio",
+            message=(
+                "Tienes una nueva solicitud de servicio. Revisa tu bandeja para ver los detalles."
+            ),
+            priority="ALTA",
+            destination="/app/solicitudes",
+        )
+        if email_notification is not None and notification_emails is not None:
+            notification_emails.append(email_notification)
     return False
 
 
@@ -458,6 +476,7 @@ async def simulate_marketplace_payment_event(
     payment_id: UUID,
     event_type: Literal["payment.succeeded", "payment.failed"],
     gateway: MockPaymentGateway,
+    notification_emails: list[EmailNotification] | None = None,
 ) -> MarketplacePaymentStatusResponse:
     payment = await _load_marketplace_payment(session, payment_id)
     if payment is None or payment["proveedor"] != "SAFE_MOCK":
@@ -490,6 +509,7 @@ async def simulate_marketplace_payment_event(
         amount=Decimal(event["amount"]),
         currency=event["currency"],
         raw_body=raw_body,
+        notification_emails=notification_emails,
     )
     reservation = await _owned_reservation(
         session,

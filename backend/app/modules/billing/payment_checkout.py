@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnauthenticatedError
+from app.modules.notifications.email_delivery import EmailNotification
 
 
 async def _lock_company_subscription(session: AsyncSession, user_id: UUID) -> Any:
@@ -244,6 +245,7 @@ async def apply_mock_webhook(
     amount: Decimal,
     currency: str,
     raw_body: bytes,
+    notification_emails: list[EmailNotification] | None = None,
 ) -> bool:
     payment_type = await session.scalar(
         text("SELECT tipo_pago::text FROM public.pago WHERE pago_id=:id"), {"id": payment_id}
@@ -259,6 +261,7 @@ async def apply_mock_webhook(
             amount=amount,
             currency=currency,
             raw_body=raw_body,
+            notification_emails=notification_emails,
         )
 
     payload_hash = hashlib.sha256(raw_body).hexdigest()

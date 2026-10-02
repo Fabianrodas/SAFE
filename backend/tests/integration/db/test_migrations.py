@@ -77,7 +77,7 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    assert count_tables(sync_connection) == BASELINE_TABLES + 3
+    assert count_tables(sync_connection) == BASELINE_TABLES + 4
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -102,9 +102,9 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 8
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 9
     # 0023 adds the icon allowlist and paired idempotency metadata constraints.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 21
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 23
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 1
     assert sync_connection.execute(
         text(
@@ -116,6 +116,51 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
         scalar(sync_connection, "SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")
         == BASELINE_TRIGGERS + 1
     )
+
+
+def test_collaborator_notification_preferences_migration_is_reversible_and_constrained(
+    migrated_database: str, sync_connection: Connection
+) -> None:
+    config = alembic_config(migrated_database)
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+            "AND table_name='preferencia_notificacion_colaborador' "
+            "AND column_name IN ('colaborador_id','categoria','correo_activo','frecuencia')",
+        )
+        == 4
+    )
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM pg_constraint WHERE conname IN "
+            "('uq_preferencia_notif_colab_categoria','ck_preferencia_notif_colab_categoria',"
+            "'ck_preferencia_notif_colab_frecuencia')",
+        )
+        == 3
+    )
+
+    sync_connection.commit()
+    command.downgrade(config, "0025_mock_payment_refunds")
+    try:
+        assert (
+            scalar(
+                sync_connection,
+                "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' "
+                "AND table_name='preferencia_notificacion_colaborador'",
+            )
+            == 0
+        )
+        assert (
+            sync_connection.execute(
+                text("SELECT version_num FROM public.alembic_version")
+            ).scalar_one()
+            == "0025_mock_payment_refunds"
+        )
+    finally:
+        sync_connection.commit()
+        command.upgrade(config, "head")
 
     functions = set(
         sync_connection.execute(
@@ -538,7 +583,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 3
+    assert count_tables(sync_connection) == BASELINE_TABLES + 4
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

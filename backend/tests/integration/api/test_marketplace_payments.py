@@ -243,6 +243,16 @@ async def test_failed_marketplace_payment_can_retry_without_duplicate_pending_in
             )
             == "PENDIENTE_PAGO"
         )
+        assert (
+            await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.notificacion_colaborador "
+                    "WHERE colaborador_id=:collaborator AND tipo='NEW_REQUEST'"
+                ),
+                {"collaborator": fixture["profiles"][0][2]},
+            )
+            == 0
+        )
 
 
 @pytest.mark.asyncio
@@ -307,6 +317,16 @@ async def test_expired_marketplace_hold_rejects_checkout_and_late_confirmation(
         assert late_confirmation.status_code == 200, late_confirmation.text
         assert late_confirmation.json()["pago"]["estado"] == "RECHAZADO"
         assert current.json()["solicitud_estado"] == "PENDIENTE_PAGO"
+        assert (
+            await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.notificacion_colaborador "
+                    "WHERE colaborador_id=:collaborator AND tipo='NEW_REQUEST'"
+                ),
+                {"collaborator": fixture["profiles"][0][2]},
+            )
+            == 0
+        )
 
 
 @pytest.mark.asyncio

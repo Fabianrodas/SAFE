@@ -8,6 +8,20 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.collaborators.notification_schemas import (
+    CollaboratorNotificationCategory,
+    CollaboratorNotificationPreference,
+    CollaboratorNotificationPreferencePatch,
+    CollaboratorNotificationPreferencesResponse,
+    CollaboratorNotificationReadResponse,
+    CollaboratorNotificationsResponse,
+)
+from app.modules.collaborators.notifications import (
+    get_own_notification_preferences,
+    list_own_notifications,
+    mark_own_notification_read,
+    update_own_notification_preference,
+)
 from app.modules.collaborators.profile import (
     get_own_collaborator_profile,
     update_own_collaborator_profile,
@@ -47,6 +61,57 @@ CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 @router.get("/me/profile", response_model=CollaboratorProfileResponse)
 async def get_my_profile(uow: Uow, authenticated: CurrentSession) -> CollaboratorProfileResponse:
     return await get_own_collaborator_profile(uow.session, authenticated.user_id)
+
+
+@router.get(
+    "/me/notification-preferences", response_model=CollaboratorNotificationPreferencesResponse
+)
+async def get_my_notification_preferences(
+    uow: Uow, authenticated: CurrentSession
+) -> CollaboratorNotificationPreferencesResponse:
+    return await get_own_notification_preferences(uow.session, authenticated.user_id)
+
+
+@router.patch(
+    "/me/notification-preferences/{category}",
+    response_model=CollaboratorNotificationPreference,
+)
+async def patch_my_notification_preference(
+    category: CollaboratorNotificationCategory,
+    payload: CollaboratorNotificationPreferencePatch,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> CollaboratorNotificationPreference:
+    preference = await update_own_notification_preference(
+        uow.session, authenticated.user_id, category, payload
+    )
+    await uow.commit()
+    return preference
+
+
+@router.get("/me/notifications", response_model=CollaboratorNotificationsResponse)
+async def get_my_notifications(
+    uow: Uow,
+    authenticated: CurrentSession,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> CollaboratorNotificationsResponse:
+    return await list_own_notifications(uow.session, authenticated.user_id, limit)
+
+
+@router.patch(
+    "/me/notifications/{notification_id}/read",
+    response_model=CollaboratorNotificationReadResponse,
+)
+async def patch_my_notification_read(
+    notification_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> CollaboratorNotificationReadResponse:
+    result = await mark_own_notification_read(uow.session, authenticated.user_id, notification_id)
+    await uow.commit()
+    return result
 
 
 @router.patch("/me/profile", response_model=CollaboratorProfileResponse)

@@ -21,7 +21,21 @@ from tests.integration.api.test_marketplace_payments import (
 async def test_completed_company_request_accepts_one_public_review(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
-    async with _prepared_paid_marketplace(migrated_database, db_session) as fixture:
+    class RecordingEmailAdapter:
+        def __init__(self) -> None:
+            self.sent: list[tuple[str, str, str]] = []
+
+        async def send_notification(self, *, email: str, title: str, message: str) -> None:
+            self.sent.append((email, title, message))
+
+    adapter = RecordingEmailAdapter()
+
+    def configure(app) -> None:
+        app.state.email_adapter = adapter
+
+    async with _prepared_paid_marketplace(
+        migrated_database, db_session, configure=configure
+    ) as fixture:
         reservation = await _create_reservation(fixture["client"], fixture)
         assert reservation.status_code == 201, reservation.text
         request_id = UUID(reservation.json()["id"])
@@ -79,6 +93,21 @@ async def test_completed_company_request_accepts_one_public_review(
             f"/api/v1/marketplace/professionals/{professional_id}/reviews"
         )
         detail = await fixture["client"].get(f"/api/v1/marketplace/requests/{request_id}")
+        collaborator_email = await db_session.scalar(
+            text(
+                "SELECT usuario.correo FROM public.usuario usuario "
+                "JOIN public.colaborador collaborator USING(usuario_id) "
+                "WHERE collaborator.colaborador_id=:id"
+            ),
+            {"id": fixture["profiles"][0][2]},
+        )
+        assert collaborator_email is not None
+        settings = Settings(_env_file=None, database_url=migrated_database)
+        async with api_client(settings) as collaborator_client:
+            await _login(collaborator_client, collaborator_email)
+            collaborator_inbox = await collaborator_client.get(
+                "/api/v1/collaborators/me/notifications"
+            )
 
         assert created.status_code == 201, created.text
         assert created.json()["estado"] == "PUBLICADA"
@@ -90,6 +119,9 @@ async def test_completed_company_request_accepts_one_public_review(
         assert public.json()["items"][0]["comentario"] == "Atención clara y puntual."
         assert detail.status_code == 200, detail.text
         assert detail.json()["resena"]["id"] == created.json()["id"]
+        assert collaborator_inbox.status_code == 200, collaborator_inbox.text
+        assert [item["tipo"] for item in collaborator_inbox.json()["items"]] == ["NEW_REVIEW"]
+        assert adapter.sent == []
 
 
 @pytest.mark.asyncio
