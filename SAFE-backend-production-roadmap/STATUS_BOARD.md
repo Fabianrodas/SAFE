@@ -50,7 +50,7 @@
 | COL-S2-04 | Colaborador | Origin Sprint 2 | Especialidades y credenciales | ✅ | ✅† |
 | COL-S6-05 | Colaborador | Sprint 6 | Servicios profesionales | ✅ | ✅† |
 | COL-S6-06 | Colaborador | Sprint 6 | Disponibilidad y exclusión de solapamientos | ✅ | ✅† |
-| COL-S6-07 | Colaborador | Sprint 6 | Solicitudes pendientes y detalle seguro | ⬜ | ⬜ |
+| COL-S6-07 | Colaborador | Sprint 6 | Solicitudes pendientes y detalle seguro | ✅ | ✅† |
 | COL-S6-08 | Colaborador | Sprint 6 | Aceptar/rechazar y crear cita atómicamente | ⬜ | ⬜ |
 | COL-S6-09 | Colaborador | Sprint 6 | Preferencias y notificaciones colaborador | ⬜ | ⬜ |
 | COL-S6-10 | Colaborador | Sprint 6 | Dashboard y métricas de rendimiento | ⬜ | ⬜ |

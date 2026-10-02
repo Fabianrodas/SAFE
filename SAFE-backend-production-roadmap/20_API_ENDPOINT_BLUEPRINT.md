@@ -114,10 +114,11 @@
 | GET/POST/PATCH/DELETE | `/collaborator/specialties...` | COL-S2-04 | duplicates/credential policy |
 | GET/POST/PATCH/DELETE | `/collaborator/services...` | COL-S6-05 | own only, money Decimal |
 | GET/POST/PATCH/DELETE | `/collaborator/availability...` | COL-S6-06 | exclusion overlap + timezone |
-| GET | `/collaborator/requests` | COL-S6-07 | only assigned requests |
-| POST | `/collaborator/requests/{id}/accept` | COL-S6-08 | atomic slot recheck + appointment creation |
-| POST | `/collaborator/requests/{id}/reject` | COL-S6-08 | reason + refund workflow if paid |
-| GET | `/collaborator/appointments` | COL-S6-08 | own only |
+| GET | `/api/v1/collaborators/me/requests` | COL-S6-07 | own requests, bounded pagination, contact/appointment redacted until release |
+| GET | `/api/v1/collaborators/me/requests/{request_id}` | COL-S6-07 | own visible request only; foreign/hidden IDs return generic 404 |
+| POST | `/api/v1/collaborators/me/requests/{request_id}/accept` | COL-S6-08 | atomic slot recheck + appointment creation |
+| POST | `/api/v1/collaborators/me/requests/{request_id}/reject` | COL-S6-08 | reason + SAFE_MOCK refund workflow if paid; real provider remains gated by D06 |
+| GET | `/api/v1/collaborators/me/appointments` | COL-S6-08 | own only |
 | GET/PATCH | `/collaborator/notification-preferences` | COL-S6-09 | D03 schema |
 | GET | `/collaborator/dashboard` | COL-S6-10 | aggregated, no other collaborator data |
 

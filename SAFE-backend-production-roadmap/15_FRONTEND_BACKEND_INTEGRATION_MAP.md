@@ -20,7 +20,7 @@ Este archivo existe para que un agente nuevo pueda abrir una pantalla y saber **
 | `/app/configuracion*` Empresa | context/local state | identity | UE-S1-05 | cuenta, password/MFA, preferencias, export/delete posterior |
 | `/app/tutoriales` Empresa | catálogo frontend | notifications/content | UE-S3-05 | audiencia y publicación |
 | `/app/perfil*` Colaborador | `colaborador/*`, seed | marketplace | COL-S2-03/04, COL-S6-05/06/12 | solo perfil propio, servicios, disponibilidad, preview |
-| `/app/solicitudes*` Colaborador | `colaborador/calculo.ts` | marketplace | COL-S6-07/08 | ownership, state machine, cita única, reembolso |
+| `/app/solicitudes*` Colaborador | `GET /api/v1/collaborators/me/requests[/{id}]`; solicitudes, servicio, contacto y cita salen del mismo agregado | marketplace | COL-S6-07/08 | ownership; contacto/cita solo tras liberación; acciones y reembolso en S6-08 |
 | `/app/dashboard` Colaborador | cálculos frontend | marketplace | COL-S6-10 | métricas derivadas de datos reales |
 | `/app/tutoriales` Colaborador | catálogo | notifications/content | COL-S3-11 | audiencia colaborador |
 | `/app/admin/usuarios` | `AdminDataContext`/`semilla.json` | identity/company/marketplace | ADM-S2-02, ADM-S6-03/04 | auth admin, filtros, confirmaciones, audit |
