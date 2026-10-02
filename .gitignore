@@ -24,6 +24,7 @@ __pycache__/
 *.egg-info/
 .venv/
 .pytest_cache/
+backend/.pytest-*/
 .mypy_cache/
 .ruff_cache/
 

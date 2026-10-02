@@ -1,5 +1,11 @@
 # CURRENT STATE
 
+## Reanudación 2026-10-01 - COL-S2-04 en curso
+
+- El usuario reanudó el goal global y autorizó continuar las fases y pruebas sin intervención; QA manual acumulada sigue pendiente. COL-S2-03 permanece implementada/verificada y sus commits están en remoto.
+- Siguiente fase activa: COL-S2-04. Diseño/decisión D52 en el plan y registro de decisiones; se integra el conjunto de especialidades y metadatos de licencia en el guardado atómico del perfil propio. No se atribuye habilitación profesional a datos declarados ni se modifican flags administrativos/publicación.
+- Los dos basetemp de COL-S2-03 fueron retirados en el chequeo anterior; Git estaba limpio y sincronizado en `3fad0cd` antes de reanudar. Se añade exclusión `backend/.pytest-*/` para no tratar temporales del runner como código pendiente. El baseline global de pytest requiere basetemp local por ACL denegada del temporal global del sistema; no es un fallo de caso funcional.
+
 ## Checkpoint 2026-10-01 - COL-S2-03 implementada/verificada; espera QA de usuario
 
 - **Alcance terminado:** perfil profesional propio de Colaborador. `GET/PATCH /api/v1/collaborators/me/profile` deriva identidad de la sesión y solo permite editar la lista explícita de campos; exige cuenta activa, correo verificado, rol COLABORADOR, colaborador activo y postulación aprobada. El correo es de solo lectura; IDs, estados, aprobación, visibilidad Marketplace y rutas/URLs privadas de archivos no son editables ni se devuelven.

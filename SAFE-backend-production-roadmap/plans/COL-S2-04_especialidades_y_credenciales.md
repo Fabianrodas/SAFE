@@ -30,6 +30,17 @@ CRUD de especialidades asignadas con principal única y validaciones.
 
 Rules for regulated license requirements by profession
 
+Resuelto para el MVP mediante D52 en `14_DECISIONS_GATES.md`, por la instrucción explícita de decidir sin intervención. Los metadatos privados declarados no acreditan habilitación ni alteran la aprobación administrativa.
+
+## Diseño y registro de ejecución
+
+- Extender `GET/PATCH /api/v1/collaborators/me/profile` como agregado de pantalla: respuesta con asignaciones propias, catálogo activo y metadatos privados de licencia/emisor/presencia de credencial; nunca locators de archivos. PATCH opcional `especialidades` reemplaza el conjunto activo y se guarda atómicamente con los campos existentes.
+- Validación server-side: sesión/rol/aprobación vigentes, UUIDs únicos, catálogo activo, exactamente una principal, máximo 50 relaciones, enteros estrictos 0–120 o null, payload anidado estricto y CSRF. Las bajas son lógicas; el índice único parcial de `0022_collaborator_specialties` y el bloqueo por colaborador protegen concurrencia. Una migración con principales duplicadas falla sin reconciliarlas silenciosamente.
+- Integrar editor/lecturas/vista previa con IDs y nombres del backend. La edición de licencia/emisor preserva nulos y bloquea pares incompletos; no publica ni acredita esos datos. Los controles de reemplazo de archivos permanecen explícitamente pendientes de COL-S6-12.
+- Ruling: continuar en el checkout existente y conservar commits por fase conforme al workflow autorizado; QA manual sigue diferido al cierre global por instrucción del usuario.
+- Ruling: usar basetemp local y desactivar cacheprovider para la regresión en este sandbox Windows; el temporal global preexistente tiene ACL denegada. Vitest y Vite build usan API con `configFile:false`, mismos plugins/alias, y proceso de build con `NODE_ENV=production`.
+- Verificaciones: baseline completo, RED/GREEN API y UI, DB upgrade/downgrade/reupgrade, concurrencia con sesiones independientes, auth/ownership/CSRF/mass assignment, no-op/auditoría, error sin escritura parcial y regresión integral incluida E2E real.
+
 No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
