@@ -1,6 +1,20 @@
 # CURRENT STATE
 
-## Inicio 2026-10-02 - ADM-S2-01 en curso
+## Checkpoint 2026-10-02 - ADM-S2-01 implementada y verificada
+
+- **Estado:** verificacion automatizada del agente completada. QA manual se conserva pendiente para el cierre global; no se presenta como aprobacion visual del usuario.
+- **Autorizacion backend:** `/api/v1/admin/me/authorization` devuelve permisos efectivos de la sesion ADMIN con MFA; `POST /api/v1/admin/step-up` valida un TOTP no repetido y extiende la ventana ligada a la sesion. Rol, MFA y permisos activos se vuelven a consultar en cada request. Cinco fallos bloquean step-up por 15 minutos.
+- **MFA y UI:** ADMIN sin MFA solo puede consultar su sesion y enrolar MFA propio; las rutas administrativas fuerzan Configuracion. La pantalla ADMIN reutiliza setup/enable TOTP, no expone baja de MFA ni simula una politica global. LOGIN MFA y setup API quedan integrados.
+- **Migracion:** `0027_admin_step_up` anade el estado temporal a `sesion`, siembra `ADMIN_ACCESS` y lo vincula al rol ADMIN activo. La base local `safe_dev` esta en `0027_admin_step_up`; pruebas de migracion verifican catalogo y reversibilidad.
+- **Fallo de integracion corregido:** el primer E2E revelo que `PortalLayout` requiere `PortalDataContext`, que no se montaba para ADMIN. La traza capturo `usePortalData debe usarse dentro de <PortalDataProvider>` y pantalla en blanco; el branch ADMIN ahora monta `PortalDataProvider` alrededor del guard y `AdminDataBoundary`.
+- **Pruebas finales:** backend `check.py` **7/7 gates**, pytest **443/443**, Ruff, formato, mypy (149 archivos), compileall, Alembic heads/current PASS. Frontend Vitest **220/220 en 42 archivos**, ESLint **0 errores / 77 avisos existentes**, `build:ci` PASS con aviso conocido de chunk ~1,280 kB. Playwright de produccion con API real **13/13** (incluye setup TOTP, reto login MFA, permisos ADMIN, bloqueo de baja MFA y regresion colaborador). Fixtures desechables limpiados.
+- **Browser QA:** Chrome DevTools MCP no esta disponible en este entorno; se uso Playwright headless como fallback documentado. Consola sin errores de pagina en el flujo ADMIN y endpoints/estados esperados comprobados por E2E/API.
+- **Rulings:** D13 y D57 siguen vigentes. TOTP es el MFA MVP y no ofrece resistencia al phishing; WebAuthn/passkeys es gate antes de privilegios en produccion. No se agrega bypass de recuperacion.
+- **QA manual acumulada:** iniciar como ADMIN sin MFA y abrir URL admin directa; enrolar app TOTP y confirmar re-login requerido; confirmar `ADMIN_ACCESS`; revisar Configuracion con MFA activa y ausencia de baja; probar que cuenta no ADMIN y flujos de colaborador siguen igual; revisar diseno/copy.
+- **Commits de ADM-S2-01:** `089dd32`, `8c4eaf6`, `4c152bb`, `34f25e7` (backend); `c4a1faf` (portal/UI); `abe3006` (browser E2E/runner). El checkpoint documental se guarda por separado. No se hizo push.
+- **Siguiente fase:** `ADM-S2-02`, orden 56/86, gestion de usuarios y empresas.
+
+## Registro de inicio 2026-10-02 - ADM-S2-01
 
 - **Punto de entrada seguro:** COL-S6-12 quedó en `f03fe7b`; `main` estaba limpio antes de abrir esta fase. El intento de publicar los 40 commits locales en `origin/main` fue rechazado por auto-review; no se hizo push.
 - **Baseline inmediato heredado de COL-S6-12:** backend 7/7 puertas y 434/434 tests; frontend 211/211, lint 0 errores/77 avisos, build de producción PASS; Playwright producción/API real 44/44. Este baseline es previo a cambios de ADM-S2-01.
@@ -8,7 +22,7 @@
 - **Ruling D13:** MFA TOTP obligatorio para obtener permisos ADMIN; cuenta sin MFA solo puede enrolarse; permisos se validan server-side por código en cada request; MFA ADMIN no se desactiva con endpoint común. Acciones sensibles usan step-up reciente de 5 min, ligado a sesión y antireplay; 5 códigos inválidos bloquean step-up 15 min. WebAuthn/passkeys se conserva como gate de producción privilegiada.
 - **Ruling D57:** implementar permiso base `ADMIN_ACCESS` ahora; permisos específicos se añaden junto a cada módulo Admin futuro. El paso de configuración MFA queda accesible con la misma sesión del enrolamiento y las demás rutas admin se redirigen/deniegan.
 - **Fuentes:** guía vigente de [OWASP MFA](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html), [OWASP Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) y [NIST SP 800-63-4 DIRM](https://pages.nist.gov/800-63-4/sp800-63/dirm/). El MVP TOTP no ofrece resistencia al phishing ni se declara conforme a NIST.
-- **Siguiente acción:** escribir tests RED para permiso/mfa/step-up, migrar el catálogo mínimo y el estado de step-up por sesión, implementar API/dependencias, integrar UI admin y repetir suite completa.
+- **Acciones que estaban pendientes al inicio y ya se completaron:** tests de permisos/MFA/step-up, migracion del catalogo y estado de step-up por sesion, API/dependencias, UI ADMIN, pruebas completas y cierre de browser QA automatizado.
 
 ## Checkpoint 2026-10-02 - COL-S6-12 perfil publico y privacidad
 
