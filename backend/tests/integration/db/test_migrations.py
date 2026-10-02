@@ -441,6 +441,47 @@ def test_plan_catalog_seed_matches_ue_s3_01_contract(sync_connection: Connection
     )
 
 
+def test_plan_sale_availability_migration_is_safe_and_reversible(
+    migrated_database: str, sync_connection: Connection
+) -> None:
+    config = alembic_config(migrated_database)
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+            "AND table_name='plan' AND column_name='disponible_venta'",
+        )
+        == 1
+    )
+    assert scalar(sync_connection, "SELECT count(*) FROM public.plan WHERE disponible_venta") == 3
+
+    sync_connection.execute(
+        text("UPDATE public.plan SET disponible_venta=false WHERE codigo='ESENCIAL'")
+    )
+    sync_connection.commit()
+    with pytest.raises(SQLAlchemyError, match="Cannot downgrade while active plans are hidden"):
+        command.downgrade(config, "0027_admin_authorization_step_up")
+    sync_connection.rollback()
+    assert (
+        sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
+        == ScriptDirectory.from_config(config).get_current_head()
+    )
+
+    sync_connection.execute(text("UPDATE public.plan SET disponible_venta=true"))
+    sync_connection.commit()
+    command.downgrade(config, "0027_admin_authorization_step_up")
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+            "AND table_name='plan' AND column_name='disponible_venta'",
+        )
+        == 0
+    )
+    command.upgrade(config, "head")
+    assert scalar(sync_connection, "SELECT count(*) FROM public.plan WHERE disponible_venta") == 3
+
+
 def test_marketplace_specialty_seed_preserves_the_existing_filter_catalog(
     sync_connection: Connection,
 ) -> None:
