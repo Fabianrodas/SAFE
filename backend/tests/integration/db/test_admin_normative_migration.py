@@ -51,7 +51,9 @@ def test_normative_parameter_versions_reject_overlap_and_downgrade_data_loss(
             raise AssertionError("downgrade debio proteger codigos duplicados")
         assert (
             sync_connection.execute(
-                text("SELECT count(*) FROM public.parametro_normativo WHERE codigo='ROADMAP_VERSION'")
+                text(
+                    "SELECT count(*) FROM public.parametro_normativo WHERE codigo='ROADMAP_VERSION'"
+                )
             ).scalar_one()
             == 2
         )
@@ -66,3 +68,38 @@ def test_normative_parameter_versions_reject_overlap_and_downgrade_data_loss(
         )
         sync_connection.commit()
         command.upgrade(alembic_config(migrated_database), "head")
+
+
+def test_normative_parameter_versions_migration_supports_clean_downgrade_and_upgrade(
+    migrated_database: str, sync_connection: Connection
+) -> None:
+    config = alembic_config(migrated_database)
+    command.downgrade(config, "0028_plan_sale_availability")
+    unique_constraint = sync_connection.scalar(
+        text(
+            "SELECT count(*) FROM pg_constraint WHERE conrelid="
+            "'public.parametro_normativo'::regclass "
+            "AND conname='parametro_normativo_codigo_key' AND contype='u'"
+        )
+    )
+    exclusion_constraint = sync_connection.scalar(
+        text(
+            "SELECT count(*) FROM pg_constraint WHERE conrelid="
+            "'public.parametro_normativo'::regclass "
+            "AND conname='ex_parametro_normativo_codigo_vigencia'"
+        )
+    )
+    assert unique_constraint == 1
+    assert exclusion_constraint == 0
+
+    command.upgrade(config, "head")
+    assert (
+        sync_connection.scalar(
+            text(
+                "SELECT count(*) FROM pg_constraint WHERE conrelid="
+                "'public.parametro_normativo'::regclass "
+                "AND conname='ex_parametro_normativo_codigo_vigencia'"
+            )
+        )
+        == 1
+    )

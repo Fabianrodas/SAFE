@@ -33,11 +33,9 @@ def downgrade() -> None:
         "RAISE EXCEPTION 'Cannot downgrade while normative parameter codes have versions'; "
         "END IF; END $$"
     )
-    op.drop_constraint(
-        "ex_parametro_normativo_codigo_vigencia",
-        "parametro_normativo",
-        schema="public",
-        type_="exclude",
+    op.execute(
+        "ALTER TABLE public.parametro_normativo "
+        "DROP CONSTRAINT ex_parametro_normativo_codigo_vigencia"
     )
     op.create_unique_constraint(
         "parametro_normativo_codigo_key", "parametro_normativo", ["codigo"], schema="public"
