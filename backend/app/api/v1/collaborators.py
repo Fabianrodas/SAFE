@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, Query, Request
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
@@ -14,10 +14,13 @@ from app.modules.collaborators.profile import (
 )
 from app.modules.collaborators.request_schemas import (
     CollaboratorRequest,
+    CollaboratorRequestAcceptRequest,
+    CollaboratorRequestRejectRequest,
     CollaboratorRequestsResponse,
     CollaboratorRequestState,
 )
 from app.modules.collaborators.requests import get_own_request, list_own_requests
+from app.modules.collaborators.responses import accept_own_request, reject_own_request
 from app.modules.collaborators.schemas import (
     CollaboratorProfilePatchRequest,
     CollaboratorProfileResponse,
@@ -95,6 +98,43 @@ async def get_my_request_detail(
     authenticated: CurrentSession,
 ) -> CollaboratorRequest:
     return await get_own_request(uow.session, authenticated.user_id, request_id)
+
+
+@router.post("/me/requests/{request_id}/accept", response_model=CollaboratorRequest)
+async def post_my_request_accept(
+    request_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+    _payload: CollaboratorRequestAcceptRequest | None = None,
+) -> CollaboratorRequest:
+    request = await accept_own_request(
+        uow.session,
+        user_id=authenticated.user_id,
+        request_id=request_id,
+    )
+    await uow.commit()
+    return request
+
+
+@router.post("/me/requests/{request_id}/reject", response_model=CollaboratorRequest)
+async def post_my_request_reject(
+    request_id: UUID,
+    payload: CollaboratorRequestRejectRequest,
+    request: Request,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> CollaboratorRequest:
+    decision = await reject_own_request(
+        uow.session,
+        user_id=authenticated.user_id,
+        request_id=request_id,
+        payload=payload,
+        environment=request.app.state.settings.environment,
+    )
+    await uow.commit()
+    return decision
 
 
 @router.post("/me/services", response_model=ServiceResponse, status_code=201)

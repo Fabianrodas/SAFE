@@ -5,11 +5,21 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 CollaboratorRequestState = Literal[
     "ENVIADA", "ACEPTADA", "RECHAZADA", "CONTACTO_LIBERADO", "FINALIZADA"
 ]
+
+
+class CollaboratorRequestAcceptRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CollaboratorRequestRejectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    motivo: str = Field(min_length=10, max_length=500)
 
 
 class CollaboratorRequestContact(BaseModel):
