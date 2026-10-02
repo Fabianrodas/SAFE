@@ -34,10 +34,10 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
+- [x] **1. Reconstruir contexto.** Git sincronizado; plan/prompt, D15, dependencias, SQL, endpoints de simulación y Admin actual revisados. QA manual acumulado queda diferido al cierre global por instrucción del usuario.
+- [x] **2. Baseline antes de cambiar código.** Backend `check.py` 7/7 y pytest 499/499 usando basetemp en workspace; frontend Vitest 255/255, lint 0 errores/73 warnings existentes y `build:ci` PASS.
+- [x] **3. Capturar comportamiento actual.** Admin guarda escenarios/variables/resultados en estado de semilla local; catálogo y ejecución de empresa ya son DB-backed. El snapshot de simulación conserva fórmula/hash, pero aún no conserva revisión explícita.
+- [x] **4. Definir contrato mínimo.** Catálogo agregado Admin, ADMIN+step-up+CSRF, schemas estrictos, auditoría atómica, publicación derivada por D15 y revisión de fórmula server-owned, copiada a cada resultado histórico.
 - [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
 - [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
 - [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.

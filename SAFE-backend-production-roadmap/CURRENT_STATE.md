@@ -1,5 +1,16 @@
 # CURRENT STATE
 
+## ADM-S5-08 en curso - baseline y contrato previo a codigo (2026-10-02)
+
+- **Estado:** inicio de la fase 62/86 tras sincronizar `main` con `origin/main`; HEAD `505083b`. Dependencias de agente listas. El QA manual acumulado se difiere al cierre global por instruccion explicita del usuario.
+- **Baseline backend:** `backend/check.py` 7/7; pytest **499/499**; Ruff check/formato, mypy (161 archivos), compileall y Alembic heads/current PASS. El primer intento uso el directorio temporal predeterminado de Windows y su cleanup recibio `PermissionError`; repetir con `PYTEST_ADDOPTS=--basetemp .pytest-adm-s5-08-baseline` paso. Quedo un warning no bloqueante al escribir `.pytest_cache` en un directorio protegido.
+- **Baseline frontend:** Vitest **255/255 en 46 archivos**; ESLint **0 errores / 73 warnings heredados**; `build:ci` PASS con el warning ya existente por bundle principal de 1,284.19 kB.
+- **Comportamiento encontrado:** el editor Admin de simulacion usa la semilla en memoria y no tiene API de escritura. Los catalogos/ejecuciones de empresa ya leen PostgreSQL; la ejecucion persiste snapshots inmutables de entradas, formula, hash y validacion. `resultado_escenario` aun no tiene revision de formula, y el formulario actual deja editar `formula_validada` desde el cliente.
+- **Contrato elegido:** catalogo agregado Admin para escenarios, variables y resultados; GET con `ADMIN_ACCESS`; mutaciones con step-up TOTP, CSRF, schemas estrictos y auditoria dentro de la transaccion. Formula segura con referencias a variables numericas existentes; `formula_validada` sera server-owned. Publicacion se deriva por D15, sin guardar `PROXIMAMENTE`; escenario activo solo si toda su configuracion activa es compatible y validada. La edicion que rompa esa condicion se rechaza hasta desactivar el escenario.
+- **Ruling de versionado:** `version_formula` sera una revision entera manejada por servidor: empieza en `1` y aumenta cuando cambia la formula. Cada resultado de simulacion guardara `version_formula_snapshot`, junto a su formula/hash existente; los resultados historicos no se reescriben. **Costo si la decision es incorrecta:** si producto requiere semver o aprobacion experta separada, sera necesario ampliar el contrato de revision/aprobacion.
+- **Browser QA:** las herramientas de esta sesion no exponen Chrome DevTools MCP ni el browser integrado; se usara Playwright del repositorio como fallback documentado.
+- **Siguiente:** TDD de migracion/compilador y API Admin, despues conectar exclusivamente el area Simulador del catalogo Admin. Mantener sin cambios la ejecucion/calculo salvo incluir la revision en el snapshot.
+
 ## Punto seguro ADM-S4-07 implementado y verificado - 2026-10-02
 
 - **Estado:** backend y portal admin completados con automatización; QA manual de S4-07 y fases anteriores permanece pendiente para el cierre global por instrucción del usuario. Continuar el goal en ADM-S5-08 (62/86), sin detenerse por la QA diferida.
