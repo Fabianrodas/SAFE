@@ -6,9 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:ci": "tsc -b && node scripts/build-vite-api.mjs",
     "preview": "vite preview",
+    "preview:ci": "node scripts/preview-vite-api.mjs",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:run:ci": "node scripts/run-vitest-api.mjs",
     "test:e2e": "playwright test",
     "lint": "eslint ."
   },

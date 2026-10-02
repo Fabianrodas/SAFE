@@ -10,7 +10,11 @@ import asyncio
 import os
 import shutil
 import subprocess
+import sys
+import time
 from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -26,14 +30,103 @@ from tests.integration.api.test_collaborator_profile import _PASSWORD, _cleanup,
 
 def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> list[list[str]]:
     test_command = [npm, "run", "test:e2e"]
+    build_command = [npm, "run", "build:ci"]
     if not all_tests:
         test_command += [
             "--",
             "e2e/collaborator-profile.spec.ts",
             "e2e/collaborator-activation.spec.ts",
             "e2e/collaborator-services.spec.ts",
+            "e2e/collaborator-availability.spec.ts",
         ]
-    return ([[npm, "run", "build"]] if production else []) + [test_command]
+    return ([build_command] if production else []) + [test_command]
+
+
+def plan_browser_server_commands(
+    python: str, node: str, *, api_port: str
+) -> tuple[list[str], list[str]]:
+    return (
+        [python, "-m", "uvicorn", "app.main:app", "--host", "localhost", "--port", api_port],
+        [node, "scripts/preview-vite-api.mjs"],
+    )
+
+
+def _wait_for_browser_server(url: str, process: subprocess.Popen[bytes], label: str) -> None:
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        exit_code = process.poll()
+        if exit_code is not None:
+            raise RuntimeError(f"The {label} browser server exited during startup ({exit_code}).")
+        try:
+            with urlopen(url, timeout=0.5) as response:  # noqa: S310 - local fixed URLs only
+                if response.status == 200:
+                    return
+        except (OSError, URLError):
+            time.sleep(0.2)
+    raise RuntimeError(f"The {label} browser server did not become ready within 30 seconds.")
+
+
+def _start_production_browser_servers(environment: dict[str, str]) -> list[subprocess.Popen[bytes]]:
+    backend_root = Path(__file__).resolve().parents[2]
+    frontend_root = backend_root.parent / "frontend"
+    api_port = environment.get("SAFE_PLAYWRIGHT_API_PORT", "18000")
+    frontend_port = environment.get("SAFE_PLAYWRIGHT_FRONTEND_PORT", "15173")
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("node is required for production browser tests.")
+    server_environment = environment.copy()
+    server_environment.update(
+        SAFE_PLAYWRIGHT_API_PORT=api_port,
+        SAFE_PLAYWRIGHT_FRONTEND_PORT=frontend_port,
+        SAFE_API_PROXY_TARGET=f"http://localhost:{api_port}",
+        SAFE_PREVIEW_HOST="localhost",
+        SAFE_PREVIEW_PORT=frontend_port,
+        SAFE_FRONTEND_BASE_URL=f"http://localhost:{frontend_port}",
+    )
+    api_command, frontend_command = plan_browser_server_commands(
+        sys.executable, node, api_port=api_port
+    )
+    processes: list[subprocess.Popen[bytes]] = []
+    try:
+        api_log_path = backend_root / ".col-browser-api.log"
+        with api_log_path.open("ab") as api_log:
+            api_process = subprocess.Popen(  # noqa: S603 - fixed interpreter and module, no shell
+                api_command,
+                cwd=backend_root,
+                env=server_environment,
+                stdout=api_log,
+                stderr=subprocess.STDOUT,
+            )
+        processes.append(api_process)
+        _wait_for_browser_server(f"http://localhost:{api_port}/api/v1/health", api_process, "API")
+
+        preview_log_path = backend_root / ".col-browser-preview.log"
+        with preview_log_path.open("ab") as preview_log:
+            preview_process = subprocess.Popen(  # noqa: S603 - fixed local script, no shell
+                frontend_command,
+                cwd=frontend_root,
+                env=server_environment,
+                stdout=preview_log,
+                stderr=subprocess.STDOUT,
+            )
+        processes.append(preview_process)
+        _wait_for_browser_server(f"http://localhost:{frontend_port}/", preview_process, "frontend")
+        return processes
+    except Exception:
+        _stop_browser_servers(processes)
+        raise
+
+
+def _stop_browser_servers(processes: list[subprocess.Popen[bytes]]) -> None:
+    for process in reversed(processes):
+        if process.poll() is not None:
+            continue
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
 
 
 async def run(*, all_tests: bool, production: bool = False) -> int:
@@ -42,6 +135,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
         raise RuntimeError("Browser fixtures require the local environment.")
     engine = create_async_engine(settings.async_database_url())
     factory = async_sessionmaker(engine, expire_on_commit=False)
+    browser_servers: list[subprocess.Popen[bytes]] = []
     try:
         async with factory() as session:
             if await session.scalar(text("SELECT current_database()")) != "safe_dev":
@@ -89,27 +183,43 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 for command in plan_browser_commands(
                     npm, all_tests=all_tests, production=production
                 ):
+                    command_environment = environment
+                    if production and command[1:3] == ["run", "test:e2e"]:
+                        browser_servers = _start_production_browser_servers(environment)
+                        command_environment = environment | {
+                            "SAFE_PLAYWRIGHT_EXTERNAL_SERVERS": "1"
+                        }
                     completed = await asyncio.to_thread(
                         subprocess.run,  # noqa: S603 - fixed npm commands, no shell interpolation
                         command,
                         cwd=Path(__file__).resolve().parents[3] / "frontend",
-                        env=environment,
+                        env=command_environment,
                         check=False,
                     )
+                    print(f"Browser command exited with status {completed.returncode}.")
                     if completed.returncode != 0:
                         return completed.returncode
                 return 0
             finally:
                 await session.rollback()
-                if activation_application_id is not None and admin_id is not None:
-                    await cleanup_activation(
-                        session,
-                        application_id=activation_application_id,
-                        actor_ids=[admin_id],
-                    )
-                if user_id is not None and application_id is not None:
-                    await _cleanup(session, user_ids=[user_id], application_ids=[application_id])
-                print("Disposable collaborator fixtures cleaned.")
+                try:
+                    _stop_browser_servers(browser_servers)
+                finally:
+                    try:
+                        if activation_application_id is not None and admin_id is not None:
+                            await cleanup_activation(
+                                session,
+                                application_id=activation_application_id,
+                                actor_ids=[admin_id],
+                            )
+                        if user_id is not None and application_id is not None:
+                            await _cleanup(
+                                session,
+                                user_ids=[user_id],
+                                application_ids=[application_id],
+                            )
+                    finally:
+                        print("Disposable collaborator fixtures cleaned.")
     finally:
         await engine.dispose()
 
