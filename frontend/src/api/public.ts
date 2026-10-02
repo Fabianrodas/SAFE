@@ -1632,6 +1632,25 @@ export function getMyCollaboratorRequest(id: string): Promise<CollaboratorReques
   return request<CollaboratorRequestDto>(`/collaborators/me/requests/${encodeURIComponent(id)}`)
 }
 
+export async function acceptMyCollaboratorRequest(id: string): Promise<CollaboratorRequestDto> {
+  const csrf = await getCsrfToken()
+  return request<CollaboratorRequestDto>(`/collaborators/me/requests/${encodeURIComponent(id)}/accept`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'X-CSRF-Token': csrf },
+  })
+}
+
+export async function rejectMyCollaboratorRequest(
+  id: string, motivo: string,
+): Promise<CollaboratorRequestDto> {
+  const csrf = await getCsrfToken()
+  return request<CollaboratorRequestDto>(`/collaborators/me/requests/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrf },
+    body: JSON.stringify({ motivo }),
+  })
+}
+
 export function getMyCollaboratorServices(page = 1, activeOnly = false): Promise<CollaboratorServicesPage> {
   return request<CollaboratorServicesPage>(`/collaborators/me/services?page=${page}&page_size=100&active_only=${activeOnly}`)
 }

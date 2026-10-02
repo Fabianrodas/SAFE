@@ -2,8 +2,9 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { usePortalData } from '@/portal/PortalDataContext'
+import { rejectMyCollaboratorRequest } from '@/api/public'
 import { acquireBodyScrollLock, acquireDialogLayer } from './dialogScrollLock'
+import type { CollaboratorRequest } from './request-mapping'
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -18,21 +19,22 @@ const MOTIVO_MIN = 10
 const MOTIVO_MAX = 500
 
 export function RechazarSolicitudDialog({
-  solicitudId,
+  solicitud,
   onCerrar,
   onExito,
+  onActualizado,
 }: {
-  solicitudId: string
+  solicitud: CollaboratorRequest
   onCerrar: () => void
   onExito: () => void
+  onActualizado: () => void
 }) {
-  const { solicitudesColaborador, rechazarSolicitudColaborador } = usePortalData()
-  const solicitud = solicitudesColaborador.find((s) => s.id === solicitudId)
-
   const [motivo, setMotivo] = useState('')
   const [tocado, setTocado] = useState(false)
   const [intentoEnvio, setIntentoEnvio] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const submittingRef = useRef(false)
 
   const dialogRef = useRef<HTMLDivElement>(null)
   const dialogTitleRef = useRef<HTMLHeadingElement>(null)
@@ -55,6 +57,7 @@ export function RechazarSolicitudDialog({
       if (!capa.esTope()) return
 
       if (event.key === 'Escape') {
+        if (submittingRef.current) return
         event.preventDefault()
         // This dialog has a single terminal state (no post-success step), so every close
         // affordance -- backdrop click, header X, Escape, Cancelar -- calls the same
@@ -108,23 +111,27 @@ export function RechazarSolicitudDialog({
     }
   }, [])
 
-  if (!solicitud) return null
-
   const motivoLimpio = motivo.trim()
   const esValido = motivoLimpio.length >= MOTIVO_MIN && motivoLimpio.length <= MOTIVO_MAX
   const mostrarError = (tocado || intentoEnvio) && !esValido
 
-  const confirmar = () => {
+  const confirmar = async () => {
     setIntentoEnvio(true)
     if (!esValido) return
-
-    const exito = rechazarSolicitudColaborador(solicitud.id, motivo)
-    if (!exito) {
-      setError('No se pudo rechazar la solicitud. Puede que ya haya sido respondida.')
-      return
-    }
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setIsSubmitting(true)
     setError(null)
-    onExito()
+    try {
+      await rejectMyCollaboratorRequest(solicitud.id, motivoLimpio)
+      onActualizado()
+      onExito()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo rechazar la solicitud. Intenta nuevamente.')
+    } finally {
+      submittingRef.current = false
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -132,7 +139,7 @@ export function RechazarSolicitudDialog({
       <div
         className="animate-safe-fade-in absolute inset-0 bg-navy-900/65 backdrop-blur-sm"
         aria-hidden="true"
-        onMouseDown={onCerrar}
+        onMouseDown={isSubmitting ? undefined : onCerrar}
       />
 
       <div
@@ -154,6 +161,7 @@ export function RechazarSolicitudDialog({
           <button
             type="button"
             onClick={onCerrar}
+            disabled={isSubmitting}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink-500 transition-colors hover:bg-surface hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
             aria-label="Cerrar"
           >
@@ -211,11 +219,11 @@ export function RechazarSolicitudDialog({
         </div>
 
         <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-line/70 bg-card px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
-          <Button type="button" variant="outline" size="lg" onClick={onCerrar}>
+          <Button type="button" variant="outline" size="lg" onClick={onCerrar} disabled={isSubmitting}>
             Cancelar
           </Button>
-          <Button type="button" size="lg" onClick={confirmar} disabled={!esValido}>
-            Confirmar
+          <Button type="button" size="lg" onClick={confirmar} disabled={!esValido || isSubmitting}>
+            {isSubmitting ? 'Procesando…' : 'Confirmar'}
           </Button>
         </footer>
       </div>

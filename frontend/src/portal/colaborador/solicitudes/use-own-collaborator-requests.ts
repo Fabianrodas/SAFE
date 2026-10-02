@@ -50,11 +50,11 @@ export function useOwnCollaboratorRequests() {
   }
 }
 
-export function useOwnCollaboratorRequest(requestId: string) {
+export function useOwnCollaboratorRequest(requestId: string, refreshVersion = 0) {
   const { user } = useAuth()
   const userId = user?.role === 'COLABORADOR' ? user.userId : null
   const [version, setVersion] = useState(0)
-  const key = userId && requestId ? `${userId}:${requestId}:${version}` : null
+  const key = userId && requestId ? `${userId}:${requestId}:${version}:${refreshVersion}` : null
   const [loaded, setLoaded] = useState<{
     key: string
     request: CollaboratorRequest | null

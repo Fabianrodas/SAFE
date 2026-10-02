@@ -10,6 +10,7 @@ import { TONE_BADGE_CLASSES } from '@/portal/tone'
 import { acquireBodyScrollLock, acquireDialogLayer } from './dialogScrollLock'
 import { ESTADO_LABEL, ESTADO_TONO } from './estado'
 import { useOwnCollaboratorRequest } from './use-own-collaborator-requests'
+import type { CollaboratorRequest } from './request-mapping'
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -31,18 +32,30 @@ function Fila({ label, valor, multilinea = false }: { label: string; valor: stri
   )
 }
 
+function isSafeMeetingUrl(value: string | null): value is string {
+  if (!value) return false
+  try {
+    const protocol = new URL(value).protocol
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 export function DetalleSolicitudPanel({
   solicitudId,
   onCerrar,
   onAceptar,
   onRechazar,
+  refreshVersion = 0,
 }: {
   solicitudId: string
   onCerrar: () => void
-  onAceptar?: () => void
-  onRechazar?: () => void
+  onAceptar?: (solicitud: CollaboratorRequest) => void
+  onRechazar?: (solicitud: CollaboratorRequest) => void
+  refreshVersion?: number
 }) {
-  const detail = useOwnCollaboratorRequest(solicitudId)
+  const detail = useOwnCollaboratorRequest(solicitudId, refreshVersion)
   const solicitud = detail.request
   const contacto = solicitud?.empresa.contacto
 
@@ -268,6 +281,41 @@ export function DetalleSolicitudPanel({
                 </section>
               )}
 
+              {solicitud.cita && (
+                <section aria-labelledby="detalle-cita-titulo">
+                  <h3
+                    id="detalle-cita-titulo"
+                    className="text-[11px] font-semibold uppercase tracking-wide text-ink-500"
+                  >
+                    Cita confirmada
+                  </h3>
+                  <dl className="mt-2 divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
+                    <Fila label="Fecha de la cita" valor={formatFecha(solicitud.fechaPreferida)} />
+                    <Fila label="Hora de la cita" valor={solicitud.horaPreferida} />
+                    <Fila label="Modalidad de la cita" valor={formatModalidad(solicitud.cita.modalidad)} />
+                    <Fila
+                      label="Estado de la cita"
+                      valor={solicitud.cita.estado === 'CONFIRMADA' ? 'Confirmada' : solicitud.cita.estado}
+                    />
+                    {solicitud.cita.ubicacion && (
+                      <Fila label="Ubicación" valor={solicitud.cita.ubicacion} multilinea />
+                    )}
+                    {isSafeMeetingUrl(solicitud.cita.enlaceReunion) && (
+                      <div className="px-4 py-3">
+                        <a
+                          className="text-sm font-semibold text-navy-700 underline underline-offset-2"
+                          href={solicitud.cita.enlaceReunion}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Abrir enlace de reunión
+                        </a>
+                      </div>
+                    )}
+                  </dl>
+                </section>
+              )}
+
               {mostrarContacto && (
                 <section aria-labelledby="detalle-contacto-titulo">
                   <h3
@@ -295,12 +343,12 @@ export function DetalleSolicitudPanel({
         {mostrarAcciones && (
           <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-line/70 bg-card px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
             {onRechazar && (
-              <Button type="button" variant="destructive" size="lg" onClick={onRechazar}>
+              <Button type="button" variant="destructive" size="lg" onClick={() => onRechazar?.(solicitud!)}>
                 Rechazar solicitud
               </Button>
             )}
             {onAceptar && (
-              <Button type="button" size="lg" onClick={onAceptar}>
+              <Button type="button" size="lg" onClick={() => onAceptar?.(solicitud!)}>
                 Aceptar solicitud
               </Button>
             )}

@@ -57,6 +57,8 @@ import {
   activateCollaboratorAccount,
   getMyCollaboratorProfile,
   updateMyCollaboratorProfile,
+  acceptMyCollaboratorRequest,
+  rejectMyCollaboratorRequest,
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -197,6 +199,45 @@ describe('collaborator self-service profile API', () => {
     ) as Record<string, unknown>
     expect(sentPayload).not.toHaveProperty('correo')
     expect(sentPayload).not.toHaveProperty('estado')
+  })
+})
+
+describe('collaborator request response API', () => {
+  it('accepts the authenticated request with CSRF and no client-controlled body', async () => {
+    const accepted = { id: 'request-1', estado: 'CONTACTO_LIBERADO' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-request' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(accepted), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(acceptMyCollaboratorRequest('request/1')).resolves.toEqual(accepted)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/collaborators/me/requests/request%2F1/accept', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-request' },
+      credentials: 'include',
+    })
+  })
+
+  it('rejects with the collaborator supplied reason and CSRF protection', async () => {
+    const rejected = { id: 'request-1', estado: 'RECHAZADA' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-request' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(rejected), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const reason = 'No puedo atender esta solicitud en el horario indicado.'
+
+    await expect(rejectMyCollaboratorRequest('request-1', reason)).resolves.toEqual(rejected)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/collaborators/me/requests/request-1/reject', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': 'csrf-request',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ motivo: reason }),
+    })
   })
 })
 

@@ -1,12 +1,12 @@
 import { CheckCircle2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { usePortalData } from '@/portal/PortalDataContext'
-import { empresaSolicitantePorId } from '@/portal/colaborador/semilla'
+import { acceptMyCollaboratorRequest } from '@/api/public'
 import { formatDuracion, formatModalidad } from '@/portal/marketplace/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
 import { acquireBodyScrollLock, acquireDialogLayer } from './dialogScrollLock'
+import type { CollaboratorRequest } from './request-mapping'
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -27,21 +27,20 @@ function Campo({ label, valor }: { label: string; valor: string }) {
 }
 
 export function AceptarSolicitudDialog({
-  solicitudId,
+  solicitud,
   onCerrar,
   onExito,
+  onActualizado,
 }: {
-  solicitudId: string
+  solicitud: CollaboratorRequest
   onCerrar: () => void
   onExito: () => void
+  onActualizado: () => void
 }) {
-  const { solicitudesColaborador, serviciosColaborador, aceptarSolicitudColaborador } = usePortalData()
-  const solicitud = solicitudesColaborador.find((s) => s.id === solicitudId)
-  const servicio = solicitud ? serviciosColaborador.find((s) => s.id === solicitud.servicioId) : undefined
-  const empresa = solicitud ? empresaSolicitantePorId(solicitud.empresaId) : undefined
-
   const [paso, setPaso] = useState<'CONFIRMAR' | 'EXITO'>('CONFIRMAR')
   const [error, setError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const submittingRef = useRef(false)
 
   const dialogRef = useRef<HTMLDivElement>(null)
   const dialogTitleRef = useRef<HTMLHeadingElement>(null)
@@ -79,6 +78,7 @@ export function AceptarSolicitudDialog({
         // another "close without accepting" affordance (-> onCerrar). Once the accept has
         // already succeeded (paso === 'EXITO'), the only exit is the same one the "Cerrar"
         // button uses (-> onExito), so the parent still gets its post-success signal.
+        if (submittingRef.current) return
         if (pasoRef.current === 'CONFIRMAR') {
           onCerrarRef.current()
         } else {
@@ -136,16 +136,23 @@ export function AceptarSolicitudDialog({
     dialogTitleRef.current?.focus()
   }, [paso])
 
-  if (!solicitud || !servicio) return null
+  const servicio = solicitud.servicio
 
-  const confirmar = () => {
-    const resultado = aceptarSolicitudColaborador(solicitud.id, servicio.modalidad)
-    if (!resultado.ok) {
-      setError(resultado.motivo)
-      return
-    }
+  const confirmar = async () => {
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setIsSubmitting(true)
     setError(null)
-    setPaso('EXITO')
+    try {
+      await acceptMyCollaboratorRequest(solicitud.id)
+      onActualizado()
+      setPaso('EXITO')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo aceptar la solicitud. Intenta nuevamente.')
+    } finally {
+      submittingRef.current = false
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -153,7 +160,7 @@ export function AceptarSolicitudDialog({
       <div
         className="animate-safe-fade-in absolute inset-0 bg-navy-900/65 backdrop-blur-sm"
         aria-hidden="true"
-        onMouseDown={paso === 'CONFIRMAR' ? onCerrar : undefined}
+        onMouseDown={paso === 'CONFIRMAR' && !isSubmitting ? onCerrar : undefined}
       />
 
       <div
@@ -192,12 +199,12 @@ export function AceptarSolicitudDialog({
                 creará una cita confirmada.
               </p>
               <div className="rounded-xl border border-line/70 bg-surface/50 p-4">
-                <CompanyIdentity nombre={empresa?.nombre ?? 'Empresa no encontrada'} iniciales={empresa?.iniciales} />
+                <CompanyIdentity nombre={solicitud.empresa.nombre} />
                 <dl className="mt-4 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-                  <Campo label="Servicio" valor={servicio.nombre} />
+                  <Campo label="Servicio" valor={servicio.nombre ?? 'Servicio no encontrado'} />
                   <Campo label="Fecha solicitada" valor={formatFecha(solicitud.fechaPreferida)} />
                   <Campo label="Hora solicitada" valor={solicitud.horaPreferida} />
-                  <Campo label="Duración" valor={formatDuracion(servicio.duracionEstimadaMinutos)} />
+                  <Campo label="Duración" valor={formatDuracion(servicio.duracion_estimada_minutos ?? 0)} />
                   <Campo label="Modalidad" valor={formatModalidad(servicio.modalidad)} />
                 </dl>
               </div>
@@ -221,11 +228,11 @@ export function AceptarSolicitudDialog({
         <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-line/70 bg-card px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
           {paso === 'CONFIRMAR' ? (
             <>
-              <Button type="button" variant="outline" size="lg" onClick={onCerrar}>
+              <Button type="button" variant="outline" size="lg" onClick={onCerrar} disabled={isSubmitting}>
                 Cancelar
               </Button>
-              <Button type="button" size="lg" onClick={confirmar}>
-                Confirmar
+              <Button type="button" size="lg" onClick={confirmar} disabled={isSubmitting}>
+                {isSubmitting ? 'Procesando…' : 'Confirmar'}
               </Button>
             </>
           ) : (

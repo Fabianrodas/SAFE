@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import type { CollaboratorRequest } from './request-mapping'
@@ -7,11 +8,22 @@ import { ProximasCitasPanel } from './ProximasCitasPanel'
 import { HistorialSolicitudes } from './HistorialSolicitudes'
 import { DetalleSolicitudPanel } from './DetalleSolicitudPanel'
 import { useOwnCollaboratorRequests } from './use-own-collaborator-requests'
+import { AceptarSolicitudDialog } from './AceptarSolicitudDialog'
+import { RechazarSolicitudDialog } from './RechazarSolicitudDialog'
+
+type ResponseAction = { kind: 'accept' | 'reject'; solicitud: CollaboratorRequest }
 
 export function SolicitudesScreen() {
   const navigate = useNavigate()
   const { solicitudId } = useParams<{ solicitudId?: string }>()
   const ownRequests = useOwnCollaboratorRequests()
+  const [responseAction, setResponseAction] = useState<ResponseAction | null>(null)
+  const [detailRefreshVersion, setDetailRefreshVersion] = useState(0)
+
+  const responseUpdated = () => {
+    ownRequests.reload()
+    setDetailRefreshVersion((version) => version + 1)
+  }
 
   const abrirDetalle = (solicitud: CollaboratorRequest) => navigate(`/app/solicitudes/${solicitud.id}`)
   const cerrarDetalle = () => navigate('/app/solicitudes')
@@ -40,7 +52,12 @@ export function SolicitudesScreen() {
         <>
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
             <div className="xl:col-span-8">
-              <SolicitudesPendientesPanel solicitudes={ownRequests.requests} onVerDetalle={abrirDetalle} />
+              <SolicitudesPendientesPanel
+                solicitudes={ownRequests.requests}
+                onVerDetalle={abrirDetalle}
+                onAceptar={(solicitud) => setResponseAction({ kind: 'accept', solicitud })}
+                onRechazar={(solicitud) => setResponseAction({ kind: 'reject', solicitud })}
+              />
             </div>
             <aside aria-label="Agenda y resumen de solicitudes" className="flex min-w-0 flex-col gap-4 xl:col-span-4">
               <ProximasCitasPanel solicitudes={ownRequests.requests} />
@@ -56,6 +73,26 @@ export function SolicitudesScreen() {
         <DetalleSolicitudPanel
           solicitudId={solicitudId}
           onCerrar={cerrarDetalle}
+          onAceptar={(solicitud) => setResponseAction({ kind: 'accept', solicitud })}
+          onRechazar={(solicitud) => setResponseAction({ kind: 'reject', solicitud })}
+          refreshVersion={detailRefreshVersion}
+        />
+      )}
+
+      {responseAction?.kind === 'accept' && (
+        <AceptarSolicitudDialog
+          solicitud={responseAction.solicitud}
+          onCerrar={() => setResponseAction(null)}
+          onExito={() => setResponseAction(null)}
+          onActualizado={responseUpdated}
+        />
+      )}
+      {responseAction?.kind === 'reject' && (
+        <RechazarSolicitudDialog
+          solicitud={responseAction.solicitud}
+          onCerrar={() => setResponseAction(null)}
+          onExito={() => setResponseAction(null)}
+          onActualizado={responseUpdated}
         />
       )}
     </section>
