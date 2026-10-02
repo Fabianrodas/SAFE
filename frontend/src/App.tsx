@@ -31,6 +31,7 @@ import { PrivacidadPage } from './components/PrivacidadPage'
 import { Footer } from './components/Footer'
 import { mapSessionUser, useAuth, type AppRole } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
+import { AdminMfaRouteGuard } from './auth/AdminMfaRouteGuard'
 import { PortalLayout } from './portal/PortalLayout'
 import { PortalDataProvider } from './portal/PortalDataContext'
 import { DashboardScreen } from './portal/dashboard/DashboardScreen'
@@ -169,7 +170,13 @@ function PortalProviderByRole({ children }: { children: ReactNode }) {
     case 'COLABORADOR':
       return <PortalDataProvider>{children}</PortalDataProvider>
     case 'ADMIN':
-      return <AdminDataBoundary>{children}</AdminDataBoundary>
+      return (
+        <PortalDataProvider>
+          <AdminMfaRouteGuard>
+            <AdminDataBoundary>{children}</AdminDataBoundary>
+          </AdminMfaRouteGuard>
+        </PortalDataProvider>
+      )
     case undefined:
       return null
     default:

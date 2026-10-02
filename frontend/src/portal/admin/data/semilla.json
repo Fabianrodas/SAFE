@@ -2509,7 +2509,6 @@
     "logoMode": "SAFE oficial",
     "security": {
       "strongPasswords": true,
-      "twoFactorAdmin": true,
       "sessionMinutes": 60,
       "maxFailedAttempts": 5
     },

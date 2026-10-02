@@ -247,7 +247,6 @@ export interface AdminSettings {
   logoMode: string
   security: {
     strongPasswords: boolean
-    twoFactorAdmin: boolean
     sessionMinutes: number
     maxFailedAttempts: number
   }

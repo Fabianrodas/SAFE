@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-export function CollaboratorMfaSettings({ enabled }: { enabled: boolean }) {
+export function CollaboratorMfaSettings({ enabled, allowDisable = true }: { enabled: boolean; allowDisable?: boolean }) {
   const navigate = useNavigate()
   const { logout } = useAuth()
   const [setupData, setSetupData] = useState<MfaSetupResponse | null>(null)
@@ -57,7 +57,7 @@ export function CollaboratorMfaSettings({ enabled }: { enabled: boolean }) {
                 : 'Usa una aplicación autenticadora para proteger el inicio de sesión.'}
             </p>
           </div>
-          {enabled && mode !== 'disable' ? (
+          {enabled && allowDisable && mode !== 'disable' ? (
             <Button variant="outline" onClick={() => { setMode('disable'); setError(''); setCode(''); setPassword('') }}>
               Desactivar 2FA
             </Button>
@@ -107,7 +107,7 @@ export function CollaboratorMfaSettings({ enabled }: { enabled: boolean }) {
           </div>
         ) : null}
 
-        {enabled && mode === 'disable' ? (
+        {enabled && allowDisable && mode === 'disable' ? (
           <div className="mt-3 max-w-md space-y-2 rounded-lg bg-surface p-3.5">
             <Label htmlFor="collab-mfa-disable-code">Código de autenticación</Label>
             <Input

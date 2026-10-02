@@ -3,12 +3,15 @@ import { CheckCircle2, Info, KeyRound, Mail, Pencil, Save, ScrollText, User, X }
 import { Link, useNavigate } from 'react-router-dom'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Switch } from '@/components/ui/switch'
+import { useAuth } from '@/auth/AuthContext'
 import { useAdminData } from '@/portal/admin/data/AdminDataContext'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
 import { DOCUMENTOS_LEGALES } from '@/portal/configuracion/catalogo'
 import type { AdminSettings } from '@/portal/admin/types'
+import { AdminMfaEnrollmentScreen } from './AdminMfaEnrollmentScreen'
+import { AdminMfaSettings } from './AdminMfaSettings'
 
 type Errors = Record<string, string>
 const cloneSettings = (settings: AdminSettings) => JSON.parse(JSON.stringify(settings)) as AdminSettings
@@ -19,6 +22,7 @@ function SwitchRow({ title, description, value, onChange }: { title: string; des
 
 export function AdminSettingsScreen() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const { data } = useAdminData()
   const { updateSettings } = useAdminData()
   const [form, setForm] = useState<AdminSettings>(() => cloneSettings(data.settings))
@@ -51,6 +55,9 @@ export function AdminSettingsScreen() {
   }
   const fieldError = (key: string) => errors[key] ? <p id={`${idFor(key)}-error`} role="alert">{errors[key]}</p> : null
   const setSystem = (key: string, value: string) => set({ ...form, system: { ...form.system, [key]: value } })
+
+  if (!user) return null
+  if (!user.mfaHabilitado) return <AdminMfaEnrollmentScreen />
 
   return (
     <>
@@ -90,7 +97,7 @@ export function AdminSettingsScreen() {
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div>
               <SwitchRow title="Política de contraseñas fuertes" description="Exige una contraseña con mayor complejidad." value={form.security.strongPasswords} onChange={(value) => set({ ...form, security: { ...form.security, strongPasswords: value } })} />
-              <SwitchRow title="MFA para administradores" description="Solicita segundo factor para accesos administrativos." value={form.security.twoFactorAdmin} onChange={(value) => set({ ...form, security: { ...form.security, twoFactorAdmin: value } })} />
+              <AdminMfaSettings enabled={user.mfaHabilitado} />
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="form-field"><label htmlFor={idFor('sessionMinutes')}>Tiempo de sesión activa (min)</label><input id={idFor('sessionMinutes')} type="number" min="5" value={form.security.sessionMinutes} onChange={(event) => set({ ...form, security: { ...form.security, sessionMinutes: event.target.value as unknown as number } })} />{fieldError('sessionMinutes')}</div>
