@@ -9,13 +9,18 @@
 - QA manual del usuario sigue pendiente y no se declara aprobada. No se hizo push.
 - Punto seguro: ADM-S2-01 queda cerrado tras este fix pass; siguiente fase autorizada: `ADM-S2-02`, gestion de usuarios y empresas.
 
-## Fase activa - ADM-S2-02 - 2026-10-02
+## Punto seguro - ADM-S2-02 completada - 2026-10-02
 
-- **Estado:** IN_PROGRESS. ADM-S2-01 queda en commit 16ce8c6; rama main limpia y base local safe_dev en 0027_admin_step_up al inicio.
-- **Baseline previo a cambios:** backend check.py 7/7, 445 tests; frontend Vitest 221, lint 0 errores/77 warnings existentes, build:ci PASS; Playwright produccion focal 13/13.
-- **Comportamiento actual observado:** AdminUsersScreen lee colecciones del seed de AdminDataProvider; cambiar estado/eliminar/registrar solo muta ese estado local. Todavia no existen endpoints de gestion ADMIN de cuentas o empresas.
-- **Decision del gate:** cuenta ACTIVO<->SUSPENDIDO, revoca sesiones al suspender, exige ADMIN MFA + permiso + CSRF + step-up + auditoria atomica. No borrar ni editar finanzas; empresas en lectura solamente. Se dejan anotados los efectos y limites en el plan ADM-S2-02.
-- **Siguiente accion:** definir contratos de proyeccion y tests RED para listados, autorizacion, estado, auditoria y aislamiento de finanzas.
+- **Estado:** trabajo automatizado del agente terminado; QA manual del usuario pendiente y no aprobada. La rama `main` conserva commits locales sin push; `safe_dev` sigue en `0027_admin_step_up`, sin migración para esta fase.
+- **Contrato:** listados paginados de usuarios, empresas y colaboradores; escritura solo `ACTIVO <-> SUSPENDIDO` para cuentas no ADMIN. Suspender revoca sesiones en la misma transacción; reactivar no restaura sesiones. Se exigen ADMIN MFA, `ADMIN_ACCESS`, CSRF, step-up reciente y auditoría before/after atómica. Finanzas y secretos no forman parte de DTOs/payloads mutables; empresa queda de solo lectura. Revisión de postulaciones queda para ADM-S6-03.
+- **Endpoints:** `GET /api/v1/admin/management/users`, `/companies`, `/collaborators`; `PATCH /api/v1/admin/management/users/{user_id}/state`.
+- **Revisión independiente:** detectó que la búsqueda de usuarios no encontraba el nombre completo. Se añadió el caso `Ada Lovelace`, se confirmó primero el fallo (`total=0`) y se corrigió tanto la consulta paginada como su `COUNT`.
+- **Backend:** `check.py` 7/7; pytest **450/450**; Ruff, formato, mypy (151 archivos), compileall y Alembic heads/current PASS en `0027_admin_step_up`. Tests de integración de esta fase **5/5**. Para evitar la ACL del temporal global se usó `PYTEST_ADDOPTS='-p no:cacheprovider --basetemp=./.pytest-adm-s2-02-review-full-check'` desde `backend/`.
+- **Frontend:** Vitest **228/228 en 43 archivos**, ESLint **0 errores / 76 warnings preexistentes**, `build:ci` PASS con aviso conocido de chunk JS grande (~1,260 kB).
+- **Browser QA:** runner Playwright de producción con API real **14/14**; cubre listados, suspensión/reactivación, refresh, deep link y recuperación de error; fixtures temporales limpiados y sin errores de página en el flujo nuevo. Chrome DevTools MCP no está disponible; se usó el fallback headless documentado.
+- **QA manual pendiente:** (1) revisar empresas y colaboradores y paginar/buscar; (2) suspender una cuenta no ADMIN, refrescar e intentar usar la sesión revocada; (3) reactivar y confirmar que requiere un login nuevo; (4) verificar que el detalle no ofrece edición de empresa/finanzas ni borrado; (5) revisar error recuperable, diseño y copy.
+- **Commits:** backend y cobertura focal, integración de portal/E2E, y checkpoint documental se guardan en commits separados inmediatamente después de esta actualización. No se hizo push.
+- **Siguiente fase autorizada:** `ADM-S6-03`, orden 57/86 — revisión y aprobación de postulaciones. Registrar evidencia/estado; no automatizar la verificación profesional humana.
 
 ## Checkpoint 2026-10-02 - ADM-S2-01 implementada y verificada
 

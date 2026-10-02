@@ -57,7 +57,7 @@
 | COL-S3-11 | Colaborador | Origin Sprint 3 | Tutoriales y configuración colaborador | ✅ | ✅† |
 | COL-S6-12 | Colaborador | Sprint 6 | Perfil público final y privacy review | ✅ | ✅† |
 | ADM-S2-01 | Administrador | Origin Sprint 2 | Admin authorization y step-up security | ✅ | ⬜ |
-| ADM-S2-02 | Administrador | Origin Sprint 2 | Gestión de usuarios y empresas | ⬜ | ⬜ |
+| ADM-S2-02 | Administrador | Origin Sprint 2 | Gestión de usuarios y empresas | ✅ | ⬜ |
 | ADM-S6-03 | Administrador | Sprint 6 | Revisión y aprobación de postulaciones | ⬜ | ⬜ |
 | ADM-S6-04 | Administrador | Sprint 6 | Gestión de colaboradores | ⬜ | ⬜ |
 | ADM-S3-05 | Administrador | Origin Sprint 3 / E8 partial | Planes, módulos, límites y permisos | ⬜ | ⬜ |

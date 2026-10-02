@@ -44,26 +44,26 @@ El usuario autorizo continuar el roadmap sin intervencion y tomar decisiones opt
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s2-02): gestión de usuarios y empresas` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. ADM-S2-01 está verificada por el agente; QA manual queda pendiente según la autorización explícita de continuar.
+- [x] **2. Baseline antes de cambiar código.** Backend check.py 7/7, 445 tests; frontend Vitest 221, lint 0 errores/77 warnings existentes, build:ci PASS; Playwright producción 13/13.
+- [x] **3. Capturar comportamiento actual.** AdminUsersScreen consumía el seed local y los controles de registro/borrado/estado no persistían.
+- [x] **4. Definir contrato mínimo.** Lecturas paginadas seguras; estado de usuario reversible; autorización, errores y auditoría definidos en la resolución del gate.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Cinco pruebas de integración cubren permisos, listados/DTO, filtros/paginación, estado, sesiones y rollback; pruebas API/UI/E2E añadidas.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** RED inicial por rutas 404; RED de revisión por búsqueda completa con `total=0`.
+- [x] **7. Implementar dominio/application primero** cuando exista regla de negocio; servicios de consulta/cambio transaccional separados del router.
+- [x] **8. Implementar persistencia/migración** solo si la fase la necesita. No hubo cambio de esquema ni migración.
+- [x] **9. Implementar endpoint/adapters.** Listados, paginación, filtros, autorización y transición de estado implementados.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** Portal consume API real; controles de mutación local engañosos removidos.
+- [x] **11. Tests focalizados por consola.** Integración ADM-S2-02 **5/5** PASS; test de nombre completo RED/GREEN.
+- [x] **12. Regresión backend completa.** `check.py` **7/7**, pytest **450/450**, Ruff, formato, mypy, compileall y Alembic PASS.
+- [x] **13. Regresión frontend completa.** Vitest **228/228 en 43 archivos**, lint **0 errores / 76 warnings existentes**, `build:ci` PASS.
+- [x] **14. DB disposable check.** DB desechable en Alembic head; no se requirió cambio de esquema.
+- [x] **15. Revisar seguridad.** Anónimo/rol/MFA/step-up/CSRF, ADMIN objetivo, payload financiero, auditoría, revocación y rollback cubiertos.
+- [x] **16. Browser QA del agente** según el bloque siguiente. Playwright producción/API real **14/14**, fixtures limpiados; fallback documentado porque Chrome DevTools MCP no está disponible.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Sin errores de whitespace; cambios acotados a la fase.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** QA manual queda pendiente.
+- [x] **19. Commits enfocados.** Se separan backend, integración portal/E2E y checkpoint documental.
+- [x] **20. Marcar `WAITING_USER_QA`; continuar el roadmap bajo la autorización explícita del usuario.** La QA manual se conserva pendiente y no se presenta como aprobada.
 
 ## Tests específicos esperados
 
