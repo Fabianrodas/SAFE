@@ -68,6 +68,9 @@ import {
   getAdminManagedUsers,
   getAdminManagedCompanies,
   getAdminManagedCollaborators,
+  getAdminApplications,
+  getAdminApplication,
+  reviewAdminApplication,
   updateAdminManagedUserState,
   stepUpAdminAuthorization,
 } from './public'
@@ -132,6 +135,45 @@ describe('admin user management API', () => {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-admin' },
       body: JSON.stringify({ estado: 'SUSPENDIDO' }),
+      credentials: 'include',
+    })
+  })
+
+  it('loads application projections and sends evidence in the CSRF protected review command', async () => {
+    const page = { items: [], total: 0, page: 2, page_size: 20, total_pages: 0 }
+    const detail = { id: 'application-1', archivos: [] }
+    const reviewed = {
+      id: 'application-1', estado: 'APROBADA', reviewed_at: '2026-10-02T12:00:00Z',
+      activation_email_sent: true,
+    }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(page), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(detail), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-review' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(reviewed), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminApplications({ page: 2, pageSize: 20, q: ' Ada ', state: 'PENDIENTE' }))
+      .resolves.toEqual(page)
+    await expect(getAdminApplication('application-1')).resolves.toEqual(detail)
+    await expect(reviewAdminApplication('application-1', {
+      estado: 'APROBADA', evidencia_revision: 'Registro público consultado y coincidencia confirmada.',
+    })).resolves.toEqual(reviewed)
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/api/v1/admin/applications?page=2&page_size=20&q=Ada&estado=PENDIENTE',
+    )
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/v1/admin/applications/application-1')
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/admin/applications/application-1/review', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': 'csrf-review',
+      },
+      body: JSON.stringify({
+        estado: 'APROBADA', evidencia_revision: 'Registro público consultado y coincidencia confirmada.',
+      }),
       credentials: 'include',
     })
   })

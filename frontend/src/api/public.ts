@@ -126,6 +126,69 @@ export type AdminManagedCollaboratorsQuery = {
   profileState?: string
 }
 
+export type AdminApplicationState = 'PENDIENTE' | 'EN_REVISION' | 'APROBADA' | 'RECHAZADA'
+export type AdminApplicationFile = {
+  tipo: 'CV' | 'CREDENCIAL' | 'FOTO'
+  nombre: string
+  content_type: string
+  size_bytes: number
+  scan_status: string
+  descarga: string
+}
+export type AdminApplicationListItem = {
+  id: string
+  nombres: string
+  apellidos: string
+  correo: string
+  area_especializacion: string
+  estado: AdminApplicationState
+  created_at: string
+  reviewed_at: string | null
+  tiene_cv: boolean
+  tiene_credencial: boolean
+}
+export type AdminApplicationsQuery = {
+  page?: number
+  pageSize?: number
+  q?: string
+  state?: AdminApplicationState
+}
+export type AdminApplicationsPage = AdminManagementPage<AdminApplicationListItem>
+export type AdminApplicationDetail = Omit<AdminApplicationListItem, 'tiene_cv' | 'tiene_credencial'> & {
+  telefono: string
+  pais: string | null
+  ciudad: string | null
+  especialidad_principal: string | null
+  trabajo_actual: string | null
+  numero_licencia: string | null
+  entidad_emisora: string | null
+  como_llego_safe: string | null
+  codigo_invitacion: string | null
+  descripcion_profesional: string
+  modalidad_atencion: string
+  tarifa_referencial: string | number | null
+  dias_disponibles: number[]
+  hora_inicio_referencial: string | null
+  hora_fin_referencial: string | null
+  motivo_rechazo: string | null
+  reviewed_by: string | null
+  evidencia_revision: string | null
+  acepta_terminos: boolean
+  acepta_validacion: boolean
+  archivos: AdminApplicationFile[]
+}
+export type AdminApplicationReviewInput = {
+  estado: 'EN_REVISION' | 'APROBADA' | 'RECHAZADA'
+  motivo_rechazo?: string
+  evidencia_revision?: string
+}
+export type AdminApplicationReviewResult = {
+  id: string
+  estado: AdminApplicationState
+  reviewed_at: string
+  activation_email_sent: boolean
+}
+
 export type ProfessionalApplicationInput = {
   nombres: string
   apellidos: string
@@ -1914,6 +1977,34 @@ export function getAdminManagedCollaborators(
   if (input.accountState) query.set('estado_cuenta', input.accountState)
   if (input.profileState) query.set('estado_perfil', input.profileState)
   return request(`/admin/management/collaborators?${query.toString()}`)
+}
+
+export function getAdminApplications(
+  input: AdminApplicationsQuery = {},
+): Promise<AdminApplicationsPage> {
+  const query = adminManagementQuery(input)
+  if (input.state) query.set('estado', input.state)
+  return request(`/admin/applications?${query.toString()}`)
+}
+
+export function getAdminApplication(id: string): Promise<AdminApplicationDetail> {
+  return request(`/admin/applications/${encodeURIComponent(id)}`)
+}
+
+export async function reviewAdminApplication(
+  id: string,
+  input: AdminApplicationReviewInput,
+): Promise<AdminApplicationReviewResult> {
+  const csrfToken = await getCsrfToken()
+  return request(`/admin/applications/${encodeURIComponent(id)}/review`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
 }
 
 export async function stepUpAdminAuthorization(code: string): Promise<AdminAuthorization> {

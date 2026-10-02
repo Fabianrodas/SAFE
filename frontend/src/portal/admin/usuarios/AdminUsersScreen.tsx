@@ -25,6 +25,7 @@ import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
 import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { AdminTabs } from '@/portal/admin/components/ui/AdminTabs'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
+import { AdminApplicationsPanel } from './AdminApplicationsPanel'
 
 type UserTab = 'companies' | 'collaborators' | 'applications' | 'tour'
 type ManagedPage = AdminManagementPage<AdminManagedCompany | AdminManagedCollaborator | AdminManagedUser>
@@ -229,8 +230,7 @@ export function AdminUsersScreen() {
             {loading ? <p role="status">Cargando usuarios…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={userPage?.items ?? []} columns={userColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Usuarios sin empresa" itemLabel="usuarios en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver usuario ${row.nombres} ${row.apellidos}`} onClick={() => setDetail({ kind: 'user', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.estado) ? <AdminButton size="sm" variant={row.estado === 'ACTIVO' ? 'danger' : 'success'} onClick={() => openStateConfirmation(row)}>{row.estado === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
           </> : null}
           {tab === 'applications' ? <>
-            <h2>Solicitudes profesionales</h2>
-            <div className="rounded-lg border border-line p-5" role="status"><p>La revisión de postulaciones se implementará en la fase ADM-S6-03. Esta pantalla no cambiará estados locales que no estén guardados en el backend.</p></div>
+            <AdminApplicationsPanel />
           </> : null}
           {tab !== 'applications' && !loading && !loadError && pageInfo && pageInfo.total_pages > 1 ? <div className="mt-4 flex items-center justify-between"><span>Página {pageInfo.page} de {pageInfo.total_pages} · {pageInfo.total} resultados</span><div className="flex gap-2"><AdminButton disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Anterior</AdminButton><AdminButton disabled={page >= pageInfo.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</AdminButton></div></div> : null}
         </div>

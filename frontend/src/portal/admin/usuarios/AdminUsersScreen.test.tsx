@@ -11,6 +11,9 @@ const api = vi.hoisted(() => ({
   companies: vi.fn(),
   collaborators: vi.fn(),
   users: vi.fn(),
+  applications: vi.fn(),
+  applicationDetail: vi.fn(),
+  reviewApplication: vi.fn(),
   stepUp: vi.fn(),
   updateState: vi.fn(),
 }))
@@ -22,6 +25,9 @@ vi.mock('@/api/public', async (importOriginal) => {
     getAdminManagedCompanies: api.companies,
     getAdminManagedCollaborators: api.collaborators,
     getAdminManagedUsers: api.users,
+    getAdminApplications: api.applications,
+    getAdminApplication: api.applicationDetail,
+    reviewAdminApplication: api.reviewApplication,
     stepUpAdminAuthorization: api.stepUp,
     updateAdminManagedUserState: api.updateState,
   }
@@ -53,8 +59,25 @@ const collaborator = {
 
 const page = <T,>(items: T[]) => ({ items, total: items.length, page: 1, page_size: 10, total_pages: 1 })
 
-function renderScreen() {
-  return render(<MemoryRouter><AdminDataProvider><AdminUsersScreen /></AdminDataProvider></MemoryRouter>)
+function renderScreen(initialEntry = '/') {
+  return render(<MemoryRouter initialEntries={[initialEntry]}><AdminDataProvider><AdminUsersScreen /></AdminDataProvider></MemoryRouter>)
+}
+
+const application = {
+  id: 'application-1', nombres: 'Ada', apellidos: 'Lovelace', correo: 'ada@example.org',
+  area_especializacion: 'Contabilidad', estado: 'PENDIENTE', created_at: '2026-10-01T00:00:00Z',
+  reviewed_at: null, tiene_cv: true, tiene_credencial: true,
+}
+const applicationDetail = {
+  ...application, telefono: '+593999111222', pais: 'Ecuador', ciudad: 'Quito',
+  especialidad_principal: 'Tributación', trabajo_actual: null, numero_licencia: 'LIC-001',
+  entidad_emisora: 'Registro profesional', como_llego_safe: null, codigo_invitacion: null,
+  descripcion_profesional: 'Asesoría a empresas.', modalidad_atencion: 'VIRTUAL',
+  tarifa_referencial: '50.00', dias_disponibles: [1, 3], hora_inicio_referencial: '09:00:00',
+  hora_fin_referencial: '13:00:00', motivo_rechazo: null, reviewed_by: null,
+  evidencia_revision: null, acepta_terminos: true, acepta_validacion: true,
+  archivos: [{ tipo: 'CV', nombre: 'cv.pdf', content_type: 'application/pdf', size_bytes: 100,
+    scan_status: 'LIMPIO', descarga: '/api/v1/admin/applications/application-1/files/CV' }],
 }
 
 describe('AdminUsersScreen', () => {
@@ -62,6 +85,12 @@ describe('AdminUsersScreen', () => {
     api.companies.mockReset().mockResolvedValue(page([company]))
     api.collaborators.mockReset().mockResolvedValue(page([collaborator]))
     api.users.mockReset().mockResolvedValue(page([]))
+    api.applications.mockReset().mockResolvedValue(page([]))
+    api.applicationDetail.mockReset().mockResolvedValue(applicationDetail)
+    api.reviewApplication.mockReset().mockResolvedValue({
+      id: 'application-1', estado: 'APROBADA', reviewed_at: '2026-10-02T12:00:00Z',
+      activation_email_sent: true,
+    })
     api.stepUp.mockReset().mockResolvedValue({ permissions: ['ADMIN_ACCESS'], step_up_valid_until: null })
     api.updateState.mockReset().mockResolvedValue({ id: 'user-1', estado: 'SUSPENDIDO' })
   })
@@ -119,5 +148,77 @@ describe('AdminUsersScreen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/código no es válido/i)
     expect(api.updateState).not.toHaveBeenCalled()
+  })
+
+  it('loads real applications, requires manual evidence and TOTP, then refreshes after approval', async () => {
+    const user = userEvent.setup()
+    api.applications.mockResolvedValue(page([application]))
+    renderScreen('/portal/admin/users?tab=applications')
+
+    expect(await screen.findByText('Ada Lovelace')).toBeVisible()
+    expect(api.applications).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 10 }))
+    await user.click(screen.getByRole('button', { name: 'Revisar' }))
+    expect(await screen.findByRole('dialog', { name: /Ada Lovelace/ })).toBeVisible()
+    expect(screen.getByRole('link', { name: /Descargar hoja de vida/ })).toHaveAttribute(
+      'href', '/api/v1/admin/applications/application-1/files/CV',
+    )
+
+    await user.type(screen.getByLabelText('Código de autenticación MFA'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Aprobar profesional' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/evidencia breve/i)
+    expect(api.stepUp).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Evidencia de revisión manual para aprobar'), 'Registro público consultado; nombre y vigencia coinciden.')
+    await user.click(screen.getByRole('button', { name: 'Aprobar profesional' }))
+
+    await waitFor(() => expect(api.stepUp).toHaveBeenCalledWith('123456'))
+    await waitFor(() => expect(api.reviewApplication).toHaveBeenCalledWith('application-1', {
+      estado: 'APROBADA', evidencia_revision: 'Registro público consultado; nombre y vigencia coinciden.',
+    }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/enlace de activación se envió/i)
+    expect(api.applications).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the review open and does not send a decision if step-up fails', async () => {
+    const user = userEvent.setup()
+    api.applications.mockResolvedValue(page([application]))
+    api.stepUp.mockRejectedValueOnce(new ApiRequestError('Código incorrecto.', 'ADMIN_STEP_UP_INVALID', 403))
+    renderScreen('/portal/admin/users?tab=applications')
+
+    await user.click(await screen.findByRole('button', { name: 'Revisar' }))
+    await user.type(screen.getByLabelText('Evidencia de revisión manual para aprobar'), 'Registro público consultado; nombre y vigencia coinciden.')
+    await user.type(screen.getByLabelText('Código de autenticación MFA'), '000000')
+    await user.click(screen.getByRole('button', { name: 'Aprobar profesional' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/código no es válido/i)
+    expect(screen.getByRole('dialog', { name: /Ada Lovelace/ })).toBeVisible()
+    expect(api.reviewApplication).not.toHaveBeenCalled()
+  })
+
+  it('requires a rejection reason and records a rejection without an activation email', async () => {
+    const user = userEvent.setup()
+    api.applications
+      .mockResolvedValueOnce(page([application]))
+      .mockResolvedValueOnce(page([{ ...application, estado: 'RECHAZADA' }]))
+    api.reviewApplication.mockResolvedValueOnce({
+      id: 'application-1', estado: 'RECHAZADA', reviewed_at: '2026-10-02T12:00:00Z',
+      activation_email_sent: false,
+    })
+    renderScreen('/portal/admin/users?tab=applications')
+
+    await user.click(await screen.findByRole('button', { name: 'Revisar' }))
+    expect(await screen.findByRole('dialog', { name: /Ada Lovelace/ })).toBeVisible()
+    await user.type(await screen.findByLabelText(/MFA$/), '123456')
+    await user.click(screen.getByRole('button', { name: 'Rechazar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/motivo de rechazo/i)
+    expect(api.stepUp).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Motivo de rechazo'), 'La credencial no coincide con la fuente consultada.')
+    await user.click(screen.getByRole('button', { name: 'Rechazar' }))
+    await waitFor(() => expect(api.stepUp).toHaveBeenCalledWith('123456'))
+    await waitFor(() => expect(api.reviewApplication).toHaveBeenCalledWith('application-1', {
+      estado: 'RECHAZADA', motivo_rechazo: 'La credencial no coincide con la fuente consultada.',
+    }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/rechazada/i)
   })
 })
