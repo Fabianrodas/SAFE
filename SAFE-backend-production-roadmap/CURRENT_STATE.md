@@ -1,6 +1,6 @@
 # CURRENT STATE
 
-## Checkpoint 2026-10-02 - COL-S6-07 verificada; COL-S6-08 siguiente
+## Fase activa 2026-10-02 - COL-S6-08 aceptar/rechazar y cita atómica
 
 - COL-S6-06 quedo implementada y verificada. D54 define agenda recurrente en hora local de la zona IANA del colaborador; horas exactas `HH:mm`; intervalos semiabiertos; sin cruce de medianoche; bloques adyacentes permitidos y cualquier solapamiento prohibido entre modalidades. La modalidad heredada `NULL` sigue siendo comodin. Las citas existentes conservan sus snapshots UTC.
 - **Backend COL-S6-06:** GET/PATCH del perfil propio incluye agenda y `disponibilidad_version`. El PATCH valida zona, modalidad, propiedad de IDs y rangos, y actualiza perfil/agendas en una transaccion bajo lock. Version obsoleta distinta da 409; reintento identico es no-op. Migracion `0024_collaborator_availability` agrega versionado, preflight contra solapamientos y exclusion GiST diferida; downgrade conserva filas de agenda.
@@ -20,7 +20,8 @@
 - **Hallazgos no bloqueantes:** Vite advierte que el bundle JavaScript principal supera 500 kB (~1.266 MB sin comprimir); el code-splitting queda para hardening posterior. ESLint conserva 77 avisos heredados; la impureza nueva de `Date.now()` en render se corrigio y lint final quedo en 0 errores.
 - **QA manual acumulada:** S6-06: agregar/editar/quitar horarios, adyacencia/solapamiento, zona/modalidad, conservar modalidad heredada, conflicto concurrente y regresion COL-S6-05. S6-07: revisar lista propia/paginacion; abrir pendiente y confirmar ausencia de correo, telefono, RUC, representante y datos fiscales; pegar deep link propio y recargar; forzar error de red y reintentar; confirmar que contacto/cita aparecen solo liberados; verificar ausencia de aceptar/rechazar hasta S6-08 y revisar copy/layout.
 - **Estado QA:** el usuario autorizo continuar el roadmap. Segun el protocolo, `✅†` permite avanzar y no afirma inspeccion manual; las pruebas visuales acumuladas siguen para el cierre global.
-- **Siguiente fase:** `COL-S6-08`, aceptar/rechazar y crear cita atomica. Mantener D06 OPEN para proveedor real; limitar esta fase a SAFE_MOCK y no introducir cobros/reembolsos reales. Reconstruir pagos/slots y probar carreras de aceptacion/solapamiento antes de modificar.
+- **Contrato COL-S6-08 decidido (D55):** aceptar solo `ENVIADA`, revalidar el slot UTC bajo el lock de reserva, crear una cita `CONFIRMADA` única y liberar contacto en la misma transacción; rechazo exige motivo 10–500. Un aprobado `SAFE_MOCK` se marca `REEMBOLSADO` junto con un evento `payment.refunded`; pago pendiente, múltiple o de proveedor externo falla cerrado. D06 sigue OPEN y no se llaman proveedores externos.
+- **Baseline COL-S6-08 antes de código:** backend 398 passed, Ruff/formato/mypy/compileall/Alembic PASS; frontend 173 passed, lint 0 errores/77 avisos heredados, build PASS; Playwright 40/40 en producción; `safe_dev` en `0024_collaborator_availability`. Próximo paso: escribir primero pruebas API/unitarias para propiedad, estados, carreras y reembolso simulado.
 
 ## Checkpoint 2026-10-01 - COL-S2-04 implementada y verificada
 
