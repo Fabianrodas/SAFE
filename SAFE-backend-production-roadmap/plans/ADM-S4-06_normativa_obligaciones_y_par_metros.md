@@ -26,18 +26,18 @@ Administrar normas/parámetros con vigencia coherente y trazabilidad.
 5. tests existentes;
 6. conversación del usuario solo para decisiones nuevas.
 
-## DECISION GATE
+## DECISION GATE — D59 cerrado
 
-Changes that alter historical outputs need explicit effective dating
+Las reglas y parámetros que afectan cálculos usan versiones fechadas, efectivas solo desde una fecha futura respecto a la fecha de PostgreSQL. El reemplazo cierra la versión activa anterior el día previo (rangos inclusivos), registra ambos cambios en la misma transacción y rechaza solapamientos; instancias generadas conservan sus snapshots y no se recalculan. D02 (revisión por experto de fórmulas tributarias antes de producción) sigue abierto: esta fase no carga tasas ni marca fórmulas como revisadas.
 
-No continuar más allá del punto que dependa de una decisión abierta.
+El usuario autorizó expresamente decidir sin intervención humana y diferir su QA manual al cierre global. Ver D59 en `14_DECISIONS_GATES.md`.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
+- [x] **1. Reconstruir contexto.** HEAD `aa7c8bf`, árbol limpio. ADM-S2-01 y UE-S4-08 están implementadas por el agente; la QA manual acumulada permanece diferida por instrucción explícita. Se revisaron código, esquema heredado, reglas de obligación y estado.
+- [x] **2. Baseline antes de cambiar código.** `backend/check.py` PASS **7/7**, pytest **467/467**, Ruff, formato, mypy 156 archivos, compileall y Alembic current/head `0028_plan_sale_availability`. `PYTEST_ADDOPTS='--basetemp=.pytest-adm-s4-06-baseline-check -p no:cacheprovider'` evita el error previo del cleanup temporal de AppData. Frontend vigente: `build:ci` PASS, Vitest **245/245 en 45 archivos**, ESLint **0 errores/74 warnings**; Playwright producción **33 pasaron/16 omitidos**, tras repetición pasan email y catálogo.
+- [x] **3. Capturar comportamiento actual.** `AdminParametersScreen` sirve las cuatro entidades tributarias y auditoría desde `AdminDataContext` semilla; su `upsertEntity` crea auditoría efímera local. Regla/valor ya tienen campos `vigente_desde/hasta`, pero el UNIQUE global en `parametro_normativo.codigo` impide múltiples versiones. `safe_dev` local en 0028 tiene cinco obligaciones y cero normas, reglas, parámetros o instancias; la UI debe dejar de mostrar el seed en el área tributaria.
+- [x] **4. Definir contrato mínimo.** GET agregado del catálogo tributario y auditoría; escrituras ADMIN con `ADMIN_ACCESS`, step-up TOTP, CSRF y auditoría transaccional. Normas/obligaciones no se borran; reglas/parámetros efectivos se versionan hacia adelante. D59 fija rangos inclusivos sin retroactividad ni recálculo de instancias. Validación de fórmulas no ejecuta ni reemplaza revisión experta D02.
 - [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
 - [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
 - [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.

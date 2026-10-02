@@ -14,6 +14,15 @@
 - **QA manual pendiente al cierre global:** administrar un plan de prueba con step-up válido/inválido; confirmar contrato bloqueado con historial y disponibilidad de venta editable; ocultar y comprobar renovación existente/nuevo cambio bloqueado; revisar roles DB-backed; alta de un plan con límites válidos y rechazo de inválidos; probar catálogo, checkout y suscripción con código nuevo; revisar refresh, errores recuperables y diseño/copy; repetir regresión de ADM-S6-04.
 - **Siguiente fase:** `ADM-S4-06`, orden 60/86 — normativa, obligaciones y parámetros.
 
+## ADM-S4-06 en curso - 2026-10-02
+
+- **Baseline:** backend `check.py` PASS 7/7, pytest 467/467, Alembic current/head 0028. Se aisló pytest en `.pytest-adm-s4-06-baseline-check` para evitar que el cleanup toque temporales protegidos de AppData. Frontend de HEAD: build:ci PASS, Vitest 245/245, ESLint 0 errores/74 warnings; Playwright preview producción 33 pasó y 16 omitidos por fixtures/credenciales ausentes.
+- **Dependencias:** ADM-S2-01 y UE-S4-08 implementadas por agente; QA manual queda pospuesta al cierre global por instrucción del usuario.
+- **Comportamiento actual:** la pestaña Tributarios de `AdminParametersScreen` lee obligaciones, reglas, normas, parámetros y auditoría desde seed local. La DB local segura `safe_dev` está en 0028, con cinco obligaciones sembradas y cero normas, reglas, parámetros o instancias generadas.
+- **Hallazgo estructural:** `parametro_normativo_codigo_key UNIQUE(codigo)` impide guardar más de una versión aunque el evaluador selecciona parámetros por fecha. Migración planeada para permitir versiones con el mismo código y excluir solapamientos de rangos activos.
+- **Decisión D59:** el usuario autorizó resolver la vigencia hacia adelante sin pedir intervención. Versiones efectivas no se editan retroactivamente; la nueva versión empieza después de CURRENT_DATE y cierra la anterior el día previo; auditoría captura cierre e inserción en la misma transacción. Instancias generadas no se reescriben. La sintaxis de fórmula se valida sin ejecutarla; D02 sigue siendo revisión experta antes de producción.
+- **Siguiente:** TDD de migración, catálogo y mutaciones ADMIN; después integrar exclusivamente el área Tributarios sin quitar los mocks de Indicadores, Simulador u Otros catálogos.
+
 ## Investigación inicial ADM-S3-05 (supersedida) - 2026-10-02
 
 - **Inicio seguro:** HEAD era 02c0f3d y el arbol estaba limpio. Aun no cambia codigo de producto; D58 y la investigacion se registran en un commit documental separado.
