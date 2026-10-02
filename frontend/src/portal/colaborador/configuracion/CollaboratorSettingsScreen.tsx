@@ -13,9 +13,10 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import { DOCUMENTOS_LEGALES } from '@/portal/configuracion/catalogo'
 import { useTemaPreferencia } from '@/portal/configuracion/useTemaPreferencia'
 import { EliminarCuentaColaboradorModal } from '@/portal/colaborador/configuracion/EliminarCuentaColaboradorModal'
-import type { CategoriaNotificacionColaborador, FrecuenciaNotificacionColaborador } from '@/portal/types'
+import type { CollaboratorNotificationCategory, CollaboratorNotificationFrequency } from '@/api/public'
+import { useOwnCollaboratorNotificationPreferences } from './use-own-collaborator-notification-preferences'
 
-const FILAS_NOTIFICACION: { categoria: CategoriaNotificacionColaborador; label: string }[] = [
+const FILAS_NOTIFICACION: { categoria: CollaboratorNotificationCategory; label: string }[] = [
   { categoria: 'NEW_REQUEST', label: 'Nuevas solicitudes de citas' },
   { categoria: 'APPOINTMENT_REMINDER', label: 'Confirmaciones y recordatorios' },
   { categoria: 'CANCELLATION_RESCHEDULE', label: 'Cancelaciones y reagendamiento' },
@@ -23,7 +24,7 @@ const FILAS_NOTIFICACION: { categoria: CategoriaNotificacionColaborador; label: 
   { categoria: 'PRODUCT_UPDATES', label: 'Novedades y actualizaciones' },
 ]
 
-const OPCIONES_FRECUENCIA: { valor: FrecuenciaNotificacionColaborador; etiqueta: string }[] = [
+const OPCIONES_FRECUENCIA: { valor: CollaboratorNotificationFrequency; etiqueta: string }[] = [
   { valor: 'INMEDIATA', etiqueta: 'Inmediata' },
   { valor: 'DIARIA', etiqueta: 'Diaria' },
   { valor: 'SEMANAL', etiqueta: 'Semanal' },
@@ -36,8 +37,8 @@ type PasswordForm = { actual: string; nueva: string; confirma: string }
 export function CollaboratorSettingsScreen() {
   const navigate = useNavigate()
   const { user, toggleMfa } = useAuth()
-  const { preferencias, actualizarPreferencia, preferenciasNotificacionColaborador, actualizarPreferenciaNotificacionColaborador } =
-    usePortalData()
+  const { preferencias, actualizarPreferencia } = usePortalData()
+  const notificationPreferences = useOwnCollaboratorNotificationPreferences()
   const [tema, setTema] = useTemaPreferencia()
 
   const [pwd, setPwd] = useState<PasswordForm>({ actual: '', nueva: '', confirma: '' })
@@ -178,6 +179,15 @@ export function CollaboratorSettingsScreen() {
 
       <Card as="section" padding="lg">
         <h2 className="text-[16px] font-semibold text-ink-900">Notificaciones</h2>
+        {notificationPreferences.isLoading && (
+          <p role="status" className="mt-3.5 text-[13px] text-ink-500">Cargando tus preferencias…</p>
+        )}
+        {notificationPreferences.error && (
+          <div role="alert" className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger-soft px-3.5 py-2.5">
+            <span className="text-[13px] font-medium text-destructive">{notificationPreferences.error}</span>
+            <Button variant="outline" onClick={notificationPreferences.reload}>Reintentar</Button>
+          </div>
+        )}
         <div className="mt-3.5 hidden grid-cols-[1fr_140px_180px] gap-3 border-b border-line-soft pb-2.5 sm:grid">
           <span className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">
             Tipo de notificación
@@ -187,8 +197,9 @@ export function CollaboratorSettingsScreen() {
         </div>
         <div className="mt-2 flex flex-col divide-y divide-line-soft sm:mt-0">
           {FILAS_NOTIFICACION.map((fila) => {
-            const pref = preferenciasNotificacionColaborador.find((p) => p.categoria === fila.categoria)
+            const pref = notificationPreferences.preferences.find((p) => p.categoria === fila.categoria)
             if (!pref) return null
+            const saving = notificationPreferences.savingCategory === fila.categoria
             return (
               <div
                 key={fila.categoria}
@@ -196,21 +207,20 @@ export function CollaboratorSettingsScreen() {
               >
                 <span className="text-[13.5px] font-medium text-ink-900">{fila.label}</span>
                 <Switch
-                  checked={pref.correoActivo}
-                  onCheckedChange={() =>
-                    actualizarPreferenciaNotificacionColaborador(fila.categoria, { correoActivo: !pref.correoActivo })
-                  }
+                  checked={pref.correo_activo}
+                  disabled={saving}
+                  onCheckedChange={() => void notificationPreferences.update(fila.categoria, {
+                    correo_activo: !pref.correo_activo,
+                  })}
                   label={`Correo: ${fila.label}`}
                 />
                 <Select
                   value={pref.frecuencia}
-                  onValueChange={(v) =>
-                    actualizarPreferenciaNotificacionColaborador(fila.categoria, {
-                      frecuencia: v as FrecuenciaNotificacionColaborador,
-                    })
-                  }
+                  onValueChange={(v) => void notificationPreferences.update(fila.categoria, {
+                    frecuencia: v as CollaboratorNotificationFrequency,
+                  })}
                 >
-                  <SelectTrigger aria-label={`Frecuencia: ${fila.label}`} className="w-full sm:w-[180px]">
+                  <SelectTrigger aria-label={`Frecuencia: ${fila.label}`} className="w-full sm:w-[180px]" disabled={saving}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

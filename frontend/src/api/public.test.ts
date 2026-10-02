@@ -49,6 +49,10 @@ import {
   updateCompanyObligationReminder,
   getNotifications,
   markNotificationRead,
+  getCollaboratorNotificationPreferences,
+  updateCollaboratorNotificationPreference,
+  getCollaboratorNotifications,
+  markCollaboratorNotificationRead,
   updateOwnedCompany,
   validateCompanyRuc,
   verifyEmail,
@@ -1082,6 +1086,43 @@ describe('public SAFE API client', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/notifications/notice-1/read', expect.objectContaining({
       method: 'PATCH',
       headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-read' }),
+    }))
+  })
+
+  it('persists collaborator notification preferences and reads its private inbox', async () => {
+    const preferences = { items: [{ categoria: 'NEW_REQUEST', correo_activo: true, frecuencia: 'INMEDIATA' }] }
+    const preference = { categoria: 'NEW_REQUEST', correo_activo: false, frecuencia: 'SEMANAL' }
+    const inbox = { items: [{ id: 'collaborator-notice', tipo: 'NEW_REQUEST', leida: false }] }
+    const read = { id: 'collaborator-notice', leida: true, read_at: '2026-10-02T12:00:00Z' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(preferences), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-collaborator-pref' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(preference), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(inbox), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-collaborator-read' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(read), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCollaboratorNotificationPreferences()).resolves.toEqual(preferences)
+    await expect(updateCollaboratorNotificationPreference('NEW_REQUEST', {
+      correo_activo: false,
+      frecuencia: 'SEMANAL',
+    })).resolves.toEqual(preference)
+    await expect(getCollaboratorNotifications()).resolves.toEqual(inbox)
+    await expect(markCollaboratorNotificationRead('collaborator-notice')).resolves.toEqual(read)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/collaborators/me/notification-preferences', {
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/collaborators/me/notification-preferences/NEW_REQUEST', expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({ correo_activo: false, frecuencia: 'SEMANAL' }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/collaborators/me/notifications', {
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(6, '/api/v1/collaborators/me/notifications/collaborator-notice/read', expect.objectContaining({
+      method: 'PATCH',
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-collaborator-read' }),
     }))
   })
 

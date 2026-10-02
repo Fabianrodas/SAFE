@@ -25,7 +25,8 @@ function PortalTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { user } = useAuth()
   const esColaborador = user?.role === 'COLABORADOR'
   const alertItems = useAlertItems()
-  const notificationItems = useNotificationItems()
+  const notificationFeed = useNotificationItems()
+  const notificationItems = notificationFeed.items
 
   const togglePanel = (panel: OpenPanel) => setOpenPanel((current) => (current === panel ? null : panel))
 
@@ -98,6 +99,9 @@ function PortalTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
               emptyMessage="Aún no hay notificaciones."
               onClose={() => setOpenPanel(null)}
               onNavigate={irANotificaciones}
+              isLoading={notificationFeed.isLoading}
+              error={notificationFeed.error}
+              onRetry={notificationFeed.reload}
             />
           )}
         </div>

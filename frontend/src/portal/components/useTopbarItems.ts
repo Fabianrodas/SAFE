@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
-import { getNotifications, markNotificationRead, processTaxReminders, type ApiNotification } from '@/api/public'
+import {
+  getCollaboratorNotifications,
+  getNotifications,
+  markCollaboratorNotificationRead,
+  markNotificationRead,
+  processTaxReminders,
+  type ApiNotification,
+} from '@/api/public'
 import { notificaciones, obligaciones } from '@/portal/data/semilla-portal'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { HOY_OBLIGACIONES } from '@/portal/obligaciones/calculo'
@@ -27,32 +34,50 @@ export function useAlertItems(): PanelItem[] {
     }))
 }
 
-export function useNotificationItems(processRemindersOnLoad = false): PanelItem[] {
+export function useNotificationItems(processRemindersOnLoad = false) {
   const { user } = useAuth()
-  const { notificacionesColaborador, serverOwnedCompanyIds } = usePortalData()
+  const { serverOwnedCompanyIds } = usePortalData()
   const [persistedItems, setPersistedItems] = useState<ApiNotification[]>([])
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
   const esEmpresaPersistida = user?.role === 'EMPRESA' && serverOwnedCompanyIds.size > 0
+  const esColaborador = user?.role === 'COLABORADOR'
+  const feedKey = esEmpresaPersistida || esColaborador
+    ? `${user?.role}:${user?.userId ?? ''}:${version}:${processRemindersOnLoad ? 1 : 0}`
+    : null
 
   useEffect(() => {
-    if (!esEmpresaPersistida) return
+    if (!feedKey) return
     let active = true
-    const load = processRemindersOnLoad
-      ? processTaxReminders().catch(() => undefined).then(() => getNotifications())
-      : getNotifications()
+    const load = esColaborador
+      ? getCollaboratorNotifications()
+      : processRemindersOnLoad
+        ? processTaxReminders().catch(() => undefined).then(() => getNotifications())
+        : getNotifications()
     void load
       .then((result) => {
-        if (active) setPersistedItems(result.items)
+        if (active) {
+          setPersistedItems(result.items)
+          setLoadError(null)
+          setLoadedKey(feedKey)
+        }
       })
-      .catch(() => {
-        if (active) setPersistedItems([])
+      .catch((cause: unknown) => {
+        if (active) {
+          setPersistedItems([])
+          setLoadError(cause instanceof Error ? cause.message : 'No se pudieron cargar tus notificaciones.')
+          setLoadedKey(feedKey)
+        }
       })
     return () => {
       active = false
     }
-  }, [esEmpresaPersistida, processRemindersOnLoad, user?.userId])
+  }, [esColaborador, feedKey, processRemindersOnLoad])
 
-  if (esEmpresaPersistida) {
-    return persistedItems.map((item) => ({
+  const isPersistedFeed = esEmpresaPersistida || esColaborador
+  const items: PanelItem[] = isPersistedFeed
+    ? loadedKey === feedKey ? persistedItems.map((item) => ({
       id: item.id,
       titulo: item.titulo,
       mensaje: item.mensaje,
@@ -61,28 +86,20 @@ export function useNotificationItems(processRemindersOnLoad = false): PanelItem[
       ...(item.leida
         ? {}
         : {
-            onSelect: async () => {
-              try {
-                await markNotificationRead(item.id)
+          onSelect: async () => {
+            try {
+                if (esColaborador) await markCollaboratorNotificationRead(item.id)
+                else await markNotificationRead(item.id)
                 setPersistedItems((current) => current.map((notice) =>
                   notice.id === item.id ? { ...notice, leida: true } : notice,
                 ))
-              } catch {
-                // The notification stays unread if the server cannot persist the read state.
+                setLoadError(null)
+              } catch (cause) {
+                setLoadError(cause instanceof Error ? cause.message : 'No se pudo marcar la notificación como leída.')
               }
             },
           }),
-    }))
-  }
-
-  return user?.role === 'COLABORADOR'
-    ? notificacionesColaborador.map((n) => ({
-        id: n.id,
-        titulo: n.titulo,
-        mensaje: n.mensaje,
-        fecha: formatFecha(n.createdAt.slice(0, 10)),
-        tono: n.leida ? 'neutro' : 'atencion',
-      }))
+    })) : []
     : notificaciones.map((n) => ({
         id: n.id,
         titulo: n.titulo,
@@ -90,4 +107,11 @@ export function useNotificationItems(processRemindersOnLoad = false): PanelItem[
         fecha: n.fecha,
         tono: n.leida ? 'neutro' : 'atencion',
       }))
+
+  return {
+    items,
+    isLoading: isPersistedFeed && loadedKey !== feedKey,
+    error: loadedKey === feedKey ? loadError : null,
+    reload: () => setVersion((current) => current + 1),
+  }
 }

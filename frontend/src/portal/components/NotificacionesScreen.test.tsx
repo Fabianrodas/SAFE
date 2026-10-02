@@ -7,14 +7,19 @@ const notification = vi.hoisted(() => ({
 }))
 
 vi.mock('./useTopbarItems', () => ({
-  useNotificationItems: () => [{
-    id: 'notice-1',
-    titulo: 'Vence pronto: IVA',
-    mensaje: 'Vence el 29/09/2026.',
-    fecha: '29 sep 2026',
-    tono: 'atencion',
-    onSelect: notification.onSelect,
-  }],
+  useNotificationItems: () => ({
+    items: [{
+      id: 'notice-1',
+      titulo: 'Vence pronto: IVA',
+      mensaje: 'Vence el 29/09/2026.',
+      fecha: '29 sep 2026',
+      tono: 'atencion',
+      onSelect: notification.onSelect,
+    }],
+    isLoading: false,
+    error: null,
+    reload: vi.fn(),
+  }),
 }))
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))

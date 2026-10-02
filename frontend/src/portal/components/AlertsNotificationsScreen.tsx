@@ -8,11 +8,17 @@ export function AlertsNotificationsScreen({
   descripcion,
   items,
   emptyMessage,
+  isLoading = false,
+  error = null,
+  onRetry,
 }: {
   titulo: string
   descripcion: string
   items: PanelItem[]
   emptyMessage: string
+  isLoading?: boolean
+  error?: string | null
+  onRetry?: () => void
 }) {
   const navigate = useNavigate()
 
@@ -31,7 +37,14 @@ export function AlertsNotificationsScreen({
         <p className="mt-1.5 text-[14.5px] text-ink-700">{descripcion}</p>
       </div>
 
-      {items.length === 0 ? (
+      {isLoading && <p role="status" className="rounded-xl border border-dashed border-line py-10 text-center text-[13.5px] text-ink-500">Cargando notificaciones…</p>}
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card p-4.5">
+          <p className="text-[13.5px] text-destructive">{error}</p>
+          {onRetry && <button type="button" onClick={onRetry} className="text-[13px] font-semibold text-navy-600 hover:underline">Reintentar</button>}
+        </div>
+      )}
+      {isLoading || error ? null : items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line py-10 text-center text-[13.5px] text-ink-500">
           {emptyMessage}
         </p>

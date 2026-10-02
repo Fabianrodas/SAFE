@@ -14,19 +14,16 @@ import {
 import { useAuth } from '@/auth/AuthContext'
 import type {
   Cita,
-  CategoriaNotificacionColaborador,
   ColaboradorMarketplace,
   Empresa,
   EspecialidadColaboradorRelacion,
   HorarioDisponibilidad,
   MetodoPago,
   ModalidadAtencion,
-  NotificacionColaborador,
   NuevoMetodoPago,
   ObligacionEmpresa,
   PagoSuscripcion,
   PlanCodigo,
-  PreferenciaNotificacionColaborador,
   PreferenciaUsuario,
   RegistroFinanciero,
   ServicioProfesional,
@@ -57,8 +54,6 @@ import { diaSemanaIso } from './marketplace/calculo'
 import { detectarMarca } from './plan/calculo'
 import {
   CITAS_COLABORADOR_SEMILLA,
-  NOTIFICACIONES_COLABORADOR_SEMILLA,
-  PREFERENCIAS_NOTIFICACION_COLABORADOR_SEMILLA,
   SOLICITUDES_COLABORADOR_SEMILLA,
 } from './colaborador/semilla'
 import type { ServiceIconKey } from './colaborador/iconos-servicio'
@@ -185,14 +180,6 @@ type PortalDataContextValue = {
   ) => { ok: true; cita: Cita } | { ok: false; motivo: string }
   rechazarSolicitudColaborador: (solicitudId: string, motivoRechazo: string) => boolean
   citasColaborador: Cita[]
-  notificacionesColaborador: NotificacionColaborador[]
-  marcarNotificacionColaboradorLeida: (id: string) => void
-  marcarTodasNotificacionesColaboradorLeidas: () => void
-  preferenciasNotificacionColaborador: PreferenciaNotificacionColaborador[]
-  actualizarPreferenciaNotificacionColaborador: (
-    categoria: CategoriaNotificacionColaborador,
-    patch: Partial<Pick<PreferenciaNotificacionColaborador, 'correoActivo' | 'frecuencia'>>,
-  ) => void
 }
 
 const PortalDataContext = createContext<PortalDataContextValue | null>(null)
@@ -333,13 +320,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     HORARIOS_DISPONIBILIDAD.filter((h) => h.colaboradorId === colaboradorPerfil.id),
   )
   const [citasColaborador, setCitasColaborador] = useState<Cita[]>(CITAS_COLABORADOR_SEMILLA)
-  const [notificacionesColaborador, setNotificacionesColaborador] = useState<NotificacionColaborador[]>(
-    NOTIFICACIONES_COLABORADOR_SEMILLA,
-  )
-  const [preferenciasNotificacionColaborador, setPreferenciasNotificacionColaborador] = useState<
-    PreferenciaNotificacionColaborador[]
-  >(PREFERENCIAS_NOTIFICACION_COLABORADOR_SEMILLA)
-
   useEffect(() => {
     if (user?.role !== 'EMPRESA') return
     let active = true
@@ -700,23 +680,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     return true
   }
 
-  const marcarNotificacionColaboradorLeida = (id: string) => {
-    setNotificacionesColaborador((current) => current.map((n) => (n.id === id ? { ...n, leida: true } : n)))
-  }
-
-  const marcarTodasNotificacionesColaboradorLeidas = () => {
-    setNotificacionesColaborador((current) => current.map((n) => ({ ...n, leida: true })))
-  }
-
-  const actualizarPreferenciaNotificacionColaborador = (
-    categoria: CategoriaNotificacionColaborador,
-    patch: Partial<Pick<PreferenciaNotificacionColaborador, 'correoActivo' | 'frecuencia'>>,
-  ) => {
-    setPreferenciasNotificacionColaborador((current) =>
-      current.map((p) => (p.categoria === categoria ? { ...p, ...patch } : p)),
-    )
-  }
-
   return (
     <PortalDataContext.Provider
       value={{
@@ -777,11 +740,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         aceptarSolicitudColaborador,
         rechazarSolicitudColaborador,
         citasColaborador,
-        notificacionesColaborador,
-        marcarNotificacionColaboradorLeida,
-        marcarTodasNotificacionesColaboradorLeidas,
-        preferenciasNotificacionColaborador,
-        actualizarPreferenciaNotificacionColaborador,
       }}
     >
       {children}

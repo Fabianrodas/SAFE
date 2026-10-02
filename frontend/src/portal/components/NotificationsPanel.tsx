@@ -16,12 +16,18 @@ export function NotificationsPanel({
   emptyMessage,
   onClose,
   onNavigate,
+  isLoading = false,
+  error = null,
+  onRetry,
 }: {
   title: string
   items: PanelItem[]
   emptyMessage: string
   onClose: () => void
   onNavigate: () => void
+  isLoading?: boolean
+  error?: string | null
+  onRetry?: () => void
 }) {
   return (
     <div
@@ -39,14 +45,21 @@ export function NotificationsPanel({
         </button>
       </div>
       <div className="max-h-80 overflow-auto">
-        {items.length === 0 && (
+        {isLoading && <p role="status" className="px-3.5 py-5 text-center text-[13px] text-ink-500">Cargando notificaciones…</p>}
+        {error && (
+          <div role="alert" className="flex flex-col items-center gap-2.5 px-3.5 py-5 text-center">
+            <span className="text-[13px] text-destructive">{error}</span>
+            {onRetry && <button type="button" onClick={onRetry} className="text-[12.5px] font-semibold text-navy-600 hover:underline">Reintentar</button>}
+          </div>
+        )}
+        {!isLoading && !error && items.length === 0 && (
           <p className="px-3.5 py-5 text-center text-[13px] leading-relaxed text-ink-500">{emptyMessage}</p>
         )}
         {items.map((item) => (
           <button
             type="button"
             key={item.id}
-            onClick={onNavigate}
+            onClick={() => { void Promise.resolve(item.onSelect?.()).then(onNavigate) }}
             className="block w-full border-b border-line/70 px-3.5 py-2.5 text-left last:border-b-0 hover:bg-surface"
           >
             <div className="flex items-center gap-2">
