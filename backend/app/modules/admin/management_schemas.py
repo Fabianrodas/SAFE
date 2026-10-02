@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 AccountState = Literal["ACTIVO", "BLOQUEADO", "SUSPENDIDO", "INACTIVO"]
 CompanyState = Literal["ACTIVA", "INCOMPLETA", "SUSPENDIDA", "INACTIVA"]
@@ -102,6 +102,7 @@ class AdminManagedCollaborator(BaseModel):
     approved_at: datetime
     created_at: datetime
     specialties: list[str]
+    active_appointments: int = Field(ge=0)
 
 
 class AdminManagedCollaboratorsPage(AdminManagementPage):

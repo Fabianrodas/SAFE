@@ -26,6 +26,11 @@ from tests.integration.api.test_company_registration import (
     _login,
     _registration_payload,
 )
+from tests.integration.api.test_financial_drafts import _register_company
+from tests.integration.api.test_marketplace_search import (
+    _cleanup_marketplace,
+    _create_professional,
+)
 
 _MANAGEMENT_USERS = "/api/v1/admin/management/users"
 _MANAGEMENT_COMPANIES = "/api/v1/admin/management/companies"
@@ -273,6 +278,122 @@ async def test_admin_can_suspend_and_reactivate_account_with_audit_and_session_r
 
 
 @pytest.mark.asyncio
+async def test_admin_suspension_hides_collaborator_from_marketplace_and_reactivation_restores_it(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    requester_id, requester_email = await create_company_user(db_session)
+    requester_settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    profile: tuple[UUID, UUID, UUID, UUID] | None = None
+    admin_id: UUID | None = None
+    admin_settings: Settings | None = None
+    credentials: str | None = None
+    try:
+        async with api_client(requester_settings) as requester:
+            company_id, _ = await _register_company(db_session, requester, requester_email)
+            profile = await _create_professional(
+                db_session,
+                names=("Lifecycle", "Visibility Target"),
+                specialty_code="TRIBUTARIO",
+                rate=35,
+                profession="Abogada",
+            )
+            collaborator_id = profile[2]
+            request_id = await db_session.scalar(
+                text(
+                    "INSERT INTO public.solicitud_contacto "
+                    "(empresa_id,colaborador_id,descripcion,estado) "
+                    "VALUES (:company,:collaborator,'Suspension warning fixture',"
+                    "'CONTACTO_LIBERADO') RETURNING solicitud_contacto_id"
+                ),
+                {"company": UUID(company_id), "collaborator": collaborator_id},
+            )
+            appointment_id = await db_session.scalar(
+                text(
+                    "INSERT INTO public.cita "
+                    "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,"
+                    "modalidad,estado) "
+                    "VALUES (:request,:collaborator,clock_timestamp()+make_interval(days=>1),"
+                    "clock_timestamp()+make_interval(days=>1,mins=>60),'VIRTUAL','CONFIRMADA') "
+                    "RETURNING cita_id"
+                ),
+                {"request": request_id, "collaborator": collaborator_id},
+            )
+            await db_session.commit()
+            visible = await requester.get(
+                "/api/v1/marketplace/professionals", params={"q": "Lifecycle Visibility"}
+            )
+            assert visible.status_code == 200, visible.text
+            assert [item["id"] for item in visible.json()["items"]] == [str(collaborator_id)]
+
+            admin_id, admin_settings, credentials = await _admin_session(
+                migrated_database, db_session
+            )
+            admin_email, secret = credentials.split("|", maxsplit=1)
+            async with api_client(admin_settings) as admin:
+                csrf = await _login_admin(admin, admin_email, secret)
+                await db_session.execute(
+                    text(
+                        "UPDATE public.sesion_usuario SET admin_step_up_at=now() "
+                        "WHERE usuario_id=:id"
+                    ),
+                    {"id": admin_id},
+                )
+                await db_session.commit()
+                managed = await admin.get(
+                    _MANAGEMENT_COLLABORATORS,
+                    params={"q": "Lifecycle Visibility", "estado_cuenta": "ACTIVO"},
+                )
+                assert managed.status_code == 200, managed.text
+                assert managed.json()["items"][0]["active_appointments"] == 1
+                suspended = await admin.patch(
+                    f"{_MANAGEMENT_USERS}/{profile[0]}/state",
+                    json={"estado": "SUSPENDIDO"},
+                    headers={"X-CSRF-Token": csrf},
+                )
+                assert suspended.status_code == 200, suspended.text
+
+                hidden_from_search = await requester.get(
+                    "/api/v1/marketplace/professionals",
+                    params={"q": "Lifecycle Visibility"},
+                )
+                hidden_profile = await requester.get(
+                    f"/api/v1/marketplace/professionals/{collaborator_id}"
+                )
+                assert hidden_from_search.status_code == 200, hidden_from_search.text
+                assert hidden_from_search.json()["items"] == []
+                assert hidden_profile.status_code == 404
+                assert (
+                    await db_session.scalar(
+                        text("SELECT estado FROM public.cita WHERE cita_id=:id"),
+                        {"id": appointment_id},
+                    )
+                    == "CONFIRMADA"
+                )
+
+                reactivated = await admin.patch(
+                    f"{_MANAGEMENT_USERS}/{profile[0]}/state",
+                    json={"estado": "ACTIVO"},
+                    headers={"X-CSRF-Token": csrf},
+                )
+                assert reactivated.status_code == 200, reactivated.text
+
+            visible_again = await requester.get(
+                "/api/v1/marketplace/professionals", params={"q": "Lifecycle Visibility"}
+            )
+            assert visible_again.status_code == 200, visible_again.text
+            assert [item["id"] for item in visible_again.json()["items"]] == [str(collaborator_id)]
+    finally:
+        if profile is not None:
+            await _cleanup_marketplace(db_session, requester_id, company_id, [profile])
+        else:
+            await _cleanup_registration(db_session, requester_id, company_id)
+            await cleanup_user(db_session, requester_id)
+        if admin_id is not None:
+            await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
 async def test_admin_state_endpoint_rejects_admin_targets_and_financial_mass_assignment(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
@@ -494,6 +615,37 @@ async def test_admin_company_and_collaborator_pages_are_filtered_bounded_and_saf
             ),
             {"collaborator": collaborator_id, "specialty": specialty_id},
         )
+        for days_from_now, appointment_state in (
+            (1, "PROGRAMADA"),
+            (2, "CONFIRMADA"),
+            (3, "CANCELADA"),
+            (4, "COMPLETADA"),
+            (-1, "CONFIRMADA"),
+        ):
+            request_id = await db_session.scalar(
+                text(
+                    "INSERT INTO public.solicitud_contacto "
+                    "(empresa_id,colaborador_id,descripcion,estado) "
+                    "VALUES (:company,:collaborator,'Admin appointment warning fixture',"
+                    "'CONTACTO_LIBERADO') RETURNING solicitud_contacto_id"
+                ),
+                {"company": company_id, "collaborator": collaborator_id},
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.cita "
+                    "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,"
+                    "modalidad,estado) "
+                    "VALUES (:request,:collaborator,clock_timestamp()+make_interval(days=>:days),"
+                    "clock_timestamp()+make_interval(days=>:days,mins=>30),'VIRTUAL',:state)"
+                ),
+                {
+                    "request": request_id,
+                    "collaborator": collaborator_id,
+                    "days": days_from_now,
+                    "state": appointment_state,
+                },
+            )
         await db_session.commit()
 
         async with api_client(admin_settings) as admin:
@@ -527,12 +679,26 @@ async def test_admin_company_and_collaborator_pages_are_filtered_bounded_and_saf
         assert collaborator_page["total"] == 1
         assert collaborator_page["items"][0]["id"] == str(collaborator_id)
         assert collaborator_page["items"][0]["specialties"]
+        assert collaborator_page["items"][0]["active_appointments"] == 2
         assert "cv_url" not in collaborator_page["items"][0]
         assert "numero_licencia" not in collaborator_page["items"][0]
         assert "tarifa_referencial" not in collaborator_page["items"][0]
         assert oversized_page.status_code == 422
     finally:
         if collaborator_id is not None:
+            await db_session.execute(
+                text(
+                    "DELETE FROM public.cita appointment "
+                    "USING public.solicitud_contacto request "
+                    "WHERE appointment.solicitud_contacto_id=request.solicitud_contacto_id "
+                    "AND request.colaborador_id=:id"
+                ),
+                {"id": collaborator_id},
+            )
+            await db_session.execute(
+                text("DELETE FROM public.solicitud_contacto WHERE colaborador_id=:id"),
+                {"id": collaborator_id},
+            )
             await db_session.execute(
                 text("DELETE FROM public.colaborador_especialidad WHERE colaborador_id=:id"),
                 {"id": collaborator_id},

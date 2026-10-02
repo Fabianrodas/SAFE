@@ -143,6 +143,11 @@ _LIST_COLLABORATORS = text(
            c.modalidad_atencion::text AS modalidad_atencion,c.pais_atencion,c.ciudad_atencion,
            c.anios_experiencia,c.cv_visible,c.estado_disponibilidad,c.visible_marketplace,
            c.estado,c.approved_at,c.created_at,
+           (SELECT count(*)::integer
+            FROM public.cita appointment
+            WHERE appointment.colaborador_id=c.colaborador_id
+              AND appointment.estado IN ('PROGRAMADA','CONFIRMADA')
+              AND appointment.fecha_fin>clock_timestamp()) AS active_appointments,
            coalesce(ARRAY(
                SELECT ep.nombre
                FROM public.colaborador_especialidad ce
