@@ -225,6 +225,7 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   const checkoutAttempts: { body: unknown; idempotencyKey: string | undefined; csrf: string | undefined }[] = []
   const mockOutcomes: string[] = []
   let paymentConfirmed = false
+  let cvUrl = 'https://files.example/cv.pdf'
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -268,7 +269,7 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
     }
     return route.fulfill({ json: {
       profesional: {
-        ...professional(99), cv_visible: true, cv_url: 'https://files.example/cv.pdf',
+        ...professional(99), cv_visible: true, cv_url: cvUrl,
         foto_perfil_url: null, numero_licencia: 'NO-EXPONER', entidad_emisora: 'PRIVADA',
         archivo_credencial_url: 'https://files.example/credential.pdf', correo: 'privado@example.test',
       },
@@ -319,6 +320,13 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   await expect(page.getByText('Buen servicio')).toBeVisible()
   await expect(page.getByRole('link', { name: /cv\.pdf/ })).toBeVisible()
   await expect(page.getByText(/NO-EXPONER|PRIVADA|credential\.pdf|privado@example\.test/)).toHaveCount(0)
+  cvUrl = 'applications/private-cv-object-key'
+  await page.reload()
+  await expect(page.getByText(/enlace no disponible en esta vista/i)).toBeVisible()
+  await expect(page.getByRole('link', { name: /applications/i })).toHaveCount(0)
+  cvUrl = 'https://files.example/cv.pdf'
+  await page.reload()
+  await expect(page.getByRole('link', { name: /cv\.pdf/ })).toBeVisible()
   await page.getByLabel('Calificación', { exact: true }).selectOption('5')
   await expect.poll(() => requests.some((request) => request.includes('/reviews?calificacion=5'))).toBe(true)
 
@@ -329,7 +337,7 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   await expect(page.getByRole('button', { name: /^09:00/ })).toBeEnabled()
   await expect(page.getByRole('button', { name: /^10:00.*ocupado/ })).toBeDisabled()
   await expect.poll(() => requests.some((request) => request.includes('/availability?service_id='))).toBe(true)
-  expect(requests.filter((request) => request.endsWith(`/professionals/${professionalId}`))).toHaveLength(1)
+  expect(requests.filter((request) => request.endsWith(`/professionals/${professionalId}`))).toHaveLength(3)
   expect(requests.filter((request) => request.includes('/availability?'))).toHaveLength(1)
   await page.getByRole('button', { name: /^09:00/ }).click()
   await page.getByLabel('Describe tu necesidad').fill('Revisar obligaciones tributarias')
