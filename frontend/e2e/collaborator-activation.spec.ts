@@ -86,7 +86,7 @@ test('an expired activation remains visible and can be retried without losing th
 test('real backend activation persists the account and does not create a session', async ({ page }) => {
   const realToken = process.env.SAFE_E2E_ACTIVATION_TOKEN
   const realEmail = process.env.SAFE_E2E_ACTIVATION_EMAIL
-  test.skip(!realToken || !realEmail, 'requires a disposable SAFE_TEST_DATABASE_URL activation seed')
+  test.skip(!realToken || !realEmail, 'run backend/tests/e2e/run_collaborator_browser.py to seed disposable accounts')
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   await page.goto(`/activate-account#token=${realToken}`)

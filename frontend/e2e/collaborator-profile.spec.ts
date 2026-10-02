@@ -4,7 +4,7 @@ const email = process.env.SAFE_E2E_COLLABORATOR_EMAIL
 const password = process.env.SAFE_E2E_COLLABORATOR_PASSWORD
 
 test('profile loads from the backend, retries a failed save, and persists after refresh', async ({ page }) => {
-  test.skip(!email || !password, 'requires a disposable collaborator in SAFE_TEST_DATABASE_URL')
+  test.skip(!email || !password, 'run backend/tests/e2e/run_collaborator_browser.py to seed disposable accounts')
 
   const pageErrors: string[] = []
   let profileReads = 0
@@ -47,6 +47,13 @@ test('profile loads from the backend, retries a failed save, and persists after 
   expect(await page.getByText('Foreign Profile').count()).toBe(0)
 
   await names.fill('Browser Ada Actualizada')
+  await page.getByLabel('Número de licencia').fill('PRIVATE-E2E-LICENSE')
+  await page.getByLabel('Entidad emisora').fill('PRIVATE-E2E-ISSUER')
+  await page.getByRole('combobox', { name: 'Agregar especialidad' }).click()
+  await page.getByRole('option', { name: 'Tributario', exact: true }).click()
+  const specialty = page.getByRole('listitem').filter({ has: page.getByText('Tributario', { exact: true }) })
+  await specialty.getByRole('spinbutton').fill('7')
+  await specialty.getByRole('button', { name: 'Marcar como principal' }).click()
   const firstWrite = page.waitForResponse(
     (response) => response.url().includes('/api/v1/collaborators/me/profile') && response.request().method() === 'PATCH',
   )
@@ -54,6 +61,7 @@ test('profile loads from the backend, retries a failed save, and persists after 
   expect((await firstWrite).status()).toBe(503)
   await expect(page.getByRole('alert')).toContainText('No se guardaron los cambios')
   await expect(names).toHaveValue('Browser Ada Actualizada')
+  await expect(specialty.getByRole('spinbutton')).toHaveValue('7')
 
   const secondWrite = page.waitForResponse(
     (response) => response.url().includes('/api/v1/collaborators/me/profile') && response.request().method() === 'PATCH',
@@ -69,5 +77,28 @@ test('profile loads from the backend, retries a failed save, and persists after 
   await expect(page.getByRole('heading', { name: 'Browser Ada Actualizada Lovelace' })).toBeVisible()
   expect(profileReads).toBeGreaterThanOrEqual(2)
   expect(profileWrites).toBe(2)
+  const csrfResponse = await page.request.get('/api/v1/security/csrf-token')
+  const csrf = (await csrfResponse.json()).csrf_token
+  const invalid = await page.request.patch('/api/v1/collaborators/me/profile', {
+    headers: { 'X-CSRF-Token': csrf },
+    data: { nombres: 'Must not persist', especialidades: [{
+      especialidad_id: '75000000-0000-4000-8000-000000000001', es_principal: false, anios_experiencia: 121,
+    }] },
+  })
+  expect(invalid.status()).toBe(422)
+  const persisted = await page.request.get('/api/v1/collaborators/me/profile')
+  expect(persisted.status()).toBe(200)
+  const profile = await persisted.json()
+  expect(profile.nombres).toBe('Browser Ada Actualizada')
+  expect(profile.numero_licencia).toBe('PRIVATE-E2E-LICENSE')
+  expect(profile.especialidades).toEqual([expect.objectContaining({
+    nombre: 'Tributario', es_principal: true, anios_experiencia: 7,
+  })])
+  expect(profile).not.toHaveProperty('cv_url')
+  expect(profile).not.toHaveProperty('archivo_credencial_url')
+  await page.getByRole('button', { name: 'Vista previa' }).click()
+  await expect(page.getByText('Tributario · Principal')).toBeVisible()
+  expect(await page.getByText('PRIVATE-E2E-LICENSE').count()).toBe(0)
+  expect(await page.getByText('PRIVATE-E2E-ISSUER').count()).toBe(0)
   expect(pageErrors).toEqual([])
 })
