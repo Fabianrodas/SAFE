@@ -62,7 +62,7 @@
 | ADM-S6-04 | Administrador | Sprint 6 | Gestión de colaboradores | ✅ | ⬜ |
 | ADM-S3-05 | Administrador | Origin Sprint 3 / E8 partial | Planes, módulos, límites y permisos | ✅ | ⬜ |
 | ADM-S4-06 | Administrador | Origin Sprint 4 | Normativa, obligaciones y parámetros | ✅ | ⬜ |
-| ADM-S4-07 | Administrador | Origin Sprint 4 | Indicadores, benchmarks y conceptos | ⬜ | ⬜ |
+| ADM-S4-07 | Administrador | Origin Sprint 4 | Indicadores, benchmarks y conceptos | ✅ | ⬜ |
 | ADM-S5-08 | Administrador | Origin Sprint 5 | Escenarios y reglas de diagnóstico | ⬜ | ⬜ |
 | ADM-S6-09 | Administrador | Sprint 6 | Tutoriales, comunicaciones y plantillas | ⬜ | ⬜ |
 | ADM-S6-10 | Administrador | Sprint 6 | Incidencias, auditoría y security alerts | ⬜ | ⬜ |
