@@ -96,6 +96,7 @@ export type AdminManagedCollaborator = {
   approved_at: string
   created_at: string
   specialties: string[]
+  active_appointments: number
 }
 
 export type AdminAuthorization = {

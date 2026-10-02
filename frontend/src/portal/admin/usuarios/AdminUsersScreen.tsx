@@ -34,7 +34,13 @@ type DetailTarget =
   | { kind: 'collaborator'; record: AdminManagedCollaborator }
   | { kind: 'user'; record: AdminManagedUser }
   | null
-type PendingStateChange = { id: string; name: string; nextState: 'ACTIVO' | 'SUSPENDIDO' } | null
+type PendingStateChange = {
+  id: string
+  name: string
+  nextState: 'ACTIVO' | 'SUSPENDIDO'
+  isCollaborator: boolean
+  activeAppointments: number
+} | null
 
 const userTabs: UserTab[] = ['companies', 'collaborators', 'applications', 'tour']
 const tabIsValid = (value: string | null): value is UserTab =>
@@ -170,12 +176,25 @@ export function AdminUsersScreen() {
       <AdminSelectFilter label="Estado" value={status} options={statuses} onChange={(value) => { setStatus(value); setPage(1) }} />
     </AdminFilterBar>
   )
-  const openStateConfirmation = (user: Pick<AdminManagedUser, 'id' | 'nombres' | 'apellidos' | 'estado'>) => {
+  const openStateConfirmation = (user: {
+    id: string
+    nombres: string
+    apellidos: string
+    estado: string
+    isCollaborator?: boolean
+    activeAppointments?: number
+  }) => {
     const nextState = accountStateAction(user.estado)
     if (!nextState) return
     setStateError('')
     setTotpCode('')
-    setPendingStateChange({ id: user.id, name: `${user.nombres} ${user.apellidos}`, nextState })
+    setPendingStateChange({
+      id: user.id,
+      name: `${user.nombres} ${user.apellidos}`,
+      nextState,
+      isCollaborator: user.isCollaborator ?? false,
+      activeAppointments: user.activeAppointments ?? 0,
+    })
   }
   const submitStateChange = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -222,7 +241,7 @@ export function AdminUsersScreen() {
           {tab === 'collaborators' ? <>
             <div className="flex flex-wrap items-center justify-between gap-3"><h2>Colaboradores</h2><p className="text-sm text-ink-600">El estado de cuenta requiere verificación TOTP.</p></div>
             {filterBar(['Todos', 'ACTIVO', 'SUSPENDIDO', 'INACTIVO', 'BLOQUEADO'])}
-            {loading ? <p role="status">Cargando colaboradores…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={collaboratorPage?.items ?? []} columns={collaboratorColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Colaboradores administrados" itemLabel="colaboradores en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver colaborador ${row.nombres} ${row.apellidos}`} onClick={() => setDetail({ kind: 'collaborator', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.account_state) ? <AdminButton size="sm" variant={row.account_state === 'ACTIVO' ? 'danger' : 'success'} onClick={() => openStateConfirmation({ id: row.usuario_id, nombres: row.nombres, apellidos: row.apellidos, estado: row.account_state })}>{row.account_state === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
+            {loading ? <p role="status">Cargando colaboradores…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={collaboratorPage?.items ?? []} columns={collaboratorColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Colaboradores administrados" itemLabel="colaboradores en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver colaborador ${row.nombres} ${row.apellidos}`} onClick={() => setDetail({ kind: 'collaborator', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.account_state) ? <AdminButton size="sm" variant={row.account_state === 'ACTIVO' ? 'danger' : 'success'} onClick={() => openStateConfirmation({ id: row.usuario_id, nombres: row.nombres, apellidos: row.apellidos, estado: row.account_state, isCollaborator: true, activeAppointments: row.active_appointments })}>{row.account_state === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
           </> : null}
           {tab === 'tour' ? <>
             <h2>Usuarios sin empresa</h2>
@@ -251,6 +270,14 @@ export function AdminUsersScreen() {
       footer={<><AdminButton disabled={savingState} onClick={() => setPendingStateChange(null)}>Cancelar</AdminButton><AdminButton variant={pendingStateChange?.nextState === 'SUSPENDIDO' ? 'danger' : 'success'} disabled={savingState || !/^\d{6,8}$/.test(totpCode)} onClick={() => document.querySelector<HTMLFormElement>('#admin-user-state-form')?.requestSubmit()}>{savingState ? 'Guardando…' : 'Confirmar cambio'}</AdminButton></>}
     >
       <form id="admin-user-state-form" onSubmit={(event) => { void submitStateChange(event) }}>
+        {pendingStateChange?.isCollaborator && pendingStateChange.nextState === 'SUSPENDIDO' ? (
+          <p role="note" className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            {pendingStateChange.activeAppointments === 0
+              ? 'El colaborador no tiene citas vigentes.'
+              : `El colaborador tiene ${pendingStateChange.activeAppointments} ${pendingStateChange.activeAppointments === 1 ? 'cita vigente' : 'citas vigentes'}.`}{' '}
+            Suspender la cuenta lo ocultará del Marketplace y revocará sus sesiones. La suspensión no cancelará las citas existentes.
+          </p>
+        ) : null}
         <label className="form-field"><span>Código de autenticación</span><input autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 8))} /></label>
         <p className="text-sm text-ink-600">Se requiere el código de tu aplicación MFA y permiso de administrador vigente.</p>
         {stateError ? <p role="alert">{stateError}</p> : null}

@@ -53,6 +53,7 @@ const collaborator = {
   trabajo_actual: null, modalidad_atencion: 'VIRTUAL', pais_atencion: 'Ecuador',
   ciudad_atencion: 'Guayaquil', anios_experiencia: 8, cv_visible: false,
   estado_disponibilidad: 'DISPONIBLE', visible_marketplace: true, estado: 'ACTIVO',
+  active_appointments: 2,
   approved_at: '2026-10-01T00:00:00Z', created_at: '2026-10-01T00:00:00Z',
   specialties: ['Arquitectura de software'],
 } as unknown as AdminManagedCollaborator
@@ -116,6 +117,8 @@ describe('AdminUsersScreen', () => {
 
     await user.click(screen.getByRole('tab', { name: /Colaboradores/ }))
     await user.click(await screen.findByRole('button', { name: 'Suspender cuenta' }))
+    expect(await screen.findByText(/tiene 2 citas vigentes/i)).toBeVisible()
+    expect(screen.getByText(/no cancelar[aá] las citas existentes/i)).toBeVisible()
     expect(await screen.findByRole('dialog', { name: 'Confirmar suspensión' })).toBeVisible()
     await user.type(screen.getByLabelText('Código de autenticación'), '123456')
     await user.click(screen.getByRole('button', { name: 'Confirmar cambio' }))
@@ -124,6 +127,18 @@ describe('AdminUsersScreen', () => {
     await waitFor(() => expect(api.updateState).toHaveBeenCalledWith('user-1', 'SUSPENDIDO'))
     await waitFor(() => expect(api.collaborators).toHaveBeenCalledTimes(2))
     expect(await screen.findAllByText('SUSPENDIDO')).not.toHaveLength(0)
+  })
+
+  it('explains that suspension leaves existing appointments unchanged when none are pending', async () => {
+    const user = userEvent.setup()
+    api.collaborators.mockResolvedValueOnce(page([{ ...collaborator, active_appointments: 0 }]))
+    renderScreen()
+
+    await user.click(screen.getByRole('tab', { name: /Colaboradores/ }))
+    await user.click(await screen.findByRole('button', { name: 'Suspender cuenta' }))
+
+    expect(await screen.findByText(/no tiene citas vigentes/i)).toBeVisible()
+    expect(screen.getByText(/no cancelar[aá] las citas existentes/i)).toBeVisible()
   })
 
   it('shows a retryable error when a backend list fails', async () => {

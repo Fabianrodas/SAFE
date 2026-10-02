@@ -93,6 +93,8 @@ test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores re
   let lastTotpStep = Math.floor(Date.now() / 30_000)
   const suspendButton = page.getByRole('button', { name: 'Suspender cuenta' })
   await suspendButton.click()
+  await expect(page.getByRole('note')).toContainText('El colaborador tiene 1 cita vigente.')
+  await expect(page.getByRole('note')).toContainText(/no cancelará las citas existentes/)
   await expect(page.getByRole('dialog', { name: 'Confirmar suspensión' })).toBeVisible()
   const suspendStep = await waitForStepAfter(lastTotpStep)
   await page.getByLabel('Código de autenticación').fill(currentTotp(secret!, suspendStep - Math.floor(Date.now() / 30_000)))
