@@ -6,7 +6,7 @@ import { CollaboratorDashboardScreen } from './CollaboratorDashboardScreen'
 const mocks = vi.hoisted(() => ({
   user: { userId: 'collaborator-a', role: 'COLABORADOR', nombres: 'Ana María', apellidos: 'Paz' },
   profile: {
-    profile: { horarios_disponibilidad: [] },
+    profile: { horarios_disponibilidad: [], zona_horaria: 'America/Guayaquil' },
     isLoading: false,
     error: null as string | null,
     reload: vi.fn(),
@@ -70,6 +70,20 @@ describe('collaborator dashboard backend integration', () => {
     expect(screen.getByText('4.6 / 5')).toBeInTheDocument()
     expect(screen.getByText('2', { selector: 'td' })).toBeInTheDocument()
     expect(screen.queryByText('No tienes solicitudes nuevas.')).not.toBeInTheDocument()
+  })
+
+  it('formats the recent request date in the collaborator timezone', () => {
+    mocks.dashboard.dashboard!.solicitud_reciente = {
+      empresa_nombre: 'Empresa desde el servidor',
+      servicio_nombre: 'Servicio desde el servidor',
+      fecha_preferida: '2026-10-04',
+      hora_preferida: '09:30:00',
+      created_at: '2026-10-02T02:30:00Z',
+    }
+
+    renderDashboard()
+
+    expect(screen.getByText('1 oct 2026')).toBeInTheDocument()
   })
 
   it('shows a recoverable dashboard error and retries without reverting to demo values', () => {

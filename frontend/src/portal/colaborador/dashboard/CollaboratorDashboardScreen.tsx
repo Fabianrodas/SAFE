@@ -12,6 +12,27 @@ import { formatFecha } from '@/portal/obligaciones/formato'
 import { RendimientoMensualPanel } from './RendimientoMensualPanel'
 import { useOwnCollaboratorDashboard } from './use-own-collaborator-dashboard'
 
+function formatRequestDate(createdAt: string, timeZone?: string | null): string {
+  const timestamp = new Date(createdAt)
+  if (Number.isNaN(timestamp.getTime()) || !timeZone) {
+    return formatFecha(createdAt.slice(0, 10))
+  }
+
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(timestamp)
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value
+    const localDate = `${part('year')}-${part('month')}-${part('day')}`
+    return formatFecha(localDate)
+  } catch {
+    return formatFecha(createdAt.slice(0, 10))
+  }
+}
+
 export function CollaboratorDashboardScreen() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -179,7 +200,9 @@ export function CollaboratorDashboardScreen() {
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-ink-500">Enviada el</dt>
-                  <dd className="text-ink-900">{formatFecha(solicitudReciente.created_at.slice(0, 10))}</dd>
+                  <dd className="text-ink-900">
+                    {formatRequestDate(solicitudReciente.created_at, ownProfile.profile?.zona_horaria)}
+                  </dd>
                 </div>
               </dl>
             </div>
