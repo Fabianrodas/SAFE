@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.api.v1.auth import require_current_session
+from app.api.v1.auth import require_authenticated_session, require_current_session
 from app.core.csrf import require_csrf_token
 from app.core.errors import ConflictError, ForbiddenError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
@@ -38,6 +38,7 @@ from app.modules.identity.sessions import AuthenticatedSession
 router = APIRouter(prefix="/account", tags=["account"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
 CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
+EnrollmentSession = Annotated[AuthenticatedSession, Depends(require_authenticated_session)]
 CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 
 
@@ -160,7 +161,7 @@ async def mfa_setup(
     payload: MfaSetupRequest,
     request: Request,
     uow: Uow,
-    authenticated: CurrentSession,
+    authenticated: EnrollmentSession,
     _csrf: CsrfProtected,
 ) -> MfaSetupResponse:
     result = await setup_mfa(
@@ -176,7 +177,7 @@ async def mfa_enable(
     request: Request,
     response: Response,
     uow: Uow,
-    authenticated: CurrentSession,
+    authenticated: EnrollmentSession,
     _csrf: CsrfProtected,
 ) -> Response:
     await enable_mfa(uow.session, authenticated.user_id, payload, request.app.state.settings)

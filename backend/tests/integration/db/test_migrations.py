@@ -233,6 +233,72 @@ def test_admin_step_up_migration_seeds_permission_and_is_reversible(
         command.upgrade(config, "head")
 
 
+def test_admin_step_up_migration_preserves_preexisting_permission_on_conflict(
+    migrated_database: str, sync_connection: Connection
+) -> None:
+    config = alembic_config(migrated_database)
+    sync_connection.commit()
+    command.downgrade(config, "0026_col_notif_prefs")
+    permission_id = None
+    role_id = None
+    try:
+        permission_id = sync_connection.execute(
+            text(
+                "INSERT INTO public.permiso (codigo,nombre,descripcion,activo) "
+                "VALUES ('ADMIN_ACCESS','Legacy admin access','Existing ownership',false) "
+                "RETURNING permiso_id"
+            )
+        ).scalar_one()
+        role_id = sync_connection.execute(
+            text("SELECT rol_id FROM public.rol WHERE codigo='ADMIN'")
+        ).scalar_one()
+        sync_connection.execute(
+            text("INSERT INTO public.rol_permiso (rol_id,permiso_id) VALUES (:r,:p)"),
+            {"r": role_id, "p": permission_id},
+        )
+        sync_connection.commit()
+
+        with pytest.raises(SQLAlchemyError):
+            command.upgrade(config, "head")
+
+        sync_connection.rollback()
+        permission = sync_connection.execute(
+            text("SELECT nombre,descripcion,activo FROM public.permiso WHERE permiso_id=:id"),
+            {"id": permission_id},
+        ).one()
+        assert permission == ("Legacy admin access", "Existing ownership", False)
+        assert (
+            sync_connection.execute(
+                text("SELECT version_num FROM public.alembic_version")
+            ).scalar_one()
+            == "0026_col_notif_prefs"
+        )
+        assert (
+            sync_connection.execute(
+                text("SELECT count(*) FROM public.rol_permiso WHERE rol_id=:r AND permiso_id=:p"),
+                {"r": role_id, "p": permission_id},
+            ).scalar_one()
+            == 1
+        )
+    finally:
+        sync_connection.rollback()
+        version = sync_connection.execute(
+            text("SELECT version_num FROM public.alembic_version")
+        ).scalar_one()
+        if version == "0027_admin_step_up":
+            sync_connection.commit()
+            command.downgrade(config, "0026_col_notif_prefs")
+        sync_connection.execute(
+            text("DELETE FROM public.rol_permiso WHERE permiso_id=:id"),
+            {"id": permission_id},
+        )
+        sync_connection.execute(
+            text("DELETE FROM public.permiso WHERE permiso_id=:id"), {"id": permission_id}
+        )
+        sync_connection.commit()
+        command.upgrade(config, "head")
+
+
 def test_security_critical_constraints_survive_the_baseline(sync_connection: Connection) -> None:
     """Invariantes que el backend no debe poder perder en una migración."""
     assert sync_connection.execute(

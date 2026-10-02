@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminMfaRouteGuard } from './AdminMfaRouteGuard'
@@ -9,9 +9,10 @@ const mocks = vi.hoisted(() => ({
     mfaHabilitado: false,
     permissions: [] as string[],
   },
+  logout: vi.fn(),
 }))
 
-vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }))
+vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: mocks.user, logout: mocks.logout }) }))
 
 function PathProbe() {
   const location = useLocation()
@@ -42,6 +43,7 @@ function renderGuard(path: string) {
 describe('AdminMfaRouteGuard', () => {
   beforeEach(() => {
     mocks.user = { role: 'ADMIN', mfaHabilitado: false, permissions: [] }
+    mocks.logout.mockReset()
   })
 
   it('redirige la URL directa del portal a enrolamiento cuando falta MFA', async () => {
@@ -69,5 +71,14 @@ describe('AdminMfaRouteGuard', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('No tienes permiso para acceder a administración.')
     expect(screen.queryByText('contenido administrativo')).not.toBeInTheDocument()
+  })
+
+  it('permite cerrar la sesión desde la pantalla de permiso denegado', () => {
+    mocks.user.mfaHabilitado = true
+    renderGuard('/app/admin/usuarios')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+
+    expect(mocks.logout).toHaveBeenCalledOnce()
   })
 })

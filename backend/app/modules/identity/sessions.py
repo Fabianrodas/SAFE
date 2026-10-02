@@ -44,7 +44,7 @@ _INSERT_SESSION = text(
     """
     INSERT INTO public.sesion_usuario (
         usuario_id, token_hash, direccion_ip, user_agent, recordarme,
-        fecha_inicio, fecha_expiracion, empresa_activa_id
+        fecha_inicio, fecha_expiracion, empresa_activa_id, admin_step_up_at
     )
     VALUES (
         :user_id, :token_hash, CAST(:ip AS inet), :user_agent, :remember,
@@ -54,6 +54,7 @@ _INSERT_SESSION = text(
         END,
         (SELECT empresa_id FROM public.empresa WHERE usuario_id=:user_id AND estado='ACTIVA'
          ORDER BY created_at, empresa_id LIMIT 1)
+        ,CASE WHEN :admin_step_up THEN clock_timestamp() ELSE NULL END
     )
     RETURNING sesion_id
     """
@@ -239,6 +240,7 @@ async def login(
             "user_agent": request.headers.get("user-agent", "")[:1000],
             "remember": payload.recordarme,
             "duration": duration,
+            "admin_step_up": row["role"] == "ADMIN" and bool(row["mfa_habilitado"]),
         },
     )
     await session.execute(_TOUCH_USER, {"id": row["usuario_id"]})

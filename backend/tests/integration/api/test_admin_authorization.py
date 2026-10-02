@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -107,6 +107,20 @@ async def test_admin_without_mfa_can_only_reach_own_enrollment_flow(
                 json={"password": VALID_CREDENTIAL},
                 headers={"X-CSRF-Token": csrf},
             )
+            current_user = await client.get("/api/v1/auth/me")
+            notifications = await client.get("/api/v1/notifications")
+            read_notification = await client.patch(
+                f"/api/v1/notifications/{uuid4()}/read", headers={"X-CSRF-Token": csrf}
+            )
+            process_reminders = await client.post(
+                "/api/v1/notifications/reminders/process", headers={"X-CSRF-Token": csrf}
+            )
+            validate_ruc = await client.post(
+                "/api/v1/catalogs/company-onboarding/validate-ruc",
+                json={"ruc": "1790016919001"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            logout = await client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
 
         assert authorization.status_code == 403
         assert authorization.json()["error"]["code"] == "ADMIN_MFA_REQUIRED"
@@ -114,6 +128,12 @@ async def test_admin_without_mfa_can_only_reach_own_enrollment_flow(
         assert account.json()["error"]["code"] == "ADMIN_MFA_REQUIRED"
         assert setup.status_code == 200
         assert "secret" in setup.json()
+        assert current_user.status_code == 200
+        assert current_user.json()["user"]["mfa_enabled"] is False
+        for response in (notifications, read_notification, process_reminders, validate_ruc):
+            assert response.status_code == 403
+            assert response.json()["error"]["code"] == "ADMIN_MFA_REQUIRED"
+        assert logout.status_code == 204
         assert (
             await db_session.scalar(
                 text("SELECT mfa_habilitado FROM public.usuario WHERE usuario_id=:id"),
@@ -210,6 +230,43 @@ async def test_admin_permission_is_loaded_from_current_role_mapping_each_request
                 {"r": role_id, "p": permission_id},
             )
             await db_session.commit()
+        await cleanup_user(db_session, user_id)
+
+
+async def test_admin_totp_login_starts_a_five_minute_session_step_up_window(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_user(db_session, role_code="ADMIN")
+    secret = await seed_enabled_mfa(db_session, user_id)
+    settings = Settings(
+        _env_file=None,
+        database_url=migrated_database,
+        mfa_encryption_key=MFA_KEY,
+    )
+    try:
+        async with api_client(settings) as client:
+            csrf = await csrf_token(client)
+            login = await client.post(
+                "/api/v1/auth/login",
+                json={
+                    "correo": email,
+                    "password": VALID_CREDENTIAL,
+                    "recordarme": False,
+                    "mfa_code": current_totp(secret),
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert login.status_code == 200
+            authorization = await client.get("/api/v1/admin/me/authorization")
+
+        assert authorization.status_code == 200
+        assert authorization.json()["step_up_valid_until"] is not None
+        step_up_at = await db_session.scalar(
+            text("SELECT admin_step_up_at FROM public.sesion_usuario WHERE usuario_id=:id"),
+            {"id": user_id},
+        )
+        assert step_up_at is not None
+    finally:
         await cleanup_user(db_session, user_id)
 
 

@@ -12,6 +12,12 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.execute(
+        "DO $$ BEGIN "
+        "IF EXISTS (SELECT 1 FROM public.permiso WHERE codigo='ADMIN_ACCESS') THEN "
+        "RAISE EXCEPTION 'ADMIN_ACCESS already exists; refusing to adopt preexisting permission'; "
+        "END IF; END $$"
+    )
+    op.execute(
         "ALTER TABLE public.sesion_usuario "
         "ADD COLUMN admin_step_up_at timestamptz NULL, "
         "ADD COLUMN admin_step_up_attempts smallint NOT NULL DEFAULT 0, "
@@ -22,8 +28,7 @@ def upgrade() -> None:
     op.execute(
         "INSERT INTO public.permiso (codigo,nombre,descripcion,activo) "
         "VALUES ('ADMIN_ACCESS','Acceso administrativo',"
-        "'Acceso base a las funciones administrativas de SAFE.',true) "
-        "ON CONFLICT (codigo) DO UPDATE SET activo=true,updated_at=now()"
+        "'Acceso base a las funciones administrativas de SAFE.',true)"
     )
     op.execute(
         "INSERT INTO public.rol_permiso (rol_id,permiso_id) "

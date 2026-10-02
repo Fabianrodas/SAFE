@@ -3,10 +3,16 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.csrf import issue_csrf_cookie, require_csrf_token
-from app.core.errors import ConflictError, ServiceUnavailableError
+from app.core.errors import (
+    ConflictError,
+    ForbiddenError,
+    ServiceUnavailableError,
+    UnauthenticatedError,
+)
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.activation import activate_collaborator_account
 from app.modules.identity.email import EmailAdapter
@@ -48,6 +54,31 @@ CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 
 
 async def require_current_session(request: Request, uow: Uow) -> AuthenticatedSession:
+    authenticated = await require_authenticated_session(request, uow)
+    row = (
+        await uow.session.execute(
+            text(
+                "SELECT r.codigo,u.mfa_habilitado FROM public.sesion_usuario s "
+                "JOIN public.usuario u ON u.usuario_id=s.usuario_id "
+                "JOIN public.rol r ON r.rol_id=u.rol_id AND r.activo "
+                "WHERE s.sesion_id=:session_id AND s.usuario_id=:user_id "
+                "AND s.revocada=false AND s.fecha_cierre IS NULL AND s.fecha_expiracion>now() "
+                "AND u.estado='ACTIVO' AND u.deleted_at IS NULL AND u.correo_verificado=true"
+            ),
+            {"session_id": authenticated.session_id, "user_id": authenticated.user_id},
+        )
+    ).one_or_none()
+    if row is None:
+        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
+    if row[0] == "ADMIN" and not row[1]:
+        raise ForbiddenError(
+            "ADMIN_MFA_REQUIRED", "Activa MFA para acceder a las funciones de tu cuenta."
+        )
+    return authenticated
+
+
+async def require_authenticated_session(request: Request, uow: Uow) -> AuthenticatedSession:
+    """Require a valid session without blocking the ADMIN's own MFA enrollment flow."""
     return await get_authenticated_session(uow.session, request, request.app.state.settings)
 
 
@@ -198,7 +229,7 @@ async def login(
 async def me(
     request: Request,
     uow: Uow,
-    authenticated: Annotated[AuthenticatedSession, Depends(require_current_session)],
+    authenticated: Annotated[AuthenticatedSession, Depends(require_authenticated_session)],
 ) -> MeResponse:
     user: SessionUserResponse = await current_user(uow.session, authenticated)
     return MeResponse(user=user)
@@ -209,7 +240,7 @@ async def logout(
     request: Request,
     response: Response,
     uow: Uow,
-    authenticated: Annotated[AuthenticatedSession, Depends(require_current_session)],
+    authenticated: Annotated[AuthenticatedSession, Depends(require_authenticated_session)],
     _csrf: CsrfProtected,
 ) -> Response:
     await logout_user(uow.session, authenticated)

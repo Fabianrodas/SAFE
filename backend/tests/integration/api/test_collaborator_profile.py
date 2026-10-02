@@ -83,6 +83,16 @@ async def _cleanup(
 ) -> None:
     for user_id in user_ids:
         await session.execute(
+            text(
+                "DELETE FROM public.pago p USING public.suscripcion s "
+                "WHERE p.suscripcion_id=s.suscripcion_id AND s.usuario_id=:id"
+            ),
+            {"id": user_id},
+        )
+        await session.execute(
+            text("DELETE FROM public.suscripcion WHERE usuario_id=:id"), {"id": user_id}
+        )
+        await session.execute(
             text("DELETE FROM public.sesion_usuario WHERE usuario_id=:id"), {"id": user_id}
         )
         await session.execute(
@@ -110,7 +120,7 @@ async def _cleanup(
 async def test_profile_requires_session_and_collaborator_role(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
-    company_id, company_email, _ = await _create_identity(db_session, role_code="ADMIN")
+    company_id, company_email, _ = await _create_identity(db_session, role_code="EMPRESA")
     await db_session.commit()
     settings = Settings(
         _env_file=None, database_url=migrated_database, cookie_secure_override=False
