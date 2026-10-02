@@ -26,11 +26,17 @@ Conectar rol ADMIN con permisos server-side y controles reforzados.
 5. tests existentes;
 6. conversación del usuario solo para decisiones nuevas.
 
-## DECISION GATE
+## DECISION GATE - RESUELTO
 
-D13 admin MFA mandatory recommended
+D13 y D57: MFA TOTP obligatorio para obtener permisos ADMIN; ADMIN sin MFA queda limitado al enrolamiento propio. Cada permiso se consulta server-side en cada request. Las operaciones sensibles requieren step-up TOTP vinculado a la sesión por 5 minutos; 5 fallos bloquean esa sesión 15 minutos. MFA ADMIN no se puede desactivar por el endpoint común. TOTP es la capacidad MVP actual y WebAuthn/passkeys queda como gate explícito antes de privilegios en producción.
 
-No continuar más allá del punto que dependa de una decisión abierta.
+## Contrato de autorización
+
+- `require_admin_permission(code, step_up=False)` exige sesión vigente, rol ADMIN activo, MFA habilitado y permiso `rol_permiso` activo; deniega por defecto.
+- `GET /api/v1/admin/me/authorization` expone solo el conjunto efectivo de permisos de la propia sesión ADMIN con MFA.
+- `POST /api/v1/admin/step-up` verifica TOTP de un solo uso y asocia el momento a la sesión actual. Los endpoints futuros de escritura deben declarar permisos específicos y `step_up=True` cuando cambien seguridad, cuentas o datos globales.
+- Cuenta ADMIN sin MFA puede consultar `/auth/me`, salir y usar exclusivamente setup/enable MFA; no obtiene permisos ADMIN. La ruta UI se fuerza a configuración segura.
+- No se introduce un bypass de recuperación MFA. La restauración de un factor perdido debe revocar sesiones y quedar sujeta al proceso operativo/auditoría de producción.
 
 ## Procedimiento paso a paso
 
@@ -53,13 +59,15 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
 - [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
 - [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s2-01): admin authorization y step-up security` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [ ] **20. Dejar QA manual pendiente y continuar.** La instrucción vigente autoriza avanzar el roadmap sin intervención; no declarar aprobación manual ni detenerse en `WAITING_USER_QA`.
 
 ## Tests específicos esperados
 
 - `non-admin direct URL/API`
-- `permission denial`
-- `session step-up if selected`
+- `ADMIN` sin MFA: enrolamiento propio disponible, permisos ADMIN negados en API y rutas
+- `permission denial` por código requerido ausente/inactivo y refresco dinámico por request
+- `session step-up`: login MFA, step-up reciente/vencido, TOTP replay y lockout tras 5 intentos
+- intento directo de desactivar MFA desde una cuenta ADMIN
 
 ### Negativos estándar
 

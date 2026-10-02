@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## Inicio 2026-10-02 - ADM-S2-01 en curso
+
+- **Punto de entrada seguro:** COL-S6-12 quedó en `f03fe7b`; `main` estaba limpio antes de abrir esta fase. El intento de publicar los 40 commits locales en `origin/main` fue rechazado por auto-review; no se hizo push.
+- **Baseline inmediato heredado de COL-S6-12:** backend 7/7 puertas y 434/434 tests; frontend 211/211, lint 0 errores/77 avisos, build de producción PASS; Playwright producción/API real 44/44. Este baseline es previo a cambios de ADM-S2-01.
+- **Contexto actual:** `/auth/me` ya devuelve permisos por `rol_permiso`, pero el repo no tiene un helper común de autorización ADMIN ni un catálogo de permisos sembrado; las rutas Admin de React solo filtran por rol y su MFA global es mock. MFA TOTP y antireplay ya existen para login y cuenta.
+- **Ruling D13:** MFA TOTP obligatorio para obtener permisos ADMIN; cuenta sin MFA solo puede enrolarse; permisos se validan server-side por código en cada request; MFA ADMIN no se desactiva con endpoint común. Acciones sensibles usan step-up reciente de 5 min, ligado a sesión y antireplay; 5 códigos inválidos bloquean step-up 15 min. WebAuthn/passkeys se conserva como gate de producción privilegiada.
+- **Ruling D57:** implementar permiso base `ADMIN_ACCESS` ahora; permisos específicos se añaden junto a cada módulo Admin futuro. El paso de configuración MFA queda accesible con la misma sesión del enrolamiento y las demás rutas admin se redirigen/deniegan.
+- **Fuentes:** guía vigente de [OWASP MFA](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html), [OWASP Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) y [NIST SP 800-63-4 DIRM](https://pages.nist.gov/800-63-4/sp800-63/dirm/). El MVP TOTP no ofrece resistencia al phishing ni se declara conforme a NIST.
+- **Siguiente acción:** escribir tests RED para permiso/mfa/step-up, migrar el catálogo mínimo y el estado de step-up por sesión, implementar API/dependencias, integrar UI admin y repetir suite completa.
+
 ## Checkpoint 2026-10-02 - COL-S6-12 perfil publico y privacidad
 
 - **Estado:** fase implementada, validaciones automatizadas y revisión independiente terminadas. Se mantiene el QA manual acumulado pendiente; la autorización expresa de continuar permite abrir ADM-S2-01 sin presentar ese QA como aprobación manual.
