@@ -43,6 +43,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
         test_command += [
             "--",
             "e2e/collaborator-profile.spec.ts",
+            "e2e/collaborator-dashboard.spec.ts",
             "e2e/collaborator-activation.spec.ts",
             "e2e/collaborator-services.spec.ts",
             "e2e/collaborator-availability.spec.ts",
