@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -90,6 +91,16 @@ def _wait_for_browser_server(url: str, process: subprocess.Popen[bytes], label: 
     raise RuntimeError(f"The {label} browser server did not become ready within 30 seconds.")
 
 
+def _ensure_browser_port_available(port: str, label: str) -> None:
+    """Fail before startup rather than accidentally accepting another local server."""
+    try:
+        with socket.create_connection(("localhost", int(port)), timeout=0.25):
+            pass
+    except OSError:
+        return
+    raise RuntimeError(f"The {label} browser port {port} is already in use.")
+
+
 def _start_production_browser_servers(environment: dict[str, str]) -> list[subprocess.Popen[bytes]]:
     backend_root = Path(__file__).resolve().parents[2]
     frontend_root = backend_root.parent / "frontend"
@@ -98,6 +109,8 @@ def _start_production_browser_servers(environment: dict[str, str]) -> list[subpr
     node = shutil.which("node")
     if not node:
         raise RuntimeError("node is required for production browser tests.")
+    _ensure_browser_port_available(api_port, "API")
+    _ensure_browser_port_available(frontend_port, "frontend")
     server_environment = environment.copy()
     server_environment.update(
         SAFE_PLAYWRIGHT_API_PORT=api_port,

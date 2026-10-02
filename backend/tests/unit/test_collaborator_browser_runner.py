@@ -1,5 +1,10 @@
 """Browser target selection must build production assets before testing them."""
 
+import socket
+
+import pytest
+
+import tests.e2e.run_collaborator_browser as browser_runner
 from tests.e2e.run_collaborator_browser import (
     plan_browser_commands,
     plan_browser_server_commands,
@@ -57,3 +62,22 @@ def test_production_servers_launch_as_direct_children_without_npm_wrappers() -> 
         "18000",
     ]
     assert frontend_command == ["node", "scripts/preview-vite-api.mjs"]
+
+
+def test_production_browser_run_refuses_to_reuse_an_occupied_local_port(monkeypatch) -> None:
+    with socket.socket() as listener:
+        listener.bind(("localhost", 0))
+        listener.listen()
+        port = str(listener.getsockname()[1])
+        monkeypatch.setattr(browser_runner.shutil, "which", lambda _: "node")
+        monkeypatch.setattr(browser_runner.subprocess, "Popen", lambda *args, **kwargs: object())
+        monkeypatch.setattr(browser_runner, "_wait_for_browser_server", lambda *args: None)
+
+        with pytest.raises(RuntimeError, match="API browser port .* already in use"):
+            browser_runner._start_production_browser_servers(
+                {
+                    "PATH": "",
+                    "SAFE_PLAYWRIGHT_API_PORT": port,
+                    "SAFE_PLAYWRIGHT_FRONTEND_PORT": "15182",
+                }
+            )

@@ -28,6 +28,21 @@ from app.modules.admin.applications import (
     get_admin_application_file,
     list_admin_applications,
 )
+from app.modules.admin.financial_catalog import (
+    FinancialCollection,
+    FinancialWrite,
+    create_admin_financial_record,
+    list_admin_financial_catalog,
+    update_admin_financial_record,
+)
+from app.modules.admin.financial_catalog_schemas import (
+    AdminFinancialBenchmarkWrite,
+    AdminFinancialClusterConceptWrite,
+    AdminFinancialClusterIndicatorWrite,
+    AdminFinancialConceptWrite,
+    AdminFinancialIndicatorWrite,
+    AdminFinancialMagnitudeWrite,
+)
 from app.modules.admin.management import (
     list_managed_collaborators,
     list_managed_companies,
@@ -112,6 +127,225 @@ AdminAccessRequired = Annotated[AdminAccess, Depends(require_admin_permission("A
 AdminStepUpRequired = Annotated[
     AdminAccess, Depends(require_admin_permission("ADMIN_ACCESS", step_up=True))
 ]
+
+
+async def _create_financial_record(
+    collection: FinancialCollection,
+    payload: FinancialWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> dict[str, Any]:
+    result = await create_admin_financial_record(
+        uow.session,
+        collection,
+        payload,
+        actor_id=authenticated.user_id,
+    )
+    await uow.commit()
+    return result
+
+
+async def _update_financial_record(
+    collection: FinancialCollection,
+    record_id: UUID,
+    payload: FinancialWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> dict[str, Any]:
+    result = await update_admin_financial_record(
+        uow.session,
+        collection,
+        record_id,
+        payload,
+        actor_id=authenticated.user_id,
+    )
+    await uow.commit()
+    return result
+
+
+@router.get("/financial-catalog", summary="Consultar configuración financiera administrativa")
+async def get_admin_financial_catalog(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, Any]:
+    return await list_admin_financial_catalog(uow.session)
+
+
+@router.post(
+    "/financial-catalog/concepts",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un concepto financiero",
+)
+async def post_admin_financial_concept(
+    payload: AdminFinancialConceptWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _create_financial_record("concepts", payload, uow, authenticated)
+
+
+@router.put("/financial-catalog/concepts/{record_id}", summary="Actualizar un concepto financiero")
+async def put_admin_financial_concept(
+    record_id: UUID,
+    payload: AdminFinancialConceptWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _update_financial_record("concepts", record_id, payload, uow, authenticated)
+
+
+@router.post(
+    "/financial-catalog/cluster-concepts",
+    status_code=status.HTTP_201_CREATED,
+    summary="Asociar un concepto financiero a un cluster",
+)
+async def post_admin_financial_cluster_concept(
+    payload: AdminFinancialClusterConceptWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _create_financial_record("cluster-concepts", payload, uow, authenticated)
+
+
+@router.put(
+    "/financial-catalog/cluster-concepts/{record_id}",
+    summary="Actualizar un concepto asociado a un cluster",
+)
+async def put_admin_financial_cluster_concept(
+    record_id: UUID,
+    payload: AdminFinancialClusterConceptWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _update_financial_record(
+        "cluster-concepts", record_id, payload, uow, authenticated
+    )
+
+
+@router.post(
+    "/financial-catalog/magnitudes",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear una magnitud derivada con fórmula compilada",
+)
+async def post_admin_financial_magnitude(
+    payload: AdminFinancialMagnitudeWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _create_financial_record("magnitudes", payload, uow, authenticated)
+
+
+@router.put(
+    "/financial-catalog/magnitudes/{record_id}",
+    summary="Actualizar una magnitud derivada compilada",
+)
+async def put_admin_financial_magnitude(
+    record_id: UUID,
+    payload: AdminFinancialMagnitudeWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _update_financial_record("magnitudes", record_id, payload, uow, authenticated)
+
+
+@router.post(
+    "/financial-catalog/indicators",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un indicador con fórmula compilada",
+)
+async def post_admin_financial_indicator(
+    payload: AdminFinancialIndicatorWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _create_financial_record("indicators", payload, uow, authenticated)
+
+
+@router.put(
+    "/financial-catalog/indicators/{record_id}", summary="Actualizar un indicador compilado"
+)
+async def put_admin_financial_indicator(
+    record_id: UUID,
+    payload: AdminFinancialIndicatorWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _update_financial_record("indicators", record_id, payload, uow, authenticated)
+
+
+@router.post(
+    "/financial-catalog/cluster-indicators",
+    status_code=status.HTTP_201_CREATED,
+    summary="Asociar un indicador a un cluster",
+)
+async def post_admin_financial_cluster_indicator(
+    payload: AdminFinancialClusterIndicatorWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _create_financial_record("cluster-indicators", payload, uow, authenticated)
+
+
+@router.put(
+    "/financial-catalog/cluster-indicators/{record_id}",
+    summary="Actualizar un indicador asociado a un cluster",
+)
+async def put_admin_financial_cluster_indicator(
+    record_id: UUID,
+    payload: AdminFinancialClusterIndicatorWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _update_financial_record(
+        "cluster-indicators", record_id, payload, uow, authenticated
+    )
+
+
+@router.post(
+    "/financial-catalog/benchmarks",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un benchmark con percentiles ordenados y procedencia",
+)
+async def post_admin_financial_benchmark(
+    payload: AdminFinancialBenchmarkWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _create_financial_record("benchmarks", payload, uow, authenticated)
+
+
+@router.put("/financial-catalog/benchmarks/{record_id}", summary="Actualizar un benchmark")
+async def put_admin_financial_benchmark(
+    record_id: UUID,
+    payload: AdminFinancialBenchmarkWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    return await _update_financial_record("benchmarks", record_id, payload, uow, authenticated)
 
 
 @router.get("/normative-catalog", summary="Consultar normas, obligaciones y parámetros")

@@ -104,3 +104,26 @@ def test_cluster_magnitude_overrides_global_and_snapshot_matches_used_formula():
             "expresion": "EFECTIVO + OTROS_ACTIVOS_CORRIENTES",
         }
     ]
+
+
+def test_cluster_magnitude_override_supports_dotted_text_versions():
+    cluster_id = UUID("00000000-0000-0000-0000-000000000001")
+    selected = _select_applicable_magnitudes(
+        [
+            {
+                "codigo": "ACTIVO_CORRIENTE",
+                "expresion": "EFECTIVO",
+                "version": "1.0",
+                "cluster_id": None,
+            },
+            {
+                "codigo": "ACTIVO_CORRIENTE",
+                "expresion": "EFECTIVO + OTROS_ACTIVOS_CORRIENTES",
+                "version": "2.0",
+                "cluster_id": cluster_id,
+            },
+        ],
+        cluster_id,
+    )
+
+    assert selected[0]["version"] == "2.0"

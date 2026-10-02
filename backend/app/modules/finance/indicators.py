@@ -29,6 +29,34 @@ MAX_FORMULA_TOKENS = 256
 MAX_PARENTHESIS_DEPTH = 32
 MAX_RESULT_ABS = Decimal("999999999999.999999")
 RESULT_QUANTUM = Decimal("0.000001")
+_RECORD_COLUMNS = {
+    "EFECTIVO": "efectivo_equivalentes",
+    "CUENTAS_COBRAR": "cuentas_por_cobrar",
+    "INVENTARIOS": "inventarios",
+    "OTROS_ACTIVOS_CORRIENTES": "otros_activos_corrientes",
+    "ACTIVO_FIJO_NETO": "activo_fijo_neto",
+    "OTROS_ACTIVOS_NO_CORRIENTES": "otros_activos_no_corrientes",
+    "CUENTAS_PAGAR": "cuentas_por_pagar",
+    "DEUDA_CORTO_PLAZO": "deuda_corto_plazo",
+    "OTROS_PASIVOS_CORRIENTES": "otros_pasivos_corrientes",
+    "DEUDA_LARGO_PLAZO": "deuda_largo_plazo",
+    "OTROS_PASIVOS_NO_CORRIENTES": "otros_pasivos_no_corrientes",
+    "CAPITAL_SOCIAL": "capital_social",
+    "RESULTADOS_ACUMULADOS": "resultados_acumulados",
+    "INGRESOS_OPERACIONALES": "ingresos_operacionales",
+    "OTROS_INGRESOS": "otros_ingresos",
+    "COSTO_VENTAS": "costo_ventas",
+    "GASTOS_ADMINISTRACION": "gastos_administracion",
+    "GASTOS_VENTAS": "gastos_ventas",
+    "OTROS_GASTOS_OPERACIONALES": "otros_gastos_operacionales",
+    "GASTOS_FINANCIEROS": "gastos_financieros",
+    "IMPUESTO_RENTA": "impuesto_renta",
+    "FLUJO_OPERACION": "flujo_operacion",
+    "FLUJO_INVERSION": "flujo_inversion",
+    "FLUJO_FINANCIAMIENTO": "flujo_financiamiento",
+    "COMPRAS_PERIODO": "compras_periodo",
+}
+FINANCIAL_INPUT_CODES = frozenset(_RECORD_COLUMNS)
 
 
 def _tokens(expression: str) -> list[tuple[str, str]]:
@@ -156,6 +184,28 @@ def _evaluate(node: tuple[Any, ...], variables: Mapping[str, Decimal]) -> Decima
     return value if value.is_finite() else None
 
 
+def _formula_variables(node: tuple[Any, ...]) -> set[str]:
+    kind = node[0]
+    if kind == "variable":
+        return {str(node[1])}
+    if kind == "unary":
+        return _formula_variables(node[2])
+    if kind == "binary":
+        return _formula_variables(node[2]) | _formula_variables(node[3])
+    return set()
+
+
+def compile_financial_formula(expression: str) -> frozenset[str]:
+    """Parse the safe financial grammar and return its identifier references.
+
+    This deliberately does not evaluate or dynamically execute the expression.
+    Admin publication can validate syntax and bind references separately from
+    runtime data values.
+    """
+    tree = _Parser(_tokens(expression)).parse()
+    return frozenset(_formula_variables(tree))
+
+
 def evaluate_formula(expression: str, variables: Mapping[str, Decimal]) -> Decimal | None:
     """Evaluate the financial grammar without dynamic code execution.
 
@@ -192,36 +242,9 @@ async def _record_variables(session: AsyncSession, record_id: UUID) -> dict[str,
         .mappings()
         .one()
     )
-    columns = {
-        "EFECTIVO": "efectivo_equivalentes",
-        "CUENTAS_COBRAR": "cuentas_por_cobrar",
-        "INVENTARIOS": "inventarios",
-        "OTROS_ACTIVOS_CORRIENTES": "otros_activos_corrientes",
-        "ACTIVO_FIJO_NETO": "activo_fijo_neto",
-        "OTROS_ACTIVOS_NO_CORRIENTES": "otros_activos_no_corrientes",
-        "CUENTAS_PAGAR": "cuentas_por_pagar",
-        "DEUDA_CORTO_PLAZO": "deuda_corto_plazo",
-        "OTROS_PASIVOS_CORRIENTES": "otros_pasivos_corrientes",
-        "DEUDA_LARGO_PLAZO": "deuda_largo_plazo",
-        "OTROS_PASIVOS_NO_CORRIENTES": "otros_pasivos_no_corrientes",
-        "CAPITAL_SOCIAL": "capital_social",
-        "RESULTADOS_ACUMULADOS": "resultados_acumulados",
-        "INGRESOS_OPERACIONALES": "ingresos_operacionales",
-        "OTROS_INGRESOS": "otros_ingresos",
-        "COSTO_VENTAS": "costo_ventas",
-        "GASTOS_ADMINISTRACION": "gastos_administracion",
-        "GASTOS_VENTAS": "gastos_ventas",
-        "OTROS_GASTOS_OPERACIONALES": "otros_gastos_operacionales",
-        "GASTOS_FINANCIEROS": "gastos_financieros",
-        "IMPUESTO_RENTA": "impuesto_renta",
-        "FLUJO_OPERACION": "flujo_operacion",
-        "FLUJO_INVERSION": "flujo_inversion",
-        "FLUJO_FINANCIAMIENTO": "flujo_financiamiento",
-        "COMPRAS_PERIODO": "compras_periodo",
-    }
     values = {
         code: Decimal(str(row[column]))
-        for code, column in columns.items()
+        for code, column in _RECORD_COLUMNS.items()
         if row[column] is not None
     }
     extra_rows = (
@@ -254,8 +277,10 @@ def _select_applicable_magnitudes(
             continue
         candidate_specific = magnitude["cluster_id"] == cluster_id
         current_specific = current["cluster_id"] == cluster_id
-        candidate_version = int(magnitude["version"])
-        current_version = int(current["version"])
+        candidate_version = tuple(
+            int(part) for part in re.findall(r"\d+", str(magnitude["version"]))
+        )
+        current_version = tuple(int(part) for part in re.findall(r"\d+", str(current["version"])))
         if (candidate_specific, candidate_version) > (current_specific, current_version):
             selected[code] = magnitude
     return [selected[code] for code in sorted(selected)]
