@@ -1,6 +1,20 @@
 # CURRENT STATE
 
-## ADM-S3-05 en curso - 2026-10-02
+## Punto seguro ADM-S3-05 implementado y verificado - 2026-10-02
+
+- **Estado:** backend y frontend integrados; commits locales descriptivos en `main`; QA manual pendiente para el cierre global a solicitud del usuario. Se continúa con ADM-S4-06 sin esperar intervención.
+- **Contrato:** `GET/POST/PUT/DELETE /api/v1/admin/plans` y `GET /api/v1/admin/roles/permissions`; roles/permisos desde DB; mutaciones step-up TOTP + CSRF y auditoría before/after transaccional. D58 protege suscripciones activas, cambios programados y pagos pendientes. `disponible_venta` oculta nuevas ventas sin revocar entitlements ni renovaciones.
+- **Backend:** CRUD agregado validado y con locks; borrado solo sin historial; ESENCIAL permanente; módulos y los cuatro límites canónicos validados. Pruebas focales **8/8**, regresión completa **467/467**; `check.py --fast` **4/4** (Ruff, formato, mypy, compileall).
+- **Migración:** `0028_plan_sale_availability` agrega `plan.disponible_venta`. Upgrade/downgrade protegido verificado en DB desechable; tras confirmar `environment=local` y `current_database()=safe_dev`, el entorno local quedó aplicado en `0028_plan_sale_availability` (head).
+- **Frontend admin:** catálogo/API reemplaza planes y permisos de semilla; contadores de suscripciones/pagos protegen términos contractuales; alta/edición/borrado exige step-up, CSRF y estados recuperables. Los códigos de planes configurables se aceptan también en suscripción, checkout y catálogo público; un plan nuevo no hereda beneficios de Corporativo ni rompe la vista actual.
+- **Frontend QA:** `npm run build:ci` PASS (bundle JS 1,276.59 kB, warning de chunk); Vitest **245/245 en 45 archivos**; ESLint **0 errores / 74 warnings**; `git diff --check` PASS. Runner Vitest limitado a 2 workers y timeout 15 s para la suite controlada.
+- **Browser QA:** DevTools MCP no está disponible; Playwright headless sobre preview de producción. En la pasada integral los **33 tests ejecutables pasaron** y **16 fueron omitidos** porque faltaban credenciales/fixtures locales; no quedaron fallos. La suite verificó catálogo real, login/verificación de email, planes/suscripciones, pagos, finanzas, marketplace y obligaciones. Se repitieron y pasaron los casos de catálogo y correo tras la migración.
+- **Limitación del runner:** Playwright mostró resultado de los 49 casos, incluido el último, pero mantuvo vivo el proceso/servidores Windows sin escribir resumen ni salir; se interrumpió tras guardar los resultados. El modo `vite dev` sigue bloqueado por acceso sandbox a `../../..`; se usó correctamente preview de producción.
+- **Hallazgo y corrección:** el primer E2E real del catálogo recibió 500 porque `safe_dev` seguía en 0027. Se confirmó que era DB local, se aplicó la migración aditiva a 0028 y los tests de catálogo y planes pasaron al repetirlos. Un fallo de login en una primera pasada de email verification no se reprodujo en dos repeticiones posteriores.
+- **QA manual pendiente al cierre global:** administrar un plan de prueba con step-up válido/inválido; confirmar contrato bloqueado con historial y disponibilidad de venta editable; ocultar y comprobar renovación existente/nuevo cambio bloqueado; revisar roles DB-backed; alta de un plan con límites válidos y rechazo de inválidos; probar catálogo, checkout y suscripción con código nuevo; revisar refresh, errores recuperables y diseño/copy; repetir regresión de ADM-S6-04.
+- **Siguiente fase:** `ADM-S4-06`, orden 60/86 — normativa, obligaciones y parámetros.
+
+## Investigación inicial ADM-S3-05 (supersedida) - 2026-10-02
 
 - **Inicio seguro:** HEAD era 02c0f3d y el arbol estaba limpio. Aun no cambia codigo de producto; D58 y la investigacion se registran en un commit documental separado.
 - **Baseline antes del codigo:** backend check.py PASS, 458/458 y 7/7 controles. Frontend build:ci PASS; ESLint 0 errores/75 avisos; Vitest 43/43 archivos, 233/233 con 2 workers/timeout 15 s; Playwright produccion previo 47/47. La corrida default paralela fallo por timeouts, pero la suite controlada completa paso. `npm run build` se intento dos veces y Vite no pudo cargar vite.config.ts porque el sandbox denego acceso a ../../..; build:ci valida TypeScript y produccion sin cargar ese archivo. Alembic actual/head 0027.

@@ -53,17 +53,17 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [x] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino. `modules/admin/plans.py` valida el agregado, serializa cambios por fila, protege D58 y registra snapshots auditados en la transacción.
 - [x] **8. Implementar persistencia/migración** solo si la fase la necesita. Migración `0028_plan_sale_availability`: columna aditiva con default `true`; downgrade rechaza ocultar planes activos y el ciclo upgrade/downgrade/upgrade disposable pasa.
 - [x] **9. Implementar endpoint/adapters.** API ADMIN para catálogo CRUD y permisos por DB; step-up + CSRF en mutaciones, errores estables para límites/módulos/código/uso y commit único por UOW. Trials, catálogo público, cambios y checkout coordinan disponibilidad/bloqueo de plan.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** AdminPlansScreen/Dialog leen planes, módulos y permisos desde la API; mutations requieren TOTP, bloquean contratos con historial y reflejan disponibilidad para ventas. Se validó además el flujo de planes configurables en el catálogo y cambio de suscripción.
 - [x] **11. Tests focalizados por consola.** 8/8 pruebas `test_admin_plans.py` pasan; incluyen autorización, step-up, CSRF, auditoría CRUD, límites/módulos, vigencia, trial, pago pendiente, plan creado y renovaciones.
 - [x] **12. Regresión backend completa.** `pytest`: 467 passed. `check.py --fast`: 4/4 puertas (Ruff, formato, mypy y compileall). `alembic heads` confirma `0028_plan_sale_availability`; DB disposable verifica upgrade/downgrade.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
+- [x] **13. Regresión frontend completa.** `build:ci` PASS; Vitest 45/45 archivos, 245/245; ESLint 0 errores/74 avisos; chunk principal 1,276.59 kB (aviso de presupuesto existente).
 - [x] **14. DB disposable check.** Upgrade limpio en la suite; downgrade protegido ante plan oculto; downgrade+upgrade repetido al restaurar flags; 467 pruebas usan migración head 0028.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s3-05): planes, módulos, límites y permisos` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **15. Revisar seguridad.** API de integración cubre sesión/rol, ADMIN_ACCESS, MFA/step-up, CSRF, payload inválido, idempotencia relevante, auditoría y bloqueo por historial; UI cubre fallo de TOTP y no envía la mutación.
+- [x] **16. Browser QA del agente.** Chrome DevTools MCP no está disponible; Playwright headless en preview de producción cubre planes públicos, cambio a código dinámico, fallo recuperable y recarga. E2E completo: 33 casos pasaron y 16 se omitieron por credenciales/fixtures locales ausentes. El proceso Windows no terminó tras informar el último caso y se interrumpió después de registrar resultados.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Revisión final limpia; sin logs, secretos o artefactos temporales agregados.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Evidencia automatizada, migración local, limitaciones E2E y QA manual se registran en este checkpoint.
+- [x] **19. Commit enfocado.** Implementación frontend/admin y cobertura quedan en commit descriptivo; el checkpoint del roadmap queda en un commit documental separado.
+- [x] **20. Dejar checkpoint seguro y continuar el roadmap autorizado.** QA manual queda pendiente hasta el cierre global por instrucción del usuario; continuar con ADM-S4-06 sin esperar intervención.
 
 ## Tests específicos esperados
 
