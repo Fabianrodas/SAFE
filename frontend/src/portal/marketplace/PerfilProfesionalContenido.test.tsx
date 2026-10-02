@@ -1,0 +1,55 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { ColaboradorMarketplace } from '@/portal/types'
+import { PerfilProfesionalContenido } from './PerfilProfesionalContenido'
+
+const profile = {
+  id: 'collaborator-1',
+  nombres: 'Ana',
+  apellidos: 'Paz',
+  areaEspecializacion: 'Finanzas',
+  profesion: 'Contadora',
+  trabajoActual: 'Independiente',
+  numeroLicencia: 'LIC-PRIVATE',
+  entidadEmisora: 'Colegio privado',
+  descripcionProfesional: 'Experiencia financiera.',
+  modalidadAtencion: 'VIRTUAL',
+  paisAtencion: 'Ecuador',
+  ciudadAtencion: 'Quito',
+  zonaHoraria: 'America/Guayaquil',
+  tarifaReferencial: 40,
+  aniosExperiencia: 8,
+  cvVisible: true,
+  cvPresente: true,
+  credencialPresente: true,
+  estadoDisponibilidad: 'DISPONIBLE',
+  visibleMarketplace: true,
+  estado: 'ACTIVO',
+  especialidadIds: [],
+  especialidadPrincipalId: '',
+  calificacionPromedio: 0,
+  cantidadResenas: 0,
+  cvUrl: 'applications/private-cv-key',
+  archivoCredencialUrl: 'applications/private-credential-key',
+  especialidades: [],
+} satisfies ColaboradorMarketplace
+
+describe('PerfilProfesionalContenido privacy projection', () => {
+  it('does not link private storage locators or include credential and license data in the public preview', () => {
+    render(
+      <PerfilProfesionalContenido
+        profesional={profile}
+        servicios={[]}
+        horarios={[]}
+        resenas={[]}
+        modo="vista-previa"
+      />,
+    )
+
+    expect(screen.getByText(/enlace no disponible en esta vista/i)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /applications/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('Credencial profesional')).not.toBeInTheDocument()
+    expect(screen.queryByText('LIC-PRIVATE')).not.toBeInTheDocument()
+    expect(screen.queryByText('Colegio privado')).not.toBeInTheDocument()
+  })
+})

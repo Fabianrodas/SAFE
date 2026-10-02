@@ -89,10 +89,6 @@ export function PerfilProfesionalContenido({
     profesional.cvVisible &&
     Boolean(profesional.cvUrl) &&
     esUrlDocumentoPermitida(profesional.cvUrl)
-  const credencialEnlazable = modo === 'vista-previa' &&
-    Boolean(profesional.archivoCredencialUrl) &&
-    esUrlDocumentoPermitida(profesional.archivoCredencialUrl)
-
   return (
     <>
       <header className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5 md:flex-row md:items-center">
@@ -267,9 +263,7 @@ export function PerfilProfesionalContenido({
                     {cvEnlazable
                       ? 'Publicada para empresas'
                       : profesional.cvVisible
-                        ? profesional.cvPresente
-                          ? 'Marcada como pública · enlace protegido en esta vista'
-                          : 'Marcada como pública · archivo no cargado'
+                        ? 'Marcada como pública · enlace no disponible en esta vista'
                         : 'No publicada'}
                   </p>
                   {cvEnlazable && profesional.cvUrl && (
@@ -287,31 +281,6 @@ export function PerfilProfesionalContenido({
                 </div>
               </article>
 
-              {modo === 'vista-previa' && <article className="flex min-w-0 items-start gap-3 pt-4">
-                <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700">
-                  <FileText className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-[14px] font-semibold text-ink-900">Credencial profesional</h3>
-                  <p className="mt-1 text-[13px] text-ink-500">
-                    {credencialEnlazable ? 'Documento publicado' : 'No cargada'}
-                  </p>
-                  {credencialEnlazable && profesional.archivoCredencialUrl && (
-                    <a
-                      href={profesional.archivoCredencialUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-navy-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
-                    >
-                      <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0" />
-                      <span className="truncate">
-                        {nombreDocumento(profesional.archivoCredencialUrl, 'Ver credencial')}
-                      </span>
-                      <span className="sr-only"> (se abre en una nueva pestaña)</span>
-                    </a>
-                  )}
-                </div>
-              </article>}
             </div>
           </Card>
         </aside>
