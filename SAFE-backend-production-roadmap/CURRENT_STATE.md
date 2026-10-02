@@ -1,5 +1,10 @@
 # CURRENT STATE
 
+## Fase activa 2026-10-01 - COL-S6-05 servicios profesionales
+
+- Baseline limpio/publicado 8f6a04e. Diseño en el plan de fase: CRUD propio paginado, bajas lógicas, idempotencia de creación, iconos persistidos y protección del historial.
+- Continuar sin intervención conforme a la autorización del usuario; ejecutar RED/GREEN, regresión completa y navegador real antes de marcar la fase implementada.
+
 ## Checkpoint 2026-10-01 - COL-S2-04 implementada y verificada
 
 - El usuario reanudó el goal global: continuar las fases y pruebas sin intervención. QA manual acumulada diferida al cierre; las instrucciones STOP de plantillas no suspenden esta autorización.

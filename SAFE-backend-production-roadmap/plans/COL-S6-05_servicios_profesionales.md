@@ -12,6 +12,16 @@
 
 CRUD propio de servicios, tarifa/duración/modalidad; prevenir edición ajena.
 
+## Diseño de ejecución 2026-10-01
+
+- Baseline inmediato: checkpoint COL-S2-04 en 8f6a04e, backend 364 pruebas/7 gates, frontend 139 pruebas, build/TypeScript/lint PASS y navegador 35/35; Git limpio. Se reutiliza esa regresión completa antes de cambios de esta fase.
+- GET `/collaborators/me/services` paginado (1–100 elementos, filtro activos opcional), POST con Idempotency-Key UUID y PATCH por ID. Identidad siempre desde sesión aprobada/activa; CSRF en mutaciones; lookup de servicio incluye propietario y responde 404 a IDs ajenos/inexistentes.
+- D53: nombre recortado 1–160, descripción opcional hasta 5000; duración entera estricta 1–1440 minutos; tarifa Decimal 0–9999999.99 con dos decimales y USD fijado por servidor; modalidad VIRTUAL/PRESENCIAL. El contrato coincide con las reservas actuales que excluyen AMBAS. Lectura conserva datos heredados; editar uno con AMBAS obliga a normalizar su modalidad en el editor.
+- Máximo 100 registros creados por colaborador, incluidas bajas lógicas; permite reactivar/editar existentes. Crear con la misma clave/payload devuelve el mismo servicio; cambiar payload con la misma clave produce conflicto. Bloqueo por colaborador serializa límite y escrituras. PATCH activo=false conserva referencias, cotizaciones, pagos y citas históricas; no hay DELETE físico.
+- Migración 0023: icono allowlist persistido (8 iconos existentes), clave/hash de creación y unicidad por colaborador; defaults no cambian datos monetarios ni históricos. Los servicios no alteran aprobación ni visibilidad del perfil; disponibilidad combina modalidad de servicio/perfil/horarios con reglas existentes.
+- Frontend retira semilla solo de editor y lecturas propias de servicios. Modal asíncrono conserva borrador ante error, bloquea duplicados y mantiene clave de reintento; listado cargado desde API con estados vacío/carga/error/retry/paginación y desactivar/reactivar. Guardado de servicios independiente del borrador de perfil, explicado en pantalla.
+- Tests RED/GREEN de CRUD, BOLA/roles/CSRF, datos hostiles/límites, Decimal, idempotencia/concurrencia, auditoría/no-op, historial y publicación por activos. Regresión completa, migración desechable/roundtrip, navegador real desktop/móvil y revisión independiente antes del cierre. QA humana diferida y múltiples commits descriptivos autorizados.
+
 ## Superficies conocidas
 
 **Frontend a inspeccionar:** `ServiciosEditor; ServicioFormDialog`  
