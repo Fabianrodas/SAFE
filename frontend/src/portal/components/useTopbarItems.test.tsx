@@ -69,7 +69,9 @@ describe('collaborator notification feed', () => {
   it('synchronizes a read action from the history feed back to the topbar feed', async () => {
     render(<CollaboratorFeeds />)
     await waitFor(() => expect(getCollaboratorNotifications).toHaveBeenCalledTimes(2))
-    expect(screen.getByTestId('topbar-notification-tone')).toHaveTextContent('atencion')
+    await waitFor(() => {
+      expect(screen.getByTestId('topbar-notification-tone')).toHaveTextContent('atencion')
+    })
 
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mark read from history' })))
 
