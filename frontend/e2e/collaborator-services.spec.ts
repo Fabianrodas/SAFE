@@ -107,3 +107,28 @@ test('mobile service dialog validates duration and completes a real creation', a
   await expect(page.getByText('Servicio móvil', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+test('cancelling a lost response reloads the service actually committed by the backend', async ({ page }) => {
+  test.skip(!email || !password, 'run backend/tests/e2e/run_collaborator_browser.py')
+  await login(page)
+  let committedId: string | null = null
+  await page.route('**/api/v1/collaborators/me/services', async (route) => {
+    if (route.request().method() !== 'POST') { await route.continue(); return }
+    const committed = await route.fetch()
+    expect(committed.status()).toBe(201)
+    committedId = (await committed.json()).id
+    await route.fulfill({ status: 503, json: { error: { code: 'TEST_LOST_RESPONSE', message: 'Respuesta perdida después del guardado.' } } })
+  })
+  await page.getByRole('button', { name: 'Agregar servicio', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Nombre', { exact: true }).fill('Servicio recuperado al cancelar')
+  await dialog.getByRole('button', { name: 'Agregar servicio', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Respuesta perdida')
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Servicio recuperado al cancelar', { exact: true })).toBeVisible()
+  const list = await page.request.get('/api/v1/collaborators/me/services')
+  expect((await list.json()).items.filter((item: { id: string }) => item.id === committedId)).toHaveLength(1)
+  await page.reload()
+  await expect(page.getByText('Servicio recuperado al cancelar', { exact: true })).toBeVisible()
+})
