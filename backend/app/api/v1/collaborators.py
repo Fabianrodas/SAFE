@@ -53,11 +53,18 @@ from app.modules.collaborators.services import (
     update_own_service,
 )
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.tutorials.catalog import list_collaborator_tutorials
+from app.modules.tutorials.schemas import TutorialResponse
 
 router = APIRouter(prefix="/collaborators", tags=["collaborators"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
 CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
 CsrfProtected = Annotated[None, Depends(require_csrf_token)]
+
+
+@router.get("/me/tutorials", response_model=list[TutorialResponse])
+async def get_my_tutorials(uow: Uow, authenticated: CurrentSession) -> list[dict[str, object]]:
+    return await list_collaborator_tutorials(uow.session, authenticated.user_id)
 
 
 @router.get("/me/dashboard", response_model=CollaboratorDashboardResponse)
