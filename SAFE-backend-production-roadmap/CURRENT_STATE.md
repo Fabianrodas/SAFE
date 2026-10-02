@@ -1,5 +1,19 @@
 # CURRENT STATE
 
+## Punto seguro ADM-S6-03 completado - 2026-10-02
+
+- **Estado:** fase implementada y verificada por automatización; QA manual del usuario pendiente. Los commits locales están en `main`; no se hizo push. Este es el checkpoint desde el que otra persona puede retomar sin fixtures E2E.
+- **Contrato aplicado:** revisión de credenciales sigue siendo humana. SAFE registra evidencia breve al aprobar, actor, instante y estado en la auditoría existente; el rechazo exige motivo y `EN_REVISION` no crea acceso. La lista/detalle son proyecciones ADMIN; no filtran storage keys ni URL privadas. Adjuntos solo salen por rutas autenticadas con MFA, `ADMIN_ACCESS`, `private, no-store`, `nosniff` y descarga `attachment`.
+- **Lifecycle:** aprobación transaccional reutiliza `review_professional_application`, crea usuario y colaborador `INACTIVO`, guarda token de activación de un uso y lo envía por el adapter existente; nunca devuelve el token. Fallo de correo revierte estado, usuario y auditoría. No se agregó migración.
+- **Backend:** `check.py` **7/7 puertas**, **457/457 tests**; Ruff check/formato, mypy (**153 archivos**), compileall y Alembic PASS. `safe_dev` y `safe_test` permanecen en `0027_admin_step_up`.
+- **Frontend:** Vitest **232/232 en 43 archivos**, ESLint **0 errores / 75 warnings restantes**, `build:ci` PASS. Los componentes nuevos no agregan warnings. Persiste la advertencia existente de chunk principal (~1,270 kB).
+- **Browser QA:** Playwright de producción con API real **47/47**. Incluye revisión/descarga de los dos adjuntos, step-up, auditoría y aprobación; también regresión completa de autenticación, colaborador, empresa, finanzas, marketplace, pagos, suscripciones y tutoriales. El spec de email verification ahora toma `SAFE_EMAIL_SINK_DIR`, que el runner configura en una carpeta desechable. DevTools MCP no está disponible; Playwright headless es el fallback.
+- **Fixtures/DB:** storage y correo E2E se aislaron en un directorio temporal; el runner los eliminó. Consulta de `safe_dev` tras el E2E: **0** usuarios de prueba y **0** postulaciones de prueba; DB en `0027_admin_step_up`.
+- **Hallazgos corregidos durante validación:** el build encontró el tipo de ReactNode del diálogo; Playwright encontró colisión de TOTP entre dos pruebas y un selector `role=status` ambiguo; la suite completa detectó el path fijo del email sink. Se corrigieron y la repetición completa quedó verde.
+- **Commits ADM-S6-03:** `22e3a97` backend/reglas/API; `ec956c8` integración del portal; `50a9e6d` runner y Playwright. Commits locales descriptivos; no push.
+- **QA manual pendiente para cierre global:** (1) buscar/filtrar/paginar postulaciones; (2) abrir expediente y descargar CV/credencial como ADMIN con MFA; (3) confirmar credencial en fuente externa, documentar evidencia y aprobar; (4) comprobar que la cuenta no accede hasta activar y que el enlace no se reutiliza; (5) rechazar con motivo y confirmar que no aparece cuenta; (6) probar TOTP vencido/incorrecto y error temporal sin perder el formulario; (7) repetir gestión de usuarios ADM-S2-02 y revisar diseño/copy.
+- **Siguiente fase autorizada:** `ADM-S6-04`, orden 58/86 — gestión de colaboradores. La plantilla de fase indica STOP tras QA; el usuario autorizó expresamente continuar el roadmap sin intervención. Se conserva QA manual pendiente y se continúa desde este checkpoint seguro.
+
 ## Cierre de revision de codigo ADM-S2-01 - 2026-10-02
 
 - Se corrigieron los cuatro hallazgos del review: login TOTP ADMIN inicia el step-up de cinco minutos; cuentas ADMIN sin MFA quedan limitadas a `/auth/me`, logout y enrolamiento propio incluso en APIs autenticadas compartidas; la pantalla de permiso denegado permite cerrar sesion; `0027_admin_step_up` rechaza un `ADMIN_ACCESS` preexistente sin modificarlo.
