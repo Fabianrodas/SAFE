@@ -21,7 +21,7 @@ Este archivo existe para que un agente nuevo pueda abrir una pantalla y saber **
 | `/app/tutoriales` Empresa | catálogo frontend | notifications/content | UE-S3-05 | audiencia y publicación |
 | `/app/perfil*` Colaborador | `colaborador/*`, seed | marketplace | COL-S2-03/04, COL-S6-05/06/12 | solo perfil propio, servicios, disponibilidad, preview |
 | `/app/solicitudes*` Colaborador | `GET /api/v1/collaborators/me/requests[/{id}]`, `POST .../{id}/accept`, `POST .../{id}/reject`; solicitudes, cita y reembolso salen del backend | marketplace | COL-S6-07/08 | ownership; aceptación revalida slot y crea cita atómicamente; contacto solo tras liberar |
-| `/app/dashboard` Colaborador | cálculos frontend | marketplace | COL-S6-10 | métricas derivadas de datos reales |
+| `/app/dashboard` Colaborador | `GET /api/v1/collaborators/me/dashboard` para KPIs, reseña reciente y rendimiento; perfil propio para disponibilidad | marketplace | COL-S6-10 | agregado de sesión propia, métricas derivadas de datos reales |
 | `/app/tutoriales` Colaborador | catálogo | notifications/content | COL-S3-11 | audiencia colaborador |
 | `/app/admin/usuarios` | `AdminDataContext`/`semilla.json` | identity/company/marketplace | ADM-S2-02, ADM-S6-03/04 | auth admin, filtros, confirmaciones, audit |
 | `/app/admin/planes-permisos` | seed | billing/identity | ADM-S3-05 | cambios configurables, impacto suscripciones |

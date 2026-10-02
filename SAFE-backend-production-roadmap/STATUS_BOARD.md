@@ -53,7 +53,7 @@
 | COL-S6-07 | Colaborador | Sprint 6 | Solicitudes pendientes y detalle seguro | ✅ | ✅† |
 | COL-S6-08 | Colaborador | Sprint 6 | Aceptar/rechazar y crear cita atómicamente | ✅ | ✅† |
 | COL-S6-09 | Colaborador | Sprint 6 | Preferencias y notificaciones colaborador | ✅ | ✅† |
-| COL-S6-10 | Colaborador | Sprint 6 | Dashboard y métricas de rendimiento | ⬜ | ⬜ |
+| COL-S6-10 | Colaborador | Sprint 6 | Dashboard y métricas de rendimiento | ✅ | ✅† |
 | COL-S3-11 | Colaborador | Origin Sprint 3 | Tutoriales y configuración colaborador | ⬜ | ⬜ |
 | COL-S6-12 | Colaborador | Sprint 6 | Perfil público final y privacy review | ⬜ | ⬜ |
 | ADM-S2-01 | Administrador | Origin Sprint 2 | Admin authorization y step-up security | ⬜ | ⬜ |
