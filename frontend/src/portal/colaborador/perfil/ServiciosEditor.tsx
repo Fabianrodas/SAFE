@@ -18,17 +18,25 @@ export function ServiciosEditor() {
   const [creationKey, setCreationKey] = useState('')
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
+  const failedSave = useRef(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [retryLocked, setRetryLocked] = useState(false)
 
-  const close = () => { if (!lock.current) { setOpen(false); setEditing(null); setDialogError(null) } }
+  const close = () => {
+    if (lock.current) return
+    if (failedSave.current) own.reload()
+    failedSave.current = false
+    setOpen(false); setEditing(null); setDialogError(null)
+  }
   const openDialog = (service: CollaboratorServiceDto | null) => {
+    failedSave.current = false
     setEditing(service); setCreationKey(crypto.randomUUID()); setDialogError(null); setRetryLocked(false); setOpen(true)
   }
   const save = async (values: ServicioFormValues) => {
     if (lock.current) return
+    failedSave.current = false
     lock.current = true; setBusy(true); setDialogError(null)
     const payload = {
       nombre: values.nombre, descripcion: values.descripcion || null,
@@ -40,6 +48,7 @@ export function ServiciosEditor() {
       else await createMyCollaboratorService(payload, creationKey)
       setOpen(false); setEditing(null); own.reload()
     } catch (cause) {
+      failedSave.current = true
       setDialogError(cause instanceof Error ? cause.message : 'No se pudo guardar el servicio.')
       setRetryLocked((previous) => previous || (!editing && (!(cause instanceof ApiRequestError) || cause.status === 0 || cause.status >= 500)))
     } finally { lock.current = false; setBusy(false) }

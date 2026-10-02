@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PortalDataProvider } from '@/portal/PortalDataContext'
 import { ApiRequestError, getMyCollaboratorServices, createMyCollaboratorService, updateMyCollaboratorService } from '@/api/public'
@@ -117,6 +117,24 @@ describe('ServiciosEditor backend integration', () => {
     expect(screen.getByRole('heading', { name: 'Servicios' })).toHaveFocus()
   })
 
+  it('reloads the persisted list when cancelling after an ambiguous creation failure', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMyCollaboratorServices).mockResolvedValueOnce({ ...page, items: [], total: 0 })
+      .mockResolvedValue({ ...page, items: [{ ...saved, nombre: 'Nuevo' }] })
+    vi.mocked(createMyCollaboratorService).mockRejectedValueOnce(new ApiRequestError('Respuesta perdida', 'UNAVAILABLE', 503))
+    mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Agregar servicio' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Agregar servicio' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Nuevo')
+    await user.click(within(dialog).getByRole('button', { name: 'Agregar servicio' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Respuesta perdida')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    expect(await screen.findByText('Nuevo')).toBeInTheDocument()
+    expect(getMyCollaboratorServices).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('restores keyboard focus after creation while the connected add button is disabled during reload', async () => {
     const user = userEvent.setup()
     vi.mocked(getMyCollaboratorServices).mockResolvedValueOnce(page).mockImplementation(() => new Promise(() => {}))
@@ -129,6 +147,28 @@ describe('ServiciosEditor backend integration', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Agregar servicio' })).toBeDisabled()
     expect(screen.getByRole('heading', { name: 'Servicios' })).toHaveFocus()
+  })
+
+  it('reloads a lost creation when Escape arrives before the error has rendered', async () => {
+    const user = userEvent.setup()
+    let fail!: (error: Error) => void
+    vi.mocked(getMyCollaboratorServices).mockResolvedValueOnce({ ...page, items: [], total: 0 })
+      .mockResolvedValue({ ...page, items: [{ ...saved, nombre: 'Nuevo' }] })
+    vi.mocked(createMyCollaboratorService).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+    mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Agregar servicio' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Agregar servicio' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Nuevo')
+    await user.click(within(dialog).getByRole('button', { name: 'Agregar servicio' }))
+    await act(async () => {
+      fail(new ApiRequestError('Respuesta perdida', 'UNAVAILABLE', 503))
+      await Promise.resolve()
+      fireEvent.keyDown(document, { key: 'Escape' })
+    })
+    expect(await screen.findByText('Nuevo')).toBeInTheDocument()
+    expect(getMyCollaboratorServices).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('deactivates and reactivates the same persisted service', async () => {
