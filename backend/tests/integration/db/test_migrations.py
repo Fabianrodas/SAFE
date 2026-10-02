@@ -105,7 +105,8 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 9
     # 0023/0027 add paired idempotency constraints and bounded step-up attempts.
     assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 24
-    assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 1
+    # 0024 availability and 0029 normative versioning add exclusion constraints.
+    assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 2
     assert sync_connection.execute(
         text(
             "SELECT true FROM information_schema.columns WHERE table_schema='public' "

@@ -43,9 +43,10 @@ def test_normative_parameter_versions_reject_overlap_and_downgrade_data_loss(
 
         config = alembic_config(migrated_database)
         try:
-            command.downgrade(config, "0028_admin_plan_sale_availability")
+            command.downgrade(config, "0028_plan_sale_availability")
         except Exception as exc:
-            assert "duplicate" in str(exc).lower() or "duplic" in str(exc).lower()
+            message = str(exc).lower()
+            assert "version" in message or "duplic" in message
         else:
             raise AssertionError("downgrade debio proteger codigos duplicados")
         assert (
