@@ -60,6 +60,7 @@ import {
   submitProfessionalApplication,
   activateCollaboratorAccount,
   getMyCollaboratorProfile,
+  getMyCollaboratorDashboard,
   updateMyCollaboratorProfile,
   acceptMyCollaboratorRequest,
   rejectMyCollaboratorRequest,
@@ -1124,6 +1125,29 @@ describe('public SAFE API client', () => {
       method: 'PATCH',
       headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-collaborator-read' }),
     }))
+  })
+
+  it('reads the authenticated collaborator dashboard aggregate', async () => {
+    const dashboard = {
+      periodo_actual: '2026-10',
+      periodo_anterior: '2026-09',
+      solicitudes_pendientes: 2,
+      citas_este_mes: 1,
+      servicios_completados: 3,
+      calificacion_promedio: 4.5,
+      cantidad_resenas: 2,
+      metricas: [],
+      solicitud_reciente: null,
+    }
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(dashboard), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMyCollaboratorDashboard()).resolves.toEqual(dashboard)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/collaborators/me/dashboard', {
+      credentials: 'include',
+    })
   })
 
   it('sends registration fields and preserves stable API errors', async () => {

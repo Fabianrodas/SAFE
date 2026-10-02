@@ -1,76 +1,62 @@
 import { CalendarCheck, CheckCircle2, Inbox, Star } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
-import { usePortalData } from '@/portal/PortalDataContext'
-import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
-import { KpiCard } from '@/portal/components/KpiCard'
+import { Card } from '@/portal/components/Card'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
-import { formatFecha } from '@/portal/obligaciones/formato'
-import { HOY_COLABORADOR_ISO, empresaSolicitantePorId } from '@/portal/colaborador/semilla'
-import {
-  agruparDisponibilidadPorDia,
-  calcularCalificacionPromedio,
-  calcularRendimientoMensual,
-  contarCitasEsteMes,
-  contarServiciosCompletados,
-  contarSolicitudesPendientes,
-  obtenerSolicitudMasReciente,
-} from '@/portal/colaborador/calculo'
-import { RESENAS_COLABORADORES } from '@/portal/marketplace/catalogo'
+import { KpiCard } from '@/portal/components/KpiCard'
+import { agruparDisponibilidadPorDia } from '@/portal/colaborador/calculo'
 import { mapOwnSchedule } from '@/portal/colaborador/perfil/profile-mapping'
 import { useOwnCollaboratorProfile } from '@/portal/colaborador/perfil/use-own-collaborator-profile'
+import { formatFecha } from '@/portal/obligaciones/formato'
 import { RendimientoMensualPanel } from './RendimientoMensualPanel'
+import { useOwnCollaboratorDashboard } from './use-own-collaborator-dashboard'
 
 export function CollaboratorDashboardScreen() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const ownProfile = useOwnCollaboratorProfile()
-  const {
-    colaboradorPerfil,
-    solicitudesColaborador,
-    citasColaborador,
-    serviciosColaborador,
-  } = usePortalData()
-
-  const resenas = RESENAS_COLABORADORES.filter((r) => r.colaboradorId === colaboradorPerfil.id)
-  const { promedio, cantidad } = calcularCalificacionPromedio(resenas)
-  const horariosPropios = ownProfile.profile?.horarios_disponibilidad.map(mapOwnSchedule) ?? []
-  const disponibilidad = agruparDisponibilidadPorDia(horariosPropios)
-  const solicitudReciente = obtenerSolicitudMasReciente(solicitudesColaborador)
-  const rendimiento = calcularRendimientoMensual({
-    citas: citasColaborador,
-    solicitudes: solicitudesColaborador,
-    hoyIso: HOY_COLABORADOR_ISO,
-  })
+  const ownDashboard = useOwnCollaboratorDashboard()
+  const summary = ownDashboard.dashboard
+  const unavailableValue = ownDashboard.isLoading ? '…' : '—'
+  const disponibilidad = agruparDisponibilidadPorDia(
+    ownProfile.profile?.horarios_disponibilidad.map(mapOwnSchedule) ?? [],
+  )
+  const solicitudReciente = summary?.solicitud_reciente ?? null
 
   const kpis = [
     {
       id: 'pendientes',
       titulo: 'Solicitudes pendientes',
-      valor: String(contarSolicitudesPendientes(solicitudesColaborador)),
+      valor: summary ? String(summary.solicitudes_pendientes) : unavailableValue,
       sub: 'esperando tu respuesta',
       icon: Inbox,
     },
     {
       id: 'citas-mes',
       titulo: 'Citas este mes',
-      valor: String(contarCitasEsteMes(citasColaborador, HOY_COLABORADOR_ISO)),
+      valor: summary ? String(summary.citas_este_mes) : unavailableValue,
       sub: 'confirmadas o programadas',
       icon: CalendarCheck,
     },
     {
       id: 'completados',
       titulo: 'Servicios completados',
-      valor: String(contarServiciosCompletados(citasColaborador)),
+      valor: summary ? String(summary.servicios_completados) : unavailableValue,
       sub: 'histórico',
       icon: CheckCircle2,
     },
     {
       id: 'calificacion',
       titulo: 'Calificación promedio',
-      valor: promedio === null ? 'Sin reseñas' : `${promedio.toFixed(1)} / 5`,
-      sub: promedio === null ? '' : `${cantidad} reseñas`,
+      valor: !summary
+        ? unavailableValue
+        : summary.calificacion_promedio === null
+          ? 'Sin reseñas'
+          : `${summary.calificacion_promedio.toFixed(1)} / 5`,
+      sub: !summary || summary.calificacion_promedio === null
+        ? ''
+        : `${summary.cantidad_resenas} reseñas`,
       icon: Star,
     },
   ]
@@ -87,10 +73,24 @@ export function CollaboratorDashboardScreen() {
       </div>
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((kpi) => (
-          <KpiCard key={kpi.id} kpi={kpi} />
-        ))}
+        {kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
       </div>
+
+      {ownDashboard.error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-[13px] text-destructive"
+        >
+          <span>No se pudo cargar el resumen: {ownDashboard.error}</span>
+          <button
+            type="button"
+            className="min-h-10 rounded-lg border border-current px-3 font-semibold"
+            onClick={ownDashboard.reload}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <Card as="section" padding="lg" className="xl:col-span-7">
@@ -118,16 +118,17 @@ export function CollaboratorDashboardScreen() {
                     <td className="py-2.5 pr-3 text-ink-700">
                       {dia.bloques.length === 0
                         ? '—'
-                        : dia.bloques.map((b) => `${b.horaInicio} - ${b.horaFin}`).join(', ')}
+                        : dia.bloques.map((bloque) => `${bloque.horaInicio} - ${bloque.horaFin}`).join(', ')}
                     </td>
                     <td className="py-2.5 pr-3 text-ink-700">
                       {dia.bloques.length === 0
                         ? '—'
-                        : Array.from(new Set(dia.bloques.map((b) => b.modalidad ?? 'AMBAS'))).join(' / ')}
+                        : Array.from(new Set(dia.bloques.map((bloque) => bloque.modalidad ?? 'AMBAS'))).join(' / ')}
                     </td>
                     <td className="py-2.5">
-                      <Badge
-                        className={dia.bloques.length > 0 ? 'bg-emerald-soft text-emerald-deep' : 'bg-surface text-ink-500'}
+                      <Badge className={dia.bloques.length > 0
+                        ? 'bg-emerald-soft text-emerald-deep'
+                        : 'bg-surface text-ink-500'}
                       >
                         {dia.bloques.length > 0 ? 'Disponible' : 'No disponible'}
                       </Badge>
@@ -148,36 +149,40 @@ export function CollaboratorDashboardScreen() {
 
         <Card as="section" padding="lg" className="xl:col-span-5">
           <h2 className="text-[16px] font-semibold text-ink-900">Solicitudes nuevas</h2>
-          {solicitudReciente === null ? (
+          {ownDashboard.isLoading ? (
+            <p className="mt-3.5 rounded-lg border border-dashed border-line p-5 text-center text-[13px] text-ink-500">
+              Cargando solicitudes…
+            </p>
+          ) : ownDashboard.error ? (
+            <p className="mt-3.5 rounded-lg border border-dashed border-line p-5 text-center text-[13px] text-ink-500">
+              Resumen no disponible por el momento.
+            </p>
+          ) : solicitudReciente === null ? (
             <p className="mt-3.5 rounded-lg border border-dashed border-line p-5 text-center text-[13px] text-ink-500">
               No tienes solicitudes nuevas. Las nuevas solicitudes aparecerán aquí.
             </p>
           ) : (
-            (() => {
-              const empresa = empresaSolicitantePorId(solicitudReciente.empresaId)
-              const servicio = serviciosColaborador.find((s) => s.id === solicitudReciente.servicioId)
-              return (
-                <div className="mt-3.5 rounded-xl border border-line/70 bg-surface p-3.5">
-                  <CompanyIdentity nombre={empresa?.nombre ?? 'Empresa'} iniciales={empresa?.iniciales} />
-                  <dl className="mt-3 flex flex-col gap-1.5 text-[13px]">
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-ink-500">Servicio solicitado</dt>
-                      <dd className="text-ink-900">{servicio?.nombre ?? 'Servicio por definir'}</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-ink-500">Fecha solicitada</dt>
-                      <dd className="text-ink-900">
-                        {formatFecha(solicitudReciente.fechaPreferida)} · {solicitudReciente.horaPreferida}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-ink-500">Enviada el</dt>
-                      <dd className="text-ink-900">{formatFecha(solicitudReciente.createdAt.slice(0, 10))}</dd>
-                    </div>
-                  </dl>
+            <div className="mt-3.5 rounded-xl border border-line/70 bg-surface p-3.5">
+              <CompanyIdentity nombre={solicitudReciente.empresa_nombre} />
+              <dl className="mt-3 flex flex-col gap-1.5 text-[13px]">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-500">Servicio solicitado</dt>
+                  <dd className="text-ink-900">{solicitudReciente.servicio_nombre ?? 'Servicio por definir'}</dd>
                 </div>
-              )
-            })()
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-500">Fecha solicitada</dt>
+                  <dd className="text-ink-900">
+                    {solicitudReciente.fecha_preferida
+                      ? `${formatFecha(solicitudReciente.fecha_preferida)}${solicitudReciente.hora_preferida ? ` · ${solicitudReciente.hora_preferida.slice(0, 5)}` : ''}`
+                      : 'Por coordinar'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-500">Enviada el</dt>
+                  <dd className="text-ink-900">{formatFecha(solicitudReciente.created_at.slice(0, 10))}</dd>
+                </div>
+              </dl>
+            </div>
           )}
           <button
             type="button"
@@ -189,7 +194,13 @@ export function CollaboratorDashboardScreen() {
         </Card>
       </div>
 
-      <RendimientoMensualPanel metricas={rendimiento} />
+      {ownDashboard.isLoading && (
+        <Card as="section" padding="lg">
+          <h2 className="text-[16px] font-semibold text-ink-900">Rendimiento del mes</h2>
+          <p className="mt-4 text-[13px] text-ink-500">Cargando métricas…</p>
+        </Card>
+      )}
+      {summary && <RendimientoMensualPanel metricas={summary.metricas} />}
     </section>
   )
 }

@@ -1,9 +1,17 @@
 import { useState } from 'react'
+import type { CollaboratorDashboardMetric } from '@/api/public'
 import { Card } from '@/portal/components/Card'
-import type { MetricaRendimiento } from '@/portal/colaborador/calculo'
 
-export function RendimientoMensualPanel({ metricas }: { metricas: MetricaRendimiento[] }) {
-  const [activa, setActiva] = useState(metricas[0].clave)
+export function RendimientoMensualPanel({ metricas }: { metricas: CollaboratorDashboardMetric[] }) {
+  const [activa, setActiva] = useState(metricas[0]?.clave ?? 'SERVICIOS')
+  if (metricas.length === 0) {
+    return (
+      <Card as="section" padding="lg">
+        <h2 className="text-[16px] font-semibold text-ink-900">Rendimiento del mes</h2>
+        <p className="mt-4 text-[13px] text-ink-500">No hay métricas disponibles por el momento.</p>
+      </Card>
+    )
+  }
   const metrica = metricas.find((m) => m.clave === activa) ?? metricas[0]
   const valores = metrica.serie.map((p) => p.valor)
   const maximo = Math.max(1, ...valores)
@@ -73,13 +81,13 @@ export function RendimientoMensualPanel({ metricas }: { metricas: MetricaRendimi
             {metricas.map((m) => (
               <tr key={m.clave} className="border-b border-line-soft/70 last:border-b-0">
                 <td className="py-2.5 pr-3 font-semibold text-ink-900">{m.titulo}</td>
-                <td className="py-2.5 pr-3 text-ink-700">{m.totalEsteMes}{m.unidad}</td>
-                <td className="py-2.5 pr-3 text-ink-700">{m.totalMesAnterior}{m.unidad}</td>
+                <td className="py-2.5 pr-3 text-ink-700">{m.total_este_mes}{m.unidad}</td>
+                <td className="py-2.5 pr-3 text-ink-700">{m.total_mes_anterior}{m.unidad}</td>
                 <td className="py-2.5 text-ink-700">
                   {m.variacion === null ? (
                     '—'
                   ) : (
-                    <span className={m.variacion === 0 ? '' : (m.variacion > 0) !== m.menorEsMejor ? 'text-emerald-deep' : 'text-destructive'}>
+                    <span className={m.variacion === 0 ? '' : (m.variacion > 0) !== m.menor_es_mejor ? 'text-emerald-deep' : 'text-destructive'}>
                       {m.variacion > 0 ? '+' : ''}
                       {m.variacion}%
                     </span>

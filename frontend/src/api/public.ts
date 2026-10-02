@@ -878,6 +878,35 @@ export type ReminderProcessing = {
   email_failed_count: number
 }
 
+export type CollaboratorDashboardMetric = {
+  clave: 'SERVICIOS' | 'HORAS' | 'TIEMPO_RESPUESTA' | 'TASA_ACEPTACION'
+  titulo: string
+  unidad: string
+  serie: { semana: number; valor: number }[]
+  total_este_mes: number
+  total_mes_anterior: number
+  variacion: number | null
+  menor_es_mejor: boolean
+}
+
+export type CollaboratorDashboard = {
+  periodo_actual: string
+  periodo_anterior: string
+  solicitudes_pendientes: number
+  citas_este_mes: number
+  servicios_completados: number
+  calificacion_promedio: number | null
+  cantidad_resenas: number
+  metricas: CollaboratorDashboardMetric[]
+  solicitud_reciente: {
+    empresa_nombre: string
+    servicio_nombre: string | null
+    fecha_preferida: string | null
+    hora_preferida: string | null
+    created_at: string
+  } | null
+}
+
 export type SaveFinancialDraft = {
   periodo: string
   valores: Record<string, string>
@@ -1577,6 +1606,10 @@ export function getCurrentUser(): Promise<LoginResponse> {
 
 export function getMyCollaboratorProfile(): Promise<CollaboratorProfileDto> {
   return request<CollaboratorProfileDto>('/collaborators/me/profile')
+}
+
+export function getMyCollaboratorDashboard(): Promise<CollaboratorDashboard> {
+  return request<CollaboratorDashboard>('/collaborators/me/dashboard')
 }
 
 export async function updateMyCollaboratorProfile(

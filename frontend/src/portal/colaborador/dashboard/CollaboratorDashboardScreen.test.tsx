@@ -1,0 +1,86 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CollaboratorDashboardScreen } from './CollaboratorDashboardScreen'
+
+const mocks = vi.hoisted(() => ({
+  user: { userId: 'collaborator-a', role: 'COLABORADOR', nombres: 'Ana María', apellidos: 'Paz' },
+  profile: {
+    profile: { horarios_disponibilidad: [] },
+    isLoading: false,
+    error: null as string | null,
+    reload: vi.fn(),
+  },
+  dashboard: {
+    dashboard: null as Record<string, unknown> | null,
+    isLoading: false,
+    error: null as string | null,
+    reload: vi.fn(),
+  },
+}))
+vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }))
+vi.mock('@/portal/colaborador/perfil/use-own-collaborator-profile', () => ({
+  useOwnCollaboratorProfile: () => mocks.profile,
+}))
+vi.mock('./use-own-collaborator-dashboard', () => ({
+  useOwnCollaboratorDashboard: () => mocks.dashboard,
+}))
+
+function renderDashboard() {
+  return render(<MemoryRouter><CollaboratorDashboardScreen /></MemoryRouter>)
+}
+
+describe('collaborator dashboard backend integration', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.profile.isLoading = false
+    mocks.profile.error = null
+    mocks.dashboard.dashboard = {
+      solicitudes_pendientes: 2,
+      citas_este_mes: 3,
+      servicios_completados: 9,
+      calificacion_promedio: 4.6,
+      cantidad_resenas: 5,
+      solicitud_reciente: {
+        empresa_nombre: 'Empresa desde el servidor',
+        servicio_nombre: 'Servicio desde el servidor',
+        fecha_preferida: '2026-10-20',
+        hora_preferida: '09:30:00',
+        created_at: '2026-10-02T12:00:00Z',
+      },
+      metricas: [
+        {
+          clave: 'SERVICIOS', titulo: 'Servicios completados', unidad: '',
+          serie: [{ semana: 1, valor: 2 }], total_este_mes: 2,
+          total_mes_anterior: 1, variacion: 100, menor_es_mejor: false,
+        },
+      ],
+    }
+    mocks.dashboard.isLoading = false
+    mocks.dashboard.error = null
+  })
+
+  it('renders the server-owned KPIs, recent request and performance metrics', () => {
+    renderDashboard()
+
+    expect(screen.getByText('Solicitudes pendientes')).toBeInTheDocument()
+    expect(screen.getByText('Citas este mes')).toBeInTheDocument()
+    expect(screen.getByText('Servicio desde el servidor')).toBeInTheDocument()
+    expect(screen.getByText('Empresa desde el servidor')).toBeInTheDocument()
+    expect(screen.getByText('4.6 / 5')).toBeInTheDocument()
+    expect(screen.getByText('2', { selector: 'td' })).toBeInTheDocument()
+    expect(screen.queryByText('No tienes solicitudes nuevas.')).not.toBeInTheDocument()
+  })
+
+  it('shows a recoverable dashboard error and retries without reverting to demo values', () => {
+    mocks.dashboard.dashboard = null
+    mocks.dashboard.error = 'Dashboard temporalmente no disponible.'
+    renderDashboard()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Dashboard temporalmente no disponible.')
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+    expect(screen.queryByText('Empresa desde el servidor')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(mocks.dashboard.reload).toHaveBeenCalledOnce()
+  })
+})
