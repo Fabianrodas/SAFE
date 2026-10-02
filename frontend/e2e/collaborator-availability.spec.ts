@@ -26,10 +26,10 @@ test('weekly availability persists, rejects overlap in the editor, and survives 
   await page.goto('/app/perfil/editar?seccion=disponibilidad')
   await expect(page.getByRole('heading', { name: 'Disponibilidad' })).toBeVisible()
   await page.getByRole('switch', { name: 'Disponible los Lunes' }).click()
-  await page.getByRole('button', { name: 'Agregar bloque' }).click()
+  await page.getByRole('button', { name: 'Agregar bloque' }).first().click()
   const start = page.getByLabel('Hora de inicio, Lunes')
   await expect(start).toHaveValue('09:00')
-  await page.getByRole('button', { name: 'Agregar bloque' }).click()
+  await page.getByRole('button', { name: 'Agregar bloque' }).first().click()
   await expect(page.getByLabel('Hora de inicio, Lunes').nth(1)).toHaveValue('10:00')
   await expect(page.getByLabel('Hora de fin, Lunes').nth(1)).toHaveValue('11:00')
 

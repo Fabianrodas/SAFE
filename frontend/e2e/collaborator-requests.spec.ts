@@ -48,16 +48,17 @@ test('requests stay private before release and the owned deep link survives refr
   await page.getByRole('button', { name: 'Reintentar' }).click()
   const pendingList = page.getByRole('region', { name: 'Solicitudes pendientes' })
   await expect(pendingList.getByRole('heading', { name: 'Solicitudes pendientes' })).toBeVisible()
-  await expect(pendingList.getByText('Diagnóstico financiero')).toBeVisible()
-  await expect(pendingList.getByText('Acme')).toBeVisible()
+  await expect(pendingList.getByText('Diagnóstico financiero').first()).toBeVisible()
+  await expect(pendingList.getByText('Acme').first()).toBeVisible()
   await expect(page.getByText('contacto@acme.example')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Aceptar solicitud' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Rechazar solicitud' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Aceptar solicitud' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Rechazar solicitud' }).first()).toBeVisible()
 
   const pendingDetail = page.waitForResponse(
     (response) => response.url().endsWith(`/api/v1/collaborators/me/requests/${pendingRequestId}`),
   )
-  await page.getByRole('button', { name: 'Ver detalles' }).click()
+  const legacyPendingCard = pendingList.locator('article').filter({ hasText: '09:30' })
+  await legacyPendingCard.getByRole('button', { name: 'Ver detalles' }).click()
   expect((await pendingDetail).status()).toBe(200)
   await expect(page.getByRole('dialog')).toContainText('Browser SAFE S6-07 pendiente')
   await expect(page.getByRole('dialog').getByText('Contacto liberado')).toHaveCount(0)
@@ -67,11 +68,11 @@ test('requests stay private before release and the owned deep link survives refr
   await page.goto(`/app/solicitudes/${releasedRequestId}`)
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Contacto liberado' })).toBeVisible()
   await expect(page.getByRole('dialog').getByText('contacto@acme.example')).toBeVisible()
-  await expect(page.getByRole('link', { name: /Abrir enlace de reunión/ })).toHaveAttribute(
+  await expect(page.getByRole('dialog').getByRole('link', { name: /Abrir enlace de reunión/ })).toHaveAttribute(
     'href',
     'https://meet.example/s6-07-session',
   )
-  await expect(page.getByText('Sala SAFE S6-07')).toBeVisible()
+  await expect(page.getByRole('dialog').getByText('Sala SAFE S6-07')).toBeVisible()
   await page.reload()
   await expect(page.getByRole('dialog').getByText('contacto@acme.example')).toBeVisible()
 

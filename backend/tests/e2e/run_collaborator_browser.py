@@ -13,10 +13,12 @@ import subprocess
 import sys
 import time
 from datetime import UTC, date, datetime, timedelta
+from datetime import time as wall_time
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -45,6 +47,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "e2e/collaborator-services.spec.ts",
             "e2e/collaborator-availability.spec.ts",
             "e2e/collaborator-requests.spec.ts",
+            "e2e/collaborator-responses.spec.ts",
         ]
     return ([build_command] if production else []) + [test_command]
 
@@ -205,9 +208,22 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 if service_id is None:
                     raise RuntimeError("The collaborator browser service was not provisioned.")
 
-                pending_id, released_id = uuid4(), uuid4()
-                request_ids.extend([pending_id, released_id])
+                pending_id, released_id, accepted_id, rejected_id = (uuid4() for _ in range(4))
+                request_ids.extend([pending_id, released_id, accepted_id, rejected_id])
                 preferred_date = date.today() + timedelta(days=30)
+                response_timezone = ZoneInfo("America/Guayaquil")
+                local_today = datetime.now(response_timezone).date()
+                days_until_monday = (8 - local_today.isoweekday()) % 7 or 7
+                response_date = local_today + timedelta(days=days_until_monday)
+                response_start = (
+                    datetime.combine(response_date, wall_time(9))
+                    .replace(tzinfo=response_timezone)
+                    .astimezone(UTC)
+                )
+                await session.execute(
+                    text("DELETE FROM public.horario_disponibilidad WHERE colaborador_id=:id"),
+                    {"id": collaborator_id},
+                )
                 await session.execute(
                     text(
                         "INSERT INTO public.solicitud_contacto "
@@ -231,6 +247,40 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 appointment_start = datetime.now(UTC) + timedelta(days=30)
                 await session.execute(
                     text(
+                        "INSERT INTO public.solicitud_contacto "
+                        "(solicitud_contacto_id,empresa_id,colaborador_id,servicio_id,"
+                        "fecha_preferida,hora_preferida,descripcion,estado,fecha_slot_inicio,"
+                        "fecha_slot_fin,monto_cotizado) VALUES "
+                        "(:accepted,:company,:collaborator,:service,:response_date,'09:00',"
+                        "'Browser SAFE S6-08 aceptar','ENVIADA',:slot_start,:slot_end,75),"
+                        "(:rejected,:company,:collaborator,:service,:response_date,'10:00',"
+                        "'Browser SAFE S6-08 rechazar','ENVIADA',:reject_start,:reject_end,75)"
+                    ),
+                    {
+                        "accepted": accepted_id,
+                        "rejected": rejected_id,
+                        "company": UUID(company_id),
+                        "collaborator": collaborator_id,
+                        "service": service_id,
+                        "response_date": response_date,
+                        "slot_start": response_start,
+                        "slot_end": response_start + timedelta(minutes=60),
+                        "reject_start": response_start + timedelta(minutes=60),
+                        "reject_end": response_start + timedelta(minutes=120),
+                    },
+                )
+                await session.execute(
+                    text(
+                        "INSERT INTO public.pago "
+                        "(solicitud_contacto_id,tipo_pago,monto,moneda,proveedor,"
+                        "referencia_transaccion,estado,fecha_confirmacion,comision_porcentaje,"
+                        "comision,neto_profesional) VALUES (:request,'CONTACTO_PROFESIONAL',"
+                        "75,'USD','SAFE_MOCK',:reference,'APROBADO',clock_timestamp(),0,0,75)"
+                    ),
+                    {"request": rejected_id, "reference": f"browser-reject-{uuid4().hex}"},
+                )
+                await session.execute(
+                    text(
                         "INSERT INTO public.cita "
                         "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,"
                         "modalidad,estado,enlace_reunion,ubicacion) "
@@ -251,6 +301,8 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_COLLABORATOR_PASSWORD=_PASSWORD,
                     SAFE_E2E_PENDING_REQUEST_ID=str(pending_id),
                     SAFE_E2E_RELEASED_REQUEST_ID=str(released_id),
+                    SAFE_E2E_ACCEPT_REQUEST_ID=str(accepted_id),
+                    SAFE_E2E_REJECT_REQUEST_ID=str(rejected_id),
                     SAFE_E2E_ACTIVATION_EMAIL=activation_email,
                     SAFE_E2E_ACTIVATION_TOKEN=review.activation.token,
                     SAFE_PLAYWRIGHT_PRODUCTION="1" if production else "0",
@@ -291,6 +343,13 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                                 actor_ids=[admin_id],
                             )
                         if request_ids:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.pago WHERE solicitud_contacto_id=ANY(:ids)"
+                                ),
+                                {"ids": request_ids},
+                            )
+                            await session.commit()
                             await session.execute(
                                 text(
                                     "DELETE FROM public.solicitud_contacto "
