@@ -1,6 +1,6 @@
 """Authenticated subscription lifecycle endpoints."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,7 +35,7 @@ class CancelSubscriptionRequest(BaseModel):
 
 class ChangePlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    plan_code: Literal["ESENCIAL", "CRECIMIENTO", "CORPORATIVO"]
+    plan_code: str = Field(min_length=2, max_length=50)
 
 
 @router.get("", summary="Consultar la suscripción actual")

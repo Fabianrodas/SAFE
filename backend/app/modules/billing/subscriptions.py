@@ -30,6 +30,14 @@ async def ensure_initial_trial(session: AsyncSession, user_id: UUID) -> None:
         {"user_id": user_id},
     ):
         return
+    plan_id = await session.scalar(
+        text(
+            "SELECT plan_id FROM public.plan WHERE codigo='ESENCIAL' AND activo "
+            "AND disponible_venta AND dias_prueba>0 FOR SHARE"
+        )
+    )
+    if plan_id is None:
+        return
     await session.execute(
         text(
             "INSERT INTO public.suscripcion "
@@ -37,9 +45,9 @@ async def ensure_initial_trial(session: AsyncSession, user_id: UUID) -> None:
             "renovacion_automatica) "
             "SELECT :user_id,plan_id,'PRUEBA',CURRENT_DATE,"
             "CURRENT_DATE + dias_prueba - 1,CURRENT_DATE + dias_prueba,true "
-            "FROM public.plan WHERE codigo='ESENCIAL' AND activo AND dias_prueba>0"
+            "FROM public.plan WHERE plan_id=:plan_id"
         ),
-        {"user_id": user_id},
+        {"user_id": user_id, "plan_id": plan_id},
     )
 
 
@@ -191,6 +199,7 @@ async def cancel_subscription(
 async def schedule_plan_change(
     session: AsyncSession, user_id: UUID, plan_code: str
 ) -> dict[str, object]:
+    plan_code = plan_code.strip().upper()
     row = await _lock_subscription(session, user_id)
     if row["estado"] not in ("PRUEBA", "ACTIVA"):
         raise ConflictError(
@@ -208,7 +217,10 @@ async def schedule_plan_change(
     plan = (
         (
             await session.execute(
-                text("SELECT plan_id,codigo FROM public.plan WHERE codigo=:code AND activo"),
+                text(
+                    "SELECT plan_id,codigo FROM public.plan WHERE codigo=:code "
+                    "AND activo AND disponible_venta FOR SHARE"
+                ),
                 {"code": plan_code},
             )
         )

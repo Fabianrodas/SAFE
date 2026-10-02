@@ -22,7 +22,8 @@ async def public_plans(uow: Uow) -> list[dict[str, object]]:
             await uow.session.execute(
                 text(
                     "SELECT plan_id,codigo,nombre,descripcion,precio_mensual,moneda,dias_prueba,"
-                    "nivel_soporte,orden_visualizacion FROM public.plan WHERE activo "
+                    "nivel_soporte,orden_visualizacion FROM public.plan "
+                    "WHERE activo AND disponible_venta "
                     "ORDER BY orden_visualizacion,codigo"
                 )
             )

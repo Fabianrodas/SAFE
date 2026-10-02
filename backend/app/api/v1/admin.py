@@ -7,7 +7,7 @@ from typing import Annotated, Any
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel
 
 from app.api.v1.auth import require_current_session
@@ -43,6 +43,14 @@ from app.modules.admin.management_schemas import (
     AdminManagedUserStateResponse,
     CollaboratorState,
     CompanyState,
+)
+from app.modules.admin.plan_schemas import AdminPlanWrite
+from app.modules.admin.plans import (
+    create_admin_plan,
+    delete_admin_plan,
+    list_admin_plans,
+    list_role_permissions,
+    update_admin_plan,
 )
 from app.modules.identity.admin_authorization import (
     load_admin_access,
@@ -87,6 +95,71 @@ AdminAccessRequired = Annotated[AdminAccess, Depends(require_admin_permission("A
 AdminStepUpRequired = Annotated[
     AdminAccess, Depends(require_admin_permission("ADMIN_ACCESS", step_up=True))
 ]
+
+
+@router.get("/plans", summary="Consultar planes, módulos y uso administrativo")
+async def get_admin_plans(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, object]:
+    return await list_admin_plans(uow.session)
+
+
+@router.post(
+    "/plans",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un plan con sus módulos y límites",
+)
+async def post_admin_plan(
+    payload: AdminPlanWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await create_admin_plan(uow.session, payload, actor_id=authenticated.user_id)
+    await uow.commit()
+    return result
+
+
+@router.put("/plans/{plan_id}", summary="Actualizar un plan y su agregado")
+async def put_admin_plan(
+    plan_id: UUID,
+    payload: AdminPlanWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await update_admin_plan(
+        uow.session,
+        plan_id,
+        payload,
+        actor_id=authenticated.user_id,
+    )
+    await uow.commit()
+    return result
+
+
+@router.delete("/plans/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_admin_plan_route(
+    plan_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> Response:
+    await delete_admin_plan(uow.session, plan_id, actor_id=authenticated.user_id)
+    await uow.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/roles/permissions", summary="Consultar permisos asignados por rol")
+async def get_role_permissions(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, object]:
+    return await list_role_permissions(uow.session)
 
 
 @router.get("/me/authorization", response_model=AdminAuthorizationResponse)

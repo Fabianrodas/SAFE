@@ -8,7 +8,11 @@
 - **D58 resuelta por autorizacion explicita del usuario:** proteger suscripciones vigentes, cambios programados hacia un plan y pagos pendientes de cambios contractuales. Separar disponibilidad para nuevas ventas del estado que concede entitlements. Ocultar un plan preserva renovaciones y cambios ya programados. La politica completa esta en 14_DECISIONS_GATES.md.
 - **Direccion tecnica:** gestion agregada de planes/modulos/limites con validacion server-side, auditoria before/after y step-up + CSRF; permisos por rol se leen del catalogo DB y siguen de solo lectura. Se necesita una migracion aditiva para plan.disponible_venta; los snapshots de precio de pagos existentes no cambian.
 - **Contrato acordado:** agregado `GET/POST /admin/plans`, `PUT/DELETE /admin/plans/{id}` y `GET /admin/roles/permissions`; mutaciones con step-up + CSRF, auditoria transaccional y proteccion D58, incluso para cambios programados que apunten al plan.
-- **TDD RED confirmado:** se agregaron 8 pruebas API y 1 de migracion. Las 9 fallan antes de implementar por rutas ausentes (404) y falta de `plan.disponible_venta`; Ruff y formato de los tests pasan. Siguiente: migracion aditiva y servicio/API administrativa.
+- **TDD RED confirmado:** 8 pruebas API y 1 de migracion fallaron inicialmente por rutas/columna ausentes; la migracion y las 8 pruebas focales ahora pasan.
+- **Backend ADM-S3-05 implementado:** `GET/POST/PUT/DELETE /admin/plans`, permisos de rol DB-backed, auditoria de agregado y protecciones D58. Pruebas bloquean cambios contractuales por suscripciones vigentes, cambio programado o pago pendiente; eliminacion exige ausencia total de historial y ESENCIAL es permanente.
+- **Disponibilidad verificada:** la columna `disponible_venta` controla catalogo publico, trials y nuevos cambios. Cambios existentes y renovaciones siguen funcionando aunque se oculte el plan; el checkout bloquea el plan mientras registra el pago pendiente.
+- **Regresion backend:** 467 pruebas pasan; `check.py --fast` 4/4 (Ruff, formato, mypy y compileall). Head Alembic `0028_plan_sale_availability`; la base principal configurada sigue en `0027_admin_step_up`, mientras DB desechables validan upgrade/downgrade/upgrade. Aplicar migracion al entorno de desarrollo antes de usar su API.
+- **Siguiente:** integrar AdminPlansScreen/Dialog con estos endpoints, eliminar semilla/hardcode, cubrir servicio y UI, y ejecutar regresion frontend + navegador.
 
 ## Punto seguro ADM-S6-04 implementado y verificado - 2026-10-02
 

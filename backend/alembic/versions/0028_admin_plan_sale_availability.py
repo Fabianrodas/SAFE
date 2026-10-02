@@ -11,9 +11,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute(
-        "ALTER TABLE public.plan ADD COLUMN disponible_venta boolean NOT NULL DEFAULT true"
-    )
+    op.execute("ALTER TABLE public.plan ADD COLUMN disponible_venta boolean NOT NULL DEFAULT true")
 
 
 def downgrade() -> None:

@@ -39,7 +39,7 @@ CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 
 class CheckoutRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    plan_code: Literal["ESENCIAL", "CRECIMIENTO", "CORPORATIVO"]
+    plan_code: str = Field(min_length=2, max_length=50)
 
 
 class MockWebhookEvent(BaseModel):

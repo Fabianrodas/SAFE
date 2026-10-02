@@ -245,11 +245,37 @@ async def test_admin_can_create_update_audit_and_delete_valid_plan(
                 },
                 headers={"X-CSRF-Token": csrf},
             )
+            historic_subscription_id = await db_session.scalar(
+                text(
+                    "INSERT INTO public.suscripcion "
+                    "(usuario_id,plan_id,estado,fecha_inicio,fecha_fin) "
+                    "VALUES (:user,:plan,'VENCIDA',CURRENT_DATE-30,CURRENT_DATE-1) "
+                    "RETURNING suscripcion_id"
+                ),
+                {"user": admin_id, "plan": plan_id},
+            )
+            await db_session.commit()
+            protected_history_delete = await admin.delete(
+                f"{_ADMIN_PLANS}/{plan_id}", headers={"X-CSRF-Token": csrf}
+            )
+            await db_session.execute(
+                text("DELETE FROM public.suscripcion WHERE suscripcion_id=:id"),
+                {"id": historic_subscription_id},
+            )
+            await db_session.commit()
             deleted = await admin.delete(
                 f"{_ADMIN_PLANS}/{plan_id}", headers={"X-CSRF-Token": csrf}
             )
-            esencial_id = await db_session.scalar(
-                text("SELECT plan_id FROM public.plan WHERE codigo='ESENCIAL'")
+            esencial = next(
+                item
+                for item in (await admin.get(_ADMIN_PLANS)).json()["items"]
+                if item["codigo"] == "ESENCIAL"
+            )
+            esencial_id = esencial["id"]
+            rename_esencial = await admin.put(
+                f"{_ADMIN_PLANS}/{esencial_id}",
+                json=_plan_write(esencial, codigo="BASICO"),
+                headers={"X-CSRF-Token": csrf},
             )
             protected_delete = await admin.delete(
                 f"{_ADMIN_PLANS}/{esencial_id}", headers={"X-CSRF-Token": csrf}
@@ -263,7 +289,11 @@ async def test_admin_can_create_update_audit_and_delete_valid_plan(
         assert duplicate.json()["error"]["code"] == "ADMIN_PLAN_CODE_EXISTS"
         assert edited.status_code == 200, edited.text
         assert edited.json()["nombre"] == "Plan Analitica Plus"
+        assert protected_history_delete.status_code == 409
+        assert protected_history_delete.json()["error"]["code"] == "ADMIN_PLAN_DELETE_PROTECTED"
         assert deleted.status_code == 204
+        assert rename_esencial.status_code == 409
+        assert rename_esencial.json()["error"]["code"] == "ADMIN_PLAN_CODE_PROTECTED"
         assert protected_delete.status_code == 409
         assert protected_delete.json()["error"]["code"] == "ADMIN_PLAN_DELETE_PROTECTED"
         audit_rows = (
@@ -286,6 +316,10 @@ async def test_admin_can_create_update_audit_and_delete_valid_plan(
         assert audit_rows[1]["valores_nuevos"]["limits"]["EMPRESAS"] == 4
     finally:
         if plan_id is not None:
+            await db_session.execute(
+                text("DELETE FROM public.suscripcion WHERE usuario_id=:id"),
+                {"id": admin_id},
+            )
             await db_session.execute(
                 text("DELETE FROM public.auditoria_cambio WHERE registro_id=:id"),
                 {"id": plan_id},
@@ -530,8 +564,17 @@ async def test_scheduled_subscriber_locks_target_terms_and_can_renew_after_sale_
     company_settings = Settings(
         _env_file=None, database_url=migrated_database, cookie_secure_override=False
     )
+    custom_plan_id: UUID | None = None
     try:
         async with api_client(admin_settings) as admin, api_client(company_settings) as company:
+            admin_csrf = await _login_admin(admin, admin_email, secret)
+            created_plan = await admin.post(
+                _ADMIN_PLANS,
+                json=_PLAN_PAYLOAD,
+                headers={"X-CSRF-Token": admin_csrf},
+            )
+            assert created_plan.status_code == 201, created_plan.text
+            custom_plan_id = UUID(created_plan.json()["id"])
             company_csrf = await csrf_token(company)
             login = await company.post(
                 "/api/v1/auth/login",
@@ -542,18 +585,15 @@ async def test_scheduled_subscriber_locks_target_terms_and_can_renew_after_sale_
             company_csrf = login.cookies.get("safe_csrf", company_csrf)
             scheduled = await company.post(
                 "/api/v1/me/subscription/change-plan",
-                json={"plan_code": "CRECIMIENTO"},
+                json={"plan_code": "ANALITICA"},
                 headers={"X-CSRF-Token": company_csrf},
             )
-            admin_csrf = await _login_admin(admin, admin_email, secret)
             catalog = await admin.get(_ADMIN_PLANS)
             assert catalog.status_code == 200, catalog.text
-            growth = next(
-                item for item in catalog.json()["items"] if item["codigo"] == "CRECIMIENTO"
-            )
+            growth = next(item for item in catalog.json()["items"] if item["codigo"] == "ANALITICA")
             locked = await admin.put(
                 f"{_ADMIN_PLANS}/{growth['id']}",
-                json=_plan_write(growth, precio_mensual="60.00"),
+                json=_plan_write(growth, precio_mensual="40.00"),
                 headers={"X-CSRF-Token": admin_csrf},
             )
             hidden = await admin.put(
@@ -565,17 +605,17 @@ async def test_scheduled_subscriber_locks_target_terms_and_can_renew_after_sale_
             public_catalog = await company.get("/api/v1/public/plans")
             await _add_card(company, company_csrf, pan="4242424242424242", cvc="123")
             await _due_subscription(db_session, user_id)
-            renewal = await _start_checkout(company, company_csrf, plan_code="CRECIMIENTO")
+            renewal = await _start_checkout(company, company_csrf, plan_code="ANALITICA")
 
         assert scheduled.status_code == 200, scheduled.text
         assert locked.status_code == 409
         assert locked.json()["error"]["code"] == "ADMIN_PLAN_TERMS_LOCKED"
         assert hidden.status_code == 200, hidden.text
         assert subscription.status_code == 200
-        assert subscription.json()["proximo_plan"]["codigo"] == "CRECIMIENTO"
-        assert "CRECIMIENTO" not in {item["codigo"] for item in public_catalog.json()}
+        assert subscription.json()["proximo_plan"]["codigo"] == "ANALITICA"
+        assert "ANALITICA" not in {item["codigo"] for item in public_catalog.json()}
         assert renewal.status_code == 201, renewal.text
-        assert renewal.json()["monto"] == "59.00"
+        assert renewal.json()["monto"] == "39.00"
     finally:
         await db_session.execute(
             text(
@@ -590,9 +630,22 @@ async def test_scheduled_subscriber_locks_target_terms_and_can_renew_after_sale_
         await db_session.execute(
             text("DELETE FROM public.metodo_pago WHERE usuario_id=:id"), {"id": user_id}
         )
-        await db_session.execute(
-            text("UPDATE public.plan SET disponible_venta=true WHERE codigo='CRECIMIENTO'")
-        )
+        if custom_plan_id is not None:
+            await db_session.execute(
+                text("DELETE FROM public.auditoria_cambio WHERE registro_id=:id"),
+                {"id": custom_plan_id},
+            )
+            await db_session.execute(
+                text("DELETE FROM public.plan_modulo WHERE plan_id=:id"),
+                {"id": custom_plan_id},
+            )
+            await db_session.execute(
+                text("DELETE FROM public.plan_limite WHERE plan_id=:id"),
+                {"id": custom_plan_id},
+            )
+            await db_session.execute(
+                text("DELETE FROM public.plan WHERE plan_id=:id"), {"id": custom_plan_id}
+            )
         await db_session.commit()
         await cleanup_user(db_session, user_id)
         await cleanup_user(db_session, admin_id)

@@ -101,6 +101,7 @@ async def start_checkout(
     idempotency_key: str,
     plan_code: str,
 ) -> tuple[dict[str, object], bool]:
+    plan_code = plan_code.strip().upper()
     subscription = await _lock_company_subscription(session, user_id)
     subscription_id = subscription["suscripcion_id"]
     request_hash = hashlib.sha256(
@@ -149,7 +150,7 @@ async def start_checkout(
             await session.execute(
                 text(
                     "SELECT plan_id,codigo,nombre,precio_mensual,moneda FROM public.plan "
-                    "WHERE plan_id=:id AND activo"
+                    "WHERE plan_id=:id AND activo FOR SHARE"
                 ),
                 {"id": target_plan_id},
             )

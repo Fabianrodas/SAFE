@@ -50,14 +50,14 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [x] **4. Definir contrato minimo.** API agregada de planes y catalogo de modulos; GET de permisos DB read-only por rol; POST/PUT/DELETE con ADMIN_ACCESS + step-up + CSRF; before/after transaccional. Ver Contrato ADM-S3-05.
 - [x] **5. Escribir tests que demuestren el comportamiento.** Ocho casos de integración API cubren acceso/roles, step-up/CSRF, CRUD/auditoría, límites/módulos, vigencia de suscripciones, renovación, pruebas nuevas y cambios programados; un caso DB cubre upgrade/downgrade seguro. Ruff y formato pasan.
 - [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** RED confirmado: 9/9 fallan antes de implementar; las 8 API reciben 404 por rutas ausentes y la migración no encuentra `plan.disponible_venta`. Los errores de limpieza por columna ausente son consecuencia de la migración no implementada.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
+- [x] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino. `modules/admin/plans.py` valida el agregado, serializa cambios por fila, protege D58 y registra snapshots auditados en la transacción.
+- [x] **8. Implementar persistencia/migración** solo si la fase la necesita. Migración `0028_plan_sale_availability`: columna aditiva con default `true`; downgrade rechaza ocultar planes activos y el ciclo upgrade/downgrade/upgrade disposable pasa.
+- [x] **9. Implementar endpoint/adapters.** API ADMIN para catálogo CRUD y permisos por DB; step-up + CSRF en mutaciones, errores estables para límites/módulos/código/uso y commit único por UOW. Trials, catálogo público, cambios y checkout coordinan disponibilidad/bloqueo de plan.
 - [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
+- [x] **11. Tests focalizados por consola.** 8/8 pruebas `test_admin_plans.py` pasan; incluyen autorización, step-up, CSRF, auditoría CRUD, límites/módulos, vigencia, trial, pago pendiente, plan creado y renovaciones.
+- [x] **12. Regresión backend completa.** `pytest`: 467 passed. `check.py --fast`: 4/4 puertas (Ruff, formato, mypy y compileall). `alembic heads` confirma `0028_plan_sale_availability`; DB disposable verifica upgrade/downgrade.
 - [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
+- [x] **14. DB disposable check.** Upgrade limpio en la suite; downgrade protegido ante plan oculto; downgrade+upgrade repetido al restaurar flags; 467 pruebas usan migración head 0028.
 - [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
 - [ ] **16. Browser QA del agente** según el bloque siguiente.
 - [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
