@@ -19,7 +19,7 @@ def test_development_browser_run_retains_the_existing_full_suite_command() -> No
     ]
 
 
-def test_focal_production_run_includes_all_collaborator_flows() -> None:
+def test_focal_production_run_includes_admin_and_collaborator_flows() -> None:
     commands = plan_browser_commands("npm.cmd", all_tests=False, production=True)
     assert commands[0] == ["npm.cmd", "run", "build:ci"]
     assert commands[1] == [
@@ -28,6 +28,7 @@ def test_focal_production_run_includes_all_collaborator_flows() -> None:
         "test:e2e",
         "--",
         "e2e/collaborator-profile.spec.ts",
+        "e2e/admin-mfa-authorization.spec.ts",
         "e2e/collaborator-dashboard.spec.ts",
         "e2e/collaborator-activation.spec.ts",
         "e2e/collaborator-services.spec.ts",

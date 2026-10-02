@@ -35,6 +35,8 @@ from tests.integration.api.test_collaborator_profile import _PASSWORD, _cleanup,
 from tests.integration.api.test_company_registration import _cleanup_registration
 from tests.integration.api.test_financial_drafts import _register_company
 
+_ADMIN_BROWSER_PASSWORD = "Test-Password-639!"  # noqa: S105 - disposable local browser actor only
+
 
 def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> list[list[str]]:
     test_command = [npm, "run", "test:e2e"]
@@ -43,6 +45,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
         test_command += [
             "--",
             "e2e/collaborator-profile.spec.ts",
+            "e2e/admin-mfa-authorization.spec.ts",
             "e2e/collaborator-dashboard.spec.ts",
             "e2e/collaborator-activation.spec.ts",
             "e2e/collaborator-services.spec.ts",
@@ -153,6 +156,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             if await session.scalar(text("SELECT current_database()")) != "safe_dev":
                 raise RuntimeError("Browser fixtures may only use safe_dev.")
             user_id = application_id = admin_id = activation_application_id = None
+            admin_email = None
             company_user_id = company_id = service_id = None
             request_ids: list[UUID] = []
             notification_id: UUID | None = None
@@ -176,7 +180,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     ),
                     {"id": user_id},
                 )
-                admin_id, _ = await _create_actor(session, "ADMIN")
+                admin_id, admin_email = await _create_actor(session, "ADMIN")
                 activation_application_id, activation_email = await _create_application(session)
                 review = await review_professional_application(
                     session,
@@ -341,6 +345,8 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 await session.commit()
                 environment = os.environ.copy()
                 environment.update(
+                    SAFE_E2E_ADMIN_EMAIL=admin_email,
+                    SAFE_E2E_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
                     SAFE_E2E_COLLABORATOR_EMAIL=email,
                     SAFE_E2E_COLLABORATOR_PASSWORD=_PASSWORD,
                     SAFE_E2E_PENDING_REQUEST_ID=str(pending_id),
