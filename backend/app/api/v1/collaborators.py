@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.collaborators.dashboard import get_own_collaborator_dashboard
+from app.modules.collaborators.dashboard_schemas import CollaboratorDashboardResponse
 from app.modules.collaborators.notification_schemas import (
     CollaboratorNotificationCategory,
     CollaboratorNotificationPreference,
@@ -56,6 +58,13 @@ router = APIRouter(prefix="/collaborators", tags=["collaborators"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
 CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
 CsrfProtected = Annotated[None, Depends(require_csrf_token)]
+
+
+@router.get("/me/dashboard", response_model=CollaboratorDashboardResponse)
+async def get_my_dashboard(
+    uow: Uow, authenticated: CurrentSession
+) -> CollaboratorDashboardResponse:
+    return await get_own_collaborator_dashboard(uow.session, authenticated.user_id)
 
 
 @router.get("/me/profile", response_model=CollaboratorProfileResponse)
