@@ -90,6 +90,30 @@ def test_storage_keys_cannot_escape_private_root_and_s3_never_sets_public_acl(
     assert request["Metadata"] == {"sha256": "a" * 64}
 
 
+def test_private_storage_reads_a_requested_object_with_a_strict_byte_limit(tmp_path: Path) -> None:
+    local = LocalPrivateObjectStorage(tmp_path / "private")
+    asyncio.run(local.put("applications/app/file", _PDF, "application/pdf", "a" * 64))
+    assert asyncio.run(local.get("applications/app/file", max_bytes=len(_PDF))) == _PDF
+    with pytest.raises(ValueError, match="size"):
+        asyncio.run(local.get("applications/app/file", max_bytes=len(_PDF) - 1))
+
+    body = io.BytesIO(_PDF)
+    client: Any = Mock()
+    client.get_object.return_value = {"Body": body}
+    s3 = S3PrivateObjectStorage(client=client, bucket="safe-private")
+    assert asyncio.run(s3.get("applications/app/file", max_bytes=len(_PDF))) == _PDF
+    client.get_object.assert_called_once_with(Bucket="safe-private", Key="applications/app/file")
+    assert body.closed
+
+    oversized_body = io.BytesIO(_PDF)
+    oversized_client: Any = Mock()
+    oversized_client.get_object.return_value = {"Body": oversized_body}
+    oversized_s3 = S3PrivateObjectStorage(client=oversized_client, bucket="safe-private")
+    with pytest.raises(ValueError, match="size"):
+        asyncio.run(oversized_s3.get("applications/app/file", max_bytes=len(_PDF) - 1))
+    assert oversized_body.closed
+
+
 def _read_exact(connection: Any, count: int) -> bytes:
     data = bytearray()
     while len(data) < count:

@@ -12,7 +12,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import boto3  # type: ignore[import-untyped]
 from botocore.config import Config  # type: ignore[import-untyped]
@@ -49,6 +49,10 @@ class UploadTooLargeError(UploadValidationError):
 
 class ScannerUnavailable(RuntimeError):
     """ClamAV did not return a trusted scan result."""
+
+
+class StoredObjectTooLarge(ValueError):
+    """A stored private object exceeds the caller's read limit."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +138,8 @@ def validate_upload(kind: UploadKind, filename: str, content: bytes) -> Sanitize
 class PrivateObjectStorage(Protocol):
     async def put(self, key: str, content: bytes, content_type: str, sha256: str) -> None: ...
 
+    async def get(self, key: str, *, max_bytes: int) -> bytes: ...
+
     async def delete(self, key: str) -> None: ...
 
 
@@ -156,6 +162,18 @@ class LocalPrivateObjectStorage:
     async def put(self, key: str, content: bytes, content_type: str, sha256: str) -> None:
         del content_type, sha256
         await asyncio.to_thread(self._put_sync, key, content)
+
+    async def get(self, key: str, *, max_bytes: int) -> bytes:
+        return await asyncio.to_thread(self._get_sync, key, max_bytes)
+
+    def _get_sync(self, key: str, max_bytes: int) -> bytes:
+        if max_bytes <= 0:
+            raise ValueError("max_bytes must be positive")
+        with self._destination(key).open("rb") as source:
+            content = source.read(max_bytes + 1)
+        if len(content) > max_bytes:
+            raise StoredObjectTooLarge("Private object exceeds the configured size limit")
+        return content
 
     def _put_sync(self, key: str, content: bytes) -> None:
         destination = self._destination(key)
@@ -210,6 +228,24 @@ class S3PrivateObjectStorage:
             Metadata={"sha256": sha256},
             ServerSideEncryption="AES256",
         )
+
+    async def get(self, key: str, *, max_bytes: int) -> bytes:
+        return await asyncio.to_thread(self._get_sync, key, max_bytes)
+
+    def _get_sync(self, key: str, max_bytes: int) -> bytes:
+        if not _SAFE_KEY.fullmatch(key):
+            raise ValueError("Invalid private object key")
+        if max_bytes <= 0:
+            raise ValueError("max_bytes must be positive")
+        response = self._client.get_object(Bucket=self._bucket, Key=key)
+        body = response["Body"]
+        try:
+            content = cast(bytes, body.read(max_bytes + 1))
+        finally:
+            body.close()
+        if len(content) > max_bytes:
+            raise StoredObjectTooLarge("Private object exceeds the configured size limit")
+        return content
 
     async def delete(self, key: str) -> None:
         await asyncio.to_thread(self._client.delete_object, Bucket=self._bucket, Key=key)

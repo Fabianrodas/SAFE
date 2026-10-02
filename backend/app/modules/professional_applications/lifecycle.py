@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import secrets
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -73,6 +74,7 @@ class ActivationEmail:
 class ApplicationReviewResult:
     application_id: UUID
     estado: str
+    reviewed_at: datetime
     activation: ActivationEmail | None
 
 
@@ -84,6 +86,7 @@ async def review_professional_application(
     target_status: ApplicationStatus,
     reason: str | None,
     activation_ttl_minutes: int,
+    review_evidence: str | None = None,
 ) -> ApplicationReviewResult:
     """Transition an application and provision access atomically after approval.
 
@@ -101,10 +104,16 @@ async def review_professional_application(
         raise ValueError("activation_ttl_minutes must be between 5 and 1440")
 
     rejection_reason = reason.strip() if reason is not None else None
+    evidence = review_evidence.strip() if review_evidence is not None else None
     if target_status == "RECHAZADA":
         if not rejection_reason or len(rejection_reason) > 1000:
             raise UnprocessableError(
                 "REJECTION_REASON_REQUIRED", "Indica un motivo de rechazo de hasta 1000 caracteres."
+            )
+        if review_evidence is not None:
+            raise UnprocessableError(
+                "APPLICATION_REVIEW_EVIDENCE_NOT_ALLOWED",
+                "La evidencia de validación solo se registra al aprobar.",
             )
     elif reason is not None:
         raise UnprocessableError(
@@ -120,6 +129,17 @@ async def review_professional_application(
     if application["estado"] not in ("PENDIENTE", "EN_REVISION"):
         raise ConflictError(
             "APPLICATION_NOT_REVIEWABLE", "La postulación ya fue revisada y no admite otro cambio."
+        )
+
+    if target_status == "APROBADA" and (not evidence or len(evidence) < 10 or len(evidence) > 1000):
+        raise UnprocessableError(
+            "APPLICATION_REVIEW_EVIDENCE_REQUIRED",
+            "Registra una evidencia breve de la revisión manual antes de aprobar.",
+        )
+    if target_status == "EN_REVISION" and review_evidence is not None:
+        raise UnprocessableError(
+            "APPLICATION_REVIEW_EVIDENCE_NOT_ALLOWED",
+            "La evidencia de validación solo se registra al aprobar.",
         )
 
     activation: ActivationEmail | None = None
@@ -236,7 +256,7 @@ async def review_professional_application(
             actor_id=actor_id,
         )
 
-    await session.execute(
+    reviewed_at = await session.scalar(
         _UPDATE_APPLICATION,
         {"id": application_id, "status": target_status, "reason": rejection_reason},
     )
@@ -246,11 +266,16 @@ async def review_professional_application(
         record_id=application_id,
         action="UPDATE",
         before={"estado": application["estado"], "motivo_rechazo": application["motivo_rechazo"]},
-        after={"estado": target_status, "motivo_rechazo": rejection_reason},
+        after={
+            "estado": target_status,
+            "motivo_rechazo": rejection_reason,
+            "evidencia_revision": evidence,
+        },
         actor_id=actor_id,
     )
     return ApplicationReviewResult(
         application_id=application_id,
         estado=target_status,
+        reviewed_at=reviewed_at,
         activation=activation,
     )

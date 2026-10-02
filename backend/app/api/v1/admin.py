@@ -1,18 +1,33 @@
 """Endpoints de autorización y verificación reforzada para la propia sesión ADMIN."""
 
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
+from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
 
 from app.api.v1.auth import require_current_session
 from app.core.authorization import AdminAccess, require_admin_permissions
 from app.core.csrf import require_csrf_token
-from app.core.errors import ForbiddenError, RateLimitedError
+from app.core.errors import ForbiddenError, RateLimitedError, ServiceUnavailableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.admin.application_schemas import (
+    AdminApplicationDetail,
+    AdminApplicationReviewRequest,
+    AdminApplicationReviewResponse,
+    AdminApplicationsPage,
+    ApplicationFileKind,
+    ApplicationState,
+)
+from app.modules.admin.applications import (
+    get_admin_application,
+    get_admin_application_file,
+    list_admin_applications,
+)
 from app.modules.admin.management import (
     list_managed_collaborators,
     list_managed_companies,
@@ -36,6 +51,10 @@ from app.modules.identity.admin_authorization import (
 )
 from app.modules.identity.schemas import MfaCodeRequest
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.professional_applications.files import PrivateObjectStorage
+from app.modules.professional_applications.lifecycle import review_professional_application
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
@@ -166,6 +185,126 @@ async def get_managed_collaborators(
         search=q,
         account_state=estado_cuenta,
         profile_state=estado_perfil,
+    )
+
+
+@router.get("/applications", response_model=AdminApplicationsPage)
+async def get_admin_applications(
+    uow: Uow,
+    _access: AdminAccessRequired,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    estado: Annotated[ApplicationState | None, Query()] = None,
+) -> AdminApplicationsPage:
+    return await list_admin_applications(
+        uow.session,
+        page=page,
+        page_size=page_size,
+        search=q,
+        state=estado,
+    )
+
+
+@router.get("/applications/{application_id}", response_model=AdminApplicationDetail)
+async def get_admin_application_detail(
+    application_id: UUID,
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> AdminApplicationDetail:
+    return await get_admin_application(uow.session, application_id)
+
+
+@router.get("/applications/{application_id}/files/{kind}")
+async def download_admin_application_file(
+    application_id: UUID,
+    kind: ApplicationFileKind,
+    request: Request,
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> Response:
+    file = await get_admin_application_file(uow.session, application_id, kind)
+    storage: PrivateObjectStorage = request.app.state.professional_application_storage
+    try:
+        content = await storage.get(file.storage_key, max_bytes=file.size_bytes)
+    except Exception as exc:
+        logger.error(
+            "No se pudo leer un archivo privado de postulación",
+            extra={"application_id": str(application_id), "file_type": kind},
+            exc_info=exc,
+        )
+        raise ServiceUnavailableError(
+            "PROFESSIONAL_APPLICATION_FILE_UNAVAILABLE",
+            "El archivo no está disponible; vuelve a intentarlo más tarde.",
+        ) from exc
+    return Response(
+        content=content,
+        media_type=file.content_type,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(file.nombre, safe='')}",
+        },
+    )
+
+
+@router.post(
+    "/applications/{application_id}/review",
+    response_model=AdminApplicationReviewResponse,
+)
+async def post_admin_application_review(
+    application_id: UUID,
+    payload: AdminApplicationReviewRequest,
+    request: Request,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> AdminApplicationReviewResponse:
+    email_adapter = getattr(request.app.state, "email_adapter", None)
+    if payload.estado == "APROBADA" and email_adapter is None:
+        raise ServiceUnavailableError(
+            "EMAIL_DELIVERY_NOT_CONFIGURED",
+            "El envío del enlace de activación no está configurado.",
+        )
+
+    result = await review_professional_application(
+        uow.session,
+        application_id,
+        actor_id=authenticated.user_id,
+        target_status=payload.estado,
+        reason=payload.motivo_rechazo,
+        review_evidence=payload.evidencia_revision,
+        activation_ttl_minutes=request.app.state.settings.collaborator_activation_ttl_minutes,
+    )
+    if result.activation is not None:
+        if email_adapter is None:
+            raise ServiceUnavailableError(
+                "EMAIL_DELIVERY_NOT_CONFIGURED",
+                "El envío del enlace de activación no está configurado.",
+            )
+        try:
+            await email_adapter.send_collaborator_activation(
+                email=result.activation.email,
+                token=result.activation.token,
+            )
+        except Exception as exc:
+            logger.error(
+                "No se pudo entregar el enlace de activación de colaborador",
+                extra={"application_id": str(application_id)},
+                exc_info=exc,
+            )
+            raise ServiceUnavailableError(
+                "COLLABORATOR_ACTIVATION_EMAIL_FAILED",
+                "No se pudo enviar el enlace de activación; la revisión no se guardó.",
+            ) from exc
+
+    await uow.commit()
+    return AdminApplicationReviewResponse(
+        id=result.application_id,
+        estado=result.estado,
+        reviewed_at=result.reviewed_at,
+        activation_email_sent=result.activation is not None,
     )
 
 

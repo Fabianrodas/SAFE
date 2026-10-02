@@ -18,6 +18,7 @@ from tests.conftest import api_client
 
 _HASHER = PasswordHasher(type=Type.ID)
 _ACTIVATION_PASSWORD = "Reloj-Menta-Cafe-382!"  # noqa: S105 - isolated test credential
+_REVIEW_EVIDENCE = "Registro público consultado; nombre y vigencia coinciden."
 
 
 async def _create_actor(session: AsyncSession, role_code: str) -> tuple[uuid.UUID, str]:
@@ -230,6 +231,7 @@ async def test_approval_creates_inactive_private_account_then_activation_is_sing
         target_status="APROBADA",
         reason=None,
         activation_ttl_minutes=1440,
+        review_evidence=_REVIEW_EVIDENCE,
     )
     await db_session.commit()
     assert result.estado == "APROBADA"
@@ -333,6 +335,55 @@ async def test_approval_creates_inactive_private_account_then_activation_is_sing
 
 
 @pytest.mark.asyncio
+async def test_approval_requires_and_audits_human_credential_review_evidence(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    application_id, _ = await _create_application(db_session)
+    admin_id, _ = await _create_actor(db_session, "ADMIN")
+    await db_session.commit()
+    evidence = "Registro público consultado; nombre y vigencia coinciden."
+    try:
+        with pytest.raises(UnprocessableError) as missing_evidence:
+            await review_professional_application(
+                db_session,
+                application_id,
+                actor_id=admin_id,
+                target_status="APROBADA",
+                reason=None,
+                activation_ttl_minutes=1440,
+                review_evidence=None,
+            )
+        assert missing_evidence.value.code == "APPLICATION_REVIEW_EVIDENCE_REQUIRED"
+        await db_session.rollback()
+
+        result = await review_professional_application(
+            db_session,
+            application_id,
+            actor_id=admin_id,
+            target_status="APROBADA",
+            reason=None,
+            activation_ttl_minutes=1440,
+            review_evidence=evidence,
+        )
+        await db_session.commit()
+        assert result.estado == "APROBADA"
+        audit = (
+            await db_session.execute(
+                text(
+                    "SELECT usuario_id,valores_nuevos FROM public.auditoria_cambio "
+                    "WHERE tabla_afectada='postulacion_profesional' AND registro_id=:id "
+                    "ORDER BY created_at DESC LIMIT 1"
+                ),
+                {"id": application_id},
+            )
+        ).one()
+        assert audit.usuario_id == admin_id
+        assert audit.valores_nuevos["evidencia_revision"] == evidence
+    finally:
+        await _cleanup(db_session, application_id=application_id, actor_ids=[admin_id])
+
+
+@pytest.mark.asyncio
 async def test_approval_rejects_incomplete_profile_and_existing_other_role_email(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
@@ -354,6 +405,7 @@ async def test_approval_rejects_incomplete_profile_and_existing_other_role_email
             target_status="APROBADA",
             reason=None,
             activation_ttl_minutes=1440,
+            review_evidence=_REVIEW_EVIDENCE,
         )
     assert incomplete.value.code == "APPLICATION_INCOMPLETE"
     await db_session.rollback()
@@ -366,6 +418,7 @@ async def test_approval_rejects_incomplete_profile_and_existing_other_role_email
             target_status="APROBADA",
             reason=None,
             activation_ttl_minutes=1440,
+            review_evidence=_REVIEW_EVIDENCE,
         )
     assert duplicate_email_error.value.code == "EMAIL_ALREADY_REGISTERED"
     await db_session.rollback()
@@ -401,6 +454,7 @@ async def test_expired_activation_does_not_verify_or_enable_account(
         target_status="APROBADA",
         reason=None,
         activation_ttl_minutes=1440,
+        review_evidence=_REVIEW_EVIDENCE,
     )
     await db_session.commit()
     assert result.activation is not None
