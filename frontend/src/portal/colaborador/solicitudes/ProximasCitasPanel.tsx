@@ -1,10 +1,8 @@
 import { CalendarDays, Link as LinkIcon, MapPin } from 'lucide-react'
-import { obtenerProximasCitas } from '@/portal/colaborador/calculo'
+import { useState } from 'react'
 import { formatModalidadEtiqueta } from '@/portal/colaborador/formato'
-import { empresaSolicitantePorId, HOY_COLABORADOR_ISO } from '@/portal/colaborador/semilla'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
-import { usePortalData } from '@/portal/PortalDataContext'
-import type { Cita, SolicitudContacto } from '@/portal/types'
+import type { CollaboratorRequest } from './request-mapping'
 
 const ZONA_HORARIA = 'America/Guayaquil'
 
@@ -31,7 +29,7 @@ function rangoHorario(inicio: string, fin: string): string {
   return `${formato.format(new Date(inicio))} – ${formato.format(new Date(fin))}`
 }
 
-function etiquetaEstado(estado: Cita['estado']): string {
+function etiquetaEstado(estado: NonNullable<CollaboratorRequest['cita']>['estado']): string {
   return estado === 'CONFIRMADA' ? 'Confirmada' : 'Programada'
 }
 
@@ -44,9 +42,16 @@ function esEnlaceSeguro(enlace: string): boolean {
   }
 }
 
-export function ProximasCitasPanel({ citas, solicitudes }: { citas: Cita[]; solicitudes: SolicitudContacto[] }) {
-  const { serviciosColaborador } = usePortalData()
-  const proximasCitas = obtenerProximasCitas(citas, HOY_COLABORADOR_ISO)
+export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorRequest[] }) {
+  const [ahora] = useState(() => Date.now())
+  const proximasCitas = solicitudes
+    .flatMap((solicitud) => solicitud.cita ? [{ solicitud, cita: solicitud.cita }] : [])
+    .filter(({ cita }) =>
+      (cita.estado === 'CONFIRMADA' || cita.estado === 'PROGRAMADA') &&
+      Date.parse(cita.fechaInicio) >= ahora,
+    )
+    .sort((a, b) => Date.parse(a.cita.fechaInicio) - Date.parse(b.cita.fechaInicio))
+    .slice(0, 3)
 
   return (
     <section aria-labelledby="proximas-citas-titulo" className="surface-card p-5 sm:p-6">
@@ -69,10 +74,7 @@ export function ProximasCitasPanel({ citas, solicitudes }: { citas: Cita[]; soli
         <p className="mt-4 text-sm text-ink-500">No tienes citas próximas.</p>
       ) : (
         <ol className="mt-4 divide-y divide-line/70">
-          {proximasCitas.map((cita) => {
-            const solicitud = solicitudes.find((item) => item.id === cita.solicitudContactoId)
-            const empresa = solicitud ? empresaSolicitantePorId(solicitud.empresaId) : undefined
-            const servicio = solicitud ? serviciosColaborador.find((item) => item.id === solicitud.servicioId) : undefined
+          {proximasCitas.map(({ cita, solicitud }) => {
             const fecha = fechaCita(cita.fechaInicio)
             const enlaceReunion = cita.enlaceReunion && esEnlaceSeguro(cita.enlaceReunion) ? cita.enlaceReunion : null
 
@@ -100,14 +102,10 @@ export function ProximasCitasPanel({ citas, solicitudes }: { citas: Cita[]; soli
                       </span>
                     </div>
                     <div className="mt-2">
-                      <CompanyIdentity
-                        size="sm"
-                        nombre={empresa?.nombre ?? 'Empresa no encontrada'}
-                        iniciales={empresa?.iniciales}
-                      />
+                      <CompanyIdentity size="sm" nombre={solicitud.empresa.nombre} />
                     </div>
                     <p className="mt-1.5 text-[12.5px] text-ink-700">
-                      {servicio?.nombre ?? 'Servicio no encontrado'} · {formatModalidadEtiqueta(cita.modalidad)}
+                      {solicitud.servicio.nombre ?? 'Servicio no encontrado'} · {formatModalidadEtiqueta(cita.modalidad)}
                     </p>
                     {cita.ubicacion && (
                       <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-ink-600">

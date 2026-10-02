@@ -1,8 +1,6 @@
 import { ShieldCheck, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { usePortalData } from '@/portal/PortalDataContext'
-import { empresaSolicitantePorId } from '@/portal/colaborador/semilla'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatDuracion, formatModalidad } from '@/portal/marketplace/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
@@ -11,6 +9,7 @@ import { Badge } from '@/portal/components/Badge'
 import { TONE_BADGE_CLASSES } from '@/portal/tone'
 import { acquireBodyScrollLock, acquireDialogLayer } from './dialogScrollLock'
 import { ESTADO_LABEL, ESTADO_TONO } from './estado'
+import { useOwnCollaboratorRequest } from './use-own-collaborator-requests'
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -32,15 +31,6 @@ function Fila({ label, valor, multilinea = false }: { label: string; valor: stri
   )
 }
 
-function Campo({ label, valor }: { label: string; valor: string | undefined }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">{label}</dt>
-      <dd className="mt-0.5 truncate text-sm text-ink-900">{valor || '—'}</dd>
-    </div>
-  )
-}
-
 export function DetalleSolicitudPanel({
   solicitudId,
   onCerrar,
@@ -52,10 +42,9 @@ export function DetalleSolicitudPanel({
   onAceptar?: () => void
   onRechazar?: () => void
 }) {
-  const { solicitudesColaborador, serviciosColaborador } = usePortalData()
-  const solicitud = solicitudesColaborador.find((s) => s.id === solicitudId)
-  const empresa = solicitud ? empresaSolicitantePorId(solicitud.empresaId) : undefined
-  const servicio = solicitud ? serviciosColaborador.find((s) => s.id === solicitud.servicioId) : undefined
+  const detail = useOwnCollaboratorRequest(solicitudId)
+  const solicitud = detail.request
+  const contacto = solicitud?.empresa.contacto
 
   const dialogRef = useRef<HTMLDivElement>(null)
   const dialogTitleRef = useRef<HTMLHeadingElement>(null)
@@ -129,9 +118,9 @@ export function DetalleSolicitudPanel({
     }
   }, [])
 
-  const mostrarContacto = solicitud?.estado === 'CONTACTO_LIBERADO' || solicitud?.estado === 'FINALIZADA'
-  const correoEmpresa = empresa?.contacto.correo ?? ''
-  const telefonoEmpresa = empresa?.contacto.telefono ?? ''
+  const mostrarContacto = contacto !== null && contacto !== undefined
+  const correoEmpresa = contacto?.correo ?? ''
+  const telefonoEmpresa = contacto?.telefono ?? ''
   // Sin ningún dato concreto, la nota de liberación se muestra una sola vez a nivel de
   // sección en lugar de repetirse como valor de cada campo.
   const sinDatosContacto = !correoEmpresa && !telefonoEmpresa
@@ -159,7 +148,7 @@ export function DetalleSolicitudPanel({
             tabIndex={-1}
             className="text-lg font-semibold text-ink-900 outline-none"
           >
-            {solicitud ? `Solicitud de ${empresa?.nombre ?? 'la empresa'}` : 'Detalle de solicitud'}
+            {solicitud ? `Solicitud de ${solicitud.empresa.nombre}` : 'Detalle de solicitud'}
           </h2>
           <button
             type="button"
@@ -172,7 +161,18 @@ export function DetalleSolicitudPanel({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-          {!solicitud ? (
+          {detail.isLoading ? (
+            <p role="status" className="p-6 text-center text-[13px] text-ink-500">
+              Cargando detalle de la solicitud…
+            </p>
+          ) : detail.error ? (
+            <div role="alert" className="flex flex-col items-center gap-3 p-6 text-center">
+              <p className="text-[13px] text-ink-500">{detail.error}</p>
+              <Button type="button" variant="outline" size="lg" onClick={detail.reload}>
+                Reintentar
+              </Button>
+            </div>
+          ) : !solicitud ? (
             <div role="alert" className="p-6 text-center text-[13px] text-ink-500">
               No encontramos esa solicitud, o no te pertenece.
             </div>
@@ -186,15 +186,7 @@ export function DetalleSolicitudPanel({
                   Empresa solicitante
                 </h3>
                 <div className="mt-2 rounded-xl border border-line/70 bg-surface/50 p-4">
-                  <CompanyIdentity nombre={empresa?.nombre ?? 'Empresa no encontrada'} iniciales={empresa?.iniciales} />
-                  <dl className="mt-4 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-                    <Campo label="Razón social" valor={empresa?.general.razonSocial} />
-                    <Campo label="RUC" valor={empresa?.ruc} />
-                    <Campo label="Responsable" valor={empresa?.representante.nombre} />
-                    <Campo label="Actividad económica" valor={empresa?.fiscal.actividadEconomica} />
-                    <Campo label="Ciudad" valor={empresa?.ubicacion.ciudad} />
-                    <Campo label="Provincia" valor={empresa?.ubicacion.provincia} />
-                  </dl>
+                  <CompanyIdentity nombre={solicitud.empresa.nombre} />
                 </div>
               </section>
 
@@ -206,7 +198,7 @@ export function DetalleSolicitudPanel({
                   Solicitud
                 </h3>
                 <dl className="mt-2 divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
-                  <Fila label="Servicio solicitado" valor={servicio?.nombre ?? 'Servicio no encontrado'} />
+                  <Fila label="Servicio solicitado" valor={solicitud.servicio.nombre ?? 'Servicio no encontrado'} />
                   <Fila label="Descripción de la solicitud" valor={solicitud.descripcion} multilinea />
                   <Fila label="Fecha enviada" valor={formatFecha(solicitud.createdAt.slice(0, 10))} />
                   <Fila label="Fecha preferida" valor={formatFecha(solicitud.fechaPreferida)} />
@@ -234,7 +226,7 @@ export function DetalleSolicitudPanel({
                 </dl>
               </section>
 
-              {servicio && (
+              {solicitud.servicio.nombre && (
                 <section aria-labelledby="detalle-servicio-titulo">
                   <h3
                     id="detalle-servicio-titulo"
@@ -243,16 +235,26 @@ export function DetalleSolicitudPanel({
                     Servicio
                   </h3>
                   <dl className="mt-2 divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
-                    <Fila label="Nombre" valor={servicio.nombre} />
-                    <Fila label="Descripción" valor={servicio.descripcion} multilinea />
-                    <Fila label="Duración estimada" valor={formatDuracion(servicio.duracionEstimadaMinutos)} />
-                    <Fila label="Modalidad" valor={formatModalidad(servicio.modalidad)} />
+                    <Fila label="Nombre" valor={solicitud.servicio.nombre} />
+                    <Fila label="Descripción" valor={solicitud.servicio.descripcion ?? ''} multilinea />
+                    <Fila
+                      label="Duración estimada"
+                      valor={
+                        solicitud.servicio.duracion_estimada_minutos === null
+                          ? '—'
+                          : formatDuracion(solicitud.servicio.duracion_estimada_minutos)
+                      }
+                    />
+                    <Fila
+                      label="Modalidad"
+                      valor={formatModalidad(solicitud.servicio.modalidad)}
+                    />
                     <div className="flex items-center justify-between gap-3 px-4 py-3">
                       <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">
-                        Tarifa referencial
+                        Monto cotizado
                       </dt>
                       <dd className="num text-sm font-semibold text-ink-900">
-                        {formatUSD(servicio.tarifaReferencial)}
+                        {formatUSD(Number(solicitud.montoCotizado))}
                       </dd>
                     </div>
                     <Fila label="Moneda" valor="USD" />

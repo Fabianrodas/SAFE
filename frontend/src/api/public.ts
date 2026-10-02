@@ -1575,6 +1575,63 @@ export type CollaboratorServicesPage = {
   page_size: number
 }
 
+export type CollaboratorRequestStateDto =
+  | 'ENVIADA'
+  | 'ACEPTADA'
+  | 'RECHAZADA'
+  | 'CONTACTO_LIBERADO'
+  | 'FINALIZADA'
+
+export type CollaboratorRequestDto = {
+  id: string
+  estado: CollaboratorRequestStateDto
+  fecha_preferida: string
+  hora_preferida: string
+  descripcion: string
+  monto_cotizado: string
+  moneda: 'USD'
+  created_at: string
+  fecha_respuesta: string | null
+  motivo_rechazo: string | null
+  contacto_liberado_at: string | null
+  empresa: {
+    nombre: string
+    contacto: { correo: string | null; telefono: string | null } | null
+  }
+  servicio: {
+    id: string | null
+    nombre: string | null
+    descripcion: string | null
+    duracion_estimada_minutos: number | null
+    modalidad: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS' | null
+  }
+  cita: {
+    id: string
+    fecha_inicio: string
+    fecha_fin: string
+    modalidad: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+    estado: 'PROGRAMADA' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA'
+    enlace_reunion: string | null
+    ubicacion: string | null
+  } | null
+}
+
+export type CollaboratorRequestsPage = {
+  items: CollaboratorRequestDto[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export function getMyCollaboratorRequests(page = 1): Promise<CollaboratorRequestsPage> {
+  return request<CollaboratorRequestsPage>(`/collaborators/me/requests?page=${page}&page_size=50`)
+}
+
+export function getMyCollaboratorRequest(id: string): Promise<CollaboratorRequestDto> {
+  return request<CollaboratorRequestDto>(`/collaborators/me/requests/${encodeURIComponent(id)}`)
+}
+
 export function getMyCollaboratorServices(page = 1, activeOnly = false): Promise<CollaboratorServicesPage> {
   return request<CollaboratorServicesPage>(`/collaborators/me/services?page=${page}&page_size=100&active_only=${activeOnly}`)
 }

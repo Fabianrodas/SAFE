@@ -1,4 +1,4 @@
-import type { Cita, Empresa, EspecialidadColaboradorRelacion, HorarioDisponibilidad, ModalidadAtencion, ResenaColaborador, SolicitudContacto } from '@/portal/types'
+import type { Cita, EspecialidadColaboradorRelacion, HorarioDisponibilidad, ModalidadAtencion, ResenaColaborador, SolicitudContacto } from '@/portal/types'
 
 export function inicialesDeNombre(nombre: string): string {
   const palabras = nombre.trim().split(/\s+/).filter(Boolean)
@@ -15,7 +15,7 @@ function mesDeIso(iso: string): string {
   return iso.slice(0, 7) // 'YYYY-MM'
 }
 
-export function contarCitasEsteMes(citas: Cita[], hoyIso: string): number {
+export function contarCitasEsteMes<T extends Pick<Cita, 'estado' | 'fechaInicio'>>(citas: T[], hoyIso: string): number {
   const mesActual = mesDeIso(hoyIso)
   return citas.filter(
     (c) => (c.estado === 'PROGRAMADA' || c.estado === 'CONFIRMADA') && mesDeIso(c.fechaInicio) === mesActual,
@@ -26,11 +26,14 @@ export function contarServiciosCompletados(citas: Cita[]): number {
   return citas.filter((c) => c.estado === 'COMPLETADA').length
 }
 
-export function contarCitasConfirmadasTotales(citas: Cita[]): number {
+export function contarCitasConfirmadasTotales<T extends Pick<Cita, 'estado'>>(citas: T[]): number {
   return citas.filter((c) => c.estado === 'CONFIRMADA').length
 }
 
-export function contarCitasConfirmadasEsteMes(citas: Cita[], hoyIso: string): number {
+export function contarCitasConfirmadasEsteMes<T extends Pick<Cita, 'estado' | 'fechaInicio'>>(
+  citas: T[],
+  hoyIso: string,
+): number {
   const mesActual = mesDeIso(hoyIso)
   return citas.filter((c) => c.estado === 'CONFIRMADA' && mesDeIso(c.fechaInicio) === mesActual).length
 }
@@ -372,23 +375,16 @@ function normalizarTexto(texto: string): string {
     .trim()
 }
 
-export function buscarSolicitudesPorEmpresa<T extends { empresaId: string }>({
+export function buscarSolicitudesPorEmpresa<T>({
   items,
   busqueda,
-  empresaPorId,
+  nombreEmpresa,
 }: {
   items: T[]
   busqueda: string
-  empresaPorId: (id: string) => Pick<Empresa, 'nombre' | 'general'> | undefined
+  nombreEmpresa: (item: T) => string
 }): T[] {
   const consulta = normalizarTexto(busqueda)
   if (consulta === '') return items
-  return items.filter((item) => {
-    const empresa = empresaPorId(item.empresaId)
-    if (!empresa) return false
-    return (
-      normalizarTexto(empresa.nombre).includes(consulta) ||
-      normalizarTexto(empresa.general.razonSocial).includes(consulta)
-    )
-  })
+  return items.filter((item) => normalizarTexto(nombreEmpresa(item)).includes(consulta))
 }

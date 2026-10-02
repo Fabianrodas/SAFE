@@ -3,8 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Pagination } from '@/portal/components/Pagination'
 import { buscarSolicitudesPorEmpresa } from '@/portal/colaborador/calculo'
-import { empresaSolicitantePorId } from '@/portal/colaborador/semilla'
-import type { SolicitudContacto } from '@/portal/types'
+import type { CollaboratorRequest } from './request-mapping'
 import { SolicitudPendienteCard } from './SolicitudPendienteCard'
 
 const POR_PAGINA = 3
@@ -15,10 +14,10 @@ export function SolicitudesPendientesPanel({
   onAceptar,
   onRechazar,
 }: {
-  solicitudes: SolicitudContacto[]
-  onVerDetalle: (solicitud: SolicitudContacto) => void
-  onAceptar: (solicitud: SolicitudContacto) => void
-  onRechazar: (solicitud: SolicitudContacto) => void
+  solicitudes: CollaboratorRequest[]
+  onVerDetalle: (solicitud: CollaboratorRequest) => void
+  onAceptar?: (solicitud: CollaboratorRequest) => void
+  onRechazar?: (solicitud: CollaboratorRequest) => void
 }) {
   const [busqueda, setBusqueda] = useState('')
   const [pagina, setPagina] = useState(1)
@@ -36,7 +35,7 @@ export function SolicitudesPendientesPanel({
       buscarSolicitudesPorEmpresa({
         items: pendientes,
         busqueda,
-        empresaPorId: empresaSolicitantePorId,
+        nombreEmpresa: (item) => item.empresa.nombre,
       }),
     [pendientes, busqueda],
   )
@@ -108,8 +107,8 @@ export function SolicitudesPendientesPanel({
               key={solicitud.id}
               solicitud={solicitud}
               onVerDetalle={() => onVerDetalle(solicitud)}
-              onAceptar={() => onAceptar(solicitud)}
-              onRechazar={() => onRechazar(solicitud)}
+              onAceptar={onAceptar ? () => onAceptar(solicitud) : undefined}
+              onRechazar={onRechazar ? () => onRechazar(solicitud) : undefined}
             />
           ))}
         </div>

@@ -1,21 +1,24 @@
 import { CalendarCheck2, CalendarClock, Inbox, TrendingUp } from 'lucide-react'
-import type { Cita, SolicitudContacto } from '@/portal/types'
 import {
-  calcularTasaAceptacion,
   contarCitasConfirmadasEsteMes,
   contarCitasConfirmadasTotales,
-  contarSolicitudesPendientes,
 } from '@/portal/colaborador/calculo'
-import { HOY_COLABORADOR_ISO } from '@/portal/colaborador/semilla'
+import type { CollaboratorRequest } from './request-mapping'
+import { fechaHoyColaborador } from './fecha-hoy'
 
-export function SolicitudesKpis({ solicitudes, citas }: { solicitudes: SolicitudContacto[]; citas: Cita[] }) {
-  const { tasa, respondidas } = calcularTasaAceptacion(solicitudes)
+export function SolicitudesKpis({ solicitudes }: { solicitudes: CollaboratorRequest[] }) {
+  const citas = solicitudes.flatMap((solicitud) => solicitud.cita ? [solicitud.cita] : [])
+  const hoyIso = fechaHoyColaborador()
+  const aceptadas = solicitudes.filter((s) => ['ACEPTADA', 'CONTACTO_LIBERADO', 'FINALIZADA'].includes(s.estado)).length
+  const rechazadas = solicitudes.filter((s) => s.estado === 'RECHAZADA').length
+  const respondidas = aceptadas + rechazadas
+  const tasa = respondidas === 0 ? null : Math.round((aceptadas / respondidas) * 1000) / 10
 
   const kpis = [
     {
       id: 'pendientes',
       titulo: 'Solicitudes pendientes',
-      valor: String(contarSolicitudesPendientes(solicitudes)),
+      valor: String(solicitudes.filter((s) => s.estado === 'ENVIADA').length),
       sub: 'esperando tu respuesta',
       icon: Inbox,
     },
@@ -29,7 +32,7 @@ export function SolicitudesKpis({ solicitudes, citas }: { solicitudes: Solicitud
     {
       id: 'confirmadas-mes',
       titulo: 'Citas confirmadas este mes',
-      valor: String(contarCitasConfirmadasEsteMes(citas, HOY_COLABORADOR_ISO)),
+      valor: String(contarCitasConfirmadasEsteMes(citas, hoyIso)),
       sub: 'en el mes en curso',
       icon: CalendarClock,
     },

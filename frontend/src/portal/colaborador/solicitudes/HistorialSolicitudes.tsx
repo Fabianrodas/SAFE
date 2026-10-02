@@ -5,15 +5,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Pagination } from '@/portal/components/Pagination'
 import { Badge } from '@/portal/components/Badge'
 import { buscarSolicitudesPorEmpresa } from '@/portal/colaborador/calculo'
-import { empresaSolicitantePorId } from '@/portal/colaborador/semilla'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import { TONE_BADGE_CLASSES } from '@/portal/tone'
-import type { EstadoSolicitudContacto, SolicitudContacto } from '@/portal/types'
+import type { CollaboratorRequest } from './request-mapping'
 import { ESTADO_LABEL, ESTADO_TONO } from './estado'
 
 const POR_PAGINA = 6
 
-const FILTRO_A_ESTADOS: Record<string, EstadoSolicitudContacto[]> = {
+const FILTRO_A_ESTADOS: Record<string, CollaboratorRequest['estado'][]> = {
   Todas: ['ENVIADA', 'ACEPTADA', 'CONTACTO_LIBERADO', 'RECHAZADA', 'FINALIZADA'],
   Pendientes: ['ENVIADA'],
   Aceptadas: ['ACEPTADA', 'CONTACTO_LIBERADO'],
@@ -27,8 +26,8 @@ export function HistorialSolicitudes({
   solicitudes,
   onVerDetalle,
 }: {
-  solicitudes: SolicitudContacto[]
-  onVerDetalle: (solicitud: SolicitudContacto) => void
+  solicitudes: CollaboratorRequest[]
+  onVerDetalle: (solicitud: CollaboratorRequest) => void
 }) {
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState<string>('Todas')
@@ -46,7 +45,7 @@ export function HistorialSolicitudes({
       buscarSolicitudesPorEmpresa({
         items: porEstado,
         busqueda,
-        empresaPorId: empresaSolicitantePorId,
+        nombreEmpresa: (item) => item.empresa.nombre,
       }),
     [porEstado, busqueda],
   )
@@ -144,7 +143,7 @@ export function HistorialSolicitudes({
                   scope="col"
                   className="hidden px-2 py-2.5 text-[12px] font-semibold uppercase tracking-wide sm:table-cell"
                 >
-                  Responsable
+                  Servicio
                 </th>
                 <th
                   scope="col"
@@ -174,14 +173,13 @@ export function HistorialSolicitudes({
             </thead>
             <tbody>
               {visibles.map((solicitud) => {
-                const empresa = empresaSolicitantePorId(solicitud.empresaId)
                 return (
                   <tr key={solicitud.id} className="border-t border-line/70 hover:bg-surface focus-within:bg-surface">
                     <td className="px-4.5 py-2.5 font-medium leading-snug text-ink-900">
-                      {empresa?.nombre ?? 'Empresa no encontrada'}
+                      {solicitud.empresa.nombre}
                     </td>
                     <td className="hidden px-2 py-2.5 text-ink-700 sm:table-cell">
-                      {empresa?.representante.nombre ?? '—'}
+                      {solicitud.servicio.nombre ?? '—'}
                     </td>
                     <td className="num hidden whitespace-nowrap px-2 py-2.5 sm:table-cell">
                       {formatFecha(solicitud.createdAt.slice(0, 10))}
