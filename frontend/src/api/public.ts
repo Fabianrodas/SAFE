@@ -635,7 +635,7 @@ export function getMyPayments(): Promise<PaymentHistoryRecord[]> {
   return request<PaymentHistoryRecord[]>('/me/payments')
 }
 
-export type CompanyTutorial = {
+export type TutorialCatalogItem = {
   id: string
   titulo: string
   descripcion: string
@@ -646,12 +646,19 @@ export type CompanyTutorial = {
   orden_visualizacion: number
   published_at: string | null
   estado: 'PUBLICADO'
-  audiencia: 'EMPRESA'
+  audiencia: 'EMPRESA' | 'COLABORADOR' | 'TODOS'
   recurso_disponible: boolean
 }
 
+export type CompanyTutorial = TutorialCatalogItem & { audiencia: 'EMPRESA' }
+export type CollaboratorTutorial = TutorialCatalogItem & { audiencia: 'COLABORADOR' | 'TODOS' }
+
 export function getMyTutorials(): Promise<CompanyTutorial[]> {
   return request<CompanyTutorial[]>('/me/tutorials')
+}
+
+export function getMyCollaboratorTutorials(): Promise<CollaboratorTutorial[]> {
+  return request<CollaboratorTutorial[]>('/collaborators/me/tutorials')
 }
 
 export type FinancialConceptInput = {

@@ -428,7 +428,7 @@ export type DocumentoLegal = {
   href?: string
 }
 
-export type AudienciaTutorial = 'EMPRESA' | 'COLABORADOR'
+export type AudienciaTutorial = 'EMPRESA' | 'COLABORADOR' | 'TODOS'
 
 export type VideoTutorial = {
   id: string

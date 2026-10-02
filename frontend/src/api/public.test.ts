@@ -18,6 +18,7 @@ import {
   createCheckoutIntent,
   getMyPayments,
   getMyTutorials,
+  getMyCollaboratorTutorials,
   getMyFinancialInputSchema,
   getMyFinancialDrafts,
   getCompanyFinancialDraft,
@@ -618,6 +619,22 @@ describe('company tutorials API', () => {
 
     await expect(getMyTutorials()).resolves.toEqual(tutorials)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/tutorials', { credentials: 'include' })
+  })
+})
+
+describe('collaborator tutorials API', () => {
+  it('loads the authenticated collaborator catalog from its audience-scoped route', async () => {
+    const tutorials = [{
+      id: 'tutorial-collaborator', titulo: 'Gestiona solicitudes', descripcion: 'Descripción',
+      categoria: 'Solicitudes', url_video: null, url_miniatura: null, duracion_segundos: 90,
+      orden_visualizacion: 1, published_at: null, estado: 'PUBLICADO',
+      audiencia: 'COLABORADOR', recurso_disponible: false,
+    }]
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(tutorials), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getMyCollaboratorTutorials()).resolves.toEqual(tutorials)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/collaborators/me/tutorials', { credentials: 'include' })
   })
 })
 

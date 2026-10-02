@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { Card } from '@/portal/components/Card'
@@ -12,8 +12,14 @@ import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { DOCUMENTOS_LEGALES } from '@/portal/configuracion/catalogo'
 import { useTemaPreferencia } from '@/portal/configuracion/useTemaPreferencia'
-import { EliminarCuentaColaboradorModal } from '@/portal/colaborador/configuracion/EliminarCuentaColaboradorModal'
-import type { CollaboratorNotificationCategory, CollaboratorNotificationFrequency } from '@/api/public'
+import {
+  changePassword,
+  getAccountPreferences,
+  updateAccountPreferences,
+  type CollaboratorNotificationCategory,
+  type CollaboratorNotificationFrequency,
+} from '@/api/public'
+import { CollaboratorMfaSettings } from './CollaboratorMfaSettings'
 import { useOwnCollaboratorNotificationPreferences } from './use-own-collaborator-notification-preferences'
 
 const FILAS_NOTIFICACION: { categoria: CollaboratorNotificationCategory; label: string }[] = [
@@ -36,40 +42,87 @@ type PasswordForm = { actual: string; nueva: string; confirma: string }
 
 export function CollaboratorSettingsScreen() {
   const navigate = useNavigate()
-  const { user, toggleMfa } = useAuth()
+  const { user, logout } = useAuth()
   const { preferencias, actualizarPreferencia } = usePortalData()
   const notificationPreferences = useOwnCollaboratorNotificationPreferences()
   const [tema, setTema] = useTemaPreferencia()
 
   const [pwd, setPwd] = useState<PasswordForm>({ actual: '', nueva: '', confirma: '' })
   const [pwdVisible, setPwdVisible] = useState(false)
-  const [pwdMensaje, setPwdMensaje] = useState<string | null>(null)
-  const [exportarMensaje, setExportarMensaje] = useState<string | null>(null)
+  const [pwdError, setPwdError] = useState<string | null>(null)
+  const [pwdCargando, setPwdCargando] = useState(false)
   const [documentoAbierto, setDocumentoAbierto] = useState<string | null>(null)
-  const [eliminarAbierto, setEliminarAbierto] = useState(false)
+  const [modoGuiadoApi, setModoGuiadoApi] = useState<boolean | null>(null)
+  const [modoGuiadoCargaInicial, setModoGuiadoCargaInicial] = useState(true)
+  const [modoGuiadoCargando, setModoGuiadoCargando] = useState(false)
+  const [modoGuiadoError, setModoGuiadoError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    getAccountPreferences()
+      .then((value) => {
+        if (active) {
+          setModoGuiadoApi(value.modo_guiado)
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setModoGuiadoError(error instanceof Error ? error.message : 'No pudimos cargar tus preferencias.')
+        }
+      })
+      .finally(() => {
+        if (active) setModoGuiadoCargaInicial(false)
+      })
+    return () => { active = false }
+  }, [user?.userId])
 
   if (!user) return null
 
   const errorPwd = (() => {
     if (!pwd.nueva && !pwd.confirma) return ''
-    if (pwd.nueva && pwd.nueva.length < 8) return 'La contraseña nueva debe tener al menos 8 caracteres.'
+    if (pwd.nueva && pwd.nueva.length < 12) return 'La contraseña nueva debe tener al menos 12 caracteres.'
     if (pwd.confirma && pwd.nueva !== pwd.confirma) return 'Las contraseñas no coinciden.'
     return ''
   })()
 
-  const handleCambiarPwd = () => {
-    if (!pwd.actual || !pwd.nueva || pwd.nueva !== pwd.confirma || pwd.nueva.length < 8) {
-      setPwdMensaje('Revisa los campos de contraseña.')
+  const handleCambiarPwd = async () => {
+    setPwdError(null)
+    if (!pwd.actual || !pwd.nueva || pwd.nueva !== pwd.confirma || pwd.nueva.length < 12) {
+      setPwdError('Revisa los campos de contraseña.')
       return
     }
-    setPwd({ actual: '', nueva: '', confirma: '' })
-    setPwdMensaje('Contraseña actualizada. La contraseña nunca se guarda en texto plano.')
+    setPwdCargando(true)
+    try {
+      await changePassword(pwd.actual, pwd.nueva)
+      await logout()
+      navigate('/login?password_changed=1', { replace: true })
+    } catch (error) {
+      setPwdError(error instanceof Error ? error.message : 'No pudimos cambiar la contraseña.')
+    } finally {
+      setPwdCargando(false)
+    }
   }
 
-  const handleExportar = () => {
-    setExportarMensaje(
-      'Exportación generada: usuario, colaborador, especialidades, servicios, disponibilidad, solicitudes, citas, reseñas, preferencias y notificaciones.',
-    )
+  const modoGuiado = modoGuiadoApi ?? preferencias.modoGuiado
+
+  const handleModoGuiado = async () => {
+    const previous = modoGuiado
+    const next = !previous
+    setModoGuiadoApi(next)
+    actualizarPreferencia('modoGuiado', next)
+    setModoGuiadoError(null)
+    setModoGuiadoCargando(true)
+    try {
+      const saved = await updateAccountPreferences({ modo_guiado: next })
+      setModoGuiadoApi(saved.modo_guiado)
+      actualizarPreferencia('modoGuiado', saved.modo_guiado)
+    } catch (error) {
+      setModoGuiadoApi(previous)
+      actualizarPreferencia('modoGuiado', previous)
+      setModoGuiadoError(error instanceof Error ? error.message : 'No pudimos guardar esta preferencia.')
+    } finally {
+      setModoGuiadoCargando(false)
+    }
   }
 
   return (
@@ -108,15 +161,7 @@ export function CollaboratorSettingsScreen() {
 
       <Card as="section" padding="lg">
         <h2 className="text-[16px] font-semibold text-ink-900">Seguridad</h2>
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-3.5">
-          <div className="min-w-0">
-            <p className="text-[13.5px] font-semibold text-ink-900">Autenticación en dos pasos (2FA)</p>
-            <p className="mt-1 text-[12.5px] text-ink-500">
-              Se solicita un código al iniciar sesión desde un dispositivo nuevo.
-            </p>
-          </div>
-          <Switch checked={user.mfaHabilitado} onCheckedChange={toggleMfa} label="Autenticación en dos pasos" />
-        </div>
+        <CollaboratorMfaSettings enabled={user.mfaHabilitado} />
 
         <h3 className="mt-4 text-sm font-semibold text-ink-900">Cambiar contraseña</h3>
         <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
@@ -156,13 +201,15 @@ export function CollaboratorSettingsScreen() {
             {errorPwd}
           </p>
         )}
-        {pwdMensaje && (
-          <p role="status" className="mt-2.5 rounded-lg bg-emerald-soft px-3.5 py-2.5 text-[13px] font-semibold text-emerald-deep">
-            {pwdMensaje}
+        {pwdError && (
+          <p role="alert" className="mt-2.5 rounded-lg bg-danger-soft px-3.5 py-2.5 text-[13px] font-semibold text-destructive">
+            {pwdError}
           </p>
         )}
         <div className="mt-3.5 flex flex-wrap gap-2.5">
-          <Button onClick={handleCambiarPwd}>Cambiar contraseña</Button>
+          <Button onClick={() => void handleCambiarPwd()} disabled={pwdCargando}>
+            {pwdCargando ? 'Actualizando...' : 'Cambiar contraseña'}
+          </Button>
           <Button variant="outline" type="button" onClick={() => setPwdVisible((v) => !v)}>
             {pwdVisible ? (
               <>
@@ -259,12 +306,28 @@ export function CollaboratorSettingsScreen() {
               <p className="mt-1 text-[11px] text-ink-500">Muestra ayudas contextuales en cada módulo.</p>
             </div>
             <Switch
-              checked={preferencias.modoGuiado}
-              onCheckedChange={() => actualizarPreferencia('modoGuiado', !preferencias.modoGuiado)}
+              checked={modoGuiado}
+              disabled={modoGuiadoCargaInicial || modoGuiadoCargando}
+              onCheckedChange={() => void handleModoGuiado()}
               label="Modo guiado"
             />
           </div>
         </div>
+        {modoGuiadoError && (
+          <div role="alert" className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger-soft px-3.5 py-2.5">
+            <span className="text-[13px] font-medium text-destructive">{modoGuiadoError}</span>
+            <Button variant="outline" onClick={() => {
+              setModoGuiadoError(null)
+              void getAccountPreferences().then((value) => {
+                setModoGuiadoApi(value.modo_guiado)
+              }).catch((error: unknown) => {
+                setModoGuiadoError(error instanceof Error ? error.message : 'No pudimos cargar tus preferencias.')
+              })
+            }}>
+              Reintentar
+            </Button>
+          </div>
+        )}
       </Card>
 
       <section className="overflow-hidden rounded-xl border border-line bg-card">
@@ -303,22 +366,15 @@ export function CollaboratorSettingsScreen() {
 
       <section className="rounded-xl border border-line bg-surface p-4.5">
         <h2 className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
-        {exportarMensaje && (
-          <p role="status" className="mt-3.5 rounded-lg bg-card px-3.5 py-2.5 text-[13px] font-semibold text-ink-700">
-            {exportarMensaje}
-          </p>
-        )}
+        <p className="mt-2 text-sm text-ink-700">
+          La exportación de datos y la eliminación de cuenta estarán disponibles al completar la fase PROD-13.
+        </p>
         <div className="mt-3.5 flex flex-wrap gap-2.5">
-          <Button variant="outline" onClick={handleExportar}>
-            Exportar mis datos
-          </Button>
-          <Button variant="destructive" onClick={() => setEliminarAbierto(true)}>
-            Eliminar cuenta
-          </Button>
+          <Button variant="outline" disabled>Exportar mis datos</Button>
+          <Button variant="destructive" disabled>Eliminar cuenta</Button>
         </div>
       </section>
 
-      <EliminarCuentaColaboradorModal abierto={eliminarAbierto} onCerrar={() => setEliminarAbierto(false)} />
     </section>
   )
 }
