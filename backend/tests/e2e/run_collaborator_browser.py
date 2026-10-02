@@ -156,6 +156,11 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             company_user_id = company_id = service_id = None
             request_ids: list[UUID] = []
             notification_id: UUID | None = None
+            tutorial_ids: list[UUID] = []
+            collaborator_tutorial_title = f"SAFE COL E2E {uuid4().hex[:10]}"
+            shared_tutorial_title = f"SAFE TODOS E2E {uuid4().hex[:10]}"
+            company_tutorial_title = f"SAFE EMPRESA E2E {uuid4().hex[:10]}"
+            draft_tutorial_title = f"SAFE BORRADOR E2E {uuid4().hex[:10]}"
             try:
                 user_id, email, application_id = await _create_identity(
                     session, role_code="COLABORADOR", profile=True
@@ -222,6 +227,30 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 )
                 if notification_id is None:
                     raise RuntimeError("The collaborator notification fixture was not provisioned.")
+
+                tutorial_ids = [uuid4() for _ in range(4)]
+                for tutorial_id, title, audience, state, order in [
+                    (tutorial_ids[0], collaborator_tutorial_title, "COLABORADOR", "PUBLICADO", 900),
+                    (tutorial_ids[1], shared_tutorial_title, "TODOS", "PUBLICADO", 901),
+                    (tutorial_ids[2], company_tutorial_title, "EMPRESA", "PUBLICADO", 902),
+                    (tutorial_ids[3], draft_tutorial_title, "COLABORADOR", "BORRADOR", 903),
+                ]:
+                    await session.execute(
+                        text(
+                            "INSERT INTO public.video_tutorial "
+                            "(video_tutorial_id,titulo,descripcion,categoria,audiencia,url_video,"
+                            "duracion_segundos,estado,orden_visualizacion) "
+                            "VALUES (:id,:title,'E2E tutorial fixture','E2E Collaborator',"
+                            ":audience,'   ',75,:state,:order)"
+                        ),
+                        {
+                            "id": tutorial_id,
+                            "title": title,
+                            "audience": audience,
+                            "state": state,
+                            "order": order,
+                        },
+                    )
 
                 pending_id, released_id, accepted_id, rejected_id = (uuid4() for _ in range(4))
                 request_ids.extend([pending_id, released_id, accepted_id, rejected_id])
@@ -319,6 +348,10 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_ACCEPT_REQUEST_ID=str(accepted_id),
                     SAFE_E2E_REJECT_REQUEST_ID=str(rejected_id),
                     SAFE_E2E_NOTIFICATION_ID=str(notification_id),
+                    SAFE_E2E_COLLABORATOR_TUTORIAL_TITLE=collaborator_tutorial_title,
+                    SAFE_E2E_SHARED_TUTORIAL_TITLE=shared_tutorial_title,
+                    SAFE_E2E_COMPANY_TUTORIAL_TITLE=company_tutorial_title,
+                    SAFE_E2E_DRAFT_TUTORIAL_TITLE=draft_tutorial_title,
                     SAFE_E2E_ACTIVATION_EMAIL=activation_email,
                     SAFE_E2E_ACTIVATION_TOKEN=review.activation.token,
                     SAFE_PLAYWRIGHT_PRODUCTION="1" if production else "0",
@@ -364,6 +397,15 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                                     "DELETE FROM public.pago WHERE solicitud_contacto_id=ANY(:ids)"
                                 ),
                                 {"ids": request_ids},
+                            )
+                            await session.commit()
+                        if tutorial_ids:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.video_tutorial "
+                                    "WHERE video_tutorial_id=ANY(:ids)"
+                                ),
+                                {"ids": tutorial_ids},
                             )
                             await session.commit()
                         if notification_id is not None:
