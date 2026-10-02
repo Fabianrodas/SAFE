@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { CheckCircle2, ExternalLink, FileText, Star } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
-import { usePortalData } from '@/portal/PortalDataContext'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
 import { Button } from '@/components/ui/button'
 import { RESENAS_COLABORADORES, especialidadProfesionalPorId } from '@/portal/marketplace/catalogo'
@@ -11,7 +10,7 @@ import { formatDuracion, formatModalidad, formatTarifaHora } from '@/portal/mark
 import { formatEstadoDisponibilidad, formatModalidadEtiqueta, formatPrecioServicio } from '@/portal/colaborador/formato'
 import { ICONO_SERVICIO } from '@/portal/colaborador/iconos-servicio'
 import { formatFecha } from '@/portal/obligaciones/formato'
-import { mapOwnCollaboratorProfile } from './profile-mapping'
+import { mapOwnCollaboratorProfile, mapOwnSchedule } from './profile-mapping'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 import { useOwnCollaboratorServices } from './use-own-collaborator-services'
@@ -35,7 +34,6 @@ function CamposDl({ campos }: { campos: Campo[] }) {
 export function PerfilColaboradorScreen() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { horariosColaborador } = usePortalData()
   const ownProfile = useOwnCollaboratorProfile()
   const ownServices = useOwnCollaboratorServices(true, 1, true)
   if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile || ownServices.isLoading || ownServices.error) {
@@ -51,7 +49,7 @@ export function PerfilColaboradorScreen() {
   const colaboradorPerfil = mapOwnCollaboratorProfile(ownProfile.profile)
   const serviciosPropios = ownServices.services.map(mapOwnService)
   const iconosServicio = Object.fromEntries(ownServices.services.map((item) => [item.id, item.icon_key]))
-  const horariosPropios = horariosColaborador.filter((item) => item.colaboradorId === colaboradorPerfil.id)
+  const horariosPropios = ownProfile.profile.horarios_disponibilidad.map(mapOwnSchedule)
 
   const especialidadPrincipal = colaboradorPerfil.especialidades.find((item) => item.esPrincipal)
   const resenas = RESENAS_COLABORADORES.filter((r) => r.colaboradorId === colaboradorPerfil.id)

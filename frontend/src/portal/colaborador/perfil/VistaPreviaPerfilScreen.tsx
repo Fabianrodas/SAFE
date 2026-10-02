@@ -1,10 +1,9 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { usePortalData } from '@/portal/PortalDataContext'
 import { RESENAS_COLABORADORES } from '@/portal/marketplace/catalogo'
 import { PerfilProfesionalContenido } from '@/portal/marketplace/PerfilProfesionalContenido'
-import { mapOwnCollaboratorProfile } from './profile-mapping'
+import { mapOwnCollaboratorProfile, mapOwnSchedule } from './profile-mapping'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 import { useOwnCollaboratorServices } from './use-own-collaborator-services'
@@ -12,7 +11,6 @@ import { isReservableService, mapOwnService } from './service-mapping'
 
 export function VistaPreviaPerfilScreen() {
   const navigate = useNavigate()
-  const { horariosColaborador } = usePortalData()
   const ownProfile = useOwnCollaboratorProfile()
   const ownServices = useOwnCollaboratorServices(true, 1, true)
   const resenas = RESENAS_COLABORADORES.filter(
@@ -35,9 +33,7 @@ export function VistaPreviaPerfilScreen() {
 
   const colaboradorPerfil = mapOwnCollaboratorProfile(ownProfile.profile)
   const serviciosPropios = ownServices.services.filter(isReservableService).map(mapOwnService)
-  const horariosPropios = horariosColaborador.filter(
-    (horario) => horario.colaboradorId === colaboradorPerfil.id && horario.activo,
-  )
+  const horariosPropios = ownProfile.profile.horarios_disponibilidad.map(mapOwnSchedule)
   const resenasPropias = resenas.filter((review) => review.colaboradorId === colaboradorPerfil.id)
 
   return (

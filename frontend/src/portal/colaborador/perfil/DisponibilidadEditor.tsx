@@ -18,6 +18,7 @@ const DIAS: { diaSemana: HorarioDisponibilidad['diaSemana']; label: string }[] =
   { diaSemana: 6, label: 'Sábado' },
   { diaSemana: 7, label: 'Domingo' },
 ]
+const MODALIDAD_HEREDADA_NULA = '__legacy_any_modality__'
 
 // Editor de disponibilidad semanal del Colaborador (Sección 13.8). El estado local `value` es el arreglo
 // completo de `HorarioDisponibilidad` (los 7 días, editable) — controlado por `EditarPerfilScreen` (Tarea
@@ -83,7 +84,9 @@ export function DisponibilidadEditor({
   // un bloque existente, ese bloque se marca con error y el guardado del formulario general queda bloqueado
   // hasta que el usuario lo corrija (no se borra automáticamente).
   const compatibles = modalidadesCompatibles(modalidadAtencion)
-  const idsIncompatibles = new Set(value.filter((h) => !compatibles.includes(h.modalidad)).map((h) => h.id))
+  const idsIncompatibles = new Set(
+    value.filter((h) => h.modalidad !== null && !compatibles.includes(h.modalidad)).map((h) => h.id),
+  )
 
   useEffect(() => {
     onValidityChange(idsIncompatibles.size === 0)
@@ -192,7 +195,9 @@ export function DisponibilidadEditor({
                 <div className="mt-3.5 flex flex-col gap-2.5 border-t border-line-soft pt-3.5">
                   {bloquesDia.map((bloque) => {
                     const incompatible = idsIncompatibles.has(bloque.id)
-                    const opcionesModalidad = Array.from(new Set([...compatibles, bloque.modalidad]))
+                    const opcionesModalidad = Array.from(
+                      new Set([...compatibles, ...(bloque.modalidad === null ? [] : [bloque.modalidad])]),
+                    )
                     return (
                       <div key={bloque.id} className="flex flex-col gap-2 rounded-md border border-line/60 bg-card p-2.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -223,10 +228,10 @@ export function DisponibilidadEditor({
                             Modalidad, {label}
                           </Label>
                           <Select
-                            value={bloque.modalidad}
-                            onValueChange={(v) =>
-                              handleActualizarBloque(bloque.id, { modalidad: v as ModalidadAtencion })
-                            }
+                            value={bloque.modalidad ?? MODALIDAD_HEREDADA_NULA}
+                            onValueChange={(v) => handleActualizarBloque(bloque.id, {
+                              modalidad: v === MODALIDAD_HEREDADA_NULA ? null : v as ModalidadAtencion,
+                            })}
                           >
                             <SelectTrigger
                               id={`disp-modalidad-${bloque.id}`}
@@ -236,6 +241,11 @@ export function DisponibilidadEditor({
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
+                              {bloque.modalidad === null && (
+                                <SelectItem value={MODALIDAD_HEREDADA_NULA}>
+                                  Todas las modalidades (heredado)
+                                </SelectItem>
+                              )}
                               {opcionesModalidad.map((m) => (
                                 <SelectItem key={m} value={m}>
                                   {formatModalidadEtiqueta(m)}

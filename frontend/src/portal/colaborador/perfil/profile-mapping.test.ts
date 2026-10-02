@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CollaboratorProfileDto } from '@/api/public'
-import { mapOwnCollaboratorProfile } from './profile-mapping'
+import { mapOwnCollaboratorProfile, mapOwnSchedule } from './profile-mapping'
 
 describe('mapOwnCollaboratorProfile', () => {
   it('maps only the current collaborator profile into the existing private view model', () => {
@@ -18,6 +18,11 @@ describe('mapOwnCollaboratorProfile', () => {
       numero_licencia: null,
       entidad_emisora: null,
       credencial_presente: true,
+      disponibilidad_version: 3,
+      horarios_disponibilidad: [{
+        id: 'schedule-1', colaborador_id: 'collaborator-1', dia_semana: 1,
+        hora_inicio: '09:00:00', hora_fin: '10:00:00', modalidad: null, activo: true,
+      }],
       especialidades: [],
       catalogo_especialidades: [],
       descripcion_profesional: 'Asesora a pequeñas empresas.',
@@ -49,5 +54,8 @@ describe('mapOwnCollaboratorProfile', () => {
     expect(mapped).not.toHaveProperty('cvUrl')
     expect(mapped).not.toHaveProperty('archivoCredencialUrl')
     expect(mapped).not.toHaveProperty('numeroLicencia')
+    expect(mapOwnSchedule(dto.horarios_disponibilidad[0])).toMatchObject({
+      id: 'schedule-1', colaboradorId: 'collaborator-1', horaInicio: '09:00', horaFin: '10:00', modalidad: null,
+    })
   })
 })

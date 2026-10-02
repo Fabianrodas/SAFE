@@ -1,5 +1,18 @@
 import type { CollaboratorProfileDto } from '@/api/public'
-import type { ColaboradorMarketplace } from '@/portal/types'
+import type { CollaboratorScheduleDto } from '@/api/public'
+import type { ColaboradorMarketplace, HorarioDisponibilidad } from '@/portal/types'
+
+export function mapOwnSchedule(dto: CollaboratorScheduleDto): HorarioDisponibilidad {
+  return {
+    id: dto.id,
+    colaboradorId: dto.colaborador_id,
+    diaSemana: dto.dia_semana,
+    horaInicio: dto.hora_inicio.slice(0, 5),
+    horaFin: dto.hora_fin.slice(0, 5),
+    modalidad: dto.modalidad,
+    activo: dto.activo,
+  }
+}
 
 export function mapOwnCollaboratorProfile(dto: CollaboratorProfileDto): ColaboradorMarketplace {
   return {

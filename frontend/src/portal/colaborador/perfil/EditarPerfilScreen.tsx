@@ -6,7 +6,6 @@ import {
   type CollaboratorProfileDto,
   type CollaboratorProfilePatch,
 } from '@/api/public'
-import { usePortalData } from '@/portal/PortalDataContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,7 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card } from '@/portal/components/Card'
 import { formatEstadoDisponibilidad, formatModalidadEtiqueta } from '@/portal/colaborador/formato'
-import { inicialesDeNombre, validarEspecialidades } from '@/portal/colaborador/calculo'
+import { inicialesDeNombre, validarDisponibilidad, validarEspecialidades } from '@/portal/colaborador/calculo'
 import { EspecialidadesEditor } from '@/portal/colaborador/perfil/EspecialidadesEditor'
 import { ServiciosEditor } from '@/portal/colaborador/perfil/ServiciosEditor'
 import { DisponibilidadEditor } from '@/portal/colaborador/perfil/DisponibilidadEditor'
@@ -25,7 +24,7 @@ import type {
   HorarioDisponibilidad,
   ModalidadAtencion,
 } from '@/portal/types'
-import { mapOwnCollaboratorProfile } from './profile-mapping'
+import { mapOwnCollaboratorProfile, mapOwnSchedule } from './profile-mapping'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 
@@ -300,7 +299,6 @@ function EditarPerfilForm({
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
-  const { horariosColaborador } = usePortalData()
   const colaboradorPerfil = mapOwnCollaboratorProfile(profile)
   const authenticatedUser: AuthUser | null = user
     ? {
@@ -334,9 +332,7 @@ function EditarPerfilForm({
   // especialidades. `disponibilidadValida` es la compuerta booleana que reporta `DisponibilidadEditor` vía
   // `onValidityChange` — a diferencia de especialidades, la validez depende de `formulario.modalidadAtencion`
   // además del propio arreglo, así que no puede derivarse con una función pura desde aquí.
-  const horariosPropios = horariosColaborador.filter(
-    (horario) => horario.colaboradorId === colaboradorPerfil.id,
-  )
+  const horariosPropios = profile.horarios_disponibilidad.map(mapOwnSchedule)
   const [horariosIniciales] = useState<HorarioDisponibilidad[]>(() => horariosPropios)
   const [horarios, setHorarios] = useState<HorarioDisponibilidad[]>(() => horariosPropios)
   const [, setDisponibilidadValida] = useState(true)
@@ -455,6 +451,13 @@ function EditarPerfilForm({
     const especialidadesModificadas = !especialidadesIguales(especialidades, especialidadesIniciales)
     const errorEspecialidades = especialidadesModificadas ? validarEspecialidades(especialidades) : null
     const patch = construirActualizacionPerfil(formulario, formularioInicial)
+    const horariosModificados = !horariosIguales(horarios, horariosIniciales)
+    const disponibilidadModificada =
+      horariosModificados || 'modalidad_atencion' in patch || 'zona_horaria' in patch
+    const errorDisponibilidad = disponibilidadModificada
+      ? validarDisponibilidad(horarios, formulario.modalidadAtencion)
+      : null
+    if (errorDisponibilidad) todosLosErrores.disponibilidad = errorDisponibilidad
     const credencialesModificadas = 'numero_licencia' in patch || 'entidad_emisora' in patch
     if (credencialesModificadas) {
       const licencia = formulario.numeroLicencia?.trim() || ''
@@ -480,6 +483,7 @@ function EditarPerfilForm({
       bloqueos.push({ nombre: 'Información profesional', ref: informacionProfesionalHeadingRef })
     }
     if (errorEspecialidades) bloqueos.push({ nombre: 'Especialidades', ref: especialidadesHeadingRef })
+    if (errorDisponibilidad) bloqueos.push({ nombre: 'Disponibilidad', ref: disponibilidadHeadingRef })
     if (todosLosErrores.numeroLicencia || todosLosErrores.entidadEmisora) {
       bloqueos.push({ nombre: 'Credenciales', ref: credencialesHeadingRef })
     }
@@ -500,6 +504,23 @@ function EditarPerfilForm({
       patch.especialidades = especialidades.map((item) => ({
         especialidad_id: item.especialidadId, es_principal: item.esPrincipal, anios_experiencia: item.aniosExperiencia,
       }))
+    }
+    if (horariosModificados) {
+      const idsIniciales = new Set(horariosIniciales.map((horario) => horario.id))
+      patch.horarios_disponibilidad = horarios.map((horario) => ({
+        ...(idsIniciales.has(horario.id) ? { id: horario.id } : {}),
+        dia_semana: horario.diaSemana,
+        hora_inicio: horario.horaInicio,
+        hora_fin: horario.horaFin,
+        modalidad: horario.modalidad,
+      }))
+    }
+    if (
+      horariosModificados ||
+      'modalidad_atencion' in patch ||
+      'zona_horaria' in patch
+    ) {
+      patch.disponibilidad_version = profile.disponibilidad_version
     }
     if (Object.keys(patch).length === 0) {
       navigate('/app/perfil')
@@ -1011,7 +1032,6 @@ function EditarPerfilForm({
       </p>
 
       {/* 13.8 Disponibilidad */}
-      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <DisponibilidadEditor
         value={horarios}
         onChange={setHorarios}
@@ -1020,10 +1040,6 @@ function EditarPerfilForm({
         onValidityChange={setDisponibilidadValida}
         headingRef={disponibilidadHeadingRef}
       />
-      </fieldset>
-      <p className="-mt-3 text-[12px] text-ink-500">
-        La edición de horarios se habilitará desde esta sección.
-      </p>
 
       <div className="sticky bottom-0 flex flex-col gap-2.5 border-t border-line bg-background py-3.5">
         {seccionesBloqueando.length > 0 && (

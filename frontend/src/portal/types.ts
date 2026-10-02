@@ -316,7 +316,7 @@ export type HorarioDisponibilidad = {
   diaSemana: 1 | 2 | 3 | 4 | 5 | 6 | 7
   horaInicio: string
   horaFin: string
-  modalidad: ModalidadAtencion
+  modalidad: ModalidadAtencion | null
   activo: boolean
 }
 

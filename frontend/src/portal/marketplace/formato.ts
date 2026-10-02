@@ -10,8 +10,8 @@ const ETIQUETA_MODALIDAD: Record<ModalidadAtencion, string> = {
 
 const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 
-export function formatModalidad(modalidad: ModalidadAtencion): string {
-  return ETIQUETA_MODALIDAD[modalidad]
+export function formatModalidad(modalidad: ModalidadAtencion | null): string {
+  return ETIQUETA_MODALIDAD[modalidad ?? 'AMBAS']
 }
 
 export function formatDuracion(minutos: number): string {

@@ -299,7 +299,7 @@ export function validarEspecialidades(especialidades: EspecialidadColaboradorRel
   return null
 }
 
-export function modalidadesCompatibles(modalidadAtencion: ModalidadAtencion): HorarioDisponibilidad['modalidad'][] {
+export function modalidadesCompatibles(modalidadAtencion: ModalidadAtencion): ModalidadAtencion[] {
   if (modalidadAtencion === 'VIRTUAL') return ['VIRTUAL']
   if (modalidadAtencion === 'PRESENCIAL') return ['PRESENCIAL']
   return ['VIRTUAL', 'PRESENCIAL', 'AMBAS']
@@ -327,6 +327,10 @@ export function haySolapamientoHorario(
 }
 
 export function validarBloqueHorario(bloque: Pick<HorarioDisponibilidad, 'horaInicio' | 'horaFin'>): string | null {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(bloque.horaInicio)
+    || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(bloque.horaFin)) {
+    return 'Ingresa una hora válida.'
+  }
   const inicio = horaAMinutos(bloque.horaInicio)
   const fin = horaAMinutos(bloque.horaFin)
   if (!Number.isFinite(inicio) || !Number.isFinite(fin)) {
@@ -334,6 +338,28 @@ export function validarBloqueHorario(bloque: Pick<HorarioDisponibilidad, 'horaIn
   }
   if (fin <= inicio) {
     return 'La hora de fin debe ser posterior a la hora de inicio.'
+  }
+  return null
+}
+
+export function validarDisponibilidad(
+  horarios: HorarioDisponibilidad[],
+  modalidadAtencion: ModalidadAtencion,
+): string | null {
+  const compatibles = modalidadesCompatibles(modalidadAtencion)
+  for (const horario of horarios) {
+    const errorRango = validarBloqueHorario(horario)
+    if (errorRango) return errorRango
+    if (horario.modalidad !== null && !compatibles.includes(horario.modalidad)) {
+      return 'La modalidad de cada bloque debe ser compatible con la modalidad general del perfil.'
+    }
+  }
+  const days = new Set(horarios.map((item) => item.diaSemana))
+  for (const day of days) {
+    const dayWindows = horarios.filter((item) => item.diaSemana === day)
+    if (dayWindows.some((item, index) => haySolapamientoHorario(dayWindows, item, index))) {
+      return 'Los bloques de un mismo día no pueden solaparse.'
+    }
   }
   return null
 }

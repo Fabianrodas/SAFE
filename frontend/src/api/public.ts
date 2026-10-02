@@ -67,6 +67,24 @@ export type CollaboratorSpecialtyDto = CollaboratorSpecialtyInput & {
   activo_catalogo: boolean
 }
 
+export type CollaboratorScheduleDto = {
+  id: string
+  colaborador_id: string
+  dia_semana: 1 | 2 | 3 | 4 | 5 | 6 | 7
+  hora_inicio: string
+  hora_fin: string
+  modalidad: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS' | null
+  activo: boolean
+}
+
+export type CollaboratorScheduleInput = {
+  id?: string | null
+  dia_semana: 1 | 2 | 3 | 4 | 5 | 6 | 7
+  hora_inicio: string
+  hora_fin: string
+  modalidad: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS' | null
+}
+
 export type CollaboratorProfileDto = {
   id: string
   nombres: string
@@ -81,6 +99,8 @@ export type CollaboratorProfileDto = {
   numero_licencia: string | null
   entidad_emisora: string | null
   credencial_presente: boolean
+  disponibilidad_version: number
+  horarios_disponibilidad: CollaboratorScheduleDto[]
   especialidades: CollaboratorSpecialtyDto[]
   catalogo_especialidades: SpecialtyCatalogDto[]
   descripcion_profesional: string
@@ -99,6 +119,8 @@ export type CollaboratorProfilePatch = Partial<{
   numero_licencia: string | null
   entidad_emisora: string | null
   especialidades: CollaboratorSpecialtyInput[]
+  disponibilidad_version: number
+  horarios_disponibilidad: CollaboratorScheduleInput[]
   nombres: string
   apellidos: string
   telefono: string | null

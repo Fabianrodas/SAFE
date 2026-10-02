@@ -41,6 +41,8 @@ const perfil: CollaboratorProfileDto = {
   numero_licencia: null,
   entidad_emisora: null,
   credencial_presente: false,
+  disponibilidad_version: 0,
+  horarios_disponibilidad: [],
   especialidades: [],
   catalogo_especialidades: [],
   descripcion_profesional: 'Asesora a empresas pequeñas.',
@@ -100,6 +102,7 @@ describe('EditarPerfilScreen', () => {
     vi.mocked(getMyCollaboratorServices).mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100 })
     vi.mocked(updateMyCollaboratorProfile).mockImplementation(async (patch) => ({
       ...perfil, ...patch, especialidades: perfil.especialidades,
+      horarios_disponibilidad: perfil.horarios_disponibilidad,
     }))
   })
 
@@ -179,6 +182,80 @@ describe('EditarPerfilScreen', () => {
     await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledTimes(2))
     expect(vi.mocked(updateMyCollaboratorProfile).mock.calls[1][0])
       .toEqual(vi.mocked(updateMyCollaboratorProfile).mock.calls[0][0])
+  })
+
+  it('creates a real weekly window with the current availability version', async () => {
+    const user = userEvent.setup()
+    montarPantalla()
+    await screen.findByLabelText('Nombres')
+    await user.click(screen.getByRole('switch', { name: 'Disponible los Lunes' }))
+    await user.click(screen.getByRole('button', { name: 'Agregar bloque' }))
+    expect(screen.getByLabelText('Hora de inicio, Lunes')).toHaveValue('09:00')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledOnce())
+    expect(updateMyCollaboratorProfile).toHaveBeenCalledWith({
+      disponibilidad_version: 0,
+      horarios_disponibilidad: [{
+        dia_semana: 1, hora_inicio: '09:00', hora_fin: '10:00', modalidad: 'VIRTUAL',
+      }],
+    })
+  })
+
+  it('preserves a legacy null modality until the collaborator edits it explicitly', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil,
+      horarios_disponibilidad: [{
+        id: 'legacy-window', colaborador_id: perfil.id, dia_semana: 1,
+        hora_inicio: '09:00:00', hora_fin: '10:00:00', modalidad: null, activo: true,
+      }],
+    })
+    montarPantalla()
+    const name = await screen.findByLabelText('Nombres')
+    expect(screen.getByRole('combobox', { name: 'Modalidad, Lunes' }))
+      .toHaveTextContent('Todas las modalidades (heredado)')
+    await user.clear(name)
+    await user.type(name, 'Ada María')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledOnce())
+    expect(updateMyCollaboratorProfile).toHaveBeenCalledWith({ nombres: 'Ada María' })
+  })
+
+  it('does not block unrelated profile edits for a legacy incompatible availability window', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil,
+      horarios_disponibilidad: [{
+        id: 'legacy-incompatible-window', colaborador_id: perfil.id, dia_semana: 1,
+        hora_inicio: '09:00:00', hora_fin: '10:00:00', modalidad: 'PRESENCIAL', activo: true,
+      }],
+    })
+    montarPantalla()
+    const name = await screen.findByLabelText('Nombres')
+    await user.clear(name)
+    await user.type(name, 'Ada MarÃ­a')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledOnce())
+    expect(updateMyCollaboratorProfile).toHaveBeenCalledWith({ nombres: 'Ada MarÃ­a' })
+  })
+
+  it('blocks changing the profile mode while a saved window is incompatible', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil,
+      horarios_disponibilidad: [{
+        id: 'saved-window', colaborador_id: perfil.id, dia_semana: 1,
+        hora_inicio: '09:00:00', hora_fin: '10:00:00', modalidad: 'VIRTUAL', activo: true,
+      }],
+    })
+    montarPantalla()
+    await screen.findByLabelText('Nombres')
+    await user.click(screen.getByRole('combobox', { name: 'Modalidad de atención' }))
+    await user.click(screen.getByRole('option', { name: 'Presencial' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText(/No se pudo guardar\. Revisa: Disponibilidad/)).toBeInTheDocument()
+    expect(updateMyCollaboratorProfile).not.toHaveBeenCalled()
   })
 
   it('blocks incomplete credentials and invalid specialty experience before sending', async () => {

@@ -18,22 +18,25 @@ import {
   obtenerSolicitudMasReciente,
 } from '@/portal/colaborador/calculo'
 import { RESENAS_COLABORADORES } from '@/portal/marketplace/catalogo'
+import { mapOwnSchedule } from '@/portal/colaborador/perfil/profile-mapping'
+import { useOwnCollaboratorProfile } from '@/portal/colaborador/perfil/use-own-collaborator-profile'
 import { RendimientoMensualPanel } from './RendimientoMensualPanel'
 
 export function CollaboratorDashboardScreen() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const ownProfile = useOwnCollaboratorProfile()
   const {
     colaboradorPerfil,
     solicitudesColaborador,
     citasColaborador,
-    horariosColaborador,
     serviciosColaborador,
   } = usePortalData()
 
   const resenas = RESENAS_COLABORADORES.filter((r) => r.colaboradorId === colaboradorPerfil.id)
   const { promedio, cantidad } = calcularCalificacionPromedio(resenas)
-  const disponibilidad = agruparDisponibilidadPorDia(horariosColaborador)
+  const horariosPropios = ownProfile.profile?.horarios_disponibilidad.map(mapOwnSchedule) ?? []
+  const disponibilidad = agruparDisponibilidadPorDia(horariosPropios)
   const solicitudReciente = obtenerSolicitudMasReciente(solicitudesColaborador)
   const rendimiento = calcularRendimientoMensual({
     citas: citasColaborador,
@@ -103,7 +106,13 @@ export function CollaboratorDashboardScreen() {
                 </tr>
               </thead>
               <tbody>
-                {disponibilidad.map((dia) => (
+                {ownProfile.isLoading ? (
+                  <tr><td className="py-3 text-ink-500" colSpan={4}>Cargando disponibilidad…</td></tr>
+                ) : ownProfile.error ? (
+                  <tr><td className="py-3 text-destructive" colSpan={4}>
+                    No se pudo cargar. <button type="button" className="underline" onClick={ownProfile.reload}>Reintentar</button>
+                  </td></tr>
+                ) : disponibilidad.map((dia) => (
                   <tr key={dia.diaSemana} className="border-b border-line-soft/70 last:border-b-0">
                     <td className="py-2.5 pr-3 font-semibold text-ink-900">{dia.label}</td>
                     <td className="py-2.5 pr-3 text-ink-700">
@@ -114,7 +123,7 @@ export function CollaboratorDashboardScreen() {
                     <td className="py-2.5 pr-3 text-ink-700">
                       {dia.bloques.length === 0
                         ? '—'
-                        : Array.from(new Set(dia.bloques.map((b) => b.modalidad))).join(' / ')}
+                        : Array.from(new Set(dia.bloques.map((b) => b.modalidad ?? 'AMBAS'))).join(' / ')}
                     </td>
                     <td className="py-2.5">
                       <Badge
