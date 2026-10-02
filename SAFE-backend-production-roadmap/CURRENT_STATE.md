@@ -1,13 +1,14 @@
 # CURRENT STATE
 
-## Fase activa 2026-10-01 - COL-S6-05 servicios profesionales
+## Fase activa 2026-10-01 - COL-S6-06 disponibilidad y solapamientos
 
-- Baseline limpio/publicado 8f6a04e. Diseño en el plan de fase: CRUD propio paginado, bajas lógicas, idempotencia de creación, iconos persistidos y protección del historial.
-- Continuar sin intervención conforme a la autorización del usuario; ejecutar RED/GREEN, regresión completa y navegador real antes de marcar la fase implementada.
-- Progreso: diseño `3ce802f`, backend `0d0bc94`, frontend `40fe7c6`, fixtures de formularios `10826ce`, runner/E2E `523c561`. CRUD propio paginado, bajas lógicas e idempotencia concurrente preservan cotizaciones e historial. Revisión independiente cerró los bordes de reintento ambiguo, foco, páginas heredadas y AMBAS.
-- Evidencia actual: backend `check.py` 7/7 y 371/371; tres tests unitarios nuevos del runner 3/3; frontend 150/150 en 24 archivos, TypeScript/build PASS y lint 0 errores/77 advertencias anteriores. No se ampliaron límites de pruebas ni se relajaron assertions.
-- Navegador dev: 33/37; profile/services agotaron 30 s en reload, Tour y un recorrido financiero agotaron la espera de carga. Sus trazas y resultados quedan en logs/artefactos ignorados. `--production` compila assets frescos antes de Playwright, usa preview con proxy real y mantiene `strictPort`, todos los escenarios/assertions y límites. La repetición completa sobre producción está en curso; los fixtures se limpian en `finally`.
-- **Siguiente acción:** terminar esa validación, corregir cualquier fallo, verificar limpieza/head/estado Git, actualizar este checkpoint y el board, hacer commit/push y continuar COL-S6-06. QA manual del usuario permanece diferida al cierre global; no está realizada ni aprobada.
+- COL-S6-05 quedó implementada y verificada. Commits de fase: `3ce802f`, `0d0bc94`, `40fe7c6`, `10826ce`, `523c561`, `aaee3c5`, `502b295` y `782fb06`.
+- **Verificación COL-S6-05:** backend completo 374/374 y `check.py` 7/7; frontend Vitest 152/152 en 24 archivos, TypeScript/build y lint PASS (0 errores, 77 advertencias existentes); Playwright contra build fresco de producción 38/38, sin skips. Lint registrado en `.col-s605-close-lint.log`; navegador en `backend/.col-s605-close-browser.log` (ambos ignorados).
+- `safe_dev` y `safe_test` permanecen en `0023_collaborator_services`; la inspección final halló 0 usuarios y 0 postulaciones sintéticas. El test E2E de respuesta perdida seguido de cancelación se incorporó y pasó en Playwright real. No se ampliaron timeouts ni se debilitaron assertions.
+- Riesgo conocido para hardening posterior: GitHub informa 14 vulnerabilidades de dependencias (1 crítica, 4 altas, 9 moderadas); PROD-05 sigue pendiente. Esta fase no se declara apta para producción.
+- **COL-S6-06 en curso, antes de cambios:** leer `plans/COL-S6-06_disponibilidad_y_exclusi_n_de_solapamientos.md`, su prompt, reconciliación de DB, estado/status y pruebas; ejecutar baseline y definir contrato. La persistencia actual de horarios solo viene de `PortalDataContext`/semillas. DB tiene `horario_disponibilidad`, permite modalidad nula heredada y no tiene exclusión de ventanas recurrentes; citas sí se protegen con exclusion GiST UTC. El perfil propio ya serializa escrituras con `FOR UPDATE` y los flujos de reserva bloquean el colaborador. El editor está deshabilitado y hoy guarda perfil/especialidades por PATCH.
+- Autorización vigente: avanzar fases sin intervención, con tests automáticos exhaustivos por fase y QA manual acumulada diferida hasta el cierre global. `✅†` registra esa autorización; nunca representa QA manual realizada o aprobada.
+- **Siguiente acción concreta:** establecer RED para overlap estricto, zona horaria IANA y concurrencia; implementar disponibilidad propia persistida y verificar backend, frontend, migración round-trip y navegador antes de cerrar COL-S6-06.
 
 ## Checkpoint 2026-10-01 - COL-S2-04 implementada y verificada
 

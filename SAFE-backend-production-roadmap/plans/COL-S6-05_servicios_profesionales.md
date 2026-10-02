@@ -34,6 +34,18 @@ CRUD propio de servicios, tarifa/duración/modalidad; prevenir edición ajena.
 - Frontend final: 150/150 en 24 archivos, usando un worker y sin otras tareas pesadas. Los fixtures del wizard de postulación y la edición de credenciales combinan teclado/pegado: mismas assertions, mismo timeout de 5 segundos y sin cambios de producto. Commit `10826ce`. TypeScript/build pasan; el bundle grande continúa como advertencia existente.
 - Browser dev: 33/37; dos recorridos largos alcanzaron 30 s al llegar a reload (sus mutaciones previas pasaron), y Tour y un recorrido financiero agotaron la espera de sesión/pantalla. Trazas muestran muchas respuestas locales de módulos dev ~0.8 s; se conserva la evidencia y no se amplían límites. Ruling: agregar `--production` al runner para compilar assets frescos antes de probar `preview`, manteniendo dev disponible y todas las assertions. Preview conserva el proxy de server conforme a la [documentación oficial de Vite](https://vite.dev/config/preview-options#preview-proxy). La selección de comandos tiene 3 tests RED/GREEN; aún requiere ejecutar la suite completa contra el build.
 
+### Verificación de cierre
+
+- Cierre adicional: backend completo **374/374** y `check.py` **7/7**; frontend **152/152** en 24 archivos; TypeScript, build de producción y lint PASS (**0 errores/77 advertencias existentes**). Navegador completo contra build fresco de producción **38/38 sin skips**; fixtures eliminados. Confirmados `safe_dev`/`safe_test` en 0023 y cero usuarios/postulaciones sintéticos. Log de lint: `frontend/.col-s605-close-lint.log`; log Playwright: `backend/.col-s605-close-browser.log` (ignorados). Se publicaron commits hasta `782fb06`.
+- Dos tests RED adicionales reprodujeron lista obsoleta al cancelar una creación cuyo servidor había guardado pero cuya respuesta se perdió, incluido Escape entre el rechazo de la Promise y el render del error. GREEN: el editor registra el fallo síncronamente en un ref y recarga al cerrar; respeta el bloqueo mientras guarda. Servicios focales 10/10. El caso cubrió POST real 201, respuesta simulada perdida 503, cancelación, recuperación del registro y persistencia tras refresh.
+- GitHub mantiene aviso de 14 dependencias vulnerables (1 crítica/4 altas/9 moderadas); revisar/corregir en PROD-05 antes del cierre productivo. No se declara producción lista por completar este CRUD.
+
+### Cierre de fase y continuidad autorizada
+
+- COL-S6-05 termina en commit `782fb06`, con implementación, pruebas y cierre documentado. QA manual acumulada permanece diferida al cierre del goal y no se registra como ejecutada.
+- El usuario autorizó explícitamente continuar el roadmap sin esperar intervención. Por ello el gate de STOP/`WAITING_USER_QA` de esta plantilla se reemplaza por el QA pendiente acumulado del board; no suspende la fase siguiente.
+- **Siguiente fase:** COL-S6-06 — disponibilidad persistente y exclusión de solapamientos.
+
 ### QA manual acumulada para el cierre global
 
 1. Entrar como colaborador activo y agregar un servicio con descripción, precio USD de dos decimales, duración e icono; recargar y revisar perfil/vista previa.
@@ -65,26 +77,26 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(col-s6-05): servicios profesionales` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados.
+- [x] **2. Baseline antes de cambiar código.** Suite completa backend/frontend, Ruff/formato/mypy/compileall/Alembic, build/lint.
+- [x] **3. Capturar comportamiento actual.** Servicios locales/ficticios y contrato de reservas existentes revisados.
+- [x] **4. Definir contrato mínimo.** D53 y los contratos API propios documentados.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Unit, integración, concurrencia, migración y Playwright.
+- [x] **6. Ejecutar tests nuevos y comprobar RED.** Endpoints inexistentes, regresiones de retry/cancel y comando de producción reproducidos.
+- [x] **7. Implementar dominio/application primero.** CRUD e idempotencia implementados.
+- [x] **8. Implementar persistencia/migración.** Migración 0023 y round-trip verificados.
+- [x] **9. Implementar endpoint/adapters.** Ownership, permisos, límites e idempotencia probados.
+- [x] **10. Integrar frontend con backend verde.** Edición propia, paginación, estados y recuperación implementados.
+- [x] **11. Tests focalizados por consola.** Backend 7 tests de integración; editor 10/10.
+- [x] **12. Regresión backend completa.** 374/374, gates 7/7.
+- [x] **13. Regresión frontend completa.** 152/152, build/TypeScript/lint PASS.
+- [x] **14. DB disposable check.** Migración downgrade/upgrade, head y fixtures comprobados.
+- [x] **15. Revisar seguridad.** Anónimo/rol/CSRF/BOLA/payloads hostiles/idempotencia probados.
+- [x] **16. Browser QA del agente.** Build de producción y Playwright 38/38 sin skips.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Sin cambios ajenos; E2E y docs registrados.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Resultados y siguiente fase anotados.
+- [x] **19. Commits enfocados.** Ocho commits de fase publicados hasta `782fb06`.
+- [x] **20. QA manual pendiente y continuidad.** QA manual se acumula para el cierre global según autorización explícita; no se declara realizada ni aprobada. COL-S6-06 queda como siguiente fase.
 
 ## Tests específicos esperados
 

@@ -48,7 +48,7 @@
 | COL-S6-02 | Colaborador | Sprint 6 | Lifecycle de postulación y activación de cuenta | ✅ | ✅† |
 | COL-S2-03 | Colaborador | Origin Sprint 2 / ejecutado tras Usuario Empresa | Perfil profesional base | ✅ | ✅† |
 | COL-S2-04 | Colaborador | Origin Sprint 2 | Especialidades y credenciales | ✅ | ✅† |
-| COL-S6-05 | Colaborador | Sprint 6 | Servicios profesionales | ⬜ | ⬜ |
+| COL-S6-05 | Colaborador | Sprint 6 | Servicios profesionales | ✅ | ✅† |
 | COL-S6-06 | Colaborador | Sprint 6 | Disponibilidad y exclusión de solapamientos | ⬜ | ⬜ |
 | COL-S6-07 | Colaborador | Sprint 6 | Solicitudes pendientes y detalle seguro | ⬜ | ⬜ |
 | COL-S6-08 | Colaborador | Sprint 6 | Aceptar/rechazar y crear cita atómicamente | ⬜ | ⬜ |
