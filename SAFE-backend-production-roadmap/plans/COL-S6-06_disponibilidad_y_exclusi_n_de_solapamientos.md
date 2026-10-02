@@ -28,7 +28,11 @@ Persistir bloques horarios y validar overlap; definir disponibilidad efectiva co
 
 ## DECISION GATE
 
-Timezone display policy already America/Guayaquil baseline, collaborators may have own zone
+Timezone display policy already America/Guayaquil baseline, collaborators may have own zone.
+
+Decisión D54, cerrada por la autorización vigente de avanzar sin intervención: la agenda es recurrente en hora de pared de la zona IANA del colaborador; reservas confirmadas conservan su snapshot UTC. Se escriben horas `HH:mm` exactas, rangos semiabiertos por día y no se admite cruce de medianoche. Las ventanas adyacentes son válidas; cualquier cruce, incluso entre modalidades, se rechaza. Cambios de agenda/modo/zona llevan versión optimista y reemplazo atómico bajo el lock de colaborador, con restricción GiST como última defensa. `modalidad=NULL` heredada se conserva y significa modalidad comodín; no se normaliza en una edición ajena a ese campo.
+
+El GET/PATCH privado del perfil sigue siendo el agregado: agenda, zona y modalidad se devuelven juntos y se escriben en una transacción. PATCH exige la versión al cambiar cualquiera de esos datos; un reintento idéntico tras respuesta perdida se trata como no-op seguro y un conjunto distinto obsoleto responde conflicto.
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
