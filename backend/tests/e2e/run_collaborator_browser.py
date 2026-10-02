@@ -48,6 +48,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "e2e/collaborator-availability.spec.ts",
             "e2e/collaborator-requests.spec.ts",
             "e2e/collaborator-responses.spec.ts",
+            "e2e/collaborator-notifications.spec.ts",
         ]
     return ([build_command] if production else []) + [test_command]
 
@@ -153,6 +154,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             user_id = application_id = admin_id = activation_application_id = None
             company_user_id = company_id = service_id = None
             request_ids: list[UUID] = []
+            notification_id: UUID | None = None
             try:
                 user_id, email, application_id = await _create_identity(
                     session, role_code="COLABORADOR", profile=True
@@ -207,6 +209,18 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 )
                 if service_id is None:
                     raise RuntimeError("The collaborator browser service was not provisioned.")
+                notification_id = await session.scalar(
+                    text(
+                        "INSERT INTO public.notificacion_colaborador "
+                        "(colaborador_id,tipo,titulo,mensaje,prioridad,canal,estado_envio,sent_at) "
+                        "VALUES (:collaborator,'NEW_REQUEST','E2E solicitud nueva',"
+                        "'Revisa la bandeja de solicitudes.','ALTA','INTERNO','ENVIADO',"
+                        "clock_timestamp()) RETURNING notificacion_colaborador_id"
+                    ),
+                    {"collaborator": collaborator_id},
+                )
+                if notification_id is None:
+                    raise RuntimeError("The collaborator notification fixture was not provisioned.")
 
                 pending_id, released_id, accepted_id, rejected_id = (uuid4() for _ in range(4))
                 request_ids.extend([pending_id, released_id, accepted_id, rejected_id])
@@ -303,6 +317,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_RELEASED_REQUEST_ID=str(released_id),
                     SAFE_E2E_ACCEPT_REQUEST_ID=str(accepted_id),
                     SAFE_E2E_REJECT_REQUEST_ID=str(rejected_id),
+                    SAFE_E2E_NOTIFICATION_ID=str(notification_id),
                     SAFE_E2E_ACTIVATION_EMAIL=activation_email,
                     SAFE_E2E_ACTIVATION_TOKEN=review.activation.token,
                     SAFE_PLAYWRIGHT_PRODUCTION="1" if production else "0",
@@ -348,6 +363,15 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                                     "DELETE FROM public.pago WHERE solicitud_contacto_id=ANY(:ids)"
                                 ),
                                 {"ids": request_ids},
+                            )
+                            await session.commit()
+                        if notification_id is not None:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.notificacion_colaborador "
+                                    "WHERE notificacion_colaborador_id=:id"
+                                ),
+                                {"id": notification_id},
                             )
                             await session.commit()
                             await session.execute(

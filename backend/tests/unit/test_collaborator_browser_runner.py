@@ -33,6 +33,7 @@ def test_focal_production_run_includes_all_collaborator_flows() -> None:
         "e2e/collaborator-availability.spec.ts",
         "e2e/collaborator-requests.spec.ts",
         "e2e/collaborator-responses.spec.ts",
+        "e2e/collaborator-notifications.spec.ts",
     ]
 
 
