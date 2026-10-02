@@ -24,6 +24,7 @@ def test_accepts_supported_formula_syntax_without_evaluating_it(formula: str) ->
         "${not-a-code} + 1",
         "FECHA_SEGUN_NOVENO_DIGITO(periodo, )",
         "${TASA_IVA} ** 999999999",
+        "9" * 400,
     ],
 )
 def test_rejects_unknown_or_malformed_formula_syntax(formula: str) -> None:

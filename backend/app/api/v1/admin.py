@@ -44,6 +44,23 @@ from app.modules.admin.management_schemas import (
     CollaboratorState,
     CompanyState,
 )
+from app.modules.admin.normative import (
+    create_admin_normative_norm,
+    create_admin_normative_obligation,
+    create_admin_normative_parameter,
+    create_admin_normative_rule,
+    list_admin_normative_catalog,
+    update_admin_normative_norm,
+    update_admin_normative_obligation,
+    update_admin_normative_parameter,
+    update_admin_normative_rule,
+)
+from app.modules.admin.normative_schemas import (
+    AdminNormativeNormWrite,
+    AdminNormativeObligationWrite,
+    AdminNormativeParameterWrite,
+    AdminNormativeRuleWrite,
+)
 from app.modules.admin.plan_schemas import AdminPlanWrite
 from app.modules.admin.plans import (
     create_admin_plan,
@@ -95,6 +112,152 @@ AdminAccessRequired = Annotated[AdminAccess, Depends(require_admin_permission("A
 AdminStepUpRequired = Annotated[
     AdminAccess, Depends(require_admin_permission("ADMIN_ACCESS", step_up=True))
 ]
+
+
+@router.get("/normative-catalog", summary="Consultar normas, obligaciones y parámetros")
+async def get_admin_normative_catalog(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, object]:
+    return await list_admin_normative_catalog(uow.session)
+
+
+@router.post(
+    "/normative-catalog/norms",
+    status_code=status.HTTP_201_CREATED,
+    summary="Registrar una norma legal",
+)
+async def post_admin_normative_norm(
+    payload: AdminNormativeNormWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await create_admin_normative_norm(uow.session, payload, actor_id=authenticated.user_id)
+    await uow.commit()
+    return result
+
+
+@router.put("/normative-catalog/norms/{norm_id}", summary="Actualizar una norma legal")
+async def put_admin_normative_norm(
+    norm_id: UUID,
+    payload: AdminNormativeNormWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await update_admin_normative_norm(
+        uow.session, norm_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/normative-catalog/obligations",
+    status_code=status.HTTP_201_CREATED,
+    summary="Registrar una obligación",
+)
+async def post_admin_normative_obligation(
+    payload: AdminNormativeObligationWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await create_admin_normative_obligation(
+        uow.session, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.put("/normative-catalog/obligations/{obligation_id}", summary="Actualizar una obligación")
+async def put_admin_normative_obligation(
+    obligation_id: UUID,
+    payload: AdminNormativeObligationWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await update_admin_normative_obligation(
+        uow.session, obligation_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/normative-catalog/rules",
+    status_code=status.HTTP_201_CREATED,
+    summary="Registrar una regla con vigencia futura",
+)
+async def post_admin_normative_rule(
+    payload: AdminNormativeRuleWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await create_admin_normative_rule(uow.session, payload, actor_id=authenticated.user_id)
+    await uow.commit()
+    return result
+
+
+@router.put("/normative-catalog/rules/{rule_id}", summary="Crear una nueva versión de regla")
+async def put_admin_normative_rule(
+    rule_id: UUID,
+    payload: AdminNormativeRuleWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await update_admin_normative_rule(
+        uow.session, rule_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/normative-catalog/parameters",
+    status_code=status.HTTP_201_CREATED,
+    summary="Registrar una versión futura de parámetro",
+)
+async def post_admin_normative_parameter(
+    payload: AdminNormativeParameterWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await create_admin_normative_parameter(
+        uow.session, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.put(
+    "/normative-catalog/parameters/{param_id}", summary="Crear una nueva versión de parámetro"
+)
+async def put_admin_normative_parameter(
+    param_id: UUID,
+    payload: AdminNormativeParameterWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await update_admin_normative_parameter(
+        uow.session, param_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
 
 
 @router.get("/plans", summary="Consultar planes, módulos y uso administrativo")
