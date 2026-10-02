@@ -12,20 +12,26 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
+from uuid import UUID, uuid4
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
 from app.modules.professional_applications.lifecycle import review_professional_application
+from tests.conftest import api_client
+from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_collaborator_activation import (
     _cleanup as cleanup_activation,
 )
 from tests.integration.api.test_collaborator_activation import _create_actor, _create_application
 from tests.integration.api.test_collaborator_profile import _PASSWORD, _cleanup, _create_identity
+from tests.integration.api.test_company_registration import _cleanup_registration
+from tests.integration.api.test_financial_drafts import _register_company
 
 
 def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> list[list[str]]:
@@ -38,6 +44,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "e2e/collaborator-activation.spec.ts",
             "e2e/collaborator-services.spec.ts",
             "e2e/collaborator-availability.spec.ts",
+            "e2e/collaborator-requests.spec.ts",
         ]
     return ([build_command] if production else []) + [test_command]
 
@@ -141,6 +148,8 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             if await session.scalar(text("SELECT current_database()")) != "safe_dev":
                 raise RuntimeError("Browser fixtures may only use safe_dev.")
             user_id = application_id = admin_id = activation_application_id = None
+            company_user_id = company_id = service_id = None
+            request_ids: list[UUID] = []
             try:
                 user_id, email, application_id = await _create_identity(
                     session, role_code="COLABORADOR", profile=True
@@ -169,10 +178,79 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 if review.activation is None:
                     raise RuntimeError("Activation fixture was not provisioned.")
                 await session.commit()
+
+                company_user_id, company_email = await create_company_user(session)
+                async with api_client(settings) as company_client:
+                    company_id, _csrf = await _register_company(
+                        session, company_client, company_email
+                    )
+
+                collaborator_id = await session.scalar(
+                    text("SELECT colaborador_id FROM public.colaborador WHERE usuario_id=:id"),
+                    {"id": user_id},
+                )
+                if collaborator_id is None:
+                    raise RuntimeError("The collaborator browser profile was not provisioned.")
+                service_id = await session.scalar(
+                    text(
+                        "INSERT INTO public.servicio_profesional "
+                        "(colaborador_id,nombre,descripcion,duracion_estimada_minutos,"
+                        "tarifa_referencial,modalidad) "
+                        "VALUES (:collaborator,'Diagnóstico financiero',"
+                        "'Servicio de fixture E2E COL-S6-07',60,75,'VIRTUAL') "
+                        "RETURNING servicio_id"
+                    ),
+                    {"collaborator": collaborator_id},
+                )
+                if service_id is None:
+                    raise RuntimeError("The collaborator browser service was not provisioned.")
+
+                pending_id, released_id = uuid4(), uuid4()
+                request_ids.extend([pending_id, released_id])
+                preferred_date = date.today() + timedelta(days=30)
+                await session.execute(
+                    text(
+                        "INSERT INTO public.solicitud_contacto "
+                        "(solicitud_contacto_id,empresa_id,colaborador_id,servicio_id,"
+                        "fecha_preferida,hora_preferida,descripcion,estado,monto_cotizado,"
+                        "contacto_liberado_at) VALUES "
+                        "(:pending,:company,:collaborator,:service,:preferred_date,'09:30',"
+                        "'Browser SAFE S6-07 pendiente','ENVIADA',75,NULL),"
+                        "(:released,:company,:collaborator,:service,:preferred_date,'10:30',"
+                        "'Browser SAFE S6-07 liberada','CONTACTO_LIBERADO',75,clock_timestamp())"
+                    ),
+                    {
+                        "pending": pending_id,
+                        "released": released_id,
+                        "company": UUID(company_id),
+                        "collaborator": collaborator_id,
+                        "service": service_id,
+                        "preferred_date": preferred_date,
+                    },
+                )
+                appointment_start = datetime.now(UTC) + timedelta(days=30)
+                await session.execute(
+                    text(
+                        "INSERT INTO public.cita "
+                        "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,"
+                        "modalidad,estado,enlace_reunion,ubicacion) "
+                        "VALUES (:request,:collaborator,:start,:end,'VIRTUAL','CONFIRMADA',"
+                        "'https://meet.example/s6-07-session','Sala SAFE S6-07')"
+                    ),
+                    {
+                        "request": released_id,
+                        "collaborator": collaborator_id,
+                        "start": appointment_start,
+                        "end": appointment_start + timedelta(minutes=60),
+                    },
+                )
+                await session.commit()
                 environment = os.environ.copy()
                 environment.update(
                     SAFE_E2E_COLLABORATOR_EMAIL=email,
                     SAFE_E2E_COLLABORATOR_PASSWORD=_PASSWORD,
+                    SAFE_E2E_PENDING_REQUEST_ID=str(pending_id),
+                    SAFE_E2E_RELEASED_REQUEST_ID=str(released_id),
                     SAFE_E2E_ACTIVATION_EMAIL=activation_email,
                     SAFE_E2E_ACTIVATION_TOKEN=review.activation.token,
                     SAFE_PLAYWRIGHT_PRODUCTION="1" if production else "0",
@@ -212,6 +290,25 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                                 application_id=activation_application_id,
                                 actor_ids=[admin_id],
                             )
+                        if request_ids:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.solicitud_contacto "
+                                    "WHERE solicitud_contacto_id=ANY(:ids)"
+                                ),
+                                {"ids": request_ids},
+                            )
+                            await session.commit()
+                        if service_id is not None:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.servicio_profesional WHERE servicio_id=:id"
+                                ),
+                                {"id": service_id},
+                            )
+                            await session.commit()
+                        if company_user_id is not None:
+                            await _cleanup_registration(session, company_user_id, company_id)
                         if user_id is not None and application_id is not None:
                             await _cleanup(
                                 session,
@@ -219,7 +316,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                                 application_ids=[application_id],
                             )
                     finally:
-                        print("Disposable collaborator fixtures cleaned.")
+                        print("Disposable collaborator and request fixtures cleaned.")
     finally:
         await engine.dispose()
 
