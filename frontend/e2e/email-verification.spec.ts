@@ -5,7 +5,7 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 
 const backendDirectory = path.resolve('..', 'backend')
-const sinkDirectory = path.join(backendDirectory, '.email-sink')
+const sinkDirectory = process.env.SAFE_EMAIL_SINK_DIR ?? path.join(backendDirectory, '.email-sink')
 const cleanupScript = path.join(backendDirectory, 'scripts', 'cleanup_email_e2e.py')
 const python = path.join(backendDirectory, '.venv', 'Scripts', 'python.exe')
 

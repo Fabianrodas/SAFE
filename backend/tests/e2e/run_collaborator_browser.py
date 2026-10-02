@@ -7,10 +7,12 @@ Never prints passwords, activation links or the database URL.
 
 import argparse
 import asyncio
+import hashlib
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as wall_time
@@ -25,6 +27,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
 from app.modules.identity.totp import new_secret
+from app.modules.professional_applications.files import LocalPrivateObjectStorage
 from app.modules.professional_applications.lifecycle import review_professional_application
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
@@ -39,6 +42,7 @@ from tests.integration.api.test_company_registration import _cleanup_registratio
 from tests.integration.api.test_financial_drafts import _register_company
 
 _ADMIN_BROWSER_PASSWORD = "Test-Password-639!"  # noqa: S105 - disposable local browser actor only
+_APPLICATION_REVIEW_PDF = b"%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n"
 
 
 def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> list[list[str]]:
@@ -50,6 +54,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "e2e/collaborator-profile.spec.ts",
             "e2e/admin-mfa-authorization.spec.ts",
             "e2e/admin-user-management.spec.ts",
+            "e2e/admin-application-review.spec.ts",
             "e2e/collaborator-dashboard.spec.ts",
             "e2e/collaborator-activation.spec.ts",
             "e2e/collaborator-services.spec.ts",
@@ -149,7 +154,16 @@ def _stop_browser_servers(processes: list[subprocess.Popen[bytes]]) -> None:
 
 
 async def run(*, all_tests: bool, production: bool = False) -> int:
-    settings = Settings()
+    temporary_storage = tempfile.TemporaryDirectory(prefix="safe-admin-review-e2e-")
+    temporary_root = Path(temporary_storage.name).resolve()
+    temporary_root.relative_to(Path(tempfile.gettempdir()).resolve())
+    upload_root = temporary_root / "uploads"
+    email_root = temporary_root / "email"
+    settings = Settings(
+        upload_storage_backend="local",
+        upload_storage_dir=upload_root,
+        email_sink_dir=email_root,
+    )
     if settings.environment != "local":
         raise RuntimeError("Browser fixtures require the local environment.")
     engine = create_async_engine(settings.async_database_url())
@@ -160,9 +174,12 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             if await session.scalar(text("SELECT current_database()")) != "safe_dev":
                 raise RuntimeError("Browser fixtures may only use safe_dev.")
             user_id = application_id = admin_id = activation_application_id = None
-            management_admin_id = tour_user_id = None
+            review_application_id = None
+            management_admin_id = application_admin_id = tour_user_id = None
             admin_email = None
+            review_applicant_email = None
             management_admin_email = management_admin_secret = None
+            application_admin_email = application_admin_secret = None
             company_user_id = company_id = service_id = None
             company_ruc = tour_email = None
             request_ids: list[UUID] = []
@@ -201,6 +218,21 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                         "key": MFA_KEY,
                     },
                 )
+                application_admin_id, application_admin_email = await _create_actor(
+                    session, "ADMIN"
+                )
+                application_admin_secret = new_secret()
+                await session.execute(
+                    text(
+                        "UPDATE public.usuario SET mfa_secret_enc=pgp_sym_encrypt(:secret,:key),"
+                        "mfa_habilitado=true,mfa_last_used_step=NULL WHERE usuario_id=:id"
+                    ),
+                    {
+                        "id": application_admin_id,
+                        "secret": application_admin_secret,
+                        "key": MFA_KEY,
+                    },
+                )
                 tour_user_id, tour_email = await create_user(session, role_code="EMPRESA")
                 await session.execute(
                     text(
@@ -217,9 +249,52 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     target_status="APROBADA",
                     reason=None,
                     activation_ttl_minutes=60,
+                    review_evidence="Evidencia sintética del fixture de activación E2E.",
                 )
                 if review.activation is None:
                     raise RuntimeError("Activation fixture was not provisioned.")
+
+                review_application_id, review_applicant_email = await _create_application(
+                    session, include_cv=False
+                )
+                cv_key = f"applications/{review_application_id}/{uuid4()}"
+                credential_key = f"applications/{review_application_id}/{uuid4()}"
+                await session.execute(
+                    text(
+                        "UPDATE public.postulacion_profesional "
+                        "SET nombres='Ada',apellidos='E2E Review' WHERE postulacion_id=:id"
+                    ),
+                    {"id": review_application_id},
+                )
+                for kind, key, name in [
+                    ("CV", cv_key, "cv-e2e.pdf"),
+                    ("CREDENCIAL", credential_key, "credencial-e2e.pdf"),
+                ]:
+                    await session.execute(
+                        text(
+                            "INSERT INTO public.postulacion_archivo "
+                            "(postulacion_id,tipo,storage_key,nombre_original,content_type,"
+                            "size_bytes,sha256,scan_status,scanner) "
+                            "VALUES (:id,:kind,:key,:name,'application/pdf',:size,:sha,"
+                            "'LIMPIO','CLAMAV')"
+                        ),
+                        {
+                            "id": review_application_id,
+                            "kind": kind,
+                            "key": key,
+                            "name": name,
+                            "size": len(_APPLICATION_REVIEW_PDF),
+                            "sha": hashlib.sha256(_APPLICATION_REVIEW_PDF).hexdigest(),
+                        },
+                    )
+                storage = LocalPrivateObjectStorage(upload_root)
+                for key in (cv_key, credential_key):
+                    await storage.put(
+                        key,
+                        _APPLICATION_REVIEW_PDF,
+                        "application/pdf",
+                        hashlib.sha256(_APPLICATION_REVIEW_PDF).hexdigest(),
+                    )
                 await session.commit()
 
                 company_user_id, company_email = await create_company_user(session)
@@ -384,6 +459,9 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_MANAGEMENT_ADMIN_EMAIL=management_admin_email,
                     SAFE_E2E_MANAGEMENT_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
                     SAFE_E2E_MANAGEMENT_ADMIN_TOTP_SECRET=management_admin_secret,
+                    SAFE_E2E_APPLICATION_ADMIN_EMAIL=application_admin_email,
+                    SAFE_E2E_APPLICATION_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
+                    SAFE_E2E_APPLICATION_ADMIN_TOTP_SECRET=application_admin_secret,
                     SAFE_MFA_ENCRYPTION_KEY=MFA_KEY,
                     SAFE_E2E_COLLABORATOR_EMAIL=email,
                     SAFE_E2E_COLLABORATOR_PASSWORD=_PASSWORD,
@@ -400,6 +478,10 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_DRAFT_TUTORIAL_TITLE=draft_tutorial_title,
                     SAFE_E2E_ACTIVATION_EMAIL=activation_email,
                     SAFE_E2E_ACTIVATION_TOKEN=review.activation.token,
+                    SAFE_E2E_APPLICATION_EMAIL=review_applicant_email,
+                    SAFE_UPLOAD_STORAGE_BACKEND="local",
+                    SAFE_UPLOAD_STORAGE_DIR=str(upload_root),
+                    SAFE_EMAIL_SINK_DIR=str(email_root),
                     SAFE_PLAYWRIGHT_PRODUCTION="1" if production else "0",
                 )
                 npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
@@ -436,6 +518,12 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                                 session,
                                 application_id=activation_application_id,
                                 actor_ids=[admin_id],
+                            )
+                        if review_application_id is not None:
+                            await cleanup_activation(
+                                session,
+                                application_id=review_application_id,
+                                actor_ids=[],
                             )
                         if request_ids:
                             await session.execute(
@@ -491,10 +579,13 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                             await cleanup_user(session, tour_user_id)
                         if management_admin_id is not None:
                             await cleanup_user(session, management_admin_id)
+                        if application_admin_id is not None:
+                            await cleanup_user(session, application_admin_id)
                     finally:
                         print("Disposable collaborator and request fixtures cleaned.")
     finally:
         await engine.dispose()
+        temporary_storage.cleanup()
 
 
 if __name__ == "__main__":
