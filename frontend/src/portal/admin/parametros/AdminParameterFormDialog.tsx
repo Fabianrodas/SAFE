@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { AHORA_ADMIN } from '@/portal/admin/catalogo'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
@@ -8,11 +8,16 @@ import { getParameterRows } from './parameterUtils'
 import { isRequiredParameterValueBlank, type FormFieldSchema, type ParameterEntityId, type ParameterEntitySchema } from './schemas'
 
 type FieldErrors = Record<string, string>
+const EMPTY_DEFAULT_VALUES: Record<string, unknown> = {}
 
-function initialValues(schema: ParameterEntitySchema, record: EntityRecord | null): Record<string, unknown> {
+function initialValues(
+  schema: ParameterEntitySchema,
+  record: EntityRecord | null,
+  defaults: Record<string, unknown>,
+): Record<string, unknown> {
   return Object.fromEntries(schema.fields.map((field) => [
     field.key,
-    record?.[field.key] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : ''),
+    record?.[field.key] ?? defaults[field.key] ?? field.defaultValue ?? (field.type === 'checkbox' ? false : ''),
   ]))
 }
 
@@ -62,22 +67,37 @@ function Field({ field, value, data, error, id, onChange }: {
   return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}>{field.label}</label><input id={id} required={field.required} type={field.type ?? 'text'} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
 }
 
-export function AdminParameterFormDialog({ open, onClose, schema, record, data, onSave }: {
+export function AdminParameterFormDialog({
+  open,
+  onClose,
+  schema,
+  record,
+  data,
+  requiresStepUp = false,
+  defaultValues = EMPTY_DEFAULT_VALUES,
+  titleOverride,
+  onSave,
+}: {
   open: boolean
   onClose: () => void
   schema: ParameterEntitySchema
   record: EntityRecord | null
   data: AdminData
-  onSave: (row: EntityRecord) => void
+  requiresStepUp?: boolean
+  defaultValues?: Record<string, unknown>
+  titleOverride?: string
+  onSave: (row: EntityRecord, stepUpCode?: string) => void | Promise<void>
 }) {
-  const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(schema, record))
+  const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(schema, record, defaultValues))
   const [errors, setErrors] = useState<FieldErrors>({})
+  const [totpCode, setTotpCode] = useState('')
+  const [serverError, setServerError] = useState('')
+  const [saving, setSaving] = useState(false)
   const baseId = useId().replace(/:/g, '')
   const fieldRefs = useRef<Record<string, HTMLElement | null>>({})
-  const title = useMemo(() => record ? `Editar ${schema.singular}` : `Crear ${schema.singular}`, [record, schema.singular])
-  useEffect(() => { if (open) { setValues(initialValues(schema, record)); setErrors({}) } }, [open, record, schema])
+  const title = useMemo(() => titleOverride ?? (record ? `Editar ${schema.singular}` : `Crear ${schema.singular}`), [record, schema.singular, titleOverride])
   const idFor = (key: string) => `${baseId}-${key}`
-  const submit = () => {
+  const submit = async () => {
     const nextValues: Record<string, unknown> = {}
     const nextErrors: FieldErrors = {}
     for (const field of schema.fields) {
@@ -105,7 +125,33 @@ export function AdminParameterFormDialog({ open, onClose, schema, record, data, 
       requestAnimationFrame(() => document.getElementById(idFor(firstError))?.focus())
       return
     }
-    onSave({ ...(record ?? { id: crypto.randomUUID(), created_at: AHORA_ADMIN }), ...nextValues, updated_at: AHORA_ADMIN })
+    if (requiresStepUp && !/^\d{6,8}$/.test(totpCode)) {
+      setErrors({ stepUp: 'Ingresa un código de 6 a 8 dígitos.' })
+      return
+    }
+    setSaving(true)
+    setServerError('')
+    try {
+      await onSave(
+        { ...(record ?? { id: crypto.randomUUID(), created_at: AHORA_ADMIN }), ...nextValues, updated_at: AHORA_ADMIN },
+        requiresStepUp ? totpCode : undefined,
+      )
+    } catch (error) {
+      setServerError(error instanceof Error ? error.message : 'No pudimos guardar los cambios. Intenta nuevamente.')
+    } finally {
+      setSaving(false)
+    }
   }
-  return <AdminDialog open={open} title={title} description={schema.description} onClose={onClose} wide footer={<><AdminButton onClick={onClose}>Cancelar</AdminButton><AdminButton variant="primary" onClick={submit}>Guardar cambios</AdminButton></>}><div className="grid grid-cols-1 gap-4 md:grid-cols-2">{schema.fields.map((field) => <div key={field.key} ref={(element) => { fieldRefs.current[field.key] = element }} className={field.full ? 'md:col-span-2' : ''}><Field field={field} value={values[field.key]} data={data} error={errors[field.key]} id={idFor(field.key)} onChange={(value) => { setValues((current) => ({ ...current, [field.key]: value })); setErrors((current) => { const copy = { ...current }; delete copy[field.key]; return copy }) }} /></div>)}</div></AdminDialog>
+  return <AdminDialog open={open} title={title} description={schema.description} onClose={onClose} wide footer={<><AdminButton onClick={onClose} disabled={saving}>Cancelar</AdminButton><AdminButton variant="primary" onClick={() => void submit()} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</AdminButton></>}>
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {schema.fields.map((field) => <div key={field.key} ref={(element) => { fieldRefs.current[field.key] = element }} className={field.full ? 'md:col-span-2' : ''}><Field field={field} value={values[field.key]} data={data} error={errors[field.key]} id={idFor(field.key)} onChange={(value) => { setValues((current) => ({ ...current, [field.key]: value })); setErrors((current) => { const copy = { ...current }; delete copy[field.key]; return copy }) }} /></div>)}
+      {schema.id === 'obligationRules' ? <p className="md:col-span-2 text-sm" role="note">Las fórmulas solo se validan por sintaxis. Requieren revisión experta antes de producción y no se ejecutan.</p> : null}
+      {requiresStepUp ? <div className="form-field md:col-span-2">
+        <label htmlFor={`${baseId}-totp`}>Código de autenticación</label>
+        <input id={`${baseId}-totp`} inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={totpCode} onChange={(event) => { setTotpCode(event.target.value); setErrors((current) => { const copy = { ...current }; delete copy.stepUp; return copy }) }} aria-describedby={errors.stepUp ? `${baseId}-totp-error` : undefined} />
+        {errors.stepUp ? <p id={`${baseId}-totp-error`} role="alert">{errors.stepUp}</p> : null}
+      </div> : null}
+      {serverError ? <p className="md:col-span-2" role="alert">{serverError}</p> : null}
+    </div>
+  </AdminDialog>
 }

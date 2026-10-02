@@ -1,5 +1,13 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Download, Edit3, Plus, RefreshCcw } from 'lucide-react'
+import {
+  createAdminNormativeRecord,
+  getAdminNormativeCatalog,
+  stepUpAdminAuthorization,
+  updateAdminNormativeRecord,
+  type AdminNormativeCatalog,
+  type AdminNormativeCollection,
+} from '@/api/public'
 import { COLLECTION_TABLE_NAME, useAdminData } from '@/portal/admin/data/AdminDataContext'
 import { AdminDataTable, type AdminTableColumn } from '@/portal/admin/components/data/AdminDataTable'
 import { AdminFilterBar } from '@/portal/admin/components/data/AdminFilterBar'
@@ -29,6 +37,38 @@ const areas: Area[] = [
 ]
 const schemas = parameterGroups.flatMap((group) => group.entities)
 const schemaById = (id: ParameterEntityId): ParameterEntitySchema => schemas.find((schema) => schema.id === id) ?? schemas[0]
+const taxCollectionByEntity: Partial<Record<ParameterEntityId, AdminNormativeCollection>> = {
+  norms: 'norms',
+  obligations: 'obligations',
+  obligationRules: 'rules',
+  normativeParams: 'parameters',
+}
+const normativeTables = new Set(['norma_legal', 'obligacion', 'regla_obligacion', 'parametro_normativo'])
+
+function nextDatabaseVersionDate(catalog: AdminNormativeCatalog | null, entityId: ParameterEntityId, row?: EntityRecord): string {
+  if (!catalog?.current_date) return ''
+  const dates = [catalog.current_date]
+  const active = (records: AdminNormativeCatalog[keyof Pick<AdminNormativeCatalog, 'rules' | 'parameters'>]) =>
+    records.filter((item) => item.activo === true)
+  if (entityId === 'normativeParams') {
+    const related = active(catalog.parameters).filter((item) => !row || item.codigo === row.codigo)
+    dates.push(...related.map((item) => String(item.vigente_desde ?? '')).filter(Boolean))
+  } else if (entityId === 'obligationRules') {
+    const related = active(catalog.rules).filter((item) =>
+      !row || (item.obligacion_id === row.obligacion_id && item.prioridad === row.prioridad),
+    )
+    dates.push(...related.map((item) => String(item.vigente_desde ?? '')).filter(Boolean))
+  }
+  dates.sort()
+  const latest = dates[dates.length - 1] ?? catalog.current_date
+  const day = new Date(`${latest}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() + 1)
+  return day.toISOString().slice(0, 10)
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'No pudimos completar la operación. Intenta nuevamente.'
+}
 
 function relationLabel(data: AdminData, relation: ParameterEntityId | 'modules' | undefined, id: unknown, labelKey = 'nombre') {
   if (!relation || !id) return '—'
@@ -62,7 +102,10 @@ function saveNestedScenario(data: AdminData, entityId: 'scenarioVariables' | 'sc
 }
 
 export function AdminParametersScreen() {
-  const { data, upsertEntity, patchEntity } = useAdminData()
+  const { data: seedData, upsertEntity, patchEntity } = useAdminData()
+  const [normativeCatalog, setNormativeCatalog] = useState<AdminNormativeCatalog | null>(null)
+  const [taxLoading, setTaxLoading] = useState(true)
+  const [taxError, setTaxError] = useState('')
   const [areaId, setAreaId] = useState<AreaId>('tax')
   const [entityByArea, setEntityByArea] = useState<Record<AreaId, ParameterEntityId>>({ tax: 'obligations', indicators: 'indicators', simulator: 'scenarios', catalogs: 'industryClusters' })
   const [search, setSearch] = useState('')
@@ -72,6 +115,37 @@ export function AdminParametersScreen() {
   const deferredAuditSearch = useDeferredValue(auditSearch)
   const [auditAction, setAuditAction] = useState('Todos')
   const [auditTable, setAuditTable] = useState('Todos')
+  const reloadNormativeCatalog = useCallback(async () => {
+    setTaxLoading(true)
+    setTaxError('')
+    setNormativeCatalog(null)
+    try {
+      setNormativeCatalog(await getAdminNormativeCatalog())
+    } catch (error) {
+      setTaxError(errorMessage(error))
+    } finally {
+      setTaxLoading(false)
+    }
+  }, [])
+  useEffect(() => {
+    let mounted = true
+    getAdminNormativeCatalog()
+      .then((catalog) => { if (mounted) setNormativeCatalog(catalog) })
+      .catch((error: unknown) => { if (mounted) setTaxError(errorMessage(error)) })
+      .finally(() => { if (mounted) setTaxLoading(false) })
+    return () => { mounted = false }
+  }, [])
+  const data = useMemo<AdminData>(() => ({
+    ...seedData,
+    norms: (normativeCatalog?.norms ?? []) as AdminData['norms'],
+    obligations: (normativeCatalog?.obligations ?? []) as AdminData['obligations'],
+    obligationRules: (normativeCatalog?.rules ?? []) as AdminData['obligationRules'],
+    normativeParams: (normativeCatalog?.parameters ?? []) as AdminData['normativeParams'],
+    audits: [
+      ...((normativeCatalog?.audits ?? []) as AdminData['audits']),
+      ...seedData.audits.filter((audit) => !normativeTables.has(audit.tabla_afectada)),
+    ],
+  }), [normativeCatalog, seedData])
   const area = areas.find((item) => item.id === areaId) ?? areas[0]
   const schema = schemaById(entityByArea[area.id])
   const rows = useMemo(() => {
@@ -100,7 +174,7 @@ export function AdminParametersScreen() {
   const describeAudit = (audit: AuditRecord) => {
     const label = entityLabelFor(audit.tabla_afectada)
     const name = recordName(audit.valores_nuevos) ?? recordName(audit.valores_anteriores) ?? audit.registro_id
-    if (audit.accion === 'CREATE') return `Se agregó nuevo registro de ${label}: ${name}.`
+    if (audit.accion === 'CREATE' || audit.accion === 'INSERT') return `Se agregó nuevo registro de ${label}: ${name}.`
     if (audit.accion === 'DELETE') return `Se eliminó ${label}: ${name}.`
     if (audit.valores_nuevos && audit.valores_anteriores) {
       const changedKey = Object.keys(audit.valores_nuevos).find((key) => key !== 'id' && displayValue(audit.valores_nuevos?.[key]) !== displayValue(audit.valores_anteriores?.[key]))
@@ -117,11 +191,34 @@ export function AdminParametersScreen() {
   ]
   const selectEntity = (next: ParameterEntityId) => { setEntityByArea((current) => ({ ...current, [area.id]: next })); setSearch('') }
   const selectEntityByTitle = (title: string) => { const target = area.entities.map(schemaById).find((item) => item.title === title); if (target) selectEntity(target.id) }
-  const save = (record: EntityRecord) => {
+  const isVersionedEntity = schema.id === 'obligationRules' || schema.id === 'normativeParams'
+  const defaultValues = useMemo(() => isVersionedEntity
+    ? { vigente_desde: nextDatabaseVersionDate(normativeCatalog, schema.id) }
+    : {}, [isVersionedEntity, normativeCatalog, schema.id])
+  const openRecord = (record: EntityRecord) => {
+    const nextVersion = nextDatabaseVersionDate(normativeCatalog, schema.id, record)
+    setEditing(isVersionedEntity ? { ...record, vigente_desde: nextVersion } : record)
+  }
+  const save = async (record: EntityRecord, totpCode?: string) => {
+    if (area.id === 'tax') {
+      const collection = taxCollectionByEntity[schema.id]
+      if (!collection) throw new Error('Esta entidad no admite escrituras desde el catálogo tributario.')
+      if (!totpCode) throw new Error('Ingresa el código de autenticación para continuar.')
+      await stepUpAdminAuthorization(totpCode)
+      const payload = schema.id === 'obligationRules'
+        ? { ...record, formula_fecha_validada: false, formula_monto_validada: false }
+        : record
+      if (editing) await updateAdminNormativeRecord(collection, editing.id, payload)
+      else await createAdminNormativeRecord(collection, payload)
+      await reloadNormativeCatalog()
+      setEditing(undefined)
+      return
+    }
     if (schema.id === 'scenarioVariables' || schema.id === 'scenarioResults') saveNestedScenario(data, schema.id, record, patchEntity)
     else { const key = getCollectionKey(schema.id); if (key) upsertEntity(key, record) }
     setEditing(undefined)
   }
   const exportRows = rows.map((row) => schema.columns.map((column) => column.type === 'relation' ? relationLabel(data, column.relationTo, row[column.key], column.labelKey) : displayValue(row[column.key])))
-  return <><AdminPageHeader title="Parámetros normativos" description="Centraliza la configuración tributaria, financiera y de simulación que utiliza SAFE." /><AdminCard className="mt-5"><AdminTabs ariaLabel="Áreas de parámetros" value={areaId} onChange={(value) => { setAreaId(value); setSearch('') }} items={areas.map((item) => ({ value: item.id, label: item.label }))}><div className="p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2>{area.label}</h2><p>{area.description}</p></div><AdminButton variant="primary" onClick={() => setEditing(null)}><Plus aria-hidden="true" size={15} />Nuevo</AdminButton></div><AdminFilterBar search={search} onSearch={setSearch} searchPlaceholder={`Buscar en ${schema.title.toLocaleLowerCase('es')}`} actions={<><AdminButton size="sm" variant="ghost" onClick={() => setSearch('')}><RefreshCcw aria-hidden="true" size={15} />Limpiar</AdminButton><AdminButton size="sm" onClick={() => downloadExcel(schema.title, schema.columns.map((column) => column.label), exportRows, `safe-${schema.id}`)}><Download aria-hidden="true" size={15} />Exportar Excel</AdminButton></>}><AdminSelectFilter label="Categoría" value={schema.title} options={area.entities.map((id) => schemaById(id).title)} onChange={selectEntityByTitle} /></AdminFilterBar><AdminDataTable rows={rows} columns={columns} rowKey={(row) => row.id} caption={`${schema.title}: parámetros administrados`} pageSize={7} itemLabel="registros configurados" renderActions={(row) => <AdminButton size="icon" variant="ghost" onClick={() => setEditing(row)} aria-label={`Editar ${schema.singular}`}><Edit3 aria-hidden="true" size={16} /></AdminButton>} actionsLabel="Acciones" /></div></AdminTabs></AdminCard><section className="mt-6"><div><h2>Historial de modificaciones</h2><p>Consulta cambios auditados sobre parámetros y catálogos.</p></div><AdminCard className="mt-3"><AdminFilterBar search={auditSearch} onSearch={setAuditSearch} searchPlaceholder="Buscar cambio o registro"><AdminSelectFilter label="Acción" value={auditAction} options={['Todos', ...uniqueValues(data.audits, 'accion')]} onChange={setAuditAction} /><AdminSelectFilter label="Entidad" value={auditTable} options={['Todos', ...uniqueValues(data.audits.filter((audit) => relevantTables.has(audit.tabla_afectada as never)), 'tabla_afectada')]} onChange={setAuditTable} /></AdminFilterBar><AdminDataTable rows={auditRows} columns={auditColumns} rowKey={(row) => row.id} caption="Historial de modificaciones de parámetros" pageSize={6} itemLabel="cambios registrados" /></AdminCard></section><AdminParameterFormDialog open={editing !== undefined} onClose={() => setEditing(undefined)} schema={schema} record={editing ?? null} data={data} onSave={save} /></>
+  const dialogKey = `${schema.id}:${editing === undefined ? 'closed' : editing === null ? 'new' : editing.id}`
+  return <><AdminPageHeader title="Parámetros normativos" description="Centraliza la configuración tributaria, financiera y de simulación que utiliza SAFE." /><AdminCard className="mt-5"><AdminTabs ariaLabel="Áreas de parámetros" value={areaId} onChange={(value) => { setAreaId(value); setSearch('') }} items={areas.map((item) => ({ value: item.id, label: item.label }))}><div className="p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2>{area.label}</h2><p>{area.description}</p></div><AdminButton variant="primary" onClick={() => setEditing(null)} disabled={area.id === 'tax' && taxLoading}><Plus aria-hidden="true" size={15} />Nuevo</AdminButton></div>{area.id === 'tax' && normativeCatalog?.formulas_require_expert_review ? <p role="note" className="mt-3 text-sm">Las fórmulas requieren revisión experta antes de producción. No se ejecutan ni se marcan como aprobadas desde este formulario.</p> : null}{area.id === 'tax' && taxLoading ? <p role="status" className="mt-3">Cargando catálogo tributario…</p> : null}{area.id === 'tax' && taxError ? <div className="mt-3" role="alert"><p>{taxError}</p><AdminButton size="sm" onClick={() => void reloadNormativeCatalog()}>Reintentar</AdminButton></div> : null}<AdminFilterBar search={search} onSearch={setSearch} searchPlaceholder={`Buscar en ${schema.title.toLocaleLowerCase('es')}`} actions={<><AdminButton size="sm" variant="ghost" onClick={() => setSearch('')}><RefreshCcw aria-hidden="true" size={15} />Limpiar</AdminButton><AdminButton size="sm" onClick={() => downloadExcel(schema.title, schema.columns.map((column) => column.label), exportRows, `safe-${schema.id}`)}><Download aria-hidden="true" size={15} />Exportar Excel</AdminButton></>}><AdminSelectFilter label="Categoría" value={schema.title} options={area.entities.map((id) => schemaById(id).title)} onChange={selectEntityByTitle} /></AdminFilterBar><AdminDataTable rows={rows} columns={columns} rowKey={(row) => row.id} emptyTitle={area.id === 'tax' ? 'No hay datos tributarios disponibles.' : 'Sin resultados'} emptyDescription={area.id === 'tax' ? 'El catálogo de la base de datos no devolvió registros.' : undefined} caption={`${schema.title}: parámetros administrados`} pageSize={7} itemLabel="registros configurados" renderActions={(row) => <AdminButton size="icon" variant="ghost" onClick={() => openRecord(row)} aria-label={isVersionedEntity ? `Nueva versión de ${schema.singular}` : `Editar ${schema.singular}`}><Edit3 aria-hidden="true" size={16} /></AdminButton>} actionsLabel="Acciones" /></div></AdminTabs></AdminCard><section className="mt-6"><div><h2>Historial de modificaciones</h2><p>Consulta cambios auditados sobre parámetros y catálogos.</p></div><AdminCard className="mt-3"><AdminFilterBar search={auditSearch} onSearch={setAuditSearch} searchPlaceholder="Buscar cambio o registro"><AdminSelectFilter label="Acción" value={auditAction} options={['Todos', ...uniqueValues(data.audits, 'accion')]} onChange={setAuditAction} /><AdminSelectFilter label="Entidad" value={auditTable} options={['Todos', ...uniqueValues(data.audits.filter((audit) => relevantTables.has(audit.tabla_afectada as never)), 'tabla_afectada')]} onChange={setAuditTable} /></AdminFilterBar><AdminDataTable rows={auditRows} columns={auditColumns} rowKey={(row) => row.id} caption="Historial de modificaciones de parámetros" pageSize={6} itemLabel="cambios registrados" /></AdminCard></section><AdminParameterFormDialog key={dialogKey} open={editing !== undefined} onClose={() => setEditing(undefined)} schema={schema} record={editing ?? null} data={data} requiresStepUp={area.id === 'tax'} defaultValues={defaultValues} titleOverride={isVersionedEntity && editing ? `Nueva versión de ${schema.singular}` : undefined} onSave={save} /></>
 }

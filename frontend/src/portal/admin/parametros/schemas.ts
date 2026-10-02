@@ -93,9 +93,9 @@ const obligationRules: ParameterEntitySchema = {
     {key:'estructura_societaria_id',label:'Estructura societaria',type:'select',optionsFrom:'corporateStructures',labelKey:'nombre',nullable:true}, {key:'actividad_economica_id',label:'Actividad económica',type:'select',optionsFrom:'economicActivities',labelKey:'nombre',nullable:true},
     {key:'cluster_id',label:'Cluster',type:'select',optionsFrom:'industryClusters',labelKey:'nombre',nullable:true}, {key:'tamano_empresa',label:'Tamaño de empresa',type:'select',options:['','MICRO','PEQUENA','MEDIANA','GRANDE'],nullable:true},
     {key:'noveno_digito_desde',label:'Noveno dígito desde',type:'number'}, {key:'noveno_digito_hasta',label:'Noveno dígito hasta',type:'number'}, {key:'requiere_contabilidad',label:'Requiere contabilidad',type:'checkbox'},
-    {key:'requiere_declaracion_impuestos',label:'Requiere declaración de impuestos',type:'checkbox'}, {key:'formula_fecha',label:'Fórmula de fecha',type:'textarea',full:true}, {key:'formula_fecha_validada',label:'Fórmula de fecha validada',type:'checkbox'},
-    {key:'formula_monto',label:'Fórmula de monto',type:'textarea',full:true}, {key:'formula_monto_validada',label:'Fórmula de monto validada',type:'checkbox'},
-    {key:'prioridad',label:'Prioridad',type:'number',defaultValue:1}, {key:'vigente_desde',label:'Vigente desde',type:'date'}, {key:'vigente_hasta',label:'Vigente hasta',type:'date',nullable:true}, {key:'activo',label:'Activo',type:'checkbox',defaultValue:true},
+    {key:'requiere_declaracion_impuestos',label:'Requiere declaración de impuestos',type:'checkbox'}, {key:'formula_fecha',label:'Fórmula de fecha',type:'textarea',full:true},
+    {key:'formula_monto',label:'Fórmula de monto',type:'textarea',full:true},
+    {key:'prioridad',label:'Prioridad',type:'number',defaultValue:1}, {key:'vigente_desde',label:'Vigente desde',type:'date',required:true}, {key:'vigente_hasta',label:'Vigente hasta',type:'date',nullable:true}, {key:'activo',label:'Activo',type:'checkbox',defaultValue:true},
   ],
 }
 
@@ -104,8 +104,8 @@ const normativeParams: ParameterEntitySchema = {
   columns:[{key:'codigo',label:'Código'},{key:'nombre',label:'Parámetro',secondaryKey:'descripcion'},{key:'categoria',label:'Categoría'},{key:'tipo_valor',label:'Tipo'},{key:'valor',label:'Valor',type:'json'},{key:'norma_legal_id',label:'Norma',type:'relation',relationTo:'norms',labelKey:'nombre'},{key:'vigente_desde',label:'Desde',type:'date'},{key:'activo',label:'Estado',type:'status'}],
   fields:[
     {key:'codigo',label:'Código',required:true},{key:'nombre',label:'Nombre',required:true},{key:'categoria',label:'Categoría',type:'select',options:['TRIBUTARIO','LABORAL','SOCIETARIO','MUNICIPAL'],required:true},{key:'tipo_valor',label:'Tipo de valor',type:'select',options:['NUMERO','PORCENTAJE','MONTO','TEXTO','TABLA'],defaultValue:'NUMERO'},
-    {key:'valor',label:'Valor',type:'json',full:true},{key:'unidad',label:'Unidad'},{key:'norma_legal_id',label:'Norma legal',type:'select',optionsFrom:'norms',labelKey:'nombre',nullable:true},{key:'fuente',label:'Fuente',full:true},
-    {key:'descripcion',label:'Descripción',type:'textarea',full:true},{key:'vigente_desde',label:'Vigente desde',type:'date'},{key:'vigente_hasta',label:'Vigente hasta',type:'date',nullable:true},{key:'activo',label:'Activo',type:'checkbox',defaultValue:true},
+    {key:'valor',label:'Valor',type:'json',full:true,required:true},{key:'unidad',label:'Unidad'},{key:'norma_legal_id',label:'Norma legal',type:'select',optionsFrom:'norms',labelKey:'nombre',nullable:true},{key:'fuente',label:'Fuente',full:true,required:true},
+    {key:'descripcion',label:'Descripción',type:'textarea',full:true},{key:'vigente_desde',label:'Vigente desde',type:'date',required:true},{key:'vigente_hasta',label:'Vigente hasta',type:'date',nullable:true},{key:'activo',label:'Activo',type:'checkbox',defaultValue:true},
   ],
 }
 

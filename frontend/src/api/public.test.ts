@@ -75,6 +75,9 @@ import {
   updateAdminManagedUserState,
   getAdminPlans,
   getAdminRolePermissions,
+  getAdminNormativeCatalog,
+  createAdminNormativeRecord,
+  updateAdminNormativeRecord,
   createAdminPlan,
   updateAdminPlan,
   deleteAdminPlan,
@@ -247,6 +250,69 @@ describe('admin plans API', () => {
       headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
       credentials: 'include',
     })
+  })
+})
+
+describe('admin normative catalog API', () => {
+  const catalog = {
+    norms: [],
+    obligations: [],
+    rules: [],
+    parameters: [],
+    audits: [],
+    formulas_require_expert_review: true,
+  }
+
+  it('loads normative data from the secured database-backed aggregate', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(catalog), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminNormativeCatalog()).resolves.toEqual(catalog)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/normative-catalog', {
+      credentials: 'include',
+    })
+  })
+
+  it('sends CSRF-protected create and version/update requests', async () => {
+    const created = { id: 'norm-1', nombre: 'Norma prueba' }
+    const updated = { id: 'norm-1', nombre: 'Norma actualizada' }
+    const input = { nombre: 'Norma prueba', estado: 'BORRADOR' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-normative' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(created), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-normative' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createAdminNormativeRecord('norms', input)).resolves.toEqual(created)
+    await expect(updateAdminNormativeRecord('norms', 'norm-1/unsafe', input)).resolves.toEqual(updated)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/normative-catalog/norms', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': 'csrf-normative',
+      },
+      body: JSON.stringify(input),
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/v1/admin/normative-catalog/norms/norm-1%2Funsafe',
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-CSRF-Token': 'csrf-normative',
+        },
+        body: JSON.stringify(input),
+        credentials: 'include',
+      },
+    )
   })
 })
 

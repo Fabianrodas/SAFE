@@ -141,6 +141,29 @@ export type AdminRolePermissions = {
   roles: Array<{ codigo: string; nombre: string; permissions: string[] }>
 }
 
+export type AdminNormativeRecord = Record<string, unknown> & { id: string }
+
+export type AdminNormativeCatalog = {
+  norms: AdminNormativeRecord[]
+  obligations: AdminNormativeRecord[]
+  rules: AdminNormativeRecord[]
+  parameters: AdminNormativeRecord[]
+  audits: Array<{
+    id: string
+    usuario_id: string | null
+    tabla_afectada: string
+    registro_id: string
+    accion: string
+    valores_anteriores: Record<string, unknown> | null
+    valores_nuevos: Record<string, unknown> | null
+    created_at: string
+  }>
+  formulas_require_expert_review: boolean
+  current_date: string | null
+}
+
+export type AdminNormativeCollection = 'norms' | 'obligations' | 'rules' | 'parameters'
+
 export type AdminManagedUsersQuery = {
   page?: number
   pageSize?: number
@@ -2080,6 +2103,46 @@ export function getAdminPlans(): Promise<AdminPlansCatalog> {
 
 export function getAdminRolePermissions(): Promise<AdminRolePermissions> {
   return request<AdminRolePermissions>('/admin/roles/permissions')
+}
+
+export function getAdminNormativeCatalog(): Promise<AdminNormativeCatalog> {
+  return request<AdminNormativeCatalog>('/admin/normative-catalog')
+}
+
+export async function createAdminNormativeRecord(
+  collection: AdminNormativeCollection,
+  input: Record<string, unknown>,
+): Promise<AdminNormativeRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminNormativeRecord>(`/admin/normative-catalog/${collection}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateAdminNormativeRecord(
+  collection: AdminNormativeCollection,
+  id: string,
+  input: Record<string, unknown>,
+): Promise<AdminNormativeRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminNormativeRecord>(
+    `/admin/normative-catalog/${collection}/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(input),
+    },
+  )
 }
 
 export async function createAdminPlan(input: AdminPlanWrite): Promise<AdminPlanDto> {

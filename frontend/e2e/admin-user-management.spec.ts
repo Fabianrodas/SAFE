@@ -67,7 +67,10 @@ test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores re
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await challenge).status()).toBe(403)
   await expect(page.locator('#login-mfa-code')).toBeVisible()
-  await page.locator('#login-mfa-code').fill(currentTotp(secret!))
+  const loginStep = await waitForStepAfter(Math.floor(Date.now() / 30_000))
+  await page.locator('#login-mfa-code').fill(
+    currentTotp(secret!, loginStep - Math.floor(Date.now() / 30_000)),
+  )
   const verified = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login'))
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await verified).status()).toBe(200)
@@ -90,7 +93,7 @@ test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores re
   await expect(page.getByText('Browser Ada')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Suspender cuenta' })).toBeVisible()
 
-  let lastTotpStep = Math.floor(Date.now() / 30_000)
+  let lastTotpStep = loginStep
   const suspendButton = page.getByRole('button', { name: 'Suspender cuenta' })
   await suspendButton.click()
   await expect(page.getByRole('note')).toContainText('El colaborador tiene 1 cita vigente.')
