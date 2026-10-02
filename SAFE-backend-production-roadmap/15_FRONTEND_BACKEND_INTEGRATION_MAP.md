@@ -22,7 +22,8 @@ Este archivo existe para que un agente nuevo pueda abrir una pantalla y saber **
 | `/app/perfil*` Colaborador | `colaborador/*`, seed | marketplace | COL-S2-03/04, COL-S6-05/06/12 | solo perfil propio, servicios, disponibilidad, preview |
 | `/app/solicitudes*` Colaborador | `GET /api/v1/collaborators/me/requests[/{id}]`, `POST .../{id}/accept`, `POST .../{id}/reject`; solicitudes, cita y reembolso salen del backend | marketplace | COL-S6-07/08 | ownership; aceptación revalida slot y crea cita atómicamente; contacto solo tras liberar |
 | `/app/dashboard` Colaborador | `GET /api/v1/collaborators/me/dashboard` para KPIs, reseña reciente y rendimiento; perfil propio para disponibilidad | marketplace | COL-S6-10 | agregado de sesión propia, métricas derivadas de datos reales |
-| `/app/tutoriales` Colaborador | catálogo | notifications/content | COL-S3-11 | audiencia colaborador |
+| `/app/configuracion` Colaborador | `/account/preferences`, `/account/password/change`, `/account/mfa/*`; notificaciones propias; export/delete diferidos a PROD-13 | identity/notifications | COL-S3-11 + COL-S6-09 | preferences persistentes, password/MFA con reautenticación, acciones pendientes explícitas |
+| `/app/tutoriales` Colaborador | `GET /api/v1/collaborators/me/tutorials` | notifications/content | COL-S3-11 | audiencia COLABORADOR/TODOS, publicaciones activas, máximo 200 |
 | `/app/admin/usuarios` | `AdminDataContext`/`semilla.json` | identity/company/marketplace | ADM-S2-02, ADM-S6-03/04 | auth admin, filtros, confirmaciones, audit |
 | `/app/admin/planes-permisos` | seed | billing/identity | ADM-S3-05 | cambios configurables, impacto suscripciones |
 | `/app/admin/parametros` | seed | finance/tax/diagnostics | ADM-S4-06/07, ADM-S5-08 | vigencia, fórmula validada, audit/versionado |

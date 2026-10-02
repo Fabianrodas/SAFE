@@ -38,22 +38,22 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [x] **2. Baseline antes de cambiar código.** Backend `check.py` 7/7 y pytest 432; Vitest 195; ESLint sin errores; build y Playwright 43/43 PASS en el checkpoint anterior.
 - [x] **3. Capturar comportamiento actual.** El catálogo Colaborador usa datos estáticos; preferencias genéricas, cambio de contraseña y MFA simulan éxito local. Exportación y baja no están integradas y corresponden a PROD-13.
 - [x] **4. Definir contrato mínimo.** `GET /api/v1/collaborators/me/tutorials`, basado en sesión y perfil aprobado, devuelve publicaciones de audiencia COLABORADOR/TODOS, máximo 200; ajustes reutilizan los endpoints de cuenta existentes.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(col-s3-11): tutoriales y configuración colaborador` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores. Test de contrato backend, cliente API y componentes: 2/2 focales backend y 68/68 focales frontend antes del ajuste; luego 12/12 para configuraci?n.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio. RED/GREEN registrado para el rechazo de contrase?a: antes faltaba role=alert; despu?s 12/12 pruebas del componente pasan.
+- [x] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino. Cat?logo de tutoriales aislado en capa de m?dulo; la pantalla conserva UI com?n y consume respuesta del servidor.
+- [x] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic. No se requiere migraci?n; contratos existentes de cuenta y cat?logo son suficientes.
+- [x] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs. Endpoint privado valida sesi?n, rol/perfil activo aprobado y audiencia; no filtra campos internos ni URL vac?a.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius. Tutoriales y ajustes del colaborador integrados con sus APIs; privacidad no implementada queda diferida expl?citamente a PROD-13.
+- [x] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica. Backend focal 2/2; configuraci?n 12/12 y cobertura API/tutorial/settings 68/68.
+- [x] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos. check.py repetido: 7/7 gates, pytest 434/434, Ruff, format, mypy 145 archivos, compileall y Alembic PASS.
+- [x] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando. Vitest 207/207 en 36 archivos; ESLint 0 errores/77 avisos; build:ci PASS durante Playwright.
+- [x] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice. Sin cambio de esquema; bases siguen en Alembic 0026_col_notif_prefs y suite de integraci?n aprobada.
+- [x] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes. Tests verifican sesi?n, rol, perfil, publicaci?n, aislamiento de audiencia, tope 200 y protecci?n de MFA/password.
+- [x] **16. Browser QA del agente** según el bloque siguiente. Playwright headless de producci?n con API real: 44/44; incluye MFA real, cambio de modo, error password y cleanup de fixtures.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase. Revisi?n independiente sin hallazgos; git diff --check PASS; no se detectan artefactos o secretos agregados.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción. CURRENT_STATE, STATUS_BOARD y mapa de integraci?n actualizados; QA manual se conserva como pendiente global.
+- [x] **19. Commits descriptivos y enfocados.** Se separaron backend, integraci?n frontend y browser QA por instrucci?n expl?cita del usuario.
+- [x] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase. QA manual queda pendiente del usuario para el cierre global. La instrucci?n expl?cita vigente autoriza continuar el roadmap sin detenerse en esta fase.
 
 ## Tests específicos esperados
 
