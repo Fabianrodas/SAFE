@@ -22,6 +22,27 @@ CRUD propio de servicios, tarifa/duración/modalidad; prevenir edición ajena.
 - Frontend retira semilla solo de editor y lecturas propias de servicios. Modal asíncrono conserva borrador ante error, bloquea duplicados y mantiene clave de reintento; listado cargado desde API con estados vacío/carga/error/retry/paginación y desactivar/reactivar. Guardado de servicios independiente del borrador de perfil, explicado en pantalla.
 - Tests RED/GREEN de CRUD, BOLA/roles/CSRF, datos hostiles/límites, Decimal, idempotencia/concurrencia, auditoría/no-op, historial y publicación por activos. Regresión completa, migración desechable/roundtrip, navegador real desktop/móvil y revisión independiente antes del cierre. QA humana diferida y múltiples commits descriptivos autorizados.
 
+## Registro de ejecución
+
+- Diseño: `3ce802f`. Backend y pruebas de servicios: `0d0bc94`.
+- RED inicial: endpoints propios inexistentes (404). GREEN focal: 7 casos de integración, con PostgreSQL real, CRUD/auditoría, idempotencia concurrente, límite concurrente, ownership/CSRF/roles/payloads y conservación de cotización histórica. Suite backend inicial: 371 pruebas; inventario de constraints actualizado por las dos restricciones nuevas de 0023; formato corregido y regresión final en ejecución.
+- Revisión independiente encontró tres bordes frontend: un error 403 después de una creación ambigua desbloqueaba el payload; el cierre del modal perdía foco durante recarga; el perfil/preview truncaba servicios heredados posteriores al registro 100. Se reprodujeron con tests RED y se corrigieron con bloqueo persistente del borrador, foco alternativo estable y carga de todas las páginas activas con error completo si falla una página. La modalidad heredada AMBAS exige elección explícita al editar; no se convierte silenciosamente.
+- Un segundo test RED cubrió crear con el botón de origen conectado pero disabled durante recarga. El fallback ahora comprueba si el foco pudo restaurarse y si el botón está habilitado. Test GREEN; aislamiento de respuestas por usuario/logout cubierto.
+- TypeScript y build pasan. Una ejecución global con tareas pesadas simultáneas sufrió 8 timeouts de 5 segundos; no se modificaron esos límites ni assertions. Repetir la suite aislada antes de cerrar la fase.
+- La lectura de servicios paginados del editor sigue acotada a 100 por página; las dos lecturas propias completas recorren páginas. Datos legacy con AMBAS o duración nula quedan conservados y visibles para corregirlos.
+- Backend final `check.py`: 7/7, pytest 371/371. La revisión independiente confirmó en `40fe7c6` que los cuatro bordes corregidos no dejan hallazgos materiales abiertos. Lint final 0 errores/77 advertencias preexistentes.
+- Frontend final: 150/150 en 24 archivos, usando un worker y sin otras tareas pesadas. Los fixtures del wizard de postulación y la edición de credenciales combinan teclado/pegado: mismas assertions, mismo timeout de 5 segundos y sin cambios de producto. Commit `10826ce`. TypeScript/build pasan; el bundle grande continúa como advertencia existente.
+- Browser dev: 33/37; dos recorridos largos alcanzaron 30 s al llegar a reload (sus mutaciones previas pasaron), y Tour y un recorrido financiero agotaron la espera de sesión/pantalla. Trazas muestran muchas respuestas locales de módulos dev ~0.8 s; se conserva la evidencia y no se amplían límites. Ruling: agregar `--production` al runner para compilar assets frescos antes de probar `preview`, manteniendo dev disponible y todas las assertions. Preview conserva el proxy de server conforme a la [documentación oficial de Vite](https://vite.dev/config/preview-options#preview-proxy). La selección de comandos tiene 3 tests RED/GREEN; aún requiere ejecutar la suite completa contra el build.
+
+### QA manual acumulada para el cierre global
+
+1. Entrar como colaborador activo y agregar un servicio con descripción, precio USD de dos decimales, duración e icono; recargar y revisar perfil/vista previa.
+2. Editar, desactivar y reactivar el mismo servicio; comprobar que las solicitudes anteriores conservan tarifa/duración originales y que inactivos no admiten nuevas reservas.
+3. Simular respuesta perdida después de crear: el modal conserva y bloquea el borrador; reintentar recupera un solo registro. Un error posterior de sesión no debe permitir cambiar esos datos bajo la misma clave.
+4. Probar duración fraccionaria/fuera de rango, precios negativos o con tres decimales y campos extra; comprobar mensajes y ausencia de guardado.
+5. Comprobar teclado/móvil, foco al cerrar, selección de icono y que guardar un servicio no guarde ni pierda el borrador del perfil.
+6. Si hay datos heredados: revisar duración nula/AMBAS, selección explícita al editar y registros posteriores a la página 100. Probar otra sesión/rol/servicio ajeno para confirmar rechazo.
+
 ## Superficies conocidas
 
 **Frontend a inspeccionar:** `ServiciosEditor; ServicioFormDialog`  

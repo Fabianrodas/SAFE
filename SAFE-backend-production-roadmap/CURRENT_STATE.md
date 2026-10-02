@@ -4,6 +4,10 @@
 
 - Baseline limpio/publicado 8f6a04e. Diseño en el plan de fase: CRUD propio paginado, bajas lógicas, idempotencia de creación, iconos persistidos y protección del historial.
 - Continuar sin intervención conforme a la autorización del usuario; ejecutar RED/GREEN, regresión completa y navegador real antes de marcar la fase implementada.
+- Progreso: diseño `3ce802f`, backend `0d0bc94`, frontend `40fe7c6`, fixtures de formularios `10826ce`, runner/E2E `523c561`. CRUD propio paginado, bajas lógicas e idempotencia concurrente preservan cotizaciones e historial. Revisión independiente cerró los bordes de reintento ambiguo, foco, páginas heredadas y AMBAS.
+- Evidencia actual: backend `check.py` 7/7 y 371/371; tres tests unitarios nuevos del runner 3/3; frontend 150/150 en 24 archivos, TypeScript/build PASS y lint 0 errores/77 advertencias anteriores. No se ampliaron límites de pruebas ni se relajaron assertions.
+- Navegador dev: 33/37; profile/services agotaron 30 s en reload, Tour y un recorrido financiero agotaron la espera de carga. Sus trazas y resultados quedan en logs/artefactos ignorados. `--production` compila assets frescos antes de Playwright, usa preview con proxy real y mantiene `strictPort`, todos los escenarios/assertions y límites. La repetición completa sobre producción está en curso; los fixtures se limpian en `finally`.
+- **Siguiente acción:** terminar esa validación, corregir cualquier fallo, verificar limpieza/head/estado Git, actualizar este checkpoint y el board, hacer commit/push y continuar COL-S6-06. QA manual del usuario permanece diferida al cierre global; no está realizada ni aprobada.
 
 ## Checkpoint 2026-10-01 - COL-S2-04 implementada y verificada
 
