@@ -1,8 +1,9 @@
 """Endpoints privados de autoservicio para perfiles de colaboradores."""
 
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Query
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
@@ -14,6 +15,17 @@ from app.modules.collaborators.profile import (
 from app.modules.collaborators.schemas import (
     CollaboratorProfilePatchRequest,
     CollaboratorProfileResponse,
+)
+from app.modules.collaborators.service_schemas import (
+    ServiceCreateRequest,
+    ServicePatchRequest,
+    ServiceResponse,
+    ServicesPageResponse,
+)
+from app.modules.collaborators.services import (
+    create_own_service,
+    list_own_services,
+    update_own_service,
 )
 from app.modules.identity.sessions import AuthenticatedSession
 
@@ -38,3 +50,42 @@ async def patch_my_profile(
     profile = await update_own_collaborator_profile(uow.session, authenticated.user_id, payload)
     await uow.commit()
     return profile
+
+
+@router.get("/me/services", response_model=ServicesPageResponse)
+async def get_my_services(
+    uow: Uow,
+    authenticated: CurrentSession,
+    page: Annotated[int, Query(ge=1, le=10000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 100,
+    active_only: bool = False,
+) -> ServicesPageResponse:
+    return await list_own_services(
+        uow.session, authenticated.user_id, page=page, page_size=page_size, active_only=active_only
+    )
+
+
+@router.post("/me/services", response_model=ServiceResponse, status_code=201)
+async def post_my_service(
+    payload: ServiceCreateRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+    request_id: Annotated[UUID, Header(alias="Idempotency-Key")],
+) -> ServiceResponse:
+    service = await create_own_service(uow.session, authenticated.user_id, request_id, payload)
+    await uow.commit()
+    return service
+
+
+@router.patch("/me/services/{service_id}", response_model=ServiceResponse)
+async def patch_my_service(
+    service_id: UUID,
+    payload: ServicePatchRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> ServiceResponse:
+    service = await update_own_service(uow.session, authenticated.user_id, service_id, payload)
+    await uow.commit()
+    return service
