@@ -49,13 +49,13 @@ export function PerfilColaboradorScreen() {
   const serviciosPropios = serviciosColaborador.filter((item) => item.colaboradorId === colaboradorPerfil.id)
   const horariosPropios = horariosColaborador.filter((item) => item.colaboradorId === colaboradorPerfil.id)
 
-  const especialidadPrincipal = especialidadProfesionalPorId(colaboradorPerfil.especialidadPrincipalId)
+  const especialidadPrincipal = colaboradorPerfil.especialidades.find((item) => item.esPrincipal)
   const resenas = RESENAS_COLABORADORES.filter((r) => r.colaboradorId === colaboradorPerfil.id)
   const { promedio, cantidad } = calcularCalificacionPromedio(resenas)
 
   const otrasEspecialidades = colaboradorPerfil.especialidades
     .filter((relacion) => !relacion.esPrincipal)
-    .map((relacion) => especialidadProfesionalPorId(relacion.especialidadId)?.nombre)
+    .map((relacion) => relacion.nombre ?? especialidadProfesionalPorId(relacion.especialidadId)?.nombre)
     .filter((nombre): nombre is string => Boolean(nombre))
     .join(', ')
 
@@ -112,7 +112,7 @@ export function PerfilColaboradorScreen() {
       label: 'Credencial profesional',
       valor: colaboradorPerfil.archivoCredencialUrl
         ? enlaceArchivo(colaboradorPerfil.archivoCredencialUrl, nombreArchivoCredencial ?? 'Ver credencial')
-        : 'No cargada',
+        : colaboradorPerfil.credencialPresente ? 'Cargada · acceso privado' : 'No cargada',
     },
     { label: 'Estado de disponibilidad', valor: formatEstadoDisponibilidad(colaboradorPerfil.estadoDisponibilidad) },
   ]
@@ -259,7 +259,7 @@ export function PerfilColaboradorScreen() {
                   <li key={relacion.especialidadId} className="min-w-0 rounded-xl border border-line bg-surface p-4">
                     <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                       <h3 className="min-w-0 break-words text-[16px] font-semibold text-ink-900">
-                        {especialidad?.nombre ?? 'Especialidad'}
+                        {relacion.nombre ?? especialidad?.nombre ?? 'Especialidad'}
                       </h3>
                       {relacion.esPrincipal ? (
                         <span className="rounded-full bg-navy-100 px-3 py-1 text-[12px] font-semibold text-navy-700">Principal</span>
@@ -268,7 +268,9 @@ export function PerfilColaboradorScreen() {
                     <dl className="mt-3 grid grid-cols-2 gap-3">
                       <div>
                         <dt className="text-[12px] text-ink-500">Experiencia</dt>
-                        <dd className="mt-1 text-[14px] font-semibold text-ink-900">{relacion.aniosExperiencia} años</dd>
+                        <dd className="mt-1 text-[14px] font-semibold text-ink-900">
+                          {relacion.aniosExperiencia === null ? 'Sin declarar' : `${relacion.aniosExperiencia} años`}
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-[12px] text-ink-500">Estado</dt>

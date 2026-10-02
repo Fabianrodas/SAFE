@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -13,6 +13,7 @@ import { AuthProvider } from '@/auth/AuthContext'
 import { PortalDataProvider } from '@/portal/PortalDataContext'
 import { EditarPerfilScreen } from './EditarPerfilScreen'
 import { PerfilColaboradorScreen } from './PerfilColaboradorScreen'
+import { VistaPreviaPerfilScreen } from './VistaPreviaPerfilScreen'
 
 vi.mock('@/api/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/public')>()
@@ -35,6 +36,11 @@ const perfil: CollaboratorProfileDto = {
   area_especializacion: 'Finanzas',
   profesion: 'Contadora',
   trabajo_actual: 'Consultora',
+  numero_licencia: null,
+  entidad_emisora: null,
+  credencial_presente: false,
+  especialidades: [],
+  catalogo_especialidades: [],
   descripcion_profesional: 'Asesora a empresas pequeñas.',
   modalidad_atencion: 'VIRTUAL',
   pais_atencion: 'Ecuador',
@@ -62,6 +68,11 @@ function montarPantalla() {
 describe('EditarPerfilScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    // JSDOM omite estas APIs que Radix usa en un navegador real.
+    Object.defineProperty(window, 'PointerEvent', { configurable: true, value: MouseEvent })
+    Object.defineProperty(Element.prototype, 'hasPointerCapture', { configurable: true, value: () => false })
+    Object.defineProperty(Element.prototype, 'releasePointerCapture', { configurable: true, value: () => {} })
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
@@ -84,7 +95,9 @@ describe('EditarPerfilScreen', () => {
       },
     })
     vi.mocked(getMyCollaboratorProfile).mockResolvedValue(perfil)
-    vi.mocked(updateMyCollaboratorProfile).mockImplementation(async (patch) => ({ ...perfil, ...patch }))
+    vi.mocked(updateMyCollaboratorProfile).mockImplementation(async (patch) => ({
+      ...perfil, ...patch, especialidades: perfil.especialidades,
+    }))
   })
 
   it('loads the persisted profile, keeps email read-only and sends edits to the backend', async () => {
@@ -107,6 +120,78 @@ describe('EditarPerfilScreen', () => {
     const patch = vi.mocked(updateMyCollaboratorProfile).mock.calls[0]?.[0]
     expect(patch).not.toHaveProperty('correo')
     expect(patch).not.toHaveProperty('estado')
+  })
+
+  it('edits persisted specialties and private credentials in the same save', async () => {
+    const user = userEvent.setup()
+    const catalog = [
+      { id: '75000000-0000-4000-8000-000000000001', codigo: 'TRIBUTARIO', nombre: 'Tributario', categoria: 'Tributación' },
+      { id: '75000000-0000-4000-8000-000000000006', codigo: 'FINANZAS', nombre: 'Finanzas', categoria: 'Financiero' },
+    ]
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil,
+      numero_licencia: null, entidad_emisora: null, credencial_presente: true,
+      catalogo_especialidades: catalog,
+      especialidades: [{ ...catalog[0], especialidad_id: catalog[0].id, activo_catalogo: true, es_principal: true, anios_experiencia: null }],
+    })
+    montarPantalla()
+    const license = await screen.findByLabelText('Número de licencia')
+    expect(license).toBeEnabled()
+    await user.type(license, ' LIC-456 ')
+    await user.type(screen.getByLabelText('Entidad emisora'), ' Organismo declarado ')
+    await user.click(screen.getByRole('combobox', { name: 'Agregar especialidad' }))
+    await user.click(screen.getByRole('option', { name: 'Finanzas' }))
+    const newRow = screen.getByText('Finanzas', { selector: 'p' }).closest('li')!
+    await user.type(within(newRow).getByRole('spinbutton'), '9')
+    await user.click(within(newRow).getByRole('button', { name: 'Marcar como principal' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledOnce())
+    expect(vi.mocked(updateMyCollaboratorProfile).mock.calls[0][0]).toEqual({
+      numero_licencia: 'LIC-456', entidad_emisora: 'Organismo declarado',
+      especialidades: [
+        { especialidad_id: catalog[0].id, es_principal: false, anios_experiencia: null },
+        { especialidad_id: catalog[1].id, es_principal: true, anios_experiencia: 9 },
+      ],
+    })
+  })
+
+  it('keeps the specialty draft on server failure and retries the same atomic save', async () => {
+    const user = userEvent.setup()
+    const item = { id: '75000000-0000-4000-8000-000000000001', codigo: 'TRIBUTARIO', nombre: 'Tributario', categoria: 'Tributación' }
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil, numero_licencia: null, entidad_emisora: null, credencial_presente: false,
+      catalogo_especialidades: [item],
+      especialidades: [{ ...item, especialidad_id: item.id, activo_catalogo: true, es_principal: true, anios_experiencia: 7 }],
+    })
+    vi.mocked(updateMyCollaboratorProfile).mockRejectedValueOnce(new Error('Error de especialidades.'))
+    montarPantalla()
+    const years = await screen.findByLabelText('Años de experiencia en Tributario')
+    await user.clear(years)
+    await user.type(years, '8')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await screen.findByText('Error de especialidades.', { exact: false })
+    expect(years).toHaveValue(8)
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(updateMyCollaboratorProfile).mock.calls[1][0])
+      .toEqual(vi.mocked(updateMyCollaboratorProfile).mock.calls[0][0])
+  })
+
+  it('blocks incomplete credentials and invalid specialty experience before sending', async () => {
+    const user = userEvent.setup()
+    const item = { id: '75000000-0000-4000-8000-000000000001', codigo: 'TRIBUTARIO', nombre: 'Tributario', categoria: 'Tributación' }
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil, numero_licencia: null, entidad_emisora: null, credencial_presente: false,
+      catalogo_especialidades: [item],
+      especialidades: [{ ...item, especialidad_id: item.id, activo_catalogo: true, es_principal: true, anios_experiencia: 7 }],
+    })
+    montarPantalla()
+    const years = await screen.findByLabelText('Años de experiencia en Tributario')
+    fireEvent.change(years, { target: { value: '121' } })
+    await user.type(screen.getByLabelText('Número de licencia'), '123')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(updateMyCollaboratorProfile).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0)
   })
 
   it('keeps the form available and reports a recoverable save error', async () => {
@@ -174,6 +259,74 @@ describe('EditarPerfilScreen', () => {
     expect(screen.getAllByText('Contadora').length).toBeGreaterThan(0)
     expect(screen.queryByText('María Fernanda Luna')).not.toBeInTheDocument()
     expect(getMyCollaboratorProfile).toHaveBeenCalledOnce()
+  })
+
+  it('shows backend specialty labels in preview without exposing private credentials', async () => {
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil, numero_licencia: 'PRIVATE-LIC-123', entidad_emisora: 'PRIVATE-ISSUER',
+      credencial_presente: true,
+      especialidades: [{
+        especialidad_id: '75000000-0000-4000-8000-000000000001', codigo: 'TRIBUTARIO',
+        nombre: 'Tributario', categoria: null, activo_catalogo: true, es_principal: true, anios_experiencia: 7,
+      }, {
+        especialidad_id: 'retired', codigo: 'RETIRED', nombre: 'Retirada del catálogo',
+        categoria: null, activo_catalogo: false, es_principal: false, anios_experiencia: 4,
+      }],
+    })
+    render(
+      <MemoryRouter><AuthProvider><PortalDataProvider><VistaPreviaPerfilScreen /></PortalDataProvider></AuthProvider></MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Perfil Ada Lovelace' })).toBeInTheDocument()
+    expect(screen.getByText('Tributario · Principal')).toBeInTheDocument()
+    expect(screen.queryByText('Retirada del catálogo')).not.toBeInTheDocument()
+    expect(screen.queryByText('PRIVATE-LIC-123')).not.toBeInTheDocument()
+    expect(screen.queryByText('PRIVATE-ISSUER')).not.toBeInTheDocument()
+    expect(screen.queryByText('Número de licencia')).not.toBeInTheDocument()
+  })
+
+  it('blocks removal of the last primary and recovers by choosing the remaining specialty', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil, especialidades: [
+        { especialidad_id: 'one', codigo: 'ONE', nombre: 'Principal actual', categoria: null, activo_catalogo: true, es_principal: true, anios_experiencia: 3 },
+        { especialidad_id: 'two', codigo: 'TWO', nombre: 'Alternativa', categoria: null, activo_catalogo: true, es_principal: false, anios_experiencia: 5 },
+      ],
+    })
+    montarPantalla()
+    const primaryRow = (await screen.findByText('Principal actual', { selector: 'p' })).closest('li')!
+    await user.click(within(primaryRow).getByRole('button', { name: 'Quitar' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(updateMyCollaboratorProfile).not.toHaveBeenCalled()
+    expect(screen.getByText('Debes marcar exactamente una especialidad como principal.')).toBeInTheDocument()
+    const row = screen.getByText('Alternativa', { selector: 'p' }).closest('li')!
+    await user.click(within(row).getByRole('button', { name: 'Marcar como principal' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledOnce())
+    expect(updateMyCollaboratorProfile).toHaveBeenCalledWith({ especialidades: [
+      { especialidad_id: 'two', es_principal: true, anios_experiencia: 5 },
+    ] })
+  })
+
+  it.each([
+    { initial: null, next: '0', expected: 0 },
+    { initial: 7, next: '', expected: null },
+  ])('distinguishes unknown experience from explicit zero ($initial → $expected)', async ({ initial, next, expected }) => {
+    const user = userEvent.setup()
+    vi.mocked(getMyCollaboratorProfile).mockResolvedValue({
+      ...perfil, especialidades: [{
+        especialidad_id: '75000000-0000-4000-8000-000000000001', codigo: 'TRIBUTARIO',
+        nombre: 'Tributario', categoria: null, activo_catalogo: true, es_principal: true, anios_experiencia: initial,
+      }],
+    })
+    montarPantalla()
+    const years = await screen.findByLabelText('Años de experiencia en Tributario')
+    await user.clear(years)
+    if (next) await user.type(years, next)
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledOnce())
+    expect(updateMyCollaboratorProfile).toHaveBeenCalledWith({ especialidades: [{
+      especialidad_id: '75000000-0000-4000-8000-000000000001', es_principal: true, anios_experiencia: expected,
+    }] })
   })
 
   it('offers a retry when loading the persisted profile fails', async () => {

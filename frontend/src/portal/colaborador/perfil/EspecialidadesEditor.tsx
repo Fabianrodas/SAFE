@@ -5,38 +5,39 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card } from '@/portal/components/Card'
 import { validarEspecialidades } from '@/portal/colaborador/calculo'
-import { ESPECIALIDADES_PROFESIONALES, especialidadProfesionalPorId } from '@/portal/marketplace/catalogo'
+import type { SpecialtyCatalogDto } from '@/api/public'
 import type { EspecialidadColaboradorRelacion } from '@/portal/types'
 
-// Editor de especialidades del Colaborador (Sección 13.6). `EspecialidadProfesional` (catálogo del
-// marketplace) no tiene un campo `activo` propio — solo `EspecialidadColaboradorRelacion` (la relación
-// colaborador-especialidad) lo tiene. Por eso el combobox de "Agregar especialidad" lista todo el catálogo
-// (`ESPECIALIDADES_PROFESIONALES`, sin filtrar por `.activo`, que no existe en ese tipo) y solo excluye las
-// que ya están presentes en `value` para evitar duplicados desde la UI.
 type EspecialidadesEditorProps = {
+  catalogo: SpecialtyCatalogDto[]
   value: EspecialidadColaboradorRelacion[]
   onChange: (value: EspecialidadColaboradorRelacion[]) => void
   headingRef?: RefObject<HTMLHeadingElement>
-  readOnly?: boolean
+  mostrarValidacion?: boolean
 }
 
-export function EspecialidadesEditor({ value, onChange, headingRef, readOnly = false }: EspecialidadesEditorProps) {
-  const disponibles = ESPECIALIDADES_PROFESIONALES.filter(
+export function EspecialidadesEditor({ catalogo, value, onChange, headingRef, mostrarValidacion = true }: EspecialidadesEditorProps) {
+  const disponibles = catalogo.filter(
     (especialidad) => !value.some((relacion) => relacion.especialidadId === especialidad.id),
   )
 
-  const mensajeError = readOnly ? undefined : validarEspecialidades(value)
+  const mensajeError = mostrarValidacion ? validarEspecialidades(value) : undefined
 
   const handleAgregar = (especialidadId: string) => {
     if (!especialidadId || value.some((relacion) => relacion.especialidadId === especialidadId)) return
-    onChange([...value, { especialidadId, esPrincipal: false, aniosExperiencia: 0, activo: true }])
+    const especialidad = catalogo.find((item) => item.id === especialidadId)
+    if (!especialidad || value.length >= 50) return
+    onChange([...value, {
+      especialidadId, nombre: especialidad.nombre, catalogoActivo: true,
+      esPrincipal: false, aniosExperiencia: 0, activo: true,
+    }])
   }
 
   const handleMarcarPrincipal = (especialidadId: string) => {
     onChange(value.map((relacion) => ({ ...relacion, esPrincipal: relacion.especialidadId === especialidadId })))
   }
 
-  const handleAniosChange = (especialidadId: string, aniosExperiencia: number) => {
+  const handleAniosChange = (especialidadId: string, aniosExperiencia: number | null) => {
     onChange(
       value.map((relacion) =>
         relacion.especialidadId === especialidadId ? { ...relacion, aniosExperiencia } : relacion,
@@ -64,8 +65,7 @@ export function EspecialidadesEditor({ value, onChange, headingRef, readOnly = f
       ) : (
         <ul className="mt-3.5 flex flex-col gap-2.5">
           {value.map((relacion) => {
-            const especialidad = especialidadProfesionalPorId(relacion.especialidadId)
-            const nombre = especialidad?.nombre ?? relacion.especialidadId
+            const nombre = relacion.nombre ?? catalogo.find((item) => item.id === relacion.especialidadId)?.nombre ?? relacion.especialidadId
             return (
               <li
                 key={relacion.especialidadId}
@@ -78,6 +78,9 @@ export function EspecialidadesEditor({ value, onChange, headingRef, readOnly = f
                       Principal
                     </span>
                   )}
+                  {relacion.catalogoActivo === false && (
+                    <p className="mt-1 text-xs text-destructive">Retirada del catálogo. Quítala antes de guardar especialidades.</p>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Label htmlFor={`especialidad-anios-${relacion.especialidadId}`} className="sr-only">
@@ -87,10 +90,12 @@ export function EspecialidadesEditor({ value, onChange, headingRef, readOnly = f
                     id={`especialidad-anios-${relacion.especialidadId}`}
                     type="number"
                     min={0}
-                    value={relacion.aniosExperiencia}
+                    max={120}
+                    step={1}
+                    value={relacion.aniosExperiencia ?? ''}
+                    placeholder="Sin declarar"
                     onChange={(e) => {
-                      const valor = e.target.value === '' ? 0 : Number(e.target.value)
-                      handleAniosChange(relacion.especialidadId, Number.isFinite(valor) ? valor : 0)
+                      handleAniosChange(relacion.especialidadId, e.target.value === '' ? null : Number(e.target.value))
                     }}
                     className="w-20"
                   />

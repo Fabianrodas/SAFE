@@ -52,6 +52,9 @@ export function VistaPreviaPerfilScreen() {
       </div>
       <PerfilProfesionalContenido
         profesional={colaboradorPerfil}
+        especialidadesPublicas={ownProfile.profile.especialidades.filter((item) => item.activo_catalogo).map((item) => ({
+          id: item.especialidad_id, codigo: item.codigo, nombre: item.nombre, categoria: item.categoria ?? '',
+        }))}
         servicios={serviciosPropios}
         horarios={horariosPropios}
         resenas={resenasPropias}

@@ -45,6 +45,26 @@ export type ProfessionalApplicationResponse = {
   created_at: string
 }
 
+export type CollaboratorSpecialtyInput = {
+  especialidad_id: string
+  es_principal: boolean
+  anios_experiencia: number | null
+}
+
+export type SpecialtyCatalogDto = {
+  id: string
+  codigo: string
+  nombre: string
+  categoria: string | null
+}
+
+export type CollaboratorSpecialtyDto = CollaboratorSpecialtyInput & {
+  codigo: string
+  nombre: string
+  categoria: string | null
+  activo_catalogo: boolean
+}
+
 export type CollaboratorProfileDto = {
   id: string
   nombres: string
@@ -56,6 +76,11 @@ export type CollaboratorProfileDto = {
   area_especializacion: string
   profesion: string
   trabajo_actual: string | null
+  numero_licencia: string | null
+  entidad_emisora: string | null
+  credencial_presente: boolean
+  especialidades: CollaboratorSpecialtyDto[]
+  catalogo_especialidades: SpecialtyCatalogDto[]
   descripcion_profesional: string
   modalidad_atencion: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
   pais_atencion: string | null
@@ -69,6 +94,9 @@ export type CollaboratorProfileDto = {
 }
 
 export type CollaboratorProfilePatch = Partial<{
+  numero_licencia: string | null
+  entidad_emisora: string | null
+  especialidades: CollaboratorSpecialtyInput[]
   nombres: string
   apellidos: string
   telefono: string | null

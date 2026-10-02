@@ -287,12 +287,14 @@ export function calcularRendimientoMensual({
 export function validarEspecialidades(especialidades: EspecialidadColaboradorRelacion[]): string | null {
   const activas = especialidades.filter((e) => e.activo)
   if (activas.length === 0) return 'Debes tener al menos una especialidad activa.'
+  if (activas.length > 50) return 'Puedes asignar hasta 50 especialidades.'
+  if (activas.some((e) => e.catalogoActivo === false)) return 'Quita las especialidades retiradas del catálogo.'
   const principales = activas.filter((e) => e.esPrincipal)
   if (principales.length !== 1) return 'Debes marcar exactamente una especialidad como principal.'
   const ids = activas.map((e) => e.especialidadId)
   if (new Set(ids).size !== ids.length) return 'No puedes repetir la misma especialidad.'
-  if (especialidades.some((e) => e.aniosExperiencia < 0)) {
-    return 'Los años de experiencia no pueden ser negativos.'
+  if (activas.some((e) => e.aniosExperiencia !== null && (!Number.isInteger(e.aniosExperiencia) || e.aniosExperiencia < 0 || e.aniosExperiencia > 120))) {
+    return 'Ingresa un número entero de años entre 0 y 120 por especialidad.'
   }
   return null
 }

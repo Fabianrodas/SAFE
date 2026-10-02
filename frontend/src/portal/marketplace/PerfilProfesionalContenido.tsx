@@ -83,12 +83,6 @@ export function PerfilProfesionalContenido({
     { label: 'Experiencia', valor: `${profesional.aniosExperiencia} años` },
     { label: 'Disponibilidad semanal', valor: `${horarios.length} franjas` },
     { label: 'Calificación', valor: resumenCalificacion },
-    ...(modo === 'vista-previa' && profesional.numeroLicencia
-      ? [{ label: 'Número de licencia', valor: profesional.numeroLicencia }]
-      : []),
-    ...(modo === 'vista-previa' && profesional.entidadEmisora
-      ? [{ label: 'Entidad emisora', valor: profesional.entidadEmisora }]
-      : []),
   ]
 
   const cvEnlazable =

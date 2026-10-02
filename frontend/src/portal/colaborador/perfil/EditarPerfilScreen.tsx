@@ -15,7 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card } from '@/portal/components/Card'
 import { formatEstadoDisponibilidad, formatModalidadEtiqueta } from '@/portal/colaborador/formato'
-import { inicialesDeNombre } from '@/portal/colaborador/calculo'
+import { inicialesDeNombre, validarEspecialidades } from '@/portal/colaborador/calculo'
 import { EspecialidadesEditor } from '@/portal/colaborador/perfil/EspecialidadesEditor'
 import { ServiciosEditor } from '@/portal/colaborador/perfil/ServiciosEditor'
 import { DisponibilidadEditor } from '@/portal/colaborador/perfil/DisponibilidadEditor'
@@ -29,13 +29,8 @@ import { mapOwnCollaboratorProfile } from './profile-mapping'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 
-// Estado local del formulario. Copia editable de los campos de `usuario` y `colaborador` que Sección 13
-// del prompt agrupa como "Editar perfil". Las Tareas 6-8 (especialidades, servicios, disponibilidad) NO
-// forman parte de este tipo — viven en su propio estado (o, en el caso de servicios, sin estado local
-// alguno — sus mutaciones son inmediatas contra `PortalDataContext`, Tarea 7) dentro de sus propios
-// componentes. Especialidades se integra a este shell a través de la validación agregada en
-// `handleGuardar`; servicios no necesita esa compuerta porque cada acción del editor ya persiste al
-// instante.
+// Borrador local: perfil, credenciales y especialidades se guardan en una transacción.
+// Servicios y disponibilidad tienen sus propias fases de integración.
 type FormularioPerfil = {
   nombres: string
   apellidos: string
@@ -259,6 +254,10 @@ function construirActualizacionPerfil(
   if (formulario.aniosExperiencia !== inicial.aniosExperiencia) {
     patch.anios_experiencia = formulario.aniosExperiencia
   }
+  const licencia = formulario.numeroLicencia?.trim() || null
+  const emisora = formulario.entidadEmisora?.trim() || null
+  if (licencia !== (inicial.numeroLicencia?.trim() || null)) patch.numero_licencia = licencia
+  if (emisora !== (inicial.entidadEmisora?.trim() || null)) patch.entidad_emisora = emisora
   return patch
 }
 
@@ -349,6 +348,7 @@ function EditarPerfilForm({
   const informacionPersonalHeadingRef = useRef<HTMLHeadingElement>(null)
   const informacionProfesionalHeadingRef = useRef<HTMLHeadingElement>(null)
   const especialidadesHeadingRef = useRef<HTMLHeadingElement>(null)
+  const credencialesHeadingRef = useRef<HTMLHeadingElement>(null)
 
   // Nombres de las secciones que están bloqueando el guardado en el intento más reciente (vacío si no hubo
   // intento bloqueado, o si el guardado tuvo éxito). Alimenta el banner de resumen junto al footer sticky.
@@ -452,6 +452,19 @@ function EditarPerfilForm({
     const erroresPersonales = validarInformacionPersonal(formulario)
     const erroresProfesionales = validarInformacionProfesional(formulario)
     const todosLosErrores: Record<string, string> = { ...erroresPersonales, ...erroresProfesionales }
+    const especialidadesModificadas = !especialidadesIguales(especialidades, especialidadesIniciales)
+    const errorEspecialidades = especialidadesModificadas ? validarEspecialidades(especialidades) : null
+    const patch = construirActualizacionPerfil(formulario, formularioInicial)
+    const credencialesModificadas = 'numero_licencia' in patch || 'entidad_emisora' in patch
+    if (credencialesModificadas) {
+      const licencia = formulario.numeroLicencia?.trim() || ''
+      const emisora = formulario.entidadEmisora?.trim() || ''
+      if (Boolean(licencia) !== Boolean(emisora)) {
+        todosLosErrores.numeroLicencia = 'Completa el número de licencia y la entidad emisora, o deja ambos vacíos.'
+      }
+      if (licencia.length > 100) todosLosErrores.numeroLicencia = 'El número no puede superar 100 caracteres.'
+      if (emisora.length > 180) todosLosErrores.entidadEmisora = 'La entidad no puede superar 180 caracteres.'
+    }
 
     setErrores(todosLosErrores)
 
@@ -466,6 +479,10 @@ function EditarPerfilForm({
     if (Object.keys(erroresProfesionales).length > 0) {
       bloqueos.push({ nombre: 'Información profesional', ref: informacionProfesionalHeadingRef })
     }
+    if (errorEspecialidades) bloqueos.push({ nombre: 'Especialidades', ref: especialidadesHeadingRef })
+    if (todosLosErrores.numeroLicencia || todosLosErrores.entidadEmisora) {
+      bloqueos.push({ nombre: 'Credenciales', ref: credencialesHeadingRef })
+    }
     if (bloqueos.length > 0) {
       setSeccionesBloqueando(bloqueos.map((b) => b.nombre))
       const primeraRef = bloqueos[0].ref
@@ -479,7 +496,11 @@ function EditarPerfilForm({
     setSeccionesBloqueando([])
     setErrorGuardado(null)
     setGuardando(true)
-    const patch = construirActualizacionPerfil(formulario, formularioInicial)
+    if (especialidadesModificadas) {
+      patch.especialidades = especialidades.map((item) => ({
+        especialidad_id: item.especialidadId, es_principal: item.esPrincipal, anios_experiencia: item.aniosExperiencia,
+      }))
+    }
     if (Object.keys(patch).length === 0) {
       navigate('/app/perfil')
       return
@@ -862,19 +883,20 @@ function EditarPerfilForm({
       </Card>
 
       {/* 13.6 Especialidades */}
-      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <EspecialidadesEditor
+        catalogo={profile.catalogo_especialidades}
+        mostrarValidacion={!especialidadesIguales(especialidades, especialidadesIniciales)}
         value={especialidades}
         onChange={setEspecialidades}
         headingRef={especialidadesHeadingRef}
-        readOnly
       />
 
       {/* 13.7 Servicios */}
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <ServiciosEditor />
       </fieldset>
       <p className="-mt-3 text-[12px] text-ink-500">
-        Especialidades y servicios se administrarán desde esta pantalla cuando la edición esté disponible.
+        Los servicios se podrán editar cuando su administración esté disponible.
       </p>
 
       {/* 13.4 CV */}
@@ -911,34 +933,41 @@ function EditarPerfilForm({
       </p>
 
       {/* 13.5 Credenciales */}
-      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <Card as="section" padding="lg">
-        <h2 className="text-[16px] font-semibold text-ink-900">Credenciales</h2>
+        <h2 ref={credencialesHeadingRef} tabIndex={-1} className="text-[16px] font-semibold text-ink-900">Credenciales</h2>
+        <p className="mt-2 text-[12px] text-ink-500">Datos privados declarados. No acreditan una habilitación verificada.</p>
         <div className="mt-3.5 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
           <div>
             <Label htmlFor="perfil-num-licencia">Número de licencia</Label>
             <Input
               id="perfil-num-licencia"
+              maxLength={100}
               value={formulario.numeroLicencia ?? ''}
               onChange={(e) => actualizar('numeroLicencia', e.target.value || undefined)}
               className="mt-1.5"
               placeholder="Opcional"
             />
+            <FieldError message={errores.numeroLicencia} />
           </div>
           <div>
             <Label htmlFor="perfil-entidad-emisora">Entidad emisora</Label>
             <Input
               id="perfil-entidad-emisora"
+              maxLength={180}
               value={formulario.entidadEmisora ?? ''}
               onChange={(e) => actualizar('entidadEmisora', e.target.value || undefined)}
               className="mt-1.5"
               placeholder="Opcional"
             />
+            <FieldError message={errores.entidadEmisora} />
           </div>
         </div>
 
-        <div className="mt-4.5">
+        <fieldset disabled className="m-0 mt-4.5 min-w-0 border-0 p-0">
           <span className="text-sm font-medium text-ink-900">Archivo de credencial</span>
+          <p className="mt-1 text-[12px] text-ink-500">
+            {colaboradorPerfil.credencialPresente ? 'Cargada · acceso privado' : 'No cargada'}
+          </p>
           <input
             ref={credencialInputRef}
             type="file"
@@ -980,11 +1009,10 @@ function EditarPerfilForm({
           )}
           <p className="mt-1.5 text-[12px] text-ink-500">PDF, JPG o PNG. Máx. 10 MB.</p>
           <FieldError message={errorCredencial} />
-        </div>
+        </fieldset>
       </Card>
-      </fieldset>
       <p className="-mt-3 text-[12px] text-ink-500">
-        Las credenciales se administrarán desde una sección segura del perfil.
+        El archivo de credencial se administrará desde una sección segura del perfil.
       </p>
 
       {/* 13.8 Disponibilidad */}

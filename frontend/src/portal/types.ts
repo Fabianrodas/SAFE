@@ -260,8 +260,10 @@ export type EspecialidadProfesional = {
 
 export type EspecialidadColaboradorRelacion = {
   especialidadId: string
+  nombre?: string
+  catalogoActivo?: boolean
   esPrincipal: boolean
-  aniosExperiencia: number
+  aniosExperiencia: number | null
   activo: boolean
 }
 
@@ -283,6 +285,7 @@ export type ColaboradorMarketplace = {
   aniosExperiencia: number
   cvVisible: boolean
   cvPresente?: boolean
+  credencialPresente?: boolean
   estadoDisponibilidad: 'DISPONIBLE' | 'NO_DISPONIBLE'
   visibleMarketplace: boolean
   estado: 'ACTIVO' | 'SUSPENDIDO' | 'INACTIVO'
