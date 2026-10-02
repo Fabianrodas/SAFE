@@ -1,5 +1,18 @@
 # CURRENT STATE
 
+## Checkpoint 2026-10-02 - COL-S6-12 perfil publico y privacidad
+
+- **Estado:** fase implementada, validaciones automatizadas y revisión independiente terminadas. Se mantiene el QA manual acumulado pendiente; la autorización expresa de continuar permite abrir ADM-S2-01 sin presentar ese QA como aprobación manual.
+- **Contrato publico:** D44: CV solo expone URL cuando `cv_visible=true`; nunca se publican archivo de credencial, numero de licencia ni entidad emisora. La foto de perfil solo se serializa con URL HTTPS absoluta; se descartan claves internas, rutas relativas y el sentinel `private-asset://`. No hubo migración; Alembic continúa en `0026_col_notif_prefs`.
+- **Backend:** la ficha pública valida URL absoluta HTTPS de CV/foto, host presente y ausencia de credenciales embebidas. La prueba de integración conserva una URL externa válida y demuestra que locators internos de CV y foto quedan fuera del JSON. También verifica snapshot de campos sensibles, CV invisible y perfil suspendido oculto.
+- **Frontend:** los documentos públicos rechazan rutas relativas, protocolos inseguros o inválidos y permiten HTTPS/blob válidos. La vista previa no ofrece credenciales; cuando el CV está marcado público pero no hay enlace seguro, muestra un estado claro. El E2E de Marketplace fuerza locator privado, recarga, verifica que no se convierte en enlace y vuelve a comprobar el URL HTTPS.
+- **Pruebas:** backend `check.py` 7/7 puertas y pytest 434/434 (temporal dedicado dentro de `backend/`); Vitest 211/211 en 38 archivos; ESLint 0 errores y 77 avisos existentes; `build:ci` PASS con aviso conocido de bundle principal de ~1,278 kB; Playwright de producción con API real 44/44. Chrome DevTools MCP no disponible; se usó el runner Playwright documentado.
+- **Revisión independiente:** el primer pase encontró posible fuga de locator de foto. Se reprodujo en rojo, se corrigió con proyección HTTPS y prueba de integración, y el segundo pase no encontró hallazgos. `git diff --check` queda registrado al cierre.
+- **Ruling:** las claves privadas de foto también se omiten en el perfil público porque D50 mantiene uploads privados y los datos actuales no definen un consentimiento separado para publicar un locator; URLs absolutas HTTPS siguen siendo aptas para fotos públicas. Riesgo residual si existen URLs heredadas HTTP: dejan de exponerse hasta migrarlas a HTTPS.
+- **QA manual acumulada de COL-S6-12:** validar un perfil Empresa con CV público HTTPS, perfil con `cv_visible=false`, perfil visible sin locator seguro, foto pública HTTPS y cuenta suspendida/no visible; confirmar que licencia, emisor, credencial y claves internas nunca aparecen; revisar preview, refresh y copy.
+- **Commits COL-S6-12:** `1fa6328` backend/API; `29ed97b` UI y tests unitarios; `a064366` cobertura E2E. Este checkpoint se guarda en commit documental aparte; no se hizo push.
+- **Siguiente fase:** ADM-S2-01, orden 55/86, autorización server-side y step-up admin. D13 permanece pendiente de ruling autónomo antes de tocar autorización/MFA.
+
 ## Checkpoint 2026-10-02 - COL-S6-10 implementada y verificada
 
 - **Contrato API:** `GET /api/v1/collaborators/me/dashboard` deriva perfil y permisos de la sesión. Un agregado SQL acotado entrega KPIs, serie semanal, calificación publicada y una solicitud reciente con proyección segura; no incluye contacto ni descripción privada de la empresa. No hubo migración; Alembic head/current permanece en `0026_col_notif_prefs`.
