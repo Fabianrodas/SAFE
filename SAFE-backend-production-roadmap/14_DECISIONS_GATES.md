@@ -6,7 +6,7 @@ Este archivo se actualiza durante ejecución. No borrar decisiones antiguas; mar
 |---|---|---|---|
 | D01 | Representante legal en Empresa | CLOSED | El onboarding vigente exige nombre y cedula; se toma ese contrato como alcance. Se persiste en relacion normalizada 1:1 por empresa. La cedula no se incluye en auditoria ni en respuesta de creacion; la lectura de empresas propias la expone solo al propietario autenticado. Sin checksum no aprobado. |
 | D02 | `formulario` de obligación | OPEN | Persistente vs copy derivado |
-| D03 | Preferencias por categoría de colaborador | RECOMMENDED | Añadir persistencia normalizada |
+| D03 | Preferencias por categoría de colaborador | CLOSED | Se aprueba `preferencia_notificacion_colaborador`, con una fila única por colaborador/categoría, flags de correo y frecuencia validados contra las cinco categorías y frecuencias que ya presenta el portal. El API deriva el colaborador de la sesión y devuelve defaults del servidor equivalentes al fixture hasta que cada categoría se personalice; el inbox usa `notificacion_colaborador`. El correo usa solo el sink local en local/test; D07 sigue abierto y no se habilita proveedor productivo. |
 | D04 | Comunicaciones/email templates de Admin | OPEN | Confirmar alcance productivo |
 | D05 | Alertas de seguridad Admin | OPEN | Derivar de logs/incidencias vs entidad propia |
 | D06 | Proveedor de pago real | OPEN | Mock primero; proveedor real requiere decisión/costos |
