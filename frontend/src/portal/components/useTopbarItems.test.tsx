@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getCollaboratorNotifications,
@@ -23,6 +23,19 @@ const item = {
   id: 'notice-a', tipo: 'NEW_REQUEST', titulo: 'Nueva solicitud', mensaje: 'Revisa tu bandeja.',
   prioridad: 'ALTA', leida: false, enlace_destino: '/app/solicitudes',
   created_at: '2026-10-02T12:00:00Z',
+}
+
+function CollaboratorFeeds() {
+  const topbar = useNotificationItems()
+  const history = useNotificationItems(true)
+  return (
+    <>
+      <span data-testid="topbar-notification-tone">{topbar.items[0]?.tono}</span>
+      <button type="button" onClick={() => void history.items[0]?.onSelect?.()}>
+        Mark read from history
+      </button>
+    </>
+  )
 }
 
 describe('collaborator notification feed', () => {
@@ -51,5 +64,16 @@ describe('collaborator notification feed', () => {
     const { result } = renderHook(() => useNotificationItems())
     expect(result.current.items.some((notice) => notice.id === 'notice-a')).toBe(false)
     expect(getCollaboratorNotifications).not.toHaveBeenCalled()
+  })
+
+  it('synchronizes a read action from the history feed back to the topbar feed', async () => {
+    render(<CollaboratorFeeds />)
+    await waitFor(() => expect(getCollaboratorNotifications).toHaveBeenCalledTimes(2))
+    expect(screen.getByTestId('topbar-notification-tone')).toHaveTextContent('atencion')
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Mark read from history' })))
+
+    expect(markCollaboratorNotificationRead).toHaveBeenCalledWith('notice-a')
+    await waitFor(() => expect(screen.getByTestId('topbar-notification-tone')).toHaveTextContent('neutro'))
   })
 })

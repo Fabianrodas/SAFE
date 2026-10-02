@@ -60,6 +60,30 @@ describe('collaborator notification settings', () => {
       .toHaveAttribute('aria-checked', 'false')
   })
 
+  it('disables every category while a preference change is saving', async () => {
+    let resolveUpdate!: (value: CollaboratorNotificationPreferences['items'][number]) => void
+    const pendingUpdate = new Promise<CollaboratorNotificationPreferences['items'][number]>(
+      (resolve) => { resolveUpdate = resolve },
+    )
+    vi.mocked(updateCollaboratorNotificationPreference).mockReturnValue(pendingUpdate)
+    renderSettings()
+    const requestToggle = await screen.findByRole('switch', {
+      name: 'Correo: Nuevas solicitudes de citas',
+    })
+    const reviewFrequency = await screen.findByRole('combobox', {
+      name: 'Frecuencia: Nuevas valoraciones',
+    })
+
+    fireEvent.click(requestToggle)
+
+    try {
+      await waitFor(() => expect(requestToggle).toBeDisabled())
+      expect(reviewFrequency).toBeDisabled()
+    } finally {
+      resolveUpdate({ categoria: 'NEW_REQUEST', correo_activo: false, frecuencia: 'INMEDIATA' })
+    }
+  })
+
   it('shows a retry action instead of seed values when loading fails', async () => {
     vi.mocked(getCollaboratorNotificationPreferences)
       .mockRejectedValueOnce(new Error('Servicio temporalmente no disponible.'))

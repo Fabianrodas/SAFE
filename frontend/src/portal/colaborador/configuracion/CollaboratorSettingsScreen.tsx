@@ -199,7 +199,7 @@ export function CollaboratorSettingsScreen() {
           {FILAS_NOTIFICACION.map((fila) => {
             const pref = notificationPreferences.preferences.find((p) => p.categoria === fila.categoria)
             if (!pref) return null
-            const saving = notificationPreferences.savingCategory === fila.categoria
+            const saving = notificationPreferences.savingCategory !== null
             return (
               <div
                 key={fila.categoria}

@@ -28,7 +28,17 @@ function PortalTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const notificationFeed = useNotificationItems()
   const notificationItems = notificationFeed.items
 
-  const togglePanel = (panel: OpenPanel) => setOpenPanel((current) => (current === panel ? null : panel))
+  const togglePanel = (panel: OpenPanel) => {
+    if (
+      panel === 'notifications'
+      && openPanel !== panel
+      && esColaborador
+      && !notificationFeed.isLoading
+    ) {
+      notificationFeed.reload()
+    }
+    setOpenPanel((current) => (current === panel ? null : panel))
+  }
 
   const irAAlertas = () => {
     setOpenPanel(null)

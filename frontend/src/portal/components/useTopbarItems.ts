@@ -14,6 +14,8 @@ import { HOY_OBLIGACIONES } from '@/portal/obligaciones/calculo'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import type { PanelItem } from './NotificationsPanel'
 
+const COLLABORATOR_NOTIFICATION_READ_EVENT = 'safe:collaborator-notification-read'
+
 export function useAlertItems(): PanelItem[] {
   const { empresaActiva, obligacionesEmpresa, serverOwnedCompanyIds } = usePortalData()
   const persisted = serverOwnedCompanyIds.has(empresaActiva.id)
@@ -75,6 +77,22 @@ export function useNotificationItems(processRemindersOnLoad = false) {
     }
   }, [esColaborador, feedKey, processRemindersOnLoad])
 
+  useEffect(() => {
+    if (!esColaborador) return
+    const handleCollaboratorNotificationRead = (event: Event) => {
+      const notificationId = (event as CustomEvent<{ id?: string }>).detail?.id
+      if (!notificationId) return
+      setPersistedItems((current) => current.map((notice) =>
+        notice.id === notificationId ? { ...notice, leida: true } : notice,
+      ))
+    }
+    window.addEventListener(COLLABORATOR_NOTIFICATION_READ_EVENT, handleCollaboratorNotificationRead)
+    return () => window.removeEventListener(
+      COLLABORATOR_NOTIFICATION_READ_EVENT,
+      handleCollaboratorNotificationRead,
+    )
+  }, [esColaborador])
+
   const isPersistedFeed = esEmpresaPersistida || esColaborador
   const items: PanelItem[] = isPersistedFeed
     ? loadedKey === feedKey ? persistedItems.map((item) => ({
@@ -90,9 +108,15 @@ export function useNotificationItems(processRemindersOnLoad = false) {
             try {
                 if (esColaborador) await markCollaboratorNotificationRead(item.id)
                 else await markNotificationRead(item.id)
-                setPersistedItems((current) => current.map((notice) =>
-                  notice.id === item.id ? { ...notice, leida: true } : notice,
-                ))
+                if (esColaborador) {
+                  window.dispatchEvent(new CustomEvent(COLLABORATOR_NOTIFICATION_READ_EVENT, {
+                    detail: { id: item.id },
+                  }))
+                } else {
+                  setPersistedItems((current) => current.map((notice) =>
+                    notice.id === item.id ? { ...notice, leida: true } : notice,
+                  ))
+                }
                 setLoadError(null)
               } catch (cause) {
                 setLoadError(cause instanceof Error ? cause.message : 'No se pudo marcar la notificación como leída.')
