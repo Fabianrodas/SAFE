@@ -34,10 +34,10 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
+- [x] **1. Reconstruir contexto.** Plan, Git y fuentes revisados; dependencias completadas por agente. La QA manual acumulada continúa pendiente para el cierre global según autorización explícita del usuario.
+- [x] **2. Baseline antes de cambiar código.** Backend `check.py` 7/7 y pytest 432; Vitest 195; ESLint sin errores; build y Playwright 43/43 PASS en el checkpoint anterior.
+- [x] **3. Capturar comportamiento actual.** El catálogo Colaborador usa datos estáticos; preferencias genéricas, cambio de contraseña y MFA simulan éxito local. Exportación y baja no están integradas y corresponden a PROD-13.
+- [x] **4. Definir contrato mínimo.** `GET /api/v1/collaborators/me/tutorials`, basado en sesión y perfil aprobado, devuelve publicaciones de audiencia COLABORADOR/TODOS, máximo 200; ajustes reutilizan los endpoints de cuenta existentes.
 - [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
 - [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
 - [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.

@@ -13,6 +13,16 @@
 - **Commits COL-S6-10:** `cc92da1` agregado/API; `9cbf7db` pruebas backend y runner; `97fb454` integración frontend y Vitest; `56b0b26` Playwright; `90db9d1` fix de fecha local y regresión. El checkpoint documental se guarda aparte. No hacer push.
 - **Siguiente fase:** COL-S3-11 — tutoriales y configuración colaborador. Las dependencias COL-S2-03 y UE-S3-05 constan terminadas por agente; su QA manual permanece acumulada para el cierre global.
 
+## Fase activa 2026-10-02 - COL-S3-11 tutoriales y configuración colaborador
+
+- **Reconstrucción/baseline:** plan COL-S3-11 leído; dependencias COL-S2-03 y UE-S3-05 terminadas por agente, con QA manual diferida por la autorización vigente. En el checkpoint inmediatamente anterior: backend 432/432 y 7/7 gates; frontend 195/195, lint 0 errores, build PASS; Playwright integral 43/43.
+- **Comportamiento encontrado:** Empresa ya consume `GET /api/v1/me/tutorials`; `/app/tutoriales` de Colaborador aún usa un catálogo estático sin medios. El backend ofrece account, password, preferences y MFA. La pantalla Colaborador aún simulaba guardar contraseña, modo guiado, MFA, exportación y baja; las notificaciones por categoría ya usan API.
+- **Contrato decidido:** `GET /api/v1/collaborators/me/tutorials` deriva el usuario de sesión y requiere perfil activo/aprobado. Solo devuelve tutoriales `PUBLICADO` con audiencia `COLABORADOR` o `TODOS`, ordenados y limitados a 200. La UI usa la cuadrícula/filtros/modal existentes.
+- **Configuración decidida:** reutilizar `/account/preferences` para `modo_guiado`, `/account/password/change` para contraseña y los endpoints MFA actuales con contraseña/código TOTP; al cambiar contraseña o MFA, cerrar sesión como hace la configuración Empresa. Tema permanece local.
+- **Ruling:** incluir `TODOS` junto a `COLABORADOR`, porque el enum de audiencia ya define contenido global; el costo si la interpretación del producto difiere es que tutoriales globales serán visibles a colaboradores, nunca borradores ni otra audiencia privada. Sin migración.
+- **Ruling:** no implementar exportación/baja en esta fase porque el mapa de integración las asigna al hardening de privacidad PROD-13; se reemplazarán las falsas acciones de memoria por estado pendiente/inactivo. El costo si se amplía el alcance es que esas operaciones continúan indisponibles hasta PROD-13.
+- **Siguiente acción:** escribir y ejecutar pruebas backend y frontend en RED para aislamiento de audiencia y persistencia de configuración antes de cambiar producción.
+
 ## Historial COL-S6-09
 
 - Preferencias server-side por categoría, inbox privado propio, estado de lectura y entrega inmediata local/test. Migración `0026_collaborator_notification_preferences`; `safe_dev` y `safe_test` quedaron en `0026_col_notif_prefs`.
