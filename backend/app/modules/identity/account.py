@@ -16,6 +16,7 @@ from app.core.config import Settings
 from app.core.errors import (
     BadRequestError,
     ConflictError,
+    ForbiddenError,
     ServiceUnavailableError,
     UnauthenticatedError,
 )
@@ -108,6 +109,10 @@ _UPSERT_PREFERENCES = text(
 _MFA_SECRET = text(
     "SELECT pgp_sym_decrypt(mfa_secret_enc, :key) FROM public.usuario "
     "WHERE usuario_id=:user_id AND mfa_secret_enc IS NOT NULL"
+)
+_ACCOUNT_ROLE = text(
+    "SELECT r.codigo FROM public.usuario u JOIN public.rol r ON r.rol_id=u.rol_id "
+    "WHERE u.usuario_id=:user_id AND u.estado='ACTIVO' AND u.deleted_at IS NULL"
 )
 _SETUP_MFA = text(
     "UPDATE public.usuario SET mfa_secret_enc=pgp_sym_encrypt(:secret, :key, "
@@ -367,6 +372,12 @@ async def disable_mfa(
     payload: MfaDisableRequest,
     settings: Settings,
 ) -> None:
+    role = await session.scalar(_ACCOUNT_ROLE, {"user_id": user_id})
+    if role == "ADMIN":
+        raise ForbiddenError(
+            "ADMIN_MFA_ENFORCED",
+            "La autenticacion en dos pasos es obligatoria para administradores.",
+        )
     secret = await _get_mfa_secret(session, user_id, settings)
     step = valid_totp_step(secret, payload.code)
     if step is None:

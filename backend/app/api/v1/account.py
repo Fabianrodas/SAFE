@@ -3,11 +3,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, ForbiddenError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.account import (
     disable_mfa,
@@ -40,6 +41,25 @@ CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session
 CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 
 
+async def require_admin_mfa_for_account(uow: Uow, authenticated: CurrentSession) -> None:
+    row = (
+        await uow.session.execute(
+            text(
+                "SELECT r.codigo,u.mfa_habilitado FROM public.usuario u "
+                "JOIN public.rol r ON r.rol_id=u.rol_id WHERE u.usuario_id=:id"
+            ),
+            {"id": authenticated.user_id},
+        )
+    ).one_or_none()
+    if row is not None and row[0] == "ADMIN" and not row[1]:
+        raise ForbiddenError(
+            "ADMIN_MFA_REQUIRED", "Activa MFA para acceder a las funciones de tu cuenta."
+        )
+
+
+AdminMfaReady = Annotated[None, Depends(require_admin_mfa_for_account)]
+
+
 def _clear_auth_cookies(response: Response, request: Request) -> None:
     settings = request.app.state.settings
     response.delete_cookie(
@@ -59,7 +79,9 @@ def _clear_auth_cookies(response: Response, request: Request) -> None:
 
 
 @router.get("", response_model=AccountResponse)
-async def get_account(uow: Uow, authenticated: CurrentSession) -> AccountResponse:
+async def get_account(
+    uow: Uow, authenticated: CurrentSession, _mfa_ready: AdminMfaReady
+) -> AccountResponse:
     return await read_account(uow.session, authenticated.user_id)
 
 
@@ -70,6 +92,7 @@ async def patch_account(
     response: Response,
     uow: Uow,
     authenticated: CurrentSession,
+    _mfa_ready: AdminMfaReady,
     _csrf: CsrfProtected,
 ) -> AccountResponse:
     adapter: EmailAdapter | None = getattr(request.app.state, "email_adapter", None)
@@ -100,6 +123,7 @@ async def password_change(
     response: Response,
     uow: Uow,
     authenticated: CurrentSession,
+    _mfa_ready: AdminMfaReady,
     _csrf: CsrfProtected,
 ) -> Response:
     await change_password(uow.session, authenticated.user_id, payload)
@@ -110,7 +134,9 @@ async def password_change(
 
 
 @router.get("/preferences", response_model=PreferencesResponse)
-async def get_preferences(uow: Uow, authenticated: CurrentSession) -> PreferencesResponse:
+async def get_preferences(
+    uow: Uow, authenticated: CurrentSession, _mfa_ready: AdminMfaReady
+) -> PreferencesResponse:
     result = await read_preferences(uow.session, authenticated.user_id)
     await uow.commit()
     return result
@@ -121,6 +147,7 @@ async def patch_preferences(
     payload: PreferencesPatchRequest,
     uow: Uow,
     authenticated: CurrentSession,
+    _mfa_ready: AdminMfaReady,
     _csrf: CsrfProtected,
 ) -> PreferencesResponse:
     result = await update_preferences(uow.session, authenticated.user_id, payload)

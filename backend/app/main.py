@@ -12,6 +12,7 @@ from app.api.middleware import (
     SecurityHeadersMiddleware,
 )
 from app.api.v1.account import router as account_router
+from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.catalogs import router as catalogs_router
 from app.api.v1.collaborators import router as collaborators_router
@@ -123,6 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(financial_drafts_router, prefix=settings.api_v1_prefix)
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
     app.include_router(account_router, prefix=settings.api_v1_prefix)
+    app.include_router(admin_router, prefix=settings.api_v1_prefix)
     app.include_router(catalogs_router, prefix=settings.api_v1_prefix)
     app.include_router(companies_router, prefix=settings.api_v1_prefix)
     app.include_router(collaborators_router, prefix=settings.api_v1_prefix)

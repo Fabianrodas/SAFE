@@ -167,7 +167,9 @@ async def _load_user(
         ciudad=row["ciudad"] or "",
         role=role,
         mfa_enabled=row["mfa_habilitado"],
-        permissions=list(permissions.scalars()),
+        permissions=(
+            list(permissions.scalars()) if role != "ADMIN" or row["mfa_habilitado"] else []
+        ),
         profile_state=profile_state,
         active_company_id=row["active_company_id"],
         collaborator_id=row["collaborator_id"],

@@ -103,8 +103,8 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
     assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 9
-    # 0023 adds the icon allowlist and paired idempotency metadata constraints.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 23
+    # 0023/0027 add paired idempotency constraints and bounded step-up attempts.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 24
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 1
     assert sync_connection.execute(
         text(
@@ -175,6 +175,62 @@ def test_collaborator_notification_preferences_migration_is_reversible_and_const
         .all()
     )
     assert functions >= BASELINE_FUNCTIONS
+
+
+def test_admin_step_up_migration_seeds_permission_and_is_reversible(
+    migrated_database: str, sync_connection: Connection
+) -> None:
+    config = alembic_config(migrated_database)
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_schema='public' AND table_name='sesion_usuario' "
+            "AND column_name IN ('admin_step_up_at','admin_step_up_attempts',"
+            "'admin_step_up_locked_until')",
+        )
+        == 3
+    )
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM public.rol_permiso rp "
+            "JOIN public.rol r ON r.rol_id=rp.rol_id AND r.codigo='ADMIN' "
+            "JOIN public.permiso p ON p.permiso_id=rp.permiso_id "
+            "WHERE p.codigo='ADMIN_ACCESS' AND p.activo",
+        )
+        == 1
+    )
+
+    sync_connection.commit()
+    command.downgrade(config, "0026_col_notif_prefs")
+    try:
+        assert (
+            scalar(
+                sync_connection,
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_schema='public' AND table_name='sesion_usuario' "
+                "AND column_name IN ('admin_step_up_at','admin_step_up_attempts',"
+                "'admin_step_up_locked_until')",
+            )
+            == 0
+        )
+        assert (
+            scalar(
+                sync_connection,
+                "SELECT count(*) FROM public.permiso WHERE codigo='ADMIN_ACCESS'",
+            )
+            == 0
+        )
+        assert (
+            sync_connection.execute(
+                text("SELECT version_num FROM public.alembic_version")
+            ).scalar_one()
+            == "0026_col_notif_prefs"
+        )
+    finally:
+        sync_connection.commit()
+        command.upgrade(config, "head")
 
 
 def test_security_critical_constraints_survive_the_baseline(sync_connection: Connection) -> None:
