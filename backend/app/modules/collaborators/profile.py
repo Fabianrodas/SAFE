@@ -8,11 +8,12 @@ from sqlalchemy import column, func, table, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_change
-from app.core.errors import ForbiddenError, UnauthenticatedError
+from app.core.errors import ForbiddenError, UnauthenticatedError, UnprocessableError
 from app.modules.collaborators.schemas import (
     CollaboratorProfilePatchRequest,
     CollaboratorProfileResponse,
 )
+from app.modules.collaborators.specialties import get_specialty_context, replace_specialty_set
 
 _ACTOR_ROLE = text(
     "SELECT r.codigo AS role FROM public.usuario u "
@@ -29,7 +30,8 @@ _OWN_PROFILE = text(
            c.pais_atencion, c.ciudad_atencion, c.zona_horaria,
            c.tarifa_referencial, c.anios_experiencia, c.cv_url IS NOT NULL AS cv_presente,
            c.cv_visible,
-           c.estado_disponibilidad
+           c.estado_disponibilidad,c.numero_licencia,c.entidad_emisora,
+           c.archivo_credencial_url IS NOT NULL AS credencial_presente
     FROM public.usuario u
     JOIN public.rol r ON r.rol_id=u.rol_id AND r.codigo='COLABORADOR' AND r.activo
     JOIN public.colaborador c ON c.usuario_id=u.usuario_id AND c.estado='ACTIVO'
@@ -58,6 +60,8 @@ _UPDATE_COLLABORATOR_COLUMNS = {
     "zona_horaria": "zona_horaria",
     "tarifa_referencial": "tarifa_referencial",
     "anios_experiencia": "anios_experiencia",
+    "numero_licencia": "numero_licencia",
+    "entidad_emisora": "entidad_emisora",
 }
 _USER_TABLE = table(
     "usuario",
@@ -84,6 +88,8 @@ _COLLABORATOR_TABLE = table(
     column("zona_horaria"),
     column("tarifa_referencial"),
     column("anios_experiencia"),
+    column("numero_licencia"),
+    column("entidad_emisora"),
     column("updated_at"),
     schema="public",
 )
@@ -120,6 +126,7 @@ async def get_own_collaborator_profile(
     session: AsyncSession, user_id: UUID
 ) -> CollaboratorProfileResponse:
     row = await _require_own_profile(session, user_id)
+    row.update(await get_specialty_context(session, row["id"]))
     return CollaboratorProfileResponse.model_validate(row)
 
 
@@ -128,6 +135,14 @@ async def update_own_collaborator_profile(
 ) -> CollaboratorProfileResponse:
     current = await _require_own_profile(session, user_id, lock=True)
     updates = payload.model_dump(exclude_unset=True)
+    updates.pop("especialidades", None)
+    if {"numero_licencia", "entidad_emisora"}.intersection(updates):
+        number = updates.get("numero_licencia", current["numero_licencia"])
+        issuer = updates.get("entidad_emisora", current["entidad_emisora"])
+        if bool(number) != bool(issuer):
+            raise UnprocessableError(
+                "CREDENTIAL_INCOMPLETE", "Indica el número de licencia y su entidad emisora juntos."
+            )
     user_updates = {
         key: updates[key]
         for key in _UPDATE_USER_COLUMNS
@@ -173,5 +188,8 @@ async def update_own_collaborator_profile(
             before={key: _audit_value(current[key]) for key in collaborator_updates},
             after={key: _audit_value(value) for key, value in collaborator_updates.items()},
         )
+
+    if payload.especialidades is not None:
+        await replace_specialty_set(session, current["id"], user_id, payload.especialidades)
 
     return await get_own_collaborator_profile(session, user_id)

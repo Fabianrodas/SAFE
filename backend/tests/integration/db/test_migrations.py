@@ -327,7 +327,7 @@ def test_marketplace_reservation_migration_downgrades_and_reapplies_cleanly(
         command.upgrade(config, "head")
     assert (
         sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
-        == "0021_collaborator_activation"
+        == ScriptDirectory.from_config(config).get_current_head()
     )
 
 
@@ -358,23 +358,28 @@ def test_collaborator_activation_migration_prevents_downgrade_with_live_tokens(
     )
     sync_connection.commit()
 
-    with pytest.raises(
-        SQLAlchemyError, match="Cannot downgrade while collaborator activation tokens exist"
-    ):
-        command.downgrade(config, "0020_prof_app_files")
+    try:
+        with pytest.raises(
+            SQLAlchemyError, match="Cannot downgrade while collaborator activation tokens exist"
+        ):
+            command.downgrade(config, "0020_prof_app_files")
 
-    sync_connection.commit()
-    assert (
-        sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
-        == "0021_collaborator_activation"
-    )
-    sync_connection.execute(
-        text("DELETE FROM public.token_usuario WHERE token_hash=:token"), {"token": token_hash}
-    )
-    sync_connection.execute(
-        text("DELETE FROM public.usuario WHERE usuario_id=:user"), {"user": user_id}
-    )
-    sync_connection.commit()
+        sync_connection.commit()
+        assert (
+            sync_connection.execute(
+                text("SELECT version_num FROM public.alembic_version")
+            ).scalar_one()
+            == ScriptDirectory.from_config(config).get_current_head()
+        )
+    finally:
+        sync_connection.rollback()
+        sync_connection.execute(
+            text("DELETE FROM public.token_usuario WHERE token_hash=:token"), {"token": token_hash}
+        )
+        sync_connection.execute(
+            text("DELETE FROM public.usuario WHERE usuario_id=:user"), {"user": user_id}
+        )
+        sync_connection.commit()
     command.downgrade(config, "0020_prof_app_files")
     assert (
         sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
@@ -383,7 +388,7 @@ def test_collaborator_activation_migration_prevents_downgrade_with_live_tokens(
     command.upgrade(config, "head")
     assert (
         sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
-        == "0021_collaborator_activation"
+        == ScriptDirectory.from_config(config).get_current_head()
     )
 
 

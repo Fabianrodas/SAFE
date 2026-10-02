@@ -175,7 +175,8 @@ async def test_profile_reads_only_authenticated_collaborator_fields(
     assert "visible_marketplace" not in profile
     assert "estado" not in profile
     assert "cv_url" not in profile
-    assert "numero_licencia" not in profile
+    assert profile["numero_licencia"] is None
+    assert "archivo_credencial_url" not in profile
     await _cleanup(
         db_session,
         user_ids=[own_id, other_id],

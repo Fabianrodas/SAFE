@@ -7,6 +7,31 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
+class SpecialtyCatalogItem(BaseModel):
+    id: UUID
+    codigo: str
+    nombre: str
+    categoria: str | None
+
+
+class CollaboratorSpecialtyResponse(BaseModel):
+    especialidad_id: UUID
+    codigo: str
+    nombre: str
+    categoria: str | None
+    activo_catalogo: bool
+    es_principal: bool
+    anios_experiencia: int | None
+
+
+class CollaboratorSpecialtyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    especialidad_id: UUID
+    es_principal: bool = Field(strict=True)
+    anios_experiencia: int | None = Field(default=None, strict=True, ge=0, le=120)
+
+
 class CollaboratorProfileResponse(BaseModel):
     id: UUID
     nombres: str
@@ -28,6 +53,11 @@ class CollaboratorProfileResponse(BaseModel):
     cv_presente: bool
     cv_visible: bool
     estado_disponibilidad: Literal["DISPONIBLE", "NO_DISPONIBLE"]
+    numero_licencia: str | None
+    entidad_emisora: str | None
+    credencial_presente: bool
+    especialidades: list[CollaboratorSpecialtyResponse]
+    catalogo_especialidades: list[SpecialtyCatalogItem]
 
 
 class CollaboratorProfilePatchRequest(BaseModel):
@@ -50,6 +80,11 @@ class CollaboratorProfilePatchRequest(BaseModel):
         default=None, ge=Decimal("0"), max_digits=18, decimal_places=2
     )
     anios_experiencia: int | None = Field(default=None, ge=0, le=120)
+    numero_licencia: str | None = Field(default=None, min_length=1, max_length=100)
+    entidad_emisora: str | None = Field(default=None, min_length=1, max_length=180)
+    especialidades: list[CollaboratorSpecialtyRequest] | None = Field(
+        default=None, min_length=1, max_length=50
+    )
 
     @field_validator("nombres", "apellidos", mode="before")
     @classmethod
@@ -67,6 +102,8 @@ class CollaboratorProfilePatchRequest(BaseModel):
         "pais_atencion",
         "ciudad_atencion",
         "zona_horaria",
+        "numero_licencia",
+        "entidad_emisora",
         mode="before",
     )
     @classmethod
@@ -85,8 +122,15 @@ class CollaboratorProfilePatchRequest(BaseModel):
             "descripcion_profesional",
             "modalidad_atencion",
             "zona_horaria",
+            "especialidades",
         }
         for field in self.model_fields_set.intersection(non_nullable):
             if getattr(self, field) is None:
                 raise ValueError(f"El campo {field} no admite null.")
+        if self.especialidades is not None:
+            identities = [item.especialidad_id for item in self.especialidades]
+            if len(set(identities)) != len(identities):
+                raise ValueError("No puedes repetir la misma especialidad.")
+            if sum(item.es_principal for item in self.especialidades) != 1:
+                raise ValueError("Debes marcar exactamente una especialidad principal.")
         return self
