@@ -372,7 +372,7 @@ export type Cita = {
   createdAt: string
 }
 
-export type PlanCodigo = 'ESENCIAL' | 'CRECIMIENTO' | 'CORPORATIVO'
+export type PlanCodigo = string
 
 export type MarcaTarjeta = 'Visa' | 'Mastercard' | 'Tarjeta'
 export type TipoMetodoPago = 'Tarjeta de crédito' | 'Tarjeta de débito'

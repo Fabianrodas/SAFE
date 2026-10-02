@@ -49,7 +49,13 @@ export function PlanScreen() {
   } = usePortalData()
 
   const codigoPlanActual = subscription?.plan.codigo ?? planActivoCodigo
-  const plan = planesActualizados.find((item) => item.codigo === codigoPlanActual) ?? planPorCodigo(codigoPlanActual)
+  const planConfigurado = planesActualizados.find((item) => item.codigo === codigoPlanActual)
+  const planFallback = planPorCodigo(codigoPlanActual)
+  const plan = planConfigurado ?? {
+    ...planFallback,
+    nombre: subscription?.plan.nombre ?? planFallback.nombre,
+    precio: Number(subscription?.plan.precio_mensual ?? 0),
+  }
   const suscripcionCancelada = subscription?.estado === 'CANCELADA' || subscription?.estado === 'VENCIDA'
   useEffect(() => {
     let active = true

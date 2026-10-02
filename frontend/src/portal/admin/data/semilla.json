@@ -1088,7 +1088,10 @@
       "renovacion_automatica_default": true,
       "orden_visualizacion": 1,
       "activo": true,
+      "disponible_venta": true,
       "users": 74,
+      "suscripciones_protegidas": 74,
+      "pagos_pendientes": 0,
       "updated_at": "2026-08-07",
       "limits": {
         "EMPRESAS": 1,
@@ -1117,7 +1120,10 @@
       "renovacion_automatica_default": true,
       "orden_visualizacion": 2,
       "activo": true,
+      "disponible_venta": true,
       "users": 128,
+      "suscripciones_protegidas": 128,
+      "pagos_pendientes": 0,
       "updated_at": "2026-08-10",
       "limits": {
         "EMPRESAS": 3,
@@ -1148,7 +1154,10 @@
       "renovacion_automatica_default": true,
       "orden_visualizacion": 3,
       "activo": true,
+      "disponible_venta": true,
       "users": 87,
+      "suscripciones_protegidas": 87,
+      "pagos_pendientes": 0,
       "updated_at": "2026-08-11",
       "limits": {
         "EMPRESAS": 10,

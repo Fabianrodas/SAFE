@@ -25,10 +25,25 @@ function loadPlanCatalog(): Promise<PublicPlan[]> {
   return planCatalogRequest
 }
 
-function toView(plan: PublicPlan): PlanCatalogView {
-  const copyByCode = copyPlanes[
-    plan.codigo === 'ESENCIAL' ? 0 : plan.codigo === 'CRECIMIENTO' ? 1 : 2
-  ]
+export function planPublicoAVista(plan: PublicPlan): PlanCatalogView {
+  const copyByCode = plan.codigo === 'ESENCIAL'
+    ? copyPlanes[0]
+    : plan.codigo === 'CRECIMIENTO'
+      ? copyPlanes[1]
+      : plan.codigo === 'CORPORATIVO'
+        ? copyPlanes[2]
+        : {
+          nombre: plan.nombre,
+          precio: 0,
+          destacado: false,
+          empresas: '',
+          simulaciones: '',
+          soporte: '',
+          beneficios: [
+            'Acceso a los módulos configurados para este plan',
+            'Límites configurados según tu suscripción',
+          ],
+        }
   const companyCount = plan.limits.EMPRESAS ?? 0
   const simulations = plan.limits.SIMULACIONES_MENSUALES ?? 0
   const support = plan.nivel_soporte === 'GENERAL'
@@ -57,7 +72,7 @@ export function usePlanCatalog() {
   useEffect(() => {
     let active = true
     loadPlanCatalog().then((data) => {
-      if (active) setPlanes(data.map(toView))
+      if (active) setPlanes(data.map(planPublicoAVista))
     }).catch(() => {
       if (active) setError(true)
     }).finally(() => {

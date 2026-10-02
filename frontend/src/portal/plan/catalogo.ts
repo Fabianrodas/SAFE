@@ -31,8 +31,19 @@ export const PLANES: PlanCatalogo[] = planes.map((plan) => ({
 
 export function planPorCodigo(codigo: PlanCodigo): PlanCatalogo {
   const plan = PLANES.find((p) => p.codigo === codigo)
-  if (!plan) throw new Error(`Plan no encontrado: ${codigo}`)
-  return plan
+  return plan ?? {
+    codigo,
+    nombre: `Plan ${codigo}`,
+    precio: 0,
+    destacado: false,
+    empresas: 'Según configuración',
+    simulaciones: 'Según configuración',
+    soporte: 'Según configuración',
+    beneficios: [
+      'Acceso a los módulos configurados para este plan',
+      'Límites configurados según tu suscripción',
+    ],
+  }
 }
 
 export type FilaComparativaPlan = {

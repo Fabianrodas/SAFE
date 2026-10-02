@@ -50,6 +50,7 @@ const plans = [
   { codigo: 'ESENCIAL', nombre: 'Plan Esencial', descripcion: '', precio_mensual: '29.00', moneda: 'USD', dias_prueba: 7, nivel_soporte: 'GENERAL', destacado: false, limits: { EMPRESAS: 1, SIMULACIONES_MENSUALES: 5 }, modules: ['EMPRESAS', 'FINANZAS'] },
   { codigo: 'CRECIMIENTO', nombre: 'Plan Crecimiento', descripcion: '', precio_mensual: '59.00', moneda: 'USD', dias_prueba: 14, nivel_soporte: 'PRIORITARIO', destacado: true, limits: { EMPRESAS: 3, SIMULACIONES_MENSUALES: 20 }, modules: ['EMPRESAS', 'FINANZAS', 'SIMULADOR'] },
   { codigo: 'CORPORATIVO', nombre: 'Plan Corporativo', descripcion: '', precio_mensual: '119.00', moneda: 'USD', dias_prueba: 14, nivel_soporte: 'PRIORITARIO_DEDICADO', destacado: false, limits: { EMPRESAS: 10, SIMULACIONES_MENSUALES: 999 }, modules: ['EMPRESAS', 'FINANZAS', 'SIMULADOR'] },
+  { codigo: 'ANALITICA', nombre: 'Plan Analítica', descripcion: 'Plan personalizado', precio_mensual: '39.00', moneda: 'USD', dias_prueba: 5, nivel_soporte: 'PRIORITARIO', destacado: false, limits: { EMPRESAS: 4, SIMULACIONES_MENSUALES: 22 }, modules: ['EMPRESAS', 'FINANZAS'] },
 ]
 
 function subscription() {
@@ -165,5 +166,62 @@ test('programa el cambio al siguiente ciclo y conserva el plan vigente', async (
   await page.goto('/app/plan')
   await page.getByRole('button', { name: 'Deshacer cambio' }).click()
   await expect(page.getByText('Cambio a Plan Corporativo programado para el 6 oct 2026.')).toHaveCount(0)
+  expect(runtimeErrors).toEqual([])
+})
+
+test('muestra y programa un plan creado desde administración con su código y precio reales', async ({ page }) => {
+  let current = subscription()
+  const writes: unknown[] = []
+  const runtimeErrors: string[] = []
+  page.on('pageerror', (error) => runtimeErrors.push(error.message))
+  await mockPortal(page, (method, path, body) => {
+    if (path === '/api/v1/auth/me') return { user }
+    if (path === '/api/v1/companies') return [company]
+    if (path === '/api/v1/public/plans') return plans
+    if (path === '/api/v1/me/payment-methods') return []
+    if (path === '/api/v1/security/csrf-token') return { csrf_token: 'csrf-custom-plan' }
+    if (path === '/api/v1/me/subscription' && method === 'GET') return current
+    if (path === '/api/v1/me/subscription/change-plan' && method === 'POST') {
+      writes.push(body)
+      expect(body).toEqual({ plan_code: 'ANALITICA' })
+      current = {
+        ...current,
+        proximo_plan: { codigo: 'ANALITICA', nombre: 'Plan Analítica', precio_mensual: '39.00', moneda: 'USD' },
+        cambio_plan_efectivo_en: '2026-10-06',
+      }
+      return current
+    }
+    return undefined
+  })
+
+  await page.goto('/app/plan/cambiar')
+  await page.getByRole('button', { name: 'Seleccionar Plan Analítica' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Cambiar a Plan Analítica')
+  await expect(page.getByRole('dialog')).toContainText('$39 por mes')
+  await page.getByRole('button', { name: 'Confirmar cambio' }).click()
+  await expect(page.getByText('Cambio a Plan Analítica programado para el 6 oct 2026.')).toBeVisible()
+  expect(writes).toEqual([{ plan_code: 'ANALITICA' }])
+  expect(runtimeErrors).toEqual([])
+})
+
+test('carga la suscripción actual a un plan personalizado sin error de renderizado', async ({ page }) => {
+  const current = {
+    ...subscription(),
+    plan: { codigo: 'ANALITICA', nombre: 'Plan Analítica', precio_mensual: '39.00', moneda: 'USD', dias_prueba: 5 },
+  }
+  const runtimeErrors: string[] = []
+  page.on('pageerror', (error) => runtimeErrors.push(error.message))
+  await mockPortal(page, (method, path) => {
+    if (path === '/api/v1/auth/me') return { user }
+    if (path === '/api/v1/companies') return [company]
+    if (path === '/api/v1/public/plans') return plans
+    if (path === '/api/v1/me/payment-methods') return []
+    if (path === '/api/v1/me/subscription' && method === 'GET') return current
+    return undefined
+  })
+
+  await page.goto('/app/plan')
+  await expect(page.getByRole('heading', { name: 'Plan Analítica' })).toBeVisible()
+  await expect(page.getByText('4 empresas', { exact: true })).toBeVisible()
   expect(runtimeErrors).toEqual([])
 })

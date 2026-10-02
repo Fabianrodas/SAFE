@@ -4,10 +4,9 @@ import { ArrowLeft, Check, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
-import type { PlanCodigo } from '@/portal/types'
 import { COMPARATIVA_PLANES } from './catalogo'
 import { CambiarPlanModal } from './CambiarPlanModal'
-import { usePlanCatalog } from './usePlanCatalog'
+import { usePlanCatalog, type PlanCatalogView } from './usePlanCatalog'
 import { useMySubscription } from './useMySubscription'
 
 const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: string }[] = [
@@ -21,7 +20,7 @@ export function CambiarPlanScreen() {
   const { planActivoCodigo } = usePortalData()
   const { subscription } = useMySubscription()
   const { planes: planesVigentes, loading, error } = usePlanCatalog()
-  const [planSeleccionado, setPlanSeleccionado] = useState<PlanCodigo | null>(null)
+  const [planSeleccionado, setPlanSeleccionado] = useState<Pick<PlanCatalogView, 'codigo' | 'nombre' | 'precio'> | null>(null)
 
   return (
     <div className="space-y-5">
@@ -73,7 +72,7 @@ export function CambiarPlanScreen() {
                 variant="outline"
                 className="mt-auto"
                 disabled={esActual}
-                onClick={() => setPlanSeleccionado(plan.codigo)}
+                onClick={() => setPlanSeleccionado(plan)}
               >
                 {esActual ? 'Plan actual' : `Seleccionar ${plan.nombre}`}
               </Button>
@@ -126,7 +125,7 @@ export function CambiarPlanScreen() {
       </section>
 
       {planSeleccionado && (
-        <CambiarPlanModal codigo={planSeleccionado} abierto onCerrar={() => setPlanSeleccionado(null)} />
+        <CambiarPlanModal plan={planSeleccionado} abierto onCerrar={() => setPlanSeleccionado(null)} />
       )}
     </div>
   )

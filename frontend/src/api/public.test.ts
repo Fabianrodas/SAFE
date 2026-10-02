@@ -14,6 +14,7 @@ import {
   simulateMarketplacePaymentEvent,
   getPublicPlans,
   getMySubscription,
+  scheduleSubscriptionPlan,
   getPaymentMethods,
   createCheckoutIntent,
   getMyPayments,
@@ -72,6 +73,11 @@ import {
   getAdminApplication,
   reviewAdminApplication,
   updateAdminManagedUserState,
+  getAdminPlans,
+  getAdminRolePermissions,
+  createAdminPlan,
+  updateAdminPlan,
+  deleteAdminPlan,
   stepUpAdminAuthorization,
 } from './public'
 
@@ -174,6 +180,71 @@ describe('admin user management API', () => {
       body: JSON.stringify({
         estado: 'APROBADA', evidencia_revision: 'Registro público consultado y coincidencia confirmada.',
       }),
+      credentials: 'include',
+    })
+  })
+})
+
+describe('admin plans API', () => {
+  const plan = {
+    id: 'plan-1', codigo: 'ANALITICA', nombre: 'Plan Analitica', descripcion: '',
+    precio_mensual: '39.00', moneda: 'USD', dias_prueba: 7, nivel_soporte: 'GENERAL',
+    renovacion_automatica_default: true, orden_visualizacion: 4, activo: true,
+    disponible_venta: true, updated_at: '2026-10-02T12:00:00Z', users: 0,
+    suscripciones_protegidas: 0, pagos_pendientes: 0, modules: ['EMPRESAS'],
+    limits: { EMPRESAS: 2, SIMULACIONES_MENSUALES: 8, CONTACTOS_MENSUALES: 3, INFORMES_MENSUALES: 4 },
+  }
+  const input = {
+    codigo: 'ANALITICA', nombre: 'Plan Analitica', descripcion: '', precio_mensual: '39.00',
+    moneda: 'USD', dias_prueba: 7, nivel_soporte: 'GENERAL',
+    renovacion_automatica_default: true, orden_visualizacion: 4, activo: true,
+    disponible_venta: true, modules: ['EMPRESAS'],
+    limits: { EMPRESAS: 2, SIMULACIONES_MENSUALES: 8, CONTACTOS_MENSUALES: 3, INFORMES_MENSUALES: 4 },
+  }
+
+  it('loads the admin plan aggregate and database-backed role permissions', async () => {
+    const plans = { items: [plan], modules: [{ codigo: 'EMPRESAS', nombre: 'Empresas', descripcion: null }] }
+    const permissions = { roles: [{ codigo: 'EMPRESA', nombre: 'Empresa', permissions: ['EMPRESAS_READ'] }] }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(plans), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(permissions), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminPlans()).resolves.toEqual(plans)
+    await expect(getAdminRolePermissions()).resolves.toEqual(permissions)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/plans', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/roles/permissions', { credentials: 'include' })
+  })
+
+  it('sends create, update and delete mutations with CSRF protection', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-plan' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(plan), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-plan' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(plan), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-plan' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createAdminPlan(input)).resolves.toEqual(plan)
+    await expect(updateAdminPlan('plan-1', input)).resolves.toEqual(plan)
+    await expect(deleteAdminPlan('plan-1')).resolves.toBeUndefined()
+
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/plans', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
+      body: JSON.stringify(input),
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/admin/plans/plan-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
+      body: JSON.stringify(input),
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(6, '/api/v1/admin/plans/plan-1', {
+      method: 'DELETE',
+      headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
       credentials: 'include',
     })
   })
@@ -714,6 +785,25 @@ describe('subscription payments API', () => {
       credentials: 'include',
       body: JSON.stringify({ plan_code: 'ESENCIAL' }),
     })
+  })
+
+  it('accepts backend-configured plan codes for checkout and scheduled changes', async () => {
+    const subscription = { estado: 'PRUEBA', plan: { codigo: 'ESENCIAL' } }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-dynamic-plan' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'payment-custom' }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-dynamic-plan' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(subscription), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createCheckoutIntent('ANALITICA', 'custom-plan-key')).resolves.toEqual({ id: 'payment-custom' })
+    await expect(scheduleSubscriptionPlan('ANALITICA')).resolves.toEqual(subscription)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/me/subscription/checkout-intents', expect.objectContaining({
+      body: JSON.stringify({ plan_code: 'ANALITICA' }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/me/subscription/change-plan', expect.objectContaining({
+      body: JSON.stringify({ plan_code: 'ANALITICA' }),
+    }))
   })
 })
 

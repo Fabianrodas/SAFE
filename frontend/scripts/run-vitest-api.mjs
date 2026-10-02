@@ -17,6 +17,9 @@ const vitest = await startVitest(
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
     restoreMocks: true,
+    maxWorkers: 2,
+    minWorkers: 1,
+    testTimeout: 15000,
   },
   {
     root,

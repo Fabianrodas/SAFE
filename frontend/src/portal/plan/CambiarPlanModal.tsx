@@ -4,16 +4,15 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatUSD } from '@/portal/financiero/formato'
 import { scheduleSubscriptionPlan } from '@/api/public'
-import type { PlanCodigo } from '@/portal/types'
-import { planPorCodigo } from './catalogo'
+import type { PlanCatalogView } from './usePlanCatalog'
 import { useAccessibleDialog } from './useAccessibleDialog'
 
 export function CambiarPlanModal({
-  codigo,
+  plan,
   abierto,
   onCerrar,
 }: {
-  codigo: PlanCodigo
+  plan: Pick<PlanCatalogView, 'codigo' | 'nombre' | 'precio'>
   abierto: boolean
   onCerrar: () => void
 }) {
@@ -24,12 +23,11 @@ export function CambiarPlanModal({
 
   if (!abierto) return null
 
-  const nuevoPlan = planPorCodigo(codigo)
   const confirmar = async () => {
     setSaving(true)
     setError(false)
     try {
-      await scheduleSubscriptionPlan(codigo)
+      await scheduleSubscriptionPlan(plan.codigo)
       onCerrar()
       navigate('/app/plan')
     } catch {
@@ -63,7 +61,7 @@ export function CambiarPlanModal({
             tabIndex={-1}
             className="text-lg font-semibold text-ink-900 outline-none"
           >
-            Cambiar a {nuevoPlan.nombre}
+            Cambiar a {plan.nombre}
           </h2>
           <button
             type="button"
@@ -75,7 +73,7 @@ export function CambiarPlanModal({
           </button>
         </div>
         <p className="mt-2 text-sm leading-relaxed text-ink-700">
-          El cambio a {formatUSD(nuevoPlan.precio)} por mes quedará programado para el siguiente ciclo. No se hará
+          El cambio a {formatUSD(plan.precio)} por mes quedará programado para el siguiente ciclo. No se hará
           ningún cobro ahora; los cobros se procesarán al llegar la fecha de cambio.
         </p>
         {error && <p role="alert" className="mt-2 text-[13px] font-semibold text-destructive">No pudimos programar el cambio. Intenta nuevamente.</p>}

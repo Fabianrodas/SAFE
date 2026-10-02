@@ -104,6 +104,43 @@ export type AdminAuthorization = {
   step_up_valid_until: string | null
 }
 
+export type AdminPlanDto = {
+  id: string
+  codigo: string
+  nombre: string
+  descripcion: string
+  precio_mensual: string
+  moneda: string
+  dias_prueba: number
+  nivel_soporte: string
+  renovacion_automatica_default: boolean
+  orden_visualizacion: number
+  activo: boolean
+  disponible_venta: boolean
+  updated_at: string
+  users: number
+  suscripciones_protegidas: number
+  pagos_pendientes: number
+  modules: string[]
+  limits: Record<string, number>
+}
+
+export type AdminPlanWrite = Omit<
+  AdminPlanDto,
+  'id' | 'updated_at' | 'users' | 'suscripciones_protegidas' | 'pagos_pendientes'
+>
+
+export type AdminPlanModule = { codigo: string; nombre: string; descripcion: string | null }
+
+export type AdminPlansCatalog = {
+  items: AdminPlanDto[]
+  modules: AdminPlanModule[]
+}
+
+export type AdminRolePermissions = {
+  roles: Array<{ codigo: string; nombre: string; permissions: string[] }>
+}
+
 export type AdminManagedUsersQuery = {
   page?: number
   pageSize?: number
@@ -317,7 +354,7 @@ export type CollaboratorProfilePatch = Partial<{
 }>
 
 export type PublicPlan = {
-  codigo: 'ESENCIAL' | 'CRECIMIENTO' | 'CORPORATIVO'
+  codigo: string
   nombre: string
   descripcion: string | null
   precio_mensual: string
@@ -2034,6 +2071,51 @@ export async function updateAdminManagedUserState(
       'X-CSRF-Token': csrfToken,
     },
     body: JSON.stringify({ estado: state }),
+  })
+}
+
+export function getAdminPlans(): Promise<AdminPlansCatalog> {
+  return request<AdminPlansCatalog>('/admin/plans')
+}
+
+export function getAdminRolePermissions(): Promise<AdminRolePermissions> {
+  return request<AdminRolePermissions>('/admin/roles/permissions')
+}
+
+export async function createAdminPlan(input: AdminPlanWrite): Promise<AdminPlanDto> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminPlanDto>('/admin/plans', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateAdminPlan(
+  id: string,
+  input: AdminPlanWrite,
+): Promise<AdminPlanDto> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminPlanDto>(`/admin/plans/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function deleteAdminPlan(id: string): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  await request<null>(`/admin/plans/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
   })
 }
 

@@ -142,8 +142,11 @@ export interface PlanRecord extends EntityRecord {
   renovacion_automatica_default: boolean
   orden_visualizacion: number
   activo: boolean
+  disponible_venta: boolean
   updated_at: string
   users: number
+  suscripciones_protegidas: number
+  pagos_pendientes: number
   modules: string[]
   limits: Record<string, number>
 }
