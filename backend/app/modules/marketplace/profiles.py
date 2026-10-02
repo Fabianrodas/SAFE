@@ -3,6 +3,7 @@
 import math
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -58,10 +59,8 @@ SELECT c.colaborador_id AS id,
        )::double precision AS tarifa_referencial,
        COALESCE(c.anios_experiencia, 0) AS anios_experiencia,
        c.cv_visible,
-       CASE WHEN c.cv_visible AND c.cv_url NOT LIKE 'private-asset://%'
-            THEN c.cv_url ELSE NULL END AS cv_url,
-       CASE WHEN c.foto_perfil_url NOT LIKE 'private-asset://%'
-            THEN c.foto_perfil_url ELSE NULL END AS foto_perfil_url,
+       c.cv_url,
+       c.foto_perfil_url,
        c.estado_disponibilidad,
        c.visible_marketplace,
        c.estado,
@@ -89,6 +88,31 @@ SELECT c.colaborador_id AS id,
            WHERE service.colaborador_id=c.colaborador_id AND service.activo
        ) AS tiene_servicios_activos
 """
+
+
+def _public_https_url(locator: str | None) -> str | None:
+    """Return an absolute public HTTPS URL, never an internal storage key."""
+    if not locator or not locator.strip():
+        return None
+    candidate = locator.strip()
+    try:
+        parsed = urlsplit(candidate)
+        hostname = parsed.hostname
+    except ValueError:
+        return None
+    if (
+        parsed.scheme != "https"
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        return None
+    return candidate
+
+
+def _public_cv_url(locator: str | None, *, visible: bool) -> str | None:
+    """Expose the CV URL only when publication is explicitly enabled."""
+    return _public_https_url(locator) if visible else None
 
 
 async def _public_profile_row(
@@ -119,8 +143,8 @@ async def get_marketplace_public_profile(
     professional = MarketplacePublicProfessional.model_validate(
         {
             **public_professional,
-            "cv_url": row["cv_url"],
-            "foto_perfil_url": row["foto_perfil_url"],
+            "cv_url": _public_cv_url(row["cv_url"], visible=bool(row["cv_visible"])),
+            "foto_perfil_url": _public_https_url(row["foto_perfil_url"]),
         }
     )
 

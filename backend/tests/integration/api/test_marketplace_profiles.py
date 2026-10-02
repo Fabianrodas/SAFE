@@ -69,7 +69,9 @@ async def test_public_profile_returns_active_data_without_private_credentials(
                 text(
                     "UPDATE public.colaborador SET cv_visible=true,numero_licencia='LIC-PRIVATE',"
                     "entidad_emisora='Colegio privado',archivo_credencial_url="
-                    "'https://files.example/private-credential.pdf' WHERE colaborador_id=:id"
+                    "'https://files.example/private-credential.pdf',"
+                    "foto_perfil_url='https://files.example/profile.jpg' "
+                    "WHERE colaborador_id=:id"
                 ),
                 {"id": profile[2]},
             )
@@ -116,6 +118,7 @@ async def test_public_profile_returns_active_data_without_private_credentials(
         assert payload["profesional"]["nombres"] == "Lucía"
         assert payload["profesional"]["cv_visible"] is True
         assert payload["profesional"]["cv_url"] == "https://files.example/cv.pdf"
+        assert payload["profesional"]["foto_perfil_url"] == "https://files.example/profile.jpg"
         assert len(payload["especialidades"]) == 1
         assert payload["servicios"][0]["nombre"] == "Asesoría inicial"
         assert payload["horarios"][0]["hora_inicio"] == "09:00:00"
@@ -123,6 +126,12 @@ async def test_public_profile_returns_active_data_without_private_credentials(
         assert "LIC-PRIVATE" not in serialized
         assert "Colegio privado" not in serialized
         assert "private-credential.pdf" not in serialized
+        assert {
+            "numero_licencia",
+            "entidad_emisora",
+            "archivo_credencial_url",
+            "credencial_presente",
+        }.isdisjoint(payload["profesional"])
         assert "correo" not in payload["profesional"]
         assert "telefono" not in payload["profesional"]
         assert reviews.status_code == 200, reviews.text
@@ -133,6 +142,26 @@ async def test_public_profile_returns_active_data_without_private_credentials(
         assert filtered.json()["items"][0]["calificacion"] == 5
         assert best_rated.json()["page_size"] == 1
         assert best_rated.json()["items"][0]["calificacion"] == 5
+
+        storage_locator = "applications/private-only-object-key"
+        photo_locator = "applications/private-photo-object-key"
+        await db_session.execute(
+            text(
+                "UPDATE public.colaborador SET cv_url=:locator,foto_perfil_url=:photo_locator "
+                "WHERE colaborador_id=:id"
+            ),
+            {"id": profile[2], "locator": storage_locator, "photo_locator": photo_locator},
+        )
+        await db_session.commit()
+        async with api_client(settings) as client:
+            await _login(client, email)
+            private_storage = await client.get(f"/api/v1/marketplace/professionals/{profile[2]}")
+        assert private_storage.status_code == 200, private_storage.text
+        assert private_storage.json()["profesional"]["cv_visible"] is True
+        assert private_storage.json()["profesional"]["cv_url"] is None
+        assert private_storage.json()["profesional"]["foto_perfil_url"] is None
+        assert storage_locator not in private_storage.text
+        assert photo_locator not in private_storage.text
 
         await db_session.execute(
             text(
@@ -183,13 +212,25 @@ async def test_nonpublic_profile_is_hidden_and_cv_requires_explicit_visibility(
                 rate=30,
                 profession="Contadora",
             )
-            profiles.extend([hidden, private_cv])
+            suspended = await _create_professional(
+                db_session,
+                names=("Perfil", "Suspendido"),
+                specialty_code="TRIBUTARIO",
+                rate=30,
+                profession="Contadora",
+                state="SUSPENDIDO",
+            )
+            profiles.extend([hidden, private_cv, suspended])
             response_hidden = await client.get(f"/api/v1/marketplace/professionals/{hidden[2]}")
+            response_suspended = await client.get(
+                f"/api/v1/marketplace/professionals/{suspended[2]}"
+            )
             response_private_cv = await client.get(
                 f"/api/v1/marketplace/professionals/{private_cv[2]}"
             )
 
         assert response_hidden.status_code == 404
+        assert response_suspended.status_code == 404
         assert response_private_cv.status_code == 200, response_private_cv.text
         assert response_private_cv.json()["profesional"]["cv_visible"] is False
         assert response_private_cv.json()["profesional"]["cv_url"] is None
