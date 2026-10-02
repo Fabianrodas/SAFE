@@ -460,7 +460,7 @@ def test_plan_sale_availability_migration_is_safe_and_reversible(
     )
     sync_connection.commit()
     with pytest.raises(SQLAlchemyError, match="Cannot downgrade while active plans are hidden"):
-        command.downgrade(config, "0027_admin_authorization_step_up")
+        command.downgrade(config, "0027_admin_step_up")
     sync_connection.rollback()
     assert (
         sync_connection.execute(text("SELECT version_num FROM public.alembic_version")).scalar_one()
@@ -469,7 +469,7 @@ def test_plan_sale_availability_migration_is_safe_and_reversible(
 
     sync_connection.execute(text("UPDATE public.plan SET disponible_venta=true"))
     sync_connection.commit()
-    command.downgrade(config, "0027_admin_authorization_step_up")
+    command.downgrade(config, "0027_admin_step_up")
     assert (
         scalar(
             sync_connection,
