@@ -28,16 +28,14 @@ Administrar fórmulas/config sin permitir publicar fórmula inválida.
 
 ## DECISION GATE
 
-No hay gate de producto anticipado. Si durante inspección aparece una contradicción SRS/front/DB que cambie contrato, detenerse y preguntar.
-
-No continuar más allá del punto que dependa de una decisión abierta.
+No hay gate de producto anticipado en esta fase. D38 documenta la gramática financiera existente; su texto de división por cero se corrige para reflejar implementación y prueba (`None`/no disponible). No se modifica la semántica de runtime en esta fase. D39 deja los umbrales de semáforo en `indicador`, distintos de percentiles; D40 exige fuente y muestra positiva para benchmarks y prohíbe promover los ejemplos sin procedencia de la semilla. No se reemplaza el catálogo de cálculo de Empresa ni se altera `semilla.json`.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
+- [x] **1. Reconstruir contexto.** HEAD `d215e29`, árbol limpio y publicado. Plan/prompt, master prompt, board/state, SRS/reconciliación, decisiones, esquema y superficies existentes revisados. Dependencias de implementación listas; QA manual diferida al cierre global por instrucción expresa.
+- [x] **2. Baseline antes de cambiar código.** `backend/check.py` PASS 7/7, pytest 482/482, Ruff/formato/mypy 159 archivos/compileall y Alembic current/head 0029. Frontend Vitest 251/251 en 46 archivos, `build:ci` PASS, ESLint 0 errores/73 warnings heredados. E2E producción del checkpoint previo 50/50.
+- [x] **3. Capturar comportamiento actual.** El área Indicadores lee/guarda por seed local; los otros módulos (Tributarios, Simulador y Otros catálogos) están separados y no se reemplazan. No hay API Admin para seis entidades financieras; los checks de `formula_validada` vienen del cliente. Las tablas SQL ya existen con auditoría, constraints y campos necesarios; los benchmarks de seed carecen de procedencia.
+- [x] **4. Definir contrato mínimo.** `GET` agregado de entidades/referencias/auditoría; escrituras tipadas, IDs/referencias server-side, `ADMIN_ACCESS` + step-up TOTP + CSRF, transacción con before/after. El servidor compila fórmula con parser seguro existente y no acepta `formula_validada` del cliente; umbrales coherentes según dirección; benchmark con P10≤P25≤P50≤P75≤P90, fuente no vacía, muestra positiva y vigencia coherente.
 - [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
 - [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
 - [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
@@ -52,8 +50,8 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [ ] **16. Browser QA del agente** según el bloque siguiente.
 - [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
 - [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s4-07): indicadores, benchmarks y conceptos` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [ ] **19. Commits descriptivos y enfocados.** Mantener separado el checkpoint, backend, UI/E2E y correcciones.
+- [ ] **20. Marcar QA manual pendiente para el cierre global.** El usuario autorizó explícitamente seguir el roadmap sin intervención; no detener la secuencia por QA manual de fase.
 
 ## Tests específicos esperados
 
@@ -109,5 +107,5 @@ El usuario prueba. Si reporta un problema, la fase continúa abierta.
 - browser QA del agente completada si aplica;
 - usuario pendiente/aprobado según board;
 - documentación/state actualizados;
-- un commit enfocado;
+- commits enfocados y reversibles;
 - ningún TODO/TBD de implementación escondido dentro de la fase.

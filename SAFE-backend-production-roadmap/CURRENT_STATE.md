@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## ADM-S4-07 en curso - baseline 2026-10-02
+
+- **Punto de entrada:** `d215e29` en `main`, árbol limpio y publicado en `origin/main`; ADM-S4-06 queda como checkpoint seguro. Dependencias implementadas; QA manual acumulada sigue pendiente para el cierre global según instrucción expresa del usuario.
+- **Baseline backend:** `backend/check.py` PASS 7/7; Ruff, formato, mypy (159 archivos), compileall, pytest **482/482**, Alembic head/current `0029_norm_param_versions`.
+- **Baseline frontend:** Vitest **251/251 en 46 archivos**, `build:ci` PASS (chunk 1,281.11 kB; warning conocido), ESLint **0 errores/73 warnings preexistentes**. Playwright del checkpoint inmediatamente anterior: 50/50.
+- **Comportamiento capturado:** la pestaña Indicadores de `AdminParametersScreen` muestra datos de `AdminDataContext`/semilla y guarda localmente. No hay endpoint admin para conceptos financieros, asociaciones por cluster, magnitudes, indicadores ni benchmarks. La configuración de indicador/magnitud permite editar `formula_validada` desde el cliente. PostgreSQL ya contiene tablas, auditoría, límites de fórmula, umbrales y constraints de percentiles; no hace falta duplicar esquema sin una brecha confirmada.
+- **Alcance:** conectar solo el área Indicadores a un catálogo agregado respaldado por PostgreSQL; mutaciones ADMIN con step-up TOTP, CSRF y auditoría atómica; compilar fórmulas con la gramática financiera existente y mantener el estado de validación bajo control server-side; validar umbrales, relaciones y percentiles. No se promoverán los benchmarks sin fuente de `semilla.json` ni se sustituirán las fórmulas de cálculo de Empresa.
+- **Discrepancia documental encontrada:** D38 afirmaba que dividir por cero devolvía cero; implementación y prueba actuales devuelven `None` (dato no disponible). Se corrige el texto de la decisión para que describa la conducta vigente, sin cambiar código.
+- **Siguiente:** completar ADM-S4-07, verificar API/DB/frontend/E2E y actualizar el checkpoint manteniendo QA manual para el cierre global.
+
 ## Punto seguro ADM-S4-06 implementado y verificado - 2026-10-02
 
 - **Estado:** implementación de backend/frontend completa y automatizada; QA manual queda pendiente para el cierre global por instrucción expresa del usuario. El goal del roadmap sigue activo y continúa en ADM-S4-07.
