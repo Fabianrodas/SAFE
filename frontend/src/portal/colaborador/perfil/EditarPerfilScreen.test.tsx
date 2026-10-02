@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import {
   getCurrentUser,
   getMyCollaboratorProfile,
+  getMyCollaboratorServices,
   updateMyCollaboratorProfile,
   type CollaboratorProfileDto,
 } from '@/api/public'
@@ -21,6 +22,7 @@ vi.mock('@/api/public', async (importOriginal) => {
     ...actual,
     getCurrentUser: vi.fn(),
     getMyCollaboratorProfile: vi.fn(),
+    getMyCollaboratorServices: vi.fn(),
     updateMyCollaboratorProfile: vi.fn(),
   }
 })
@@ -95,6 +97,7 @@ describe('EditarPerfilScreen', () => {
       },
     })
     vi.mocked(getMyCollaboratorProfile).mockResolvedValue(perfil)
+    vi.mocked(getMyCollaboratorServices).mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100 })
     vi.mocked(updateMyCollaboratorProfile).mockImplementation(async (patch) => ({
       ...perfil, ...patch, especialidades: perfil.especialidades,
     }))

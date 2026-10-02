@@ -60,8 +60,8 @@ export function formatTarifaHora(tarifa: number): string {
 export function formatMetaServicio(
   servicio: Pick<
     ServicioProfesional,
-    'duracionEstimadaMinutos' | 'modalidad' | 'tarifaReferencial'
-  >,
+    'duracionEstimadaMinutos' | 'tarifaReferencial'
+  > & { modalidad: ModalidadAtencion },
 ): string {
   return `${formatDuracion(servicio.duracionEstimadaMinutos)} · ${formatModalidad(servicio.modalidad)} · ${formatUSD(servicio.tarifaReferencial)}`
 }

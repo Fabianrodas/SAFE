@@ -892,12 +892,7 @@ function EditarPerfilForm({
       />
 
       {/* 13.7 Servicios */}
-      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
       <ServiciosEditor />
-      </fieldset>
-      <p className="-mt-3 text-[12px] text-ink-500">
-        Los servicios se podrán editar cuando su administración esté disponible.
-      </p>
 
       {/* 13.4 CV */}
       <fieldset disabled className="m-0 min-w-0 border-0 p-0">

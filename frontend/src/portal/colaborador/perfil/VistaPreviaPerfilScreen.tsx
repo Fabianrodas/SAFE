@@ -7,11 +7,14 @@ import { PerfilProfesionalContenido } from '@/portal/marketplace/PerfilProfesion
 import { mapOwnCollaboratorProfile } from './profile-mapping'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
+import { useOwnCollaboratorServices } from './use-own-collaborator-services'
+import { isReservableService, mapOwnService } from './service-mapping'
 
 export function VistaPreviaPerfilScreen() {
   const navigate = useNavigate()
-  const { serviciosColaborador, horariosColaborador } = usePortalData()
+  const { horariosColaborador } = usePortalData()
   const ownProfile = useOwnCollaboratorProfile()
+  const ownServices = useOwnCollaboratorServices(true, 1, true)
   const resenas = RESENAS_COLABORADORES.filter(
     (r) => r.estado === 'PUBLICADA',
   )
@@ -20,20 +23,18 @@ export function VistaPreviaPerfilScreen() {
     window.scrollTo(0, 0)
   }, [])
 
-  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile) {
+  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile || ownServices.isLoading || ownServices.error) {
     return (
       <OwnCollaboratorProfileState
-        loading={ownProfile.isLoading}
-        error={ownProfile.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
-        onRetry={ownProfile.reload}
+        loading={ownProfile.isLoading || ownServices.isLoading}
+        error={ownProfile.error ?? ownServices.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
+        onRetry={() => { ownProfile.reload(); ownServices.reload() }}
       />
     )
   }
 
   const colaboradorPerfil = mapOwnCollaboratorProfile(ownProfile.profile)
-  const serviciosPropios = serviciosColaborador.filter(
-    (servicio) => servicio.colaboradorId === colaboradorPerfil.id && servicio.activo,
-  )
+  const serviciosPropios = ownServices.services.filter(isReservableService).map(mapOwnService)
   const horariosPropios = horariosColaborador.filter(
     (horario) => horario.colaboradorId === colaboradorPerfil.id && horario.activo,
   )

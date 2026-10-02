@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ETIQUETA_ICONO_SERVICIO, type ServiceIconKey } from '@/portal/colaborador/iconos-servicio'
-import type { ServicioProfesional } from '@/portal/types'
+import type { OwnedServiceView } from './service-mapping'
 
 // Dialog de creación/edición de un servicio del Colaborador (Sección 13.7). Reutiliza el mismo patrón de
 // overlay/estructura/focus-trap que `ReservaModal.tsx` (Marketplace, Fase 7): backdrop con blur que cierra
@@ -20,7 +20,7 @@ import type { ServicioProfesional } from '@/portal/types'
 // es `Exclude<ModalidadAtencion,'AMBAS'>` — solo Virtual o Presencial, nunca mixta. Por eso este componente
 // no usa `formatModalidadEtiqueta` (que incluye "Virtual y presencial") y en su lugar define sus propias
 // dos etiquetas.
-type ModalidadServicio = ServicioProfesional['modalidad']
+type ModalidadServicio = Exclude<OwnedServiceView['modalidad'], 'AMBAS'>
 
 const ETIQUETA_MODALIDAD_SERVICIO: Record<ModalidadServicio, string> = {
   VIRTUAL: 'Virtual',
@@ -39,12 +39,18 @@ export type ServicioFormValues = {
   modalidad: ModalidadServicio
 }
 
+type ServicioDraft = Omit<ServicioFormValues, 'modalidad'> & { modalidad: ModalidadServicio | '' }
+
 type ServicioFormDialogProps = {
   abierto: boolean
-  servicio?: ServicioProfesional | null
+  servicio?: OwnedServiceView | null
   iconKeyInicial?: ServiceIconKey
   onCerrar: () => void
-  onConfirmar: (valores: ServicioFormValues) => void
+  onConfirmar: (valores: ServicioFormValues) => Promise<void>
+  guardando?: boolean
+  errorGuardado?: string | null
+  borradorBloqueado?: boolean
+  focoAlternativo?: RefObject<HTMLElement | null>
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -57,9 +63,9 @@ const FOCUSABLE_SELECTOR = [
 ].join(',')
 
 function valoresIniciales(
-  servicio: ServicioProfesional | null | undefined,
+  servicio: OwnedServiceView | null | undefined,
   iconKeyInicial: ServiceIconKey | undefined,
-): ServicioFormValues {
+): ServicioDraft {
   if (servicio) {
     return {
       iconKey: iconKeyInicial ?? 'accounting',
@@ -67,7 +73,7 @@ function valoresIniciales(
       descripcion: servicio.descripcion,
       duracionEstimadaMinutos: servicio.duracionEstimadaMinutos,
       tarifaReferencial: servicio.tarifaReferencial,
-      modalidad: servicio.modalidad,
+      modalidad: servicio.modalidad === 'AMBAS' ? '' : servicio.modalidad,
     }
   }
   return {
@@ -86,10 +92,14 @@ export function ServicioFormDialog({
   iconKeyInicial,
   onCerrar,
   onConfirmar,
+  guardando = false,
+  errorGuardado,
+  borradorBloqueado = false,
+  focoAlternativo,
 }: ServicioFormDialogProps) {
   const modoEdicion = Boolean(servicio)
 
-  const [valores, setValores] = useState<ServicioFormValues>(() => valoresIniciales(servicio, iconKeyInicial))
+  const [valores, setValores] = useState<ServicioDraft>(() => valoresIniciales(servicio, iconKeyInicial))
   const [intentoGuardar, setIntentoGuardar] = useState(false)
 
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -116,6 +126,7 @@ export function ServicioFormDialog({
     if (!abierto) return
 
     const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const focoDeRespaldo = focoAlternativo?.current
     const overflowAnterior = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
@@ -161,33 +172,38 @@ export function ServicioFormDialog({
       window.cancelAnimationFrame(frame)
       document.removeEventListener('keydown', manejarTeclado)
       document.body.style.overflow = overflowAnterior
-      if (focoAnterior?.isConnected) focoAnterior.focus()
+      if (focoAnterior?.isConnected && !focoAnterior.matches(':disabled')) focoAnterior.focus()
+      if (document.activeElement !== focoAnterior || focoAnterior?.matches(':disabled')) focoDeRespaldo?.focus()
     }
-  }, [abierto, cerrar])
+  }, [abierto, cerrar, focoAlternativo])
 
   const errores = useMemo(() => {
     const errs: Record<string, string> = {}
+    if (!valores.modalidad) errs.modalidad = 'Selecciona una modalidad para este servicio.'
     if (!valores.nombre.trim()) errs.nombre = 'Ingresa el nombre del servicio.'
     else if (valores.nombre.length > MAX_NOMBRE) errs.nombre = `El nombre no puede superar los ${MAX_NOMBRE} caracteres.`
-    if (!Number.isInteger(valores.duracionEstimadaMinutos) || valores.duracionEstimadaMinutos < 1) {
-      errs.duracionEstimadaMinutos = 'Ingresa una duración válida en minutos (mínimo 1).'
+    if (!Number.isInteger(valores.duracionEstimadaMinutos) || valores.duracionEstimadaMinutos < 1 || valores.duracionEstimadaMinutos > 1440) {
+      errs.duracionEstimadaMinutos = 'Ingresa minutos enteros entre 1 y 1440.'
     }
-    if (!Number.isFinite(valores.tarifaReferencial) || valores.tarifaReferencial < 0) {
-      errs.tarifaReferencial = 'Ingresa una tarifa válida.'
+    if (!Number.isFinite(valores.tarifaReferencial) || valores.tarifaReferencial < 0 || valores.tarifaReferencial > 9999999.99 ||
+      Math.abs(valores.tarifaReferencial * 100 - Math.round(valores.tarifaReferencial * 100)) > 1e-7) {
+      errs.tarifaReferencial = 'Ingresa una tarifa entre 0 y 9999999.99 con hasta dos decimales.'
     }
+    if (valores.descripcion.length > 5000) errs.descripcion = 'La descripción no puede superar 5000 caracteres.'
     return errs
   }, [valores])
 
   if (!abierto) return null
 
-  const actualizar = <K extends keyof ServicioFormValues>(clave: K, valor: ServicioFormValues[K]) => {
+  const actualizar = <K extends keyof ServicioDraft>(clave: K, valor: ServicioDraft[K]) => {
     setValores((v) => ({ ...v, [clave]: valor }))
   }
 
   const handleGuardar = () => {
+    if (guardando) return
     setIntentoGuardar(true)
-    if (Object.keys(errores).length > 0) return
-    onConfirmar({ ...valores, nombre: valores.nombre.trim(), descripcion: valores.descripcion.trim() })
+    if (Object.keys(errores).length > 0 || !valores.modalidad) return
+    void onConfirmar({ ...valores, modalidad: valores.modalidad, nombre: valores.nombre.trim(), descripcion: valores.descripcion.trim() })
   }
 
   return (
@@ -224,7 +240,7 @@ export function ServicioFormDialog({
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <fieldset disabled={guardando || borradorBloqueado} className="m-0 min-h-0 min-w-0 flex-1 overflow-y-auto border-0 px-4 py-5 sm:px-6">
           <div className="flex flex-col gap-4.5">
             <div>
               <Label htmlFor="servicio-icono">Icono</Label>
@@ -268,8 +284,10 @@ export function ServicioFormDialog({
                 onChange={(e) => actualizar('descripcion', e.target.value)}
                 className="mt-1.5"
                 rows={3}
+                maxLength={5000}
                 placeholder="Opcional"
               />
+              {intentoGuardar && errores.descripcion && <p role="alert" className="mt-1.5 text-xs text-destructive">{errores.descripcion}</p>}
             </div>
 
             <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-2">
@@ -279,11 +297,12 @@ export function ServicioFormDialog({
                   id="servicio-duracion"
                   type="number"
                   min={1}
+                  max={1440}
                   step={1}
                   required
                   value={valores.duracionEstimadaMinutos}
                   onChange={(e) => {
-                    const valor = e.target.value === '' ? 0 : Math.trunc(Number(e.target.value))
+                    const valor = e.target.value === '' ? 0 : Number(e.target.value)
                     actualizar('duracionEstimadaMinutos', Number.isFinite(valor) ? valor : 0)
                   }}
                   className="mt-1.5"
@@ -303,6 +322,7 @@ export function ServicioFormDialog({
                   id="servicio-tarifa"
                   type="number"
                   min={0}
+                  max={9999999.99}
                   step="0.01"
                   required
                   value={valores.tarifaReferencial}
@@ -333,8 +353,8 @@ export function ServicioFormDialog({
                   value={valores.modalidad}
                   onValueChange={(v) => actualizar('modalidad', v as ModalidadServicio)}
                 >
-                  <SelectTrigger id="servicio-modalidad" className="mt-1.5">
-                    <SelectValue />
+                  <SelectTrigger id="servicio-modalidad" className="mt-1.5" aria-invalid={intentoGuardar && Boolean(errores.modalidad)}>
+                    <SelectValue placeholder="Selecciona modalidad" />
                   </SelectTrigger>
                   <SelectContent>
                     {(Object.keys(ETIQUETA_MODALIDAD_SERVICIO) as ModalidadServicio[]).map((m) => (
@@ -344,17 +364,21 @@ export function ServicioFormDialog({
                     ))}
                   </SelectContent>
                 </Select>
+                {servicio?.modalidad === 'AMBAS' && <p className="mt-1.5 text-xs text-ink-500">El servicio anterior tenía modalidad mixta. Selecciona Virtual o Presencial para guardar la edición.</p>}
+                {intentoGuardar && errores.modalidad && <p role="alert" className="mt-1.5 text-xs text-destructive">{errores.modalidad}</p>}
               </div>
             </div>
           </div>
-        </div>
+        </fieldset>
 
         <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-line/70 bg-card px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
-          <Button type="button" variant="outline" size="lg" onClick={cerrar}>
+          {errorGuardado && <p role="alert" className="text-sm text-destructive">{errorGuardado}</p>}
+          {borradorBloqueado && <p className="text-xs text-ink-500">El intento anterior pudo haberse guardado. Reintenta con estos mismos datos para recuperar el resultado.</p>}
+          <Button type="button" variant="outline" size="lg" onClick={cerrar} disabled={guardando}>
             Cancelar
           </Button>
-          <Button type="button" size="lg" onClick={handleGuardar}>
-            {modoEdicion ? 'Guardar cambios' : 'Agregar servicio'}
+          <Button type="button" size="lg" onClick={handleGuardar} disabled={guardando}>
+            {guardando ? 'Guardando…' : modoEdicion ? 'Guardar cambios' : 'Agregar servicio'}
           </Button>
         </footer>
       </div>

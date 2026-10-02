@@ -1,3 +1,5 @@
+import type { ServiceIconKey } from '@/portal/colaborador/iconos-servicio'
+
 export type LegalDocument = {
   id: string
   type: string
@@ -1518,6 +1520,60 @@ export async function updateMyCollaboratorProfile(
       Accept: 'application/json',
       'X-CSRF-Token': csrfToken,
     },
+    body: JSON.stringify(payload),
+  })
+}
+
+export type CollaboratorServiceDto = {
+  id: string
+  colaborador_id: string
+  nombre: string
+  descripcion: string | null
+  duracion_estimada_minutos: number | null
+  tarifa_referencial: string
+  moneda: 'USD'
+  modalidad: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+  icon_key: ServiceIconKey
+  activo: boolean
+}
+
+export type CollaboratorServiceInput = {
+  nombre: string
+  descripcion: string | null
+  duracion_estimada_minutos: number
+  tarifa_referencial: string
+  modalidad: 'VIRTUAL' | 'PRESENCIAL'
+  icon_key: ServiceIconKey
+}
+
+export type CollaboratorServicesPage = {
+  items: CollaboratorServiceDto[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export function getMyCollaboratorServices(page = 1, activeOnly = false): Promise<CollaboratorServicesPage> {
+  return request<CollaboratorServicesPage>(`/collaborators/me/services?page=${page}&page_size=100&active_only=${activeOnly}`)
+}
+
+export async function createMyCollaboratorService(
+  payload: CollaboratorServiceInput, idempotencyKey: string,
+): Promise<CollaboratorServiceDto> {
+  const csrf = await getCsrfToken()
+  return request<CollaboratorServiceDto>('/collaborators/me/services', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateMyCollaboratorService(
+  id: string, payload: Partial<CollaboratorServiceInput & { activo: boolean }>,
+): Promise<CollaboratorServiceDto> {
+  const csrf = await getCsrfToken()
+  return request<CollaboratorServiceDto>(`/collaborators/me/services/${encodeURIComponent(id)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
     body: JSON.stringify(payload),
   })
 }

@@ -14,6 +14,8 @@ import { formatFecha } from '@/portal/obligaciones/formato'
 import { mapOwnCollaboratorProfile } from './profile-mapping'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
+import { useOwnCollaboratorServices } from './use-own-collaborator-services'
+import { mapOwnService } from './service-mapping'
 
 type Campo = { label: string; valor: ReactNode }
 
@@ -33,20 +35,22 @@ function CamposDl({ campos }: { campos: Campo[] }) {
 export function PerfilColaboradorScreen() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { serviciosColaborador, horariosColaborador, iconosServicio } = usePortalData()
+  const { horariosColaborador } = usePortalData()
   const ownProfile = useOwnCollaboratorProfile()
-  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile) {
+  const ownServices = useOwnCollaboratorServices(true, 1, true)
+  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile || ownServices.isLoading || ownServices.error) {
     return (
       <OwnCollaboratorProfileState
-        loading={ownProfile.isLoading}
-        error={ownProfile.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
-        onRetry={ownProfile.reload}
+        loading={ownProfile.isLoading || ownServices.isLoading}
+        error={ownProfile.error ?? ownServices.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
+        onRetry={() => { ownProfile.reload(); ownServices.reload() }}
       />
     )
   }
 
   const colaboradorPerfil = mapOwnCollaboratorProfile(ownProfile.profile)
-  const serviciosPropios = serviciosColaborador.filter((item) => item.colaboradorId === colaboradorPerfil.id)
+  const serviciosPropios = ownServices.services.map(mapOwnService)
+  const iconosServicio = Object.fromEntries(ownServices.services.map((item) => [item.id, item.icon_key]))
   const horariosPropios = horariosColaborador.filter((item) => item.colaboradorId === colaboradorPerfil.id)
 
   const especialidadPrincipal = colaboradorPerfil.especialidades.find((item) => item.esPrincipal)
