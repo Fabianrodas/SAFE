@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## Cierre de revision de codigo ADM-S2-01 - 2026-10-02
+
+- Se corrigieron los cuatro hallazgos del review: login TOTP ADMIN inicia el step-up de cinco minutos; cuentas ADMIN sin MFA quedan limitadas a `/auth/me`, logout y enrolamiento propio incluso en APIs autenticadas compartidas; la pantalla de permiso denegado permite cerrar sesion; `0027_admin_step_up` rechaza un `ADMIN_ACCESS` preexistente sin modificarlo.
+- Verificacion fresca: backend `check.py` **7/7 puertas**, **445/445 tests**, Ruff check/formato, mypy (149 archivos), compileall y Alembic head/current `0027_admin_step_up`; frontend Vitest **221/221 en 42 archivos**, ESLint **0 errores / 77 warnings existentes**, `build:ci` PASS; Playwright de produccion con API real **13/13**. `git diff --check` PASS. Los fixtures E2E se limpiaron.
+- Un primer gate completo encontro que la expectativa `COLLABORATOR_REQUIRED` usaba un ADMIN sin MFA. Se ajusto el fixture al rol real `EMPRESA` y se completo su limpieza de pagos/suscripciones; la prueba de rol y la suite final pasan.
+- Chrome DevTools MCP no esta disponible; Playwright headless en produccion fue el fallback documentado. Se conserva el warning conocido de chunk JS de ~1,280 kB y los 77 warnings preexistentes del linter.
+- QA manual del usuario sigue pendiente y no se declara aprobada. No se hizo push.
+- Punto seguro: ADM-S2-01 queda cerrado tras este fix pass; siguiente fase autorizada: `ADM-S2-02`, gestion de usuarios y empresas.
+
 ## Checkpoint 2026-10-02 - ADM-S2-01 implementada y verificada
 
 - **Estado:** verificacion automatizada del agente completada. QA manual se conserva pendiente para el cierre global; no se presenta como aprobacion visual del usuario.

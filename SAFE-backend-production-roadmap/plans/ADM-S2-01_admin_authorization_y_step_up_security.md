@@ -110,6 +110,14 @@ Si Chrome DevTools MCP no está disponible, declarar el bloqueo o usar Playwrigh
 - DB local `safe_dev`: upgrade completado a `0027_admin_step_up`; suite de migraciones cubre seed y downgrade/upgrade.
 - `git diff --check` ejecutado antes de cerrar; QA manual acumulada sigue pendiente para el cierre global.
 
+## Addendum de revision de codigo - 2026-10-02
+
+- **Hallazgos corregidos:** el login TOTP de ADMIN fija `admin_step_up_at`; ADMIN sin MFA queda restringido a `/auth/me`, logout y su enrolamiento en todas las APIs protegidas por sesion; la pagina de permiso denegado ofrece cerrar sesion; la migracion falla de forma segura si ya existe `ADMIN_ACCESS` y no adopta ni modifica filas ajenas.
+- **Regresion de contrato:** el test de rol de colaborador ahora usa `EMPRESA` (no ADMIN sin MFA), preservando la distincion entre el gate de MFA y la autorizacion por rol. Su cleanup elimina pago/suscripcion antes del usuario.
+- **TDD/revision:** las pruebas nuevas fueron observadas en rojo antes de produccion; despues pasan los cuatro casos focales (`test_admin_without_mfa_can_only_reach_own_enrollment_flow`, `test_admin_totp_login_starts_a_five_minute_session_step_up_window`, `test_admin_step_up_migration_preserves_preexisting_permission_on_conflict`, `test_profile_requires_session_and_collaborator_role`).
+- **Verificacion final fresca:** backend `check.py` **7/7 gates**, **445/445 tests**; frontend Vitest **221/221 / 42 archivos**, ESLint **0 errores / 77 warnings existentes**, `build:ci` PASS con warning conocido del chunk de ~1,280 kB; Playwright de produccion/API real **13/13**. `git diff --check` PASS y fixtures E2E limpiados.
+- Chrome DevTools MCP no disponible; se uso Playwright headless como fallback. QA manual del usuario continua pendiente. Siguiente paso seguro: abrir ADM-S2-02.
+
 ## QA manual del usuario
 
 Al terminar, el agente debe entregar entre 3 y 10 pasos concretos para que el usuario pruebe **esta fase**, incluyendo al menos:
