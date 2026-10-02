@@ -1,6 +1,19 @@
 # CURRENT STATE
 
-## Fase activa 2026-10-02 - COL-S6-09 preferencias y notificaciones colaborador
+## Fase activa 2026-10-02 - COL-S6-10 dashboard y metricas de rendimiento
+
+- **Checkpoint COL-S6-09 terminado por agente:** preferencias server-side por categoria, inbox privado propio, estado de lectura y entrega inmediata local/test. Migracion `0026_collaborator_notification_preferences`; `safe_dev` y `safe_test` quedaron en `0026_col_notif_prefs`.
+- **Contrato API COL-S6-09:** `GET/PATCH /api/v1/collaborators/me/notification-preferences[/{category}]`, `GET /api/v1/collaborators/me/notifications?limit=50` y `PATCH /api/v1/collaborators/me/notifications/{id}/read`. El colaborador se obtiene de la sesion; el inbox limita resultados a 100 y la lectura ajena devuelve 404.
+- **Integracion frontend:** configuracion, inbox del topbar, panel y pantalla completa consultan API; carga/error/reintento se muestran sin volver al seed. La lectura se persiste. Se removio el estado mock activo del contexto.
+- **Productores y correo:** pago de solicitud aprobado crea `NEW_REQUEST` una sola vez; reseña publicada crea `NEW_REVIEW`. Correo inmediato respeta `correo_activo` y se intenta despues del commit usando el adapter local/test. Frecuencias diaria/semanal/mensual se persisten; su despacho programado queda para PROD-09/PROD-10. No hay proveedor productivo (D07 abierto); recordatorios, cancelaciones y novedades esperan productores de sus fases fuente.
+- **Verificacion COL-S6-09:** `backend/check.py` 7/7 puertas y pytest 426/426; Ruff check/formato, mypy (142 archivos), compileall y Alembic heads/current PASS. Vitest 186/186 en 32 archivos; ESLint 0 errores / 77 warnings del repo; `build:ci` PASS con aviso de bundle JS principal de 1,279.43 kB. Playwright produccion 42/42, incluido preferencias, reintento 503, inbox/lectura y refresh; fixtures desechables limpiados.
+- **DB y seguridad:** migracion 0026 verifico upgrade/downgrade/re-upgrade y constraints; pruebas cubren defaults, actualizacion parcial, rol/autenticacion/CSRF, categoria/frecuencia invalida, propiedad de preferencias e inbox, destinatario, idempotencia de webhook/pago y fallo de email sin rollback del pago.
+- **Incidente de verificacion:** un test unitario del runner esperaba 6 specs despues de incluir el flujo 7; se actualizo la expectativa y el test focal quedo 4/4. Un test de registro frontend excedio 5 s mientras Playwright/build corria en paralelo; paso aislado 5/5 y la suite frontend sin contencion paso 186/186.
+- **QA browser:** Chrome DevTools MCP no estaba disponible; Playwright con build de produccion se uso como fallback. QA manual visual queda para el cierre global por autorizacion explicita del usuario; `✅†` indica pendiente, no aprobado.
+- **Commits locales COL-S6-09:** backend/migracion, UI, E2E y checkpoint documental se guardan en commits separados conforme a la instruccion del usuario. No hacer push: el destino remoto tuvo rechazo automatico previo y no se reintento.
+- **Siguiente accion:** ejecutar COL-S6-10 desde su plan. Conservar las definiciones visibles de `calculo.ts`/SRS; si los datos no permiten una metrica existente, documentar la limitacion en vez de cambiar su semantica. QA manual S6-09 se conserva para el cierre global.
+
+## Historial resumido hasta COL-S6-08
 
 - COL-S6-06 quedo implementada y verificada. D54 define agenda recurrente en hora local de la zona IANA del colaborador; horas exactas `HH:mm`; intervalos semiabiertos; sin cruce de medianoche; bloques adyacentes permitidos y cualquier solapamiento prohibido entre modalidades. La modalidad heredada `NULL` sigue siendo comodin. Las citas existentes conservan sus snapshots UTC.
 - **Backend COL-S6-06:** GET/PATCH del perfil propio incluye agenda y `disponibilidad_version`. El PATCH valida zona, modalidad, propiedad de IDs y rangos, y actualiza perfil/agendas en una transaccion bajo lock. Version obsoleta distinta da 409; reintento identico es no-op. Migracion `0024_collaborator_availability` agrega versionado, preflight contra solapamientos y exclusion GiST diferida; downgrade conserva filas de agenda.

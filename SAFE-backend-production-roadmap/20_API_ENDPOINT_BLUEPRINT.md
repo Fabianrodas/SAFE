@@ -119,7 +119,10 @@
 | POST | `/api/v1/collaborators/me/requests/{request_id}/accept` | COL-S6-08 | `ENVIADA` only; lock + UTC slot recheck + one confirmed appointment + contact release in one transaction |
 | POST | `/api/v1/collaborators/me/requests/{request_id}/reject` | COL-S6-08 | normalized 10–500 char reason; atomic SAFE_MOCK refund when eligible; real provider remains gated by D06 |
 | GET | `/api/v1/collaborators/me/appointments` | COL-S6-08 | own only |
-| GET/PATCH | `/collaborator/notification-preferences` | COL-S6-09 | D03 schema |
+| GET | `/api/v1/collaborators/me/notification-preferences` | COL-S6-09 | authenticated own collaborator; server defaults |
+| PATCH | `/api/v1/collaborators/me/notification-preferences/{category}` | COL-S6-09 | CSRF; strict partial preference update; D03 |
+| GET | `/api/v1/collaborators/me/notifications?limit=50` | COL-S6-09 | private inbox; limit 1-100; own rows only |
+| PATCH | `/api/v1/collaborators/me/notifications/{id}/read` | COL-S6-09 | CSRF; own notification only; foreign ID returns 404 |
 | GET | `/collaborator/dashboard` | COL-S6-10 | aggregated, no other collaborator data |
 
 ## Admin
