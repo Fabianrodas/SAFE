@@ -65,9 +65,77 @@ import {
   updateMyCollaboratorProfile,
   acceptMyCollaboratorRequest,
   rejectMyCollaboratorRequest,
+  getAdminManagedUsers,
+  getAdminManagedCompanies,
+  getAdminManagedCollaborators,
+  updateAdminManagedUserState,
+  stepUpAdminAuthorization,
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('admin user management API', () => {
+  it('loads a bounded user page using server-side filters', async () => {
+    const result = { items: [], total: 0, page: 2, page_size: 20, total_pages: 0 }
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(result), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminManagedUsers({ page: 2, pageSize: 20, q: 'Ada', state: 'ACTIVO' }))
+      .resolves.toEqual(result)
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/admin/management/users?page=2&page_size=20&q=Ada&estado=ACTIVO',
+      { credentials: 'include' },
+    )
+  })
+
+  it('maps company and collaborator filters to the API contract', async () => {
+    const result = { items: [], total: 0, page: 1, page_size: 10, total_pages: 0 }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getAdminManagedCompanies({ q: 'Acme', state: 'ACTIVA' })
+    await getAdminManagedCollaborators({ accountState: 'SUSPENDIDO', profileState: 'ACTIVO' })
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/api/v1/admin/management/companies?page=1&page_size=10&q=Acme&estado=ACTIVA',
+    )
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      '/api/v1/admin/management/collaborators?page=1&page_size=10&estado_cuenta=SUSPENDIDO&estado_perfil=ACTIVO',
+    )
+  })
+
+  it('performs step-up and sends a CSRF protected state change', async () => {
+    const authorization = { permissions: ['ADMIN_ACCESS'], step_up_valid_until: null }
+    const updated = { id: 'user-1', estado: 'SUSPENDIDO' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-admin' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(authorization), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-admin' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(stepUpAdminAuthorization('123456')).resolves.toEqual(authorization)
+    await expect(updateAdminManagedUserState('user-1', 'SUSPENDIDO')).resolves.toEqual(updated)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/step-up', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-admin' },
+      body: JSON.stringify({ code: '123456' }),
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/admin/management/users/user-1/state', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-admin' },
+      body: JSON.stringify({ estado: 'SUSPENDIDO' }),
+      credentials: 'include',
+    })
+  })
+})
 
 describe('professional application API', () => {
   it('posts the application as multipart with CSRF and keeps file bytes out of JSON', async () => {

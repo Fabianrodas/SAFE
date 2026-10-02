@@ -29,6 +29,7 @@ def test_focal_production_run_includes_admin_and_collaborator_flows() -> None:
         "--",
         "e2e/collaborator-profile.spec.ts",
         "e2e/admin-mfa-authorization.spec.ts",
+        "e2e/admin-user-management.spec.ts",
         "e2e/collaborator-dashboard.spec.ts",
         "e2e/collaborator-activation.spec.ts",
         "e2e/collaborator-services.spec.ts",

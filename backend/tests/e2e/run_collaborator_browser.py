@@ -24,9 +24,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
+from app.modules.identity.totp import new_secret
 from app.modules.professional_applications.lifecycle import review_professional_application
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
+from tests.integration.api.test_admin_authorization import MFA_KEY
+from tests.integration.api.test_auth_sessions import cleanup_user, create_user
 from tests.integration.api.test_collaborator_activation import (
     _cleanup as cleanup_activation,
 )
@@ -46,6 +49,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "--",
             "e2e/collaborator-profile.spec.ts",
             "e2e/admin-mfa-authorization.spec.ts",
+            "e2e/admin-user-management.spec.ts",
             "e2e/collaborator-dashboard.spec.ts",
             "e2e/collaborator-activation.spec.ts",
             "e2e/collaborator-services.spec.ts",
@@ -156,8 +160,11 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             if await session.scalar(text("SELECT current_database()")) != "safe_dev":
                 raise RuntimeError("Browser fixtures may only use safe_dev.")
             user_id = application_id = admin_id = activation_application_id = None
+            management_admin_id = tour_user_id = None
             admin_email = None
+            management_admin_email = management_admin_secret = None
             company_user_id = company_id = service_id = None
+            company_ruc = tour_email = None
             request_ids: list[UUID] = []
             notification_id: UUID | None = None
             tutorial_ids: list[UUID] = []
@@ -181,6 +188,27 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     {"id": user_id},
                 )
                 admin_id, admin_email = await _create_actor(session, "ADMIN")
+                management_admin_id, management_admin_email = await _create_actor(session, "ADMIN")
+                management_admin_secret = new_secret()
+                await session.execute(
+                    text(
+                        "UPDATE public.usuario SET mfa_secret_enc=pgp_sym_encrypt(:secret,:key),"
+                        "mfa_habilitado=true,mfa_last_used_step=NULL WHERE usuario_id=:id"
+                    ),
+                    {
+                        "id": management_admin_id,
+                        "secret": management_admin_secret,
+                        "key": MFA_KEY,
+                    },
+                )
+                tour_user_id, tour_email = await create_user(session, role_code="EMPRESA")
+                await session.execute(
+                    text(
+                        "UPDATE public.usuario SET nombres='Browser',apellidos='Tour',"
+                        "ciudad='Quito' WHERE usuario_id=:id"
+                    ),
+                    {"id": tour_user_id},
+                )
                 activation_application_id, activation_email = await _create_application(session)
                 review = await review_professional_application(
                     session,
@@ -199,6 +227,12 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     company_id, _csrf = await _register_company(
                         session, company_client, company_email
                     )
+                company_ruc = await session.scalar(
+                    text("SELECT ruc FROM public.empresa WHERE empresa_id=:id"),
+                    {"id": company_id},
+                )
+                if company_ruc is None:
+                    raise RuntimeError("The company browser fixture was not provisioned.")
 
                 collaborator_id = await session.scalar(
                     text("SELECT colaborador_id FROM public.colaborador WHERE usuario_id=:id"),
@@ -347,6 +381,10 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 environment.update(
                     SAFE_E2E_ADMIN_EMAIL=admin_email,
                     SAFE_E2E_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
+                    SAFE_E2E_MANAGEMENT_ADMIN_EMAIL=management_admin_email,
+                    SAFE_E2E_MANAGEMENT_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
+                    SAFE_E2E_MANAGEMENT_ADMIN_TOTP_SECRET=management_admin_secret,
+                    SAFE_MFA_ENCRYPTION_KEY=MFA_KEY,
                     SAFE_E2E_COLLABORATOR_EMAIL=email,
                     SAFE_E2E_COLLABORATOR_PASSWORD=_PASSWORD,
                     SAFE_E2E_PENDING_REQUEST_ID=str(pending_id),
@@ -357,6 +395,8 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_COLLABORATOR_TUTORIAL_TITLE=collaborator_tutorial_title,
                     SAFE_E2E_SHARED_TUTORIAL_TITLE=shared_tutorial_title,
                     SAFE_E2E_COMPANY_TUTORIAL_TITLE=company_tutorial_title,
+                    SAFE_E2E_COMPANY_RUC=company_ruc,
+                    SAFE_E2E_TOUR_USER_EMAIL=tour_email,
                     SAFE_E2E_DRAFT_TUTORIAL_TITLE=draft_tutorial_title,
                     SAFE_E2E_ACTIVATION_EMAIL=activation_email,
                     SAFE_E2E_ACTIVATION_TOKEN=review.activation.token,
@@ -447,6 +487,10 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                                 user_ids=[user_id],
                                 application_ids=[application_id],
                             )
+                        if tour_user_id is not None:
+                            await cleanup_user(session, tour_user_id)
+                        if management_admin_id is not None:
+                            await cleanup_user(session, management_admin_id)
                     finally:
                         print("Disposable collaborator and request fixtures cleaned.")
     finally:

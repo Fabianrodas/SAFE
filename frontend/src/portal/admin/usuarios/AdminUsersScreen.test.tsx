@@ -1,0 +1,123 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { ApiRequestError } from '@/api/public'
+import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
+import type { AdminManagedCollaborator, AdminManagedCompany } from '@/api/public'
+import { AdminUsersScreen } from './AdminUsersScreen'
+
+const api = vi.hoisted(() => ({
+  companies: vi.fn(),
+  collaborators: vi.fn(),
+  users: vi.fn(),
+  stepUp: vi.fn(),
+  updateState: vi.fn(),
+}))
+
+vi.mock('@/api/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/public')>()
+  return {
+    ...actual,
+    getAdminManagedCompanies: api.companies,
+    getAdminManagedCollaborators: api.collaborators,
+    getAdminManagedUsers: api.users,
+    stepUpAdminAuthorization: api.stepUp,
+    updateAdminManagedUserState: api.updateState,
+  }
+})
+
+const company = {
+  id: 'company-1', usuario_id: 'owner-1', owner_nombres: 'Ada', owner_apellidos: 'Lovelace',
+  owner_correo: 'ada@example.org', owner_estado: 'ACTIVO', owner_correo_verificado: true,
+  owner_mfa_habilitado: true, actividad_economica: 'Consultoría', cluster: 'Servicios',
+  estructura_societaria: 'SAS', tipo_contribuyente: 'General', ruc: '1790000000001',
+  razon_social: 'Analytical Engines SA', nombre_comercial: 'Analytical Engines',
+  correo_empresarial: 'contacto@example.org', telefono_empresarial: null, direccion: null,
+  ciudad: 'Quito', provincia: 'Pichincha', sitio_web: null, fecha_constitucion: null,
+  giro_negocio: null, tamano_empresa: 'PEQUENA', etapa_negocio: 'CRECIMIENTO',
+  numero_empleados: 10, lleva_contabilidad: true, declara_impuestos: true, estado: 'ACTIVA',
+  plan: 'Inicial', subscription_state: 'ACTIVA', renewal: null, created_at: '2026-10-01T00:00:00Z',
+} as unknown as AdminManagedCompany
+
+const collaborator = {
+  id: 'collaborator-1', usuario_id: 'user-1', nombres: 'Grace', apellidos: 'Hopper',
+  correo: 'grace@example.org', account_state: 'ACTIVO', account_email_verified: true,
+  account_mfa_enabled: false, area_especializacion: 'Tecnología', profesion: 'Ingeniera',
+  trabajo_actual: null, modalidad_atencion: 'VIRTUAL', pais_atencion: 'Ecuador',
+  ciudad_atencion: 'Guayaquil', anios_experiencia: 8, cv_visible: false,
+  estado_disponibilidad: 'DISPONIBLE', visible_marketplace: true, estado: 'ACTIVO',
+  approved_at: '2026-10-01T00:00:00Z', created_at: '2026-10-01T00:00:00Z',
+  specialties: ['Arquitectura de software'],
+} as unknown as AdminManagedCollaborator
+
+const page = <T,>(items: T[]) => ({ items, total: items.length, page: 1, page_size: 10, total_pages: 1 })
+
+function renderScreen() {
+  return render(<MemoryRouter><AdminDataProvider><AdminUsersScreen /></AdminDataProvider></MemoryRouter>)
+}
+
+describe('AdminUsersScreen', () => {
+  beforeEach(() => {
+    api.companies.mockReset().mockResolvedValue(page([company]))
+    api.collaborators.mockReset().mockResolvedValue(page([collaborator]))
+    api.users.mockReset().mockResolvedValue(page([]))
+    api.stepUp.mockReset().mockResolvedValue({ permissions: ['ADMIN_ACCESS'], step_up_valid_until: null })
+    api.updateState.mockReset().mockResolvedValue({ id: 'user-1', estado: 'SUSPENDIDO' })
+  })
+
+  it('loads companies from the backend and hides seed-only create and delete actions', async () => {
+    renderScreen()
+
+    expect(await screen.findByText('Analytical Engines')).toBeVisible()
+    expect(api.companies).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 10 }))
+    expect(screen.queryByRole('button', { name: /Registrar empresa/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Eliminar empresa/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Suspender cuenta' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Suspender empresa/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/meta financiera/i)).not.toBeInTheDocument()
+  })
+
+  it('requires TOTP before suspending a collaborator account and then reloads it', async () => {
+    const user = userEvent.setup()
+    api.collaborators
+      .mockResolvedValueOnce(page([collaborator]))
+      .mockResolvedValueOnce(page([{ ...collaborator, account_state: 'SUSPENDIDO' }]))
+    renderScreen()
+
+    await user.click(screen.getByRole('tab', { name: /Colaboradores/ }))
+    await user.click(await screen.findByRole('button', { name: 'Suspender cuenta' }))
+    expect(await screen.findByRole('dialog', { name: 'Confirmar suspensión' })).toBeVisible()
+    await user.type(screen.getByLabelText('Código de autenticación'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Confirmar cambio' }))
+
+    await waitFor(() => expect(api.stepUp).toHaveBeenCalledWith('123456'))
+    await waitFor(() => expect(api.updateState).toHaveBeenCalledWith('user-1', 'SUSPENDIDO'))
+    await waitFor(() => expect(api.collaborators).toHaveBeenCalledTimes(2))
+    expect(await screen.findAllByText('SUSPENDIDO')).not.toHaveLength(0)
+  })
+
+  it('shows a retryable error when a backend list fails', async () => {
+    api.companies.mockRejectedValueOnce(new Error('Servicio no disponible.'))
+    renderScreen()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servicio no disponible.')
+    api.companies.mockResolvedValueOnce(page([company]))
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('Analytical Engines')).toBeVisible()
+  })
+
+  it('does not change account state when the TOTP step-up fails', async () => {
+    const user = userEvent.setup()
+    api.stepUp.mockRejectedValueOnce(new ApiRequestError('Código incorrecto.', 'ADMIN_STEP_UP_INVALID', 403))
+    renderScreen()
+
+    await user.click(screen.getByRole('tab', { name: /Colaboradores/ }))
+    await user.click(await screen.findByRole('button', { name: 'Suspender cuenta' }))
+    await user.type(screen.getByLabelText('Código de autenticación'), '000000')
+    await user.click(screen.getByRole('button', { name: 'Confirmar cambio' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/código no es válido/i)
+    expect(api.updateState).not.toHaveBeenCalled()
+  })
+})

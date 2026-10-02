@@ -12,6 +12,120 @@ export type LegalDocument = {
   effective_until: string | null
 }
 
+export type AdminManagementPage<T> = {
+  items: T[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export type AdminManagedUser = {
+  id: string
+  role: 'EMPRESA' | 'COLABORADOR'
+  nombres: string
+  apellidos: string
+  correo: string
+  telefono: string | null
+  pais: string | null
+  ciudad: string | null
+  correo_verificado: boolean
+  mfa_habilitado: boolean
+  estado: 'ACTIVO' | 'BLOQUEADO' | 'SUSPENDIDO' | 'INACTIVO'
+  ultimo_acceso: string | null
+  created_at: string
+  no_company: boolean
+}
+
+export type AdminManagedCompany = {
+  id: string
+  usuario_id: string
+  owner_nombres: string
+  owner_apellidos: string
+  owner_correo: string
+  owner_estado: AdminManagedUser['estado']
+  owner_correo_verificado: boolean
+  owner_mfa_habilitado: boolean
+  actividad_economica: string | null
+  cluster: string | null
+  estructura_societaria: string | null
+  tipo_contribuyente: string | null
+  ruc: string
+  razon_social: string
+  nombre_comercial: string
+  correo_empresarial: string | null
+  telefono_empresarial: string | null
+  direccion: string | null
+  ciudad: string | null
+  provincia: string | null
+  sitio_web: string | null
+  fecha_constitucion: string | null
+  giro_negocio: string | null
+  tamano_empresa: string
+  etapa_negocio: string
+  numero_empleados: number | null
+  lleva_contabilidad: boolean | null
+  declara_impuestos: boolean | null
+  estado: 'ACTIVA' | 'INCOMPLETA' | 'SUSPENDIDA' | 'INACTIVA'
+  plan: string
+  subscription_state: string
+  renewal: string | null
+  created_at: string
+}
+
+export type AdminManagedCollaborator = {
+  id: string
+  usuario_id: string
+  nombres: string
+  apellidos: string
+  correo: string
+  account_state: AdminManagedUser['estado']
+  account_email_verified: boolean
+  account_mfa_enabled: boolean
+  area_especializacion: string
+  profesion: string
+  trabajo_actual: string | null
+  modalidad_atencion: string
+  pais_atencion: string | null
+  ciudad_atencion: string | null
+  anios_experiencia: number | null
+  cv_visible: boolean
+  estado_disponibilidad: string
+  visible_marketplace: boolean
+  estado: string
+  approved_at: string
+  created_at: string
+  specialties: string[]
+}
+
+export type AdminAuthorization = {
+  permissions: string[]
+  step_up_valid_until: string | null
+}
+
+export type AdminManagedUsersQuery = {
+  page?: number
+  pageSize?: number
+  q?: string
+  state?: AdminManagedUser['estado']
+  withoutCompany?: boolean
+}
+
+export type AdminManagedCompaniesQuery = {
+  page?: number
+  pageSize?: number
+  q?: string
+  state?: AdminManagedCompany['estado']
+}
+
+export type AdminManagedCollaboratorsQuery = {
+  page?: number
+  pageSize?: number
+  q?: string
+  accountState?: AdminManagedUser['estado']
+  profileState?: string
+}
+
 export type ProfessionalApplicationInput = {
   nombres: string
   apellidos: string
@@ -1761,6 +1875,73 @@ export async function updateMyCollaboratorService(
   return request<CollaboratorServiceDto>(`/collaborators/me/services/${encodeURIComponent(id)}`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
     body: JSON.stringify(payload),
+  })
+}
+
+function adminManagementQuery(
+  input: { page?: number; pageSize?: number; q?: string },
+): URLSearchParams {
+  const query = new URLSearchParams({
+    page: String(input.page ?? 1),
+    page_size: String(input.pageSize ?? 10),
+  })
+  const search = input.q?.trim()
+  if (search) query.set('q', search)
+  return query
+}
+
+export function getAdminManagedUsers(
+  input: AdminManagedUsersQuery = {},
+): Promise<AdminManagementPage<AdminManagedUser>> {
+  const query = adminManagementQuery(input)
+  if (input.state) query.set('estado', input.state)
+  if (input.withoutCompany) query.set('sin_empresa', 'true')
+  return request(`/admin/management/users?${query.toString()}`)
+}
+
+export function getAdminManagedCompanies(
+  input: AdminManagedCompaniesQuery = {},
+): Promise<AdminManagementPage<AdminManagedCompany>> {
+  const query = adminManagementQuery(input)
+  if (input.state) query.set('estado', input.state)
+  return request(`/admin/management/companies?${query.toString()}`)
+}
+
+export function getAdminManagedCollaborators(
+  input: AdminManagedCollaboratorsQuery = {},
+): Promise<AdminManagementPage<AdminManagedCollaborator>> {
+  const query = adminManagementQuery(input)
+  if (input.accountState) query.set('estado_cuenta', input.accountState)
+  if (input.profileState) query.set('estado_perfil', input.profileState)
+  return request(`/admin/management/collaborators?${query.toString()}`)
+}
+
+export async function stepUpAdminAuthorization(code: string): Promise<AdminAuthorization> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminAuthorization>('/admin/step-up', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify({ code }),
+  })
+}
+
+export async function updateAdminManagedUserState(
+  userId: string,
+  state: 'ACTIVO' | 'SUSPENDIDO',
+): Promise<{ id: string; estado: 'ACTIVO' | 'SUSPENDIDO' }> {
+  const csrfToken = await getCsrfToken()
+  return request(`/admin/management/users/${encodeURIComponent(userId)}/state`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify({ estado: state }),
   })
 }
 
