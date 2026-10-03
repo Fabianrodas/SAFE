@@ -13,6 +13,7 @@ import {
   SI_NO_OPTIONS,
   TIPO_CONTRIBUYENTE_OPTIONS,
 } from './empresa-form-options'
+import { Card } from '@/portal/components/Card'
 
 export function EmpresaEditarScreen() {
   const navigate = useNavigate()
@@ -100,7 +101,7 @@ export function EmpresaEditarScreen() {
         </p>
       </div>
 
-      <section className="rounded-xl border border-line bg-card p-5">
+      <Card as="section" className="p-5">
         <h2 className="text-[17px] font-semibold">Datos generales</h2>
         <div className="mt-3.5 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
           <div>
@@ -277,7 +278,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
         </div>
-      </section>
+      </Card>
 
       <section className="rounded-xl border border-amber-brand bg-card p-5">
         <div className="flex items-center gap-2.5">

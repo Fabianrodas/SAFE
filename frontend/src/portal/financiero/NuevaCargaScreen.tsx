@@ -23,6 +23,7 @@ import {
   type CampoDefinicion,
   type WizardStep,
 } from './wizard-steps'
+import { Card } from '@/portal/components/Card'
 
 function validarPaso(
   paso: WizardStep,
@@ -380,7 +381,7 @@ export function NuevaCargaScreen() {
       )}
 
       <div className="grid grid-cols-1 gap-4.5 lg:grid-cols-[1fr_280px] lg:items-start">
-      <section className="rounded-xl border border-line bg-card p-5">
+      <Card as="section" className="p-5">
         <h2 className="text-lg font-semibold">
           {pasoActual.label} <span className="font-normal text-ink-500">· {step} / 10</span>
         </h2>
@@ -501,7 +502,7 @@ export function NuevaCargaScreen() {
             </button>
           )}
         </div>
-      </section>
+      </Card>
 
       <aside className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4.5 lg:sticky lg:top-4.5">
         <h3 className="text-[13px] font-semibold text-ink-700">Resumen en vivo</h3>

@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { updateAccount } from '@/api/public'
+import { Card } from '@/portal/components/Card'
 
 export function EditarCuentaScreen() {
   const navigate = useNavigate()
@@ -73,7 +74,7 @@ export function EditarCuentaScreen() {
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Editar cuenta</h1>
       </div>
 
-      <section className="rounded-xl border border-line bg-card p-5">
+      <Card as="section" className="p-5">
         <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-3">
           <div>
             <Label htmlFor="cuenta-nombres">Nombres</Label>
@@ -126,10 +127,10 @@ export function EditarCuentaScreen() {
             {saving ? 'Guardando…' : 'Guardar'}
           </Button>
         </div>
-      </section>
+      </Card>
 
       {user.role === 'EMPRESA' && (
-      <section className="rounded-xl border border-line bg-card p-5">
+      <Card as="section" className="p-5">
         <h2 className="text-[16px] font-semibold">Tus empresas</h2>
         <p className="mt-1 text-[13px] text-ink-700">Empresas asociadas a tu cuenta.</p>
         <div className="mt-3.5 flex flex-col gap-2">
@@ -170,7 +171,7 @@ export function EditarCuentaScreen() {
           <Plus className="h-4 w-4" aria-hidden="true" />
           Registrar otra empresa
         </button>
-      </section>
+      </Card>
       )}
     </section>
   )

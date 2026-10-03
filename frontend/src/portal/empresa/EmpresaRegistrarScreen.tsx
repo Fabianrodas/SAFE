@@ -14,6 +14,7 @@ import {
 import {
   SI_NO_OPTIONS,
 } from './empresa-form-options'
+import { Card } from '@/portal/components/Card'
 
 type WizardStep = 1 | 2 | 3 | 4
 
@@ -300,7 +301,7 @@ export function EmpresaRegistrarScreen() {
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-line bg-card p-5">
+      <Card as="section" className="p-5">
         <h2 className="text-lg font-semibold">{STEPS[step - 1].label}</h2>
 
         {step === 1 && (
@@ -642,7 +643,7 @@ export function EmpresaRegistrarScreen() {
           )}
         </div>
         {submitError ? <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{submitError}</p> : null}
-      </section>
+      </Card>
     </section>
   )
 }

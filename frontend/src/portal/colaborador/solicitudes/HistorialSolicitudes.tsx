@@ -9,6 +9,7 @@ import { formatFecha } from '@/portal/obligaciones/formato'
 import { TONE_BADGE_CLASSES } from '@/portal/tone'
 import type { CollaboratorRequest } from './request-mapping'
 import { ESTADO_LABEL, ESTADO_TONO } from './estado'
+import { Card } from '@/portal/components/Card'
 
 const POR_PAGINA = 6
 
@@ -109,7 +110,7 @@ export function HistorialSolicitudes({
       </div>
 
       {filtradas.length === 0 ? (
-        <div className="rounded-xl border border-line bg-card p-6 text-center">
+        <Card className="p-6 text-center">
           <p className="text-sm text-ink-500">
             {solicitudes.length === 0
               ? 'No tienes solicitudes en tu historial.'
@@ -130,7 +131,7 @@ export function HistorialSolicitudes({
               Limpiar filtros
             </Button>
           )}
-        </div>
+        </Card>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-card">
           <table className="w-full min-w-[560px] border-collapse text-[13px]">

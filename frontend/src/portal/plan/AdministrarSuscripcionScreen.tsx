@@ -7,6 +7,7 @@ import { formatFecha } from '@/portal/obligaciones/formato'
 import { setSubscriptionRenewal, type MySubscription } from '@/api/public'
 import { useMySubscription } from './useMySubscription'
 import { CancelarSuscripcionModal } from './CancelarSuscripcionModal'
+import { Card } from '@/portal/components/Card'
 
 function fechaSuscripcion(value: string | null): string {
   return value ? formatFecha(value) : '—'
@@ -71,7 +72,7 @@ export function AdministrarSuscripcionScreen() {
         <h1 className="mt-1.5 text-2xl font-bold text-ink-900">Administrar suscripción</h1>
       </div>
 
-      <section className="rounded-xl border border-line bg-card p-5">
+      <Card as="section" className="p-5">
         <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           {campos.map((c) => (
             <div key={c.label}>
@@ -102,7 +103,7 @@ export function AdministrarSuscripcionScreen() {
             Tu suscripción fue cancelada. Conservas el acceso hasta el {fechaSuscripcion(subscription.fecha_fin)}.
           </p>
         )}
-      </section>
+      </Card>
 
       <CancelarSuscripcionModal
         abierto={modalAbierto}

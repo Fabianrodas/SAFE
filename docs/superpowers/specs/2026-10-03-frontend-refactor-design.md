@@ -43,19 +43,18 @@ Reducir duplicación y corregir malas prácticas del frontend sin alterar lo que
   - devolución del foco al cerrar;
   - `onClose` leído desde ref.
 - `useAccessibleDialog` y `useAdminOverlay` quedan como reexportaciones de una línea para no romper ramas en curso. Se eliminan en un lote posterior, cuando no queden imports.
-- `src/components/ui/dialog.tsx`: componente `Dialog` con `open`, `onClose`, `title`, `description?`, `footer?`, `size?`, `variant: 'portal' | 'admin'` y `children`:
-  - `portal` reproduce exactamente el markup y las clases que hoy copian los modales del portal (fondo `bg-navy-900/65 backdrop-blur-sm`, panel `rounded-2xl … shadow-[var(--shadow-float)]`, botón de cerrar con `aria-label="Cerrar"`);
-  - `admin` usa las clases `admin-overlay` y `admin-dialog` de `admin.css`;
-  - `AdminDialog` y `AdminDrawer` pasan a ser envoltorios finos, con la misma API pública.
-- **Migración a `<Dialog variant="portal">`:** `CancelarSuscripcionModal`, `MetodoPagoModal`, `CambiarPlanModal`, `EliminarCuentaModal`, `ConfigurarRecordatorioDialog`, `DesactivarRecordatorioDialog`, `EliminarCuentaColaboradorModal`, `ServicioFormDialog`, `RechazarSolicitudDialog`, `AceptarSolicitudDialog`. Un modal cuyo layout no encaje sin cambiar su aspecto se migra solo al hook.
-- **Solo hook, sin `Dialog`:** `VideoModal`, `DetalleSolicitudPanel`, `MobileNavigationDrawer`, `DemoModal` (landing pública, otro estilo) y `ReservaModal` (por `SAFE_MOCK`; se cambia únicamente el import del hook si ya usa uno de los dos).
+- `src/components/ui/dialog.tsx`: componente `Dialog` **solo del portal** con `open`, `onClose`, `title`, `className?` (ancho del panel) y `children`. Reproduce exactamente el markup y las clases que copiaban los modales del portal (fondo `bg-navy-900/65 backdrop-blur-sm`, panel `rounded-2xl … shadow-[var(--shadow-float)]`, botón de cerrar con `aria-label="Cerrar"`).
+  - *Decisión del plan:* no hay variante `admin`. El markup BEM de `admin.css` no comparte nada con el del portal, así que una variante no eliminaría duplicación. `AdminDialog` y `AdminDrawer` conservan su markup y reutilizan la lógica a través de `useAdminOverlay` → `useOverlay`.
+- **Migración a `<Dialog>`:** `CancelarSuscripcionModal`, `MetodoPagoModal`, `CambiarPlanModal`, `EliminarCuentaModal`, `ConfigurarRecordatorioDialog`, `DesactivarRecordatorioDialog`, `EliminarCuentaColaboradorModal`.
+- **Solo hook, sin `Dialog`** (layouts con scroll y `flex-col` distintos): `RechazarSolicitudDialog`, `AceptarSolicitudDialog`, `DetalleSolicitudPanel`; `VideoModal` ya lo usa vía `useAccessibleDialog`.
+- **Sin cambios:** `ServicioFormDialog` (restauración de foco de respaldo propia), `MobileNavigationDrawer` (cierre por media query; solo cambia el import de `layers`), `DemoModal` (landing pública) y `ReservaModal` (por `SAFE_MOCK`).
 
-**Pruebas (TDD):** `useOverlay.test.tsx` con foco inicial, Escape solo en la capa superior con dos overlays anidados, ciclo de Tab en ambos sentidos, el scroll se mantiene bloqueado hasta cerrar el último y el foco vuelve al disparador. `dialog.test.tsx` cubre las dos variantes (rol, `aria-labelledby`, cierre por fondo y por botón). Los tests existentes de cada modal deben pasar sin cambios.
+**Pruebas (TDD):** `useOverlay.test.tsx` con foco inicial, Escape solo en la capa superior con dos overlays anidados, ciclo de Tab en ambos sentidos, el scroll se mantiene bloqueado hasta cerrar el último y el foco vuelve al disparador. `dialog.test.tsx` cubre rol, `aria-labelledby`, clases del panel y cierre por fondo, botón y Escape. Los tests existentes de cada modal deben pasar sin cambios.
 
 ### 2. Card y tonos de estado
 
 - `Card`/`AdminCard` y `KpiCard`/`AdminKpiCard` **se mantienen separados**: no comparten lógica y pertenecen a sistemas visuales distintos.
-- **Adopción de `<Card>`:** hay unas 60 tarjetas en línea del portal con `rounded-xl border border-line bg-card …`. Se reemplazan por `<Card>` (más `className` para el resto) solo cuando el resultado de `cn(...)` sea equivalente al original: mismo conjunto de clases, sin que `twMerge` descarte ninguna. Si el radio, borde o padding difieren, se deja como está.
+- **Adopción de `<Card>`:** de las tarjetas en línea del portal, solo 9 coinciden exactamente con lo que renderiza `Card` (`rounded-xl border border-line bg-card` + `p-5`/`p-6`). Esas se reemplazan por `<Card>` y se verifica que el resultado de `cn(...)` es idéntico. El resto (borde `border-line/70`, otro radio o padding) se deja como está.
 - `portal/admin/lib/status-tone.ts`: se extrae `getAdminStatusTone` como función pura exportada y `AdminStatusBadge` la importa. No se aplica al portal, porque sus mapas de color por módulo (por ejemplo, `obligaciones/estado-estilo.ts`) son decisiones de diseño deliberadas.
 
 **Pruebas:** `status-tone.test.ts`, con un caso por grupo de tono y el valor por defecto `neutral`. Para las tarjetas, los tests existentes de cada pantalla tocada y una revisión del diff de clases.

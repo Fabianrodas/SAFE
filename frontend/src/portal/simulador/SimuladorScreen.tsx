@@ -195,7 +195,7 @@ export function SimuladorScreen() {
       </ol>
 
       {step === 1 && (
-        <section className="rounded-xl border border-line bg-card p-5">
+        <Card as="section" className="p-5">
           <h2 className="text-lg font-semibold">1. Escenario</h2>
           <p className="mt-1.5 text-[13.5px] text-ink-700">Selecciona el tipo de escenario que deseas simular.</p>
           <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -224,7 +224,7 @@ export function SimuladorScreen() {
               )
             })}
           </div>
-        </section>
+        </Card>
       )}
 
       {step === 1 && (
@@ -272,7 +272,7 @@ export function SimuladorScreen() {
 
       {step === 2 && escenarioActivo && (
         <div className="grid grid-cols-1 gap-4.5 lg:grid-cols-[1fr_280px] lg:items-start">
-          <section className="rounded-xl border border-line bg-card p-5">
+          <Card as="section" className="p-5">
             <h2 className="text-lg font-semibold">2. Variables</h2>
             <p className="mt-1.5 text-[13.5px] text-ink-700">
               Completa la información requerida para tu simulación.
@@ -329,7 +329,7 @@ export function SimuladorScreen() {
                 Ejecutar simulación
               </button>
             </div>
-          </section>
+          </Card>
 
           <aside className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4.5 lg:sticky lg:top-4.5">
             <div>
