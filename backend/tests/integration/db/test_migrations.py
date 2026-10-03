@@ -103,8 +103,9 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
     assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 9
-    # 0023/0027 add paired idempotency constraints and bounded step-up attempts.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 24
+    # 0023/0027 add paired idempotency constraints and bounded step-up attempts;
+    # 0030 adds positive checks for formula revisions and their snapshots.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 26
     # 0024 availability and 0029 normative versioning add exclusion constraints.
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 2
     assert sync_connection.execute(
@@ -684,7 +685,7 @@ def test_simulation_provenance_schema_is_present(sync_connection: Connection) ->
             text(
                 "SELECT table_name,column_name FROM information_schema.columns "
                 "WHERE table_schema='public' AND table_name IN "
-                "('simulacion','entrada_simulacion','resultado_simulacion')"
+                "('simulacion','entrada_simulacion','resultado_escenario','resultado_simulacion')"
             )
         )
     }
@@ -696,6 +697,8 @@ def test_simulation_provenance_schema_is_present(sync_connection: Connection) ->
         ("resultado_simulacion", "formula_snapshot"),
         ("resultado_simulacion", "formula_sha256"),
         ("resultado_simulacion", "formula_validada_snapshot"),
+        ("resultado_simulacion", "version_formula_snapshot"),
+        ("resultado_escenario", "version_formula"),
     } <= columns
     assert sync_connection.execute(
         text(

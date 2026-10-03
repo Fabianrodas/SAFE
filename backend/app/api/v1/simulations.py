@@ -65,6 +65,7 @@ class SimulationResultSnapshot(BaseModel):
     value: Decimal
     formula_sha256: str
     formula_validada: bool
+    version_formula: int = Field(ge=1)
     nivel_riesgo: None
     explicacion: str
     recomendacion: None

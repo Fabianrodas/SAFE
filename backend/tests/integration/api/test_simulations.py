@@ -1,6 +1,7 @@
 """Server-side scenario execution is bounded, persisted and immutable."""
 
 import asyncio
+import json
 from hashlib import sha256
 from uuid import UUID, uuid4
 
@@ -10,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
+from tests.integration.api.test_admin_plans import _admin_context, _login_admin
+from tests.integration.api.test_auth_sessions import cleanup_user
 from tests.integration.api.test_company_registration import (
     _cleanup_registration,
 )
@@ -201,6 +204,7 @@ async def test_execution_persists_provenance_and_serializes_monthly_quota(
             detail = await client.get(f"/api/v1/companies/{company_id}/simulations/{simulation_id}")
         assert created.status_code == 201, created.text
         assert created.json()["results"][0]["value"] == "20.0000"
+        assert created.json()["results"][0]["version_formula"] == 1
         assert created.json()["baseline_comparison_status"] == "NOT_CONFIGURED"
         assert created.json()["baseline_comparison"] is None
         assert "no sustituye" in created.json()["disclaimer"].lower()
@@ -208,6 +212,7 @@ async def test_execution_persists_provenance_and_serializes_monthly_quota(
         assert detail.json()["inputs"][0]["nombre"] == "Amount"
         assert detail.json()["results"][0]["formula_sha256"] == sha256(b"AMOUNT * 2").hexdigest()
         assert detail.json()["results"][0]["value"] == "20.0000"
+        assert detail.json()["results"][0]["version_formula"] == 1
         assert "formula" not in detail.json()["results"][0]
     finally:
         previous = await db_session.scalar(
@@ -233,6 +238,119 @@ async def test_execution_persists_provenance_and_serializes_monthly_quota(
         await _cleanup_simulation_data(
             db_session, user_id, company_id, [scenario_id], simulation_ids
         )
+
+
+async def test_formula_revision_is_snapshotted_across_runs_and_detail(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    scenario_id, _, result_id = await _seed_scenario(db_session, formula="AMOUNT * 2")
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    simulation_ids: list[UUID] = []
+    admin_id: UUID | None = None
+    try:
+        async with api_client(settings) as company:
+            company_id, csrf = await _register_company(db_session, company, email)
+            simulations_url = f"/api/v1/companies/{company_id}/simulations"
+            first = await company.post(
+                simulations_url,
+                json={"scenario_id": str(scenario_id), "inputs": {"AMOUNT": 10}},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert first.status_code == 201, first.text
+            first_id = UUID(first.json()["id"])
+            simulation_ids.append(first_id)
+
+            admin_id, admin_email, secret, admin_settings = await _admin_context(
+                migrated_database, db_session
+            )
+            async with api_client(admin_settings) as admin:
+                admin_csrf = await _login_admin(admin, admin_email, secret)
+                updated = await admin.put(
+                    f"/api/v1/admin/simulation-catalog/results/{result_id}",
+                    json={
+                        "escenario_id": str(scenario_id),
+                        "codigo": "TOTAL",
+                        "nombre": "Total",
+                        "formula": "AMOUNT * 7",
+                        "tipo_resultado": "MONEDA",
+                        "unidad": "USD",
+                        "orden_visualizacion": 1,
+                        "activo": True,
+                    },
+                    headers={"X-CSRF-Token": admin_csrf},
+                )
+            assert updated.status_code == 200, updated.text
+            assert updated.json()["version_formula"] == 2
+
+            second = await company.post(
+                simulations_url,
+                json={"scenario_id": str(scenario_id), "inputs": {"AMOUNT": 10}},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert second.status_code == 201, second.text
+            second_id = UUID(second.json()["id"])
+            simulation_ids.append(second_id)
+            first_detail = await company.get(f"{simulations_url}/{first_id}")
+            second_detail = await company.get(f"{simulations_url}/{second_id}")
+            export = await company.get(f"/api/v1/companies/{company_id}/exports/simulation")
+
+        assert first.json()["results"][0]["value"] == "20.0000"
+        assert first.json()["results"][0]["version_formula"] == 1
+        assert second.json()["results"][0]["value"] == "70.0000"
+        assert second.json()["results"][0]["version_formula"] == 2
+        assert first_detail.status_code == second_detail.status_code == 200
+        first_result = first_detail.json()["results"][0]
+        second_result = second_detail.json()["results"][0]
+        assert first_result["version_formula"] == 1
+        assert second_result["version_formula"] == 2
+        assert first_result["formula_sha256"] == sha256(b"AMOUNT * 2").hexdigest()
+        assert second_result["formula_sha256"] == sha256(b"AMOUNT * 7").hexdigest()
+        assert export.status_code == 200, export.text
+        exported_runs = json.loads(export.content)["data"]
+        exported_by_id = {item["id"]: item for item in exported_runs}
+        assert exported_by_id[str(first_id)]["results"][0]["version_formula"] == 1
+        assert exported_by_id[str(second_id)]["results"][0]["version_formula"] == 2
+        persisted_revisions = list(
+            await db_session.scalars(
+                text(
+                    "SELECT version_formula_snapshot FROM public.resultado_simulacion "
+                    "WHERE simulacion_id=ANY(:ids) ORDER BY version_formula_snapshot"
+                ),
+                {"ids": simulation_ids},
+            )
+        )
+        assert persisted_revisions == [1, 2]
+    finally:
+        if scenario_id is not None:
+            record_ids = list(
+                await db_session.scalars(
+                    text(
+                        "SELECT resultado_escenario_id FROM public.resultado_escenario "
+                        "WHERE escenario_id=:id"
+                    ),
+                    {"id": scenario_id},
+                )
+            )
+            variable_ids = list(
+                await db_session.scalars(
+                    text(
+                        "SELECT variable_escenario_id FROM public.variable_escenario "
+                        "WHERE escenario_id=:id"
+                    ),
+                    {"id": scenario_id},
+                )
+            )
+            await db_session.execute(
+                text("DELETE FROM public.auditoria_cambio WHERE registro_id=ANY(:ids)"),
+                {"ids": [scenario_id, *record_ids, *variable_ids]},
+            )
+        await _cleanup_simulation_data(
+            db_session, user_id, company_id, [scenario_id], simulation_ids
+        )
+        if admin_id is not None:
+            await cleanup_user(db_session, admin_id)
 
 
 async def test_invalid_inputs_and_formula_failures_leave_no_partial_simulation(

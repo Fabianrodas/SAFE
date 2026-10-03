@@ -54,6 +54,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "--",
             "e2e/collaborator-profile.spec.ts",
             "e2e/admin-mfa-authorization.spec.ts",
+            "e2e/admin-simulation-catalog.spec.ts",
             "e2e/admin-user-management.spec.ts",
             "e2e/admin-application-review.spec.ts",
             "e2e/collaborator-dashboard.spec.ts",
@@ -195,6 +196,8 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             application_admin_email = application_admin_secret = None
             company_user_id = company_id = service_id = None
             company_ruc = tour_email = None
+            simulation_fixture_scenario_id: UUID | None = None
+            simulation_fixture_code = f"SAFE_SIM_E2E_{uuid4().hex[:10].upper()}"
             request_ids: list[UUID] = []
             notification_id: UUID | None = None
             tutorial_ids: list[UUID] = []
@@ -464,6 +467,39 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                         "end": appointment_start + timedelta(minutes=60),
                     },
                 )
+                simulation_fixture_scenario_id = uuid4()
+                await session.execute(
+                    text(
+                        "INSERT INTO public.escenario_simulacion "
+                        "(escenario_id,codigo,nombre,categoria,descripcion,activo,"
+                        "created_by,updated_by) "
+                        "VALUES (:id,:code,:name,'FINANCIERO',:description,false,:admin,:admin)"
+                    ),
+                    {
+                        "id": simulation_fixture_scenario_id,
+                        "code": simulation_fixture_code,
+                        "name": f"SAFE E2E Simulación {simulation_fixture_code}",
+                        "description": "Fixture temporal para verificar revisión de fórmula.",
+                        "admin": management_admin_id,
+                    },
+                )
+                await session.execute(
+                    text(
+                        "INSERT INTO public.variable_escenario "
+                        "(escenario_id,codigo,nombre,tipo_dato,unidad,valor_minimo,valor_maximo) "
+                        "VALUES (:id,'E2E_AMOUNT','Monto E2E','NUMERO','USD',0,100000)"
+                    ),
+                    {"id": simulation_fixture_scenario_id},
+                )
+                await session.execute(
+                    text(
+                        "INSERT INTO public.resultado_escenario "
+                        "(escenario_id,codigo,nombre,formula,formula_validada,tipo_resultado,"
+                        "version_formula) VALUES (:id,'E2E_RESULT','Resultado E2E',"
+                        "'E2E_AMOUNT * 2',true,'NUMERO',7)"
+                    ),
+                    {"id": simulation_fixture_scenario_id},
+                )
                 await session.commit()
                 environment = os.environ.copy()
                 environment.update(
@@ -472,6 +508,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_MANAGEMENT_ADMIN_EMAIL=management_admin_email,
                     SAFE_E2E_MANAGEMENT_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
                     SAFE_E2E_MANAGEMENT_ADMIN_TOTP_SECRET=management_admin_secret,
+                    SAFE_E2E_SIMULATION_RESULT_CODE="E2E_RESULT",
                     SAFE_E2E_APPLICATION_ADMIN_EMAIL=application_admin_email,
                     SAFE_E2E_APPLICATION_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
                     SAFE_E2E_APPLICATION_ADMIN_TOTP_SECRET=application_admin_secret,
@@ -526,6 +563,14 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     _stop_browser_servers(browser_servers)
                 finally:
                     try:
+                        if simulation_fixture_scenario_id is not None:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.escenario_simulacion WHERE escenario_id=:id"
+                                ),
+                                {"id": simulation_fixture_scenario_id},
+                            )
+                            await session.commit()
                         if activation_application_id is not None and admin_id is not None:
                             await cleanup_activation(
                                 session,

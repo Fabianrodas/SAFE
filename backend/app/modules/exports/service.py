@@ -56,7 +56,8 @@ _SIMULATION_RESULTS = text(
     "SELECT simulacion_id,resultado_simulacion_id AS id,codigo_snapshot AS codigo,"
     "nombre_snapshot AS nombre,tipo_resultado_snapshot::text AS tipo_resultado,"
     "unidad_snapshot AS unidad,valor_numerico AS value,formula_sha256,"
-    "formula_validada_snapshot AS formula_validada,nivel_riesgo::text AS nivel_riesgo,"
+    "formula_validada_snapshot AS formula_validada,"
+    "version_formula_snapshot AS version_formula,nivel_riesgo::text AS nivel_riesgo,"
     "explicacion,recomendacion FROM public.resultado_simulacion "
     "WHERE simulacion_id=ANY(:ids) "
     "ORDER BY simulacion_id,codigo_snapshot,resultado_simulacion_id"
@@ -227,6 +228,7 @@ async def _simulation_data(
                     "value": format(row["value"], "f"),
                     "formula_sha256": row["formula_sha256"],
                     "formula_validada": row["formula_validada"],
+                    "version_formula": row["version_formula"],
                     "nivel_riesgo": row["nivel_riesgo"],
                     "explicacion": row["explicacion"],
                     "recomendacion": row["recomendacion"],

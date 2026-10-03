@@ -84,6 +84,20 @@ from app.modules.admin.plans import (
     list_role_permissions,
     update_admin_plan,
 )
+from app.modules.admin.simulation_catalog import (
+    create_admin_simulation_result,
+    create_admin_simulation_scenario,
+    create_admin_simulation_variable,
+    list_admin_simulation_catalog,
+    update_admin_simulation_result,
+    update_admin_simulation_scenario,
+    update_admin_simulation_variable,
+)
+from app.modules.admin.simulation_catalog_schemas import (
+    AdminSimulationResultWrite,
+    AdminSimulationScenarioWrite,
+    AdminSimulationVariableWrite,
+)
 from app.modules.identity.admin_authorization import (
     load_admin_access,
     perform_admin_step_up,
@@ -346,6 +360,121 @@ async def put_admin_financial_benchmark(
     _csrf: CsrfProtected,
 ) -> dict[str, Any]:
     return await _update_financial_record("benchmarks", record_id, payload, uow, authenticated)
+
+
+@router.get(
+    "/simulation-catalog", summary="Consultar escenarios, entradas y resultados de simulación"
+)
+async def get_admin_simulation_catalog(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, Any]:
+    return await list_admin_simulation_catalog(uow.session)
+
+
+@router.post(
+    "/simulation-catalog/scenarios",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un escenario de simulación como borrador",
+)
+async def post_admin_simulation_scenario(
+    payload: AdminSimulationScenarioWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await create_admin_simulation_scenario(
+        uow.session, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.put("/simulation-catalog/scenarios/{scenario_id}")
+async def put_admin_simulation_scenario(
+    scenario_id: UUID,
+    payload: AdminSimulationScenarioWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await update_admin_simulation_scenario(
+        uow.session, scenario_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/simulation-catalog/variables",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear una variable de entrada de simulación",
+)
+async def post_admin_simulation_variable(
+    payload: AdminSimulationVariableWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await create_admin_simulation_variable(
+        uow.session, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.put("/simulation-catalog/variables/{variable_id}")
+async def put_admin_simulation_variable(
+    variable_id: UUID,
+    payload: AdminSimulationVariableWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await update_admin_simulation_variable(
+        uow.session, variable_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/simulation-catalog/results",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un resultado de simulación con fórmula validada por el servidor",
+)
+async def post_admin_simulation_result(
+    payload: AdminSimulationResultWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await create_admin_simulation_result(
+        uow.session, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.put("/simulation-catalog/results/{result_id}")
+async def put_admin_simulation_result(
+    result_id: UUID,
+    payload: AdminSimulationResultWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await update_admin_simulation_result(
+        uow.session, result_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
 
 
 @router.get("/normative-catalog", summary="Consultar normas, obligaciones y parámetros")

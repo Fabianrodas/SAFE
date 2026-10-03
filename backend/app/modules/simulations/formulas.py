@@ -12,7 +12,7 @@ class SimulationFormulaError(ValueError):
     """An expression contains unsupported syntax or cannot produce a finite value."""
 
 
-def evaluate_formula(source: str, variables: dict[str, Decimal]) -> Decimal:
+def _parse_formula(source: str) -> ast.Expression:
     if not source or len(source) > _MAX_FORMULA_LENGTH:
         raise SimulationFormulaError("La fórmula no cumple los límites permitidos.")
     try:
@@ -30,6 +30,61 @@ def evaluate_formula(source: str, variables: dict[str, Decimal]) -> Decimal:
         return max((depth(child, level + 1) for child in ast.iter_child_nodes(node)), default=level)
 
     depth(root)
+    if not isinstance(root, ast.Expression):
+        raise SimulationFormulaError("La fórmula tiene sintaxis no permitida.")
+    return root
+
+
+def compile_formula(source: str) -> frozenset[str]:
+    """Validate the arithmetic grammar and return references without evaluating it."""
+    root = _parse_formula(source)
+    references: set[str] = set()
+
+    def inspect(node: ast.AST) -> Decimal | None:
+        if isinstance(node, ast.Expression):
+            return inspect(node.body)
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            value = Decimal(str(node.value))
+            if not value.is_finite():
+                raise SimulationFormulaError("La fórmula produjo un valor no finito.")
+            return value
+        if isinstance(node, ast.Name):
+            references.add(node.id)
+            return None
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            operand = inspect(node.operand)
+            if operand is None:
+                return None
+            return operand if isinstance(node.op, ast.UAdd) else -operand
+        if isinstance(node, ast.BinOp) and isinstance(
+            node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)
+        ):
+            left = inspect(node.left)
+            right = inspect(node.right)
+            if left is None or right is None:
+                return None
+            if isinstance(node.op, ast.Div) and right == 0:
+                raise SimulationFormulaError("La fórmula intenta dividir para cero.")
+            try:
+                with localcontext() as context:
+                    context.prec = 50
+                    if isinstance(node.op, ast.Add):
+                        return left + right
+                    if isinstance(node.op, ast.Sub):
+                        return left - right
+                    if isinstance(node.op, ast.Mult):
+                        return left * right
+                    return left / right
+            except DecimalException as exc:
+                raise SimulationFormulaError("La fórmula no pudo compilarse.") from exc
+        raise SimulationFormulaError("La fórmula contiene una operación no permitida.")
+
+    inspect(root)
+    return frozenset(references)
+
+
+def evaluate_formula(source: str, variables: dict[str, Decimal]) -> Decimal:
+    root = _parse_formula(source)
 
     def calculate(node: ast.AST) -> Decimal:
         if isinstance(node, ast.Expression):

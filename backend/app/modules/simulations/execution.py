@@ -97,6 +97,7 @@ async def _published_definition(
         await session.execute(
             text(
                 "SELECT resultado_escenario_id,codigo,nombre,formula,formula_validada,"
+                "version_formula,"
                 "tipo_resultado::text AS tipo_resultado,unidad "
                 "FROM public.resultado_escenario WHERE escenario_id=:id AND activo "
                 "ORDER BY orden_visualizacion,codigo,resultado_escenario_id"
@@ -217,6 +218,7 @@ async def create_simulation(
                 "formula": formula,
                 "formula_sha256": sha256(formula.encode("utf-8")).hexdigest(),
                 "formula_validada": result["formula_validada"],
+                "version_formula": result["version_formula"],
                 "value": stored_value,
             }
         )
@@ -266,9 +268,10 @@ async def create_simulation(
                 "INSERT INTO public.resultado_simulacion "
                 "(resultado_simulacion_id,simulacion_id,resultado_escenario_id,valor_numerico,explicacion,codigo_snapshot,"
                 "nombre_snapshot,formula_snapshot,formula_sha256,formula_validada_snapshot,"
+                "version_formula_snapshot,"
                 "tipo_resultado_snapshot,unidad_snapshot) "
                 "VALUES (:id,:simulation_id,:result_id,:value,'Cálculo orientativo del escenario.',"
-                ":codigo,:nombre,:formula,:formula_sha256,:formula_validada,"
+                ":codigo,:nombre,:formula,:formula_sha256,:formula_validada,:version_formula,"
                 "CAST(:tipo_resultado AS public.tipo_resultado_escenario_enum),:unidad)"
             ),
             {"simulation_id": simulation_id, **item},
@@ -306,6 +309,7 @@ async def create_simulation(
                 "value": item["value"],
                 "formula_sha256": item["formula_sha256"],
                 "formula_validada": item["formula_validada"],
+                "version_formula": item["version_formula"],
                 "nivel_riesgo": None,
                 "explicacion": "Cálculo orientativo del escenario.",
                 "recomendacion": None,
@@ -363,6 +367,7 @@ async def get_simulation_detail(
                 "result.tipo_resultado_snapshot::text AS tipo_resultado,"
                 "result.unidad_snapshot AS unidad,result.valor_numerico AS value,"
                 "result.formula_sha256,result.formula_validada_snapshot AS formula_validada,"
+                "result.version_formula_snapshot AS version_formula,"
                 "result.nivel_riesgo::text AS nivel_riesgo,result.explicacion,result.recomendacion "
                 "FROM public.resultado_simulacion result WHERE result.simulacion_id=:id "
                 "ORDER BY result.codigo_snapshot,result.resultado_simulacion_id"
@@ -403,6 +408,7 @@ async def get_simulation_detail(
                 "value": row["value"],
                 "formula_sha256": row["formula_sha256"].strip(),
                 "formula_validada": row["formula_validada"],
+                "version_formula": row["version_formula"],
                 "nivel_riesgo": row["nivel_riesgo"],
                 "explicacion": row["explicacion"],
                 "recomendacion": row["recomendacion"],
