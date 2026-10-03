@@ -98,6 +98,14 @@ from app.modules.admin.simulation_catalog_schemas import (
     AdminSimulationScenarioWrite,
     AdminSimulationVariableWrite,
 )
+from app.modules.admin.tutorial_schemas import AdminTutorialResponse, AdminTutorialWrite
+from app.modules.admin.tutorials import (
+    create_admin_tutorial,
+    delete_admin_tutorial,
+    get_admin_tutorial,
+    list_admin_tutorial_catalog,
+    update_admin_tutorial,
+)
 from app.modules.identity.admin_authorization import (
     load_admin_access,
     perform_admin_step_up,
@@ -370,6 +378,82 @@ async def get_admin_simulation_catalog(
     _access: AdminAccessRequired,
 ) -> dict[str, Any]:
     return await list_admin_simulation_catalog(uow.session)
+
+
+@router.get("/tutorials", summary="Consultar la biblioteca administrativa de tutoriales")
+async def get_admin_tutorials(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, Any]:
+    return await list_admin_tutorial_catalog(uow.session)
+
+
+@router.get(
+    "/tutorials/{tutorial_id}",
+    response_model=AdminTutorialResponse,
+    summary="Consultar un tutorial administrativo",
+)
+async def get_admin_tutorial_by_id(
+    tutorial_id: UUID,
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, Any]:
+    return await get_admin_tutorial(uow.session, tutorial_id)
+
+
+@router.post(
+    "/tutorials",
+    response_model=AdminTutorialResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un tutorial como borrador o publicación",
+)
+async def post_admin_tutorial(
+    payload: AdminTutorialWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await create_admin_tutorial(uow.session, payload, actor_id=authenticated.user_id)
+    await uow.commit()
+    return result
+
+
+@router.put(
+    "/tutorials/{tutorial_id}",
+    response_model=AdminTutorialResponse,
+    summary="Actualizar o cambiar la publicación de un tutorial",
+)
+async def put_admin_tutorial(
+    tutorial_id: UUID,
+    payload: AdminTutorialWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await update_admin_tutorial(
+        uow.session, tutorial_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.delete(
+    "/tutorials/{tutorial_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Eliminar un tutorial y auditar la baja",
+)
+async def delete_admin_tutorial_by_id(
+    tutorial_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> Response:
+    await delete_admin_tutorial(uow.session, tutorial_id, actor_id=authenticated.user_id)
+    await uow.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

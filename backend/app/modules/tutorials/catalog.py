@@ -43,10 +43,12 @@ async def list_company_tutorials(session: AsyncSession, user_id: UUID) -> list[d
     rows = (
         await session.execute(
             text(
-                "SELECT video_tutorial_id,titulo,descripcion,categoria,url_video,url_miniatura,"
+                "SELECT video_tutorial_id,titulo,descripcion,categoria,"
+                "audiencia::text AS audiencia,"
+                "url_video,url_miniatura,"
                 "duracion_segundos,orden_visualizacion,published_at "
                 "FROM public.video_tutorial "
-                "WHERE estado='PUBLICADO' AND audiencia='EMPRESA' "
+                "WHERE estado='PUBLICADO' AND audiencia IN ('EMPRESA','TODOS') "
                 "ORDER BY orden_visualizacion,titulo,video_tutorial_id LIMIT 200"
             )
         )
@@ -67,7 +69,7 @@ async def list_company_tutorials(session: AsyncSession, user_id: UUID) -> list[d
                 "orden_visualizacion": row["orden_visualizacion"],
                 "published_at": row["published_at"].isoformat() if row["published_at"] else None,
                 "estado": "PUBLICADO",
-                "audiencia": "EMPRESA",
+                "audiencia": str(row["audiencia"]),
                 "recurso_disponible": bool(video_url),
             }
         )
