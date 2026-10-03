@@ -1,19 +1,10 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { rejectMyCollaboratorRequest } from '@/api/public'
-import { acquireBodyScrollLock, acquireDialogLayer } from './dialogScrollLock'
+import { useOverlay } from '@/components/ui/overlay/useOverlay'
 import type { CollaboratorRequest } from './request-mapping'
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
 
 const MOTIVO_MIN = 10
 const MOTIVO_MAX = 500
@@ -36,80 +27,10 @@ export function RechazarSolicitudDialog({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
 
-  const dialogRef = useRef<HTMLDivElement>(null)
-  const dialogTitleRef = useRef<HTMLHeadingElement>(null)
-  const onCerrarRef = useRef(onCerrar)
-
-  useEffect(() => {
-    onCerrarRef.current = onCerrar
-  }, [onCerrar])
-
-  useEffect(() => {
-    const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const liberarBloqueoScroll = acquireBodyScrollLock()
-    const capa = acquireDialogLayer()
-
-    const frame = window.requestAnimationFrame(() => dialogTitleRef.current?.focus())
-
-    const manejarTeclado = (event: KeyboardEvent) => {
-      // Si este diálogo quedara cubierto por otra capa, ignora el teclado por completo
-      // para no competir con el diálogo superior por el foco ni por Escape.
-      if (!capa.esTope()) return
-
-      if (event.key === 'Escape') {
-        if (submittingRef.current) return
-        event.preventDefault()
-        // This dialog has a single terminal state (no post-success step), so every close
-        // affordance -- backdrop click, header X, Escape, Cancelar -- calls the same
-        // onCerrar prop unconditionally.
-        onCerrarRef.current()
-        return
-      }
-      if (event.key !== 'Tab') return
-
-      const dialog = dialogRef.current
-      if (!dialog) return
-
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter(
-        (elemento) =>
-          !elemento.hasAttribute('disabled') &&
-          elemento.getAttribute('aria-hidden') !== 'true',
-      )
-
-      if (focusables.length === 0) {
-        event.preventDefault()
-        dialogTitleRef.current?.focus()
-        return
-      }
-
-      const primero = focusables[0]
-      const ultimo = focusables[focusables.length - 1]
-      const activo = document.activeElement
-
-      if (
-        event.shiftKey &&
-        (activo === primero || activo === dialogTitleRef.current || !dialog.contains(activo))
-      ) {
-        event.preventDefault()
-        ultimo.focus()
-      } else if (!event.shiftKey && (activo === ultimo || !dialog.contains(activo))) {
-        event.preventDefault()
-        primero.focus()
-      }
-    }
-
-    document.addEventListener('keydown', manejarTeclado)
-
-    return () => {
-      window.cancelAnimationFrame(frame)
-      document.removeEventListener('keydown', manejarTeclado)
-      capa.release()
-      liberarBloqueoScroll()
-      if (focoAnterior?.isConnected) focoAnterior.focus()
-    }
-  }, [])
+  const { dialogRef, titleRef: dialogTitleRef } = useOverlay<HTMLDivElement>(true, () => {
+    if (submittingRef.current) return
+    onCerrar()
+  })
 
   const motivoLimpio = motivo.trim()
   const esValido = motivoLimpio.length >= MOTIVO_MIN && motivoLimpio.length <= MOTIVO_MAX

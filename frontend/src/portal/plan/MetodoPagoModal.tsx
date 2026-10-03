@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { PaymentMethod } from '@/api/public'
 import { parseExpiracion, validarNuevoMetodo } from './calculo'
 import { formatExpiracionCorta } from './formato'
-import { useAccessibleDialog } from './useAccessibleDialog'
+import { Dialog } from '@/components/ui/dialog'
 
 type Props =
   | {
@@ -37,7 +36,6 @@ function FieldError({ message }: { message?: string }) {
 
 export function MetodoPagoModal(props: Props) {
   const { modo, metodo, abierto, onCerrar } = props
-  const { dialogRef, titleRef } = useAccessibleDialog(abierto, onCerrar)
 
   const [numeroTarjeta, setNumeroTarjeta] = useState('')
   const [expiracion, setExpiracion] = useState(
@@ -97,97 +95,63 @@ export function MetodoPagoModal(props: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="animate-safe-fade-in absolute inset-0 bg-navy-900/65 backdrop-blur-sm"
-        aria-hidden="true"
-        onMouseDown={(event) => {
-          event.preventDefault()
-          onCerrar()
-        }}
-      />
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="metodo-pago-modal-title"
-        className="animate-safe-pop-in relative w-full max-w-[420px] rounded-2xl border border-line/70 bg-card p-5 shadow-[var(--shadow-float)]"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <h2
-            ref={titleRef}
-            id="metodo-pago-modal-title"
-            tabIndex={-1}
-            className="text-lg font-semibold text-ink-900 outline-none"
-          >
-            {modo === 'editar' ? 'Editar expiración de la tarjeta' : 'Agregar método de pago'}
-          </h2>
-          <button
-            type="button"
-            onClick={onCerrar}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-500 transition-colors hover:bg-surface hover:text-ink-900"
-            aria-label="Cerrar"
-          >
-            <X className="h-4.5 w-4.5" aria-hidden="true" />
-          </button>
-        </div>
+    <Dialog open={abierto} onClose={onCerrar} title={modo === 'editar' ? 'Editar expiración de la tarjeta' : 'Agregar método de pago'} className="max-w-[420px]">
 
-        <div className="mt-4 space-y-3.5">
-          {modo === 'agregar' && (
-            <div>
-              <Label htmlFor="mp-numero">Número de tarjeta</Label>
-              <Input
-                id="mp-numero"
-                inputMode="numeric"
-                autoComplete="cc-number"
-                value={numeroTarjeta}
-                onChange={(e) => setNumeroTarjeta(e.target.value)}
-                placeholder="4111 1111 1111 1111"
-                className="mt-1.5"
-              />
-              <FieldError message={errores.numeroTarjeta} />
-            </div>
-          )}
+      <div className="mt-4 space-y-3.5">
+        {modo === 'agregar' && (
           <div>
-            <Label htmlFor="mp-expiracion">Expiración</Label>
+            <Label htmlFor="mp-numero">Número de tarjeta</Label>
             <Input
-              id="mp-expiracion"
-              value={expiracion}
-              onChange={(e) => setExpiracion(e.target.value)}
-              placeholder="MM/AA"
+              id="mp-numero"
+              inputMode="numeric"
+              autoComplete="cc-number"
+              value={numeroTarjeta}
+              onChange={(e) => setNumeroTarjeta(e.target.value)}
+              placeholder="4111 1111 1111 1111"
               className="mt-1.5"
             />
-            <FieldError message={errores.expiracion} />
+            <FieldError message={errores.numeroTarjeta} />
           </div>
-          {modo === 'agregar' && (
-            <div>
-              <Label htmlFor="mp-cvc">CVC</Label>
-              <Input
-                id="mp-cvc"
-                type="password"
-                inputMode="numeric"
-                autoComplete="cc-csc"
-                value={cvc}
-                onChange={(e) => setCvc(e.target.value)}
-                placeholder="123"
-                className="mt-1.5"
-              />
-              <FieldError message={errores.cvc} />
-            </div>
-          )}
+        )}
+        <div>
+          <Label htmlFor="mp-expiracion">Expiración</Label>
+          <Input
+            id="mp-expiracion"
+            value={expiracion}
+            onChange={(e) => setExpiracion(e.target.value)}
+            placeholder="MM/AA"
+            className="mt-1.5"
+          />
+          <FieldError message={errores.expiracion} />
         </div>
-
-        {errorServidor && <p role="alert" className="mt-3 text-xs font-semibold text-destructive">{errorServidor}</p>}
-
-        <div className="mt-5 flex justify-end gap-2.5">
-          <Button variant="outline" disabled={guardando} onClick={onCerrar}>
-            Cancelar
-          </Button>
-          <Button disabled={guardando} onClick={() => void guardar()}>
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </Button>
-        </div>
+        {modo === 'agregar' && (
+          <div>
+            <Label htmlFor="mp-cvc">CVC</Label>
+            <Input
+              id="mp-cvc"
+              type="password"
+              inputMode="numeric"
+              autoComplete="cc-csc"
+              value={cvc}
+              onChange={(e) => setCvc(e.target.value)}
+              placeholder="123"
+              className="mt-1.5"
+            />
+            <FieldError message={errores.cvc} />
+          </div>
+        )}
       </div>
-    </div>
+
+      {errorServidor && <p role="alert" className="mt-3 text-xs font-semibold text-destructive">{errorServidor}</p>}
+
+      <div className="mt-5 flex justify-end gap-2.5">
+        <Button variant="outline" disabled={guardando} onClick={onCerrar}>
+          Cancelar
+        </Button>
+        <Button disabled={guardando} onClick={() => void guardar()}>
+          {guardando ? 'Guardando…' : 'Guardar'}
+        </Button>
+      </div>
+    </Dialog>
   )
 }

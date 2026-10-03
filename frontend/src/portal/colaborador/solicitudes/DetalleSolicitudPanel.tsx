@@ -1,5 +1,4 @@
 import { ShieldCheck, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatDuracion, formatModalidad } from '@/portal/marketplace/formato'
@@ -7,19 +6,10 @@ import { formatFecha } from '@/portal/obligaciones/formato'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
 import { Badge } from '@/portal/components/Badge'
 import { TONE_BADGE_CLASSES } from '@/portal/tone'
-import { acquireBodyScrollLock, acquireDialogLayer } from './dialogScrollLock'
+import { useOverlay } from '@/components/ui/overlay/useOverlay'
 import { ESTADO_LABEL, ESTADO_TONO } from './estado'
 import { useOwnCollaboratorRequest } from './use-own-collaborator-requests'
 import type { CollaboratorRequest } from './request-mapping'
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
 
 const FALLBACK_CONTACTO = 'Contacto disponible — SAFE liberó los datos de esta empresa.'
 
@@ -59,77 +49,7 @@ export function DetalleSolicitudPanel({
   const solicitud = detail.request
   const contacto = solicitud?.empresa.contacto
 
-  const dialogRef = useRef<HTMLDivElement>(null)
-  const dialogTitleRef = useRef<HTMLHeadingElement>(null)
-  const onCerrarRef = useRef(onCerrar)
-
-  useEffect(() => {
-    onCerrarRef.current = onCerrar
-  }, [onCerrar])
-
-  useEffect(() => {
-    const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const liberarBloqueoScroll = acquireBodyScrollLock()
-    const capa = acquireDialogLayer()
-
-    const frame = window.requestAnimationFrame(() => dialogTitleRef.current?.focus())
-
-    const manejarTeclado = (event: KeyboardEvent) => {
-      // Mientras otro diálogo esté encima (Aceptar/Rechazar abiertos desde este panel),
-      // este handler no debe hacer nada: ni Escape ni trampa de Tab. Se consulta en cada
-      // pulsación, así que recupera su comportamiento normal cuando la capa de arriba se libera.
-      if (!capa.esTope()) return
-
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onCerrarRef.current()
-        return
-      }
-      if (event.key !== 'Tab') return
-
-      const dialog = dialogRef.current
-      if (!dialog) return
-
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter(
-        (elemento) =>
-          !elemento.hasAttribute('disabled') &&
-          elemento.getAttribute('aria-hidden') !== 'true',
-      )
-
-      if (focusables.length === 0) {
-        event.preventDefault()
-        dialogTitleRef.current?.focus()
-        return
-      }
-
-      const primero = focusables[0]
-      const ultimo = focusables[focusables.length - 1]
-      const activo = document.activeElement
-
-      if (
-        event.shiftKey &&
-        (activo === primero || activo === dialogTitleRef.current || !dialog.contains(activo))
-      ) {
-        event.preventDefault()
-        ultimo.focus()
-      } else if (!event.shiftKey && (activo === ultimo || !dialog.contains(activo))) {
-        event.preventDefault()
-        primero.focus()
-      }
-    }
-
-    document.addEventListener('keydown', manejarTeclado)
-
-    return () => {
-      window.cancelAnimationFrame(frame)
-      document.removeEventListener('keydown', manejarTeclado)
-      capa.release()
-      liberarBloqueoScroll()
-      if (focoAnterior?.isConnected) focoAnterior.focus()
-    }
-  }, [])
+  const { dialogRef, titleRef: dialogTitleRef } = useOverlay<HTMLDivElement>(true, onCerrar)
 
   const mostrarContacto = contacto !== null && contacto !== undefined
   const correoEmpresa = contacto?.correo ?? ''

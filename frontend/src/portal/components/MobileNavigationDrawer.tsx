@@ -4,7 +4,7 @@ import { Menu, X } from 'lucide-react'
 import safeLogoLight from '@/assets/safe-logo-light.png'
 import { useAuth } from '@/auth/AuthContext'
 import { navItemsParaRol } from '@/portal/navigation'
-import { acquireBodyScrollLock, acquireDialogLayer } from '@/portal/colaborador/solicitudes/dialogScrollLock'
+import { acquireBodyScrollLock, acquireDialogLayer } from '@/components/ui/overlay/layers'
 
 export function MobileNavigationDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user } = useAuth()

@@ -5,17 +5,8 @@ import { acceptMyCollaboratorRequest } from '@/api/public'
 import { formatDuracion, formatModalidad } from '@/portal/marketplace/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
-import { acquireBodyScrollLock, acquireDialogLayer } from './dialogScrollLock'
+import { useOverlay } from '@/components/ui/overlay/useOverlay'
 import type { CollaboratorRequest } from './request-mapping'
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
 
 function Campo({ label, valor }: { label: string; valor: string }) {
   return (
@@ -42,99 +33,15 @@ export function AceptarSolicitudDialog({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
 
-  const dialogRef = useRef<HTMLDivElement>(null)
-  const dialogTitleRef = useRef<HTMLHeadingElement>(null)
-  const onCerrarRef = useRef(onCerrar)
-  const onExitoRef = useRef(onExito)
-  const pasoRef = useRef(paso)
-
-  useEffect(() => {
-    onCerrarRef.current = onCerrar
-  }, [onCerrar])
-
-  useEffect(() => {
-    onExitoRef.current = onExito
-  }, [onExito])
-
-  useEffect(() => {
-    pasoRef.current = paso
-  }, [paso])
-
-  useEffect(() => {
-    const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const liberarBloqueoScroll = acquireBodyScrollLock()
-    const capa = acquireDialogLayer()
-
-    const frame = window.requestAnimationFrame(() => dialogTitleRef.current?.focus())
-
-    const manejarTeclado = (event: KeyboardEvent) => {
-      // Si este diálogo quedara cubierto por otra capa, ignora el teclado por completo
-      // para no competir con el diálogo superior por el foco ni por Escape.
-      if (!capa.esTope()) return
-
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        // Mirrors the backdrop-click / header-X gating: while confirming, Escape is just
-        // another "close without accepting" affordance (-> onCerrar). Once the accept has
-        // already succeeded (paso === 'EXITO'), the only exit is the same one the "Cerrar"
-        // button uses (-> onExito), so the parent still gets its post-success signal.
-        if (submittingRef.current) return
-        if (pasoRef.current === 'CONFIRMAR') {
-          onCerrarRef.current()
-        } else {
-          onExitoRef.current()
-        }
-        return
-      }
-      if (event.key !== 'Tab') return
-
-      const dialog = dialogRef.current
-      if (!dialog) return
-
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter(
-        (elemento) =>
-          !elemento.hasAttribute('disabled') &&
-          elemento.getAttribute('aria-hidden') !== 'true',
-      )
-
-      if (focusables.length === 0) {
-        event.preventDefault()
-        dialogTitleRef.current?.focus()
-        return
-      }
-
-      const primero = focusables[0]
-      const ultimo = focusables[focusables.length - 1]
-      const activo = document.activeElement
-
-      if (
-        event.shiftKey &&
-        (activo === primero || activo === dialogTitleRef.current || !dialog.contains(activo))
-      ) {
-        event.preventDefault()
-        ultimo.focus()
-      } else if (!event.shiftKey && (activo === ultimo || !dialog.contains(activo))) {
-        event.preventDefault()
-        primero.focus()
-      }
-    }
-
-    document.addEventListener('keydown', manejarTeclado)
-
-    return () => {
-      window.cancelAnimationFrame(frame)
-      document.removeEventListener('keydown', manejarTeclado)
-      capa.release()
-      liberarBloqueoScroll()
-      if (focoAnterior?.isConnected) focoAnterior.focus()
-    }
-  }, [])
+  const { dialogRef, titleRef: dialogTitleRef } = useOverlay<HTMLDivElement>(true, () => {
+    if (submittingRef.current) return
+    if (paso === 'CONFIRMAR') onCerrar()
+    else onExito()
+  })
 
   useEffect(() => {
     dialogTitleRef.current?.focus()
-  }, [paso])
+  }, [paso, dialogTitleRef])
 
   const servicio = solicitud.servicio
 
