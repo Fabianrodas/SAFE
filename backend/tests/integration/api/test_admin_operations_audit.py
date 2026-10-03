@@ -1,0 +1,397 @@
+"""Admin operational history is database-backed, redacted, and permissioned."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from tests.conftest import api_client
+from tests.integration.api.test_admin_plans import _admin_context, _login_admin
+from tests.integration.api.test_auth_sessions import (
+    VALID_CREDENTIAL,
+    cleanup_user,
+    create_user,
+    csrf_token,
+)
+
+_OPERATIONS = "/api/v1/admin/operations-audit"
+_SECURITY_ALERTS = "/api/v1/admin/security-alerts"
+
+
+async def _delete_logs(session: AsyncSession, log_ids: list[UUID]) -> None:
+    if log_ids:
+        await session.execute(
+            text("DELETE FROM public.log_sistema WHERE log_id=ANY(:ids)"), {"ids": log_ids}
+        )
+        await session.commit()
+
+
+async def _delete_incident(session: AsyncSession, incident_id: UUID) -> None:
+    await session.execute(
+        text("DELETE FROM public.auditoria_cambio WHERE registro_id=:id"), {"id": incident_id}
+    )
+    await session.execute(
+        text("DELETE FROM public.incidencia WHERE incidencia_id=:id"), {"id": incident_id}
+    )
+    await session.commit()
+
+
+async def _insert_login_event(
+    session: AsyncSession,
+    *,
+    log_id: UUID,
+    ip: str,
+    action: str,
+    created_at: datetime,
+    email: str | None = None,
+) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO public.log_sistema "
+            "(log_id,correo_usuario,direccion_ip,accion,modulo,created_at) "
+            "VALUES (:id,:email,CAST(:ip AS inet),:action,'identity',:created_at)"
+        ),
+        {
+            "id": log_id,
+            "email": email,
+            "ip": ip,
+            "action": action,
+            "created_at": created_at,
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_admin_operations_and_security_alerts_require_admin_access(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    company_id, email = await create_user(db_session, role_code="EMPRESA")
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    try:
+        async with api_client(settings) as anonymous:
+            anonymous_operations = await anonymous.get(_OPERATIONS)
+            anonymous_alerts = await anonymous.get(_SECURITY_ALERTS)
+
+        async with api_client(settings) as company:
+            csrf = await csrf_token(company)
+            login = await company.post(
+                "/api/v1/auth/login",
+                json={"correo": email, "password": VALID_CREDENTIAL, "recordarme": False},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert login.status_code == 200
+            denied_operations = await company.get(_OPERATIONS)
+            denied_alerts = await company.get(_SECURITY_ALERTS)
+            denied_mutation = await company.post(f"{_OPERATIONS}/incidents/{uuid4()}/resolve")
+
+        assert anonymous_operations.status_code == 401
+        assert anonymous_alerts.status_code == 401
+        assert denied_operations.status_code == 403
+        assert denied_operations.json()["error"]["code"] == "ADMIN_REQUIRED"
+        assert denied_alerts.status_code == 403
+        assert denied_mutation.status_code == 403
+    finally:
+        await cleanup_user(db_session, company_id)
+
+
+@pytest.mark.asyncio
+async def test_invalid_login_is_logged_without_account_or_credential_values(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_user(db_session, role_code="EMPRESA")
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    started_at = datetime.now(UTC)
+    try:
+        async with api_client(settings) as client:
+            csrf = await csrf_token(client)
+            known = await client.post(
+                "/api/v1/auth/login",
+                json={"correo": email, "password": "Wrong-password-11!", "recordarme": False},
+                headers={"X-CSRF-Token": csrf},
+            )
+            unknown = await client.post(
+                "/api/v1/auth/login",
+                json={
+                    "correo": f"not-registered-{uuid4().hex}@example.com",
+                    "password": "Wrong-password-11!",
+                    "recordarme": False,
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+
+        assert known.status_code == unknown.status_code == 401
+        assert (
+            known.json()["error"]["code"]
+            == unknown.json()["error"]["code"]
+            == "INVALID_CREDENTIALS"
+        )
+        rows = (
+            (
+                await db_session.execute(
+                    text(
+                        "SELECT log_id,usuario_id,correo_usuario,direccion_ip::text AS ip,accion "
+                        "FROM public.log_sistema WHERE accion='AUTH_LOGIN_FAILURE' "
+                        "AND created_at>=:started_at ORDER BY created_at,log_id"
+                    ),
+                    {"started_at": started_at},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        assert len(rows) == 2
+        assert all(row["usuario_id"] is None for row in rows)
+        assert all(row["correo_usuario"] is None for row in rows)
+        assert all(row["accion"] == "AUTH_LOGIN_FAILURE" for row in rows)
+        assert all(row["ip"] for row in rows)
+        await _delete_logs(db_session, [row["log_id"] for row in rows])
+    finally:
+        await cleanup_user(db_session, user_id)
+
+
+@pytest.mark.asyncio
+async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    incident_id = uuid4()
+    audit_id = uuid4()
+    ids = [uuid4() for _ in range(22)]
+    now = datetime.now(UTC)
+    qualified_ip = "198.51.100.31"
+    below_threshold_ip = "198.51.100.32"
+    interrupted_streak_ip = "198.51.100.33"
+    try:
+        await db_session.execute(
+            text(
+                "INSERT INTO public.incidencia "
+                "(incidencia_id,codigo,codigo_error,titulo,descripcion,modulo,estado) "
+                "VALUES (:id,'ROADMAP-OPS-01','OPS-500','Error temporal',"
+                "'No se pudo completar; password=incident-secret', 'identity','ABIERTA')"
+            ),
+            {"id": incident_id},
+        )
+        await db_session.execute(
+            text(
+                "INSERT INTO public.auditoria_cambio "
+                "(auditoria_cambio_id,usuario_id,tabla_afectada,registro_id,accion,"
+                "valores_anteriores,valores_nuevos) "
+                "VALUES (:audit,:actor,'usuario',:record,'UPDATE',CAST(:before AS jsonb),"
+                "CAST(:values AS jsonb))"
+            ),
+            {
+                "audit": audit_id,
+                "actor": admin_id,
+                "record": incident_id,
+                "before": '{"estado":"ACTIVO"}',
+                "values": '{"access_token":"must-not-leak","nested":{"password":"also-secret"}}',
+            },
+        )
+        for index in range(3):
+            await _insert_login_event(
+                db_session,
+                log_id=ids[index],
+                ip=qualified_ip,
+                action="AUTH_LOGIN_FAILURE",
+                created_at=now - timedelta(minutes=5 - index),
+                email="private-account@example.test",
+            )
+        for index in range(2):
+            await _insert_login_event(
+                db_session,
+                log_id=ids[3 + index],
+                ip=below_threshold_ip,
+                action="AUTH_LOGIN_FAILURE",
+                created_at=now - timedelta(minutes=4 - index),
+            )
+        await _insert_login_event(
+            db_session,
+            log_id=ids[5],
+            ip=interrupted_streak_ip,
+            action="AUTH_LOGIN_FAILURE",
+            created_at=now - timedelta(minutes=7),
+        )
+        await _insert_login_event(
+            db_session,
+            log_id=ids[6],
+            ip=interrupted_streak_ip,
+            action="AUTH_LOGIN_SUCCESS",
+            created_at=now - timedelta(minutes=6),
+        )
+        for index in range(2):
+            await _insert_login_event(
+                db_session,
+                log_id=ids[7 + index],
+                ip=interrupted_streak_ip,
+                action="AUTH_LOGIN_FAILURE",
+                created_at=now - timedelta(minutes=5 - index),
+            )
+        for index in range(3):
+            await _insert_login_event(
+                db_session,
+                log_id=ids[9 + index],
+                ip="198.51.100.34",
+                action="AUTH_LOGIN_FAILURE",
+                created_at=now - timedelta(minutes=20 - index),
+            )
+        for index in range(10):
+            await _insert_login_event(
+                db_session,
+                log_id=ids[12 + index],
+                ip="198.51.100.35",
+                action="AUTH_LOGIN_FAILURE",
+                created_at=now - timedelta(seconds=20 - index),
+            )
+        await db_session.commit()
+
+        async with api_client(settings) as admin:
+            await _login_admin(admin, email, secret)
+            operations = await admin.get(_OPERATIONS)
+            alerts = await admin.get(_SECURITY_ALERTS)
+            tamper = await admin.patch(
+                f"{_OPERATIONS}/audits/{audit_id}", json={"accion": "DELETE"}
+            )
+
+        assert operations.status_code == 200, operations.text
+        body = operations.json()
+        assert len(body["incidents"]) == 1
+        assert body["incidents"][0] == {
+            "id": str(incident_id),
+            "codigo": "ROADMAP-OPS-01",
+            "codigo_error": "OPS-500",
+            "titulo": "Error temporal",
+            "descripcion": "No se pudo completar; password=***",
+            "modulo": "identity",
+            "estado": "ABIERTA",
+            "created_at": body["incidents"][0]["created_at"],
+            "updated_at": body["incidents"][0]["updated_at"],
+            "resolved_at": None,
+            "log_id": None,
+        }
+        assert body["has_more"] == {"incidents": False, "logs": False, "audits": False}
+        audit = next(row for row in body["audits"] if row["id"] == str(audit_id))
+        assert audit["valores_nuevos"] == {
+            "access_token": "***",
+            "nested": {"password": "***"},
+        }
+        assert "must-not-leak" not in operations.text
+        assert "also-secret" not in operations.text
+        assert tamper.status_code == 404
+
+        assert alerts.status_code == 200, alerts.text
+        alert_body = alerts.json()
+        assert alert_body["ventana_minutos"] == 10
+        assert alert_body["umbral_intentos"] == 3
+        alerts_by_ip = {item["direccion_ip"]: item for item in alert_body["items"]}
+        assert qualified_ip in alerts_by_ip
+        assert "198.51.100.35" in alerts_by_ip
+        assert below_threshold_ip not in alerts_by_ip
+        assert interrupted_streak_ip not in alerts_by_ip
+        assert "198.51.100.34" not in alerts_by_ip
+        alert = alerts_by_ip[qualified_ip]
+        assert alert["direccion_ip"] == qualified_ip
+        assert alert["intentos"] == 3
+        assert alert["estado"] == "ABIERTA"
+        assert alert["gravedad"] == "MEDIA"
+        assert alert["cuenta"] == "No identificada"
+        assert alert["ubicacion"] == "No disponible"
+        high_alert = alerts_by_ip["198.51.100.35"]
+        assert high_alert["gravedad"] == "ALTA"
+        assert high_alert["intentos"] == 10
+        assert "private-account@example.test" not in alerts.text
+        assert "incident-secret" not in operations.text
+        assert "AUTH_LOGIN_SUCCESS" in operations.text
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM public.auditoria_cambio WHERE auditoria_cambio_id=:id"),
+            {"id": audit_id},
+        )
+        await _delete_incident(db_session, incident_id)
+        await _delete_logs(db_session, ids)
+        await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
+async def test_resolving_an_incident_requires_step_up_and_writes_one_audit(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    incident_id = uuid4()
+    try:
+        await db_session.execute(
+            text(
+                "INSERT INTO public.incidencia "
+                "(incidencia_id,codigo,titulo,descripcion,modulo,estado) "
+                "VALUES (:id,'ROADMAP-OPS-02','Incidencia de prueba',"
+                "'Detalle de prueba','identity','ABIERTA')"
+            ),
+            {"id": incident_id},
+        )
+        await db_session.commit()
+
+        async with api_client(settings) as admin:
+            csrf = await _login_admin(admin, email, secret)
+            headers = {"X-CSRF-Token": csrf}
+            await db_session.execute(
+                text("UPDATE public.sesion_usuario SET admin_step_up_at=NULL WHERE usuario_id=:id"),
+                {"id": admin_id},
+            )
+            await db_session.commit()
+            no_step_up = await admin.post(
+                f"{_OPERATIONS}/incidents/{incident_id}/resolve", headers=headers
+            )
+            await db_session.execute(
+                text(
+                    "UPDATE public.sesion_usuario SET admin_step_up_at=now() WHERE usuario_id=:id"
+                ),
+                {"id": admin_id},
+            )
+            await db_session.commit()
+            no_csrf = await admin.post(f"{_OPERATIONS}/incidents/{incident_id}/resolve")
+            resolved = await admin.post(
+                f"{_OPERATIONS}/incidents/{incident_id}/resolve", headers=headers
+            )
+            repeated = await admin.post(
+                f"{_OPERATIONS}/incidents/{incident_id}/resolve", headers=headers
+            )
+            missing = await admin.post(
+                f"{_OPERATIONS}/incidents/{uuid4()}/resolve", headers=headers
+            )
+
+        assert no_step_up.status_code == 403
+        assert no_step_up.json()["error"]["code"] == "ADMIN_STEP_UP_REQUIRED"
+        assert no_csrf.status_code == 403
+        assert no_csrf.json()["error"]["code"] == "CSRF_TOKEN_MISSING"
+        assert resolved.status_code == repeated.status_code == 200
+        assert resolved.json()["estado"] == repeated.json()["estado"] == "RESUELTA"
+        assert resolved.json()["resolved_at"]
+        assert missing.status_code == 404
+        state = (
+            await db_session.execute(
+                text("SELECT estado,resolved_at FROM public.incidencia WHERE incidencia_id=:id"),
+                {"id": incident_id},
+            )
+        ).one()
+        assert state.estado == "RESUELTA"
+        assert state.resolved_at is not None
+        audits = (
+            await db_session.execute(
+                text(
+                    "SELECT accion,valores_anteriores,valores_nuevos,usuario_id "
+                    "FROM public.auditoria_cambio WHERE registro_id=:id"
+                ),
+                {"id": incident_id},
+            )
+        ).all()
+        assert len(audits) == 1
+        assert audits[0].accion == "UPDATE"
+        assert audits[0].usuario_id == admin_id
+        assert audits[0].valores_anteriores["estado"] == "ABIERTA"
+        assert audits[0].valores_nuevos["estado"] == "RESUELTA"
+    finally:
+        await _delete_incident(db_session, incident_id)
+        await cleanup_user(db_session, admin_id)

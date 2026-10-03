@@ -39,6 +39,7 @@ from app.modules.identity.sessions import (
     AuthenticatedSession,
     current_user,
     get_authenticated_session,
+    record_failed_login,
 )
 from app.modules.identity.sessions import (
     login as login_user,
@@ -210,7 +211,16 @@ async def login(
     _csrf: CsrfProtected,
 ) -> LoginResponse:
     settings = request.app.state.settings
-    raw_session, user = await login_user(uow.session, payload, request, settings)
+    try:
+        raw_session, user = await login_user(uow.session, payload, request, settings)
+    except UnauthenticatedError as exc:
+        if exc.code in {"INVALID_CREDENTIALS", "MFA_INVALID_CODE"}:
+            # The attempted login must survive the rejected login transaction.
+            # Roll back first so trial/session/MFA writes cannot commit on failure.
+            await uow.rollback()
+            await record_failed_login(uow.session, request)
+            await uow.commit()
+        raise
     await uow.commit()
     response.set_cookie(
         settings.session_cookie_name,

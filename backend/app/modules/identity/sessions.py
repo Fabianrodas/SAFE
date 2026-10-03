@@ -129,6 +129,16 @@ def _client_ip(request: Request) -> str | None:
         return None
 
 
+async def record_failed_login(session: AsyncSession, request: Request) -> None:
+    """Persist a generic failed-login signal without account or credential data."""
+    await record_system_log(
+        session,
+        action="AUTH_LOGIN_FAILURE",
+        module="identity",
+        ip=_client_ip(request),
+    )
+
+
 async def _verify_password(encoded: str, password: str) -> bool:
     try:
         return await asyncio.to_thread(PASSWORD_HASHER.verify, encoded, password)

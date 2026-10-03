@@ -5,7 +5,9 @@ los logs estructurados y la tabla de auditoría. Una sola lista de claves evita
 que una de las dos se quede atrás.
 """
 
+import re
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 REDACTED = "***"
 
@@ -27,6 +29,43 @@ SENSITIVE_KEY_PARTS = (
 )
 
 MAX_REDACTION_DEPTH = 8
+_SECRET_ASSIGNMENT = re.compile(
+    r"(?i)(\b(?:password|passwd|contrase(?:n|\u00f1)a|access[_-]?token|refresh[_-]?token|"
+    r"token|secret|authorization|api[_-]?key|client[_-]?secret)\b\s*[:=]\s*)"
+    r"(?:(?:Bearer)\s+)?([^\s,;&]+)"
+)
+_BEARER_CREDENTIAL = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*")
+_JWT_CREDENTIAL = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+_URL = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+
+
+def redact_text(value: str) -> str:
+    """Hide common inline credentials and URL query/fragment values.
+
+    Incidents can contain legacy free-form diagnostics rather than structured
+    keys, so the dictionary redactor alone cannot protect their descriptions.
+    These substitutions are intentionally conservative and only affect values
+    presented in operational history; functional URLs in domain responses are
+    not routed through this helper.
+    """
+    redacted = _SECRET_ASSIGNMENT.sub(r"\1***", value)
+    redacted = _BEARER_CREDENTIAL.sub("Bearer ***", redacted)
+    redacted = _JWT_CREDENTIAL.sub("***", redacted)
+
+    def hide_url_parts(match: re.Match[str]) -> str:
+        candidate = match.group(0)
+        try:
+            parts = urlsplit(candidate)
+        except ValueError:
+            return "***"
+        return urlunsplit(
+            parts._replace(
+                query="***" if parts.query else "",
+                fragment="***" if parts.fragment else "",
+            )
+        )
+
+    return _URL.sub(hide_url_parts, redacted)
 
 
 def is_sensitive(key: str) -> bool:

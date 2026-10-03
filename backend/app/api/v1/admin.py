@@ -76,6 +76,11 @@ from app.modules.admin.normative_schemas import (
     AdminNormativeParameterWrite,
     AdminNormativeRuleWrite,
 )
+from app.modules.admin.operations import (
+    list_admin_operations,
+    list_admin_security_alerts,
+    resolve_admin_incident,
+)
 from app.modules.admin.plan_schemas import AdminPlanWrite
 from app.modules.admin.plans import (
     create_admin_plan,
@@ -386,6 +391,43 @@ async def get_admin_tutorials(
     _access: AdminAccessRequired,
 ) -> dict[str, Any]:
     return await list_admin_tutorial_catalog(uow.session)
+
+
+@router.get("/operations-audit", summary="Consultar incidencias, actividad y auditoría")
+async def get_admin_operations_audit(
+    uow: Uow,
+    _access: AdminAccessRequired,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+) -> dict[str, object]:
+    return await list_admin_operations(uow.session, offset=offset)
+
+
+@router.get("/security-alerts", summary="Consultar alertas derivadas de eventos de autenticación")
+async def get_admin_security_alerts(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, object]:
+    return await list_admin_security_alerts(uow.session)
+
+
+@router.post(
+    "/operations-audit/incidents/{incident_id}/resolve",
+    summary="Resolver una incidencia administrativa",
+)
+async def post_resolve_admin_incident(
+    incident_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await resolve_admin_incident(
+        uow.session,
+        incident_id,
+        actor_id=authenticated.user_id,
+    )
+    await uow.commit()
+    return result
 
 
 @router.get(
