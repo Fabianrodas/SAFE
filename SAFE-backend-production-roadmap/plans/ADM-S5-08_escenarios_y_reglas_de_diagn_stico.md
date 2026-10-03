@@ -38,22 +38,22 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [x] **2. Baseline antes de cambiar código.** Backend `check.py` 7/7 y pytest 499/499 usando basetemp en workspace; frontend Vitest 255/255, lint 0 errores/73 warnings existentes y `build:ci` PASS.
 - [x] **3. Capturar comportamiento actual.** Admin guarda escenarios/variables/resultados en estado de semilla local; catálogo y ejecución de empresa ya son DB-backed. El snapshot de simulación conserva fórmula/hash, pero aún no conserva revisión explícita.
 - [x] **4. Definir contrato mínimo.** Catálogo agregado Admin, ADMIN+step-up+CSRF, schemas estrictos, auditoría atómica, publicación derivada por D15 y revisión de fórmula server-owned, copiada a cada resultado histórico.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s5-08): escenarios y reglas de diagnóstico` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Unitarios de compilador/schemas, integración CRUD/auth/errores/auditoría y snapshots/export; también migración reversible.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** La primera pasada roja detectó endpoints/columnas ausentes; las regresiones completas posteriores detectaron y actualizaron el conteo de constraints y el contrato del runner.
+- [x] **7. Implementar dominio/application primero** con compilación segura y reglas de publicación derivadas.
+- [x] **8. Implementar persistencia/migración** `0030_simulation_rule_versions`, preservando la semilla con revisión inicial `1`.
+- [x] **9. Implementar endpoint/adapters.** Catálogo y CRUD Admin con validación, permisos, límites, errores y auditoría transaccional.
+- [x] **10. Integrar frontend solo cuando el backend focal estuvo verde.** Se conectó el área Simulador a PostgreSQL y se omitió fallback de semilla en error.
+- [x] **11. Tests focalizados por consola.** 32 tests focales de simulación/migración/export y el test de planificación del runner pasan.
+- [x] **12. Regresión backend completa.** `backend/check.py`: 7/7 puertas; pytest 514/514.
+- [x] **13. Regresión frontend completa.** Vitest 259/259; build PASS; lint 0 errores/73 avisos heredados.
+- [x] **14. DB disposable check.** Upgrade limpio, downgrade a 0029 y upgrade a head pasan; `safe_dev` queda actualizado a `0030_simulation_rule_versions`.
+- [x] **15. Revisar seguridad.** Cobertura de ADMIN/step-up/CSRF, payload sensible, reglas inválidas, códigos/parentales, atomicidad, auditoría e historial inmutable.
+- [x] **16. Browser QA del agente.** Playwright headless sobre preview de producción 16/16; se probó catálogo DB, recuperación 503, refresh, MFA y regresiones de portal. Chrome DevTools MCP no está disponible; fallback Playwright registrado.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Sin errores de whitespace ni archivos temporales/secretos de prueba.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** QA manual acumulado queda pendiente para el cierre global.
+- [x] **19. Commits descriptivos por capa y checkpoint.** Se separan backend, frontend/Playwright y documentación según solicitud del usuario.
+- [x] **20. Dejar checkpoint seguro.** QA manual permanece pendiente; la instrucción explícita del usuario autoriza continuar inmediatamente con ADM-S6-09 en vez de detener el roadmap.
 
 ## Tests específicos esperados
 
