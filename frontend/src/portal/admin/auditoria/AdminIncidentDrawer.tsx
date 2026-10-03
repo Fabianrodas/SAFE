@@ -1,17 +1,94 @@
 import { useEffect, useRef, useState } from 'react'
-import { AHORA_ADMIN } from '@/portal/admin/catalogo'
+import { ApiRequestError, resolveAdminIncident, stepUpAdminAuthorization, type AdminOperationalIncident } from '@/api/public'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminDrawer } from '@/portal/admin/components/ui/AdminDrawer'
 import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
-import { useAdminData } from '@/portal/admin/data/AdminDataContext'
 import { formatDate } from '@/portal/admin/lib/format'
-import type { IncidentRecord } from '@/portal/admin/types'
 
-export function AdminIncidentDrawer({ incident, onClose }: { incident: IncidentRecord | null; onClose: () => void }) {
-  const { patchEntity } = useAdminData()
+export function AdminIncidentDrawer({
+  incident,
+  onClose,
+  onResolved,
+}: {
+  incident: AdminOperationalIncident | null
+  onClose: () => void
+  onResolved: () => void
+}) {
   const [resolving, setResolving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [code, setCode] = useState('')
   const resolvingRef = useRef(false)
-  useEffect(() => { resolvingRef.current = false; setResolving(false) }, [incident?.id])
-  const resolve = () => { if (!incident || incident.estado === 'RESUELTA' || resolvingRef.current) return; resolvingRef.current = true; setResolving(true); patchEntity('incidents', incident.id, { estado: 'RESUELTA', resolved_at: AHORA_ADMIN, updated_at: AHORA_ADMIN }); onClose() }
-  return <AdminDrawer open={Boolean(incident)} title={incident?.codigo ?? 'Incidencia'} subtitle={incident?.titulo} onClose={onClose} footer={incident?.estado !== 'RESUELTA' ? <AdminButton variant="success" onClick={resolve} disabled={resolving}>Marcar como resuelta</AdminButton> : <AdminButton onClick={onClose}>Cerrar</AdminButton>}>{incident ? <><section className="drawer-section"><h3>Información general</h3><dl className="detail-list"><div className="detail-row"><dt>Estado</dt><dd><AdminStatusBadge status={incident.estado} /></dd></div><div className="detail-row"><dt>Prioridad</dt><dd><AdminStatusBadge status={incident.priority} /></dd></div><div className="detail-row"><dt>Módulo</dt><dd>{incident.modulo}</dd></div><div className="detail-row"><dt>Código de error</dt><dd>{incident.codigo_error ?? '—'}</dd></div><div className="detail-row"><dt>Responsable</dt><dd>{incident.assignee}</dd></div><div className="detail-row"><dt>Creada</dt><dd>{formatDate(incident.created_at, true)}</dd></div><div className="detail-row"><dt>Actualizada</dt><dd>{formatDate(incident.updated_at, true)}</dd></div></dl></section><section className="drawer-section"><h3>Descripción</h3><p>{incident.descripcion}</p></section></> : null}</AdminDrawer>
+
+  useEffect(() => {
+    resolvingRef.current = false
+    setResolving(false)
+    setError(null)
+    setCode('')
+  }, [incident?.id])
+
+  const resolve = async () => {
+    if (!incident || incident.estado === 'RESUELTA' || resolvingRef.current) return
+    resolvingRef.current = true
+    setResolving(true)
+    setError(null)
+    try {
+      await stepUpAdminAuthorization(code)
+      await resolveAdminIncident(incident.id)
+      onResolved()
+      onClose()
+    } catch (cause) {
+      setError(cause instanceof ApiRequestError ? cause.message : 'No se pudo resolver la incidencia.')
+    } finally {
+      resolvingRef.current = false
+      setResolving(false)
+    }
+  }
+
+  return (
+    <AdminDrawer
+      open={Boolean(incident)}
+      title={incident?.codigo ?? 'Incidencia'}
+      subtitle={incident?.titulo}
+      onClose={onClose}
+      footer={incident?.estado !== 'RESUELTA'
+        ? <AdminButton variant="success" onClick={() => { void resolve() }} disabled={resolving || code.length !== 6}>
+            {resolving ? 'Resolviendo…' : 'Marcar como resuelta'}
+          </AdminButton>
+        : <AdminButton onClick={onClose}>Cerrar</AdminButton>}
+    >
+      {incident ? <>
+        {error && <p className="mb-4 rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger" role="alert">{error}</p>}
+        <section className="drawer-section">
+          <h3>Información general</h3>
+          <dl className="detail-list">
+            <div className="detail-row"><dt>Estado</dt><dd><AdminStatusBadge status={incident.estado} /></dd></div>
+            <div className="detail-row"><dt>Módulo</dt><dd>{incident.modulo}</dd></div>
+            <div className="detail-row"><dt>Código de error</dt><dd>{incident.codigo_error ?? '—'}</dd></div>
+            <div className="detail-row"><dt>Registro asociado</dt><dd>{incident.log_id ?? 'No disponible'}</dd></div>
+            <div className="detail-row"><dt>Creada</dt><dd>{formatDate(incident.created_at, true)}</dd></div>
+            <div className="detail-row"><dt>Actualizada</dt><dd>{formatDate(incident.updated_at, true)}</dd></div>
+            {incident.resolved_at && <div className="detail-row"><dt>Resuelta</dt><dd>{formatDate(incident.resolved_at, true)}</dd></div>}
+          </dl>
+        </section>
+        <section className="drawer-section">
+          <h3>Descripción</h3>
+          <p>{incident.descripcion}</p>
+        </section>
+        {incident.estado !== 'RESUELTA' && <section className="drawer-section">
+          <label className="admin-select-control w-full">
+            <span>Código de autenticación</span>
+            <input
+              aria-label="Código de autenticación"
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              maxLength={6}
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            />
+          </label>
+          <p className="mt-2 text-sm text-ink-500">La resolución requiere una verificación TOTP reciente.</p>
+        </section>}
+      </> : null}
+    </AdminDrawer>
+  )
 }

@@ -89,6 +89,9 @@ import {
   deleteAdminPlan,
   stepUpAdminAuthorization,
   getAdminTutorialCatalog,
+  getAdminOperationsAudit,
+  getAdminSecurityAlerts,
+  resolveAdminIncident,
   createAdminTutorial,
   updateAdminTutorial,
   deleteAdminTutorial,
@@ -433,6 +436,42 @@ describe('admin tutorial catalog API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(7, '/api/v1/admin/tutorials/tutorial%2F1', expect.objectContaining({
       method: 'DELETE', headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-tutorial' }),
     }))
+  })
+})
+
+describe('admin operations and security alerts API', () => {
+  it('loads paged operations, derived alerts, and resolves incidents with CSRF', async () => {
+    const operations = {
+      incidents: [], logs: [], audits: [],
+      has_more: { incidents: false, logs: true, audits: false },
+    }
+    const alerts = { ventana_minutos: 10, umbral_intentos: 3, items: [] }
+    const incident = { id: 'incident-1', estado: 'RESUELTA' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(operations), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(alerts), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-ops' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(incident), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminOperationsAudit(100)).resolves.toEqual(operations)
+    await expect(getAdminSecurityAlerts()).resolves.toEqual(alerts)
+    await expect(resolveAdminIncident('incident/1')).resolves.toEqual(incident)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/operations-audit?offset=100', {
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/security-alerts', {
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/v1/admin/operations-audit/incidents/incident%2F1/resolve',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-ops' }),
+      }),
+    )
   })
 })
 

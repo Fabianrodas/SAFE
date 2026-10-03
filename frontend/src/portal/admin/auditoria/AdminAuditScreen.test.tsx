@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { ApiRequestError, type AdminOperationalIncident, type AdminOperationsAuditPage } from '@/api/public'
+import { AdminAuditScreen } from './AdminAuditScreen'
+
+const api = vi.hoisted(() => ({
+  operations: vi.fn(),
+  resolve: vi.fn(),
+  stepUp: vi.fn(),
+}))
+
+vi.mock('@/api/public', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/public')>()
+  return {
+    ...actual,
+    getAdminOperationsAudit: api.operations,
+    resolveAdminIncident: api.resolve,
+    stepUpAdminAuthorization: api.stepUp,
+  }
+})
+
+const incident: AdminOperationalIncident = {
+  id: 'incident-1',
+  codigo: 'OPS-1001',
+  codigo_error: 'API-503',
+  titulo: 'Fallo del servicio de prueba',
+  descripcion: 'Timeout al consultar el servicio.',
+  modulo: 'identity',
+  estado: 'ABIERTA',
+  created_at: '2026-10-02T12:00:00Z',
+  updated_at: '2026-10-02T12:00:00Z',
+  resolved_at: null,
+  log_id: null,
+}
+
+const firstPage: AdminOperationsAuditPage = {
+  incidents: [incident],
+  logs: [{ id: 'log-1', usuario_id: null, correo_usuario: 'Cuenta no identificada', direccion_ip: '203.0.113.10', accion: 'AUTH_LOGIN_FAILURE', modulo: 'identity', created_at: '2026-10-02T12:01:00Z' }],
+  audits: [{ id: 'audit-1', usuario_id: 'admin-1', tabla_afectada: 'usuario', registro_id: 'user-1', accion: 'UPDATE', valores_anteriores: { access_token: '***' }, valores_nuevos: { access_token: '***' }, created_at: '2026-10-02T12:02:00Z' }],
+  has_more: { incidents: false, logs: true, audits: false },
+}
+
+const olderPage: AdminOperationsAuditPage = {
+  incidents: [],
+  logs: [{ id: 'log-2', usuario_id: 'user-1', correo_usuario: 'ada@example.com', direccion_ip: '203.0.113.11', accion: 'AUTH_LOGIN_SUCCESS', modulo: 'identity', created_at: '2026-10-01T12:01:00Z' }],
+  audits: [],
+  has_more: { incidents: false, logs: false, audits: false },
+}
+
+function renderScreen() {
+  return render(<MemoryRouter><AdminAuditScreen /></MemoryRouter>)
+}
+
+describe('AdminAuditScreen', () => {
+  beforeEach(() => {
+    api.operations.mockReset().mockResolvedValue(firstPage)
+    api.resolve.mockReset().mockResolvedValue({ ...incident, estado: 'RESUELTA' })
+    api.stepUp.mockReset().mockResolvedValue({ permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2026-10-02T13:00:00Z' })
+  })
+
+  it('loads persisted operations, pages older rows, and resolves an incident after TOTP', async () => {
+    const user = userEvent.setup()
+    api.operations.mockResolvedValueOnce(firstPage).mockResolvedValueOnce(olderPage).mockResolvedValueOnce({ ...firstPage, incidents: [{ ...incident, estado: 'RESUELTA', resolved_at: '2026-10-02T12:30:00Z' }] })
+    renderScreen()
+
+    expect(await screen.findByText('Fallo del servicio de prueba')).toBeVisible()
+    expect(screen.queryByText('Incidencias críticas')).not.toBeInTheDocument()
+    expect(screen.queryByText('Intentos fallidos consecutivos')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /Actividad reciente/ }))
+    const logTable = screen.getByRole('table', { name: 'Actividad reciente' })
+    expect(await within(logTable).findByText('AUTH_LOGIN_FAILURE')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Cargar registros anteriores' }))
+    expect(await within(logTable).findByText('AUTH_LOGIN_SUCCESS')).toBeVisible()
+    expect(api.operations).toHaveBeenNthCalledWith(2, 100)
+
+    await user.click(screen.getByRole('tab', { name: /Incidencias/ }))
+    await user.click(screen.getByRole('button', { name: 'Ver incidencia OPS-1001' }))
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).queryByText('Prioridad')).not.toBeInTheDocument()
+    await user.type(within(drawer).getByRole('textbox', { name: 'Código de autenticación' }), '123456')
+    await user.click(within(drawer).getByRole('button', { name: 'Marcar como resuelta' }))
+
+    await waitFor(() => expect(api.resolve).toHaveBeenCalledWith('incident-1'))
+    expect(api.stepUp).toHaveBeenCalledWith('123456')
+    expect(api.operations).toHaveBeenLastCalledWith(0)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows a recoverable API error without seed fallback', async () => {
+    const user = userEvent.setup()
+    api.operations.mockRejectedValueOnce(new ApiRequestError('Historial no disponible.', 'SERVICE_UNAVAILABLE', 503))
+    renderScreen()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Historial no disponible.')
+    expect(screen.queryByText('Usuario no puede iniciar sesión')).not.toBeInTheDocument()
+    api.operations.mockResolvedValueOnce({ ...firstPage, incidents: [], logs: [], audits: [] })
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('No hay incidencias registradas')).toBeVisible()
+  })
+})

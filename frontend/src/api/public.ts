@@ -237,6 +237,69 @@ export type AdminTutorialCatalog = {
   }>
 }
 
+export type AdminOperationalIncident = {
+  id: string
+  codigo: string
+  codigo_error: string | null
+  titulo: string
+  descripcion: string
+  modulo: string
+  estado: 'ABIERTA' | 'REVISADA' | 'RESUELTA'
+  created_at: string
+  updated_at: string
+  resolved_at: string | null
+  log_id: string | null
+}
+
+export type AdminOperationalLog = {
+  id: string
+  usuario_id: string | null
+  correo_usuario: string
+  direccion_ip: string
+  accion: string
+  modulo: string
+  created_at: string
+}
+
+export type AdminOperationalAudit = {
+  id: string
+  usuario_id: string | null
+  tabla_afectada: string
+  registro_id: string
+  accion: 'INSERT' | 'UPDATE' | 'DELETE'
+  valores_anteriores: Record<string, unknown> | null
+  valores_nuevos: Record<string, unknown> | null
+  created_at: string
+}
+
+export type AdminOperationsAuditPage = {
+  incidents: AdminOperationalIncident[]
+  logs: AdminOperationalLog[]
+  audits: AdminOperationalAudit[]
+  has_more: { incidents: boolean; logs: boolean; audits: boolean }
+}
+
+export type AdminSecurityAlert = {
+  id: string
+  tipo: 'AUTENTICACION'
+  titulo: string
+  descripcion: string
+  gravedad: 'MEDIA' | 'ALTA'
+  estado: 'ABIERTA'
+  cuenta: 'No identificada'
+  direccion_ip: string
+  ubicacion: 'No disponible'
+  created_at: string
+  last_seen_at: string
+  intentos: number
+}
+
+export type AdminSecurityAlertsResponse = {
+  ventana_minutos: 10
+  umbral_intentos: 3
+  items: AdminSecurityAlert[]
+}
+
 export type AdminSimulationCollection = 'scenarios' | 'variables' | 'results'
 
 export type AdminManagedUsersQuery = {
@@ -2194,6 +2257,26 @@ export function getAdminSimulationCatalog(): Promise<AdminSimulationCatalog> {
 
 export function getAdminTutorialCatalog(): Promise<AdminTutorialCatalog> {
   return request<AdminTutorialCatalog>('/admin/tutorials')
+}
+
+export function getAdminOperationsAudit(offset = 0): Promise<AdminOperationsAuditPage> {
+  const query = new URLSearchParams({ offset: String(offset) })
+  return request<AdminOperationsAuditPage>(`/admin/operations-audit?${query.toString()}`)
+}
+
+export async function resolveAdminIncident(id: string): Promise<AdminOperationalIncident> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminOperationalIncident>(
+    `/admin/operations-audit/incidents/${encodeURIComponent(id)}/resolve`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    },
+  )
+}
+
+export function getAdminSecurityAlerts(): Promise<AdminSecurityAlertsResponse> {
+  return request<AdminSecurityAlertsResponse>('/admin/security-alerts')
 }
 
 export async function createAdminTutorial(input: AdminTutorialWrite): Promise<AdminTutorialDto> {

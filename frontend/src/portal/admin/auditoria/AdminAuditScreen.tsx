@@ -1,7 +1,7 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Clock3, Download, Eye, RefreshCcw, ShieldAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useAdminData } from '@/portal/admin/data/AdminDataContext'
+import { ApiRequestError, getAdminOperationsAudit, type AdminOperationalAudit, type AdminOperationalIncident, type AdminOperationalLog, type AdminOperationsAuditPage } from '@/api/public'
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { matchesQuery, uniqueValues } from '@/portal/admin/lib/filtering'
 import { displayValue, formatDate, titleCase } from '@/portal/admin/lib/format'
@@ -14,10 +14,16 @@ import { AdminKpiCard } from '@/portal/admin/components/ui/AdminKpiCard'
 import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
 import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { AdminTabs } from '@/portal/admin/components/ui/AdminTabs'
-import type { AuditRecord, IncidentRecord, LogRecord } from '@/portal/admin/types'
 import { AdminIncidentDrawer } from './AdminIncidentDrawer'
 
 type AuditTab = 'incidents' | 'logs' | 'audits'
+const PAGE_SIZE = 100
+const EMPTY_PAGE: AdminOperationsAuditPage = {
+  incidents: [],
+  logs: [],
+  audits: [],
+  has_more: { incidents: false, logs: false, audits: false },
+}
 
 function summarizeCambio(before: Record<string, unknown> | null, after: Record<string, unknown> | null): string {
   if (!after) {
@@ -31,17 +37,157 @@ function summarizeCambio(before: Record<string, unknown> | null, after: Record<s
     .map((key) => `${titleCase(key)}: ${before ? displayValue(before[key]) : '—'} → ${displayValue(after[key])}`)
     .join(' · ')
 }
+
+function combinePages(current: AdminOperationsAuditPage, next: AdminOperationsAuditPage): AdminOperationsAuditPage {
+  return {
+    incidents: [...current.incidents, ...next.incidents],
+    logs: [...current.logs, ...next.logs],
+    audits: [...current.audits, ...next.audits],
+    has_more: next.has_more,
+  }
+}
+
+function getLoadError(error: unknown): string {
+  return error instanceof ApiRequestError ? error.message : 'No se pudo cargar el historial operativo.'
+}
+
 export function AdminAuditScreen() {
-  const { data } = useAdminData(); const [tab, setTab] = useState<AuditTab>('incidents'); const [search, setSearch] = useState(''); const deferred = useDeferredValue(search); const [status, setStatus] = useState('Todos'); const [secondary, setSecondary] = useState('Todos'); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [selected, setSelected] = useState<IncidentRecord | null>(null)
+  const [data, setData] = useState<AdminOperationsAuditPage | null>(null)
+  const [offset, setOffset] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const requestVersion = useRef(0)
+  const [tab, setTab] = useState<AuditTab>('incidents')
+  const [search, setSearch] = useState('')
+  const deferred = useDeferredValue(search)
+  const [status, setStatus] = useState('Todos')
+  const [secondary, setSecondary] = useState('Todos')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [selected, setSelected] = useState<AdminOperationalIncident | null>(null)
+
+  const load = useCallback(async (requestedOffset: number, append = false) => {
+    const currentVersion = ++requestVersion.current
+    setLoading(true)
+    setError(null)
+    try {
+      const response = await getAdminOperationsAudit(requestedOffset)
+      if (currentVersion !== requestVersion.current) return
+      setData((current) => append && current ? combinePages(current, response) : response)
+      setOffset(requestedOffset)
+    } catch (cause) {
+      if (currentVersion !== requestVersion.current) return
+      if (!append) setData(null)
+      setError(getLoadError(cause))
+    } finally {
+      if (currentVersion === requestVersion.current) setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void load(0) }, [load])
+
   const inRange = (date: string) => (!from || date.slice(0, 10) >= from) && (!to || date.slice(0, 10) <= to)
-  const incidents = useMemo(() => data.incidents.filter((row) => matchesQuery(row, deferred, ['codigo', 'codigo_error', 'titulo', 'modulo', 'assignee', 'sourceUser']) && (status === 'Todos' || row.estado === status) && (secondary === 'Todos' || row.priority === secondary) && inRange(row.created_at)), [data.incidents, deferred, from, secondary, status, to])
-  const logs = useMemo(() => data.logs.filter((row) => matchesQuery(row, deferred, ['correo_usuario', 'direccion_ip', 'accion', 'modulo']) && (status === 'Todos' || row.result === status) && (secondary === 'Todos' || row.modulo === secondary) && inRange(row.created_at)), [data.logs, deferred, from, secondary, status, to])
-  const audits = useMemo(() => data.audits.filter((row) => matchesQuery(row, deferred, ['tabla_afectada', 'registro_id', 'accion']) && (status === 'Todos' || row.accion === status) && (secondary === 'Todos' || row.tabla_afectada === secondary) && inRange(row.created_at)), [data.audits, deferred, from, secondary, status, to])
-  const reset = () => { setSearch(''); setStatus('Todos'); setSecondary('Todos'); setFrom(''); setTo('') }; const changeTab = (value: AuditTab) => { setTab(value); reset() }
-  const incidentColumns: AdminTableColumn<IncidentRecord>[] = [{ id: 'code', header: 'Código', cell: (row) => <div><strong>{row.codigo}</strong><small>{row.codigo_error ?? 'Sin código de error'}</small></div> }, { id: 'title', header: 'Incidencia', cell: (row) => <div><strong>{row.titulo}</strong><small>{row.sourceUser}</small></div> }, { id: 'module', header: 'Módulo', cell: (row) => row.modulo }, { id: 'priority', header: 'Prioridad', cell: (row) => <AdminStatusBadge status={row.priority} /> }, { id: 'status', header: 'Estado', cell: (row) => titleCase(row.estado) }, { id: 'assignee', header: 'Responsable', cell: (row) => row.assignee }, { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) }]
-  const logColumns: AdminTableColumn<LogRecord>[] = [{ id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) }, { id: 'user', header: 'Usuario / IP', cell: (row) => <div><strong>{row.correo_usuario}</strong><small>{row.direccion_ip}</small></div> }, { id: 'action', header: 'Acción', cell: (row) => row.accion }, { id: 'module', header: 'Módulo', cell: (row) => row.modulo }, { id: 'result', header: 'Resultado', cell: (row) => <AdminStatusBadge status={row.result} /> }]
-  const auditColumns: AdminTableColumn<AuditRecord>[] = [{ id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) }, { id: 'user', header: 'Usuario', cell: (row) => data.users.find((user) => user.id === row.usuario_id)?.correo ?? data.admin.correo }, { id: 'action', header: 'Acción', cell: (row) => <AdminStatusBadge status={row.accion} /> }, { id: 'entity', header: 'Entidad / ID', cell: (row) => <div><strong>{titleCase(row.tabla_afectada)}</strong><small>{row.registro_id}</small></div> }, { id: 'change', header: 'Cambio', cell: (row) => summarizeCambio(row.valores_anteriores, row.valores_nuevos) }]
-  const headers = tab === 'incidents' ? ['Código', 'Módulo', 'Título', 'Prioridad', 'Estado', 'Responsable', 'Fecha'] : tab === 'logs' ? ['Fecha', 'Correo', 'IP', 'Acción', 'Módulo', 'Resultado'] : ['Fecha', 'Entidad', 'Registro', 'Acción', 'Cambio']; const exported = tab === 'incidents' ? incidents.map((row) => [row.codigo, row.modulo, row.titulo, row.priority, row.estado, row.assignee, row.created_at]) : tab === 'logs' ? logs.map((row) => [row.created_at, row.correo_usuario, row.direccion_ip, row.accion, row.modulo, row.result]) : audits.map((row) => [row.created_at, row.tabla_afectada, row.registro_id, row.accion, summarizeCambio(row.valores_anteriores, row.valores_nuevos)])
-  const statusOptions = tab === 'incidents' ? ['Todos', ...uniqueValues(data.incidents, 'estado')] : tab === 'logs' ? ['Todos', ...uniqueValues(data.logs, 'result')] : ['Todos', ...uniqueValues(data.audits, 'accion')]; const secondOptions = tab === 'incidents' ? ['Todos', ...uniqueValues(data.incidents, 'priority')] : tab === 'logs' ? ['Todos', ...uniqueValues(data.logs, 'modulo')] : ['Todos', ...uniqueValues(data.audits, 'tabla_afectada')]
-  return <><AdminPageHeader title="Incidencias y auditoría" description="Supervisa errores, actividad y cambios administrativos." actions={<Link className="admin-button admin-button--secondary admin-button--md" to="/app/admin/alertas-seguridad"><ShieldAlert aria-hidden="true" size={16} />Alertas de seguridad</Link>} /><div className="admin-kpi-grid mt-5"><AdminKpiCard item={{ title: 'Incidencias abiertas', value: data.incidents.filter((row) => row.estado === 'ABIERTA').length, note: 'requieren seguimiento', icon: AlertTriangle }} /><AdminKpiCard item={{ title: 'Incidencias críticas', value: data.incidents.filter((row) => row.priority === 'CRITICA').length, note: 'prioridad máxima', icon: ShieldAlert }} /><AdminKpiCard item={{ title: 'En proceso', value: data.incidents.filter((row) => ['EN_PROCESO', 'REVISADA'].includes(row.estado)).length, note: 'actualmente atendidas', icon: Clock3 }} /><AdminKpiCard item={{ title: 'Resueltas', value: data.incidents.filter((row) => row.estado === 'RESUELTA').length, note: 'histórico conservado', icon: CheckCircle2 }} /></div><AdminCard className="mt-5"><AdminTabs ariaLabel="Incidencias y auditoría" value={tab} onChange={changeTab} items={[{ value: 'incidents', label: 'Incidencias', count: data.incidents.length }, { value: 'logs', label: 'Actividad reciente', count: data.logs.length }, { value: 'audits', label: 'Auditoría', count: data.audits.length }]}><AdminFilterBar search={search} onSearch={setSearch} actions={<><AdminButton size="sm" variant="ghost" onClick={reset}><RefreshCcw aria-hidden="true" size={15} />Limpiar filtros</AdminButton><AdminButton size="sm" onClick={() => downloadExcel('Auditoría', headers, exported, `safe-${tab}`)}><Download aria-hidden="true" size={15} />Exportar Excel</AdminButton></>}><AdminSelectFilter label="Estado" value={status} options={statusOptions} onChange={setStatus} /><AdminSelectFilter label={tab === 'incidents' ? 'Prioridad' : tab === 'logs' ? 'Módulo' : 'Entidad'} value={secondary} options={secondOptions} onChange={setSecondary} /><label className="admin-select-control"><span>Desde</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label className="admin-select-control"><span>Hasta</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></AdminFilterBar>{tab === 'incidents' ? <AdminDataTable rows={incidents} columns={incidentColumns} rowKey={(row) => row.id} caption="Incidencias administrativas" pageSize={7} itemLabel="incidencias" actionsLabel="Acciones de incidencia" renderActions={(row) => <AdminButton size="icon" variant="ghost" onClick={() => setSelected(row)} aria-label={`Ver incidencia ${row.codigo}`}><Eye aria-hidden="true" size={16} /></AdminButton>} /> : tab === 'logs' ? <AdminDataTable rows={logs} columns={logColumns} rowKey={(row) => row.id} caption="Actividad reciente" pageSize={7} itemLabel="registros de actividad" /> : <AdminDataTable rows={audits} columns={auditColumns} rowKey={(row) => row.id} caption="Auditoría de cambios" pageSize={7} itemLabel="cambios registrados" />}</AdminTabs></AdminCard><AdminIncidentDrawer incident={selected} onClose={() => setSelected(null)} /></>
+  const operations = data ?? EMPTY_PAGE
+  const incidents = useMemo(
+    () => operations.incidents.filter((row) =>
+      matchesQuery(row, deferred, ['codigo', 'codigo_error', 'titulo', 'modulo'])
+      && (status === 'Todos' || row.estado === status)
+      && (secondary === 'Todos' || row.modulo === secondary)
+      && inRange(row.created_at)),
+    [deferred, from, operations.incidents, secondary, status, to],
+  )
+  const logs = useMemo(
+    () => operations.logs.filter((row) =>
+      matchesQuery(row, deferred, ['correo_usuario', 'direccion_ip', 'accion', 'modulo'])
+      && (status === 'Todos' || row.accion === status)
+      && (secondary === 'Todos' || row.modulo === secondary)
+      && inRange(row.created_at)),
+    [deferred, from, operations.logs, secondary, status, to],
+  )
+  const audits = useMemo(
+    () => operations.audits.filter((row) =>
+      matchesQuery(row, deferred, ['tabla_afectada', 'registro_id', 'accion'])
+      && (status === 'Todos' || row.accion === status)
+      && (secondary === 'Todos' || row.tabla_afectada === secondary)
+      && inRange(row.created_at)),
+    [deferred, from, operations.audits, secondary, status, to],
+  )
+  const reset = () => { setSearch(''); setStatus('Todos'); setSecondary('Todos'); setFrom(''); setTo('') }
+  const changeTab = (value: AuditTab) => { setTab(value); reset() }
+  const incidentColumns: AdminTableColumn<AdminOperationalIncident>[] = [
+    { id: 'code', header: 'Código', cell: (row) => <div><strong>{row.codigo}</strong><small>{row.codigo_error ?? 'Sin código de error'}</small></div> },
+    { id: 'title', header: 'Incidencia', cell: (row) => <strong>{row.titulo}</strong> },
+    { id: 'module', header: 'Módulo', cell: (row) => row.modulo },
+    { id: 'status', header: 'Estado', cell: (row) => <AdminStatusBadge status={row.estado} /> },
+    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) },
+  ]
+  const logColumns: AdminTableColumn<AdminOperationalLog>[] = [
+    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) },
+    { id: 'user', header: 'Usuario / IP', cell: (row) => <div><strong>{row.correo_usuario}</strong><small>{row.direccion_ip}</small></div> },
+    { id: 'action', header: 'Acción', cell: (row) => row.accion },
+    { id: 'module', header: 'Módulo', cell: (row) => row.modulo },
+  ]
+  const auditColumns: AdminTableColumn<AdminOperationalAudit>[] = [
+    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) },
+    { id: 'user', header: 'Actor', cell: (row) => row.usuario_id ?? 'Sistema o cuenta eliminada' },
+    { id: 'action', header: 'Acción', cell: (row) => <AdminStatusBadge status={row.accion} /> },
+    { id: 'entity', header: 'Entidad / ID', cell: (row) => <div><strong>{titleCase(row.tabla_afectada)}</strong><small>{row.registro_id}</small></div> },
+    { id: 'change', header: 'Cambio', cell: (row) => summarizeCambio(row.valores_anteriores, row.valores_nuevos) },
+  ]
+  const statusOptions = tab === 'incidents'
+    ? ['Todos', ...uniqueValues(operations.incidents, 'estado')]
+    : tab === 'logs'
+      ? ['Todos', ...uniqueValues(operations.logs, 'accion')]
+      : ['Todos', ...uniqueValues(operations.audits, 'accion')]
+  const secondOptions = tab === 'incidents'
+    ? ['Todos', ...uniqueValues(operations.incidents, 'modulo')]
+    : tab === 'logs'
+      ? ['Todos', ...uniqueValues(operations.logs, 'modulo')]
+      : ['Todos', ...uniqueValues(operations.audits, 'tabla_afectada')]
+  const hasMore = operations.has_more[tab]
+  const exportHeaders = tab === 'incidents'
+    ? ['Código', 'Módulo', 'Título', 'Estado', 'Fecha']
+    : tab === 'logs'
+      ? ['Fecha', 'Correo', 'IP', 'Acción', 'Módulo']
+      : ['Fecha', 'Entidad', 'Registro', 'Acción', 'Cambio']
+  const exported = tab === 'incidents'
+    ? incidents.map((row) => [row.codigo, row.modulo, row.titulo, row.estado, row.created_at])
+    : tab === 'logs'
+      ? logs.map((row) => [row.created_at, row.correo_usuario, row.direccion_ip, row.accion, row.modulo])
+      : audits.map((row) => [row.created_at, row.tabla_afectada, row.registro_id, row.accion, summarizeCambio(row.valores_anteriores, row.valores_nuevos)])
+
+  return <>
+    <AdminPageHeader title="Incidencias y auditoría" description="Consulta incidencias operativas, eventos registrados y cambios administrativos." actions={<Link className="admin-button admin-button--secondary admin-button--md" to="/app/admin/alertas-seguridad"><ShieldAlert aria-hidden="true" size={16} />Alertas de seguridad</Link>} />
+    <div className="admin-kpi-grid mt-5">
+      <AdminKpiCard item={{ title: 'Incidencias abiertas', value: operations.incidents.filter((row) => row.estado === 'ABIERTA').length, note: 'en registros cargados', icon: AlertTriangle }} />
+      <AdminKpiCard item={{ title: 'En revisión', value: operations.incidents.filter((row) => row.estado === 'REVISADA').length, note: 'en registros cargados', icon: Clock3 }} />
+      <AdminKpiCard item={{ title: 'Resueltas', value: operations.incidents.filter((row) => row.estado === 'RESUELTA').length, note: 'en registros cargados', icon: CheckCircle2 }} />
+    </div>
+    <AdminCard className="mt-5">
+      {error && <div className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert"><span>{error}</span><AdminButton size="sm" onClick={() => { void load(data ? offset : 0, Boolean(data)) }}>Reintentar</AdminButton></div>}
+      {loading && !data ? <p className="p-5 text-center text-sm text-ink-500" role="status">Cargando historial operativo…</p> : null}
+      {!loading && !data && !error ? <div className="p-5 text-center text-sm text-ink-500">No hay historial disponible.</div> : null}
+      {data ? <AdminTabs ariaLabel="Incidencias y auditoría" value={tab} onChange={changeTab} items={[
+        { value: 'incidents', label: 'Incidencias', count: data.incidents.length },
+        { value: 'logs', label: 'Actividad reciente', count: data.logs.length },
+        { value: 'audits', label: 'Auditoría', count: data.audits.length },
+      ]}>
+        <AdminFilterBar search={search} onSearch={setSearch} actions={<>
+          <AdminButton size="sm" variant="ghost" onClick={reset}><RefreshCcw aria-hidden="true" size={15} />Limpiar filtros</AdminButton>
+          <AdminButton size="sm" onClick={() => downloadExcel('Auditoría', exportHeaders, exported, `safe-${tab}`)} title="Exportar los registros cargados"><Download aria-hidden="true" size={15} />Exportar Excel</AdminButton>
+        </>}>
+          <AdminSelectFilter label={tab === 'incidents' ? 'Estado' : 'Acción'} value={status} options={statusOptions} onChange={setStatus} />
+          <AdminSelectFilter label={tab === 'audits' ? 'Entidad' : 'Módulo'} value={secondary} options={secondOptions} onChange={setSecondary} />
+          <label className="admin-select-control"><span>Desde</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+          <label className="admin-select-control"><span>Hasta</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+        </AdminFilterBar>
+        {tab === 'incidents' ? <AdminDataTable rows={incidents} columns={incidentColumns} rowKey={(row) => row.id} caption="Incidencias administrativas" emptyTitle="No hay incidencias registradas" emptyDescription="Los errores operativos aparecerán aquí cuando se registren." pageSize={7} itemLabel="incidencias" actionsLabel="Acciones de incidencia" renderActions={(row) => <AdminButton size="icon" variant="ghost" onClick={() => setSelected(row)} aria-label={`Ver incidencia ${row.codigo}`}><Eye aria-hidden="true" size={16} /></AdminButton>} /> : null}
+        {tab === 'logs' ? <AdminDataTable rows={logs} columns={logColumns} rowKey={(row) => row.id} caption="Actividad reciente" emptyTitle="No hay eventos registrados" emptyDescription="Las acciones aparecerán cuando el backend las escriba en el registro del sistema." pageSize={7} itemLabel="registros de actividad" /> : null}
+        {tab === 'audits' ? <AdminDataTable rows={audits} columns={auditColumns} rowKey={(row) => row.id} caption="Auditoría de cambios" emptyTitle="No hay cambios registrados" emptyDescription="La auditoría conserva los cambios persistidos y redacta valores sensibles." pageSize={7} itemLabel="cambios registrados" /> : null}
+        {hasMore ? <div className="flex justify-center border-t border-line/70 p-3"><AdminButton size="sm" onClick={() => { void load(offset + PAGE_SIZE, true) }} disabled={loading}>{loading ? 'Cargando…' : 'Cargar registros anteriores'}</AdminButton></div> : null}
+        {loading && data ? <p className="p-3 text-center text-sm text-ink-500" role="status">Cargando más registros…</p> : null}
+      </AdminTabs> : null}
+    </AdminCard>
+    <AdminIncidentDrawer incident={selected} onClose={() => setSelected(null)} onResolved={() => { void load(0) }} />
+  </>
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, TriangleAlert } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
-import { useAdminData } from '@/portal/admin/data/AdminDataContext'
+import { useAdminSecurityAlerts } from '@/portal/admin/security/AdminSecurityAlertsContext'
 import { AccountMenu } from '@/portal/components/AccountMenu'
 import { NotificationsPanel, type PanelItem } from '@/portal/components/NotificationsPanel'
 import { MobileMenuButton } from '@/portal/components/MobileNavigationDrawer'
@@ -17,11 +17,10 @@ const GRAVEDAD_TONO: Record<string, PanelItem['tono']> = {
 export function AdminTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { data } = useAdminData()
+  const { alerts, error, isLoading, reload } = useAdminSecurityAlerts()
   const [openPanel, setOpenPanel] = useState<'alerts' | 'account' | null>(null)
 
-  const alertItems: PanelItem[] = data.securityAlerts
-    .filter((item) => item.estado === 'ABIERTA')
+  const alertItems: PanelItem[] = alerts
     .map((item) => ({
       id: item.id,
       titulo: item.titulo,
@@ -65,9 +64,12 @@ export function AdminTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
             <NotificationsPanel
               title="Alertas de seguridad"
               items={alertItems}
-              emptyMessage="No hay alertas de seguridad abiertas."
+              emptyMessage="No hay alertas activas de autenticación en los últimos 10 minutos."
               onClose={() => setOpenPanel(null)}
               onNavigate={irAAlertasSeguridad}
+              isLoading={isLoading}
+              error={error}
+              onRetry={() => { void reload() }}
             />
           )}
         </div>
