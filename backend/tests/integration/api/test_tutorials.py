@@ -24,7 +24,7 @@ async def test_tutorials_are_authenticated_and_only_published_company_content(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
     user_id, email = await create_user(db_session)
-    tutorial_ids = [uuid4() for _ in range(4)]
+    tutorial_ids = [uuid4() for _ in range(5)]
     records = [
         (tutorial_ids[0], "Visible", "EMPRESA", "PUBLICADO", "https://media.example/visible"),
         (tutorial_ids[1], "Draft", "EMPRESA", "BORRADOR", "https://media.example/draft"),
@@ -36,6 +36,13 @@ async def test_tutorials_are_authenticated_and_only_published_company_content(
             "https://media.example/other",
         ),
         (tutorial_ids[3], "No resource", "EMPRESA", "PUBLICADO", "   "),
+        (
+            tutorial_ids[4],
+            "Shared with everyone",
+            "TODOS",
+            "PUBLICADO",
+            "https://media.example/shared",
+        ),
     ]
     for tutorial_id, title, audience, state, url in records:
         await db_session.execute(
@@ -57,7 +64,13 @@ async def test_tutorials_are_authenticated_and_only_published_company_content(
         assert anonymous.status_code == 401
         assert response.status_code == 200, response.text
         items = response.json()
-        assert {item["titulo"] for item in items} == {"Visible", "No resource"}
+        assert {item["titulo"] for item in items} == {
+            "Visible",
+            "No resource",
+            "Shared with everyone",
+        }
+        shared = next(item for item in items if item["titulo"] == "Shared with everyone")
+        assert shared["audiencia"] == "TODOS"
         unavailable = next(item for item in items if item["titulo"] == "No resource")
         assert unavailable["recurso_disponible"] is False
         assert unavailable["url_video"] is None
