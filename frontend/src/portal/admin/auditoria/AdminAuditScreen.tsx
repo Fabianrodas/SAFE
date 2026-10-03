@@ -86,14 +86,14 @@ export function AdminAuditScreen() {
 
   useEffect(() => { void load(0) }, [load])
 
-  const inRange = (date: string) => (!from || date.slice(0, 10) >= from) && (!to || date.slice(0, 10) <= to)
   const operations = data ?? EMPTY_PAGE
   const incidents = useMemo(
     () => operations.incidents.filter((row) =>
       matchesQuery(row, deferred, ['codigo', 'codigo_error', 'titulo', 'modulo'])
       && (status === 'Todos' || row.estado === status)
       && (secondary === 'Todos' || row.modulo === secondary)
-      && inRange(row.created_at)),
+      && (!from || row.created_at.slice(0, 10) >= from)
+      && (!to || row.created_at.slice(0, 10) <= to)),
     [deferred, from, operations.incidents, secondary, status, to],
   )
   const logs = useMemo(
@@ -101,7 +101,8 @@ export function AdminAuditScreen() {
       matchesQuery(row, deferred, ['correo_usuario', 'direccion_ip', 'accion', 'modulo'])
       && (status === 'Todos' || row.accion === status)
       && (secondary === 'Todos' || row.modulo === secondary)
-      && inRange(row.created_at)),
+      && (!from || row.created_at.slice(0, 10) >= from)
+      && (!to || row.created_at.slice(0, 10) <= to)),
     [deferred, from, operations.logs, secondary, status, to],
   )
   const audits = useMemo(
@@ -109,7 +110,8 @@ export function AdminAuditScreen() {
       matchesQuery(row, deferred, ['tabla_afectada', 'registro_id', 'accion'])
       && (status === 'Todos' || row.accion === status)
       && (secondary === 'Todos' || row.tabla_afectada === secondary)
-      && inRange(row.created_at)),
+      && (!from || row.created_at.slice(0, 10) >= from)
+      && (!to || row.created_at.slice(0, 10) <= to)),
     [deferred, from, operations.audits, secondary, status, to],
   )
   const reset = () => { setSearch(''); setStatus('Todos'); setSecondary('Todos'); setFrom(''); setTo('') }
