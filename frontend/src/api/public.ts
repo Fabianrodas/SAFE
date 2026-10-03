@@ -186,6 +186,22 @@ export type AdminFinancialCollection =
   | 'cluster-indicators'
   | 'benchmarks'
 
+export type AdminSimulationRecord = Record<string, unknown> & { id: string }
+
+export type AdminSimulationScenario = AdminSimulationRecord & {
+  variables: AdminSimulationRecord[]
+  resultados: AdminSimulationRecord[]
+  estado_publicacion: 'PUBLICADO' | 'BORRADOR'
+  publicable: boolean
+}
+
+export type AdminSimulationCatalog = {
+  scenarios: AdminSimulationScenario[]
+  audits: AdminNormativeCatalog['audits']
+}
+
+export type AdminSimulationCollection = 'scenarios' | 'variables' | 'results'
+
 export type AdminManagedUsersQuery = {
   page?: number
   pageSize?: number
@@ -2133,6 +2149,46 @@ export function getAdminNormativeCatalog(): Promise<AdminNormativeCatalog> {
 
 export function getAdminFinancialCatalog(): Promise<AdminFinancialCatalog> {
   return request<AdminFinancialCatalog>('/admin/financial-catalog')
+}
+
+export function getAdminSimulationCatalog(): Promise<AdminSimulationCatalog> {
+  return request<AdminSimulationCatalog>('/admin/simulation-catalog')
+}
+
+export async function createAdminSimulationRecord(
+  collection: AdminSimulationCollection,
+  input: Record<string, unknown>,
+): Promise<AdminSimulationRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminSimulationRecord>(`/admin/simulation-catalog/${collection}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateAdminSimulationRecord(
+  collection: AdminSimulationCollection,
+  id: string,
+  input: Record<string, unknown>,
+): Promise<AdminSimulationRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminSimulationRecord>(
+    `/admin/simulation-catalog/${collection}/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(input),
+    },
+  )
 }
 
 export async function createAdminFinancialRecord(

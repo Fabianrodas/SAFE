@@ -5,11 +5,14 @@ import { MemoryRouter } from 'react-router-dom'
 import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
 import {
   createAdminFinancialRecord,
+  createAdminSimulationRecord,
   getAdminFinancialCatalog,
+  getAdminSimulationCatalog,
   updateAdminFinancialRecord,
   createAdminNormativeRecord,
   getAdminNormativeCatalog,
   stepUpAdminAuthorization,
+  updateAdminSimulationRecord,
 } from '@/api/public'
 import { AdminParametersScreen } from './AdminParametersScreen'
 
@@ -18,8 +21,11 @@ vi.mock('@/api/public', async (importOriginal) => {
   return {
     ...original,
     createAdminFinancialRecord: vi.fn(),
+    createAdminSimulationRecord: vi.fn(),
     getAdminFinancialCatalog: vi.fn(),
+    getAdminSimulationCatalog: vi.fn(),
     updateAdminFinancialRecord: vi.fn(),
+    updateAdminSimulationRecord: vi.fn(),
     createAdminNormativeRecord: vi.fn(),
     getAdminNormativeCatalog: vi.fn(),
     stepUpAdminAuthorization: vi.fn(),
@@ -49,11 +55,14 @@ const emptyFinancialCatalog = {
   current_date: '2026-10-02',
 }
 
+const emptySimulationCatalog = { scenarios: [], audits: [] }
+
 afterEach(() => vi.resetAllMocks())
 
 beforeEach(() => {
   vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
   vi.mocked(getAdminFinancialCatalog).mockResolvedValue(emptyFinancialCatalog)
+  vi.mocked(getAdminSimulationCatalog).mockResolvedValue(emptySimulationCatalog)
 })
 
 function renderScreen() {
@@ -67,6 +76,111 @@ function renderScreen() {
 }
 
 describe('AdminParametersScreen', () => {
+  it('loads and creates a draft scenario through the database API with step-up', async () => {
+    const existing = {
+      id: 'scenario-db-1', codigo: 'SERVER_SCENARIO', nombre: 'Escenario persistido',
+      categoria: 'FINANCIERO', descripcion: null, activo: false,
+      estado_publicacion: 'BORRADOR' as const, publicable: false, variables: [], resultados: [],
+    }
+    const saved = { ...existing, id: 'scenario-db-2', codigo: 'ROADMAP_UI_SCENARIO', nombre: 'Escenario nuevo' }
+    vi.mocked(getAdminSimulationCatalog)
+      .mockResolvedValueOnce({ scenarios: [existing], audits: [] })
+      .mockResolvedValueOnce({ scenarios: [saved, existing], audits: [] })
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2026-10-02T18:00:00Z',
+    })
+    vi.mocked(createAdminSimulationRecord).mockResolvedValue(saved)
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Simulador' }))
+    expect(await screen.findByText('Escenario persistido')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Código'), 'ROADMAP_UI_SCENARIO')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Escenario nuevo')
+    await user.selectOptions(within(dialog).getByLabelText('Categoría'), 'FINANCIERO')
+    expect(within(dialog).getByLabelText('Activo')).not.toBeChecked()
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(createAdminSimulationRecord).toHaveBeenCalledTimes(1))
+    expect(stepUpAdminAuthorization).toHaveBeenCalledWith('123456')
+    expect(createAdminSimulationRecord).toHaveBeenCalledWith('scenarios', {
+      codigo: 'ROADMAP_UI_SCENARIO', nombre: 'Escenario nuevo', categoria: 'FINANCIERO',
+      descripcion: '', activo: false,
+    })
+    expect(await screen.findByText('Escenario nuevo')).toBeInTheDocument()
+    expect(getAdminSimulationCatalog).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('edits a result without sending validation or revision fields from the browser', async () => {
+    const result = {
+      id: 'result-db-1', escenario_id: 'scenario-db-1', codigo: 'NET_RESULT', nombre: 'Resultado neto',
+      descripcion: null, formula: 'AMOUNT * 2', formula_validada: true, tipo_resultado: 'MONEDA',
+      unidad: 'USD', orden_visualizacion: 1, activo: true, version_formula: 4,
+    }
+    const scenario = {
+      id: 'scenario-db-1', codigo: 'SERVER_SCENARIO', nombre: 'Escenario persistido',
+      categoria: 'FINANCIERO', descripcion: null, activo: true, estado_publicacion: 'PUBLICADO' as const,
+      publicable: true,
+      variables: [{
+        id: 'input-db-1', codigo: 'AMOUNT', nombre: 'Monto', tipo_dato: 'NUMERO', unidad: 'USD',
+        valor_minimo: '0', valor_maximo: '1000', obligatoria: true, orden_visualizacion: 1, activo: true,
+      }],
+      resultados: [result],
+    }
+    const updated = { ...result, formula: 'AMOUNT * 3', version_formula: 5 }
+    vi.mocked(getAdminSimulationCatalog)
+      .mockResolvedValueOnce({ scenarios: [scenario], audits: [] })
+      .mockResolvedValueOnce({ scenarios: [{ ...scenario, resultados: [updated] }], audits: [] })
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2026-10-02T18:00:00Z',
+    })
+    vi.mocked(updateAdminSimulationRecord).mockResolvedValue(updated)
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Simulador' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Resultados de escenario')
+    const row = await screen.findByRole('row', { name: /NET_RESULT/ })
+    expect(within(row).getByText('4')).toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: 'Editar resultado de escenario' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByLabelText('Fórmula válida')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Versión')).not.toBeInTheDocument()
+    await user.clear(within(dialog).getByLabelText('Fórmula'))
+    await user.type(within(dialog).getByLabelText('Fórmula'), 'AMOUNT * 3')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(updateAdminSimulationRecord).toHaveBeenCalledTimes(1))
+    expect(updateAdminSimulationRecord).toHaveBeenCalledWith('results', 'result-db-1', {
+      escenario_id: 'scenario-db-1', codigo: 'NET_RESULT', nombre: 'Resultado neto',
+      tipo_resultado: 'MONEDA', unidad: 'USD', descripcion: '', formula: 'AMOUNT * 3',
+      orden_visualizacion: 1, activo: true,
+    })
+    expect(vi.mocked(updateAdminSimulationRecord).mock.calls[0]?.[2]).not.toHaveProperty('formula_validada')
+    expect(vi.mocked(updateAdminSimulationRecord).mock.calls[0]?.[2]).not.toHaveProperty('version_formula')
+    expect(await screen.findByText('5')).toBeInTheDocument()
+  })
+
+  it('does not fall back to seed scenarios when the server catalog fails and supports retry', async () => {
+    vi.mocked(getAdminSimulationCatalog)
+      .mockRejectedValueOnce(new Error('Catálogo de simulación no disponible'))
+      .mockResolvedValueOnce(emptySimulationCatalog)
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Simulador' }))
+
+    expect(await screen.findByText('Catálogo de simulación no disponible')).toBeInTheDocument()
+    expect(screen.getByText('No hay escenarios configurados.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reintentar catálogo de simulación' })).toBeInTheDocument()
+    expect(screen.queryByText('SIM_001')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reintentar catálogo de simulación' }))
+    await waitFor(() => expect(getAdminSimulationCatalog).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('No hay escenarios configurados.')).toBeInTheDocument()
+  })
+
   it('does not show seed financial rows after an API failure and can retry', async () => {
     vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
     vi.mocked(getAdminFinancialCatalog)

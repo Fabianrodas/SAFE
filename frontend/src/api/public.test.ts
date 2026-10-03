@@ -81,6 +81,9 @@ import {
   getAdminFinancialCatalog,
   createAdminFinancialRecord,
   updateAdminFinancialRecord,
+  getAdminSimulationCatalog,
+  createAdminSimulationRecord,
+  updateAdminSimulationRecord,
   createAdminPlan,
   updateAdminPlan,
   deleteAdminPlan,
@@ -350,6 +353,38 @@ describe('admin financial catalog API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/admin/financial-catalog/benchmarks/benchmark%2F1', expect.objectContaining({
       method: 'PUT', body: JSON.stringify(input),
       headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-financial' }),
+    }))
+  })
+})
+
+describe('admin simulation catalog API', () => {
+  it('loads the aggregate and protects scenario writes with CSRF', async () => {
+    const catalog = { scenarios: [], audits: [] }
+    const created = { id: 'scenario-1', codigo: 'ROADMAP_SCENARIO' }
+    const updated = { id: 'scenario-1', codigo: 'ROADMAP_SCENARIO', activo: true }
+    const input = { codigo: 'ROADMAP_SCENARIO', nombre: 'Escenario', activo: false }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(catalog), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-simulation' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(created), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-simulation' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminSimulationCatalog()).resolves.toEqual(catalog)
+    await expect(createAdminSimulationRecord('scenarios', input)).resolves.toEqual(created)
+    await expect(updateAdminSimulationRecord('scenarios', 'scenario/1', input)).resolves.toEqual(updated)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/simulation-catalog', {
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/admin/simulation-catalog/scenarios', expect.objectContaining({
+      method: 'POST', body: JSON.stringify(input),
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-simulation' }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/admin/simulation-catalog/scenarios/scenario%2F1', expect.objectContaining({
+      method: 'PUT', body: JSON.stringify(input),
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-simulation' }),
     }))
   })
 })

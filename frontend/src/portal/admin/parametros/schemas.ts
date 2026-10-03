@@ -147,8 +147,8 @@ const benchmarks: ParameterEntitySchema = {
 
 const scenarios: ParameterEntitySchema = {
   id:'scenarios', title:'Escenarios', singular:'escenario', description:'Escenarios disponibles para simulaciones empresariales.', searchKeys:['codigo','nombre','categoria','descripcion'],
-  columns:[{key:'codigo',label:'Código'},{key:'nombre',label:'Escenario',secondaryKey:'descripcion'},{key:'categoria',label:'Categoría'},{key:'variableCount',label:'Variables',type:'number'},{key:'resultCount',label:'Resultados',type:'number'},{key:'activo',label:'Estado',type:'status'}],
-  fields:[{key:'codigo',label:'Código',required:true},{key:'nombre',label:'Nombre',required:true},{key:'categoria',label:'Categoría',type:'select',options:['FINANCIERO','TRIBUTARIO','LABORAL','SOCIETARIO'],required:true},{key:'descripcion',label:'Descripción',type:'textarea',full:true},{key:'activo',label:'Activo',type:'checkbox',defaultValue:true}],
+  columns:[{key:'codigo',label:'Código'},{key:'nombre',label:'Escenario',secondaryKey:'descripcion'},{key:'categoria',label:'Categoría'},{key:'variableCount',label:'Variables',type:'number'},{key:'resultCount',label:'Resultados',type:'number'},{key:'estado_publicacion',label:'Publicación',type:'status'},{key:'activo',label:'Activado',type:'boolean'}],
+  fields:[{key:'codigo',label:'Código',required:true},{key:'nombre',label:'Nombre',required:true},{key:'categoria',label:'Categoría',type:'select',options:['FINANCIERO','TRIBUTARIO','LABORAL','SOCIETARIO'],required:true},{key:'descripcion',label:'Descripción',type:'textarea',full:true},{key:'activo',label:'Activo',type:'checkbox',defaultValue:false}],
 }
 
 const scenarioVariables: ParameterEntitySchema = {
@@ -159,8 +159,8 @@ const scenarioVariables: ParameterEntitySchema = {
 
 const scenarioResults: ParameterEntitySchema = {
   id:'scenarioResults', title:'Resultados de escenario', singular:'resultado de escenario', description:'Resultados calculados y presentados al finalizar una simulación.', searchKeys:['codigo','nombre','tipo_resultado'],
-  columns:[{key:'escenario_id',label:'Escenario',type:'relation',relationTo:'scenarios',labelKey:'nombre'},{key:'codigo',label:'Código'},{key:'nombre',label:'Resultado'},{key:'tipo_resultado',label:'Tipo'},{key:'unidad',label:'Unidad'},{key:'orden_visualizacion',label:'Orden',type:'number'},{key:'formula_validada',label:'Validación',type:'boolean'}],
-  fields:[{key:'escenario_id',label:'Escenario',type:'select',optionsFrom:'scenarios',labelKey:'nombre',required:true},{key:'codigo',label:'Código',required:true},{key:'nombre',label:'Nombre',required:true},{key:'tipo_resultado',label:'Tipo de resultado',type:'select',options:['NUMERO','MONEDA','PORCENTAJE','TEXTO'],defaultValue:'NUMERO'},{key:'unidad',label:'Unidad'},{key:'descripcion',label:'Descripción',type:'textarea',full:true},{key:'formula',label:'Fórmula',type:'textarea',full:true},{key:'formula_validada',label:'Fórmula validada',type:'checkbox'},{key:'orden_visualizacion',label:'Orden',type:'number'},{key:'activo',label:'Activo',type:'checkbox',defaultValue:true}],
+  columns:[{key:'escenario_id',label:'Escenario',type:'relation',relationTo:'scenarios',labelKey:'nombre'},{key:'codigo',label:'Código'},{key:'nombre',label:'Resultado'},{key:'tipo_resultado',label:'Tipo'},{key:'unidad',label:'Unidad'},{key:'orden_visualizacion',label:'Orden',type:'number'},{key:'formula_validada',label:'Fórmula válida',type:'boolean'},{key:'version_formula',label:'Versión'}],
+  fields:[{key:'escenario_id',label:'Escenario',type:'select',optionsFrom:'scenarios',labelKey:'nombre',required:true},{key:'codigo',label:'Código',required:true},{key:'nombre',label:'Nombre',required:true},{key:'tipo_resultado',label:'Tipo de resultado',type:'select',options:['NUMERO','MONEDA','PORCENTAJE','TEXTO'],defaultValue:'NUMERO'},{key:'unidad',label:'Unidad'},{key:'descripcion',label:'Descripción',type:'textarea',full:true},{key:'formula',label:'Fórmula',type:'textarea',full:true},{key:'orden_visualizacion',label:'Orden',type:'number'},{key:'activo',label:'Activo',type:'checkbox',defaultValue:true}],
 }
 
 const industryClusters: ParameterEntitySchema = {
