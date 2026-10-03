@@ -34,26 +34,33 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [x] **1. Reconstruir contexto.** HEAD `aa26749`, árbol limpio, dependencias ADM-S2-01/ADM-S5-08 terminadas por automatización; QA manual acumulado se difiere según instrucción del usuario. Se revisaron plan, SRS, D04/D07/D08, schema `video_tutorial`, consumidor Empresa/Colaborador y Admin UI.
-- [x] **2. Baseline antes de cambiar código.** Se reutiliza el baseline reproducible del HEAD previo: backend `check.py` 7/7, pytest 514/514; frontend Vitest 259/259, build PASS, lint 0 errores/73 avisos heredados y Playwright producción 16/16. `safe_dev` sigue en 0030 y tutoriales=0.
-- [x] **3. Capturar comportamiento actual.** Admin Tutoriales y Admin Contenido solo modifican semilla en memoria; el file dropzone persiste `blob:` sin subir el archivo; Company/Colaborador tienen GET DB de tutoriales publicados con scope de audiencia. No existe CRUD Admin ni consumidor productivo de comunicaciones/plantillas.
-- [x] **4. Definir contrato mínimo.** D04 queda `CLOSED_FOR_MVP_REVISABLE`: comunicaciones/plantillas solo lectura, sin persistencia/renderizado/envío. Tutoriales usan `video_tutorial`, ADMIN_ACCESS para lectura, step-up+CSRF en mutaciones, auditoría atómica, `published_at` server-owned, módulos PostgreSQL, URL HTTPS directa (sin uploads hasta PROD-04), sin métricas de vistas ficticias; `TODOS` aplica a Empresa y Colaborador.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s6-09): tutoriales, comunicaciones y plantillas` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **1. Reconstruir contexto.** Se revisaron Git, SRS, D04/D07/D08, esquema `video_tutorial`, consumidores Empresa/Colaborador, Admin UI y dependencias. QA manual acumulada se difiere al cierre global por instruccion del usuario.
+- [x] **2. Baseline antes de cambiar codigo.** Backend previo: 7/7 gates, pytest 514/514; frontend Vitest 259/259, build PASS, lint 0 errores/73 avisos y Playwright 16/16.
+- [x] **3. Capturar comportamiento actual.** Admin usaba semilla en memoria; el dropzone guardaba un `blob:` sin subirlo; Company/Colaborador leian tutoriales publicados y no existia CRUD Admin.
+- [x] **4. Definir contrato minimo.** D04 cerrado `CLOSED_FOR_MVP_REVISABLE`; tutoriales sobre `video_tutorial`, lectura `ADMIN_ACCESS`, escritura con step-up+CSRF, auditoria atomica, fechas/actor server-owned, URL HTTPS publica y audiencia `TODOS` en Company/Colaborador.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Cobertura unitaria de schemas/URL y API integration de autorizacion, CRUD, CSRF, TOTP, transaccion, auditoria, modulo y audiencia.
+- [x] **6. Ejecutar tests nuevos y comprobar RED.** Los tests de URL privada abreviada, hexadecimal, host codificado y canonicalizacion IDNA fallaron antes de endurecer el validador y pasaron despues.
+- [x] **7. Implementar dominio/application primero.** Servicios de tutoriales en `modules/admin/tutorials.py` y schemas estrictos en `tutorial_schemas.py`.
+- [x] **8. Implementar persistencia/migracion solo si aplica.** No se requirio migracion; la tabla existente cubre el contrato.
+- [x] **9. Implementar endpoint/adapters.** GET/lista/detalle y CRUD con permisos, step-up+CSRF y auditoria dentro de la misma transaccion.
+- [x] **10. Integrar frontend despues del backend focal.** API real en AdminTutorials; AdminContent permanece read-only; Company/Colaborador reciben audiencia `TODOS`.
+- [x] **11. Tests focalizados.** **27/27** pruebas backend; pruebas focales API/UI incluidas en la regresion frontend.
+- [x] **12. Regresion backend completa.** **537/537** tests; `check.py --fast` **4/4** puertas.
+- [x] **13. Regresion frontend completa.** Vitest **265/265**, 48 archivos; `build:ci` PASS; ESLint 0 errores/71 avisos.
+- [x] **14. DB disposable check.** Sin cambios de schema; el runner E2E uso solo `safe_dev`, confirmo base local y limpio sus fixtures. Alembic permanece en 0030.
+- [x] **15. Revisar seguridad.** Auth anonima/rol, ADMIN_ACCESS, step-up/CSRF, campos extra, URLs no publicas, ownership server-side y auditoria cubiertos.
+- [x] **16. Browser QA del agente.** Playwright de produccion **17/17**; recuperacion 503, escritura y refresh, rechazo preflight y D04 read-only; sin page/console errors en el spec nuevo.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Sin whitespace errors ni secretos/datos temporales.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Evidencia y QA manual pendiente registradas.
+- [x] **19. Commits enfocados y descriptivos.** Backend, frontend/E2E y checkpoint documental por separado.
+- [x] **20. Crear punto seguro y continuar.** La QA manual queda pendiente para el cierre global; seguir en ADM-S6-10 por autorizacion explicita del usuario.
+
+## Resultados registrados
+
+- E2E tuvo dos corridas fallidas por precondiciones incorrectas del spec; ambos defectos se corrigieron. Dos corridas integrales posteriores terminaron 17/17, incluida la cobertura de host IDNA privado.
+- El test de `payment_methods` tenia una asercion probabilistica que encontraba un CVC dentro de UUIDs aleatorios; se cambio a comprobaciones exactas de campos sensibles.
+- La auditoria elimina query y fragmento de las URLs solo en snapshots almacenados/devueltos; se verifico tanto API como JSONB despues de las tres operaciones. `safe_dev` no recibio migracion y las fixtures E2E fueron limpiadas por el runner.
+- User QA permanece pendiente para el cierre global y no bloquea la siguiente fase, por instruccion del usuario.
 
 ## Tests específicos esperados
 
