@@ -27,7 +27,8 @@ Este archivo existe para que un agente nuevo pueda abrir una pantalla y saber **
 | `/app/admin/usuarios` | `AdminDataContext`/`semilla.json` | identity/company/marketplace | ADM-S2-02, ADM-S6-03/04 | auth admin, filtros, confirmaciones, audit |
 | `/app/admin/planes-permisos` | seed | billing/identity | ADM-S3-05 | cambios configurables, impacto suscripciones |
 | `/app/admin/parametros` | seed | finance/tax/diagnostics | ADM-S4-06/07, ADM-S5-08 | vigencia, fórmula validada, audit/versionado |
-| `/app/admin/alertas-contenido` | seed | notifications/content | ADM-S6-09 | publicar/ocultar, audiencia, comunicaciones si D04 se aprueba |
+| `/app/admin/tutoriales` | `GET/POST/PUT/DELETE /api/v1/admin/tutorials` | content | ADM-S6-09 | audiencia, publicación, enlaces HTTPS, step-up + CSRF y auditoría |
+| `/app/admin/alertas-contenido` | seed de referencia, solo lectura | notifications/content | ADM-S6-09 | D04 cerrado revisable: sin persistir, publicar ni enviar comunicaciones/plantillas |
 | `/app/admin/incidencias-auditoria` | seed | notifications/ops | ADM-S6-10 | historial inmutable, filtros y detalle |
 | `/app/admin/alertas-seguridad` | seed | ops/security | ADM-S6-10 + D05 | no inventar entidad hasta cerrar D05 |
 

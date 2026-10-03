@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## ADM-S6-09 en curso - baseline y decisiones (2026-10-02)
+
+- **Estado:** fase 63/86 iniciada desde `aa26749`; repo limpio y `main` sincronizado con `origin/main`. QA manual acumulado sigue diferido al cierre global por instrucción explícita del usuario.
+- **Baseline reutilizado:** el commit previo dejó `backend/check.py` 7/7 y pytest 514/514; frontend Vitest 259/259, ESLint 0 errores/73 avisos, `build:ci` PASS y Playwright de producción 16/16. No hubo cambios de código entre ese cierre y el inicio de S6-09.
+- **Comportamiento encontrado:** Admin Tutoriales, Comunicaciones y Plantillas usan `AdminDataContext`/semilla; el selector de archivo solo guarda un `blob:` temporal y no sube contenido. Empresa/Colaborador ya leen tutoriales publicados desde `video_tutorial`, pero Admin no tiene endpoints de gestión. `safe_dev` está en `0030_simulation_rule_versions` y tiene cero tutoriales; `video_tutorial` ya contiene audiencia, módulo, estado, autor y fechas de publicación, por lo que el CRUD no requiere migración.
+- **D04 cerrado para MVP (revisable):** ADM-S6-09 persiste solo tutoriales. Comunicaciones y plantillas siguen como referencia de solo lectura, sin persistencia, publicación, renderizado dinámico ni envío. No hay entidad/consumidor de comunicaciones; el proveedor D07 sigue sin selección productiva y PROD-09/10 aún no dan outbox/entrega confiable. No se conectarán plantillas editables al correo de identidad.
+- **Contrato tutoriales:** Admin GET con `ADMIN_ACCESS`; create/update/delete con step-up TOTP y CSRF, schemas estrictos, autor y auditoría transaccional. `published_at` lo determina el servidor. Para el contenido, aceptar enlaces HTTPS directos a video (y miniatura opcional); no se persistirán archivos/URLs `blob:` hasta el pipeline seguro de PROD-04. No hay contador persistido de visualizaciones: Admin no presentará cifras de semilla como métricas reales. Códigos de módulo se resolverán contra `modulo` en PostgreSQL. Audiencia `TODOS` será visible a Empresa y Colaborador.
+- **Siguiente:** tests rojos del CRUD/audiencia/step-up/CSRF/auditoría y del estado de solo lectura D04; implementar servicio/API; conectar únicamente la biblioteca de tutoriales y validar el flujo real en Playwright.
+
 ## Punto seguro ADM-S5-08 implementado y verificado - 2026-10-02
 
 - **Estado:** fase 62/86 terminada por automatizacion; QA manual de esta fase y fases previas sigue diferido al cierre global por instruccion expresa del usuario. El goal sigue activo y continua en ADM-S6-09.
@@ -10,7 +19,7 @@
 - **Browser QA:** Playwright headless sobre build/preview de produccion **16/16**; verifico el catalogo Simulador real, error 503 recuperable, reintento, revision visible, refresh, MFA y regresiones Admin/colaborador. Sin errores de pagina o consola en el spec nuevo. Chrome DevTools MCP no esta disponible; el fallback Playwright esta documentado. El runner limpio sus fixtures.
 - **QA manual pendiente al cierre global:** (1) crear escenario borrador con entrada numerica y resultado valido y publicar; (2) probar que falta de entradas/resultados validos o formula/referencia invalida no permite publicar; (3) editar formula y confirmar incremento de revision, editar solo descripcion y confirmar que no incrementa; (4) intentar enviar `formula_validada`/revision manipuladas y confirmar rechazo; (5) ejecutar una simulacion, cambiar luego la formula y confirmar que historial/export conservan la revision anterior; (6) revisar auditoria, TOTP/CSRF y regresion visual/copy.
 - **Commits de la fase:** `eef533e` backend/migracion/tests; `b5e6e59` portal Admin/API/Playwright. El checkpoint documental se registra en un commit separado; push a `origin/main` se intenta despues.
-- **Siguiente fase:** `ADM-S6-09`, orden 63/86. D04 sigue abierto; la persistencia/renderizado de plantillas de correo no se habilitara hasta cerrar ese gate. El usuario autorizo continuar el roadmap sin esperar QA manual.
+- **Siguiente fase:** `ADM-S6-09`, orden 63/86. Durante el kickoff de S6-09 se cerró D04 para MVP en modo revisable: contenido/comunicaciones/plantillas quedan de referencia sin persistencia ni envío. El usuario autorizó continuar el roadmap sin esperar QA manual.
 
 ## Punto seguro ADM-S4-07 implementado y verificado - 2026-10-02
 

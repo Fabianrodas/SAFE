@@ -10,7 +10,7 @@
 
 ## Goal
 
-Integrar tutorial CRUD y decidir/implementar persistencia de comunicaciones/templates del front.
+Integrar CRUD de tutoriales con PostgreSQL y cerrar D04 de forma segura para comunicaciones/plantillas.
 
 ## Superficies conocidas
 
@@ -28,16 +28,16 @@ Integrar tutorial CRUD y decidir/implementar persistencia de comunicaciones/temp
 
 ## DECISION GATE
 
-D04 must be closed before email template persistence
+D04 CLOSED_FOR_MVP_REVISABLE: no persistir/publicar comunicaciones ni plantillas en esta fase. Mantenerlas como referencia de solo lectura mientras D07 y PROD-09/10 no ofrezcan entrega confiable; reabrir con contrato de producto/retención/audiencias aprobado.
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
+- [x] **1. Reconstruir contexto.** HEAD `aa26749`, árbol limpio, dependencias ADM-S2-01/ADM-S5-08 terminadas por automatización; QA manual acumulado se difiere según instrucción del usuario. Se revisaron plan, SRS, D04/D07/D08, schema `video_tutorial`, consumidor Empresa/Colaborador y Admin UI.
+- [x] **2. Baseline antes de cambiar código.** Se reutiliza el baseline reproducible del HEAD previo: backend `check.py` 7/7, pytest 514/514; frontend Vitest 259/259, build PASS, lint 0 errores/73 avisos heredados y Playwright producción 16/16. `safe_dev` sigue en 0030 y tutoriales=0.
+- [x] **3. Capturar comportamiento actual.** Admin Tutoriales y Admin Contenido solo modifican semilla en memoria; el file dropzone persiste `blob:` sin subir el archivo; Company/Colaborador tienen GET DB de tutoriales publicados con scope de audiencia. No existe CRUD Admin ni consumidor productivo de comunicaciones/plantillas.
+- [x] **4. Definir contrato mínimo.** D04 queda `CLOSED_FOR_MVP_REVISABLE`: comunicaciones/plantillas solo lectura, sin persistencia/renderizado/envío. Tutoriales usan `video_tutorial`, ADMIN_ACCESS para lectura, step-up+CSRF en mutaciones, auditoría atómica, `published_at` server-owned, módulos PostgreSQL, URL HTTPS directa (sin uploads hasta PROD-04), sin métricas de vistas ficticias; `TODOS` aplica a Empresa y Colaborador.
 - [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
 - [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
 - [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
@@ -57,8 +57,9 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Tests específicos esperados
 
-- `audience publication`
-- `safe template rendering/no injection`
+- CRUD de tutoriales: permiso ADMIN, step-up + CSRF, campos extra, módulo inexistente, enlaces inseguros, auditoría, publicación y borrado.
+- Audiencia publicada: `TODOS` aparece en Empresa y Colaborador; borradores/ocultos y otras audiencias no se filtran.
+- D04: comunicaciones y plantillas son solo lectura y no exponen controles que sugieran persistencia/publicación/envío.
 
 ### Negativos estándar
 
@@ -97,7 +98,7 @@ Al terminar, el agente debe entregar entre 3 y 10 pasos concretos para que el us
 4. una regresión de la funcionalidad inmediatamente anterior;
 5. confirmar que diseño/copy existente no cambió sin requerimiento.
 
-El usuario prueba. Si reporta un problema, la fase continúa abierta.
+El usuario prueba. Por instrucción expresa, esta QA manual se acumula para el cierre global del roadmap; no bloquea las siguientes fases.
 
 ## Definition of Done
 
@@ -109,5 +110,7 @@ El usuario prueba. Si reporta un problema, la fase continúa abierta.
 - browser QA del agente completada si aplica;
 - usuario pendiente/aprobado según board;
 - documentación/state actualizados;
-- un commit enfocado;
+- commits enfocados y descriptivos;
 - ningún TODO/TBD de implementación escondido dentro de la fase.
+
+> Al concluir esta fase, registrar el commit/checkpoint, dejar `User QA` pendiente y continuar con la siguiente fase del roadmap sin esperar intervención humana, según autorización explícita del usuario.

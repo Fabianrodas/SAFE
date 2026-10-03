@@ -135,7 +135,8 @@ Admin paths require role/permission **and** server-side object validation. High-
 - `/admin/legal-norms`, `/admin/tax-obligations`, `/admin/tax-rules`, `/admin/normative-parameters`
 - `/admin/financial-concepts`, `/admin/indicators`, `/admin/benchmarks`
 - `/admin/simulation-scenarios`, `/admin/diagnostic-rules`
-- `/admin/tutorials`, `/admin/communications` only if D04 approved
+- `/admin/tutorials` — catalog + CRUD against `video_tutorial`; ADMIN_ACCESS for reads, step-up + CSRF and audit for writes.
+- Admin communications/templates remain read-only under D04; no persistence, rendering, publication or sending endpoints in this phase.
 - `/admin/incidents`, `/admin/audit`, `/admin/security-alerts` according to D05
 - `/admin/metrics`
 
