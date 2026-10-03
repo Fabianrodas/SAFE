@@ -86,7 +86,7 @@ import { AdminTutorialsScreen } from './portal/admin/tutoriales/AdminTutorialsSc
 import { AdminSettingsScreen } from './portal/admin/configuracion/AdminSettingsScreen'
 import { AdminEditAccountScreen } from './portal/admin/configuracion/AdminEditAccountScreen'
 
-export const NAV_KEY_TO_PATH: Record<string, string> = {
+const NAV_KEY_TO_PATH: Record<string, string> = {
   inicio: '/',
   como: '/como-funciona',
   planes: '/planes',

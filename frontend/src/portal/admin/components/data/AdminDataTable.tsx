@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Pagination } from '@/portal/components/Pagination'
 import { AdminEmptyState } from '@/portal/admin/components/ui/AdminEmptyState'
 
@@ -10,12 +10,15 @@ export interface AdminTableColumn<T> {
 }
 
 export function AdminDataTable<T>({ rows, columns, pageSize = 6, rowKey, emptyTitle, emptyDescription, caption = 'Resultados administrativos', renderActions, actionsLabel = 'Acciones', itemLabel }: { rows: T[]; columns: AdminTableColumn<T>[]; pageSize?: number; rowKey: (row: T) => string; emptyTitle?: string; emptyDescription?: string; caption?: string; renderActions?: (row: T) => ReactNode; actionsLabel?: string; itemLabel?: string }) {
-  const [page, setPage] = useState(1)
   const accessibleActionsLabel = actionsLabel.trim() || 'Acciones'
+  // La página se reinicia cuando cambia el conjunto de filas y se ajusta al total de páginas.
   const rowIdentity = rows.map(rowKey).join('|')
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
-  useEffect(() => { setPage(1) }, [rowIdentity])
-  useEffect(() => { if (page > pageCount) setPage(pageCount) }, [page, pageCount])
+  const [pageState, setPageState] = useState({ page: 1, rowIdentity })
+  if (pageState.rowIdentity !== rowIdentity) setPageState({ page: 1, rowIdentity })
+  else if (pageState.page > pageCount) setPageState({ page: pageCount, rowIdentity })
+  const page = pageState.rowIdentity === rowIdentity ? Math.min(pageState.page, pageCount) : 1
+  const setPage = (next: number) => setPageState({ page: next, rowIdentity })
   const visibleRows = useMemo(() => rows.slice((page - 1) * pageSize, page * pageSize), [page, pageSize, rows])
 
   if (!rows.length) return <AdminEmptyState title={emptyTitle} description={emptyDescription} />

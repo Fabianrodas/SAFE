@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
-import { AuthPhotoPanel, SIGNUP_PHOTOS } from '@/components/AuthPhotoPanel'
+import { AuthPhotoPanel } from '@/components/AuthPhotoPanel'
+import { SIGNUP_PHOTOS } from '@/components/auth-photos'
 import { GoogleIcon } from '@/components/GoogleIcon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'

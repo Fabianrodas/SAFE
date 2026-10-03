@@ -26,11 +26,16 @@ export function DemoModal({
   const [progress, setProgress] = useState(0)
   const [playing, setPlaying] = useState(true)
 
-  useEffect(() => {
-    if (!open) return
-    setProgress(0)
-    setPlaying(true)
-  }, [open, title])
+  // Reinicia la reproducción al abrir o al cambiar de demo (antes: efecto con [open, title]).
+  const resetKey = open ? title : null
+  const [prevResetKey, setPrevResetKey] = useState(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setProgress(0)
+      setPlaying(true)
+    }
+  }
 
   useEffect(() => {
     if (!open || !playing) return

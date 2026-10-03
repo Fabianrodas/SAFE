@@ -47,9 +47,8 @@ export function DestacadosCarousel({
   const [indice, setIndice] = useState(0)
   const maximo = Math.max(0, profesionales.length - cantidadVisible)
 
-  useEffect(() => {
-    setIndice((actual) => Math.min(actual, maximo))
-  }, [maximo])
+  // Si el máximo baja (menos profesionales o más columnas), el índice queda fijado en él.
+  if (indice > maximo) setIndice(maximo)
 
   if (profesionales.length === 0) return null
 

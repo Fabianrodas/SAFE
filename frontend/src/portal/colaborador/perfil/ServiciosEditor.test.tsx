@@ -204,4 +204,16 @@ describe('ServiciosEditor backend integration', () => {
     await waitFor(() => expect(updateMyCollaboratorService).toHaveBeenCalledOnce())
     expect(vi.mocked(updateMyCollaboratorService).mock.calls[0][1]).toMatchObject({ modalidad: 'VIRTUAL' })
   })
+  it('reinicia el formulario al abrirlo para crear después de editar', async () => {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByText('Servicio real')
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('Nombre')).toHaveValue('Servicio real')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Agregar servicio' }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('Nombre')).toHaveValue('')
+  })
 })

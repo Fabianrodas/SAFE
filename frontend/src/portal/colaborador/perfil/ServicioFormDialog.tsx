@@ -110,13 +110,15 @@ export function ServicioFormDialog({
     onCerrarRef.current = onCerrar
   }, [onCerrar])
 
-  useEffect(() => {
-    if (!abierto) return
-    setValores(valoresIniciales(servicio, iconKeyInicial))
-    setIntentoGuardar(false)
-    // Solo se debe reinicializar el formulario cuando el dialog se abre, no en cada cambio de props.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierto])
+  // Solo se reinicializa el formulario cuando el dialog se abre, no en cada cambio de props.
+  const [prevAbierto, setPrevAbierto] = useState(abierto)
+  if (abierto !== prevAbierto) {
+    setPrevAbierto(abierto)
+    if (abierto) {
+      setValores(valoresIniciales(servicio, iconKeyInicial))
+      setIntentoGuardar(false)
+    }
+  }
 
   const cerrar = useCallback(() => {
     onCerrarRef.current()

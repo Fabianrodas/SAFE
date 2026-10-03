@@ -117,4 +117,31 @@ describe('AdminTutorialsScreen', () => {
     expect(api.create).not.toHaveBeenCalled()
     expect(api.stepUp).not.toHaveBeenCalled()
   })
+  it('carga el tutorial al editar y deja el formulario vacío al abrir uno nuevo', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+
+    await user.click(await screen.findByRole('button', { name: 'Editar tutorial Video desde PostgreSQL' }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('Título')).toHaveValue('Video desde PostgreSQL')
+    await user.click(screen.getByRole('button', { name: 'Cerrar diálogo' }))
+
+    await user.click(screen.getByRole('button', { name: 'Subir tutorial' }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('Título')).toHaveValue('')
+  })
+
+  it('permite guardar otra vez después de un guardado exitoso', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+
+    for (const titulo of ['Primero', 'Segundo']) {
+      await user.click(await screen.findByRole('button', { name: 'Subir tutorial' }))
+      const dialog = screen.getByRole('dialog')
+      await user.type(within(dialog).getByLabelText('Título'), titulo)
+      await user.type(within(dialog).getByLabelText('Enlace HTTPS del video'), 'https://media.example.test/new.mp4')
+      await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+      await user.click(within(dialog).getByRole('button', { name: 'Guardar tutorial' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+    expect(api.create).toHaveBeenCalledTimes(2)
+  })
 })

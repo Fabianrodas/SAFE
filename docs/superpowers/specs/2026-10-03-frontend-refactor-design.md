@@ -63,12 +63,12 @@ Reducir duplicación y corregir malas prácticas del frontend sin alterar lo que
 
 **Línea base:** 0 errores y 70 avisos.
 
-- **`AdminRegistrationDialog.tsx`, 33 avisos "Cannot create components during render":** los componentes internos se mueven a nivel de módulo y reciben por props lo que hoy toman del cierre. Esto también corrige la pérdida de foco y estado que causa recrearlos en cada render.
-- **`setState` síncrono en efectos (fuera de las zonas excluidas):** `DemoModal`, `useReveal`, `AdminDataTable`, `AdminSettingsScreen`, `AdminCommunicationDialog`, `AdminContentScreen`, `AdminEmailTemplateDialog`, `AdminTutorialDialog`, `AdminRegistrationDialog`, `ServicioFormDialog`, `CompararPeriodosScreen`, `FinancieroScreen`, `NuevaCargaScreen`, `DestacadosCarousel`, `HistorialPagosScreen` y `SimuladorScreen`. En cada caso se aplica lo que corresponda: estado derivado en el render, reset mediante `key`, o mover la actualización al manejador del evento. Si un caso no admite una corrección limpia sin cambiar el comportamiento, se deja con un comentario que explique por qué.
-- **`react-refresh/only-export-components`:** mover a archivos propios las constantes y hooks exportados junto a componentes (`components/ui/button.tsx` → `buttonVariants`; `auth/AuthContext.tsx` → `useAuth` y similares; `components/AuthPhotoPanel.tsx`; `App.tsx`). Los imports se actualizan en todo el código.
+- **`AdminRegistrationDialog.tsx` (33 avisos): lote saltado.** El archivo es código muerto desde ADM-S2-02 (`55c80a1`, ningún import) y escribe en la semilla admin (`useAdminData`). Se deja intacto.
+- **`setState` síncrono en efectos (lote 4):** `DemoModal`, `useReveal`, `AdminDataTable`, `AdminTutorialDialog`, `ServicioFormDialog` y `DestacadosCarousel`. Los reinicios de estado por cambio de prop pasan al patrón "ajustar el estado durante el render", cubiertos por tests de caracterización. Quedan fuera por depender de semillas: `FinancieroScreen`, `CompararPeriodosScreen`, `NuevaCargaScreen`, `SimuladorScreen` e `HistorialPagosScreen` (`PortalDataContext`); y `AdminSettingsScreen`, `AdminContentScreen`, `AdminCommunicationDialog` y `AdminEmailTemplateDialog` (`useAdminData`).
+- **`react-refresh/only-export-components`:** `buttonVariants` y `NAV_KEY_TO_PATH` dejan de exportarse (sin consumidores externos). `LOGIN_PHOTOS` y `SIGNUP_PHOTOS` pasan a `components/auth-photos.ts`. `auth/AuthContext.tsx` queda fuera: separar `AuthProvider` obliga a cambiar imports en tests del núcleo de auth y el aviso solo afecta el hot reload en desarrollo.
 - **`exhaustive-deps`** en `useReveal` y `FinancieroScreen`: se corrigen las dependencias.
 
-**Se mantienen los avisos de:** `PortalDataContext`, `AdminDataContext`, `ReservaModal`, `IndicadoresPrincipalesScreen`, `AdminAuditScreen`, `AdminIncidentDrawer` y `AdminSecurityAlertsContext`.
+**Se mantienen los avisos de:** `PortalDataContext`, `AdminDataContext`, `AuthContext`, `ReservaModal`, `IndicadoresPrincipalesScreen`, `AdminAuditScreen`, `AdminIncidentDrawer`, `AdminSecurityAlertsContext`, `AdminRegistrationDialog` y las pantallas que dependen de semillas listadas arriba.
 
 ### 4. Archivos grandes y división del bundle
 
@@ -87,7 +87,7 @@ En todos los casos se mantienen las props públicas, las rutas, los textos y los
 |---|------|--------|
 | 1 | Overlay compartido y migración de modales | `refactor(frontend): unificar overlays en useOverlay y Dialog` |
 | 2 | `status-tone` y adopción de `Card` | `refactor(frontend): reutilizar Card y extraer tonos de estado admin` |
-| 3 | `AdminRegistrationDialog` | `refactor(frontend): sacar componentes internos del registro admin` |
+| 3 | `AdminRegistrationDialog` | *Saltado: código muerto atado a la semilla admin* |
 | 4 | `setState` en efectos, `only-export-components`, dependencias | `refactor(frontend): corregir avisos de hooks y exports` |
 | 5 | Rutas y carga diferida | `refactor(frontend): separar rutas por portal con carga diferida` |
 | 6 | Partir pantallas grandes | `refactor(frontend): dividir pantallas grandes en subcomponentes` |

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { FileVideo2 } from 'lucide-react'
 import { ApiRequestError, type AdminTutorialDto, type AdminTutorialWrite } from '@/api/public'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
@@ -103,14 +103,19 @@ export function AdminTutorialDialog({
   const baseId = useId().replace(/:/g, '')
   const defaultModule = defaultModuleCode(modules)
 
-  useEffect(() => {
-    if (!open) return
-    setForm(tutorial ? fromTutorial(tutorial, defaultModule) : blankTutorial(defaultModule))
-    setErrors({})
-    setError('')
-    setSaving(false)
-    savingRef.current = false
-  }, [defaultModule, open, tutorial])
+  // Reinicia el formulario al abrir, al cambiar de tutorial o cuando cambia el módulo por
+  // defecto con el diálogo abierto (antes: efecto con [defaultModule, open, tutorial]).
+  // El valor inicial `null` fuerza el reinicio en el primer render si se monta abierto.
+  const [prevReset, setPrevReset] = useState<{ open: boolean; tutorial: AdminTutorialDto | null; defaultModule: string } | null>(null)
+  if (!prevReset || prevReset.open !== open || prevReset.tutorial !== tutorial || prevReset.defaultModule !== defaultModule) {
+    setPrevReset({ open, tutorial, defaultModule })
+    if (open) {
+      setForm(tutorial ? fromTutorial(tutorial, defaultModule) : blankTutorial(defaultModule))
+      setErrors({})
+      setError('')
+      setSaving(false)
+    }
+  }
 
   const idFor = (field: string) => `${baseId}-${field}`
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -168,6 +173,7 @@ export function AdminTutorialDialog({
     try {
       await onSave(payload, form.codigo_totp)
       onClose()
+      savingRef.current = false
     } catch (saveError) {
       setError(messageFor(saveError))
       savingRef.current = false

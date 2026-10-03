@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, Mail, MailCheck } from 'lucide-react'
-import { AuthPhotoPanel, LOGIN_PHOTOS } from '@/components/AuthPhotoPanel'
+import { AuthPhotoPanel } from '@/components/AuthPhotoPanel'
+import { LOGIN_PHOTOS } from '@/components/auth-photos'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
