@@ -55,6 +55,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "e2e/collaborator-profile.spec.ts",
             "e2e/admin-mfa-authorization.spec.ts",
             "e2e/admin-simulation-catalog.spec.ts",
+            "e2e/admin-tutorials.spec.ts",
             "e2e/admin-user-management.spec.ts",
             "e2e/admin-application-review.spec.ts",
             "e2e/collaborator-dashboard.spec.ts",
@@ -190,9 +191,11 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             user_id = application_id = admin_id = activation_application_id = None
             review_application_id = None
             management_admin_id = application_admin_id = tour_user_id = None
+            tutorial_admin_id = None
             admin_email = None
             review_applicant_email = None
             management_admin_email = management_admin_secret = None
+            tutorial_admin_email = tutorial_admin_secret = None
             application_admin_email = application_admin_secret = None
             company_user_id = company_id = service_id = None
             company_ruc = tour_email = None
@@ -205,6 +208,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             shared_tutorial_title = f"SAFE TODOS E2E {uuid4().hex[:10]}"
             company_tutorial_title = f"SAFE EMPRESA E2E {uuid4().hex[:10]}"
             draft_tutorial_title = f"SAFE BORRADOR E2E {uuid4().hex[:10]}"
+            admin_tutorial_title = f"SAFE ADMIN E2E {uuid4().hex[:10]}"
             try:
                 user_id, email, application_id = await _create_identity(
                     session, role_code="COLABORADOR", profile=True
@@ -231,6 +235,19 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     {
                         "id": management_admin_id,
                         "secret": management_admin_secret,
+                        "key": MFA_KEY,
+                    },
+                )
+                tutorial_admin_id, tutorial_admin_email = await _create_actor(session, "ADMIN")
+                tutorial_admin_secret = new_secret()
+                await session.execute(
+                    text(
+                        "UPDATE public.usuario SET mfa_secret_enc=pgp_sym_encrypt(:secret,:key),"
+                        "mfa_habilitado=true,mfa_last_used_step=NULL WHERE usuario_id=:id"
+                    ),
+                    {
+                        "id": tutorial_admin_id,
+                        "secret": tutorial_admin_secret,
                         "key": MFA_KEY,
                     },
                 )
@@ -357,7 +374,7 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 if notification_id is None:
                     raise RuntimeError("The collaborator notification fixture was not provisioned.")
 
-                tutorial_ids = [uuid4() for _ in range(4)]
+                tutorial_ids = [uuid4() for _ in range(5)]
                 for tutorial_id, title, audience, state, order in [
                     (tutorial_ids[0], collaborator_tutorial_title, "COLABORADOR", "PUBLICADO", 900),
                     (tutorial_ids[1], shared_tutorial_title, "TODOS", "PUBLICADO", 901),
@@ -380,6 +397,32 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                             "order": order,
                         },
                     )
+
+                tutorial_module_id = await session.scalar(
+                    text("SELECT modulo_id FROM public.modulo WHERE codigo='TUTORIALES' AND activo")
+                )
+                if tutorial_module_id is None:
+                    raise RuntimeError(
+                        "The active tutorials module is required for the Admin fixture."
+                    )
+                await session.execute(
+                    text(
+                        "INSERT INTO public.video_tutorial "
+                        "(video_tutorial_id,modulo_id,titulo,descripcion,categoria,audiencia,"
+                        "url_video,url_miniatura,duracion_segundos,estado,orden_visualizacion,"
+                        "created_by,updated_by) VALUES "
+                        "(:id,:module,:title,:description,'E2E Admin',"
+                        "'TODOS','https://media.example.test/admin-tutorial.mp4',NULL,60,'BORRADOR',"
+                        "904,:actor,:actor)"
+                    ),
+                    {
+                        "id": tutorial_ids[4],
+                        "module": tutorial_module_id,
+                        "title": admin_tutorial_title,
+                        "description": "Fixture E2E Admin de solo desarrollo.",
+                        "actor": tutorial_admin_id,
+                    },
+                )
 
                 pending_id, released_id, accepted_id, rejected_id = (uuid4() for _ in range(4))
                 request_ids.extend([pending_id, released_id, accepted_id, rejected_id])
@@ -509,6 +552,10 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_MANAGEMENT_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
                     SAFE_E2E_MANAGEMENT_ADMIN_TOTP_SECRET=management_admin_secret,
                     SAFE_E2E_SIMULATION_RESULT_CODE="E2E_RESULT",
+                    SAFE_E2E_TUTORIAL_ADMIN_EMAIL=tutorial_admin_email,
+                    SAFE_E2E_TUTORIAL_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
+                    SAFE_E2E_TUTORIAL_ADMIN_TOTP_SECRET=tutorial_admin_secret,
+                    SAFE_E2E_ADMIN_TUTORIAL_TITLE=admin_tutorial_title,
                     SAFE_E2E_APPLICATION_ADMIN_EMAIL=application_admin_email,
                     SAFE_E2E_APPLICATION_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
                     SAFE_E2E_APPLICATION_ADMIN_TOTP_SECRET=application_admin_secret,
@@ -594,6 +641,13 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                         if tutorial_ids:
                             await session.execute(
                                 text(
+                                    "DELETE FROM public.auditoria_cambio "
+                                    "WHERE registro_id=ANY(CAST(:ids AS uuid[]))"
+                                ),
+                                {"ids": tutorial_ids},
+                            )
+                            await session.execute(
+                                text(
                                     "DELETE FROM public.video_tutorial "
                                     "WHERE video_tutorial_id=ANY(:ids)"
                                 ),
@@ -637,6 +691,8 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                             await cleanup_user(session, tour_user_id)
                         if management_admin_id is not None:
                             await cleanup_user(session, management_admin_id)
+                        if tutorial_admin_id is not None:
+                            await cleanup_user(session, tutorial_admin_id)
                         if application_admin_id is not None:
                             await cleanup_user(session, application_admin_id)
                     finally:

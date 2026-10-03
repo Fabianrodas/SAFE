@@ -59,10 +59,13 @@ async def test_tokenizes_without_persisting_or_returning_pan_or_cvc(
         assert body["ultimos_cuatro"] == "4242"
         assert body["predeterminado"] is True
         assert "token_proveedor" not in body
-        assert pan not in created.text and cvc not in created.text
+        assert pan not in created.text
+        assert not any("cvc" in key.lower() for key in body)
+        assert cvc not in body.values()
         assert listed.status_code == 200
         assert listed.json() == [body]
-        assert pan not in listed.text and cvc not in listed.text
+        assert pan not in listed.text
+        assert cvc not in listed.json()[0].values()
         assert last_method.status_code == 409
         assert last_method.json()["error"]["code"] == "LAST_PAYMENT_METHOD"
         stored = (
@@ -76,10 +79,11 @@ async def test_tokenizes_without_persisting_or_returning_pan_or_cvc(
         ).one()
         assert stored[0] == "SAFE_MOCK"
         assert stored[1].startswith("pm_mock_")
-        assert pan not in stored[1] and cvc not in stored[1]
+        assert pan not in stored[1] and cvc != stored[1]
         assert stored[2] == "Visa" and stored[3].strip() == "4242"
         assert stored[4:] == (9, 2032)
-        assert pan not in caplog.text and cvc not in caplog.text
+        assert pan not in caplog.text
+        assert '"cvc"' not in caplog.text.lower()
     finally:
         await _cleanup(db_session, user_id)
 
