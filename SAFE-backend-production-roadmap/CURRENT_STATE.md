@@ -1,5 +1,19 @@
 # CURRENT STATE
 
+## Pausa segura intermedia ADM-S6-10 (2026-10-02)
+
+- **Estado:** ADM-S6-10, orden 64/86, sigue en curso. Este es un checkpoint recuperable; no marcar la fase terminada ni avanzar a ADM-S6-11. El usuario pidió commit, push y pausa hasta nuevas instrucciones.
+- **D05 decidido para MVP, revisable:** no se agrega una tabla de alertas. El backend deriva alertas temporales de `log_sistema`: 3 o más fallos de login consecutivos desde una IP dentro de 10 minutos; un login exitoso interrumpe la secuencia. Gravedad MEDIA para 3–9 y ALTA para 10+. No se persisten email/cuenta en el evento fallido ni se infiere cuenta o geolocalización en la alerta.
+- **Backend implementado:** endpoints `GET /admin/operations-audit`, `GET /admin/security-alerts` y `POST /admin/operations-audit/incidents/{id}/resolve`; lecturas exigen `ADMIN_ACCESS`, resolución además step-up TOTP y CSRF, repetición idempotente y auditoría before/after. Incidencias, logs y auditorías salen de PostgreSQL con paginación y redacción. Fallos de credenciales/MFA se registran sin usuario, correo ni credenciales. `redact_text` cubre secretos embebidos en texto.
+- **Migración:** `0031_admin_ops_audit_indexes` agrega índices para historial operativo y eventos de autenticación. El primer intento de full check descubrió que el revision ID excedía `varchar(32)`; se acortó. `safe_dev` está actualizado y `alembic current` confirma 0031 (head). En `safe_test`, upgrade desde cero y ciclo downgrade a 0030 / upgrade a 0031 pasaron; los cuatro índices existen en ambas bases.
+- **Frontend implementado:** API y tipos conectados; auditoría/incidencias y alertas usan datos del backend, muestran carga/error/reintento y no caen a seeds. Resolver incidencia solicita TOTP. Alertas se comparten entre topbar y pantallas; no se inventan prioridad, asignación, cuenta ni ubicación.
+- **Pruebas backend:** focal operaciones + redacción **7/7**; `backend/check.py` **7/7 puertas** y pytest **544/544**. Ruff, formato (277 archivos), mypy (168 fuentes), compileall y Alembic heads/current PASS. Queda una advertencia no bloqueante: pytest no pudo escribir `.pytest_cache` (WinError 5); la suite completó al 100% con código 0.
+- **Pruebas frontend:** Vitest **271/271 en 50 archivos**, `build:ci` PASS, ESLint **0 errores / 70 avisos**. Vite conserva el aviso de chunk principal, **1,278.29 kB** sin comprimir.
+- **Debug de suite:** el ID de revisión inicial de Alembic excedía `varchar(32)` y se acortó; una aserción del test de alertas asumía una tabla vacía, pero la regresión había generado cuatro fallos legítimos desde `127.0.0.1`. El test ahora comprueba las IPs de sus fixtures y excluye umbral insuficiente, éxito intermedio y ventana vencida.
+- **Pendiente para reanudar:** Browser QA Playwright (happy/error path, refresh, requests y consola) y QA manual del usuario al cierre global. Chrome DevTools MCP no está disponible; usar el fallback Playwright documentado en este plan.
+- **Commits:** `cff30d4` integra la UI Admin; `eb861ce` limpia el filtro por fecha; `aefbc4e` agrega API, reglas, migración y pruebas backend. Este checkpoint se guarda en el commit documental siguiente.
+- **Siguiente acción segura:** hacer push de los commits a `origin/main` y detenerse por instrucción del usuario. Al reanudar, completar Browser QA de ADM-S6-10; no saltar de fase.
+
 ## Punto seguro ADM-S6-09 implementado y verificado (2026-10-02)
 
 - **Estado:** fase 63/86 completada por automatizacion. El checkpoint esta committeado; QA manual de esta fase y anteriores se mantiene acumulada para el cierre global, segun la instruccion explicita del usuario. El goal sigue activo y continua en ADM-S6-10.

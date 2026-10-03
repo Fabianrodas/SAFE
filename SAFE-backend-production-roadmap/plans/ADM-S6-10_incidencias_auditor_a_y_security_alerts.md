@@ -32,28 +32,32 @@ D05 alert model
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
+## Checkpoint de pausa (2026-10-02)
+
+Esta fase está **en curso**, no en `WAITING_USER_QA`: se guarda un punto intermedio para pausar por instrucción del usuario. D05 se cerró para MVP como proyección temporal de fallos de login por IP; ver `14_DECISIONS_GATES.md`. La UI/API y la migración `0031_admin_ops_audit_indexes` están implementadas; la migración pasó upgrade, downgrade/upgrade e inspección de índices en ambas bases locales. Antes de reanudar, consultar `CURRENT_STATE.md` para la evidencia exacta y completar Browser QA. No iniciar la fase 65/86.
+
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s6-10): incidencias, auditoría y security alerts` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **1. Reconstruir contexto.** Git/roadmap/código y dependencias revisados; QA manual previa permanece diferida por instrucción expresa del usuario.
+- [x] **2. Baseline antes de cambiar código.** Backend `check.py` y frontend build/lint/tests se ejecutaron antes de implementar.
+- [x] **3. Capturar comportamiento actual.** Las superficies dependían de seeds con prioridad, asignación y alertas simuladas que no tenían respaldo persistido.
+- [x] **4. Definir contrato mínimo.** D05 se cerró para MVP; ver `14_DECISIONS_GATES.md`.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Unit redaction, integración API/DB/seguridad y Vitest API/pantallas.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Los tests API fallaron inicialmente con rutas 404; la regresión detectó después y corrigió el límite de `varchar(32)` del ID Alembic.
+- [x] **7. Implementar dominio/application primero** cuando exista regla de negocio; las proyecciones de operaciones y alertas viven en el módulo Admin.
+- [x] **8. Implementar persistencia/migración** solo si la fase la necesita. Migración 0031 agrega índices; `safe_test` pasó upgrade limpio, downgrade y upgrade.
+- [x] **9. Implementar endpoint/adapters.** Lecturas ADMIN; resolución con step-up TOTP, CSRF, auditoría e idempotencia.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** Auditoría, incidencias, alertas y topbar conectados a la API sin fallback a seeds.
+- [x] **11. Tests focalizados por consola.** Backend operaciones/redaction 7/7; cobertura de API/frontend incluida en la regresión completa.
+- [x] **12. Regresión backend completa.** `backend/check.py`: 7/7 puertas; pytest 544/544.
+- [x] **13. Regresión frontend completa.** Vitest 271/271 en 50 archivos; `build:ci` PASS; ESLint 0 errores / 70 avisos.
+- [x] **14. DB disposable check.** Upgrade limpio, integration suite y downgrade/upgrade 0030↔0031 pasaron; `safe_dev` quedó en 0031.
+- [x] **15. Revisar seguridad.** Anónimo/rol incorrecto, redacción, historial de solo lectura, umbrales/ventana, step-up, CSRF, idempotencia y 404 están cubiertos.
+- [ ] **16. Browser QA del agente** según el bloque siguiente. Pendiente para reanudar; usar Playwright si Chrome DevTools MCP sigue indisponible.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Sin whitespace errors ni cambios ajenos; revisión final repetida antes del commit.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Evidencia y pendientes de pausa registrados.
+- [x] **19. Commits enfocados.** UI, backend/migración y documentación se guardan en commits separados por instrucción del usuario.
+- [x] **20. Guardar punto seguro y pausar por instrucción expresa del usuario.** ADM-S6-10 queda en curso; no pasar a ADM-S6-11.
 
 ## Tests específicos esperados
 

@@ -1,5 +1,7 @@
 # SAFE Backend Production — Status Board
 
+ADM-S6-10 (orden 64/86) está en curso en un checkpoint intermedio. Ver `CURRENT_STATE.md`; no avanzar a ADM-S6-11 hasta completar los gates pendientes.
+
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
 | BOOT-00 | Shared | Pre-Sprint | Separar repo en frontend/ y preparar roadmap | ✅ | ✅ |

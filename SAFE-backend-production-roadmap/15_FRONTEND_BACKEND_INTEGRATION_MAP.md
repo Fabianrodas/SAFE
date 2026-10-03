@@ -29,8 +29,8 @@ Este archivo existe para que un agente nuevo pueda abrir una pantalla y saber **
 | `/app/admin/parametros` | seed | finance/tax/diagnostics | ADM-S4-06/07, ADM-S5-08 | vigencia, fórmula validada, audit/versionado |
 | `/app/tutoriales` (Admin resolver) | `GET/POST/PUT/DELETE /api/v1/admin/tutorials` | content | ADM-S6-09 | audiencia, publicación, enlaces HTTPS, step-up + CSRF y auditoría |
 | `/app/admin/alertas-contenido` | seed de referencia, solo lectura | notifications/content | ADM-S6-09 | D04 cerrado revisable: sin persistir, publicar ni enviar comunicaciones/plantillas |
-| `/app/admin/incidencias-auditoria` | seed | notifications/ops | ADM-S6-10 | historial inmutable, filtros y detalle |
-| `/app/admin/alertas-seguridad` | seed | ops/security | ADM-S6-10 + D05 | no inventar entidad hasta cerrar D05 |
+| `/app/admin/incidencias-auditoria` | `GET /api/v1/admin/operations-audit` (páginas de 100) y `POST /api/v1/admin/operations-audit/incidents/{id}/resolve` | ops/audit | ADM-S6-10 | historial persistido e inmutable; resolución de incidencia con ADMIN_ACCESS, step-up TOTP y CSRF; valores sensibles redactados |
+| `/app/admin/alertas-seguridad` + topbar Admin | `GET /api/v1/admin/security-alerts` | ops/security | ADM-S6-10 + D05 | alertas derivadas de fallos consecutivos por IP; umbral 3/10 min, éxito reinicia secuencia, sin cuenta ni geolocalización inferidas |
 
 ## Regla de integración progresiva
 
