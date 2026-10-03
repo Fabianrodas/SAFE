@@ -216,17 +216,16 @@ export interface AuditRecord extends EntityRecord {
 
 export interface TutorialRecord extends EntityRecord {
   id: string
-  modulo: string
+  modulo: string | null
   titulo: string
   descripcion: string
   categoria: string
   audiencia: string
   url_video: string
-  url_miniatura: string
-  duracion_segundos: number
+  url_miniatura: string | null
+  duracion_segundos: number | null
   estado: string
   orden_visualizacion: number
-  views: number
   updated_at: string
   published_at: string | null
 }

@@ -200,6 +200,43 @@ export type AdminSimulationCatalog = {
   audits: AdminNormativeCatalog['audits']
 }
 
+export type AdminTutorialState = 'BORRADOR' | 'PUBLICADO' | 'OCULTO'
+export type AdminTutorialAudience = 'EMPRESA' | 'COLABORADOR' | 'TODOS'
+export type AdminTutorialWrite = {
+  modulo: string
+  titulo: string
+  descripcion: string
+  categoria: string
+  audiencia: AdminTutorialAudience
+  url_video: string
+  url_miniatura: string | null
+  duracion_segundos: number | null
+  estado: AdminTutorialState
+  orden_visualizacion: number
+}
+export type AdminTutorialDto = AdminTutorialWrite & {
+  id: string
+  modulo_nombre: string | null
+  created_at: string
+  updated_at: string
+  published_at: string | null
+  created_by: string | null
+  updated_by: string | null
+}
+export type AdminTutorialCatalog = {
+  modules: Array<{ codigo: string; nombre: string; descripcion: string | null; activo: boolean }>
+  tutorials: AdminTutorialDto[]
+  audits: Array<{
+    id: string
+    usuario_id: string | null
+    registro_id: string
+    accion: 'INSERT' | 'UPDATE' | 'DELETE'
+    valores_anteriores: Record<string, unknown> | null
+    valores_nuevos: Record<string, unknown> | null
+    created_at: string
+  }>
+}
+
 export type AdminSimulationCollection = 'scenarios' | 'variables' | 'results'
 
 export type AdminManagedUsersQuery = {
@@ -2153,6 +2190,47 @@ export function getAdminFinancialCatalog(): Promise<AdminFinancialCatalog> {
 
 export function getAdminSimulationCatalog(): Promise<AdminSimulationCatalog> {
   return request<AdminSimulationCatalog>('/admin/simulation-catalog')
+}
+
+export function getAdminTutorialCatalog(): Promise<AdminTutorialCatalog> {
+  return request<AdminTutorialCatalog>('/admin/tutorials')
+}
+
+export async function createAdminTutorial(input: AdminTutorialWrite): Promise<AdminTutorialDto> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminTutorialDto>('/admin/tutorials', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateAdminTutorial(
+  id: string,
+  input: AdminTutorialWrite,
+): Promise<AdminTutorialDto> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminTutorialDto>(`/admin/tutorials/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function deleteAdminTutorial(id: string): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  await request<null>(`/admin/tutorials/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+  })
 }
 
 export async function createAdminSimulationRecord(

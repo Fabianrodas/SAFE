@@ -1,6 +1,16 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Edit3, Eye, EyeOff, Plus, Trash2, Video } from 'lucide-react'
-import { useAdminData } from '@/portal/admin/data/AdminDataContext'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Download, Edit3, Eye, EyeOff, Plus, RefreshCcw, Trash2, Video } from 'lucide-react'
+import {
+  ApiRequestError,
+  createAdminTutorial,
+  deleteAdminTutorial,
+  getAdminTutorialCatalog,
+  stepUpAdminAuthorization,
+  updateAdminTutorial,
+  type AdminTutorialCatalog,
+  type AdminTutorialDto,
+  type AdminTutorialWrite,
+} from '@/api/public'
 import { AdminDataTable, type AdminTableColumn } from '@/portal/admin/components/data/AdminDataTable'
 import { AdminFilterBar } from '@/portal/admin/components/data/AdminFilterBar'
 import { AdminSelectFilter } from '@/portal/admin/components/data/AdminSelectFilter'
@@ -12,80 +22,222 @@ import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
 import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { matchesQuery, uniqueValues } from '@/portal/admin/lib/filtering'
-import { formatDuration, formatNumber } from '@/portal/admin/lib/format'
-import type { TutorialRecord } from '@/portal/admin/types'
-import { AHORA_ADMIN } from '@/portal/admin/catalogo'
+import { formatDuration } from '@/portal/admin/lib/format'
 import { AdminTutorialDialog } from './AdminTutorialDialog'
 
+type QuickAction = { type: 'delete' | 'state'; tutorial: AdminTutorialDto }
+
+function messageFor(error: unknown): string {
+  if (error instanceof ApiRequestError && error.code === 'ADMIN_STEP_UP_INVALID') {
+    return 'El código no es válido o ya venció. Revisa tu aplicación de autenticación e intenta de nuevo.'
+  }
+  return error instanceof Error ? error.message : 'No pudimos completar la operación. Intenta nuevamente.'
+}
+
+function tutorialWrite(tutorial: AdminTutorialDto, modules: AdminTutorialCatalog['modules']): AdminTutorialWrite {
+  return {
+    modulo: tutorial.modulo ?? modules[0]?.codigo ?? '',
+    titulo: tutorial.titulo,
+    descripcion: tutorial.descripcion,
+    categoria: tutorial.categoria,
+    audiencia: tutorial.audiencia,
+    url_video: tutorial.url_video,
+    url_miniatura: tutorial.url_miniatura,
+    duracion_segundos: tutorial.duracion_segundos,
+    estado: tutorial.estado,
+    orden_visualizacion: tutorial.orden_visualizacion,
+  }
+}
+
 export function AdminTutorialsScreen() {
-  const { data, upsertEntity, patchEntity, removeEntity } = useAdminData()
+  const [catalog, setCatalog] = useState<AdminTutorialCatalog>({ modules: [], tutorials: [], audits: [] })
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [reloadNonce, setReloadNonce] = useState(0)
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
   const [audience, setAudience] = useState('Todos')
   const [category, setCategory] = useState('Todos')
   const [status, setStatus] = useState('Todos')
-  const [editing, setEditing] = useState<TutorialRecord | null>(null)
+  const [editing, setEditing] = useState<AdminTutorialDto | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [deleting, setDeleting] = useState<TutorialRecord | null>(null)
-  const [busyAction, setBusyAction] = useState<string | null>(null)
-  const [deletingBusy, setDeletingBusy] = useState(false)
-  const togglingRef = useRef(new Set<string>())
-  const pendingToggleRef = useRef(new Map<string, string>())
-  const deletingRef = useRef(false)
-  const pendingDeleteRef = useRef<string | null>(null)
-  const rows = useMemo(() => data.tutorials.filter((item) => matchesQuery(item, deferredSearch, ['titulo', 'categoria', 'modulo', 'descripcion']) && (audience === 'Todos' || item.audiencia === audience) && (category === 'Todos' || item.categoria === category) && (status === 'Todos' || item.estado === status)), [audience, category, data.tutorials, deferredSearch, status])
-  const open = (tutorial: TutorialRecord | null) => { setEditing(tutorial); setDialogOpen(true) }
-  const releaseSettledMutations = () => {
-    for (const id of Array.from(togglingRef.current)) {
-      const expectedState = pendingToggleRef.current.get(id)
-      if (expectedState && data.tutorials.some((item) => item.id === id && item.estado === expectedState)) {
-        togglingRef.current.delete(id)
-        pendingToggleRef.current.delete(id)
+  const [quickAction, setQuickAction] = useState<QuickAction | null>(null)
+  const [totpCode, setTotpCode] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let current = true
+    void getAdminTutorialCatalog()
+      .then((nextCatalog) => {
+        if (!current) return
+        setCatalog(nextCatalog)
+        setLoadError('')
+      })
+      .catch((error: unknown) => {
+        if (current) setLoadError(messageFor(error))
+      })
+      .finally(() => {
+        if (current) setLoading(false)
+      })
+    return () => { current = false }
+  }, [reloadNonce])
+
+  const reloadCatalog = () => {
+    setLoading(true)
+    setLoadError('')
+    setReloadNonce((value) => value + 1)
+  }
+  const openTutorial = (tutorial: AdminTutorialDto | null) => {
+    setEditing(tutorial)
+    setDialogOpen(true)
+  }
+  const closeTutorial = () => {
+    setDialogOpen(false)
+    setEditing(null)
+  }
+  const saveTutorial = async (input: AdminTutorialWrite, code: string) => {
+    await stepUpAdminAuthorization(code)
+    if (editing) await updateAdminTutorial(editing.id, input)
+    else await createAdminTutorial(input)
+    closeTutorial()
+    reloadCatalog()
+  }
+  const openQuickAction = (action: QuickAction) => {
+    setQuickAction(action)
+    setTotpCode('')
+    setActionError('')
+  }
+  const confirmQuickAction = async () => {
+    if (!quickAction || busy) return
+    if (!/^\d{6,8}$/.test(totpCode)) {
+      setActionError('Ingresa un código de 6 a 8 dígitos.')
+      return
+    }
+    setBusy(true)
+    setActionError('')
+    try {
+      await stepUpAdminAuthorization(totpCode)
+      if (quickAction.type === 'delete') {
+        await deleteAdminTutorial(quickAction.tutorial.id)
+      } else {
+        const tutorial = quickAction.tutorial
+        await updateAdminTutorial(tutorial.id, {
+          ...tutorialWrite(tutorial, catalog.modules),
+          estado: tutorial.estado === 'OCULTO' ? 'PUBLICADO' : 'OCULTO',
+        })
       }
-    }
-    if (!togglingRef.current.size) setBusyAction(null)
-    const pendingDeleteId = pendingDeleteRef.current
-    if (pendingDeleteId && !data.tutorials.some((item) => item.id === pendingDeleteId)) {
-      pendingDeleteRef.current = null
-      deletingRef.current = false
-      setDeleting(null)
-      setDeletingBusy(false)
+      setQuickAction(null)
+      reloadCatalog()
+    } catch (error) {
+      setActionError(messageFor(error))
+    } finally {
+      setBusy(false)
     }
   }
-  useEffect(() => { releaseSettledMutations() }, [data.tutorials, deleting])
-  const toggle = (tutorial: TutorialRecord) => {
-    if (!['PUBLICADO', 'OCULTO'].includes(tutorial.estado) || togglingRef.current.has(tutorial.id)) return
-    togglingRef.current.add(tutorial.id)
-    pendingToggleRef.current.set(tutorial.id, tutorial.estado === 'OCULTO' ? 'PUBLICADO' : 'OCULTO')
-    setBusyAction(tutorial.id)
-    patchEntity('tutorials', tutorial.id, { estado: tutorial.estado === 'OCULTO' ? 'PUBLICADO' : 'OCULTO', updated_at: AHORA_ADMIN, published_at: tutorial.estado === 'OCULTO' ? (tutorial.published_at ?? AHORA_ADMIN) : tutorial.published_at })
-  }
-  const confirmDelete = () => {
-    if (!deleting || deletingRef.current) return
-    deletingRef.current = true
-    pendingDeleteRef.current = deleting.id
-    setDeletingBusy(true)
-    removeEntity('tutorials', deleting.id)
-  }
-  const columns: AdminTableColumn<TutorialRecord>[] = [
+
+  const rows = useMemo(
+    () => catalog.tutorials.filter((item) => matchesQuery(item, deferredSearch, ['titulo', 'categoria', 'modulo', 'descripcion'])
+      && (audience === 'Todos' || item.audiencia === audience)
+      && (category === 'Todos' || item.categoria === category)
+      && (status === 'Todos' || item.estado === status)),
+    [audience, catalog.tutorials, category, deferredSearch, status],
+  )
+  const columns: AdminTableColumn<AdminTutorialDto>[] = [
     {
       id: 'thumbnail',
       header: 'Miniatura',
-      cell: (row) =>
-        row.url_miniatura ? (
-          <img src={row.url_miniatura} alt="" className="h-10 w-16 rounded-md object-cover" />
-        ) : (
-          <span className="grid h-10 w-16 place-items-center rounded-md bg-surface text-ink-500">
-            <Video aria-hidden="true" size={17} />
-          </span>
-        ),
+      cell: (row) => row.url_miniatura
+        ? <img src={row.url_miniatura} alt="" className="h-10 w-16 rounded-md object-cover" />
+        : <span className="grid h-10 w-16 place-items-center rounded-md bg-surface text-ink-500"><Video aria-hidden="true" size={17} /></span>,
     },
     { id: 'title', header: 'Título', cell: (row) => <div><strong>{row.titulo}</strong><small>{row.descripcion}</small></div> },
+    { id: 'module', header: 'Módulo', cell: (row) => row.modulo_nombre ?? 'Sin módulo' },
     { id: 'category', header: 'Categoría', cell: (row) => <div>{row.categoria}<small>{row.audiencia}</small></div> },
-    { id: 'duration', header: 'Duración', cell: (row) => formatDuration(row.duracion_segundos) },
-    { id: 'views', header: 'Visualizaciones', cell: (row) => formatNumber(row.views) },
+    { id: 'duration', header: 'Duración', cell: (row) => row.duracion_segundos === null ? '—' : formatDuration(row.duracion_segundos) },
     { id: 'status', header: 'Estado', cell: (row) => <AdminStatusBadge status={row.estado} /> },
   ]
-  const exportRows = rows.map((row) => [row.titulo, row.descripcion, row.modulo, row.categoria, row.audiencia, formatDuration(row.duracion_segundos), row.views, row.estado, row.updated_at])
-  return <><AdminPageHeader title="Video tutoriales" description="Administra el contenido audiovisual disponible para cada audiencia de SAFE." actions={<AdminButton variant="primary" onClick={() => open(null)}><Plus aria-hidden="true" size={16} />Subir tutorial</AdminButton>} /><div className="admin-kpi-grid mt-5"><AdminKpiCard item={{ title: 'Tutoriales publicados', value: data.tutorials.filter((item) => item.estado === 'PUBLICADO').length, note: `${data.tutorials.length} en biblioteca`, icon: Video }} /><AdminKpiCard item={{ title: 'Visualizaciones', value: formatNumber(data.tutorials.reduce((sum, item) => sum + item.views, 0)), note: 'acumuladas', icon: Eye }} /><AdminKpiCard item={{ title: 'Audiencias', value: new Set(data.tutorials.map((item) => item.audiencia)).size, note: 'segmentos de contenido', icon: Video }} /></div><AdminCard className="mt-5"><div className="p-4"><h2>Biblioteca de tutoriales</h2><p>Consulta, publica, oculta o actualiza los videos disponibles en SAFE.</p></div><AdminFilterBar search={search} onSearch={setSearch} searchPlaceholder="Título, categoría, módulo o descripción" actions={<AdminButton size="sm" onClick={() => downloadExcel('Tutoriales', ['Título', 'Descripción', 'Módulo', 'Categoría', 'Audiencia', 'Duración', 'Visualizaciones', 'Estado', 'Actualización'], exportRows, 'safe-tutoriales')}><Download aria-hidden="true" size={15} />Exportar Excel</AdminButton>}><AdminSelectFilter label="Audiencia" value={audience} options={['Todos', ...uniqueValues(data.tutorials, 'audiencia')]} onChange={setAudience} /><AdminSelectFilter label="Categoría" value={category} options={['Todos', ...uniqueValues(data.tutorials, 'categoria')]} onChange={setCategory} /><AdminSelectFilter label="Estado" value={status} options={['Todos', ...uniqueValues(data.tutorials, 'estado')]} onChange={setStatus} /></AdminFilterBar><AdminDataTable rows={rows} columns={columns} rowKey={(row) => row.id} caption="Biblioteca de tutoriales: Miniatura, Título, Categoría, Duración, Visualizaciones, Estado y Acciones" pageSize={7} actionsLabel="Acciones" renderActions={(row) => <><AdminButton size="icon" variant="ghost" onClick={() => open(row)} aria-label={`Editar tutorial ${row.titulo}`} disabled={busyAction === row.id || deletingBusy}><Edit3 aria-hidden="true" size={16} /></AdminButton>{row.estado !== 'BORRADOR' ? <AdminButton size="icon" variant="ghost" onClick={() => toggle(row)} disabled={busyAction === row.id || deletingBusy} aria-label={row.estado === 'OCULTO' ? `Publicar tutorial ${row.titulo}` : `Ocultar tutorial ${row.titulo}`}>{row.estado === 'OCULTO' ? <Eye aria-hidden="true" size={16} /> : <EyeOff aria-hidden="true" size={16} />}</AdminButton> : null}<AdminButton size="icon" variant="ghost" onClick={() => setDeleting(row)} disabled={busyAction === row.id || deletingBusy} aria-label={`Eliminar tutorial ${row.titulo}`}><Trash2 aria-hidden="true" size={16} /></AdminButton></>} /></AdminCard><AdminTutorialDialog tutorial={editing} open={dialogOpen} onClose={() => setDialogOpen(false)} data={data} onSave={(tutorial) => upsertEntity('tutorials', tutorial)} /><AdminDialog open={Boolean(deleting)} title="Confirmar eliminación" description="Esta acción eliminará el tutorial de la biblioteca." onClose={() => { if (!deletingBusy) setDeleting(null) }} footer={<><AdminButton onClick={() => setDeleting(null)} disabled={deletingBusy}>Cancelar</AdminButton><AdminButton variant="danger" onClick={confirmDelete} disabled={deletingBusy}>{deletingBusy ? 'Eliminando…' : 'Eliminar tutorial'}</AdminButton></>}><p>¿Deseas eliminar <strong>{deleting?.titulo}</strong>? Esta acción no se puede deshacer.</p></AdminDialog></>
+  const exportRows = rows.map((row) => [
+    row.titulo,
+    row.descripcion,
+    row.modulo_nombre ?? '',
+    row.categoria,
+    row.audiencia,
+    row.duracion_segundos === null ? '—' : formatDuration(row.duracion_segundos),
+    row.estado,
+    row.updated_at,
+  ])
+  const categories = uniqueValues(catalog.tutorials, 'categoria')
+  const audiences = uniqueValues(catalog.tutorials, 'audiencia')
+  const states = uniqueValues(catalog.tutorials, 'estado')
+
+  return <>
+    <AdminPageHeader
+      title="Video tutoriales"
+      description="Administra los enlaces de contenido audiovisual disponibles para cada audiencia de SAFE."
+      actions={<AdminButton variant="primary" onClick={() => openTutorial(null)} disabled={loading || Boolean(loadError) || catalog.modules.length === 0}>
+        <Plus aria-hidden="true" size={16} />Subir tutorial
+      </AdminButton>}
+    />
+    {loading ? <p role="status" className="mt-5">Cargando biblioteca de tutoriales…</p> : null}
+    {!loading && loadError ? <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <p>{loadError}</p>
+      <AdminButton onClick={reloadCatalog}><RefreshCcw aria-hidden="true" size={15} />Reintentar</AdminButton>
+    </div> : null}
+    {!loading && !loadError ? <>
+      <div className="admin-kpi-grid mt-5">
+        <AdminKpiCard item={{ title: 'Tutoriales publicados', value: catalog.tutorials.filter((item) => item.estado === 'PUBLICADO').length, note: `${catalog.tutorials.length} en biblioteca`, icon: Video }} />
+        <AdminKpiCard item={{ title: 'Audiencias', value: new Set(catalog.tutorials.map((item) => item.audiencia)).size, note: 'segmentos de contenido', icon: Video }} />
+      </div>
+      <AdminCard className="mt-5">
+        <div className="p-4"><h2>Biblioteca de tutoriales</h2><p>Consulta, publica, oculta o actualiza los videos disponibles en SAFE.</p></div>
+        <AdminFilterBar search={search} onSearch={setSearch} searchPlaceholder="Título, categoría, módulo o descripción"
+          actions={<AdminButton size="sm" onClick={() => downloadExcel('Tutoriales', ['Título', 'Descripción', 'Módulo', 'Categoría', 'Audiencia', 'Duración', 'Estado', 'Actualización'], exportRows, 'safe-tutoriales')}>
+            <Download aria-hidden="true" size={15} />Exportar Excel
+          </AdminButton>}>
+          <AdminSelectFilter label="Audiencia" value={audience} options={['Todos', ...audiences]} onChange={setAudience} />
+          <AdminSelectFilter label="Categoría" value={category} options={['Todos', ...categories]} onChange={setCategory} />
+          <AdminSelectFilter label="Estado" value={status} options={['Todos', ...states]} onChange={setStatus} />
+        </AdminFilterBar>
+        <AdminDataTable rows={rows} columns={columns} rowKey={(row) => row.id}
+          caption="Biblioteca de tutoriales: miniatura, título, módulo, categoría, duración, estado y acciones"
+          pageSize={7} actionsLabel="Acciones" renderActions={(row) => <>
+            <AdminButton size="icon" variant="ghost" onClick={() => openTutorial(row)} aria-label={`Editar tutorial ${row.titulo}`}>
+              <Edit3 aria-hidden="true" size={16} />
+            </AdminButton>
+            {row.estado !== 'BORRADOR' ? <AdminButton size="icon" variant="ghost" onClick={() => openQuickAction({ type: 'state', tutorial: row })}
+              aria-label={row.estado === 'OCULTO' ? `Publicar tutorial ${row.titulo}` : `Ocultar tutorial ${row.titulo}`}>
+              {row.estado === 'OCULTO' ? <Eye aria-hidden="true" size={16} /> : <EyeOff aria-hidden="true" size={16} />}
+            </AdminButton> : null}
+            <AdminButton size="icon" variant="ghost" onClick={() => openQuickAction({ type: 'delete', tutorial: row })}
+              aria-label={`Eliminar tutorial ${row.titulo}`}>
+              <Trash2 aria-hidden="true" size={16} />
+            </AdminButton>
+          </>} />
+      </AdminCard>
+    </> : null}
+    <AdminTutorialDialog tutorial={editing} modules={catalog.modules} open={dialogOpen} onClose={closeTutorial} onSave={saveTutorial} />
+    <AdminDialog
+      open={Boolean(quickAction)}
+      title={quickAction?.type === 'delete' ? 'Confirmar eliminación' : quickAction?.tutorial.estado === 'OCULTO' ? 'Publicar tutorial' : 'Ocultar tutorial'}
+      description={quickAction?.type === 'delete' ? 'Esta acción elimina el tutorial y queda registrada en auditoría.' : 'Confirma el cambio con tu código de autenticación.'}
+      onClose={() => { if (!busy) setQuickAction(null) }}
+      footer={<>
+        <AdminButton onClick={() => setQuickAction(null)} disabled={busy}>Cancelar</AdminButton>
+        <AdminButton variant={quickAction?.type === 'delete' ? 'danger' : 'primary'} onClick={() => void confirmQuickAction()} disabled={busy}>
+          {busy ? 'Guardando…' : quickAction?.type === 'delete' ? 'Eliminar tutorial' : 'Confirmar'}
+        </AdminButton>
+      </>}
+    >
+      <p className="mb-4">{quickAction?.type === 'delete'
+        ? <>¿Deseas eliminar <strong>{quickAction.tutorial.titulo}</strong>?</>
+        : <>{quickAction?.tutorial.estado === 'OCULTO' ? 'Se volverá visible para su audiencia.' : 'Dejará de aparecer en las bibliotecas públicas.'}</>}</p>
+      <div className="form-field">
+        <label htmlFor="tutorial-action-totp">Código de autenticación</label>
+        <input id="tutorial-action-totp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}"
+          maxLength={8} value={totpCode} onChange={(event) => setTotpCode(event.target.value)} />
+      </div>
+      {actionError ? <p role="alert" className="mt-4">{actionError}</p> : null}
+    </AdminDialog>
+  </>
 }

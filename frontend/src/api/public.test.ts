@@ -88,6 +88,11 @@ import {
   updateAdminPlan,
   deleteAdminPlan,
   stepUpAdminAuthorization,
+  getAdminTutorialCatalog,
+  createAdminTutorial,
+  updateAdminTutorial,
+  deleteAdminTutorial,
+  type AdminTutorialWrite,
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -385,6 +390,48 @@ describe('admin simulation catalog API', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/admin/simulation-catalog/scenarios/scenario%2F1', expect.objectContaining({
       method: 'PUT', body: JSON.stringify(input),
       headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-simulation' }),
+    }))
+  })
+})
+
+describe('admin tutorial catalog API', () => {
+  it('loads the aggregate and sends CSRF-protected tutorial CRUD requests', async () => {
+    const catalog = { modules: [{ codigo: 'TUTORIALES', nombre: 'Tutoriales' }], tutorials: [], audits: [] }
+    const created = { id: 'tutorial-1', titulo: 'Tutorial API' }
+    const updated = { ...created, estado: 'PUBLICADO' }
+    const input: AdminTutorialWrite = {
+      modulo: 'TUTORIALES', titulo: 'Tutorial API', descripcion: '', categoria: 'Inicio',
+      audiencia: 'TODOS', url_video: 'https://media.example.test/video.mp4',
+      url_miniatura: null, duracion_segundos: 90, estado: 'BORRADOR', orden_visualizacion: 1,
+    }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(catalog), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-tutorial' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(created), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-tutorial' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-tutorial' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminTutorialCatalog()).resolves.toEqual(catalog)
+    await expect(createAdminTutorial(input)).resolves.toEqual(created)
+    await expect(updateAdminTutorial('tutorial/1', input)).resolves.toEqual(updated)
+    await expect(deleteAdminTutorial('tutorial/1')).resolves.toBeUndefined()
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/tutorials', {
+      credentials: 'include',
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/admin/tutorials', expect.objectContaining({
+      method: 'POST', body: JSON.stringify(input),
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-tutorial' }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/admin/tutorials/tutorial%2F1', expect.objectContaining({
+      method: 'PUT', body: JSON.stringify(input),
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-tutorial' }),
+    }))
+    expect(fetchMock).toHaveBeenNthCalledWith(7, '/api/v1/admin/tutorials/tutorial%2F1', expect.objectContaining({
+      method: 'DELETE', headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-tutorial' }),
     }))
   })
 })
