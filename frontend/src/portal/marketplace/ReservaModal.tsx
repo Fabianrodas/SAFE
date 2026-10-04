@@ -1,8 +1,4 @@
 import {
-  Briefcase,
-  Building2,
-  Calendar,
-  CheckCircle2,
   ChevronLeft,
   Clock,
   Send,
@@ -16,7 +12,6 @@ import {
   useState,
 } from 'react'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
 import { usePortalData } from '@/portal/PortalDataContext'
 import {
   ApiRequestError,
@@ -39,15 +34,13 @@ import {
   nombreCompleto,
   obtenerIniciales,
 } from './calculo'
-import {
-  formatDuracion,
-  formatFechaDisponible,
-  formatMetaServicio,
-  formatModalidad,
-  formatRangoHorario,
-} from './formato'
-
-type PasoReserva = 1 | 2 | 3 | 'PAGO' | 'EXITO'
+import type { PasoReserva } from './reserva/tipos'
+import { ResumenSolicitud } from './reserva/ResumenSolicitud'
+import { ProgresoReserva } from './reserva/ProgresoReserva'
+import { PasoServicio } from './reserva/PasoServicio'
+import { PasoAgenda } from './reserva/PasoAgenda'
+import { PasoConfirmar } from './reserva/PasoConfirmar'
+import { ReservaExito } from './reserva/ReservaExito'
 
 type ReservaModalProps = {
   abierto: boolean
@@ -55,22 +48,6 @@ type ReservaModalProps = {
   servicios: ServicioProfesional[]
   onCerrar: () => void
 }
-
-type ResumenSolicitudProps = {
-  empresaNombre: string
-  colaborador: ColaboradorMarketplace
-  servicio: ServicioProfesional
-  fecha: string
-  horaInicio: string
-  horaFin: string
-  descripcion: string
-}
-
-const PASOS = [
-  { numero: 1, label: 'Servicio' },
-  { numero: 2, label: 'Fecha y hora' },
-  { numero: 3, label: 'Confirmar' },
-] as const
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -80,72 +57,6 @@ const FOCUSABLE_SELECTOR = [
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
-
-function ResumenSolicitud({
-  empresaNombre,
-  colaborador,
-  servicio,
-  fecha,
-  horaInicio,
-  horaFin,
-  descripcion,
-}: ResumenSolicitudProps) {
-  return (
-    <div className="space-y-4">
-      <dl className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
-        <div className="flex gap-3 px-4 py-3">
-          <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-navy-600" aria-hidden="true" />
-          <div className="min-w-0">
-            <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Empresa</dt>
-            <dd className="mt-0.5 text-sm font-medium text-ink-900">{empresaNombre}</dd>
-          </div>
-        </div>
-        <div className="flex gap-3 px-4 py-3">
-          <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-navy-600" aria-hidden="true" />
-          <div className="min-w-0">
-            <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Profesional y servicio</dt>
-            <dd className="mt-0.5 text-sm font-medium text-ink-900">{nombreCompleto(colaborador)}</dd>
-            <dd className="text-xs text-ink-500">{servicio.nombre}</dd>
-          </div>
-        </div>
-        <div className="flex gap-3 px-4 py-3">
-          <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-navy-600" aria-hidden="true" />
-          <div className="min-w-0">
-            <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Fecha preferida</dt>
-            <dd className="mt-0.5 text-sm font-medium text-ink-900">{formatFechaDisponible(fecha)}</dd>
-          </div>
-        </div>
-        <div className="flex gap-3 px-4 py-3">
-          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-navy-600" aria-hidden="true" />
-          <div className="min-w-0">
-            <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Horario preferido</dt>
-            <dd className="mt-0.5 text-sm font-medium text-ink-900">
-              {formatRangoHorario({ horaInicio, horaFin })} · {colaborador.zonaHoraria}
-            </dd>
-            <dd className="text-xs text-ink-500">
-              {formatDuracion(servicio.duracionEstimadaMinutos)} · {formatModalidad(servicio.modalidad)}
-            </dd>
-          </div>
-        </div>
-        <div className="flex items-center justify-between gap-4 px-4 py-3">
-          <dt className="text-sm text-ink-500">Tarifa referencial</dt>
-          <dd className="num text-sm font-semibold text-ink-900">
-            {formatUSD(servicio.tarifaReferencial)}
-          </dd>
-        </div>
-      </dl>
-
-      <div className="rounded-xl border border-line/70 bg-card px-4 py-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Tu necesidad</p>
-        <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-ink-700">{descripcion}</p>
-      </div>
-
-      <p className="text-xs leading-5 text-ink-500">
-        Esta es una solicitud de contacto. La fecha y hora son preferidas y todavía no constituyen una cita confirmada.
-      </p>
-    </div>
-  )
-}
 
 export function ReservaModal({ abierto, profesional, servicios, onCerrar }: ReservaModalProps) {
   const { empresaActiva, empresaActivaId } = usePortalData()
@@ -430,6 +341,19 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     setClavePago(crypto.randomUUID())
   }
 
+  const seleccionarHora = (hora: string) => {
+    setHoraSeleccionada(hora)
+    setErrorEnvio('')
+    setIdempotencyKey(crypto.randomUUID())
+    setClavePago(crypto.randomUUID())
+  }
+
+  const cambiarDescripcion = (valor: string) => {
+    setDescripcion(valor)
+    setIdempotencyKey(crypto.randomUUID())
+    setClavePago(crypto.randomUUID())
+  }
+
   const continuarDesdeAgenda = () => {
     setIntentoPasoDos(true)
 
@@ -615,318 +539,73 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
             </button>
           </div>
 
-          {paso !== 'EXITO' && (
-            <ol className="mt-4 grid grid-cols-3 gap-2" aria-label="Progreso de la solicitud">
-              {PASOS.map((item) => {
-                const completado = typeof paso === 'number' && paso > item.numero
-                const activo = paso === item.numero
-                return (
-                  <li
-                    key={item.numero}
-                    aria-current={activo ? 'step' : undefined}
-                    className="min-w-0"
-                  >
-                    <div
-                      className={[
-                        'h-1.5 rounded-full transition-colors',
-                        activo || completado ? 'bg-navy-600' : 'bg-line',
-                      ].join(' ')}
-                      aria-hidden="true"
-                    />
-                    <p
-                      className={[
-                        'mt-1.5 truncate text-[11px] font-medium',
-                        activo ? 'text-navy-700' : 'text-ink-500',
-                      ].join(' ')}
-                    >
-                      {item.numero}. {item.label}
-                    </p>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
+          {paso !== 'EXITO' && <ProgresoReserva paso={paso} />}
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
           {paso === 1 && (
-            <section aria-labelledby="reserva-paso-servicio">
-              <h3
-                ref={pasoTitleRef}
-                id="reserva-paso-servicio"
-                tabIndex={-1}
-                className="text-base font-semibold text-ink-900 outline-none"
-              >
-                Elige el servicio que necesitas
-              </h3>
-              <p className="mt-1 text-sm text-ink-500">La tarifa es referencial y no se cobra en este flujo.</p>
-
-              {servicios.length === 0 ? (
-                <div className="mt-4 rounded-xl border border-dashed border-line bg-surface p-4 text-sm text-ink-500">
-                  Este profesional no tiene servicios disponibles por el momento.
-                </div>
-              ) : (
-                <div className="mt-4 space-y-3" role="group" aria-label="Servicios disponibles">
-                  {servicios.map((servicio) => {
-                    const seleccionado = servicio.id === servicioId
-                    return (
-                      <button
-                        key={servicio.id}
-                        type="button"
-                        aria-pressed={seleccionado}
-                        onClick={() => seleccionarServicio(servicio.id)}
-                        className={[
-                          'min-h-11 w-full rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40',
-                          seleccionado
-                            ? 'border-navy-500 bg-navy-100/60'
-                            : 'border-line/70 bg-card hover:border-navy-500/50 hover:bg-surface/60',
-                        ].join(' ')}
-                      >
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="min-w-0">
-                            <span className="block text-sm font-semibold text-ink-900">{servicio.nombre}</span>
-                            <span className="mt-1 block text-xs leading-5 text-ink-500">{servicio.descripcion}</span>
-                          </span>
-                          <span
-                            className={[
-                              'mt-0.5 h-4 w-4 shrink-0 rounded-full border-2',
-                              seleccionado ? 'border-navy-600 bg-navy-600 ring-2 ring-white' : 'border-line bg-white',
-                            ].join(' ')}
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <span className="mt-3 block text-xs font-medium text-ink-700">
-                          {formatMetaServicio(servicio)}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </section>
+            <PasoServicio
+              tituloRef={pasoTitleRef}
+              servicios={servicios}
+              servicioId={servicioId}
+              onSeleccionar={seleccionarServicio}
+            />
           )}
 
           {paso === 2 && servicioSeleccionado && (
-            <section aria-labelledby="reserva-paso-agenda">
-              <h3
-                ref={pasoTitleRef}
-                id="reserva-paso-agenda"
-                tabIndex={-1}
-                className="text-base font-semibold text-ink-900 outline-none"
-              >
-                Elige fecha y hora preferidas
-              </h3>
-              <p className="mt-1 text-sm text-ink-500">
-                Horarios mostrados en {availability?.zona_horaria ?? colaborador.zonaHoraria}.
-              </p>
-
-              <div
-                ref={fechaGroupRef}
-                tabIndex={-1}
-                className="mt-5 outline-none"
-                aria-describedby={errorFecha ? 'reserva-error-fecha' : undefined}
-              >
-                <p className="text-xs font-semibold text-ink-700">Fecha</p>
-                {cargandoDisponibilidad ? (
-                  <p role="status" className="mt-2 text-sm text-ink-500">Consultando horarios disponibles...</p>
-                ) : errorDisponibilidad ? (
-                  <div role="alert" className="mt-2 rounded-xl border border-danger/30 bg-danger-soft p-4 text-sm text-destructive">
-                    <p>No pudimos consultar los horarios. Puedes intentarlo nuevamente.</p>
-                    <Button type="button" variant="outline" className="mt-3" onClick={() => setReintentoDisponibilidad((value) => value + 1)}>
-                      Reintentar horarios
-                    </Button>
-                  </div>
-                ) : fechasDisponibles.length === 0 ? (
-                  <div className="mt-2 rounded-xl border border-dashed border-line bg-surface p-4 text-sm text-ink-500">
-                    No encontramos fechas con horarios seleccionables durante los próximos 30 días.
-                  </div>
-                ) : (
-                  <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Fechas disponibles">
-                    {fechasDisponibles.map((fecha) => (
-                      <button
-                        key={fecha}
-                        type="button"
-                        aria-pressed={fecha === fechaSeleccionada}
-                        onClick={() => seleccionarFecha(fecha)}
-                        className={[
-                          'min-h-11 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40',
-                          fecha === fechaSeleccionada
-                            ? 'border-navy-600 bg-navy-600 text-white'
-                            : 'border-line bg-card text-ink-700 hover:border-navy-500 hover:bg-navy-100/50',
-                        ].join(' ')}
-                      >
-                        {formatFechaDisponible(fecha)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {errorFecha && (
-                  <p id="reserva-error-fecha" role="alert" className="mt-2 text-xs text-destructive">
-                    Elige una fecha para continuar.
-                  </p>
-                )}
-              </div>
-
-              <div
-                ref={horaGroupRef}
-                tabIndex={-1}
-                className="mt-5 outline-none"
-                aria-describedby={errorHora ? 'reserva-error-hora' : undefined}
-              >
-                <p className="text-xs font-semibold text-ink-700">Hora</p>
-                {cargandoDisponibilidad ? (
-                  <p role="status" className="mt-2 text-sm text-ink-500">Consultando horarios disponibles...</p>
-                ) : errorDisponibilidad ? (
-                  <p className="mt-2 text-sm text-destructive">Reintenta la consulta de horarios para continuar.</p>
-                ) : !fechaSeleccionada ? (
-                  <p className="mt-2 text-sm text-ink-500">Primero elige una fecha.</p>
-                ) : slots.length === 0 ? (
-                  <p className="mt-2 rounded-xl border border-dashed border-line bg-surface p-4 text-sm text-ink-500">
-                    No hay horarios disponibles para esta fecha.
-                  </p>
-                ) : (
-                  <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Horarios disponibles">
-                    {slots.map((slot) => {
-                      const seleccionado = slot.horaInicio === horaSeleccionada && !slot.ocupado
-                      return (
-                        <button
-                          key={`${fechaSeleccionada}-${slot.horaInicio}`}
-                          type="button"
-                          disabled={slot.ocupado}
-                          aria-disabled={slot.ocupado}
-                          aria-pressed={seleccionado}
-                          onClick={() => {
-                            setHoraSeleccionada(slot.horaInicio)
-                            setErrorEnvio('')
-                            setIdempotencyKey(crypto.randomUUID())
-                            setClavePago(crypto.randomUUID())
-                          }}
-                          className={[
-                            'min-h-11 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40',
-                            slot.ocupado
-                              ? 'cursor-not-allowed border-line bg-surface text-ink-500/60 line-through'
-                              : seleccionado
-                                ? 'border-navy-600 bg-navy-600 text-white'
-                                : 'border-line bg-card text-ink-700 hover:border-navy-500 hover:bg-navy-100/50',
-                          ].join(' ')}
-                        >
-                          {formatRangoHorario({ horaInicio: slot.horaInicio, horaFin: slot.horaFin })}
-                          {slot.ocupado && <span className="sr-only">, ocupado</span>}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-                {errorHora && (
-                  <p id="reserva-error-hora" role="alert" className="mt-2 text-xs text-destructive">
-                    Elige una hora disponible para continuar.
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-5">
-                <label htmlFor="reserva-descripcion" className="text-xs font-semibold text-ink-700">
-                  Describe tu necesidad <span className="font-normal text-ink-500">(obligatorio)</span>
-                </label>
-                <Textarea
-                  ref={descripcionRef}
-                  id="reserva-descripcion"
-                  value={descripcion}
-                  required
-                  maxLength={500}
-                  rows={4}
-                  onChange={(event) => {
-                    setDescripcion(event.target.value)
-                    setIdempotencyKey(crypto.randomUUID())
-                    setClavePago(crypto.randomUUID())
-                  }}
-                  aria-invalid={errorDescripcion}
-                  aria-describedby={
-                    errorDescripcion
-                      ? 'reserva-descripcion-ayuda reserva-error-descripcion'
-                      : 'reserva-descripcion-ayuda'
-                  }
-                  className={errorDescripcion ? 'border-destructive focus-visible:border-destructive' : undefined}
-                  placeholder="Cuéntale al profesional qué necesitas resolver y qué resultado esperas."
-                />
-                <div className="mt-1 flex items-start justify-between gap-3">
-                  <p id="reserva-descripcion-ayuda" className="text-[11px] text-ink-500">
-                    No incluyas contraseñas, datos bancarios ni información sensible.
-                  </p>
-                  <span className="num shrink-0 text-[11px] text-ink-500">{descripcion.length}/500</span>
-                </div>
-                {errorDescripcion && (
-                  <p id="reserva-error-descripcion" role="alert" className="mt-2 text-xs text-destructive">
-                    Describe brevemente tu necesidad para continuar.
-                  </p>
-                )}
-                {errorEnvio && (
-                  <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-destructive">
-                    {errorEnvio}
-                  </p>
-                )}
-              </div>
-            </section>
+            <PasoAgenda
+              tituloRef={pasoTitleRef}
+              fechaGroupRef={fechaGroupRef}
+              horaGroupRef={horaGroupRef}
+              descripcionRef={descripcionRef}
+              zonaHoraria={availability?.zona_horaria ?? colaborador.zonaHoraria}
+              cargando={cargandoDisponibilidad}
+              errorDisponibilidad={errorDisponibilidad}
+              onReintentar={() => setReintentoDisponibilidad((value) => value + 1)}
+              fechasDisponibles={fechasDisponibles}
+              fechaSeleccionada={fechaSeleccionada}
+              onSeleccionarFecha={seleccionarFecha}
+              slots={slots}
+              horaSeleccionada={horaSeleccionada}
+              onSeleccionarHora={seleccionarHora}
+              descripcion={descripcion}
+              onDescripcionChange={cambiarDescripcion}
+              errorFecha={errorFecha}
+              errorHora={errorHora}
+              errorDescripcion={errorDescripcion}
+              errorEnvio={errorEnvio}
+            />
           )}
 
           {paso === 3 && servicioSeleccionado && slotSeleccionado && (
-            <section aria-labelledby="reserva-paso-confirmar">
-              <h3
-                ref={pasoTitleRef}
-                id="reserva-paso-confirmar"
-                tabIndex={-1}
-                className="text-base font-semibold text-ink-900 outline-none"
-              >
-                Confirma tu solicitud
-              </h3>
-              <p className="mb-4 mt-1 text-sm text-ink-500">Revisa la información antes de enviarla.</p>
-              <ResumenSolicitud
-                empresaNombre={empresaActiva.nombre}
-                colaborador={colaborador}
-                servicio={servicioSeleccionado}
-                fecha={fechaSeleccionada}
-                horaInicio={slotSeleccionado.horaInicio}
-                horaFin={slotSeleccionado.horaFin}
-                descripcion={descripcionLimpia}
-              />
-              {errorEnvio && (
-                <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-destructive">
-                  {errorEnvio}
-                </p>
-              )}
-            </section>
+            <PasoConfirmar
+              tituloRef={pasoTitleRef}
+              resumen={{
+                empresaNombre: empresaActiva.nombre,
+                colaborador,
+                servicio: servicioSeleccionado,
+                fecha: fechaSeleccionada,
+                horaInicio: slotSeleccionado.horaInicio,
+                horaFin: slotSeleccionado.horaFin,
+                descripcion: descripcionLimpia,
+              }}
+              errorEnvio={errorEnvio}
+            />
           )}
 
           {paso === 'EXITO' && servicioSeleccionado && solicitudCreada && (
-            <section role="status" aria-live="polite" aria-labelledby="reserva-exito-titulo">
-              <div className="mb-5 text-center">
-                <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-deep" aria-hidden="true" />
-                <h3
-                  ref={pasoTitleRef}
-                  id="reserva-exito-titulo"
-                  tabIndex={-1}
-                  className="mt-3 text-lg font-semibold text-ink-900 outline-none"
-                >
-                  Solicitud enviada al profesional
-                </h3>
-                <span className="mt-2 inline-flex rounded-full bg-emerald-soft px-3 py-1 text-xs font-semibold text-emerald-deep">
-                  PAGO CONFIRMADO · SOLICITUD ENVIADA
-                </span>
-                <p className="mt-3 text-sm leading-6 text-ink-500">
-                  El pago quedó confirmado y la solicitud se envió. La fecha y hora siguen siendo preferidas; todavía no constituyen una cita confirmada.
-                </p>
-              </div>
-
-              <ResumenSolicitud
-                empresaNombre={empresaOrigenNombre}
-                colaborador={colaborador}
-                servicio={servicioResumen ?? servicioSeleccionado}
-                fecha={fechaResumen}
-                horaInicio={horaResumen}
-                horaFin={horaFinResumen}
-                descripcion={descripcionResumen}
-              />
-            </section>
+            <ReservaExito
+              tituloRef={pasoTitleRef}
+              resumen={{
+                empresaNombre: empresaOrigenNombre,
+                colaborador,
+                servicio: servicioResumen ?? servicioSeleccionado,
+                fecha: fechaResumen,
+                horaInicio: horaResumen,
+                horaFin: horaFinResumen,
+                descripcion: descripcionResumen,
+              }}
+            />
           )}
 
           {paso === 'PAGO' && servicioSeleccionado && solicitudCreada && (
