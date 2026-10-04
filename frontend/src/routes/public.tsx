@@ -1,0 +1,198 @@
+import { useCallback, useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Navbar } from '@/components/Navbar'
+import { Hero } from '@/components/Hero'
+import { FeatureHighlightsSection } from '@/components/FeatureHighlightsSection'
+import { ModulesSection } from '@/components/ModulesSection'
+import { PlansSection } from '@/components/PlansSection'
+import { ReasonsSection } from '@/components/ReasonsSection'
+import { Footer } from '@/components/Footer'
+import {
+  loginAccount,
+  registerAccount,
+  requestPasswordReset,
+  resetPassword,
+  activateCollaboratorAccount,
+  verifyEmail,
+  type RegistrationRequest,
+} from '@/api/public'
+import { mapSessionUser, useAuth } from '@/auth/AuthContext'
+import { LazyBoundary } from './LazyBoundary'
+import {
+  AcercaDePage,
+  ActivateCollaboratorPage,
+  ComoFuncionaSection,
+  ContactoPage,
+  ForgotPasswordPage,
+  LoginPage,
+  PlanesPage,
+  PostulacionPage,
+  PrivacidadPage,
+  ResetPasswordPage,
+  SignupPage,
+  TerminosPage,
+  TrabajaConSafePage,
+} from './screens'
+
+const NAV_KEY_TO_PATH: Record<string, string> = {
+  inicio: '/',
+  como: '/como-funciona',
+  planes: '/planes',
+  acerca: '/acerca',
+  trabaja: '/trabaja-con-safe',
+  postulacion: '/postulacion',
+  login: '/login',
+  recuperar: '/recuperar',
+  signup: '/signup',
+  contacto: '/contacto',
+  terminos: '/terminos',
+  privacidad: '/privacidad',
+}
+
+const PATH_TO_NAV_KEY: Record<string, string> = Object.fromEntries(
+  Object.entries(NAV_KEY_TO_PATH).map(([key, path]) => [path, key]),
+)
+
+export function PublicLayout() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const searchParams = new URLSearchParams(location.search)
+  const { login } = useAuth()
+  const activePage = PATH_TO_NAV_KEY[location.pathname] ?? 'inicio'
+  const isAuthPage = activePage === 'login' || activePage === 'recuperar' || activePage === 'signup' || location.pathname === '/activate-account'
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [location.pathname])
+
+  const handleNavigate = (key: string) => {
+    const path = NAV_KEY_TO_PATH[key]
+    if (path) navigate(path)
+  }
+
+  const goToPlanes = () => handleNavigate('planes')
+  const goToPostulacion = () => handleNavigate('postulacion')
+
+  async function loginWithPassword(
+    correo: string,
+    password: string,
+    recordarme: boolean,
+    mfaCode?: string,
+  ) {
+    const response = await loginAccount(correo, password, recordarme, mfaCode)
+    login(mapSessionUser(response.user))
+    const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
+    navigate(destination?.startsWith('/app/') ? destination : '/app/dashboard', { replace: true })
+  }
+
+  function signupEmpresa(payload: RegistrationRequest) {
+    return registerAccount(payload)
+  }
+
+  const handleVerificationComplete = useCallback(
+    (success: boolean) =>
+      navigate(success ? '/signup?verified=1' : '/signup?verification_error=1', { replace: true }),
+    [navigate],
+  )
+
+  return (
+    <div className="min-h-screen bg-white font-sans text-foreground">
+      {!isAuthPage && <Navbar activePage={activePage} onNavigate={handleNavigate} />}
+      <LazyBoundary>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <>
+                <Hero onVerPlanes={goToPlanes} />
+                <div className="view-tint relative">
+                  <FeatureHighlightsSection />
+                  <ModulesSection />
+                  <PlansSection onVerPlanes={goToPlanes} />
+                  <ReasonsSection />
+                </div>
+              </>
+            }
+          />
+          <Route path="/como-funciona" element={<ComoFuncionaSection />} />
+          <Route path="/planes" element={<PlanesPage />} />
+          <Route path="/acerca" element={<AcercaDePage />} />
+          <Route path="/trabaja-con-safe" element={<TrabajaConSafePage onPostular={goToPostulacion} />} />
+          <Route
+            path="/postulacion"
+            element={
+              <PostulacionPage
+                onVolver={() => handleNavigate('inicio')}
+                onIrPrivacidad={() => handleNavigate('privacidad')}
+              />
+            }
+          />
+          <Route
+            path="/contacto"
+            element={<ContactoPage onIrPrivacidad={() => handleNavigate('privacidad')} />}
+          />
+          <Route path="/terminos" element={<TerminosPage />} />
+          <Route path="/privacidad" element={<PrivacidadPage />} />
+          <Route
+            path="/login"
+            element={
+              <LoginPage
+                onIngresar={loginWithPassword}
+                onRecuperar={() => handleNavigate('recuperar')}
+                onIrInicio={() => handleNavigate('inicio')}
+                onIrCrearCuenta={() => handleNavigate('signup')}
+              />
+            }
+          />
+          <Route
+            path="/recuperar"
+            element={
+              <ForgotPasswordPage
+                onVolver={() => handleNavigate('login')}
+                onIrInicio={() => handleNavigate('inicio')}
+                onSolicitar={requestPasswordReset}
+              />
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <ResetPasswordPage
+                onRestablecer={resetPassword}
+                onIrLogin={() => handleNavigate('login')}
+              />
+            }
+          />
+          <Route
+            path="/activate-account"
+            element={
+              <ActivateCollaboratorPage
+                onActivate={activateCollaboratorAccount}
+                onIrLogin={() => handleNavigate('login')}
+              />
+            }
+          />
+          <Route
+            path="/signup"
+            element={
+              <SignupPage
+                onCrearCuenta={signupEmpresa}
+                verificationToken={searchParams.get('token') ?? undefined}
+                verificationCompleted={searchParams.get('verified') === '1'}
+                verificationFailed={searchParams.get('verification_error') === '1'}
+                onVerifyEmail={verifyEmail}
+                onVerificationComplete={handleVerificationComplete}
+                onIrLogin={() => handleNavigate('login')}
+                onIrInicio={() => handleNavigate('inicio')}
+                onIrTerminos={() => handleNavigate('terminos')}
+                onIrPrivacidad={() => handleNavigate('privacidad')}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </LazyBoundary>
+      {!isAuthPage && <Footer onNavigate={handleNavigate} />}
+    </div>
+  )
+}
