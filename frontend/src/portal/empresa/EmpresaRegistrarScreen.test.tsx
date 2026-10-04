@@ -191,6 +191,27 @@ describe('EmpresaRegistrarScreen', () => {
     expect(portal.setEmpresaActiva).toHaveBeenCalledWith('emp-1')
   })
 
+  it('muestra el error del backend al registrar y permite reintentar sin perder la revisión', async () => {
+    vi.mocked(registerCompany).mockRejectedValueOnce(new Error('El RUC ya está registrado.'))
+    const user = await montarConCatalogos()
+    await completarPaso1(user)
+    await siguiente(user, 'Datos fiscales')
+    await completarPaso2(user)
+    await siguiente(user, 'Contacto y representante')
+    await completarPaso3(user)
+    await siguiente(user, 'Revisión')
+
+    await user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
+    expect(await screen.findByText('El RUC ya está registrado.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Revisión' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Registrar empresa' })).toBeEnabled()
+    expect(portal.addEmpresa).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
+    expect(await screen.findByRole('heading', { name: 'pantalla empresa' })).toBeInTheDocument()
+    expect(registerCompany).toHaveBeenCalledTimes(2)
+  })
+
   it('Atrás en el paso 2 vuelve al paso 1 conservando los datos', async () => {
     const user = await montarConCatalogos()
     await completarPaso1(user)

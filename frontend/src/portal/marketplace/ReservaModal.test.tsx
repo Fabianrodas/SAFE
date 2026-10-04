@@ -108,7 +108,7 @@ describe('ReservaModal', () => {
     vi.mocked(simulateMarketplacePaymentEvent).mockResolvedValue(enviada)
   })
 
-  it('preselecciona el primer servicio y pide su disponibilidad al continuar', async () => {
+  it('preselecciona el primer servicio y pide su disponibilidad al abrir', async () => {
     const user = userEvent.setup()
     montar()
     expect(screen.getByRole('button', { name: /Revisión tributaria/ })).toHaveAttribute('aria-pressed', 'true')
@@ -166,6 +166,35 @@ describe('ReservaModal', () => {
     expect(await screen.findByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(onCerrar).toHaveBeenCalledTimes(1)
+  })
+
+  it('permite reintentar la consulta de horarios cuando falla', async () => {
+    vi.mocked(getMarketplaceAvailability).mockRejectedValueOnce(new Error('Sin conexión'))
+    const user = userEvent.setup()
+    montar()
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByText('No pudimos consultar los horarios. Puedes intentarlo nuevamente.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Revisar solicitud' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar horarios' }))
+    expect(await screen.findByRole('group', { name: 'Fechas disponibles' })).toBeInTheDocument()
+    expect(getMarketplaceAvailability).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'Revisar solicitud' })).toBeEnabled()
+  })
+
+  it('avisa cuando no hay fechas con horarios libres y no deja continuar', async () => {
+    vi.mocked(getMarketplaceAvailability).mockResolvedValue({
+      ...disponibilidad,
+      dias: [{ fecha: '2026-10-06', slots: [{ hora_inicio: '09:00:00', hora_fin: '10:00:00', ocupado: true }] }],
+    })
+    const user = userEvent.setup()
+    montar()
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(
+      await screen.findByText('No encontramos fechas con horarios seleccionables durante los próximos 30 días.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Fechas disponibles' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Revisar solicitud' })).toBeDisabled()
   })
 
   it('cierra con Escape', async () => {

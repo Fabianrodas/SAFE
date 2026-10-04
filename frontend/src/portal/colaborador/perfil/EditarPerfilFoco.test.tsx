@@ -73,6 +73,15 @@ describe('EditarPerfilScreen: foco del guardado bloqueado', () => {
     expect(updateMyCollaboratorProfile).not.toHaveBeenCalled()
   })
 
+  it('lleva el foco a Información profesional cuando falta la profesión', async () => {
+    const user = await montar()
+    await user.clear(screen.getByLabelText('Profesión'))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(screen.getByText('No se pudo guardar. Revisa: Información profesional.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Información profesional' })).toHaveFocus())
+    expect(updateMyCollaboratorProfile).not.toHaveBeenCalled()
+  })
+
   it('lleva el foco a Credenciales cuando la licencia está incompleta', async () => {
     const user = await montar()
     await user.type(screen.getByLabelText('Número de licencia'), 'LIC-123')
