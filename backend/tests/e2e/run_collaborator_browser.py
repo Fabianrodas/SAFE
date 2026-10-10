@@ -56,6 +56,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "e2e/admin-mfa-authorization.spec.ts",
             "e2e/admin-simulation-catalog.spec.ts",
             "e2e/admin-tutorials.spec.ts",
+            "e2e/admin-operations-audit.spec.ts",
             "e2e/admin-user-management.spec.ts",
             "e2e/admin-application-review.spec.ts",
             "e2e/collaborator-dashboard.spec.ts",
@@ -192,6 +193,10 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
             review_application_id = None
             management_admin_id = application_admin_id = tour_user_id = None
             tutorial_admin_id = None
+            operations_incident_id: UUID | None = None
+            operations_log_ids: list[UUID] = []
+            operations_incident_code = f"SAFEOPS{uuid4().hex[:10].upper()}"
+            operations_alert_ip = "198.51.100.77"
             admin_email = None
             review_applicant_email = None
             management_admin_email = management_admin_secret = None
@@ -238,6 +243,31 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                         "key": MFA_KEY,
                     },
                 )
+                operations_incident_id = uuid4()
+                await session.execute(
+                    text(
+                        "INSERT INTO public.incidencia "
+                        "(incidencia_id,codigo,codigo_error,titulo,descripcion,modulo,estado) "
+                        "VALUES (:id,:code,'E2E-OPS-503','Incidencia operativa E2E',"
+                        "'Fixture descartable para ADM-S6-10.','identity','ABIERTA')"
+                    ),
+                    {"id": operations_incident_id, "code": operations_incident_code},
+                )
+                operations_log_ids = [uuid4() for _ in range(3)]
+                for index, log_id in enumerate(operations_log_ids):
+                    await session.execute(
+                        text(
+                            "INSERT INTO public.log_sistema "
+                            "(log_id,correo_usuario,direccion_ip,accion,modulo,created_at) "
+                            "VALUES (:id,NULL,CAST(:ip AS inet),'AUTH_LOGIN_FAILURE','identity',"
+                            ":created_at)"
+                        ),
+                        {
+                            "id": log_id,
+                            "ip": operations_alert_ip,
+                            "created_at": datetime.now(UTC) - timedelta(seconds=60 - index * 10),
+                        },
+                    )
                 tutorial_admin_id, tutorial_admin_email = await _create_actor(session, "ADMIN")
                 tutorial_admin_secret = new_secret()
                 await session.execute(
@@ -551,6 +581,12 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_MANAGEMENT_ADMIN_EMAIL=management_admin_email,
                     SAFE_E2E_MANAGEMENT_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
                     SAFE_E2E_MANAGEMENT_ADMIN_TOTP_SECRET=management_admin_secret,
+                    SAFE_E2E_OPERATIONS_ADMIN_EMAIL=management_admin_email,
+                    SAFE_E2E_OPERATIONS_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
+                    SAFE_E2E_OPERATIONS_ADMIN_TOTP_SECRET=management_admin_secret,
+                    SAFE_E2E_OPERATIONS_INCIDENT_ID=str(operations_incident_id),
+                    SAFE_E2E_OPERATIONS_INCIDENT_CODE=operations_incident_code,
+                    SAFE_E2E_OPERATIONS_ALERT_IP=operations_alert_ip,
                     SAFE_E2E_SIMULATION_RESULT_CODE="E2E_RESULT",
                     SAFE_E2E_TUTORIAL_ADMIN_EMAIL=tutorial_admin_email,
                     SAFE_E2E_TUTORIAL_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
@@ -616,6 +652,22 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                                     "DELETE FROM public.escenario_simulacion WHERE escenario_id=:id"
                                 ),
                                 {"id": simulation_fixture_scenario_id},
+                            )
+                            await session.commit()
+                        if operations_incident_id is not None:
+                            await session.execute(
+                                text("DELETE FROM public.auditoria_cambio WHERE registro_id=:id"),
+                                {"id": operations_incident_id},
+                            )
+                            await session.execute(
+                                text("DELETE FROM public.incidencia WHERE incidencia_id=:id"),
+                                {"id": operations_incident_id},
+                            )
+                            await session.commit()
+                        if operations_log_ids:
+                            await session.execute(
+                                text("DELETE FROM public.log_sistema WHERE log_id=ANY(:ids)"),
+                                {"ids": operations_log_ids},
                             )
                             await session.commit()
                         if activation_application_id is not None and admin_id is not None:

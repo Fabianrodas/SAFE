@@ -80,6 +80,7 @@ describe('AdminAuditScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Ver incidencia OPS-1001' }))
     const drawer = screen.getByRole('dialog')
     expect(within(drawer).queryByText('Prioridad')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(drawer).getByRole('heading', { name: 'OPS-1001' })).toHaveFocus())
     await user.type(within(drawer).getByRole('textbox', { name: 'Código de autenticación' }), '123456')
     await user.click(within(drawer).getByRole('button', { name: 'Marcar como resuelta' }))
 

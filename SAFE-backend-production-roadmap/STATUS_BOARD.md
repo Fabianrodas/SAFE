@@ -1,6 +1,6 @@
 # SAFE Backend Production — Status Board
 
-ADM-S6-10 (orden 64/86) está en curso en un checkpoint intermedio. Ver `CURRENT_STATE.md`; no avanzar a ADM-S6-11 hasta completar los gates pendientes.
+ADM-S6-10 (orden 64/86) sigue en curso. Browser QA del agente con API/DB real pasó (18/18 escenarios); quedan la QA manual del usuario y el triage de 8 fallos de Vitest completo observados en HEAD. Ver `CURRENT_STATE.md`; no avanzar a ADM-S6-11 hasta completar los gates pendientes.
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|

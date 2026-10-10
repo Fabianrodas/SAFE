@@ -1,0 +1,155 @@
+import { createHmac } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+
+const email = process.env.SAFE_E2E_OPERATIONS_ADMIN_EMAIL
+const password = process.env.SAFE_E2E_OPERATIONS_ADMIN_PASSWORD
+const secret = process.env.SAFE_E2E_OPERATIONS_ADMIN_TOTP_SECRET
+const incidentId = process.env.SAFE_E2E_OPERATIONS_INCIDENT_ID
+const incidentCode = process.env.SAFE_E2E_OPERATIONS_INCIDENT_CODE
+const alertIp = process.env.SAFE_E2E_OPERATIONS_ALERT_IP
+
+function base32Bytes(value: string): Buffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  let bits = 0
+  let accumulator = 0
+  const bytes: number[] = []
+  for (const character of value.replace(/=+$/g, '').toUpperCase()) {
+    const digit = alphabet.indexOf(character)
+    if (digit < 0) throw new Error('Clave MFA Base32 no válida.')
+    accumulator = (accumulator << 5) | digit
+    bits += 5
+    if (bits >= 8) {
+      bits -= 8
+      bytes.push((accumulator >> bits) & 0xff)
+      accumulator &= (1 << bits) - 1
+    }
+  }
+  return Buffer.from(bytes)
+}
+
+function currentTotp(value: string, step: number): string {
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(step))
+  const digest = createHmac('sha1', base32Bytes(value)).update(counter).digest()
+  const offset = digest[digest.length - 1]! & 0x0f
+  const code = ((digest[offset]! & 0x7f) << 24)
+    | (digest[offset + 1]! << 16)
+    | (digest[offset + 2]! << 8)
+    | digest[offset + 3]!
+  return String(code % 1_000_000).padStart(6, '0')
+}
+
+async function nextTotpStep(previousStep: number): Promise<number> {
+  const stepNow = () => Math.floor(Date.now() / 30_000)
+  while (stepNow() <= previousStep) await new Promise((resolve) => setTimeout(resolve, 100))
+  return stepNow()
+}
+
+test('Admin operational audit resolves an incident and displays derived security alerts', async ({ page }) => {
+  test.skip(
+    !email || !password || !secret || !incidentId || !incidentCode || !alertIp,
+    'run backend/tests/e2e/run_collaborator_browser.py',
+  )
+  test.setTimeout(120_000)
+
+  const pageErrors: string[] = []
+  const consoleErrors: string[] = []
+  const operationStatuses: number[] = []
+  const alertStatuses: number[] = []
+  const resolveStatuses: number[] = []
+  let failFirstOperationsRead = true
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
+      consoleErrors.push(message.text())
+    }
+  })
+  page.on('response', (response) => {
+    const pathname = new URL(response.url()).pathname
+    if (pathname === '/api/v1/admin/operations-audit') operationStatuses.push(response.status())
+    if (pathname === '/api/v1/admin/security-alerts') alertStatuses.push(response.status())
+    if (pathname.endsWith('/resolve')) resolveStatuses.push(response.status())
+  })
+  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
+  await page.route('**/api/v1/admin/operations-audit*', async (route) => {
+    if (failFirstOperationsRead && route.request().method() === 'GET') {
+      failFirstOperationsRead = false
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Historial temporalmente no disponible.' } }),
+      })
+      return
+    }
+    await route.continue()
+  })
+
+  await page.goto('/login')
+  await page.getByLabel('Correo electrónico').fill(email!)
+  await page.locator('#login-password').fill(password!)
+  const challenge = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login'))
+  await page.getByRole('button', { name: 'Ingresar' }).click()
+  expect((await challenge).status()).toBe(403)
+  await expect(page.locator('#login-mfa-code')).toBeVisible()
+  const loginStep = await nextTotpStep(Math.floor(Date.now() / 30_000))
+  await page.locator('#login-mfa-code').fill(currentTotp(secret!, loginStep))
+  const login = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login'))
+  await page.getByRole('button', { name: 'Ingresar' }).click()
+  expect((await login).status()).toBe(200)
+
+  const initialOperations = page.waitForResponse(
+    (response) => response.url().includes('/api/v1/admin/operations-audit')
+      && response.request().method() === 'GET',
+  )
+  await page.goto('/app/admin/incidencias-auditoria')
+  expect((await initialOperations).status()).toBe(503)
+  await expect(page.getByRole('heading', { name: 'Incidencias y auditoría' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Historial temporalmente no disponible.')
+  const retriedOperations = page.waitForResponse(
+    (response) => response.url().includes('/api/v1/admin/operations-audit')
+      && response.request().method() === 'GET',
+  )
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  expect((await retriedOperations).status()).toBe(200)
+  const incidentRow = page.getByRole('row').filter({ hasText: incidentCode! })
+  await expect(incidentRow).toHaveCount(1)
+  await incidentRow.getByRole('button', { name: `Ver incidencia ${incidentCode}` }).click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByRole('heading', { name: incidentCode! })).toBeVisible()
+  await expect(drawer.getByRole('heading', { name: incidentCode! })).toBeFocused()
+  const mutationStep = await nextTotpStep(loginStep)
+  await drawer.getByLabel('Código de autenticación').fill(currentTotp(secret!, mutationStep))
+  const resolution = page.waitForResponse(
+    (response) => response.url().endsWith(`/api/v1/admin/operations-audit/incidents/${incidentId}/resolve`),
+  )
+  const refreshedOperations = page.waitForResponse(
+    (response) => response.url().includes('/api/v1/admin/operations-audit')
+      && response.request().method() === 'GET',
+  )
+  await drawer.getByRole('button', { name: 'Marcar como resuelta' }).click()
+  expect((await resolution).status()).toBe(200)
+  expect((await refreshedOperations).status()).toBe(200)
+  await expect(page.getByRole('row').filter({ hasText: incidentCode! })).toContainText('RESUELTA')
+
+  const securityPage = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/admin/security-alerts')
+      && response.request().method() === 'GET',
+  )
+  await page.goto('/app/admin/alertas-seguridad')
+  expect((await securityPage).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Alertas de seguridad' })).toBeVisible()
+  const alertRow = page.getByRole('row').filter({ hasText: alertIp! })
+  await expect(alertRow).toContainText('3 intentos')
+  await alertRow.getByRole('button', { name: 'Ver alerta Intentos de acceso consecutivos' }).click()
+  const alertDrawer = page.getByRole('dialog')
+  await expect(alertDrawer).toContainText('No identificada')
+  await expect(alertDrawer).toContainText('No disponible')
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Alertas de seguridad' })).toBeVisible()
+  expect(operationStatuses).toEqual([503, 200, 200])
+  expect(alertStatuses.every((status) => status === 200)).toBe(true)
+  expect(resolveStatuses).toEqual([200])
+  expect(pageErrors).toEqual([])
+  expect(consoleErrors).toEqual([])
+})
