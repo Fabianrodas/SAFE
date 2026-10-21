@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { disableMfa, enableMfa, setupMfa, type MfaSetupResponse } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
+import { MfaEnrollmentQr } from '@/components/MfaEnrollmentQr'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -85,8 +86,8 @@ export function CollaboratorMfaSettings({ enabled, allowDisable = true }: { enab
         {setupData ? (
           <div className="mt-3 max-w-xl rounded-lg bg-surface p-3.5">
             <p className="text-sm font-semibold">Agrega SAFE a tu aplicación autenticadora</p>
-            <p className="mt-1 text-xs text-ink-700">Ingresa esta clave y confirma con el código de seis dígitos.</p>
-            <code className="mt-2 block break-all rounded bg-white p-2 text-sm">{setupData.secret}</code>
+            <p className="mt-1 text-xs text-ink-700">Escanea el código QR y confirma con el código de seis dígitos.</p>
+            <MfaEnrollmentQr otpauthUri={setupData.otpauth_uri} manualSecret={setupData.secret} />
             <Label className="mt-3 block" htmlFor="collab-mfa-enable-code">Código de autenticación</Label>
             <Input
               id="collab-mfa-enable-code"

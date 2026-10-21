@@ -170,7 +170,7 @@ describe('collaborator notification settings', () => {
   })
 
   it('enables MFA only after server setup and a valid six digit code', async () => {
-    vi.mocked(setupMfa).mockResolvedValue({ secret: 'totp-secret', otpauth_uri: 'otpauth://totp/SAFE' })
+    vi.mocked(setupMfa).mockResolvedValue({ secret: 'totp-secret', otpauth_uri: 'otpauth://totp/SAFE?secret=totp-secret&issuer=SAFE' })
     vi.mocked(enableMfa).mockResolvedValue(undefined)
     renderSettings()
 
@@ -178,7 +178,10 @@ describe('collaborator notification settings', () => {
       target: { value: 'CurrentPass123!' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Configurar 2FA' }))
-    expect(await screen.findByText('totp-secret')).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Código QR para configurar SAFE en la aplicación autenticadora' })).toBeInTheDocument()
+    expect(screen.getByText('totp-secret')).not.toBeVisible()
+    fireEvent.click(screen.getByText('No puedo escanear el QR'))
+    expect(screen.getByText('totp-secret')).toBeVisible()
     fireEvent.change(screen.getByLabelText('Código de autenticación'), { target: { value: '123456' } })
     fireEvent.click(screen.getByRole('button', { name: 'Activar y volver a iniciar sesión' }))
 
@@ -231,7 +234,7 @@ describe('collaborator notification settings', () => {
   })
 
   it('requires exactly six digits and preserves the MFA setup when confirmation fails', async () => {
-    vi.mocked(setupMfa).mockResolvedValue({ secret: 'totp-secret', otpauth_uri: 'otpauth://totp/SAFE' })
+    vi.mocked(setupMfa).mockResolvedValue({ secret: 'totp-secret', otpauth_uri: 'otpauth://totp/SAFE?secret=totp-secret&issuer=SAFE' })
     vi.mocked(enableMfa).mockRejectedValue(new Error('C?digo incorrecto.'))
     renderSettings()
     fireEvent.change(await screen.findByLabelText('Confirma tu contrase\u00f1a actual'), {
@@ -245,6 +248,10 @@ describe('collaborator notification settings', () => {
     fireEvent.change(code, { target: { value: '123456' } })
     fireEvent.click(confirm)
     expect(await screen.findByRole('alert')).toHaveTextContent('C?digo incorrecto.')
+    expect(screen.getByRole('img', { name: 'Código QR para configurar SAFE en la aplicación autenticadora' })).toBeInTheDocument()
+    expect(confirm).toBeEnabled()
+    fireEvent.click(screen.getByText('No puedo escanear el QR'))
+    expect(screen.getByText('totp-secret')).toBeVisible()
     expect(mocks.logout).not.toHaveBeenCalled()
   })
 
