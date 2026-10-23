@@ -42,8 +42,9 @@ describe('LoginPage', () => {
     await user.type(document.querySelector<HTMLInputElement>('#login-password')!, 'CorrectHorseBattery123!')
     await user.click(screen.getByRole('button', { name: 'Ingresar' }))
     expect(await screen.findByLabelText('Código de autenticación')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible()
     await user.type(document.querySelector<HTMLInputElement>('#login-mfa-code')!, '123456')
-    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+    await user.click(screen.getByRole('button', { name: 'Verificar e ingresar' }))
     await waitFor(() => expect(onIngresar).toHaveBeenLastCalledWith(
       'ana@example.org', 'CorrectHorseBattery123!', false, '123456',
     ))

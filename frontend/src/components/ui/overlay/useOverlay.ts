@@ -34,7 +34,10 @@ export function useOverlay<T extends HTMLElement = HTMLDivElement>(
     const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const liberarScroll = acquireBodyScrollLock()
     const capa = acquireDialogLayer()
-    const frame = window.requestAnimationFrame(() => titleRef.current?.focus())
+    const frame = window.requestAnimationFrame(() => {
+      const activeElement = document.activeElement
+      if (!dialogRef.current?.contains(activeElement)) titleRef.current?.focus()
+    })
 
     const manejarTeclado = (event: KeyboardEvent) => {
       // Cubierto por otra capa: no compite con el overlay superior por el foco ni por Escape.

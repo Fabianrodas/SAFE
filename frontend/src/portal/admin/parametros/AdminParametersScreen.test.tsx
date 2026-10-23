@@ -349,6 +349,7 @@ describe('AdminParametersScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Nuevo' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Código'), 'ROADMAP_FRONTEND_TEST')
+    expect(within(dialog).getByLabelText('Código')).toHaveValue('ROADMAP_FRONTEND_TEST')
     await user.type(within(dialog).getByLabelText('Nombre'), 'Obligación de prueba UI')
     await user.click(within(dialog).getByLabelText('Usa noveno dígito'))
     await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
