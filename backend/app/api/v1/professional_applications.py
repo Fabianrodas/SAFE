@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request, status
 from pydantic import ValidationError
 from python_multipart.exceptions import MultipartParseError
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.csrf import require_csrf_token
 from app.core.errors import BadRequestError, PayloadTooLargeError, UnprocessableError
@@ -134,6 +135,13 @@ async def post_professional_application(
                 scanner=scanner,
             )
     except MultipartParseError as exc:
+        raise BadRequestError(
+            "PROFESSIONAL_APPLICATION_MULTIPART_INVALID",
+            "El formulario de postulación no tiene un formato válido.",
+        ) from exc
+    except StarletteHTTPException as exc:
+        if exc.status_code != status.HTTP_400_BAD_REQUEST:
+            raise
         raise BadRequestError(
             "PROFESSIONAL_APPLICATION_MULTIPART_INVALID",
             "El formulario de postulación no tiene un formato válido.",
