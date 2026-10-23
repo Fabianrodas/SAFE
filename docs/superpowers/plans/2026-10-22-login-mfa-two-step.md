@@ -27,7 +27,7 @@
 - `frontend/src/routes/public.tsx`: mantiene el callback y el destino de navegación después de un login exitoso; no requiere cambios previstos.
 - `frontend/src/api/public.ts`: mantiene el payload actual `{ correo, password, recordarme, mfa_code }`; no requiere cambios previstos.
 
-## Tarea 1: separar visualmente credenciales y MFA
+## Task 1: separar visualmente credenciales y MFA
 
 **Archivos:**
 
@@ -48,7 +48,7 @@
 
 **Revisión entre tareas:** presentar el flujo de ambas pantallas y el diff para revisar antes de continuar con la navegación de regreso, manejo de errores MFA y foco.
 
-## Tarea 2: recuperación del flujo, foco y verificación de compilación
+## Task 2: recuperación del flujo, foco y verificación de compilación
 
 **Archivos:**
 
