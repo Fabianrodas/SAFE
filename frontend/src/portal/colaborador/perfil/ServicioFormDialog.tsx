@@ -132,7 +132,9 @@ export function ServicioFormDialog({
     const overflowAnterior = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
-    const frame = window.requestAnimationFrame(() => dialogTitleRef.current?.focus())
+    const frame = window.requestAnimationFrame(() => {
+      if (!dialogRef.current?.contains(document.activeElement)) dialogTitleRef.current?.focus()
+    })
 
     const manejarTeclado = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {

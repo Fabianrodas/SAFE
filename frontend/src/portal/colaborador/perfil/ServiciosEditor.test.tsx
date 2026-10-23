@@ -82,6 +82,29 @@ describe('ServiciosEditor backend integration', () => {
     }
   })
 
+  it('keeps focus in the service name when the delayed initial focus runs', async () => {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByText('Servicio real')
+
+    const pendingFrames: FrameRequestCallback[] = []
+    const requestAnimationFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      pendingFrames.push(callback)
+      return pendingFrames.length
+    })
+    await user.click(screen.getByRole('button', { name: 'Agregar servicio' }))
+    const nameField = within(screen.getByRole('dialog')).getByLabelText('Nombre')
+    await user.click(nameField)
+    await user.keyboard('Serv')
+
+    expect(pendingFrames).toHaveLength(1)
+    act(() => pendingFrames.forEach((callback) => callback(performance.now())))
+    expect(nameField).toHaveFocus()
+    await user.keyboard('icio nuevo')
+    expect(nameField).toHaveValue('Servicio nuevo')
+    requestAnimationFrame.mockRestore()
+  })
+
   it('keeps an ambiguous creation locked when a later retry fails before writing', async () => {
     const user = userEvent.setup()
     vi.mocked(createMyCollaboratorService)
