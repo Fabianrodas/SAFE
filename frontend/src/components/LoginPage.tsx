@@ -39,11 +39,11 @@ export function LoginPage({
     }
     setSubmitting(true)
     try {
-      await onIngresar(correo, password, recordarme, mfaCode || undefined)
+      await onIngresar(correo, password, recordarme, requiresMfa ? mfaCode : undefined)
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'MFA_CODE_REQUIRED') {
         setRequiresMfa(true)
-        setFormError('Ingresa el código de tu aplicación de autenticación.')
+        setFormError('')
         return
       }
       setFormError(error instanceof Error ? error.message : 'No pudimos iniciar sesión. Intenta nuevamente.')
@@ -65,9 +65,13 @@ export function LoginPage({
           </button>
 
           <h1 className="mt-8 font-display text-3xl font-extrabold text-navy-900">
-            Bienvenido de vuelta
+            {requiresMfa ? 'Verificación en dos pasos' : 'Bienvenido de vuelta'}
           </h1>
-          <p className="mt-2 text-sm text-ink-700">Ingresa con tu correo corporativo.</p>
+          <p className="mt-2 text-sm text-ink-700">
+            {requiresMfa
+              ? 'Ingresa el código de seis dígitos de tu aplicación autenticadora.'
+              : 'Ingresa con tu correo corporativo.'}
+          </p>
 
           {formError ? (
             <p role="alert" aria-live="polite" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
@@ -76,96 +80,103 @@ export function LoginPage({
           ) : null}
 
           <form className="mt-7 space-y-5" onSubmit={submitLogin}>
-            <div>
-              <Label htmlFor="login-email">Correo electrónico</Label>
-              <Input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                placeholder="tu@empresa.ec"
-                className="mt-1.5 h-11"
-                value={correo}
-                onChange={(e) => setCorreo(e.target.value)}
-                required
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="login-password">Contraseña</Label>
-              <div className="relative mt-1.5">
-                <Input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  className="h-11 pr-11"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-500 transition-colors hover:text-navy-600"
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
             {requiresMfa ? (
-              <div>
-                <Label htmlFor="login-mfa-code">Código de autenticación</Label>
-                <Input
-                  id="login-mfa-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={mfaCode}
-                  onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))}
-                  required
-                />
-              </div>
-            ) : null}
+              <>
+                <div>
+                  <Label htmlFor="login-mfa-code">Código de autenticación</Label>
+                  <Input
+                    id="login-mfa-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={mfaCode}
+                    onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))}
+                    required
+                  />
+                </div>
+                <Button type="submit" size="lg" className="w-full hover:scale-[1.01]" disabled={submitting}>
+                  {submitting ? 'Verificando…' : 'Verificar e ingresar'}
+                </Button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <Label htmlFor="login-email">Correo electrónico</Label>
+                  <Input
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="tu@empresa.ec"
+                    className="mt-1.5 h-11"
+                    value={correo}
+                    onChange={(e) => setCorreo(e.target.value)}
+                    required
+                  />
+                </div>
 
-          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700">
-                <Checkbox checked={recordarme} onCheckedChange={(checked) => setRecordarme(checked === true)} />
-                Recuérdame
-              </label>
-              <button
-                type="button"
-                onClick={onRecuperar}
-                className="text-sm font-semibold text-navy-500 transition-colors hover:text-navy-600 hover:underline"
-              >
-                ¿Olvidaste tu contraseña?
-              </button>
-            </div>
+                <div>
+                  <Label htmlFor="login-password">Contraseña</Label>
+                  <div className="relative mt-1.5">
+                    <Input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      placeholder="••••••••"
+                      className="h-11 pr-11"
+                      required
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-500 transition-colors hover:text-navy-600"
+                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
 
-            <Button type="submit" size="lg" className="w-full hover:scale-[1.01]" disabled={submitting}>
-              {submitting ? 'Ingresando…' : 'Ingresar'}
-            </Button>
+                <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700">
+                    <Checkbox checked={recordarme} onCheckedChange={(checked) => setRecordarme(checked === true)} />
+                    Recuérdame
+                  </label>
+                  <button
+                    type="button"
+                    onClick={onRecuperar}
+                    className="text-sm font-semibold text-navy-500 transition-colors hover:text-navy-600 hover:underline"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
 
-            <div className="flex items-center gap-3 text-xs text-ink-500">
-              <span className="h-px flex-1 bg-line" />
-              o continúa con
-              <span className="h-px flex-1 bg-line" />
-            </div>
+                <Button type="submit" size="lg" className="w-full hover:scale-[1.01]" disabled={submitting}>
+                  {submitting ? 'Ingresando…' : 'Ingresar'}
+                </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="w-full gap-2.5 hover:scale-[1.01]"
-            >
-              <GoogleIcon className="h-4.5 w-4.5" />
-              Continuar con Google
-            </Button>
+                <div className="flex items-center gap-3 text-xs text-ink-500">
+                  <span className="h-px flex-1 bg-line" />
+                  o continúa con
+                  <span className="h-px flex-1 bg-line" />
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="w-full gap-2.5 hover:scale-[1.01]"
+                >
+                  <GoogleIcon className="h-4.5 w-4.5" />
+                  Continuar con Google
+                </Button>
+              </>
+            )}
           </form>
 
-          <p className="mt-6 text-center text-sm text-ink-700">
+          {!requiresMfa ? <p className="mt-6 text-center text-sm text-ink-700">
             ¿No tienes cuenta?{' '}
             <button
               type="button"
@@ -174,7 +185,7 @@ export function LoginPage({
             >
               Crear cuenta
             </button>
-          </p>
+          </p> : null}
         </div>
       </div>
 
