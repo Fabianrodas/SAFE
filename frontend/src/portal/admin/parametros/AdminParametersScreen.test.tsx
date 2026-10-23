@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
@@ -346,10 +346,21 @@ describe('AdminParametersScreen', () => {
 
     const entityFilter = screen.getByRole('combobox', { name: 'Categoría' })
     await user.selectOptions(entityFilter, 'Obligaciones')
+    const pendingAnimationFrames: FrameRequestCallback[] = []
+    const requestAnimationFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      pendingAnimationFrames.push(callback)
+      return pendingAnimationFrames.length
+    })
     await user.click(screen.getByRole('button', { name: 'Nuevo' }))
     const dialog = screen.getByRole('dialog')
-    await user.type(within(dialog).getByLabelText('Código'), 'ROADMAP_FRONTEND_TEST')
-    expect(within(dialog).getByLabelText('Código')).toHaveValue('ROADMAP_FRONTEND_TEST')
+    const codeField = within(dialog).getByLabelText('Código')
+    await user.click(codeField)
+    await user.keyboard('ROA')
+    expect(pendingAnimationFrames).toHaveLength(1)
+    act(() => pendingAnimationFrames.forEach((callback) => callback(performance.now())))
+    await user.keyboard('DMAP_FRONTEND_TEST')
+    requestAnimationFrame.mockRestore()
+    expect(codeField).toHaveValue('ROADMAP_FRONTEND_TEST')
     await user.type(within(dialog).getByLabelText('Nombre'), 'Obligación de prueba UI')
     await user.click(within(dialog).getByLabelText('Usa noveno dígito'))
     await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')

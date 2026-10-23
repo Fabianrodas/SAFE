@@ -145,8 +145,14 @@ test('Admin operational audit resolves an incident and displays derived security
   await expect(alertDrawer).toContainText('No identificada')
   await expect(alertDrawer).toContainText('No disponible')
 
+  const reloadedAlerts = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/admin/security-alerts')
+      && response.request().method() === 'GET',
+  )
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Alertas de seguridad' })).toBeVisible()
+  expect((await reloadedAlerts).status()).toBe(200)
+  const reloadedAlertRow = page.getByRole('row').filter({ hasText: alertIp! })
+  await expect(reloadedAlertRow).toContainText('3 intentos')
   expect(operationStatuses).toEqual([503, 200, 200])
   expect(alertStatuses.every((status) => status === 200)).toBe(true)
   expect(resolveStatuses).toEqual([200])
