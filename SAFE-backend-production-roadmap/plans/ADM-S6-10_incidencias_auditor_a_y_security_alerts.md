@@ -50,14 +50,14 @@ Esta fase está **en curso**, no en `WAITING_USER_QA`: se guarda un punto interm
 - [x] **10. Integrar frontend solo cuando el backend focal esté verde.** Auditoría, incidencias, alertas y topbar conectados a la API sin fallback a seeds.
 - [x] **11. Tests focalizados por consola.** Backend operaciones/redaction 7/7; cobertura de API/frontend incluida en la regresión completa.
 - [x] **12. Regresión backend completa.** `backend/check.py`: 7/7 puertas; pytest 544/544.
-- [x] **13. Regresión frontend completa ejecutada.** En la revisión actual de HEAD, `build:ci` pasa y Vitest da 315/323; quedan 8 fallos en 4 suites ajenas a ADM-S6-10. La regresión no está verde y se registra como pendiente de triage antes de cerrar la fase.
+- [x] **13. Regresión frontend completa.** Sobre `main` 134a34a más la fase reanudada, `npm run test:run:ci` pasó 334/334 en 62 archivos; `npm run build:ci` y ESLint focal pasan. El test de login se alineó con MFA separado y el test Admin detectó/cubrió una carrera de foco que truncaba texto.
 - [x] **14. DB disposable check.** Upgrade limpio, integration suite y downgrade/upgrade 0030↔0031 pasaron; `safe_dev` quedó en 0031.
 - [x] **15. Revisar seguridad.** Anónimo/rol incorrecto, redacción, historial de solo lectura, umbrales/ventana, step-up, CSRF, idempotencia y 404 están cubiertos.
 - [x] **16. Browser QA del agente** según el bloque siguiente. Chrome DevTools MCP no estaba disponible; se usó el fallback Playwright documentado sobre API/DB reales y PostgreSQL desechable. Pasaron 18/18 escenarios del runner, incluido el flujo de esta fase.
 - [x] **17. Revisar `git diff` y `git diff --check`.** Sin whitespace errors ni cambios ajenos; revisión final repetida antes del commit.
 - [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Evidencia y pendientes de pausa registrados.
 - [x] **19. Commits enfocados.** UI, backend/migración y documentación se guardan en commits separados por instrucción del usuario.
-- [x] **20. Guardar punto seguro y esperar QA manual.** ADM-S6-10 sigue en curso: hay 8 fallos en la regresión Vitest completa de HEAD y falta QA manual del usuario. No pasar a ADM-S6-11.
+- [x] **20. Guardar punto seguro y continuar por instrucción expresa del usuario.** ADM-S6-10 queda completada por agente. QA manual pendiente acumulada, no aprobada; se pasa a ADM-S6-11 por autorización expresa de continuar el roadmap.
 
 ## Tests específicos esperados
 

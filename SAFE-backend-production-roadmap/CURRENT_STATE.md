@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## ADM-S6-10 cerrada por agente; inicio ADM-S6-11 (2026-10-23)
+
+- **Estado del roadmap:** ADM-S6-10 (64/86) supera sus gates automáticos y de agente. Se continúa con ADM-S6-11 (65/86) por la instrucción expresa del usuario; la QA manual acumulada sigue pendiente para el cierre global y no se registra como aprobada.
+- **Revisión de main:** rama de trabajo `codex/adm-s6-10-browser-qa` rebasada sobre `main` 134a34a. La fase ya tenía Browser QA con API/DB real: 18/18 escenarios, incluyendo permiso admin, step-up TOTP, resolución de incidencia, alertas derivadas, refresh y sin errores de consola/página.
+- **Regresión frontend actualizada:** Vitest controlado `npm run test:run:ci` pasó **334/334 en 62 archivos**. El runner tomó dos workers y evita cargar `vite.config.ts`; el intento `--maxWorkers=1` no aplica porque contradice los mínimos/máximos configurados. `npm run build:ci` pasó; ESLint focal sobre los tres archivos modificados pasó sin diagnósticos.
+- **Hallazgos corregidos:** se actualizó `LoginPage.test.tsx` al paso de verificación separado aprobado; `AdminParameterFormDialog` ahora conserva el foco del usuario si este ya entró a un campo antes del foco diferido al título. El test de obligación confirma que `ROADMAP_FRONTEND_TEST` llega íntegro a la API. La suite QR inicialmente resolvió una segunda copia de React por un symlink de desarrollo; se corrigió solo en `node_modules` ignorado del worktree, sin cambios de manifiestos.
+- **Commits de reanudación:** `a8fa121` Browser QA de ADM-S6-10 (rebased); `6a10f50` gate frontend (prueba login y fix de foco compartido). La revisión de tarea aprobó el cambio; los warnings React Router y un warning `scrollTo` de jsdom son heredados y no bloquean.
+- **QA manual:** permanece acumulada para el cierre global conforme a la instrucción de continuar; ADM-S6-10 queda marcada como completada por agente, con User QA pendiente.
+- **Siguiente acción:** iniciar investigación y baseline de ADM-S6-11; no iniciar ADM-S6-12 hasta pasar los gates de la fase 65/86.
+
 ## Revisión de main y reanudación ADM-S6-10 (2026-10-10)
 
 - **Sincronía Git:** `main`, `origin/main` y `FETCH_HEAD` coinciden en `b91c137` (`test(frontend): cubrir reintentos, errores y foco de las pantallas divididas`, 2026-10-04); se actualizó `origin/main` desde el remoto antes de comparar. El trabajo continúa aislado en `codex/adm-s6-10-browser-qa`.

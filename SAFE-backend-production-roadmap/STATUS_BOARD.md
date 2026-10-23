@@ -1,6 +1,6 @@
 # SAFE Backend Production — Status Board
 
-ADM-S6-10 (orden 64/86) sigue en curso. Browser QA del agente con API/DB real pasó (18/18 escenarios); quedan la QA manual del usuario y el triage de 8 fallos de Vitest completo observados en HEAD. Ver `CURRENT_STATE.md`; no avanzar a ADM-S6-11 hasta completar los gates pendientes.
+ADM-S6-11 (orden 65/86) está en curso. ADM-S6-10 supera sus gates automáticos y Browser QA; la QA manual de usuario permanece acumulada para el cierre global por instrucción expresa. Ver `CURRENT_STATE.md`; no avanzar a ADM-S6-12 hasta cerrar los gates de ADM-S6-11.
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
@@ -67,7 +67,7 @@ ADM-S6-10 (orden 64/86) sigue en curso. Browser QA del agente con API/DB real pa
 | ADM-S4-07 | Administrador | Origin Sprint 4 | Indicadores, benchmarks y conceptos | ✅ | ⬜ |
 | ADM-S5-08 | Administrador | Origin Sprint 5 | Escenarios y reglas de diagnóstico | ✅ | ⬜ |
 | ADM-S6-09 | Administrador | Sprint 6 | Tutoriales, comunicaciones y plantillas | ✅ | ⬜ |
-| ADM-S6-10 | Administrador | Sprint 6 | Incidencias, auditoría y security alerts | ⬜ | ⬜ |
+| ADM-S6-10 | Administrador | Sprint 6 | Incidencias, auditoría y security alerts | ✅ | ⬜ |
 | ADM-S6-11 | Administrador | Sprint 6 | Métricas administrativas agregadas | ⬜ | ⬜ |
 | ADM-S6-12 | Administrador | Sprint 6 | Configuración y operación admin final | ⬜ | ⬜ |
 | PROD-01 | Production / Cross-cutting | Post-Sprint hardening | Cliente OpenAPI y retiro progresivo de mocks | ⬜ | ⬜ |
