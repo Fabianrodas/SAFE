@@ -74,6 +74,7 @@ import {
   reviewAdminApplication,
   updateAdminManagedUserState,
   getAdminPlans,
+  getAdminDashboardMetrics,
   getAdminRolePermissions,
   getAdminNormativeCatalog,
   createAdminNormativeRecord,
@@ -1680,5 +1681,17 @@ describe('public SAFE API client', () => {
       headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-again' },
       credentials: 'include',
     })
+  })
+
+  it('loads typed aggregate dashboard metrics from the admin endpoint', async () => {
+    const payload = {
+      totals: { active_users: 4, registered_companies: 2, active_subscriptions: 1, validated_professionals: 3 },
+      monthly: [{ month: '2025-11', registrations: 1, subscriptions: 0 }],
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminDashboardMetrics()).resolves.toEqual(payload)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/dashboard-metrics', { credentials: 'include' })
   })
 })

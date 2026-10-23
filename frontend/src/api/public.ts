@@ -104,6 +104,20 @@ export type AdminAuthorization = {
   step_up_valid_until: string | null
 }
 
+export type AdminDashboardMetrics = {
+  totals: {
+    active_users: number
+    registered_companies: number
+    active_subscriptions: number
+    validated_professionals: number
+  }
+  monthly: Array<{
+    month: string
+    registrations: number
+    subscriptions: number
+  }>
+}
+
 export type AdminPlanDto = {
   id: string
   codigo: string
@@ -2159,6 +2173,10 @@ export function getAdminManagedUsers(
   if (input.state) query.set('estado', input.state)
   if (input.withoutCompany) query.set('sin_empresa', 'true')
   return request(`/admin/management/users?${query.toString()}`)
+}
+
+export function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics> {
+  return request('/admin/dashboard-metrics')
 }
 
 export function getAdminManagedCompanies(
