@@ -20,3 +20,8 @@
 - The MFA branch does not render credential inputs, remember-me, recovery, Google, or signup.
 - Expected MFA requirement clears `formError`; credentials remain only in React component state for retry.
 - No scope concerns identified. Back navigation, invalid-code cleanup, and focus management remain for Task 2.
+
+## Review follow-up
+
+- Applied the requested formatting-only indentation correction to the credentials branch in `LoginPage.tsx`.
+- `git diff --check` completed cleanly. No tests were run. Browser review is being handled separately by the parent task.
