@@ -28,6 +28,9 @@ from app.modules.admin.applications import (
     get_admin_application_file,
     list_admin_applications,
 )
+from app.modules.admin.dashboard_metrics import (
+    get_admin_dashboard_metrics as read_admin_dashboard_metrics,
+)
 from app.modules.admin.financial_catalog import (
     FinancialCollection,
     FinancialWrite,
@@ -154,6 +157,14 @@ AdminAccessRequired = Annotated[AdminAccess, Depends(require_admin_permission("A
 AdminStepUpRequired = Annotated[
     AdminAccess, Depends(require_admin_permission("ADMIN_ACCESS", step_up=True))
 ]
+
+
+@router.get("/dashboard-metrics", summary="Consultar métricas agregadas del panel Admin")
+async def get_admin_dashboard_metrics_endpoint(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, Any]:
+    return await read_admin_dashboard_metrics(uow.session)
 
 
 async def _create_financial_record(
