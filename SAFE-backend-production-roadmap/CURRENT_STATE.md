@@ -1,5 +1,18 @@
 # CURRENT STATE
 
+## ADM-S6-12 cerrada por agente; QA de usuario pendiente (2026-10-24)
+
+- **Estado:** `AGENT_DONE`; User QA sigue pendiente y no se registra como aprobada. El usuario autorizó continuar el roadmap aunque la QA manual acumulada quede pendiente.
+- **Alcance D60:** cuenta propia del administrador conectada mediante las APIs existentes: perfil, contraseña, MFA y preferencias personales. Los ajustes globales de seguridad, SMTP, recordatorios y datos operativos permanecen de solo lectura; no se agregaron modelos, migraciones ni endpoints globales.
+- **Revisión de main:** `git fetch origin main` confirmó que `main`, `origin/main` y `FETCH_HEAD` siguen en `c5829fb`. La rama de trabajo parte de ese mismo commit; no había cambios nuevos que incorporar.
+- **Commits enfocados:** `269a1a3` perfil Admin; `190125d` preferencias/seguridad; `2088255` reintento y cobertura; `37c095d` tipo de preferencias en fixture; `e4e0204` Browser QA de ajustes Admin. La documentación de cierre se registra en un commit separado.
+- **Regresión frontend:** Vitest **354/354 en 64 archivos**; build de producción `build:ci` PASS; ESLint focal de las pantallas de configuración y el spec Playwright PASS.
+- **Backend:** no se modificaron APIs productivas ni esquema en esta fase. El baseline completo previo sigue vigente (`backend/check.py`: 7/7 gates, pytest 549/549, Ruff, mypy 169 archivos, compileall y Alembic checks PASS). El runner E2E y sus pruebas focales pasan **7/7**, junto con Ruff.
+- **Browser QA de producción:** Playwright **1/1** PASS contra API y PostgreSQL local con administrador temporal MFA. Verificó login en dos pasos (403 challenge → 200), perfil propio (PATCH 200 y persistencia en `/auth/me`), preferencia (GET 200; PATCH 503 inyectado → reintento real 200 → persistencia tras recarga), contraseña incorrecta (401) y cambio exitoso (204, cierre de sesión y protección de ruta), y ausencia de controles globales editables. Build y runner finalizaron con código 0; fixtures desechables eliminados.
+- **Consola/navegador:** sin `pageerror` ni errores de consola adicionales. La lista exacta de mensajes `Failed to load resource` corresponde a las respuestas negativas deliberadas del recorrido (401/403/503), no a errores inesperados.
+- **QA manual:** queda pendiente para cierre global conforme a la autorización expresa de continuar. No marcar como aceptada por el usuario.
+- **Siguiente fase:** PROD-01 (67/86), retiro progresivo de mocks y cliente OpenAPI, sin convertir la QA manual pendiente en aprobada.
+
 ## ADM-S6-12 bloqueada por decisión de producto (2026-10-23)
 
 - **Estado:** `BLOCKED_DECISION`. No se ha iniciado implementación. `main`, `origin/main` y `codex/adm-s6-12-admin-settings` parten del commit `fa9ab81`.

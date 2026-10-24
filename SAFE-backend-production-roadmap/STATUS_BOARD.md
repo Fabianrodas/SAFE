@@ -1,6 +1,6 @@
 # SAFE Backend Production — Status Board
 
-ADM-S6-11 (orden 65/86) está completada por agente tras pasar regresiones y Browser QA. ADM-S6-12 (66/86) está `BLOCKED_DECISION`: definir si la fase conecta solo la cuenta propia del Admin o agrega persistencia/API para ajustes globales. No avanzar hasta resolver el gate. La QA manual acumulada sigue pendiente y no se registra como aprobada. Ver `CURRENT_STATE.md`.
+ADM-S6-11 (orden 65/86) y ADM-S6-12 (66/86) están completadas por agente tras pasar regresiones, revisiones independientes y Browser QA. La QA manual de ADM-S6-12 y fases anteriores sigue pendiente, sin marcarse como aprobada. Por la autorización explícita del usuario para continuar el roadmap, el siguiente foco es PROD-01 (67/86). D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
@@ -69,7 +69,7 @@ ADM-S6-11 (orden 65/86) está completada por agente tras pasar regresiones y Bro
 | ADM-S6-09 | Administrador | Sprint 6 | Tutoriales, comunicaciones y plantillas | ✅ | ⬜ |
 | ADM-S6-10 | Administrador | Sprint 6 | Incidencias, auditoría y security alerts | ✅ | ⬜ |
 | ADM-S6-11 | Administrador | Sprint 6 | Métricas administrativas agregadas | ✅ | ⬜ |
-| ADM-S6-12 | Administrador | Sprint 6 | Configuración y operación admin final | ⬜ | ⬜ |
+| ADM-S6-12 | Administrador | Sprint 6 | Configuración y operación admin final | ✅ | ⬜ |
 | PROD-01 | Production / Cross-cutting | Post-Sprint hardening | Cliente OpenAPI y retiro progresivo de mocks | ⬜ | ⬜ |
 | PROD-02 | Production / Cross-cutting | Post-Sprint hardening | Matriz de autorización completa | ⬜ | ⬜ |
 | PROD-03 | Production / Cross-cutting | Post-Sprint hardening | Rate limits, abuse controls, CORS/CSRF/headers | ⬜ | ⬜ |
