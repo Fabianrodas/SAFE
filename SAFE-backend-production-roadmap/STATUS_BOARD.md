@@ -1,6 +1,6 @@
 # SAFE Backend Production — Status Board
 
-ADM-S6-11 (orden 65/86) está completada por agente tras pasar regresiones y Browser QA; ADM-S6-12 es el siguiente trabajo activo por instrucción expresa de continuar. La QA manual de usuario permanece acumulada para el cierre global y no se registra como aprobada. Ver `CURRENT_STATE.md`.
+ADM-S6-11 (orden 65/86) está completada por agente tras pasar regresiones y Browser QA. ADM-S6-12 (66/86) está `BLOCKED_DECISION`: definir si la fase conecta solo la cuenta propia del Admin o agrega persistencia/API para ajustes globales. No avanzar hasta resolver el gate. La QA manual acumulada sigue pendiente y no se registra como aprobada. Ver `CURRENT_STATE.md`.
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|

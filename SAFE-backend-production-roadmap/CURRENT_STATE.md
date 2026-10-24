@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## ADM-S6-12 bloqueada por decisión de producto (2026-10-23)
+
+- **Estado:** `BLOCKED_DECISION`. No se ha iniciado implementación. `main`, `origin/main` y `codex/adm-s6-12-admin-settings` parten del commit `fa9ab81`.
+- **Baseline vigente en ese HEAD:** backend `backend/check.py` 7/7 puertas y 549/549 pruebas; frontend 339/339, `build:ci` y ESLint focal PASS. Corresponde al estado justo anterior a cualquier cambio de ADM-S6-12.
+- **Hallazgo del gate:** `AdminSettingsScreen` mezcla cuenta propia con políticas globales de contraseña/sesión, ajustes SMTP y recordatorios, además de versión/licencia/estado de servicios. `AdminEditAccountScreen` usa `AdminDataContext` y guarda solo en memoria. No hay API/modelo para esos ajustes globales.
+- **Capacidades persistidas disponibles:** `/api/v1/account` para la cuenta propia, `/account/password/change`, `/account/preferences` y `/account/mfa/*`; aplican a la identidad autenticada. No representan configuración global de SAFE.
+- **Decisión pendiente del usuario:** (a) limitar ADM-S6-12 a la cuenta propia del administrador, incluyendo las capacidades personales ya soportadas y dejando lo global de solo lectura/no editable; o (b) definir cuáles ajustes globales deben persistirse y su comportamiento antes de diseñar el contrato y almacenamiento.
+- **Estado de trabajo:** sin cambios de código; rama limpia creada desde `origin/main`. Se espera la respuesta a la pregunta de alcance. No avanzar ni registrar una decisión D64 hasta resolverla.
+
 ## ADM-S6-11 cerrada por agente; siguiente ADM-S6-12 (2026-10-23)
 
 - **Estado del roadmap:** ADM-S6-11 (65/86) completada por agente y revisión independiente. Se inicia ADM-S6-12 por la instrucción vigente de continuar el roadmap. La QA manual acumulada de usuario sigue pendiente y no se declara aprobada.
@@ -9,9 +18,9 @@
 - **Regresión frontend:** Vitest **339/339 en 63 archivos**, `build:ci` PASS y ESLint focal PASS. Las pruebas nuevas cubren carga, cifras API, ausencia de valores mock, doce meses con cruce de año, ceros y error/reintento.
 - **Browser QA:** Chrome/Playwright contra API y PostgreSQL local, usuario temporal MFA y fixtures eliminados. El E2E ADM-S6-11 focal pasó **1/1**: inyección 503, retry con GET real 200, cuatro totales, doce buckets, refresh 200 y consola/página sin errores.
 - **Ejecución ampliada:** el primer intento de los 19 E2E detectó una ruta errónea en el test nuevo, corregida y verificada con el pase focal anterior. También hubo un timeout de 90 s al navegar en el E2E preexistente de administración de usuarios; no forma parte de ADM-S6-11 y no fue reproducido de forma aislada. El gate de esta fase se verificó después con el E2E focal exitoso.
-- **Revisión y commits:** backend `4e39bc1` y frontend `5fe2b8e` aprobados por revisores independientes. Browser QA y actualización del roadmap se guardan en commits enfocados adicionales. Trabajo en `codex/adm-s6-11-admin-metrics`; se integrará a `main` y se hará push después de cerrar/revisar la fase.
+- **Revisión y commits:** backend `4e39bc1` y frontend `5fe2b8e` aprobados por revisores independientes. Browser QA y actualización del roadmap se guardaron en commits enfocados adicionales. Los cambios quedaron integrados y publicados en `main`/`origin/main` en `fa9ab81`.
 - **QA manual:** pendiente y acumulada para cierre global según autorización expresa previa; no cambia a aprobada por esta automatización.
-- **Siguiente acción:** leer el prompt/plan de ADM-S6-12, revisar su alcance y `main`, y comenzar esa fase sin alterar datos productivos.
+- **Siguiente acción:** esperar la resolución del gate ADM-S6-12 registrado al inicio de este archivo.
 
 ## ADM-S6-10 cerrada por agente; inicio ADM-S6-11 (2026-10-23)
 

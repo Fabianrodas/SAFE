@@ -30,6 +30,8 @@ Conectar configuración de admin y cerrar permisos/UX del portal.
 
 Any system-wide settings not represented in DB require decision, not generic JSON dump
 
+**Estado al 2026-10-23:** `BLOCKED_DECISION`. La pantalla actual ofrece controles globales de seguridad, SMTP, recordatorios y datos operativos que no tienen representación persistente; el perfil del administrador, contraseña, MFA y preferencias personales sí cuentan con APIs propias. El checkpoint superior en `CURRENT_STATE.md` registra las alternativas presentadas al usuario. No implementar ni cerrar el contrato hasta recibir la decisión.
+
 No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
