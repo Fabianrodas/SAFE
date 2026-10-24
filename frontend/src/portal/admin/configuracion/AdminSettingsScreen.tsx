@@ -1,165 +1,146 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { CheckCircle2, Info, KeyRound, Mail, Pencil, Save, ScrollText, User, X } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { CheckCircle2, Info, KeyRound, Mail, ScrollText, User } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/auth/AuthContext'
-import { useAdminData } from '@/portal/admin/data/AdminDataContext'
+import { changePassword, getAccountPreferences, updateAccountPreferences, type UserPreferences } from '@/api/public'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
 import { DOCUMENTOS_LEGALES } from '@/portal/configuracion/catalogo'
-import type { AdminSettings } from '@/portal/admin/types'
 import { AdminMfaEnrollmentScreen } from './AdminMfaEnrollmentScreen'
 import { AdminMfaSettings } from './AdminMfaSettings'
 
-type Errors = Record<string, string>
-const cloneSettings = (settings: AdminSettings) => JSON.parse(JSON.stringify(settings)) as AdminSettings
+type PasswordForm = { actual: string; nueva: string; confirma: string }
+const FRECUENCIAS: { value: UserPreferences['frecuencia_resumen']; label: string }[] = [
+  { value: 'NINGUNA', label: 'Ninguna' }, { value: 'SEMANAL', label: 'Semanal' }, { value: 'MENSUAL', label: 'Mensual' },
+]
+const PREFERENCES: { key: Exclude<keyof UserPreferences, 'frecuencia_resumen'>; label: string; description: string }[] = [
+  { key: 'notificaciones_internas', label: 'Notificaciones internas', description: 'Recibe avisos dentro de SAFE.' },
+  { key: 'notificaciones_correo', label: 'Notificaciones por correo', description: 'Recibe avisos en tu correo electrónico.' },
+  { key: 'recordatorios_tributarios', label: 'Recordatorios tributarios', description: 'Recibe recordatorios personales de obligaciones tributarias.' },
+  { key: 'notificaciones_contacto', label: 'Notificaciones de contacto', description: 'Recibe avisos relacionados con tus datos de contacto.' },
+  { key: 'notificaciones_suscripcion', label: 'Notificaciones de suscripción', description: 'Recibe avisos relacionados con tu suscripción.' },
+  { key: 'modo_guiado', label: 'Modo guiado', description: 'Muestra orientación contextual al usar SAFE.' },
+]
+const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback
 
-function SwitchRow({ title, description, value, onChange }: { title: string; description: string; value: boolean; onChange: (value: boolean) => void }) {
-  return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 last:border-0"><div><strong>{title}</strong><p>{description}</p></div><Switch checked={value} onCheckedChange={() => onChange(!value)} label={title} /></div>
+function SwitchRow({ title, description, value, disabled, onChange }: { title: string; description: string; value: boolean; disabled: boolean; onChange: () => void }) {
+  return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 last:border-0"><div><strong>{title}</strong><p>{description}</p></div><Switch checked={value} disabled={disabled} onCheckedChange={onChange} label={title} /></div>
 }
 
 export function AdminSettingsScreen() {
   const navigate = useNavigate()
-  const { user } = useAuth()
-  const { data } = useAdminData()
-  const { updateSettings } = useAdminData()
-  const [form, setForm] = useState<AdminSettings>(() => cloneSettings(data.settings))
-  const [errors, setErrors] = useState<Errors>({})
-  const [saved, setSaved] = useState(false)
-  const [documentoAbierto, setDocumentoAbierto] = useState<string | null>(null)
-  const savingRef = useRef(false)
+  const { user, logout } = useAuth()
   const baseId = useId().replace(/:/g, '')
-  const idFor = (field: string) => `${baseId}-${field}`
-  const resetSaved = () => setSaved(false)
-  useEffect(() => { setForm(cloneSettings(data.settings)); setErrors({}); savingRef.current = false }, [data.settings])
-  const set = (next: AdminSettings) => { setForm(next); resetSaved() }
-  const [editingSystem, setEditingSystem] = useState(false)
-  const validate = () => {
-    const next: Errors = {}
-    if (!Number.isFinite(Number(form.security.sessionMinutes)) || Number(form.security.sessionMinutes) < 5) next.sessionMinutes = 'La sesión debe durar al menos 5 minutos.'
-    if (!Number.isFinite(Number(form.security.maxFailedAttempts)) || Number(form.security.maxFailedAttempts) < 1) next.maxFailedAttempts = 'Ingresa al menos 1 intento fallido.'
-    setErrors(next)
-    const first = Object.keys(next)[0]
-    if (first) requestAnimationFrame(() => document.getElementById(idFor(first))?.focus())
-    return Object.keys(next).length === 0
+  const [preferences, setPreferences] = useState<UserPreferences | null>(null)
+  const [loadingPreferences, setLoadingPreferences] = useState(true)
+  const [preferencesError, setPreferencesError] = useState<string | null>(null)
+  const [savingPreference, setSavingPreference] = useState<keyof UserPreferences | null>(null)
+  const [preferencesSaved, setPreferencesSaved] = useState(false)
+  const [pwd, setPwd] = useState<PasswordForm>({ actual: '', nueva: '', confirma: '' })
+  const [pwdSaving, setPwdSaving] = useState(false)
+  const [pwdError, setPwdError] = useState<string | null>(null)
+  const [pwdValidation, setPwdValidation] = useState<string | null>(null)
+  const [documentoAbierto, setDocumentoAbierto] = useState<string | null>(null)
+
+  function loadPreferences() {
+    setLoadingPreferences(true)
+    setPreferencesError(null)
+    getAccountPreferences()
+      .then(setPreferences)
+      .catch((error: unknown) => setPreferencesError(errorMessage(error, 'No pudimos cargar tus preferencias.')))
+      .finally(() => setLoadingPreferences(false))
   }
-  const save = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (savingRef.current || !validate()) return
-    savingRef.current = true
-    updateSettings({ ...form, security: { ...form.security, sessionMinutes: Number(form.security.sessionMinutes), maxFailedAttempts: Number(form.security.maxFailedAttempts) } })
-    setEditingSystem(false)
-    setSaved(true)
-  }
-  const fieldError = (key: string) => errors[key] ? <p id={`${idFor(key)}-error`} role="alert">{errors[key]}</p> : null
-  const setSystem = (key: string, value: string) => set({ ...form, system: { ...form.system, [key]: value } })
+  useEffect(() => {
+    if (!user?.mfaHabilitado) return
+    let active = true
+    getAccountPreferences()
+      .then((value) => { if (active) setPreferences(value) })
+      .catch((error: unknown) => { if (active) setPreferencesError(errorMessage(error, 'No pudimos cargar tus preferencias.')) })
+      .finally(() => { if (active) setLoadingPreferences(false) })
+    return () => { active = false }
+  }, [user?.userId, user?.mfaHabilitado])
 
   if (!user) return null
   if (!user.mfaHabilitado) return <AdminMfaEnrollmentScreen />
 
-  return (
-    <>
-      <AdminPageHeader
-        title="Configuración"
-        description="Administra tu cuenta, la seguridad y las notificaciones del sistema."
-        actions={<AdminButton variant="primary" type="submit" form={`${baseId}-form`}><Save aria-hidden="true" size={16} />Guardar cambios</AdminButton>}
-      />
-      {saved ? (
-        <div role="status" aria-live="polite" className="mt-4 flex items-center justify-between gap-3 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950">
-          <span className="flex items-center gap-2"><CheckCircle2 aria-hidden="true" size={17} />Configuración guardada correctamente.</span>
-          <AdminButton size="icon" variant="ghost" onClick={() => setSaved(false)} aria-label="Cerrar confirmación"><X aria-hidden="true" size={16} /></AdminButton>
+  async function updatePreference<K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) {
+    if (!preferences || savingPreference) return
+    const previous = preferences
+    setPreferences({ ...previous, [key]: value })
+    setSavingPreference(key)
+    setPreferencesError(null)
+    setPreferencesSaved(false)
+    try {
+      const saved = await updateAccountPreferences({ [key]: value })
+      setPreferences(saved)
+      setPreferencesSaved(true)
+    } catch (error) {
+      setPreferences(previous)
+      setPreferencesError(errorMessage(error, 'No pudimos guardar esta preferencia.'))
+    } finally { setSavingPreference(null) }
+  }
+
+  async function submitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setPwdError(null)
+    setPwdValidation(null)
+    if (!pwd.actual || !pwd.nueva || pwd.nueva.length < 12 || pwd.nueva !== pwd.confirma) {
+      setPwdValidation(pwd.nueva.length < 12 ? 'La contraseña nueva debe tener al menos 12 caracteres.' : pwd.nueva !== pwd.confirma ? 'Las contraseñas no coinciden.' : 'Completa los campos de contraseña.')
+      return
+    }
+    setPwdSaving(true)
+    try {
+      await changePassword(pwd.actual, pwd.nueva)
+      await logout()
+      navigate('/login?password_changed=1', { replace: true })
+    } catch (error) { setPwdError(errorMessage(error, 'No pudimos cambiar la contraseña.')) }
+    finally { setPwdSaving(false) }
+  }
+
+  return <>
+    <AdminPageHeader title="Configuración" description="Administra tu cuenta, seguridad y preferencias personales." />
+    <AdminCard className="mt-5 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><User aria-hidden="true" size={19} /><div><h2>Cuenta</h2><p>Tus datos de acceso como administrador.</p></div></div><AdminButton variant="secondary" onClick={() => navigate('/app/configuracion/cuenta')}>Editar cuenta</AdminButton></div>
+      <dl className="detail-list mt-4"><div className="detail-row"><dt>Nombres</dt><dd>{user.nombres}</dd></div><div className="detail-row"><dt>Apellidos</dt><dd>{user.apellidos}</dd></div><div className="detail-row"><dt>Correo electrónico</dt><dd>{user.correo}</dd></div></dl>
+    </AdminCard>
+
+    <AdminCard className="mt-5 p-4">
+      <div className="flex items-start gap-3"><KeyRound aria-hidden="true" size={19} /><div><h2>Seguridad</h2><p>Protección de tu cuenta administrativa.</p></div></div>
+      <div className="mt-4"><AdminMfaSettings enabled={user.mfaHabilitado} /></div>
+      <h3 className="mt-5 text-base font-semibold">Cambiar contraseña</h3>
+      <form className="mt-3" onSubmit={(event) => void submitPassword(event)}>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="form-field"><label htmlFor={`${baseId}-pwd-current`}>Contraseña actual</label><input id={`${baseId}-pwd-current`} type="password" autoComplete="current-password" value={pwd.actual} onChange={(e) => setPwd({ ...pwd, actual: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor={`${baseId}-pwd-new`}>Contraseña nueva</label><input id={`${baseId}-pwd-new`} type="password" autoComplete="new-password" value={pwd.nueva} onChange={(e) => setPwd({ ...pwd, nueva: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor={`${baseId}-pwd-confirm`}>Confirma contraseña nueva</label><input id={`${baseId}-pwd-confirm`} type="password" autoComplete="new-password" value={pwd.confirma} onChange={(e) => setPwd({ ...pwd, confirma: e.target.value })} /></div>
         </div>
-      ) : null}
-
-      <AdminCard className="mt-5 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <User aria-hidden="true" size={19} />
-            <div>
-              <h2>Cuenta</h2>
-              <p>Tus datos de acceso como administrador.</p>
-            </div>
-          </div>
-          <AdminButton variant="secondary" onClick={() => navigate('/app/configuracion/cuenta')}>Editar cuenta</AdminButton>
-        </div>
-        <dl className="detail-list mt-4">
-          <div className="detail-row"><dt>Nombres</dt><dd>{data.admin.nombres}</dd></div>
-          <div className="detail-row"><dt>Apellidos</dt><dd>{data.admin.apellidos}</dd></div>
-          <div className="detail-row"><dt>Correo electrónico</dt><dd>{data.admin.correo}</dd></div>
-        </dl>
-      </AdminCard>
-
-      <form id={`${baseId}-form`} className="mt-5 space-y-5" onSubmit={save}>
-        <AdminCard className="p-4">
-          <div className="flex items-start gap-3"><KeyRound aria-hidden="true" size={19} /><div><h2>Seguridad</h2><p>Políticas globales para autenticación y sesiones.</p></div></div>
-          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div>
-              <SwitchRow title="Política de contraseñas fuertes" description="Exige una contraseña con mayor complejidad." value={form.security.strongPasswords} onChange={(value) => set({ ...form, security: { ...form.security, strongPasswords: value } })} />
-              <AdminMfaSettings enabled={user.mfaHabilitado} />
-            </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="form-field"><label htmlFor={idFor('sessionMinutes')}>Tiempo de sesión activa (min)</label><input id={idFor('sessionMinutes')} type="number" min="5" value={form.security.sessionMinutes} onChange={(event) => set({ ...form, security: { ...form.security, sessionMinutes: event.target.value as unknown as number } })} />{fieldError('sessionMinutes')}</div>
-              <div className="form-field"><label htmlFor={idFor('maxFailedAttempts')}>Intentos fallidos antes de bloqueo</label><input id={idFor('maxFailedAttempts')} type="number" min="1" value={form.security.maxFailedAttempts} onChange={(event) => set({ ...form, security: { ...form.security, maxFailedAttempts: event.target.value as unknown as number } })} />{fieldError('maxFailedAttempts')}</div>
-            </div>
-          </div>
-        </AdminCard>
-
-        <AdminCard className="p-4">
-          <div className="flex items-start gap-3"><Mail aria-hidden="true" size={19} /><div><h2>Notificaciones</h2><p>Configura el servicio de correo y los recordatorios automáticos.</p></div></div>
-          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <dl className="detail-list">
-              <div className="detail-row"><dt>Servidor SMTP</dt><dd>{form.notifications.smtpServer}</dd></div>
-              <div className="detail-row"><dt>Correo remitente</dt><dd>{form.notifications.sender}</dd></div>
-            </dl>
-            <div>
-              <SwitchRow title="Recordatorios automáticos" description="Envía recordatorios asociados a vencimientos y eventos configurados." value={form.notifications.remindersEnabled} onChange={(value) => set({ ...form, notifications: { ...form.notifications, remindersEnabled: value } })} />
-              <div className="flex flex-wrap items-center justify-between gap-3 py-3"><strong>Plantillas de correo</strong><Link to="/app/admin/alertas-contenido?tab=templates" className="admin-button admin-button--secondary admin-button--sm min-h-11">Gestionar plantillas</Link></div>
-            </div>
-          </div>
-        </AdminCard>
+        {pwdValidation && <p role="alert" className="mt-2">{pwdValidation}</p>}{pwdError && <p role="alert" className="mt-2">{pwdError}</p>}
+        <AdminButton type="submit" variant="primary" disabled={pwdSaving} className="mt-3">{pwdSaving ? 'Actualizando…' : 'Cambiar contraseña'}</AdminButton>
       </form>
+    </AdminCard>
 
-      <AdminCard className="mt-5 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3"><Info aria-hidden="true" size={19} /><div><h2>Información del sistema</h2><p>Versión y estado operativo de la plataforma.</p></div></div>
-          <AdminButton size="icon" variant="ghost" onClick={() => setEditingSystem((current) => !current)} aria-label={editingSystem ? 'Cerrar edición de información del sistema' : 'Editar información del sistema'}><Pencil aria-hidden="true" size={16} /></AdminButton>
-        </div>
-        {editingSystem ? (
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="form-field"><label htmlFor={idFor('system-version')}>Versión</label><input id={idFor('system-version')} value={form.system.version ?? ''} onChange={(event) => setSystem('version', event.target.value)} /></div>
-            <div className="form-field"><label htmlFor={idFor('system-license')}>Licencia</label><input id={idFor('system-license')} value={form.system.license ?? ''} onChange={(event) => setSystem('license', event.target.value)} /></div>
-            <div className="md:col-span-2"><AdminButton variant="primary" onClick={() => { updateSettings(form); setEditingSystem(false); setSaved(true) }}><Save aria-hidden="true" size={16} />Guardar información del sistema</AdminButton></div>
-          </div>
-        ) : (
-          <dl className="detail-list mt-4">
-            <div className="detail-row"><dt>Versión</dt><dd>SAFE {form.system.version ?? '—'}</dd></div>
-            <div className="detail-row"><dt>Última actualización</dt><dd>{form.system.lastUpdate ?? '—'}</dd></div>
-            <div className="detail-row"><dt>Licencia</dt><dd>{form.system.license ?? '—'}</dd></div>
-            <div className="detail-row"><dt>Estado de servicios</dt><dd>{[form.system.api, form.system.database, form.system.mail].every((value) => value === 'Operativo' || value === 'Operativa') ? 'Todos los servicios operativos' : 'Revisar servicios con incidencias'}</dd></div>
-          </dl>
-        )}
-      </AdminCard>
+    <AdminCard className="mt-5 p-4">
+      <div className="flex items-start gap-3"><Mail aria-hidden="true" size={19} /><div><h2>Preferencias personales</h2><p>Estas opciones se guardan en tu cuenta.</p></div></div>
+      {loadingPreferences && <p role="status" className="mt-4">Cargando tus preferencias…</p>}
+      {preferencesError && <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2"><span>{preferencesError}</span><AdminButton variant="secondary" onClick={() => void loadPreferences()}>Reintentar</AdminButton></div>}
+      {preferencesSaved && <p role="status" className="mt-3 flex items-center gap-2"><CheckCircle2 aria-hidden="true" size={16} />Preferencia guardada.</p>}
+      {preferences && !loadingPreferences && <div className="mt-3">
+        {PREFERENCES.map(({ key, label, description }) => <SwitchRow key={key} title={label} description={description} value={preferences[key]} disabled={savingPreference !== null} onChange={() => void updatePreference(key, !preferences[key])} />)}
+        <div className="form-field mt-3 max-w-sm"><label htmlFor={`${baseId}-frequency`}>Frecuencia del resumen</label><select id={`${baseId}-frequency`} value={preferences.frecuencia_resumen} disabled={savingPreference !== null} onChange={(event) => void updatePreference('frecuencia_resumen', event.target.value as UserPreferences['frecuencia_resumen'])}>{FRECUENCIAS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
+      </div>}
+    </AdminCard>
 
-      <AdminCard className="mt-5 overflow-hidden p-0">
-        <div className="flex items-start gap-3 p-4"><ScrollText aria-hidden="true" size={19} /><div><h2>Privacidad y legal</h2><p>Documentos legales que rigen el uso de SAFE.</p></div></div>
-        <Accordion type="single" collapsible className="px-4 pb-2" value={documentoAbierto ?? undefined} onValueChange={(v) => setDocumentoAbierto(v || null)}>
-          {DOCUMENTOS_LEGALES.map((doc) => (
-            <AccordionItem key={doc.id} value={doc.id}>
-              <AccordionTrigger className="text-left text-sm font-medium">{doc.titulo}</AccordionTrigger>
-              <AccordionContent className="text-sm">
-                <p>{doc.descripcion}</p>
-                {doc.href && (
-                  <a href={doc.href} target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-navy-600 hover:underline">
-                    Ver documento completo →
-                  </a>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-      </AdminCard>
-    </>
-  )
+    <AdminCard className="mt-5 p-4">
+      <div className="flex items-start gap-3"><Info aria-hidden="true" size={19} /><div><h2>Configuración global</h2><p>Información informativa para administradores.</p></div></div>
+      <p className="mt-4 rounded-md border border-line bg-surface-subtle p-3 text-sm">Los parámetros globales de seguridad, sesiones, correo SMTP, recordatorios generales, versión, licencia y estado de servicios están <strong>no disponibles para consulta o edición en esta versión</strong>.</p>
+      <div className="mt-4 border-t border-line pt-4"><h3 className="font-semibold">Comunicaciones y plantillas</h3><p className="mt-1 text-sm">Referencia de comunicaciones del sistema. La gestión no está disponible desde esta pantalla.</p></div>
+    </AdminCard>
+
+    <AdminCard className="mt-5 overflow-hidden p-0"><div className="flex items-start gap-3 p-4"><ScrollText aria-hidden="true" size={19} /><div><h2>Privacidad y legal</h2><p>Documentos legales que rigen el uso de SAFE.</p></div></div>
+      <Accordion type="single" collapsible className="px-4 pb-2" value={documentoAbierto ?? undefined} onValueChange={(v) => setDocumentoAbierto(v || null)}>{DOCUMENTOS_LEGALES.map((doc) => <AccordionItem key={doc.id} value={doc.id}><AccordionTrigger className="text-left text-sm font-medium">{doc.titulo}</AccordionTrigger><AccordionContent className="text-sm"><p>{doc.descripcion}</p>{doc.href && <a href={doc.href} target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-navy-600 hover:underline">Ver documento completo →</a>}</AccordionContent></AccordionItem>)}</Accordion>
+    </AdminCard>
+  </>
 }

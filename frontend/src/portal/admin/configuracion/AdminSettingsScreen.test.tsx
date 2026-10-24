@@ -1,51 +1,155 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import seed from '../data/semilla.json'
+import { changePassword, getAccountPreferences, updateAccountPreferences } from '@/api/public'
 import { AdminSettingsScreen } from './AdminSettingsScreen'
 
 const mocks = vi.hoisted(() => ({
-  user: { role: 'ADMIN' as const, mfaHabilitado: false },
-  data: {} as typeof seed,
-  updateSettings: vi.fn(),
-  logout: vi.fn(),
+  user: {
+    userId: 'admin-1', role: 'ADMIN' as const, nombres: 'Ada', apellidos: 'Lovelace',
+    correo: 'ada@example.org', telefono: '', pais: '', ciudad: '', iniciales: 'AL', mfaHabilitado: false,
+  },
+  logout: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: mocks.user, logout: mocks.logout }) }))
-vi.mock('@/portal/admin/data/AdminDataContext', () => ({
-  useAdminData: () => ({ data: mocks.data, updateSettings: mocks.updateSettings }),
+vi.mock('@/api/public', () => ({
+  changePassword: vi.fn(), getAccountPreferences: vi.fn(), updateAccountPreferences: vi.fn(),
 }))
 
+const prefs = {
+  notificaciones_internas: true,
+  notificaciones_correo: true,
+  recordatorios_tributarios: true,
+  notificaciones_contacto: false,
+  notificaciones_suscripcion: true,
+  frecuencia_resumen: 'SEMANAL' as const,
+  modo_guiado: false,
+}
+
+function Location() { return <output data-testid="location">{useLocation().pathname}{useLocation().search}</output> }
 function renderSettings() {
-  return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <AdminSettingsScreen />
-    </MemoryRouter>,
-  )
+  return render(<MemoryRouter initialEntries={['/app/admin/configuracion']}><Routes>
+    <Route path="/app/admin/configuracion" element={<><AdminSettingsScreen /><Location /></>} />
+    <Route path="/login" element={<Location />} />
+  </Routes></MemoryRouter>)
 }
 
 describe('AdminSettingsScreen', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     mocks.user.mfaHabilitado = false
-    mocks.data = seed
-    mocks.updateSettings.mockReset()
+    vi.mocked(getAccountPreferences).mockResolvedValue(prefs)
+    vi.mocked(updateAccountPreferences).mockResolvedValue(prefs)
+    vi.mocked(changePassword).mockResolvedValue(undefined)
   })
 
-  it('limita la pantalla de cuenta ADMIN sin MFA al enrolamiento propio', () => {
+  it('limita la cuenta ADMIN sin MFA al enrolamiento obligatorio', () => {
     renderSettings()
-
     expect(screen.getByRole('heading', { name: 'Protege tu cuenta administrativa' })).toBeInTheDocument()
     expect(screen.getByText('MFA es obligatorio para administradores')).toBeInTheDocument()
-    expect(screen.queryByText('Política de contraseñas fuertes')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar cuenta' })).not.toBeInTheDocument()
+    expect(getAccountPreferences).not.toHaveBeenCalled()
   })
 
-  it('reemplaza la política global simulada por el estado MFA de la cuenta', () => {
+  it('muestra los datos del admin autenticado y carga preferencias personales desde API', async () => {
     mocks.user.mfaHabilitado = true
     renderSettings()
+    expect(screen.getByText('Ada')).toBeInTheDocument()
+    expect(screen.getByText('Lovelace')).toBeInTheDocument()
+    expect(screen.getByText('ada@example.org')).toBeInTheDocument()
+    expect(await screen.findByRole('switch', { name: 'Notificaciones internas' })).toHaveAttribute('aria-checked', 'true')
+    expect(getAccountPreferences).toHaveBeenCalledOnce()
+    expect(screen.getByRole('switch', { name: 'Notificaciones por correo' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('switch', { name: 'Recordatorios tributarios' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('switch', { name: 'Notificaciones de contacto' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('switch', { name: 'Notificaciones de suscripción' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('switch', { name: 'Modo guiado' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('combobox', { name: 'Frecuencia del resumen' })).toHaveValue('SEMANAL')
+  })
 
-    expect(screen.getByText('MFA es obligatorio para administradores')).toBeInTheDocument()
-    expect(screen.getByText('Protegida con una aplicación TOTP.')).toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: 'MFA para administradores' })).not.toBeInTheDocument()
+  it('guarda un cambio de preferencia y revierte si el servidor rechaza', async () => {
+    mocks.user.mfaHabilitado = true
+    vi.mocked(updateAccountPreferences).mockRejectedValueOnce(new Error('No se pudo guardar.'))
+    renderSettings()
+    const toggle = await screen.findByRole('switch', { name: 'Notificaciones internas' })
+    fireEvent.click(toggle)
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar.')
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    expect(updateAccountPreferences).toHaveBeenCalledWith({ notificaciones_internas: false })
+  })
+
+  it('persiste la frecuencia seleccionada y refleja la respuesta del servidor', async () => {
+    mocks.user.mfaHabilitado = true
+    vi.mocked(updateAccountPreferences).mockResolvedValue({ ...prefs, frecuencia_resumen: 'MENSUAL' })
+    renderSettings()
+    const frequency = await screen.findByRole('combobox', { name: 'Frecuencia del resumen' })
+    fireEvent.change(frequency, { target: { value: 'MENSUAL' } })
+    await waitFor(() => expect(updateAccountPreferences).toHaveBeenCalledWith({ frecuencia_resumen: 'MENSUAL' }))
+    await waitFor(() => expect(frequency).toHaveValue('MENSUAL'))
+    expect(await screen.findByText('Preferencia guardada.')).toBeInTheDocument()
+  })
+
+  it('expone estado de carga mientras recupera preferencias', async () => {
+    mocks.user.mfaHabilitado = true
+    let resolvePreferences!: (value: typeof prefs) => void
+    vi.mocked(getAccountPreferences).mockReturnValue(new Promise((resolve) => { resolvePreferences = resolve }))
+    renderSettings()
+    expect(screen.getByText('Cargando tus preferencias…')).toBeInTheDocument()
+    await act(async () => { resolvePreferences(prefs) })
+    expect(await screen.findByRole('switch', { name: 'Modo guiado' })).toBeInTheDocument()
+  })
+
+  it('permite reintentar la carga de preferencias', async () => {
+    mocks.user.mfaHabilitado = true
+    vi.mocked(getAccountPreferences).mockRejectedValueOnce(new Error('Servicio no disponible.'))
+    renderSettings()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servicio no disponible.')
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('switch', { name: 'Modo guiado' })).toBeInTheDocument()
+    expect(getAccountPreferences).toHaveBeenCalledTimes(2)
+  })
+
+  it('cambia contraseña, cierra sesión y navega al login al completar', async () => {
+    mocks.user.mfaHabilitado = true
+    renderSettings()
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'CurrentPass123!' } })
+    fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'NewPassword123!' } })
+    fireEvent.change(screen.getByLabelText('Confirma contraseña nueva'), { target: { value: 'NewPassword123!' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    await waitFor(() => expect(changePassword).toHaveBeenCalledWith('CurrentPass123!', 'NewPassword123!'))
+    await waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce())
+    expect(await screen.findByTestId('location')).toHaveTextContent('/login?password_changed=1')
+  })
+
+  it('mantiene la sesión y muestra el error recuperable si falla el cambio de contraseña', async () => {
+    mocks.user.mfaHabilitado = true
+    vi.mocked(changePassword).mockRejectedValueOnce(new Error('Contraseña actual incorrecta.'))
+    renderSettings()
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'WrongPass123!' } })
+    fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'NewPassword123!' } })
+    fireEvent.change(screen.getByLabelText('Confirma contraseña nueva'), { target: { value: 'NewPassword123!' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contraseña actual incorrecta.')
+    expect(mocks.logout).not.toHaveBeenCalled()
+  })
+
+  it('valida longitud mínima y confirmación antes de invocar el cambio de contraseña', async () => {
+    mocks.user.mfaHabilitado = true
+    renderSettings()
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'CurrentPass123!' } })
+    fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'short' } })
+    fireEvent.change(screen.getByLabelText('Confirma contraseña nueva'), { target: { value: 'different' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña nueva debe tener al menos 12 caracteres.')
+    expect(changePassword).not.toHaveBeenCalled()
+  })
+
+  it('no presenta controles editables de configuración global', () => {
+    mocks.user.mfaHabilitado = true
+    renderSettings()
+    expect(screen.queryByRole('switch', { name: /Política de contraseñas|Recordatorios automáticos/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Editar información del sistema|Guardar cambios|Gestionar plantillas/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/solo lectura|no disponible/i)).toBeInTheDocument()
   })
 })
