@@ -1,30 +1,68 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ArrowLeft, Save } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { useAdminData } from '@/portal/admin/data/AdminDataContext'
+import { Link, useNavigate } from 'react-router-dom'
+import { updateAccount } from '@/api/public'
+import { useAuth } from '@/auth/AuthContext'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
 
 export function AdminEditAccountScreen() {
-  const { data, updateAdminProfile } = useAdminData()
-  const [nombres, setNombres] = useState(data.admin.nombres)
-  const [apellidos, setApellidos] = useState(data.admin.apellidos)
-  const [correo, setCorreo] = useState(data.admin.correo)
+  const navigate = useNavigate()
+  const { user, updateUser, logout } = useAuth()
+  const [nombres, setNombres] = useState(user?.nombres ?? '')
+  const [apellidos, setApellidos] = useState(user?.apellidos ?? '')
+  const [correo, setCorreo] = useState(user?.correo ?? '')
+  const [password, setPassword] = useState('')
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
   const baseId = useId().replace(/:/g, '')
   const idFor = (field: string) => `${baseId}-${field}`
+  const emailChanged = Boolean(user && correo.trim().toLowerCase() !== user.correo.toLowerCase())
 
-  const save = (event: FormEvent<HTMLFormElement>) => {
+  if (!user) return null
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!nombres.trim() || !apellidos.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
+    setError('')
+    const normalizedEmail = correo.trim().toLowerCase()
+    if (!nombres.trim() || !apellidos.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError('Completa nombres, apellidos y un correo válido.')
       return
     }
-    setError('')
-    updateAdminProfile({ nombres: nombres.trim(), apellidos: apellidos.trim(), correo: correo.trim() })
-    setSaved(true)
+    const changedEmail = normalizedEmail !== user.correo.toLowerCase()
+    if (changedEmail && !password) {
+      setError('Confirma tu contraseña actual para cambiar el correo.')
+      return
+    }
+
+    setSaving(true)
+    try {
+      const account = await updateAccount({
+        nombres: nombres.trim(),
+        apellidos: apellidos.trim(),
+        email: normalizedEmail,
+        ...(changedEmail ? { password } : {}),
+      })
+      updateUser({
+        nombres: account.nombres,
+        apellidos: account.apellidos,
+        correo: account.email,
+        telefono: account.telefono,
+        pais: account.pais,
+        ciudad: account.ciudad,
+      })
+      if (changedEmail && !account.email_verified) {
+        await logout()
+        navigate('/login', { replace: true })
+        return
+      }
+      navigate('/app/configuracion')
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'No pudimos guardar los cambios.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -40,7 +78,7 @@ export function AdminEditAccountScreen() {
         }
       />
       <AdminCard className="mt-5 p-4">
-        <form onSubmit={save}>
+        <form onSubmit={(event) => void save(event)}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="form-field">
               <label htmlFor={idFor('nombres')}>Nombres</label>
@@ -55,16 +93,23 @@ export function AdminEditAccountScreen() {
               <input id={idFor('correo')} type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} />
             </div>
           </div>
-          {error && <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{error}</p>}
-          {saved && !error && (
-            <p role="status" className="mt-3 text-sm font-semibold text-emerald-600">
-              Cuenta actualizada correctamente.
-            </p>
+          {emailChanged && (
+            <div className="form-field mt-4 max-w-sm">
+              <label htmlFor={idFor('current-password')}>Contraseña actual para confirmar el cambio de correo</label>
+              <input
+                id={idFor('current-password')}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
           )}
+          {error && <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{error}</p>}
           <div className="mt-4 flex justify-end gap-2">
-            <AdminButton variant="primary" type="submit">
+            <AdminButton variant="primary" type="submit" disabled={saving}>
               <Save aria-hidden="true" size={16} />
-              Guardar cambios
+              {saving ? 'Guardando…' : 'Guardar cambios'}
             </AdminButton>
           </div>
         </form>
