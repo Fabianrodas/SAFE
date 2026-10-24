@@ -59,6 +59,15 @@ def test_dashboard_only_browser_run_targets_only_the_admin_dashboard() -> None:
     ]
 
 
+def test_settings_only_browser_run_targets_only_admin_settings() -> None:
+    assert plan_browser_commands(
+        "npm.cmd", all_tests=False, production=True, settings_only=True
+    ) == [
+        ["npm.cmd", "run", "build:ci"],
+        ["npm.cmd", "run", "test:e2e", "--", "e2e/admin-settings.spec.ts"],
+    ]
+
+
 def test_production_servers_launch_as_direct_children_without_npm_wrappers() -> None:
     api_command, frontend_command = plan_browser_server_commands(
         "python.exe", "node", api_port="18000"

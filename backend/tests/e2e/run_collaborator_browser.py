@@ -1,6 +1,6 @@
 """Run real collaborator browser tests with isolated local fixtures and cleanup.
 
-From backend: python -m tests.e2e.run_collaborator_browser [--all] [--production]
+From backend: python -m tests.e2e.run_collaborator_browser [--all] [--production] [--settings-only]
 Requires migrated safe_dev and installed frontend/Chrome dependencies.
 Never prints passwords, activation links or the database URL.
 """
@@ -47,11 +47,18 @@ _APPLICATION_REVIEW_PDF = b"%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n"
 
 
 def plan_browser_commands(
-    npm: str, *, all_tests: bool, production: bool, dashboard_only: bool = False
+    npm: str,
+    *,
+    all_tests: bool,
+    production: bool,
+    dashboard_only: bool = False,
+    settings_only: bool = False,
 ) -> list[list[str]]:
     test_command = [npm, "run", "test:e2e"]
     build_command = [npm, "run", "build:ci"]
-    if dashboard_only:
+    if settings_only:
+        test_command += ["--", "e2e/admin-settings.spec.ts"]
+    elif dashboard_only:
         test_command += ["--", "e2e/admin-dashboard-metrics.spec.ts"]
     elif not all_tests:
         test_command += [
@@ -174,7 +181,13 @@ def _stop_browser_servers(processes: list[subprocess.Popen[bytes]]) -> None:
             process.wait(timeout=5)
 
 
-async def run(*, all_tests: bool, production: bool = False, dashboard_only: bool = False) -> int:
+async def run(
+    *,
+    all_tests: bool,
+    production: bool = False,
+    dashboard_only: bool = False,
+    settings_only: bool = False,
+) -> int:
     temporary_storage = tempfile.TemporaryDirectory(prefix="safe-admin-review-e2e-")
     temporary_root = Path(temporary_storage.name).resolve()
     temporary_root.relative_to(Path(tempfile.gettempdir()).resolve())
@@ -633,6 +646,7 @@ async def run(*, all_tests: bool, production: bool = False, dashboard_only: bool
                     all_tests=all_tests,
                     production=production,
                     dashboard_only=dashboard_only,
+                    settings_only=settings_only,
                 ):
                     command_environment = environment
                     if production and command[1:3] == ["run", "test:e2e"]:
@@ -776,6 +790,11 @@ if __name__ == "__main__":
         action="store_true",
         help="Run only the Admin dashboard metrics browser test.",
     )
+    parser.add_argument(
+        "--settings-only",
+        action="store_true",
+        help="Run only the Admin settings browser test.",
+    )
     arguments = parser.parse_args()
     raise SystemExit(
         asyncio.run(
@@ -783,6 +802,7 @@ if __name__ == "__main__":
                 all_tests=arguments.all,
                 production=arguments.production,
                 dashboard_only=arguments.dashboard_only,
+                settings_only=arguments.settings_only,
             )
         )
     )
