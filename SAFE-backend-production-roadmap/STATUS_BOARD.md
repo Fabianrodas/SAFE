@@ -1,6 +1,6 @@
 # SAFE Backend Production — Status Board
 
-ADM-S6-11 (orden 65/86) está en curso. ADM-S6-10 supera sus gates automáticos y Browser QA; la QA manual de usuario permanece acumulada para el cierre global por instrucción expresa. Ver `CURRENT_STATE.md`; no avanzar a ADM-S6-12 hasta cerrar los gates de ADM-S6-11.
+ADM-S6-11 (orden 65/86) está completada por agente tras pasar regresiones y Browser QA; ADM-S6-12 es el siguiente trabajo activo por instrucción expresa de continuar. La QA manual de usuario permanece acumulada para el cierre global y no se registra como aprobada. Ver `CURRENT_STATE.md`.
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
@@ -68,7 +68,7 @@ ADM-S6-11 (orden 65/86) está en curso. ADM-S6-10 supera sus gates automáticos 
 | ADM-S5-08 | Administrador | Origin Sprint 5 | Escenarios y reglas de diagnóstico | ✅ | ⬜ |
 | ADM-S6-09 | Administrador | Sprint 6 | Tutoriales, comunicaciones y plantillas | ✅ | ⬜ |
 | ADM-S6-10 | Administrador | Sprint 6 | Incidencias, auditoría y security alerts | ✅ | ⬜ |
-| ADM-S6-11 | Administrador | Sprint 6 | Métricas administrativas agregadas | ⬜ | ⬜ |
+| ADM-S6-11 | Administrador | Sprint 6 | Métricas administrativas agregadas | ✅ | ⬜ |
 | ADM-S6-12 | Administrador | Sprint 6 | Configuración y operación admin final | ⬜ | ⬜ |
 | PROD-01 | Production / Cross-cutting | Post-Sprint hardening | Cliente OpenAPI y retiro progresivo de mocks | ⬜ | ⬜ |
 | PROD-02 | Production / Cross-cutting | Post-Sprint hardening | Matriz de autorización completa | ⬜ | ⬜ |

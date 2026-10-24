@@ -31,6 +31,7 @@ Este archivo existe para que un agente nuevo pueda abrir una pantalla y saber **
 | `/app/admin/alertas-contenido` | seed de referencia, solo lectura | notifications/content | ADM-S6-09 | D04 cerrado revisable: sin persistir, publicar ni enviar comunicaciones/plantillas |
 | `/app/admin/incidencias-auditoria` | `GET /api/v1/admin/operations-audit` (páginas de 100) y `POST /api/v1/admin/operations-audit/incidents/{id}/resolve` | ops/audit | ADM-S6-10 | historial persistido e inmutable; resolución de incidencia con ADMIN_ACCESS, step-up TOTP y CSRF; valores sensibles redactados |
 | `/app/admin/alertas-seguridad` + topbar Admin | `GET /api/v1/admin/security-alerts` | ops/security | ADM-S6-10 + D05 | alertas derivadas de fallos consecutivos por IP; umbral 3/10 min, éxito reinicia secuencia, sin cuenta ni geolocalización inferidas |
+| `/app/dashboard` (Admin) | `GET /api/v1/admin/dashboard-metrics` | admin/identity/company/billing/marketplace | ADM-S6-11 | `ADMIN_ACCESS`; cuatro totales y doce meses agregados; sin campos personales; carga/error/reintento; actividad reciente sigue fuera de alcance |
 
 ## Regla de integración progresiva
 

@@ -1,5 +1,18 @@
 # CURRENT STATE
 
+## ADM-S6-11 cerrada por agente; siguiente ADM-S6-12 (2026-10-23)
+
+- **Estado del roadmap:** ADM-S6-11 (65/86) completada por agente y revisión independiente. Se inicia ADM-S6-12 por la instrucción vigente de continuar el roadmap. La QA manual acumulada de usuario sigue pendiente y no se declara aprobada.
+- **Contrato implementado:** `GET /api/v1/admin/dashboard-metrics`, protegido por `ADMIN_ACCESS`, solo lectura y una consulta agregada. Devuelve cuatro totales actuales y doce buckets mensuales en `America/Guayaquil`; la respuesta no incluye datos personales/financieros. No requirió migración.
+- **Frontend:** `/app/dashboard` consume el endpoint tipado; conserva las cuatro tarjetas, aclara que son totales actuales y reemplaza el mock solo para los KPIs/gráfico. Muestra carga, error y reintento sin fallback a cifras sembradas. La actividad reciente sigue fuera de alcance.
+- **Regresión backend posterior a la implementación:** `backend/check.py` **7/7 puertas**; pytest **549/549**; Ruff check/formato, mypy (169 archivos), compileall y Alembic heads/current PASS (head `0031_admin_ops_audit_indexes`).
+- **Regresión frontend:** Vitest **339/339 en 63 archivos**, `build:ci` PASS y ESLint focal PASS. Las pruebas nuevas cubren carga, cifras API, ausencia de valores mock, doce meses con cruce de año, ceros y error/reintento.
+- **Browser QA:** Chrome/Playwright contra API y PostgreSQL local, usuario temporal MFA y fixtures eliminados. El E2E ADM-S6-11 focal pasó **1/1**: inyección 503, retry con GET real 200, cuatro totales, doce buckets, refresh 200 y consola/página sin errores.
+- **Ejecución ampliada:** el primer intento de los 19 E2E detectó una ruta errónea en el test nuevo, corregida y verificada con el pase focal anterior. También hubo un timeout de 90 s al navegar en el E2E preexistente de administración de usuarios; no forma parte de ADM-S6-11 y no fue reproducido de forma aislada. El gate de esta fase se verificó después con el E2E focal exitoso.
+- **Revisión y commits:** backend `4e39bc1` y frontend `5fe2b8e` aprobados por revisores independientes. Browser QA y actualización del roadmap se guardan en commits enfocados adicionales. Trabajo en `codex/adm-s6-11-admin-metrics`; se integrará a `main` y se hará push después de cerrar/revisar la fase.
+- **QA manual:** pendiente y acumulada para cierre global según autorización expresa previa; no cambia a aprobada por esta automatización.
+- **Siguiente acción:** leer el prompt/plan de ADM-S6-12, revisar su alcance y `main`, y comenzar esa fase sin alterar datos productivos.
+
 ## ADM-S6-10 cerrada por agente; inicio ADM-S6-11 (2026-10-23)
 
 - **Estado del roadmap:** ADM-S6-10 (64/86) supera sus gates automáticos y de agente. Se continúa con ADM-S6-11 (65/86) por la instrucción expresa del usuario; la QA manual acumulada sigue pendiente para el cierre global y no se registra como aprobada.

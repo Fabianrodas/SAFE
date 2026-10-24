@@ -34,26 +34,26 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(adm-s6-11): métricas administrativas agregadas` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **1. Reconstruir contexto.** Git status/log, roadmap, contrato de DB, prompt, estado y superficies leídos; ADM-S2-02 ya estaba implementada.
+- [x] **2. Baseline antes de cambiar código.** Frontend 335/335 + build; backend inicial 544/544 y 7/7 puertas.
+- [x] **3. Capturar comportamiento actual.** Identificadas las cifras/gráfico sembrados en el dashboard y registrados en el brief antes de reemplazarlos.
+- [x] **4. Definir contrato mínimo.** Tipos/respuesta, ADMIN_ACCESS, agregados temporales y estados de carga/error/reintento documentados en `.superpowers/sdd/ADM-S6-11_admin_metrics/`.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Backend unit/integration, API authorization/privacy y frontend contract/screen; E2E browser añadido.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** El implementador verificó rojo antes de conectar API y pantalla.
+- [x] **7. Implementar dominio/application primero.** Servicio agregado conserva SQL de lectura acotado y ruta fina.
+- [x] **8. Implementar persistencia/migración solo si hace falta.** No hizo falta migración.
+- [x] **9. Implementar endpoint/adapters.** Endpoint `GET /api/v1/admin/dashboard-metrics` con `ADMIN_ACCESS`, una consulta y salida solo agregada.
+- [x] **10. Integrar frontend cuando backend focal estaba verde.** Dashboard usa la API tipada, sin cifras mock para las cuatro tarjetas ni el gráfico.
+- [x] **11. Tests focalizados.** Frontend 70/70; backend API 4/4; runner E2E unitario 6/6.
+- [x] **12. Regresión backend completa.** `backend/check.py`: 7/7; pytest 549/549; Alembic head/current 0031.
+- [x] **13. Regresión frontend completa.** Vitest 339/339; `build:ci` y ESLint focal PASS.
+- [x] **14. DB disposable check.** No hubo cambios de schema; E2E con actor/fixtures efímeros en `safe_dev`, limpiados por el runner.
+- [x] **15. Revisar seguridad.** 401 anónimo, 403 rol Empresa, ADMIN_ACCESS, respuesta agregada y ausencia de campos privados comprobados.
+- [x] **16. Browser QA del agente.** E2E focal 1/1 con API/DB real, respuesta 503 recuperable, 200, 12 meses, recarga, consola/página limpias.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Cambios limitados al endpoint, dashboard, E2E y documentación; los checks pasaron.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Se documenta evidencia, limitación del intento ampliado y siguiente fase.
+- [x] **19. Commits enfocados y revisados.** Backend `4e39bc1`, frontend `5fe2b8e`; los commits de Browser QA y documentación se completan en el cierre de fase.
+- [x] **20. Registrar `WAITING_USER_QA` acumulada.** QA manual continúa pendiente, no aprobada; por autorización expresa de continuar, se abre ADM-S6-12.
 
 ## Tests específicos esperados
 
