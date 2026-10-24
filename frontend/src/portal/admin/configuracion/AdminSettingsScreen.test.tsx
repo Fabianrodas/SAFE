@@ -79,6 +79,38 @@ describe('AdminSettingsScreen', () => {
     expect(updateAccountPreferences).toHaveBeenCalledWith({ notificaciones_internas: false })
   })
 
+  it('reintenta el PATCH rechazado con el mismo valor y confirma al guardar', async () => {
+    mocks.user.mfaHabilitado = true
+    vi.mocked(updateAccountPreferences)
+      .mockRejectedValueOnce(new Error('No se pudo guardar.'))
+      .mockResolvedValueOnce({ ...prefs, notificaciones_internas: false })
+    renderSettings()
+    fireEvent.click(await screen.findByRole('switch', { name: 'Notificaciones internas' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar.')
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(updateAccountPreferences).toHaveBeenNthCalledWith(2, { notificaciones_internas: false }))
+    expect(await screen.findByText('Preferencia guardada.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Notificaciones internas' })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('restaura preferencias guardadas al desmontar y volver a montar la pantalla', async () => {
+    mocks.user.mfaHabilitado = true
+    let serverPreferences = prefs
+    vi.mocked(getAccountPreferences).mockImplementation(async () => serverPreferences)
+    vi.mocked(updateAccountPreferences).mockImplementation(async (patch) => {
+      serverPreferences = { ...serverPreferences, ...patch }
+      return serverPreferences
+    })
+    const firstRender = renderSettings()
+    fireEvent.click(await screen.findByRole('switch', { name: 'Notificaciones internas' }))
+    await screen.findByText('Preferencia guardada.')
+    expect(screen.getByRole('switch', { name: 'Notificaciones internas' })).toHaveAttribute('aria-checked', 'false')
+    firstRender.unmount()
+    renderSettings()
+    expect(await screen.findByRole('switch', { name: 'Notificaciones internas' })).toHaveAttribute('aria-checked', 'false')
+    expect(getAccountPreferences).toHaveBeenCalledTimes(2)
+  })
+
   it('persiste la frecuencia seleccionada y refleja la respuesta del servidor', async () => {
     mocks.user.mfaHabilitado = true
     vi.mocked(updateAccountPreferences).mockResolvedValue({ ...prefs, frecuencia_resumen: 'MENSUAL' })
@@ -142,6 +174,10 @@ describe('AdminSettingsScreen', () => {
     fireEvent.change(screen.getByLabelText('Confirma contraseña nueva'), { target: { value: 'different' } })
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña nueva debe tener al menos 12 caracteres.')
+    const newPassword = screen.getByLabelText('Contraseña nueva')
+    expect(newPassword).toHaveAttribute('aria-invalid', 'true')
+    expect(newPassword).toHaveAttribute('aria-describedby', expect.stringContaining('pwd-validation'))
+    expect(newPassword).toHaveFocus()
     expect(changePassword).not.toHaveBeenCalled()
   })
 

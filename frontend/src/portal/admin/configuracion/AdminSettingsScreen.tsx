@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/auth/AuthContext'
-import { changePassword, getAccountPreferences, updateAccountPreferences, type UserPreferences } from '@/api/public'
+import { changePassword, getAccountPreferences, updateAccountPreferences, type PreferencePatch, type UserPreferences } from '@/api/public'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
@@ -37,6 +37,8 @@ export function AdminSettingsScreen() {
   const [preferences, setPreferences] = useState<UserPreferences | null>(null)
   const [loadingPreferences, setLoadingPreferences] = useState(true)
   const [preferencesError, setPreferencesError] = useState<string | null>(null)
+  const [preferencesErrorKind, setPreferencesErrorKind] = useState<'load' | 'save' | null>(null)
+  const [failedPreferencePatch, setFailedPreferencePatch] = useState<PreferencePatch | null>(null)
   const [savingPreference, setSavingPreference] = useState<keyof UserPreferences | null>(null)
   const [preferencesSaved, setPreferencesSaved] = useState(false)
   const [pwd, setPwd] = useState<PasswordForm>({ actual: '', nueva: '', confirma: '' })
@@ -48,9 +50,13 @@ export function AdminSettingsScreen() {
   function loadPreferences() {
     setLoadingPreferences(true)
     setPreferencesError(null)
+    setPreferencesErrorKind(null)
     getAccountPreferences()
       .then(setPreferences)
-      .catch((error: unknown) => setPreferencesError(errorMessage(error, 'No pudimos cargar tus preferencias.')))
+      .catch((error: unknown) => {
+        setPreferencesError(errorMessage(error, 'No pudimos cargar tus preferencias.'))
+        setPreferencesErrorKind('load')
+      })
       .finally(() => setLoadingPreferences(false))
   }
   useEffect(() => {
@@ -58,7 +64,12 @@ export function AdminSettingsScreen() {
     let active = true
     getAccountPreferences()
       .then((value) => { if (active) setPreferences(value) })
-      .catch((error: unknown) => { if (active) setPreferencesError(errorMessage(error, 'No pudimos cargar tus preferencias.')) })
+      .catch((error: unknown) => {
+        if (active) {
+          setPreferencesError(errorMessage(error, 'No pudimos cargar tus preferencias.'))
+          setPreferencesErrorKind('load')
+        }
+      })
       .finally(() => { if (active) setLoadingPreferences(false) })
     return () => { active = false }
   }, [user?.userId, user?.mfaHabilitado])
@@ -67,20 +78,37 @@ export function AdminSettingsScreen() {
   if (!user.mfaHabilitado) return <AdminMfaEnrollmentScreen />
 
   async function updatePreference<K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) {
+    await savePreferencePatch({ [key]: value })
+  }
+
+  async function savePreferencePatch(patch: PreferencePatch) {
     if (!preferences || savingPreference) return
     const previous = preferences
-    setPreferences({ ...previous, [key]: value })
+    const key = Object.keys(patch)[0] as keyof UserPreferences
+    setPreferences({ ...previous, ...patch })
     setSavingPreference(key)
     setPreferencesError(null)
+    setPreferencesErrorKind(null)
     setPreferencesSaved(false)
     try {
-      const saved = await updateAccountPreferences({ [key]: value })
+      const saved = await updateAccountPreferences(patch)
       setPreferences(saved)
+      setFailedPreferencePatch(null)
       setPreferencesSaved(true)
     } catch (error) {
       setPreferences(previous)
       setPreferencesError(errorMessage(error, 'No pudimos guardar esta preferencia.'))
+      setPreferencesErrorKind('save')
+      setFailedPreferencePatch(patch)
     } finally { setSavingPreference(null) }
+  }
+
+  function retryPreferences() {
+    if (preferencesErrorKind === 'save' && failedPreferencePatch) {
+      void savePreferencePatch(failedPreferencePatch)
+      return
+    }
+    loadPreferences()
   }
 
   async function submitPassword(event: FormEvent<HTMLFormElement>) {
@@ -89,6 +117,8 @@ export function AdminSettingsScreen() {
     setPwdValidation(null)
     if (!pwd.actual || !pwd.nueva || pwd.nueva.length < 12 || pwd.nueva !== pwd.confirma) {
       setPwdValidation(pwd.nueva.length < 12 ? 'La contraseña nueva debe tener al menos 12 caracteres.' : pwd.nueva !== pwd.confirma ? 'Las contraseñas no coinciden.' : 'Completa los campos de contraseña.')
+      const firstInvalidId = !pwd.actual ? `${baseId}-pwd-current` : (!pwd.nueva || pwd.nueva.length < 12) ? `${baseId}-pwd-new` : `${baseId}-pwd-confirm`
+      document.getElementById(firstInvalidId)?.focus()
       return
     }
     setPwdSaving(true)
@@ -113,11 +143,11 @@ export function AdminSettingsScreen() {
       <h3 className="mt-5 text-base font-semibold">Cambiar contraseña</h3>
       <form className="mt-3" onSubmit={(event) => void submitPassword(event)}>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="form-field"><label htmlFor={`${baseId}-pwd-current`}>Contraseña actual</label><input id={`${baseId}-pwd-current`} type="password" autoComplete="current-password" value={pwd.actual} onChange={(e) => setPwd({ ...pwd, actual: e.target.value })} /></div>
-          <div className="form-field"><label htmlFor={`${baseId}-pwd-new`}>Contraseña nueva</label><input id={`${baseId}-pwd-new`} type="password" autoComplete="new-password" value={pwd.nueva} onChange={(e) => setPwd({ ...pwd, nueva: e.target.value })} /></div>
-          <div className="form-field"><label htmlFor={`${baseId}-pwd-confirm`}>Confirma contraseña nueva</label><input id={`${baseId}-pwd-confirm`} type="password" autoComplete="new-password" value={pwd.confirma} onChange={(e) => setPwd({ ...pwd, confirma: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor={`${baseId}-pwd-current`}>Contraseña actual</label><input id={`${baseId}-pwd-current`} type="password" autoComplete="current-password" value={pwd.actual} aria-invalid={Boolean(pwdValidation && !pwd.actual)} aria-describedby={pwdValidation && !pwd.actual ? `${baseId}-pwd-validation` : undefined} onChange={(e) => setPwd({ ...pwd, actual: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor={`${baseId}-pwd-new`}>Contraseña nueva</label><input id={`${baseId}-pwd-new`} type="password" autoComplete="new-password" value={pwd.nueva} aria-invalid={Boolean(pwdValidation && (!pwd.nueva || pwd.nueva.length < 12))} aria-describedby={pwdValidation && (!pwd.nueva || pwd.nueva.length < 12) ? `${baseId}-pwd-validation` : undefined} onChange={(e) => setPwd({ ...pwd, nueva: e.target.value })} /></div>
+          <div className="form-field"><label htmlFor={`${baseId}-pwd-confirm`}>Confirma contraseña nueva</label><input id={`${baseId}-pwd-confirm`} type="password" autoComplete="new-password" value={pwd.confirma} aria-invalid={Boolean(pwdValidation && pwd.nueva !== pwd.confirma)} aria-describedby={pwdValidation && pwd.nueva !== pwd.confirma ? `${baseId}-pwd-validation` : undefined} onChange={(e) => setPwd({ ...pwd, confirma: e.target.value })} /></div>
         </div>
-        {pwdValidation && <p role="alert" className="mt-2">{pwdValidation}</p>}{pwdError && <p role="alert" className="mt-2">{pwdError}</p>}
+        {pwdValidation && <p id={`${baseId}-pwd-validation`} role="alert" className="mt-2">{pwdValidation}</p>}{pwdError && <p role="alert" className="mt-2">{pwdError}</p>}
         <AdminButton type="submit" variant="primary" disabled={pwdSaving} className="mt-3">{pwdSaving ? 'Actualizando…' : 'Cambiar contraseña'}</AdminButton>
       </form>
     </AdminCard>
@@ -125,7 +155,7 @@ export function AdminSettingsScreen() {
     <AdminCard className="mt-5 p-4">
       <div className="flex items-start gap-3"><Mail aria-hidden="true" size={19} /><div><h2>Preferencias personales</h2><p>Estas opciones se guardan en tu cuenta.</p></div></div>
       {loadingPreferences && <p role="status" className="mt-4">Cargando tus preferencias…</p>}
-      {preferencesError && <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2"><span>{preferencesError}</span><AdminButton variant="secondary" onClick={() => void loadPreferences()}>Reintentar</AdminButton></div>}
+      {preferencesError && <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2"><span>{preferencesError}</span><AdminButton variant="secondary" onClick={retryPreferences}>Reintentar</AdminButton></div>}
       {preferencesSaved && <p role="status" className="mt-3 flex items-center gap-2"><CheckCircle2 aria-hidden="true" size={16} />Preferencia guardada.</p>}
       {preferences && !loadingPreferences && <div className="mt-3">
         {PREFERENCES.map(({ key, label, description }) => <SwitchRow key={key} title={label} description={description} value={preferences[key]} disabled={savingPreference !== null} onChange={() => void updatePreference(key, !preferences[key])} />)}
