@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { changePassword, getAccountPreferences, updateAccountPreferences } from '@/api/public'
+import { changePassword, getAccountPreferences, updateAccountPreferences, type UserPreferences } from '@/api/public'
 import { AdminSettingsScreen } from './AdminSettingsScreen'
 
 const mocks = vi.hoisted(() => ({
@@ -95,7 +95,7 @@ describe('AdminSettingsScreen', () => {
 
   it('restaura preferencias guardadas al desmontar y volver a montar la pantalla', async () => {
     mocks.user.mfaHabilitado = true
-    let serverPreferences = prefs
+    let serverPreferences: UserPreferences = prefs
     vi.mocked(getAccountPreferences).mockImplementation(async () => serverPreferences)
     vi.mocked(updateAccountPreferences).mockImplementation(async (patch) => {
       serverPreferences = { ...serverPreferences, ...patch }
