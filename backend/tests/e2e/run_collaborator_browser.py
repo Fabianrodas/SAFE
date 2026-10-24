@@ -46,10 +46,14 @@ _ADMIN_BROWSER_PASSWORD = "Test-Password-639!"  # noqa: S105 - disposable local 
 _APPLICATION_REVIEW_PDF = b"%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n"
 
 
-def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> list[list[str]]:
+def plan_browser_commands(
+    npm: str, *, all_tests: bool, production: bool, dashboard_only: bool = False
+) -> list[list[str]]:
     test_command = [npm, "run", "test:e2e"]
     build_command = [npm, "run", "build:ci"]
-    if not all_tests:
+    if dashboard_only:
+        test_command += ["--", "e2e/admin-dashboard-metrics.spec.ts"]
+    elif not all_tests:
         test_command += [
             "--",
             "e2e/collaborator-profile.spec.ts",
@@ -57,6 +61,7 @@ def plan_browser_commands(npm: str, *, all_tests: bool, production: bool) -> lis
             "e2e/admin-simulation-catalog.spec.ts",
             "e2e/admin-tutorials.spec.ts",
             "e2e/admin-operations-audit.spec.ts",
+            "e2e/admin-dashboard-metrics.spec.ts",
             "e2e/admin-user-management.spec.ts",
             "e2e/admin-application-review.spec.ts",
             "e2e/collaborator-dashboard.spec.ts",
@@ -169,7 +174,7 @@ def _stop_browser_servers(processes: list[subprocess.Popen[bytes]]) -> None:
             process.wait(timeout=5)
 
 
-async def run(*, all_tests: bool, production: bool = False) -> int:
+async def run(*, all_tests: bool, production: bool = False, dashboard_only: bool = False) -> int:
     temporary_storage = tempfile.TemporaryDirectory(prefix="safe-admin-review-e2e-")
     temporary_root = Path(temporary_storage.name).resolve()
     temporary_root.relative_to(Path(tempfile.gettempdir()).resolve())
@@ -587,6 +592,9 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                     SAFE_E2E_OPERATIONS_INCIDENT_ID=str(operations_incident_id),
                     SAFE_E2E_OPERATIONS_INCIDENT_CODE=operations_incident_code,
                     SAFE_E2E_OPERATIONS_ALERT_IP=operations_alert_ip,
+                    SAFE_E2E_DASHBOARD_ADMIN_EMAIL=management_admin_email,
+                    SAFE_E2E_DASHBOARD_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
+                    SAFE_E2E_DASHBOARD_ADMIN_TOTP_SECRET=management_admin_secret,
                     SAFE_E2E_SIMULATION_RESULT_CODE="E2E_RESULT",
                     SAFE_E2E_TUTORIAL_ADMIN_EMAIL=tutorial_admin_email,
                     SAFE_E2E_TUTORIAL_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
@@ -621,7 +629,10 @@ async def run(*, all_tests: bool, production: bool = False) -> int:
                 if not npm:
                     raise RuntimeError("npm is required for browser tests.")
                 for command in plan_browser_commands(
-                    npm, all_tests=all_tests, production=production
+                    npm,
+                    all_tests=all_tests,
+                    production=production,
+                    dashboard_only=dashboard_only,
                 ):
                     command_environment = environment
                     if production and command[1:3] == ["run", "test:e2e"]:
@@ -760,5 +771,18 @@ if __name__ == "__main__":
     parser.add_argument(
         "--production", action="store_true", help="Build fresh assets and test Vite preview."
     )
+    parser.add_argument(
+        "--dashboard-only",
+        action="store_true",
+        help="Run only the Admin dashboard metrics browser test.",
+    )
     arguments = parser.parse_args()
-    raise SystemExit(asyncio.run(run(all_tests=arguments.all, production=arguments.production)))
+    raise SystemExit(
+        asyncio.run(
+            run(
+                all_tests=arguments.all,
+                production=arguments.production,
+                dashboard_only=arguments.dashboard_only,
+            )
+        )
+    )

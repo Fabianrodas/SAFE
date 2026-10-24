@@ -37,6 +37,7 @@ def test_focal_production_run_includes_admin_and_collaborator_flows() -> None:
         "e2e/admin-simulation-catalog.spec.ts",
         "e2e/admin-tutorials.spec.ts",
         "e2e/admin-operations-audit.spec.ts",
+        "e2e/admin-dashboard-metrics.spec.ts",
         "e2e/admin-user-management.spec.ts",
         "e2e/admin-application-review.spec.ts",
         "e2e/collaborator-dashboard.spec.ts",
@@ -46,6 +47,15 @@ def test_focal_production_run_includes_admin_and_collaborator_flows() -> None:
         "e2e/collaborator-requests.spec.ts",
         "e2e/collaborator-responses.spec.ts",
         "e2e/collaborator-notifications.spec.ts",
+    ]
+
+
+def test_dashboard_only_browser_run_targets_only_the_admin_dashboard() -> None:
+    assert plan_browser_commands(
+        "npm.cmd", all_tests=False, production=True, dashboard_only=True
+    ) == [
+        ["npm.cmd", "run", "build:ci"],
+        ["npm.cmd", "run", "test:e2e", "--", "e2e/admin-dashboard-metrics.spec.ts"],
     ]
 
 
