@@ -186,7 +186,17 @@ export type AdminSimulationCatalog = {
 
 export type AdminTutorialState = components['schemas']['AdminTutorialWrite']['estado']
 export type AdminTutorialAudience = components['schemas']['AdminTutorialWrite']['audiencia']
-export type AdminTutorialWrite = components['schemas']['AdminTutorialWrite']
+type GeneratedAdminTutorialWrite = components['schemas']['AdminTutorialWrite']
+export type AdminTutorialWrite = Omit<
+  GeneratedAdminTutorialWrite,
+  'descripcion' | 'url_miniatura' | 'duracion_segundos' | 'estado' | 'orden_visualizacion'
+> & {
+  descripcion: string
+  url_miniatura: string | null
+  duracion_segundos: number | null
+  estado: GeneratedAdminTutorialWrite['estado']
+  orden_visualizacion: number
+}
 export type AdminTutorialDto = components['schemas']['AdminTutorialResponse']
 export type AdminTutorialCatalog = components['schemas']['AdminTutorialCatalogResponse']
 

@@ -62,12 +62,8 @@ def test_exported_schema_contains_admin_tutorial_catalog_response() -> None:
     assert catalog["modules"]["items"] == {
         "$ref": "#/components/schemas/AdminTutorialModuleResponse"
     }
-    assert catalog["tutorials"]["items"] == {
-        "$ref": "#/components/schemas/AdminTutorialResponse"
-    }
-    assert catalog["audits"]["items"] == {
-        "$ref": "#/components/schemas/AdminTutorialAuditResponse"
-    }
+    assert catalog["tutorials"]["items"] == {"$ref": "#/components/schemas/AdminTutorialResponse"}
+    assert catalog["audits"]["items"] == {"$ref": "#/components/schemas/AdminTutorialAuditResponse"}
     module_properties = models["AdminTutorialModuleResponse"]["properties"]
     assert set(module_properties) == {
         "codigo",
