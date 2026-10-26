@@ -184,42 +184,11 @@ export type AdminSimulationCatalog = {
   audits: AdminNormativeCatalog['audits']
 }
 
-export type AdminTutorialState = 'BORRADOR' | 'PUBLICADO' | 'OCULTO'
-export type AdminTutorialAudience = 'EMPRESA' | 'COLABORADOR' | 'TODOS'
-export type AdminTutorialWrite = {
-  modulo: string
-  titulo: string
-  descripcion: string
-  categoria: string
-  audiencia: AdminTutorialAudience
-  url_video: string
-  url_miniatura: string | null
-  duracion_segundos: number | null
-  estado: AdminTutorialState
-  orden_visualizacion: number
-}
-export type AdminTutorialDto = AdminTutorialWrite & {
-  id: string
-  modulo_nombre: string | null
-  created_at: string
-  updated_at: string
-  published_at: string | null
-  created_by: string | null
-  updated_by: string | null
-}
-export type AdminTutorialCatalog = {
-  modules: Array<{ codigo: string; nombre: string; descripcion: string | null; activo: boolean }>
-  tutorials: AdminTutorialDto[]
-  audits: Array<{
-    id: string
-    usuario_id: string | null
-    registro_id: string
-    accion: 'INSERT' | 'UPDATE' | 'DELETE'
-    valores_anteriores: Record<string, unknown> | null
-    valores_nuevos: Record<string, unknown> | null
-    created_at: string
-  }>
-}
+export type AdminTutorialState = components['schemas']['AdminTutorialWrite']['estado']
+export type AdminTutorialAudience = components['schemas']['AdminTutorialWrite']['audiencia']
+export type AdminTutorialWrite = components['schemas']['AdminTutorialWrite']
+export type AdminTutorialDto = components['schemas']['AdminTutorialResponse']
+export type AdminTutorialCatalog = components['schemas']['AdminTutorialCatalogResponse']
 
 export type AdminOperationalIncident = {
   id: string
@@ -2195,7 +2164,7 @@ export function getAdminSimulationCatalog(): Promise<AdminSimulationCatalog> {
 }
 
 export function getAdminTutorialCatalog(): Promise<AdminTutorialCatalog> {
-  return request<AdminTutorialCatalog>('/admin/tutorials')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/tutorials'))
 }
 
 export function getAdminOperationsAudit(offset = 0): Promise<AdminOperationsAuditPage> {
@@ -2218,41 +2187,25 @@ export function getAdminSecurityAlerts(): Promise<AdminSecurityAlertsResponse> {
   return request<AdminSecurityAlertsResponse>('/admin/security-alerts')
 }
 
-export async function createAdminTutorial(input: AdminTutorialWrite): Promise<AdminTutorialDto> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminTutorialDto>('/admin/tutorials', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(input),
-  })
+export function createAdminTutorial(input: AdminTutorialWrite): Promise<AdminTutorialDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/tutorials', { body: input }))
 }
 
-export async function updateAdminTutorial(
+export function updateAdminTutorial(
   id: string,
   input: AdminTutorialWrite,
 ): Promise<AdminTutorialDto> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminTutorialDto>(`/admin/tutorials/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(input),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.PUT(
+    '/api/v1/admin/tutorials/{tutorial_id}',
+    { params: { path: { tutorial_id: id } }, body: input },
+  ))
 }
 
-export async function deleteAdminTutorial(id: string): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<null>(`/admin/tutorials/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-  })
+export function deleteAdminTutorial(id: string): Promise<void> {
+  return getCompanyOpenApiResponse<void>(() => apiClient.DELETE(
+    '/api/v1/admin/tutorials/{tutorial_id}',
+    { params: { path: { tutorial_id: id } } },
+  ))
 }
 
 export async function createAdminSimulationRecord(

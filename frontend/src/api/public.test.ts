@@ -580,7 +580,7 @@ describe('admin simulation catalog API', () => {
 })
 
 describe('admin tutorial catalog API', () => {
-  it('loads the aggregate and sends CSRF-protected tutorial CRUD requests', async () => {
+  it('loads the typed aggregate and sends CSRF-protected tutorial CRUD requests', async () => {
     const catalog = { modules: [{ codigo: 'TUTORIALES', nombre: 'Tutoriales' }], tutorials: [], audits: [] }
     const created = { id: 'tutorial-1', titulo: 'Tutorial API' }
     const updated = { ...created, estado: 'PUBLICADO' }
@@ -604,20 +604,45 @@ describe('admin tutorial catalog API', () => {
     await expect(updateAdminTutorial('tutorial/1', input)).resolves.toEqual(updated)
     await expect(deleteAdminTutorial('tutorial/1')).resolves.toBeUndefined()
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/tutorials', {
-      credentials: 'include',
+    const requests = [fetchMock.mock.calls[0]?.[0], fetchMock.mock.calls[2]?.[0],
+      fetchMock.mock.calls[4]?.[0], fetchMock.mock.calls[6]?.[0]]
+    expect(requests.map(request => request instanceof Request ? new URL(request.url).pathname : request))
+      .toEqual([
+        '/api/v1/admin/tutorials',
+        '/api/v1/admin/tutorials',
+        '/api/v1/admin/tutorials/tutorial%2F1',
+        '/api/v1/admin/tutorials/tutorial%2F1',
+      ])
+    const [read, create, update, remove] = requests as Request[]
+    expect(read.method).toBe('GET')
+    expect(read.credentials).toBe('include')
+    expect(create.method).toBe('POST')
+    expect(create.credentials).toBe('include')
+    expect(create.headers.get('X-CSRF-Token')).toBe('csrf-tutorial')
+    await expect(create.text()).resolves.toBe(JSON.stringify(input))
+    expect(update.method).toBe('PUT')
+    expect(update.credentials).toBe('include')
+    expect(update.headers.get('X-CSRF-Token')).toBe('csrf-tutorial')
+    expect(remove.method).toBe('DELETE')
+    expect(remove.credentials).toBe('include')
+    expect(remove.headers.get('X-CSRF-Token')).toBe('csrf-tutorial')
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/security/csrf-token', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/security/csrf-token', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(6, '/api/v1/security/csrf-token', { credentials: 'include' })
+  })
+
+  it('normalizes typed tutorial API errors with status and API code', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: { code: 'ADMIN_TUTORIAL_NOT_FOUND', message: 'No encontramos el tutorial.' },
+    }), { status: 404 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminTutorialCatalog()).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      code: 'ADMIN_TUTORIAL_NOT_FOUND',
+      status: 404,
+      message: 'No encontramos el tutorial.',
     })
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/admin/tutorials', expect.objectContaining({
-      method: 'POST', body: JSON.stringify(input),
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-tutorial' }),
-    }))
-    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/admin/tutorials/tutorial%2F1', expect.objectContaining({
-      method: 'PUT', body: JSON.stringify(input),
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-tutorial' }),
-    }))
-    expect(fetchMock).toHaveBeenNthCalledWith(7, '/api/v1/admin/tutorials/tutorial%2F1', expect.objectContaining({
-      method: 'DELETE', headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-tutorial' }),
-    }))
   })
 })
 
