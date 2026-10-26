@@ -4911,6 +4911,320 @@
         "title": "CollaboratorSpecialtyResponse",
         "type": "object"
       },
+      "CompanyDashboardFinancial": {
+        "additionalProperties": false,
+        "properties": {
+          "has_data": {
+            "title": "Has Data",
+            "type": "boolean"
+          },
+          "latest_period": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Period"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyDashboardTrendPoint"
+            },
+            "title": "Trend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "has_data",
+          "latest_period",
+          "trend"
+        ],
+        "title": "CompanyDashboardFinancial",
+        "type": "object"
+      },
+      "CompanyDashboardIndicator": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "semaphore": {
+            "anyOf": [
+              {
+                "enum": [
+                  "VERDE",
+                  "AMARILLO",
+                  "ROJO",
+                  "NO_DISPONIBLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semaphore"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "enum": [
+                  "up",
+                  "down"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "value",
+          "unit",
+          "semaphore",
+          "trend"
+        ],
+        "title": "CompanyDashboardIndicator",
+        "type": "object"
+      },
+      "CompanyDashboardKpis": {
+        "additionalProperties": false,
+        "properties": {
+          "income_change_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Income Change Percent"
+          },
+          "monthly_income": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Income"
+          },
+          "next_obligation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanyDashboardObligation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "working_capital": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Working Capital"
+          }
+        },
+        "required": [
+          "monthly_income",
+          "income_change_percent",
+          "working_capital",
+          "next_obligation"
+        ],
+        "title": "CompanyDashboardKpis",
+        "type": "object"
+      },
+      "CompanyDashboardObligation": {
+        "additionalProperties": false,
+        "properties": {
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "estimated_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Amount"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDIENTE",
+              "PROXIMA",
+              "VENCIDA"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "period",
+          "due_date",
+          "estimated_amount",
+          "status"
+        ],
+        "title": "CompanyDashboardObligation",
+        "type": "object"
+      },
+      "CompanyDashboardObligations": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyDashboardObligation"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "outstanding_count": {
+            "title": "Outstanding Count",
+            "type": "integer"
+          },
+          "upcoming_count": {
+            "title": "Upcoming Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "outstanding_count",
+          "upcoming_count",
+          "items"
+        ],
+        "title": "CompanyDashboardObligations",
+        "type": "object"
+      },
+      "CompanyDashboardResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "financial": {
+            "$ref": "#/components/schemas/CompanyDashboardFinancial"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyDashboardIndicator"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/CompanyDashboardKpis"
+          },
+          "obligations": {
+            "$ref": "#/components/schemas/CompanyDashboardObligations"
+          }
+        },
+        "required": [
+          "company_id",
+          "financial",
+          "kpis",
+          "indicators",
+          "obligations"
+        ],
+        "title": "CompanyDashboardResponse",
+        "type": "object"
+      },
+      "CompanyDashboardTrendPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "expenses": {
+            "title": "Expenses",
+            "type": "string"
+          },
+          "income": {
+            "title": "Income",
+            "type": "string"
+          },
+          "net_income": {
+            "title": "Net Income",
+            "type": "string"
+          },
+          "period": {
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "income",
+          "expenses",
+          "net_income"
+        ],
+        "title": "CompanyDashboardTrendPoint",
+        "type": "object"
+      },
       "CompanyDemoResponse": {
         "properties": {
           "dataset": {
@@ -14141,9 +14455,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Company Dashboard Endpoint Api V1 Companies  Company Id  Dashboard Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CompanyDashboardResponse"
                 }
               }
             },

@@ -26,7 +26,7 @@ from app.modules.companies.schemas import (
 )
 from app.modules.finance.dashboard import get_company_dashboard
 from app.modules.finance.diagnostics import get_company_diagnostic
-from app.modules.finance.schemas import CompanyDiagnosticResponse
+from app.modules.finance.schemas import CompanyDashboardResponse, CompanyDiagnosticResponse
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.notifications.schemas import ReminderPatchRequest, ReminderResponse
 from app.modules.notifications.service import update_reminder
@@ -60,7 +60,11 @@ async def get_companies(uow: Uow, authenticated: CurrentSession) -> list[Company
     return await list_owned_companies(uow.session, authenticated.user_id, active_id)
 
 
-@router.get("/{company_id}/dashboard", summary="Consultar resumen agregado de una empresa propia")
+@router.get(
+    "/{company_id}/dashboard",
+    response_model=CompanyDashboardResponse,
+    summary="Consultar resumen agregado de una empresa propia",
+)
 async def get_company_dashboard_endpoint(
     company_id: UUID, uow: Uow, authenticated: CurrentSession
 ) -> dict[str, object]:

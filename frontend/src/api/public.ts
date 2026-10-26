@@ -1,5 +1,6 @@
 import type { ServiceIconKey } from '@/portal/colaborador/iconos-servicio'
-import { ApiRequestError } from './client'
+import { apiClient, ApiRequestError } from './client'
+import type { paths } from './generated/schema'
 export { ApiRequestError } from './client'
 
 export type LegalDocument = {
@@ -1140,70 +1141,19 @@ export type FinancialIndicatorHistoryRecord = {
   }[]
 }
 
-export type CompanyDashboard = {
-  company_id: string
-  financial: {
-    has_data: boolean
-    latest_period: string | null
-    trend: { period: string; income: string; expenses: string; net_income: string }[]
-  }
-  kpis: {
-    monthly_income: string | null
-    income_change_percent: string | null
-    working_capital: string | null
-    next_obligation: CompanyDashboardObligation | null
-  }
-  indicators: {
-    code: string
-    name: string
-    value: string | null
-    unit: string | null
-    semaphore: PersistedFinancialIndicator['semaforo']
-    trend: 'up' | 'down' | null
-  }[]
-  obligations: {
-    outstanding_count: number
-    upcoming_count: number
-    items: CompanyDashboardObligation[]
-  }
-}
+export type CompanyDashboard =
+  paths['/api/v1/companies/{company_id}/dashboard']['get']['responses'][200]['content']['application/json']
 
-export type CompanyDiagnostic = {
-  company_id: string
-  status: 'NO_FINANCIAL_DATA' | 'REGLAS_NO_VALIDADA'
-  financial_record: { id: string; periodo: string; version: number } | null
-  score: string | null
-  coverage: { available_indicators: number; total_indicators: number; percentage: string | null }
-  strengths: string[]
-  risks: string[]
-  recommendations: string[]
-  professional_review_required: null
-  professional_review_status: 'NOT_CONFIGURED'
-  evidence: {
-    id: string
-    codigo: string
-    factor: string
-    nombre: string
-    unidad: string | null
-    valor: string | null
-    semaforo: string | null
-    formula_version: string
-    formula: string
-  }[]
-  disclaimer: string
-}
+export type CompanyDiagnostic =
+  paths['/api/v1/companies/{company_id}/diagnostic']['get']['responses'][200]['content']['application/json']
 
-export type CompanyDashboardObligation = {
-  id: string
-  name: string
-  period: string
-  due_date: string
-  estimated_amount: string | null
-  status: 'PENDIENTE' | 'PROXIMA' | 'VENCIDA'
-}
+export type CompanyDashboardObligation = CompanyDashboard['obligations']['items'][number]
 
 export function getCompanyDiagnostic(companyId: string): Promise<CompanyDiagnostic> {
-  return request<CompanyDiagnostic>(`/companies/${companyId}/diagnostic`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/diagnostic',
+    { params: { path: { company_id: companyId } } },
+  ))
 }
 
 export type CompanyObligationItem = {
@@ -1362,11 +1312,38 @@ const companyDashboardRequests = new Map<string, Promise<CompanyDashboard>>()
 export function getCompanyDashboard(companyId: string): Promise<CompanyDashboard> {
   const existing = companyDashboardRequests.get(companyId)
   if (existing) return existing
-  const pending = request<CompanyDashboard>(
-    `/companies/${encodeURIComponent(companyId)}/dashboard`,
-  ).finally(() => { companyDashboardRequests.delete(companyId) })
+  const pending = getCompanyOpenApiResponse<CompanyDashboard>(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/dashboard',
+    { params: { path: { company_id: companyId } } },
+  )).finally(() => { companyDashboardRequests.delete(companyId) })
   companyDashboardRequests.set(companyId, pending)
   return pending
+}
+
+async function getCompanyOpenApiResponse<T>(
+  read: () => Promise<{ data?: unknown; error?: unknown; response: Response }>,
+): Promise<T> {
+  try {
+    const { data, error, response } = await read()
+    if (!response.ok || error !== undefined) {
+      const envelope = typeof error === 'object' && error !== null
+        ? (error as { error?: { message?: string; code?: string } }).error
+        : undefined
+      throw new ApiRequestError(
+        envelope?.message ?? 'No pudimos completar la solicitud. Revisa los datos e intenta nuevamente.',
+        envelope?.code ?? 'REQUEST_FAILED',
+        response.status,
+      )
+    }
+    return data as T
+  } catch (error) {
+    if (error instanceof ApiRequestError) throw error
+    throw new ApiRequestError(
+      'No pudimos conectar con SAFE. Verifica tu conexión e intenta nuevamente.',
+      'NETWORK_ERROR',
+      0,
+    )
+  }
 }
 
 export function getCompanyFinancialIndicators(

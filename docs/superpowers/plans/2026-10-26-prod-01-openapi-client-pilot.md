@@ -16,7 +16,7 @@
 - Preserve `credentials: 'include'`, current CSRF behavior for future mutations, empty-response support, and `ApiRequestError` message/code/status semantics.
 - Preserve `public.ts` as the facade and migrate only `getCompanyDashboard` and `getCompanyDiagnostic` in this pilot.
 - Preserve Tour seed data only when the server confirms `is_demo` and `read_only`; real company failures must never fall back to seeds.
-- Do not change backend endpoint contracts or the dashboard's visible behavior for code generation.
+- Do not change existing JSON wire behavior or the dashboard's visible behavior for code generation. User-approved PROD-01 update: add an explicit FastAPI response model for the dashboard's existing payload so OpenAPI can describe its actual fields.
 - Multipart uploads, Blob downloads, and non-JSON transports stay on their explicit existing adapters.
 - Run one task at a time, obtain an independent review before starting the next task, and make a focused commit after each accepted task.
 - PROD-01 remains in progress after this pilot; this plan does not migrate all mock/context consumers or close the roadmap phase.
@@ -34,8 +34,7 @@
 - `frontend/src/api/client.test.ts`: typed client transport and error contract tests.
 - `frontend/src/api/public.ts`: keeps public domain function signatures and redirects only the two pilot GET wrappers through the typed client.
 - `frontend/src/api/public.test.ts`: verifies the two facade methods preserve paths, encoded IDs, caching behavior, and response contracts.
-- `frontend/src/portal/dashboard/DashboardScreen.test.tsx`: component coverage for real data, retry/error state, and Tour-only demo data; create if missing after confirming current fixtures/setup patterns.
-- `frontend/e2e/company-dashboard.spec.ts`: existing browser regression for dashboard retry, company switching, and persisted data; extend only if needed to assert no seed fallback on an unrecovered real-company error.
+- `frontend/e2e/company-dashboard.spec.ts`: browser regression for persisted data, retry/error state, no seed fallback on real-company failure, and explicit server-confirmed Tour data.
 - `frontend/package.json` and `frontend/package-lock.json`: generation dependencies/scripts.
 - `SAFE-backend-production-roadmap/STATUS_BOARD.md` and `SAFE-backend-production-roadmap/CURRENT_STATE.md`: progress, QA, test evidence, next pilot/domain work.
 
@@ -139,10 +138,14 @@
 ## Task 4: Migrate Empresa Dashboard and Diagnostic Facade Methods
 
 **Files:**
+- Modify: `backend/app/modules/finance/schemas.py`
+- Modify: `backend/app/api/v1/companies.py`
+- Test: `backend/tests/test_openapi_export.py`
 - Modify: `frontend/src/api/public.ts`
 - Modify: `frontend/src/api/public.test.ts`
-- Modify or create: `frontend/src/portal/dashboard/DashboardScreen.test.tsx`
-- Reuse: `frontend/src/api/client.ts`, `frontend/src/api/generated/schema.d.ts`, `frontend/e2e/company-dashboard.spec.ts`
+- Regenerate: `frontend/src/api/generated/openapi.json`, `frontend/src/api/generated/schema.d.ts`
+- Modify: `frontend/e2e/company-dashboard.spec.ts`
+- Reuse: `frontend/src/api/client.ts`
 
 **Interfaces:**
 - Keep `getCompanyDashboard(companyId: string): Promise<CompanyDashboard>` and `getCompanyDiagnostic(companyId: string): Promise<CompanyDiagnostic>` signatures stable for all existing consumers.
@@ -155,15 +158,20 @@
   Run: `npm run test:run -- src/api/public.test.ts`
 
   Expected: FAIL for typed-client routing assertions.
-- [ ] **Step 3: Route only the two methods through `apiClient`** using generated endpoint declarations. Keep every other `public.ts` method on its current code path.
-- [ ] **Step 4: Add/extend DashboardScreen tests** for persisted response display, recoverable failure with retry, and no seed display after unrecovered real-company API failure. Verify the explicit server-confirmed Tour path still displays Tour data.
-- [ ] **Step 5: Run focal tests, lint, and build.**
+- [ ] **Step 3: Add a Pydantic dashboard response model matching the existing JSON exactly** and set it as the FastAPI route's `response_model`. Keep the service query and runtime payload unchanged. Add exporter assertions proving the OpenAPI 200 response has the dashboard's real nested properties rather than an unconstrained object, run the backend contract test, then regenerate the schema and TypeScript declarations with `npm run api:generate`.
+- [ ] **Step 4: Route only the two methods through `apiClient`** using generated path and response types. Keep every other `public.ts` method on its current code path.
+- [ ] **Step 5: Extend the existing company dashboard browser test** for persisted response display, recoverable failure with retry, and no seed display after unrecovered real-company API failure. Verify the explicit server-confirmed Tour path still displays Tour data.
+- [ ] **Step 6: Run focal tests, lint, and build.**
 
-  Run: `npm run test:run -- src/api/public.test.ts src/portal/dashboard/DashboardScreen.test.tsx && npx eslint src/api/public.ts src/api/public.test.ts src/portal/dashboard/DashboardScreen.test.tsx && npm run build:ci`
+  From the repo root, run: `backend/.venv/bin/python -m pytest backend/tests/test_openapi_export.py -q` and `backend/.venv/bin/ruff check backend/app/modules/finance/schemas.py backend/app/api/v1/companies.py backend/tests/test_openapi_export.py`.
+
+  From `frontend`, run: `npm run api:check`, `npm run test:run -- src/api/public.test.ts`, `npx eslint src/api/public.ts src/api/public.test.ts`, `npm run test:e2e -- e2e/company-dashboard.spec.ts`, and `npm run build:ci`.
+
+  Run `backend/.venv/bin/python -m pytest backend/tests/integration/api/test_company_dashboard.py -q` when `SAFE_TEST_DATABASE_URL` is configured; otherwise record that the database-backed integration cases were skipped.
 
   Expected: all focused tests and build PASS; no visible copy/layout changes.
-- [ ] **Step 6: Independent review** must confirm no real session can access Tour seed data after API failure, generated types drive the pilot HTTP boundary, and no unrelated facade methods changed.
-- [ ] **Step 7: Commit the accepted task** as `refactor(prod-01): type dashboard and diagnostic API calls`.
+- [ ] **Step 7: Independent review** must confirm the response model matches existing JSON behavior, no real session can access Tour seed data after API failure, generated types drive both pilot HTTP boundaries, and no unrelated facade methods changed.
+- [ ] **Step 8: Commit the accepted task** as `refactor(prod-01): type dashboard and diagnostic API calls`.
 
 ## Task 5: Browser Regression, Full Verification, and Roadmap State
 

@@ -3913,6 +3913,103 @@ export interface components {
             /** Nombre */
             nombre: string;
         };
+        /** CompanyDashboardFinancial */
+        CompanyDashboardFinancial: {
+            /** Has Data */
+            has_data: boolean;
+            /** Latest Period */
+            latest_period: string | null;
+            /** Trend */
+            trend: components["schemas"]["CompanyDashboardTrendPoint"][];
+        };
+        /** CompanyDashboardIndicator */
+        CompanyDashboardIndicator: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Semaphore */
+            semaphore: ("VERDE" | "AMARILLO" | "ROJO" | "NO_DISPONIBLE") | null;
+            /** Trend */
+            trend: ("up" | "down") | null;
+            /** Unit */
+            unit: string | null;
+            /** Value */
+            value: string | null;
+        };
+        /** CompanyDashboardKpis */
+        CompanyDashboardKpis: {
+            /** Income Change Percent */
+            income_change_percent: string | null;
+            /** Monthly Income */
+            monthly_income: string | null;
+            next_obligation: components["schemas"]["CompanyDashboardObligation"] | null;
+            /** Working Capital */
+            working_capital: string | null;
+        };
+        /** CompanyDashboardObligation */
+        CompanyDashboardObligation: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Estimated Amount */
+            estimated_amount: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDIENTE" | "PROXIMA" | "VENCIDA";
+        };
+        /** CompanyDashboardObligations */
+        CompanyDashboardObligations: {
+            /** Items */
+            items: components["schemas"]["CompanyDashboardObligation"][];
+            /** Outstanding Count */
+            outstanding_count: number;
+            /** Upcoming Count */
+            upcoming_count: number;
+        };
+        /** CompanyDashboardResponse */
+        CompanyDashboardResponse: {
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            financial: components["schemas"]["CompanyDashboardFinancial"];
+            /** Indicators */
+            indicators: components["schemas"]["CompanyDashboardIndicator"][];
+            kpis: components["schemas"]["CompanyDashboardKpis"];
+            obligations: components["schemas"]["CompanyDashboardObligations"];
+        };
+        /** CompanyDashboardTrendPoint */
+        CompanyDashboardTrendPoint: {
+            /** Expenses */
+            expenses: string;
+            /** Income */
+            income: string;
+            /** Net Income */
+            net_income: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+        };
         /** CompanyDemoResponse */
         CompanyDemoResponse: {
             /** Dataset */
@@ -8785,9 +8882,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CompanyDashboardResponse"];
                 };
             };
             /** @description Validation Error */

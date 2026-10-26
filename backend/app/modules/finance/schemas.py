@@ -53,3 +53,69 @@ class CompanyDiagnosticResponse(BaseModel):
     professional_review_status: Literal["NOT_CONFIGURED"]
     evidence: list[DiagnosticEvidenceItem]
     disclaimer: str
+
+
+class CompanyDashboardTrendPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    period: date
+    income: Decimal
+    expenses: Decimal
+    net_income: Decimal
+
+
+class CompanyDashboardFinancial(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    has_data: bool
+    latest_period: date | None
+    trend: list[CompanyDashboardTrendPoint]
+
+
+class CompanyDashboardObligation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    name: str
+    period: date
+    due_date: date
+    estimated_amount: Decimal | None
+    status: Literal["PENDIENTE", "PROXIMA", "VENCIDA"]
+
+
+class CompanyDashboardIndicator(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    name: str
+    value: Decimal | None
+    unit: str | None
+    semaphore: Literal["VERDE", "AMARILLO", "ROJO", "NO_DISPONIBLE"] | None
+    trend: Literal["up", "down"] | None
+
+
+class CompanyDashboardObligations(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    outstanding_count: int
+    upcoming_count: int
+    items: list[CompanyDashboardObligation]
+
+
+class CompanyDashboardKpis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    monthly_income: Decimal | None
+    income_change_percent: Decimal | None
+    working_capital: Decimal | None
+    next_obligation: CompanyDashboardObligation | None
+
+
+class CompanyDashboardResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    company_id: UUID
+    financial: CompanyDashboardFinancial
+    kpis: CompanyDashboardKpis
+    indicators: list[CompanyDashboardIndicator]
+    obligations: CompanyDashboardObligations

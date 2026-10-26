@@ -85,7 +85,7 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
       const companyId = url.pathname.split('/')[4]!
       diagnosticCalls.push(companyId)
       if (companyId === 'dashboard-company-a') {
-        if (diagnosticCalls.filter((id) => id === companyId).length === 1) {
+        if (diagnosticCalls.filter((id) => id === companyId).length <= 2) {
           return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
         }
         return route.fulfill({ json: {
@@ -134,7 +134,7 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
   await expect(page.getByText('78.26% de indicadores con valor disponible')).toBeVisible()
   await expect(page.getByText('No se generó un puntaje de salud')).toBeVisible()
   await expect(page.getByText('no sustituye asesoría profesional')).toBeVisible()
-  await expect(page.getByRole('alert')).toContainText('No pudimos cargar el dashboard')
+  await expect(page.getByRole('alert').filter({ hasText: 'No pudimos cargar el dashboard' })).toBeVisible()
   await page.getByRole('button', { name: 'Reintentar' }).click()
   await expect(page.getByText('$120.000', { exact: true })).toBeVisible()
   await expect(page.getByText('Capital de trabajo')).toBeVisible()
@@ -156,4 +156,49 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
   expect(dashboardCalls).toContain('dashboard-company-b')
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
+})
+
+test('no muestra datos de Tour cuando falla el dashboard de una empresa real', async ({ page }) => {
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/companies' && request.method() === 'GET') {
+      return route.fulfill({ json: [company('dashboard-real-company', 'Empresa Real', true)] })
+    }
+    if (url.pathname.endsWith('/dashboard') || url.pathname.endsWith('/diagnostic')) {
+      return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
+    }
+    return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+  })
+
+  await page.goto('/app/dashboard')
+  await expect(page.getByRole('alert').filter({ hasText: 'No pudimos cargar el dashboard' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reintentar', exact: true })).toBeVisible()
+  await expect(page.getByRole('alert', { name: 'diagnostic-load-error' })).toBeVisible()
+  await expect(page.getByText('$48.230', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Ingresos del mes', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Declaración de IVA', { exact: true })).toHaveCount(0)
+})
+
+test('muestra datos de Tour cuando el servidor confirma explícitamente el modo', async ({ page }) => {
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/companies' && request.method() === 'GET') {
+      return route.fulfill({ json: [] })
+    }
+    if (url.pathname === '/api/v1/tour/company-demo') {
+      return route.fulfill({ json: {
+        mode: 'TOUR', is_demo: true, read_only: true, dataset: 'tour-v1', notice: 'Modo de referencia.',
+      } })
+    }
+    return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+  })
+
+  await page.goto('/app/dashboard')
+  await expect(page.getByText('$48.230', { exact: true })).toBeVisible()
+  await expect(page.getByText('Ingresos del mes', { exact: true })).toBeVisible()
+  await expect(page.getByText('Declaración de IVA', { exact: true }).first()).toBeVisible()
 })

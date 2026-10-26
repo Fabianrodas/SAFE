@@ -18,6 +18,34 @@ def test_exported_schema_contains_company_dashboard_and_diagnostic() -> None:
     assert "/api/v1/companies/{company_id}/dashboard" in schema["paths"]
     assert "/api/v1/companies/{company_id}/diagnostic" in schema["paths"]
 
+    dashboard_schema = schema["paths"]["/api/v1/companies/{company_id}/dashboard"]["get"]
+    assert dashboard_schema["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/CompanyDashboardResponse"
+    }
+
+    models = schema["components"]["schemas"]
+    assert set(models["CompanyDashboardResponse"]["properties"]) == {
+        "company_id", "financial", "kpis", "indicators", "obligations",
+    }
+    assert models["CompanyDashboardResponse"]["properties"]["financial"] == {
+        "$ref": "#/components/schemas/CompanyDashboardFinancial"
+    }
+    assert models["CompanyDashboardFinancial"]["properties"]["trend"]["items"] == {
+        "$ref": "#/components/schemas/CompanyDashboardTrendPoint"
+    }
+    assert models["CompanyDashboardResponse"]["properties"]["kpis"] == {
+        "$ref": "#/components/schemas/CompanyDashboardKpis"
+    }
+    assert models["CompanyDashboardKpis"]["properties"]["next_obligation"]["anyOf"][0] == {
+        "$ref": "#/components/schemas/CompanyDashboardObligation"
+    }
+    assert models["CompanyDashboardResponse"]["properties"]["indicators"]["items"] == {
+        "$ref": "#/components/schemas/CompanyDashboardIndicator"
+    }
+    assert models["CompanyDashboardResponse"]["properties"]["obligations"] == {
+        "$ref": "#/components/schemas/CompanyDashboardObligations"
+    }
+
 
 def test_schema_serialization_is_stable() -> None:
     first = export_openapi.serialize_openapi_schema(export_openapi.build_openapi_schema())

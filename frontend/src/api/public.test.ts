@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { apiClient } from './client'
 import {
   getCurrentLegalDocuments,
   getMarketplaceProfessionals,
@@ -100,6 +101,99 @@ import {
 } from './public'
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('company dashboard OpenAPI facade', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('loads dashboard and diagnostic through generated paths with encoded company IDs', async () => {
+    const dashboard = {
+      company_id: 'company / one',
+      financial: { has_data: false, latest_period: null, trend: [] },
+      kpis: { monthly_income: null, income_change_percent: null, working_capital: null, next_obligation: null },
+      indicators: [],
+      obligations: { outstanding_count: 0, upcoming_count: 0, items: [] },
+    }
+    const diagnostic = {
+      company_id: 'company / one', status: 'NO_FINANCIAL_DATA', financial_record: null,
+      score: null, coverage: { available_indicators: 0, total_indicators: 0, percentage: null },
+      strengths: [], risks: [], recommendations: [], professional_review_required: null,
+      professional_review_status: 'NOT_CONFIGURED', evidence: [], disclaimer: 'Informativo.',
+    }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(dashboard), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(diagnostic), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCompanyDashboard('company / one')).resolves.toEqual(dashboard)
+    await expect(getCompanyDiagnostic('company / one')).resolves.toEqual(diagnostic)
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(new URL((fetchMock.mock.calls[0]?.[0] as Request).url).pathname)
+      .toBe('/api/v1/companies/company%20%2F%20one/dashboard')
+    expect(new URL((fetchMock.mock.calls[1]?.[0] as Request).url).pathname)
+      .toBe('/api/v1/companies/company%20%2F%20one/diagnostic')
+  })
+
+  it('preserves normalized API error message, code, and status for both endpoints', async () => {
+    const response = new Response(null, { status: 503 })
+    const getSpy = vi.spyOn(apiClient, 'GET')
+      .mockResolvedValue({
+        error: { error: { code: 'DATABASE_UNAVAILABLE', message: 'Intenta más tarde.' } },
+        response,
+      } as never)
+
+    await expect(getCompanyDashboard('company-1')).rejects.toMatchObject({
+      name: 'ApiRequestError', message: 'Intenta más tarde.', code: 'DATABASE_UNAVAILABLE', status: 503,
+    })
+    await expect(getCompanyDiagnostic('company-1')).rejects.toMatchObject({
+      name: 'ApiRequestError', message: 'Intenta más tarde.', code: 'DATABASE_UNAVAILABLE', status: 503,
+    })
+    expect(getSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('maps an empty non-OK response to a request error with its HTTP status', async () => {
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: undefined,
+      response: new Response(null, { status: 503 }),
+    } as never)
+
+    await expect(getCompanyDiagnostic('company-1')).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      message: 'No pudimos completar la solicitud. Revisa los datos e intenta nuevamente.',
+      code: 'REQUEST_FAILED',
+      status: 503,
+    })
+  })
+
+  it('shares a pending dashboard request and clears it after settlement', async () => {
+    let resolveRequest!: (value: unknown) => void
+    const getSpy = vi.spyOn(apiClient, 'GET')
+      .mockReturnValueOnce(new Promise((resolve) => { resolveRequest = resolve }) as never)
+      .mockResolvedValueOnce({
+        data: {
+          company_id: 'company-dedupe', financial: { has_data: false, latest_period: null, trend: [] },
+          kpis: { monthly_income: null, income_change_percent: null, working_capital: null, next_obligation: null },
+          indicators: [], obligations: { outstanding_count: 0, upcoming_count: 0, items: [] },
+        },
+        response: new Response(),
+      } as never)
+    const first = getCompanyDashboard('company-dedupe')
+    const second = getCompanyDashboard('company-dedupe')
+
+    expect(second).toBe(first)
+    expect(getSpy).toHaveBeenCalledTimes(1)
+
+    const dashboard = {
+      company_id: 'company-dedupe', financial: { has_data: false, latest_period: null, trend: [] },
+      kpis: { monthly_income: null, income_change_percent: null, working_capital: null, next_obligation: null },
+      indicators: [], obligations: { outstanding_count: 0, upcoming_count: 0, items: [] },
+    }
+    resolveRequest({ data: dashboard, response: new Response() })
+    await expect(first).resolves.toEqual(dashboard)
+    await getCompanyDashboard('company-dedupe')
+    expect(getSpy).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('admin user management API', () => {
   it('loads a bounded user page using server-side filters', async () => {
@@ -650,41 +744,6 @@ describe('collaborator request response API', () => {
       },
       credentials: 'include',
       body: JSON.stringify({ motivo: reason }),
-    })
-  })
-})
-
-describe('company dashboard API', () => {
-  it('loads one company aggregate and deduplicates concurrent requests', async () => {
-    const dashboard = {
-      company_id: 'company-1',
-      financial: { has_data: false, latest_period: null, trend: [] },
-      kpis: { monthly_income: null, income_change_percent: null, working_capital: null, next_obligation: null },
-      indicators: [],
-      obligations: { outstanding_count: 0, upcoming_count: 0, items: [] },
-    }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(dashboard), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    const [first, second] = await Promise.all([
-      getCompanyDashboard('company-1'),
-      getCompanyDashboard('company-1'),
-    ])
-
-    expect(first).toEqual(dashboard)
-    expect(second).toEqual(dashboard)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/company-1/dashboard', { credentials: 'include' })
-  })
-
-  it('loads the owner-scoped diagnostic evidence read model', async () => {
-    const diagnostic = { company_id: 'company-1', status: 'NO_FINANCIAL_DATA' }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(diagnostic), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await expect(getCompanyDiagnostic('company-1')).resolves.toEqual(diagnostic)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/company-1/diagnostic', {
-      credentials: 'include',
     })
   })
 })
