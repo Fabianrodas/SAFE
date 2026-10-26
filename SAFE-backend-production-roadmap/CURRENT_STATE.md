@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## PROD-01: operaciones de Obligaciones tipadas; fase y QA manual pendientes (2026-10-26)
+
+- **Estado:** segundo corte vertical de PROD-01 completado y revisado en `codex/prod-01-openapi-client`; la fase continúa abierta. El usuario autorizó seguir sin convertir la QA manual acumulada en aprobada.
+- **Alcance:** `getCompanyObligations`, `generateCompanyObligations`, `completeCompanyObligation` y `updateCompanyObligationReminder` llaman ahora al cliente OpenAPI. Sus respuestas se derivan de `schema.d.ts`; parámetros y cuerpos usan los tipos de operación generados. Firmas públicas y comportamiento de PortalDataContext/Tour no cambiaron.
+- **Verificación:** Vitest focal **71/71**; `api:check`, ESLint focal y `build:ci` PASS; Playwright de producción `obligations.spec.ts` **5/5** PASS. La primera ejecución E2E en Vite dev expuso el doble efecto de React StrictMode (2 GET al montar frente a expectativa de 1); la ejecución de producción pasó 5/5 sin modificar comportamiento del producto.
+- **Revisión/commit:** revisión independiente PASS; commit `e9a4421 refactor(prod-01): type obligations API operations`. Diseño y plan revisados están en `2026-10-26-prod-01-obligations-typed-client.md`.
+- **Próxima acción:** inventariar los consumidores restantes de mocks/contextos y escoger el siguiente dominio API-backed. Finance mantiene más estado de borradores en `PortalDataContext`; partes de AdminDataContext aún combinan datos de referencia y capacidades persistidas. No eliminar esos contextos de forma global.
+- **QA manual:** pendiente. La lista del primer corte Dashboard está en la entrada PROD-01 anterior; los recorridos de Obligaciones siguen sin aprobación manual del usuario.
+
 ## PROD-01: piloto OpenAPI entregado; fase y QA manual pendientes (2026-10-26)
 
 - **Estado:** piloto vertical completado en `codex/prod-01-openapi-client`; PROD-01 (67/86) sigue abierto. No se declara terminada la retirada de mocks ni aprobada la QA manual.

@@ -36,38 +36,38 @@ The approved scope and candidate comparison are recorded in `docs/superpowers/sp
 - Keep `updateCompanyObligationReminder(companyId, obligationId, activo, diasAnticipacion = 7): Promise<ReminderPreference>`.
 - Derive those return types and operation bodies from the corresponding generated OpenAPI `paths` operations. Keep exported aliases if consumers import them, but alias the generated schemas rather than copying their fields.
 
-- [ ] **Step 1: Add failing facade tests** in `public.test.ts` for the four operations. Mock `apiClient` using the established `public.test.ts` pattern and assert:
+- [x] **Step 1: Add failing facade tests** in `public.test.ts` for the four operations. Mock `apiClient` using the established `public.test.ts` pattern and assert:
   - `getCompanyObligations` calls GET `/api/v1/companies/{company_id}/obligations` with the exact `company_id`, `periodo_desde`, `periodo_hasta`, and `as_of` values.
   - `generateCompanyObligations` calls POST `/api/v1/companies/{company_id}/obligations/generate` with `{ periodo_desde, periodo_hasta }`.
   - `completeCompanyObligation` calls PATCH `/api/v1/companies/{company_id}/obligations/{obligation_id}/complete` with `{ notas: notas ?? null }`.
   - `updateCompanyObligationReminder` calls PATCH `/api/v1/companies/{company_id}/obligations/{obligation_id}/reminder` with `{ activo, dias_anticipacion }`, including the default value 7.
   - One failed operation preserves `ApiRequestError.status` and `.code` from the API envelope.
 
-- [ ] **Step 2: Run the focused tests and confirm they fail** because the methods still use the legacy generic `request` helper.
+- [x] **Step 2: Run the focused tests and confirm they fail** because the methods still use the legacy generic `request` helper. The red run failed the two new tests before implementation because the old mutations attempted their legacy CSRF/fetch path.
 
   Run from `frontend`: `npm run test:run -- src/api/public.test.ts`
 
   Expected: the new typed-client call assertions fail while existing facade tests remain green.
 
-- [ ] **Step 3: Replace only the four legacy implementations** with `apiClient.GET`, `.POST`, and `.PATCH` calls using the generated route operations. Reuse `getCompanyOpenApiResponse` to normalize result/error responses. Do not manually add CSRF headers: the client middleware already obtains the token for mutations.
+- [x] **Step 3: Replace only the four legacy implementations** with `apiClient.GET`, `.POST`, and `.PATCH` calls using the generated route operations. Reuse `getCompanyOpenApiResponse` to normalize result/error responses. Do not manually add CSRF headers: the client middleware already obtains the token for mutations.
 
-- [ ] **Step 4: Derive the public response aliases** from generated operation `responses[200].content['application/json']` and derive mutation request bodies from the generated operation request-body schemas. Remove the duplicate hand-maintained field definitions only when no remaining consumer requires a distinct compatibility type.
+- [x] **Step 4: Derive the public response aliases** from generated operation `responses[200].content['application/json']` and derive mutation request bodies from the generated operation request-body schemas. Remove the duplicate hand-maintained field definitions only when no remaining consumer requires a distinct compatibility type.
 
-- [ ] **Step 5: Run focused verification.**
+- [x] **Step 5: Run focused verification.** Vitest **71/71**, ESLint, `api:check`, and `build:ci` all PASS.
 
   From `frontend`: `npm run test:run -- src/api/public.test.ts && npx eslint src/api/public.ts src/api/public.test.ts && npm run api:check && npm run build:ci`.
 
   Expected: all tests, lint, schema drift check, and TypeScript build pass.
 
-- [ ] **Step 6: Run the Obligations browser regression.**
+- [x] **Step 6: Run the Obligations browser regression.** Production Playwright passed **5/5**. A first dev-server run reproduced the StrictMode double-effect count mismatch; production build verification confirms no behavior regression.
 
   From `frontend`: `npm run test:e2e -- e2e/obligations.spec.ts` using the repository's external-server switch and installed Chrome when running on macOS.
 
   Expected: the existing persisted-company read, generate, complete, and reminder behaviors pass unchanged. `frontend/e2e/company-tour.spec.ts` remains the general Tour marker/read-only regression; it does not open the Obligations screen.
 
-- [ ] **Step 7: Independent review** of typed operation correspondence, request bodies, error status/code, cookie/CSRF handling, Tour behavior, and the exact diff. Resolve material findings and repeat affected checks.
+- [x] **Step 7: Independent review** of typed operation correspondence, request bodies, error status/code, cookie/CSRF handling, Tour behavior, and the exact diff. Resolve material findings and repeat affected checks. Reviewer verdict: PASS.
 
-- [ ] **Step 8: Commit the accepted task** as `refactor(prod-01): type obligations API operations`.
+- [x] **Step 8: Commit the accepted task** as `refactor(prod-01): type obligations API operations` (`e9a4421`).
 
 ## Scope After This Task
 
