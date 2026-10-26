@@ -181,23 +181,23 @@
 - Modify: `SAFE-backend-production-roadmap/CURRENT_STATE.md`
 - Optionally update the roadmap procedure only if a concrete mismatch is found; do not rewrite unrelated phase plans.
 
-- [ ] **Step 1: Extend the existing browser test only if component/API tests cannot prove a real-company error never displays Tour seed values.** Keep the existing tour/browser fixture server-confirmed and read-only.
-- [ ] **Step 2: Run the exact browser regression.**
+- [x] **Step 1: Extend the existing browser test only if component/API tests cannot prove a real-company error never displays Tour seed values.** Keep the existing tour/browser fixture server-confirmed and read-only. The Task 4 E2E extension covers real-company failure/retry and server-confirmed Tour data.
+- [x] **Step 2: Run the exact browser regression.**
 
   Run from `frontend`: `npm run test:e2e -- e2e/company-dashboard.spec.ts`
 
   Expected: PASS for retry/error recovery, company switch, and no mock fallback on real-company failure.
-- [ ] **Step 3: Run contract drift check, complete frontend suite, lint, and CI build.**
+- [x] **Step 3: Run contract drift check, complete frontend suite, lint, and CI build.**
 
   Run from `frontend`: `npm run api:check && npm run test:run:ci && npm run lint && npm run build:ci`
 
   Expected: all PASS. If the test runner environment lacks the API token, use the repo's documented local test runner and record the exact result; do not omit suites silently.
-- [ ] **Step 4: Run backend exporter tests and backend quality gates** required by the repository. At minimum: `backend/.venv/bin/python -m pytest backend/tests/test_openapi_export.py -q`, `backend/.venv/bin/ruff check backend/scripts/export_openapi.py backend/tests/test_openapi_export.py`, and `backend/check.py` if the standard check script exists and can run without modifying shared data.
-- [ ] **Step 5: Run `git diff --check` and inspect the full task diff** for leaked local configuration, changed visual copy, production OpenAPI exposure, database initialization, and accidental generated-file edits.
-- [ ] **Step 6: Update the roadmap** to record PROD-01 pilot delivered, generated contract check command, pilot coverage/evidence, manual user QA as pending, and next action: inventory/select the next migratable domain. Do not mark PROD-01 done or user QA approved.
-- [ ] **Step 7: Independent final review** of the pilot and documentation; address all material findings and repeat affected checks.
-- [ ] **Step 8: Commit** as `docs(prod-01): registrar piloto y siguiente dominio`.
-- [ ] **Step 9: Prepare a concise manual QA checklist** for the user covering real-company dashboard, refresh, transient/recoverable error and retry, Tour mode, and confirmation that no data seeds appear for real-company failures. Record manual QA as pending and continue with the next PROD-01 domain inventory under the user's existing authorization.
+- [x] **Step 4: Run backend exporter tests and backend quality gates** required by the repository. At minimum: `backend/.venv/bin/python -m pytest backend/tests/test_openapi_export.py -q`, `backend/.venv/bin/ruff check backend/scripts/export_openapi.py backend/tests/test_openapi_export.py`, and `backend/check.py` if the standard check script exists and can run without modifying shared data. `check.py --fast` passed all four non-database gates; the exporter suite passed 3/3. Database-backed tests and `alembic current` were not run because `SAFE_TEST_DATABASE_URL`/`SAFE_DATABASE_URL` are not configured in this worktree.
+- [x] **Step 5: Run `git diff --check` and inspect the full task diff** for leaked local configuration, changed visual copy, production OpenAPI exposure, database initialization, and accidental generated-file edits.
+- [x] **Step 6: Update the roadmap** to record PROD-01 pilot delivered, generated contract check command, pilot coverage/evidence, manual user QA as pending, and next action: inventory/select the next migratable domain. Do not mark PROD-01 done or user QA approved.
+- [x] **Step 7: Independent final review** of the pilot and documentation; address all material findings and repeat affected checks.
+- [x] **Step 8: Commit** as `docs(prod-01): registrar piloto y siguiente dominio`.
+- [x] **Step 9: Prepare a concise manual QA checklist** for the user covering real-company dashboard, refresh, transient/recoverable error and retry, Tour mode, and confirmation that no data seeds appear for real-company failures. Record manual QA as pending. The next PROD-01 task is the inventory/select step described below.
 
 ## Scope Boundary After This Plan
 

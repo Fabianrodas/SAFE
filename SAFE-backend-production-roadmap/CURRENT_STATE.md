@@ -1,5 +1,16 @@
 # CURRENT STATE
 
+## PROD-01: piloto OpenAPI entregado; fase y QA manual pendientes (2026-10-26)
+
+- **Estado:** piloto vertical completado en `codex/prod-01-openapi-client`; PROD-01 (67/86) sigue abierto. No se declara terminada la retirada de mocks ni aprobada la QA manual.
+- **Trabajo incluido:** exportador local de OpenAPI sin iniciar la aplicación ni conectar la base de datos; JSON y declaraciones TypeScript reproducibles; cliente `openapi-fetch` con cookies, CSRF y errores normalizados; Dashboard y Diagnóstico de Empresa consumen sus respuestas generadas. Se agregó un `response_model` a la respuesta actual del dashboard para publicar sus campos reales en OpenAPI, sin cambiar la consulta ni el contrato JSON servido.
+- **Seguridad funcional:** el Tour conserva datos sembrados solo cuando el servidor confirma explícitamente `is_demo` y `read_only`; los errores de una empresa real muestran error y reintento, sin fallback a datos de Tour. Los demás métodos de `public.ts`, AdminDataContext y PortalDataContext siguen fuera de esta migración gradual.
+- **Verificación frontend:** `api:check` PASS; Vitest **367/367 en 66 archivos**; ESLint PASS (warnings existentes); `build:ci` PASS. Browser QA focal de dashboard **3/3 PASS** en la verificación de Task 4.
+- **Verificación backend:** `check.py --fast` PASS (Ruff check/formato, mypy, compileall); exportador **3/3 PASS**. Los casos de integración con PostgreSQL se omitieron porque `SAFE_TEST_DATABASE_URL` no está configurada; no se ejecutó `alembic current` contra una base de datos real.
+- **Revisión/commits:** tareas 1–4 recibieron revisión independiente y están guardadas en commits enfocados: `8639493` exportador; `17db28f` contrato; `b22de5f` cliente; `99a8d60` dashboard/diagnóstico. El último gate corrigió el formato Ruff del test del esquema.
+- **Siguiente acción:** inventariar el siguiente dominio candidato (fuente de datos, APIs existentes y consumidores de mocks/contextos), elegir un piloto pequeño y preparar su tarea antes de migrar.
+- **QA manual del usuario (pendiente):** (1) abrir Dashboard de una empresa real y confirmar cifras persistidas; (2) cambiar de empresa y confirmar que se muestra su propio Dashboard; (3) provocar o simular un error recuperable, comprobar el estado de error y usar Reintentar; (4) comprobar que un fallo real nunca muestra cifras de Tour; (5) entrar al Tour confirmado por el servidor y comprobar sus datos de demostración. Esta lista no representa aprobación manual.
+
 ## ADM-S6-12 cerrada por agente; QA de usuario pendiente (2026-10-24)
 
 - **Estado:** `AGENT_DONE`; User QA sigue pendiente y no se registra como aprobada. El usuario autorizó continuar el roadmap aunque la QA manual acumulada quede pendiente.

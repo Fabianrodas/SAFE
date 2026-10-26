@@ -2,6 +2,8 @@
 
 ADM-S6-11 (orden 65/86) y ADM-S6-12 (66/86) están completadas por agente tras pasar regresiones, revisiones independientes y Browser QA. La QA manual de ADM-S6-12 y fases anteriores sigue pendiente, sin marcarse como aprobada. Por la autorización explícita del usuario para continuar el roadmap, el siguiente foco es PROD-01 (67/86). D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
 
+PROD-01 continúa en curso. El primer piloto vertical ya está entregado: exportación local de OpenAPI, artefactos TypeScript generados, cliente HTTP tipado y migración de Dashboard/Diagnóstico de Empresa. La fase completa y la QA manual siguen pendientes; la siguiente acción es inventariar y elegir el siguiente dominio migrable.
+
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
 | BOOT-00 | Shared | Pre-Sprint | Separar repo en frontend/ y preparar roadmap | ✅ | ✅ |
