@@ -1,0 +1,55 @@
+"""Tests for the deterministic local OpenAPI exporter."""
+
+import importlib
+import json
+import sys
+
+import app
+from app import core as app_core
+from app.core.config import Settings
+from app.db import session as db_session
+from scripts import export_openapi
+
+
+def test_exported_schema_contains_company_dashboard_and_diagnostic() -> None:
+    schema = export_openapi.build_openapi_schema()
+
+    assert schema["openapi"] == "3.1.0"
+    assert "/api/v1/companies/{company_id}/dashboard" in schema["paths"]
+    assert "/api/v1/companies/{company_id}/diagnostic" in schema["paths"]
+
+
+def test_schema_serialization_is_stable() -> None:
+    first = export_openapi.serialize_openapi_schema(export_openapi.build_openapi_schema())
+    second = export_openapi.serialize_openapi_schema(export_openapi.build_openapi_schema())
+
+    assert first == second
+    assert first.endswith(b"\n")
+    assert json.loads(first)["openapi"] == "3.1.0"
+
+
+def test_fresh_export_import_ignores_hostile_database_settings(monkeypatch) -> None:
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("OpenAPI export must not initialize database resources")
+
+    real_get_settings = app_core.config.get_settings
+    hostile_settings = Settings(
+        _env_file=None,
+        environment="test",
+        database_url="postgresql://attacker:secret@production.invalid/safe",
+    )
+    monkeypatch.setattr(app_core.config, "get_settings", lambda: hostile_settings)
+    monkeypatch.setattr(db_session, "create_db_engine", fail_if_called)
+    monkeypatch.setattr(db_session, "create_session_factory", fail_if_called)
+    monkeypatch.delitem(sys.modules, "app.main", raising=False)
+    monkeypatch.setattr(app, "main", None, raising=False)
+
+    reloaded_exporter = importlib.reload(export_openapi)
+    try:
+        schema = reloaded_exporter.build_openapi_schema()
+    finally:
+        fresh_main = sys.modules.get("app.main")
+        if fresh_main is not None:
+            fresh_main.get_settings = real_get_settings
+
+    assert schema["openapi"] == "3.1.0"
