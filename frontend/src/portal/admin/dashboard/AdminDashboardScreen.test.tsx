@@ -3,10 +3,14 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
-import { getAdminDashboardMetrics } from '@/api/public'
+import { getAdminApplications, getAdminDashboardMetrics, getAdminManagedCompanies } from '@/api/public'
 import { AdminDashboardScreen } from './AdminDashboardScreen'
 
-vi.mock('@/api/public', () => ({ getAdminDashboardMetrics: vi.fn() }))
+vi.mock('@/api/public', () => ({
+  getAdminDashboardMetrics: vi.fn(),
+  getAdminManagedCompanies: vi.fn().mockResolvedValue({ items: [] }),
+  getAdminApplications: vi.fn().mockResolvedValue({ items: [] }),
+}))
 
 const metrics = {
   totals: { active_users: 7, registered_companies: 4, active_subscriptions: 2, validated_professionals: 3 },
@@ -29,7 +33,11 @@ function renderScreen() {
 }
 
 describe('AdminDashboardScreen aggregate metrics', () => {
-  beforeEach(() => vi.mocked(getAdminDashboardMetrics).mockReset())
+  beforeEach(() => {
+    vi.mocked(getAdminDashboardMetrics).mockReset()
+    vi.mocked(getAdminManagedCompanies).mockResolvedValue({ items: [] } as never)
+    vi.mocked(getAdminApplications).mockResolvedValue({ items: [] } as never)
+  })
   afterEach(() => vi.restoreAllMocks())
 
   it('shows a loading state, then renders backend totals and all localized monthly buckets', async () => {
@@ -37,7 +45,7 @@ describe('AdminDashboardScreen aggregate metrics', () => {
     vi.mocked(getAdminDashboardMetrics).mockReturnValue(new Promise((resolve) => { resolveMetrics = resolve }))
     renderScreen()
 
-    expect(screen.getByRole('status')).toHaveTextContent(/cargando métricas/i)
+    expect(screen.getByText(/cargando métricas/i)).toHaveAttribute('role', 'status')
     resolveMetrics(metrics)
 
     expect(await screen.findByText('7')).toBeVisible()
