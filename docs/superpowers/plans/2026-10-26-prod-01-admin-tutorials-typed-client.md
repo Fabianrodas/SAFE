@@ -27,27 +27,27 @@
 
 ### Task 1: Add the catalog response contract
 
-- [ ] Inspect the service serializer and existing tests to confirm nullability, literal values and timestamp representations.
-- [ ] Add Pydantic models for modules, audits and the aggregate catalog. Keep snapshots JSON-compatible and nullable.
-- [ ] Attach `response_model` to the existing GET catalog route without changing dependencies or service behavior.
-- [ ] Regenerate OpenAPI and inspect the generated diff for the catalog response only.
-- [ ] Run focused backend/schema checks and review the task before committing `feat(prod-01): publish admin tutorial catalog schema`.
+- [x] Inspect the service serializer and existing tests to confirm nullability, literal values and timestamp representations.
+- [x] Add Pydantic models for modules, audits and the aggregate catalog. Keep snapshots JSON-compatible and nullable.
+- [x] Attach `response_model` to the existing GET catalog route without changing dependencies or service behavior.
+- [x] Regenerate OpenAPI and inspect the generated diff for the catalog response only.
+- [x] Run focused backend/schema checks and review the task before committing `feat(prod-01): publish admin tutorial catalog schema`.
 
 ### Task 2: Type the tutorial API facade
 
-- [ ] Add/update API tests first for the catalog read and CRUD: expected paths, URL-encoded IDs, request bodies, cookies, CSRF and `ApiRequestError` preservation.
-- [ ] Confirm the test fails against current handwritten facade behavior where it proves generated operation use/contracts.
-- [ ] Define public aliases from generated `components['schemas']` for the write, response, catalog and literals; keep existing exported names.
-- [ ] Migrate GET/POST/PUT/DELETE wrappers to `apiClient` operations, letting its middleware acquire CSRF once for mutations and preserving `void` result for 204 DELETE.
-- [ ] Run focused frontend tests and lint; review operation typing and error handling before committing `feat(prod-01): use typed admin tutorial operations`.
+- [x] Add/update API tests first for the catalog read and CRUD: expected paths, URL-encoded IDs, request bodies, cookies, CSRF and `ApiRequestError` preservation.
+- [x] Confirm the test fails against current handwritten facade behavior where it proves generated operation use/contracts.
+- [x] Define public aliases from generated `components['schemas']` for the write, response, catalog and literals; keep existing exported names.
+- [x] Migrate GET/POST/PUT/DELETE wrappers to `apiClient` operations, letting its middleware acquire CSRF once for mutations and preserving `void` result for 204 DELETE.
+- [x] Run focused frontend tests and lint; review operation typing and error handling before committing `feat(prod-01): use typed admin tutorial operations`.
 
 ### Task 3: Verify and register the roadmap checkpoint
 
-- [ ] Run `npm run api:check`, focused Vitest, `npm run build:ci`, focal lint, and `backend/check.py --fast`.
-- [ ] Run the backend integration test only if the configured test database is available; otherwise document the precise blocker.
-- [ ] Review route authorization, response-model fidelity, generated contract, facade behavior and scope boundaries.
-- [ ] Update `CURRENT_STATE.md` and `STATUS_BOARD.md`; PROD-01 remains open and manual QA remains pending.
-- [ ] Commit the checkpoint as `docs(prod-01): record admin tutorial API slice` and push the authorized working branch.
+- [x] Run `npm run api:check`, focused Vitest, `npm run build:ci`, focal lint, and `backend/check.py --fast`.
+- [x] Record that PostgreSQL integration tests were omitted because `SAFE_TEST_DATABASE_URL` is not configured.
+- [x] Review route authorization, response-model fidelity, generated contract, facade behavior and scope boundaries.
+- [x] Update `CURRENT_STATE.md`; PROD-01 remains open and manual QA remains pending.
+- [x] Commit the checkpoint as `docs(prod-01): record admin tutorial API slice` and push the authorized working branch.
 
 ## Self-Review
 

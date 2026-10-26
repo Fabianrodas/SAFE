@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: biblioteca Admin de tutoriales con cliente tipado; QA manual pendiente (2026-10-26)
+
+- **Estado:** cuarto corte vertical completado y revisado en `codex/prod-01-openapi-client`; PROD-01 sigue abierto. La QA manual acumulada sigue pendiente.
+- **Alcance:** el GET existente de la biblioteca publica un contrato explícito para módulos, tutoriales y auditorías. Las fachadas frontend del catálogo y CRUD usan las operaciones OpenAPI generadas; cookies, CSRF, errores y rutas codificadas se conservan. Las mutaciones siguen requiriendo step-up y CSRF.
+- **Sin cambios funcionales de API:** no se añadieron endpoints ni persistencia. Se mantiene el permiso Admin para lecturas, POST 201, PUT 200 y DELETE 204.
+- **Verificación:** Vitest **376/376 en 67 archivos**; `api:check` PASS; `build:ci` PASS; ESLint focal PASS; `backend/check.py --fast` PASS (Ruff check/formato, mypy 169 archivos y compileall). El test de exportación del nuevo esquema PASS. Las pruebas de integración PostgreSQL no se ejecutaron porque `SAFE_TEST_DATABASE_URL` no está configurada.
+- **Revisión/commits:** diseño/plan e implementación recibieron revisión independiente PASS. Commits: `a7049a4` plan; `3d965c9` contrato OpenAPI; `f7706b9` operaciones tipadas; `b2790cf` compatibilidad del formulario.
+- **Siguiente acción:** inventariar los consumidores restantes de `public.ts` y los contextos de datos para elegir el siguiente corte seguro de PROD-01.
+- **QA manual:** pendiente. No se marca aprobada ni se da por cerrada la fase.
+
 ## PROD-01: actividad reciente Admin conectada a API; fase y QA manual pendientes (2026-10-26)
 
 - **Estado:** tercer corte vertical de PROD-01 completado y revisado en `codex/prod-01-openapi-client`; la fase sigue abierta. La QA manual acumulada sigue pendiente y no se registra como aprobada.

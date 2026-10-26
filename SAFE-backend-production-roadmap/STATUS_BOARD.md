@@ -2,7 +2,7 @@
 
 ADM-S6-11 (orden 65/86) y ADM-S6-12 (66/86) están completadas por agente tras pasar regresiones, revisiones independientes y Browser QA. La QA manual de ADM-S6-12 y fases anteriores sigue pendiente, sin marcarse como aprobada. Por la autorización explícita del usuario para continuar el roadmap, el siguiente foco es PROD-01 (67/86). D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
 
-PROD-01 continúa en curso. La base de OpenAPI y cliente HTTP tipado ya está entregada junto con tres cortes verticales: Dashboard/Diagnóstico de Empresa, las cuatro operaciones de Obligaciones y Actividad reciente del panel Admin. El último corte usa las listas API existentes con tipos generados; la ordenación reciente de postulaciones es opcional y conserva el orden predeterminado de la pantalla de gestión. La fase completa y la QA manual siguen pendientes; la siguiente acción es inventariar los consumidores restantes y seleccionar el próximo corte migrable.
+PROD-01 continúa en curso. La base OpenAPI y el cliente tipado ya incluyen cuatro cortes verticales: Dashboard/Diagnóstico de Empresa, Obligaciones, Actividad reciente Admin y Biblioteca de tutoriales Admin. El contrato agregado de tutoriales publica la respuesta existente y su frontend usa operaciones generadas con permisos, cookies, CSRF y step-up conservados. La fase completa y la QA manual siguen pendientes; la siguiente acción es inventariar los consumidores restantes y seleccionar el próximo corte migrable. Ver `CURRENT_STATE.md`.
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
