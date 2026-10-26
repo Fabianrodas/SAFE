@@ -1156,46 +1156,15 @@ export function getCompanyDiagnostic(companyId: string): Promise<CompanyDiagnost
   ))
 }
 
-export type CompanyObligationItem = {
-  id: string
-  codigo: string
-  nombre: string
-  categoria: 'TRIBUTARIA' | 'LABORAL' | 'SOCIETARIA' | 'MUNICIPAL'
-  periodicidad: 'MENSUAL' | 'BIMESTRAL' | 'TRIMESTRAL' | 'SEMESTRAL' | 'ANUAL' | 'EVENTUAL'
-  periodo: string
-  fecha_limite: string
-  base_calculo: string | null
-  monto_estimado: string | null
-  estado: 'PENDIENTE' | 'PROXIMA' | 'VENCIDA' | 'CUMPLIDA' | 'NO_APLICA'
-  fecha_cumplimiento: string | null
-  notas: string | null
-  recordatorio_activo: boolean
-  antelacion_dias: number | null
-}
-
-export type CompanyObligations = {
-  empresa_id: string
-  periodo_desde: string
-  periodo_hasta: string
-  items: CompanyObligationItem[]
-}
-
-export type ObligationGeneration = {
-  created_count: number
-  existing_count: number
-  skipped: { codigo: string; reason: string }[]
-}
-
-export type ObligationCompletion = {
-  id: string
-  estado: 'CUMPLIDA'
-  fecha_cumplimiento: string
-  notas: string | null
-  verificacion_externa: false
-  mensaje: string
-}
-
-export type ReminderPreference = { id: string; activo: boolean; dias_anticipacion: number }
+export type CompanyObligations =
+  paths['/api/v1/companies/{company_id}/obligations']['get']['responses'][200]['content']['application/json']
+export type CompanyObligationItem = CompanyObligations['items'][number]
+export type ObligationGeneration =
+  paths['/api/v1/companies/{company_id}/obligations/generate']['post']['responses'][200]['content']['application/json']
+export type ObligationCompletion =
+  paths['/api/v1/companies/{company_id}/obligations/{obligation_id}/complete']['patch']['responses'][200]['content']['application/json']
+export type ReminderPreference =
+  paths['/api/v1/companies/{company_id}/obligations/{obligation_id}/reminder']['patch']['responses'][200]['content']['application/json']
 export type ApiNotification = {
   id: string
   tipo: string
@@ -1841,14 +1810,15 @@ export function getCompanyObligations(
   periodoHasta: string,
   asOf: string,
 ): Promise<CompanyObligations> {
-  const query = new URLSearchParams({
-    periodo_desde: periodoDesde,
-    periodo_hasta: periodoHasta,
-    as_of: asOf,
-  })
-  return request<CompanyObligations>(
-    `/companies/${encodeURIComponent(companyId)}/obligations?${query.toString()}`,
-  )
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/obligations',
+    {
+      params: {
+        path: { company_id: companyId },
+        query: { periodo_desde: periodoDesde, periodo_hasta: periodoHasta, as_of: asOf },
+      },
+    },
+  ))
 }
 
 export async function updateCompanyObligationReminder(
@@ -1857,12 +1827,13 @@ export async function updateCompanyObligationReminder(
   activo: boolean,
   diasAnticipacion = 7,
 ): Promise<ReminderPreference> {
-  const csrfToken = await getCsrfToken()
-  return request<ReminderPreference>(`/companies/${companyId}/obligations/${obligationId}/reminder`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ activo, dias_anticipacion: diasAnticipacion }),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/companies/{company_id}/obligations/{obligation_id}/reminder',
+    {
+      params: { path: { company_id: companyId, obligation_id: obligationId } },
+      body: { activo, dias_anticipacion: diasAnticipacion },
+    },
+  ))
 }
 
 export function getNotifications(): Promise<NotificationList> {
@@ -1930,11 +1901,13 @@ export function generateCompanyObligations(
   periodoDesde: string,
   periodoHasta: string,
 ): Promise<ObligationGeneration> {
-  return companyMutation(
-    `/companies/${encodeURIComponent(companyId)}/obligations/generate`,
-    'POST',
-    { periodo_desde: periodoDesde, periodo_hasta: periodoHasta },
-  )
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/companies/{company_id}/obligations/generate',
+    {
+      params: { path: { company_id: companyId } },
+      body: { periodo_desde: periodoDesde, periodo_hasta: periodoHasta },
+    },
+  ))
 }
 
 export function completeCompanyObligation(
@@ -1942,11 +1915,13 @@ export function completeCompanyObligation(
   obligationId: string,
   notas?: string,
 ): Promise<ObligationCompletion> {
-  return companyMutation(
-    `/companies/${encodeURIComponent(companyId)}/obligations/${encodeURIComponent(obligationId)}/complete`,
-    'PATCH',
-    { notas: notas ?? null },
-  )
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/companies/{company_id}/obligations/{obligation_id}/complete',
+    {
+      params: { path: { company_id: companyId, obligation_id: obligationId } },
+      body: { notas: notas ?? null },
+    },
+  ))
 }
 
 export function registerAccount(payload: RegistrationRequest): Promise<RegistrationResponse> {

@@ -195,6 +195,56 @@ describe('company dashboard OpenAPI facade', () => {
   })
 })
 
+describe('company obligations OpenAPI facade', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('routes read and mutations through the generated obligation operations', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({ data: {}, response: new Response() } as never)
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({ data: {}, response: new Response() } as never)
+    const patchSpy = vi.spyOn(apiClient, 'PATCH').mockResolvedValue({ data: {}, response: new Response() } as never)
+
+    await getCompanyObligations('company-1', '2026-10-01', '2027-09-01', '2026-10-26')
+    await generateCompanyObligations('company-1', '2026-10-01', '2027-09-01')
+    await completeCompanyObligation('company-1', 'obligation-1', 'Presentada')
+    await updateCompanyObligationReminder('company-1', 'obligation-2', true)
+
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/companies/{company_id}/obligations', {
+      params: {
+        path: { company_id: 'company-1' },
+        query: { periodo_desde: '2026-10-01', periodo_hasta: '2027-09-01', as_of: '2026-10-26' },
+      },
+    })
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/companies/{company_id}/obligations/generate', {
+      params: { path: { company_id: 'company-1' } },
+      body: { periodo_desde: '2026-10-01', periodo_hasta: '2027-09-01' },
+    })
+    expect(patchSpy).toHaveBeenNthCalledWith(1, '/api/v1/companies/{company_id}/obligations/{obligation_id}/complete', {
+      params: { path: { company_id: 'company-1', obligation_id: 'obligation-1' } },
+      body: { notas: 'Presentada' },
+    })
+    expect(patchSpy).toHaveBeenNthCalledWith(2, '/api/v1/companies/{company_id}/obligations/{obligation_id}/reminder', {
+      params: { path: { company_id: 'company-1', obligation_id: 'obligation-2' } },
+      body: { activo: true, dias_anticipacion: 7 },
+    })
+  })
+
+  it('preserves normalized API errors for obligation mutations', async () => {
+    const patchSpy = vi.spyOn(apiClient, 'PATCH').mockResolvedValue({
+      error: { error: { code: 'OBLIGATION_NOT_FOUND', message: 'No encontramos la obligación.' } },
+      response: new Response(null, { status: 404 }),
+    } as never)
+
+    await expect(completeCompanyObligation('company-1', 'missing-obligation'))
+      .rejects.toMatchObject({
+        name: 'ApiRequestError', code: 'OBLIGATION_NOT_FOUND', status: 404,
+        message: 'No encontramos la obligación.',
+      })
+    expect(patchSpy).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('admin user management API', () => {
   it('loads a bounded user page using server-side filters', async () => {
     const result = { items: [], total: 0, page: 2, page_size: 20, total_pages: 0 }
@@ -1018,21 +1068,27 @@ describe('company obligations API', () => {
     await expect(completeCompanyObligation('company-1', 'obligation-1'))
       .resolves.toEqual(completion)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
-      '/api/v1/companies/company-1/obligations?periodo_desde=2026-08-01&periodo_hasta=2027-07-01&as_of=2026-09-29',
-      { credentials: 'include' },
-    )
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/companies/company-1/obligations/generate', expect.objectContaining({
-      method: 'POST',
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-generate' }),
-      body: JSON.stringify({ periodo_desde: '2026-08-01', periodo_hasta: '2027-07-01' }),
-    }))
-    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/companies/company-1/obligations/obligation-1/complete', expect.objectContaining({
-      method: 'PATCH',
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-complete' }),
-      body: JSON.stringify({ notas: null }),
-    }))
+    const listRequest = fetchMock.mock.calls[0]?.[0] as Request
+    expect(new URL(listRequest.url).pathname).toBe('/api/v1/companies/company-1/obligations')
+    expect(Object.fromEntries(new URL(listRequest.url).searchParams)).toEqual({
+      periodo_desde: '2026-08-01', periodo_hasta: '2027-07-01', as_of: '2026-09-29',
+    })
+    expect(listRequest.credentials).toBe('include')
+
+    const generateRequest = fetchMock.mock.calls[2]?.[0] as Request
+    expect(new URL(generateRequest.url).pathname).toBe('/api/v1/companies/company-1/obligations/generate')
+    expect(generateRequest.method).toBe('POST')
+    expect(generateRequest.headers.get('X-CSRF-Token')).toBe('csrf-generate')
+    await expect(generateRequest.clone().json()).resolves.toEqual({
+      periodo_desde: '2026-08-01', periodo_hasta: '2027-07-01',
+    })
+
+    const completeRequest = fetchMock.mock.calls[4]?.[0] as Request
+    expect(new URL(completeRequest.url).pathname)
+      .toBe('/api/v1/companies/company-1/obligations/obligation-1/complete')
+    expect(completeRequest.method).toBe('PATCH')
+    expect(completeRequest.headers.get('X-CSRF-Token')).toBe('csrf-complete')
+    await expect(completeRequest.clone().json()).resolves.toEqual({ notas: null })
   })
 })
 
@@ -1581,10 +1637,12 @@ describe('public SAFE API client', () => {
     await expect(updateCompanyObligationReminder('company-1', 'obligation-1', true, 5)).resolves.toEqual(reminder)
     await expect(getNotifications()).resolves.toEqual(inbox)
     await expect(markNotificationRead('notice-1')).resolves.toEqual(read)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/companies/company-1/obligations/obligation-1/reminder', expect.objectContaining({
-      method: 'PATCH',
-      body: JSON.stringify({ activo: true, dias_anticipacion: 5 }),
-    }))
+    const reminderRequest = fetchMock.mock.calls[1]?.[0] as Request
+    expect(new URL(reminderRequest.url).pathname)
+      .toBe('/api/v1/companies/company-1/obligations/obligation-1/reminder')
+    expect(reminderRequest.method).toBe('PATCH')
+    expect(reminderRequest.headers.get('X-CSRF-Token')).toBe('csrf-reminder')
+    await expect(reminderRequest.clone().json()).resolves.toEqual({ activo: true, dias_anticipacion: 5 })
     expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/notifications', { credentials: 'include' })
     expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/notifications/notice-1/read', expect.objectContaining({
       method: 'PATCH',
