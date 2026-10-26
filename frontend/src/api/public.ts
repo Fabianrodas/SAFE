@@ -1,4 +1,6 @@
 import type { ServiceIconKey } from '@/portal/colaborador/iconos-servicio'
+import { ApiRequestError } from './client'
+export { ApiRequestError } from './client'
 
 export type LegalDocument = {
   id: string
@@ -1697,17 +1699,6 @@ export type CompanyDemoMarker = {
   read_only: true
   dataset: string
   notice: string
-}
-
-export class ApiRequestError extends Error {
-  constructor(
-    message: string,
-    readonly code: string,
-    readonly status: number,
-  ) {
-    super(message)
-    this.name = 'ApiRequestError'
-  }
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
