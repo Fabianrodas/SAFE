@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -139,3 +139,26 @@ class AdminTutorialResponse(BaseModel):
     published_at: str | None
     created_by: UUID | None
     updated_by: UUID | None
+
+
+class AdminTutorialModuleResponse(BaseModel):
+    codigo: str
+    nombre: str
+    descripcion: str | None
+    activo: bool
+
+
+class AdminTutorialAuditResponse(BaseModel):
+    id: UUID
+    usuario_id: UUID | None
+    registro_id: str
+    accion: Literal["INSERT", "UPDATE", "DELETE"]
+    valores_anteriores: Any | None
+    valores_nuevos: Any | None
+    created_at: str
+
+
+class AdminTutorialCatalogResponse(BaseModel):
+    modules: list[AdminTutorialModuleResponse]
+    tutorials: list[AdminTutorialResponse]
+    audits: list[AdminTutorialAuditResponse]

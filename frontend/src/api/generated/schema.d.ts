@@ -3353,6 +3353,49 @@ export interface components {
             /** Valor Minimo */
             valor_minimo?: number | string | null;
         };
+        /** AdminTutorialAuditResponse */
+        AdminTutorialAuditResponse: {
+            /**
+             * Accion
+             * @enum {string}
+             */
+            accion: "INSERT" | "UPDATE" | "DELETE";
+            /** Created At */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Registro Id */
+            registro_id: string;
+            /** Usuario Id */
+            usuario_id: string | null;
+            /** Valores Anteriores */
+            valores_anteriores: unknown | null;
+            /** Valores Nuevos */
+            valores_nuevos: unknown | null;
+        };
+        /** AdminTutorialCatalogResponse */
+        AdminTutorialCatalogResponse: {
+            /** Audits */
+            audits: components["schemas"]["AdminTutorialAuditResponse"][];
+            /** Modules */
+            modules: components["schemas"]["AdminTutorialModuleResponse"][];
+            /** Tutorials */
+            tutorials: components["schemas"]["AdminTutorialResponse"][];
+        };
+        /** AdminTutorialModuleResponse */
+        AdminTutorialModuleResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Codigo */
+            codigo: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Nombre */
+            nombre: string;
+        };
         /** AdminTutorialResponse */
         AdminTutorialResponse: {
             /**
@@ -7878,9 +7921,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminTutorialCatalogResponse"];
                 };
             };
         };

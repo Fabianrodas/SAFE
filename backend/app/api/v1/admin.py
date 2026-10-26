@@ -107,7 +107,11 @@ from app.modules.admin.simulation_catalog_schemas import (
     AdminSimulationScenarioWrite,
     AdminSimulationVariableWrite,
 )
-from app.modules.admin.tutorial_schemas import AdminTutorialResponse, AdminTutorialWrite
+from app.modules.admin.tutorial_schemas import (
+    AdminTutorialCatalogResponse,
+    AdminTutorialResponse,
+    AdminTutorialWrite,
+)
 from app.modules.admin.tutorials import (
     create_admin_tutorial,
     delete_admin_tutorial,
@@ -397,7 +401,11 @@ async def get_admin_simulation_catalog(
     return await list_admin_simulation_catalog(uow.session)
 
 
-@router.get("/tutorials", summary="Consultar la biblioteca administrativa de tutoriales")
+@router.get(
+    "/tutorials",
+    response_model=AdminTutorialCatalogResponse,
+    summary="Consultar la biblioteca administrativa de tutoriales",
+)
 async def get_admin_tutorials(
     uow: Uow,
     _access: AdminAccessRequired,

@@ -51,6 +51,50 @@ def test_exported_schema_contains_company_dashboard_and_diagnostic() -> None:
     }
 
 
+def test_exported_schema_contains_admin_tutorial_catalog_response() -> None:
+    schema = export_openapi.build_openapi_schema()
+    operation = schema["paths"]["/api/v1/admin/tutorials"]["get"]
+    response = operation["responses"]["200"]["content"]["application/json"]["schema"]
+
+    assert response == {"$ref": "#/components/schemas/AdminTutorialCatalogResponse"}
+    models = schema["components"]["schemas"]
+    catalog = models["AdminTutorialCatalogResponse"]["properties"]
+    assert catalog["modules"]["items"] == {
+        "$ref": "#/components/schemas/AdminTutorialModuleResponse"
+    }
+    assert catalog["tutorials"]["items"] == {
+        "$ref": "#/components/schemas/AdminTutorialResponse"
+    }
+    assert catalog["audits"]["items"] == {
+        "$ref": "#/components/schemas/AdminTutorialAuditResponse"
+    }
+    module_properties = models["AdminTutorialModuleResponse"]["properties"]
+    assert set(module_properties) == {
+        "codigo",
+        "nombre",
+        "descripcion",
+        "activo",
+    }
+    assert module_properties["descripcion"]["anyOf"] == [
+        {"type": "string"},
+        {"type": "null"},
+    ]
+    audit_properties = models["AdminTutorialAuditResponse"]["properties"]
+    assert set(audit_properties) == {
+        "id",
+        "usuario_id",
+        "registro_id",
+        "accion",
+        "valores_anteriores",
+        "valores_nuevos",
+        "created_at",
+    }
+    assert audit_properties["accion"]["enum"] == ["INSERT", "UPDATE", "DELETE"]
+    assert audit_properties["usuario_id"]["anyOf"][-1] == {"type": "null"}
+    assert audit_properties["valores_anteriores"]["anyOf"][-1] == {"type": "null"}
+    assert audit_properties["valores_nuevos"]["anyOf"][-1] == {"type": "null"}
+
+
 def test_schema_serialization_is_stable() -> None:
     first = export_openapi.serialize_openapi_schema(export_openapi.build_openapi_schema())
     second = export_openapi.serialize_openapi_schema(export_openapi.build_openapi_schema())

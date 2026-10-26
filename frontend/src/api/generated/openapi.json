@@ -3044,6 +3044,140 @@
         "title": "AdminSimulationVariableWrite",
         "type": "object"
       },
+      "AdminTutorialAuditResponse": {
+        "properties": {
+          "accion": {
+            "enum": [
+              "INSERT",
+              "UPDATE",
+              "DELETE"
+            ],
+            "title": "Accion",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "registro_id": {
+            "title": "Registro Id",
+            "type": "string"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "valores_anteriores": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valores Anteriores"
+          },
+          "valores_nuevos": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valores Nuevos"
+          }
+        },
+        "required": [
+          "id",
+          "usuario_id",
+          "registro_id",
+          "accion",
+          "valores_anteriores",
+          "valores_nuevos",
+          "created_at"
+        ],
+        "title": "AdminTutorialAuditResponse",
+        "type": "object"
+      },
+      "AdminTutorialCatalogResponse": {
+        "properties": {
+          "audits": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTutorialAuditResponse"
+            },
+            "title": "Audits",
+            "type": "array"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTutorialModuleResponse"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "tutorials": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTutorialResponse"
+            },
+            "title": "Tutorials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "modules",
+          "tutorials",
+          "audits"
+        ],
+        "title": "AdminTutorialCatalogResponse",
+        "type": "object"
+      },
+      "AdminTutorialModuleResponse": {
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "descripcion",
+          "activo"
+        ],
+        "title": "AdminTutorialModuleResponse",
+        "type": "object"
+      },
       "AdminTutorialResponse": {
         "properties": {
           "audiencia": {
@@ -13100,9 +13234,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Tutorials Api V1 Admin Tutorials Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminTutorialCatalogResponse"
                 }
               }
             },
