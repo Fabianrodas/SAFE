@@ -1,6 +1,6 @@
 import type { ServiceIconKey } from '@/portal/colaborador/iconos-servicio'
 import { apiClient, ApiRequestError } from './client'
-import type { paths } from './generated/schema'
+import type { components, paths } from './generated/schema'
 export { ApiRequestError } from './client'
 
 export type LegalDocument = {
@@ -40,41 +40,8 @@ export type AdminManagedUser = {
   no_company: boolean
 }
 
-export type AdminManagedCompany = {
-  id: string
-  usuario_id: string
-  owner_nombres: string
-  owner_apellidos: string
-  owner_correo: string
-  owner_estado: AdminManagedUser['estado']
-  owner_correo_verificado: boolean
-  owner_mfa_habilitado: boolean
-  actividad_economica: string | null
-  cluster: string | null
-  estructura_societaria: string | null
-  tipo_contribuyente: string | null
-  ruc: string
-  razon_social: string
-  nombre_comercial: string
-  correo_empresarial: string | null
-  telefono_empresarial: string | null
-  direccion: string | null
-  ciudad: string | null
-  provincia: string | null
-  sitio_web: string | null
-  fecha_constitucion: string | null
-  giro_negocio: string | null
-  tamano_empresa: string
-  etapa_negocio: string
-  numero_empleados: number | null
-  lleva_contabilidad: boolean | null
-  declara_impuestos: boolean | null
-  estado: 'ACTIVA' | 'INCOMPLETA' | 'SUSPENDIDA' | 'INACTIVA'
-  plan: string
-  subscription_state: string
-  renewal: string | null
-  created_at: string
-}
+export type AdminManagedCompany = components['schemas']['AdminManagedCompany']
+export type AdminManagedCompaniesPage = components['schemas']['AdminManagedCompaniesPage']
 
 export type AdminManagedCollaborator = {
   id: string
@@ -342,7 +309,7 @@ export type AdminManagedCollaboratorsQuery = {
   profileState?: string
 }
 
-export type AdminApplicationState = 'PENDIENTE' | 'EN_REVISION' | 'APROBADA' | 'RECHAZADA'
+export type AdminApplicationState = components['schemas']['AdminApplicationListItem']['estado']
 export type AdminApplicationFile = {
   tipo: 'CV' | 'CREDENCIAL' | 'FOTO'
   nombre: string
@@ -351,25 +318,15 @@ export type AdminApplicationFile = {
   scan_status: string
   descarga: string
 }
-export type AdminApplicationListItem = {
-  id: string
-  nombres: string
-  apellidos: string
-  correo: string
-  area_especializacion: string
-  estado: AdminApplicationState
-  created_at: string
-  reviewed_at: string | null
-  tiene_cv: boolean
-  tiene_credencial: boolean
-}
+export type AdminApplicationListItem = components['schemas']['AdminApplicationListItem']
 export type AdminApplicationsQuery = {
   page?: number
   pageSize?: number
   q?: string
   state?: AdminApplicationState
+  order?: 'prioridad' | 'recientes'
 }
-export type AdminApplicationsPage = AdminManagementPage<AdminApplicationListItem>
+export type AdminApplicationsPage = components['schemas']['AdminApplicationsPage']
 export type AdminApplicationDetail = Omit<AdminApplicationListItem, 'tiene_cv' | 'tiene_credencial'> & {
   telefono: string
   pais: string | null
@@ -2124,10 +2081,20 @@ export function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics> {
 
 export function getAdminManagedCompanies(
   input: AdminManagedCompaniesQuery = {},
-): Promise<AdminManagementPage<AdminManagedCompany>> {
-  const query = adminManagementQuery(input)
-  if (input.state) query.set('estado', input.state)
-  return request(`/admin/management/companies?${query.toString()}`)
+): Promise<AdminManagedCompaniesPage> {
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/admin/management/companies',
+    {
+      params: {
+        query: {
+          page: input.page ?? 1,
+          page_size: input.pageSize ?? 10,
+          q: input.q?.trim() || undefined,
+          estado: input.state,
+        },
+      },
+    },
+  ))
 }
 
 export function getAdminManagedCollaborators(
@@ -2142,9 +2109,20 @@ export function getAdminManagedCollaborators(
 export function getAdminApplications(
   input: AdminApplicationsQuery = {},
 ): Promise<AdminApplicationsPage> {
-  const query = adminManagementQuery(input)
-  if (input.state) query.set('estado', input.state)
-  return request(`/admin/applications?${query.toString()}`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/admin/applications',
+    {
+      params: {
+        query: {
+          page: input.page ?? 1,
+          page_size: input.pageSize ?? 10,
+          q: input.q?.trim() || undefined,
+          estado: input.state,
+          orden: input.order,
+        },
+      },
+    },
+  ))
 }
 
 export function getAdminApplication(id: string): Promise<AdminApplicationDetail> {

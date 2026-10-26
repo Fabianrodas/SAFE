@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -134,6 +135,70 @@ async def test_admin_application_list_detail_auth_and_locator_privacy(
             await cleanup_user(db_session, company_id)
         if "unprotected_admin_id" in locals():
             await cleanup_user(db_session, unprotected_admin_id)
+
+
+@pytest.mark.asyncio
+async def test_admin_application_list_preserves_priority_and_supports_recent_order(
+    migrated_database: str, db_session: AsyncSession, tmp_path: Path
+) -> None:
+    oldest_pending_id, _ = await _create_application(db_session, include_cv=False)
+    newest_approved_id, _ = await _create_application(db_session, include_cv=False)
+    middle_pending_id, _ = await _create_application(db_session, include_cv=False)
+    await db_session.execute(
+        text(
+            "UPDATE public.postulacion_profesional SET nombres='RecentOrderCase',"
+            "estado=:state,created_at=:created "
+            "WHERE postulacion_id=:id"
+        ),
+        [
+            {
+                "id": oldest_pending_id,
+                "state": "PENDIENTE",
+                "created": datetime(2026, 1, 1, tzinfo=UTC),
+            },
+            {
+                "id": newest_approved_id,
+                "state": "APROBADA",
+                "created": datetime(2026, 1, 3, tzinfo=UTC),
+            },
+            {
+                "id": middle_pending_id,
+                "state": "PENDIENTE",
+                "created": datetime(2026, 1, 2, tzinfo=UTC),
+            },
+        ],
+    )
+    admin_id, email, secret, settings = await _admin(migrated_database, db_session, tmp_path)
+    await db_session.commit()
+    try:
+        async with api_client(settings) as admin:
+            await _login(admin, email, secret)
+            default_order = await admin.get(
+                _APPLICATIONS,
+                params={"page_size": 10, "q": "RecentOrderCase"},
+            )
+            recent_order = await admin.get(
+                _APPLICATIONS,
+                params={"page_size": 10, "q": "RecentOrderCase", "orden": "recientes"},
+            )
+
+        assert default_order.status_code == 200, default_order.text
+        assert recent_order.status_code == 200, recent_order.text
+        assert [row["id"] for row in default_order.json()["items"][:3]] == [
+            str(oldest_pending_id),
+            str(middle_pending_id),
+            str(newest_approved_id),
+        ]
+        assert [row["id"] for row in recent_order.json()["items"][:3]] == [
+            str(newest_approved_id),
+            str(middle_pending_id),
+            str(oldest_pending_id),
+        ]
+    finally:
+        for application_id in (oldest_pending_id, newest_approved_id, middle_pending_id):
+            await cleanup_application(
+                db_session, application_id=application_id, actor_ids=[admin_id]
+            )
 
 
 @pytest.mark.asyncio

@@ -6288,6 +6288,7 @@ export interface operations {
                 page_size?: number;
                 q?: string | null;
                 estado?: ("PENDIENTE" | "EN_REVISION" | "APROBADA" | "RECHAZADA") | null;
+                orden?: "prioridad" | "recientes";
             };
             header?: never;
             path?: never;

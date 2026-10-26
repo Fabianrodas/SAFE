@@ -272,12 +272,47 @@ describe('admin user management API', () => {
     await getAdminManagedCompanies({ q: 'Acme', state: 'ACTIVA' })
     await getAdminManagedCollaborators({ accountState: 'SUSPENDIDO', profileState: 'ACTIVO' })
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+    const companyRequest = fetchMock.mock.calls[0]?.[0] as Request
+    expect(new URL(companyRequest.url).pathname + new URL(companyRequest.url).search).toBe(
       '/api/v1/admin/management/companies?page=1&page_size=10&q=Acme&estado=ACTIVA',
     )
+    expect(companyRequest.credentials).toBe('include')
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
       '/api/v1/admin/management/collaborators?page=1&page_size=10&estado_cuenta=SUSPENDIDO&estado_perfil=ACTIVO',
     )
+  })
+
+  it('loads bounded recent company and application pages using the generated query names', async () => {
+    const result = { items: [], total: 0, page: 1, page_size: 4, total_pages: 0 }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminManagedCompanies({ page: 1, pageSize: 4 })).resolves.toEqual(result)
+    await expect(getAdminApplications({ page: 1, pageSize: 4, order: 'recientes' })).resolves.toEqual(result)
+
+    const companyRequest = fetchMock.mock.calls[0]?.[0] as Request
+    const applicationsRequest = fetchMock.mock.calls[1]?.[0] as Request
+    expect(new URL(companyRequest.url).pathname + new URL(companyRequest.url).search)
+      .toBe('/api/v1/admin/management/companies?page=1&page_size=4')
+    expect(new URL(applicationsRequest.url).pathname + new URL(applicationsRequest.url).search)
+      .toBe('/api/v1/admin/applications?page=1&page_size=4&orden=recientes')
+    expect(companyRequest.credentials).toBe('include')
+    expect(applicationsRequest.credentials).toBe('include')
+  })
+
+  it('normalizes typed admin list errors with status and API code', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: { code: 'ADMIN_REQUIRED', message: 'Se requiere acceso de administrador.' },
+    }), { status: 403 })))
+
+    await expect(getAdminApplications({ order: 'recientes' })).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      code: 'ADMIN_REQUIRED',
+      status: 403,
+      message: 'Se requiere acceso de administrador.',
+    })
   })
 
   it('performs step-up and sends a CSRF protected state change', async () => {
@@ -328,9 +363,11 @@ describe('admin user management API', () => {
       estado: 'APROBADA', evidencia_revision: 'Registro público consultado y coincidencia confirmada.',
     })).resolves.toEqual(reviewed)
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+    const applicationsRequest = fetchMock.mock.calls[0]?.[0] as Request
+    expect(new URL(applicationsRequest.url).pathname + new URL(applicationsRequest.url).search).toBe(
       '/api/v1/admin/applications?page=2&page_size=20&q=Ada&estado=PENDIENTE',
     )
+    expect(applicationsRequest.credentials).toBe('include')
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/v1/admin/applications/application-1')
     expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/admin/applications/application-1/review', {
       method: 'POST',

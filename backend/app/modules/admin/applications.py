@@ -14,6 +14,7 @@ from app.modules.admin.application_schemas import (
     AdminApplicationListItem,
     AdminApplicationsPage,
     ApplicationFileKind,
+    ApplicationListOrder,
     ApplicationState,
 )
 
@@ -35,8 +36,11 @@ _LIST_APPLICATIONS = text(
            strpos(lower(p.nombres || ' ' || p.apellidos),lower(CAST(:search AS text)))>0 OR
            strpos(lower(p.correo),lower(CAST(:search AS text)))>0 OR
            strpos(lower(p.area_especializacion),lower(CAST(:search AS text)))>0)
-    ORDER BY CASE WHEN p.estado IN ('PENDIENTE','EN_REVISION') THEN 0 ELSE 1 END,
-             p.created_at ASC,p.postulacion_id
+    ORDER BY CASE WHEN :order='prioridad' AND p.estado IN ('PENDIENTE','EN_REVISION') THEN 0
+                  WHEN :order='prioridad' THEN 1 ELSE 0 END,
+             CASE WHEN :order='recientes' THEN p.created_at END DESC,
+             CASE WHEN :order='prioridad' THEN p.created_at END ASC,
+             p.postulacion_id
     LIMIT :limit OFFSET :offset
     """
 )
@@ -119,9 +123,10 @@ async def list_admin_applications(
     page_size: int,
     search: str | None,
     state: ApplicationState | None,
+    order: ApplicationListOrder = "prioridad",
 ) -> AdminApplicationsPage:
     normalized_search = search.strip() if search and search.strip() else None
-    params = {"search": normalized_search, "state": state}
+    params = {"search": normalized_search, "state": state, "order": order}
     total = int((await session.scalar(_COUNT_APPLICATIONS, params)) or 0)
     result = await session.execute(
         _LIST_APPLICATIONS,

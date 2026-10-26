@@ -10806,6 +10806,20 @@
               ],
               "title": "Estado"
             }
+          },
+          {
+            "in": "query",
+            "name": "orden",
+            "required": false,
+            "schema": {
+              "default": "prioridad",
+              "enum": [
+                "prioridad",
+                "recientes"
+              ],
+              "title": "Orden",
+              "type": "string"
+            }
           }
         ],
         "responses": {

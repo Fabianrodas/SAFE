@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ApplicationState = Literal["PENDIENTE", "EN_REVISION", "APROBADA", "RECHAZADA"]
+ApplicationListOrder = Literal["prioridad", "recientes"]
 ReviewTargetState = Literal["EN_REVISION", "APROBADA", "RECHAZADA"]
 ApplicationFileKind = Literal["CV", "CREDENCIAL", "FOTO"]
 

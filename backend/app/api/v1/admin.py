@@ -21,6 +21,7 @@ from app.modules.admin.application_schemas import (
     AdminApplicationReviewResponse,
     AdminApplicationsPage,
     ApplicationFileKind,
+    ApplicationListOrder,
     ApplicationState,
 )
 from app.modules.admin.applications import (
@@ -932,6 +933,7 @@ async def get_admin_applications(
     page_size: Annotated[int, Query(ge=1, le=100)] = 50,
     q: Annotated[str | None, Query(max_length=120)] = None,
     estado: Annotated[ApplicationState | None, Query()] = None,
+    orden: Annotated[ApplicationListOrder, Query()] = "prioridad",
 ) -> AdminApplicationsPage:
     return await list_admin_applications(
         uow.session,
@@ -939,6 +941,7 @@ async def get_admin_applications(
         page_size=page_size,
         search=q,
         state=estado,
+        order=orden,
     )
 
 
