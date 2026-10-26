@@ -71,6 +71,7 @@
 
 **Files:**
 - Create: `frontend/scripts/generate-openapi.mjs`
+- Test: `frontend/src/api/generate-openapi.test.ts`
 - Create: `frontend/src/api/generated/openapi.json`
 - Create: `frontend/src/api/generated/schema.d.ts`
 - Modify: `frontend/package.json`, `frontend/package-lock.json`
@@ -81,14 +82,14 @@
 - `npm run api:check`: generates temporary schema/types and exits non-zero if either differs byte-for-byte from checked-in artifacts.
 - Generated TypeScript exports `paths`, `components`, `operations` from `openapi-typescript` output.
 
-- [ ] **Step 1: Add script tests** for argument handling, generated output paths, and drift detection using temporary fixture schema/output files. The check mode must not modify tracked files.
+- [ ] **Step 1: Add script tests at `src/api/generate-openapi.test.ts`** for argument handling, generated output paths, drift detection, and safe replacement failure using temporary fixture schema/output files. The check mode must not modify tracked files; generation must preserve the previous artifact pair if replacement fails.
 - [ ] **Step 2: Run the new script tests and confirm failure** before adding the script.
 
-  Run from `frontend`: `npm run test:run -- scripts/generate-openapi.test.ts`
+  Run from `frontend`: `npm run test:run -- src/api/generate-openapi.test.ts`
 
   Expected: FAIL because the generator/tested interface is not implemented.
 - [ ] **Step 3: Add `openapi-typescript` and `openapi-fetch` dependencies** using the package manager and lockfile already in use. Pin versions through the committed lockfile, not floating runtime fetches. Use the installed `openapi-typescript` CLI/library to generate declaration output from the local schema.
-- [ ] **Step 4: Implement generation and check modes.** Resolve Python from `SAFE_BACKEND_PYTHON` if provided, otherwise `../backend/.venv/bin/python`, then `python3`/`python`; invoke the exporter without a shell; write temporary files for `api:check`; compare bytes; print a concise drift message and fail without changing generated artifacts.
+- [ ] **Step 4: Implement generation and check modes.** Resolve Python from `SAFE_BACKEND_PYTHON` if provided, otherwise `../backend/.venv/bin/python`, then `python3`/`python`; invoke the exporter without a shell; write temporary files for `api:check`; compare bytes; print a concise drift message and fail without changing generated artifacts. For `api:generate`, stage both artifacts in a temporary sibling directory and replace the generated directory with rollback to the previous directory if replacement fails.
 - [ ] **Step 5: Generate and commit the schema and types** with `npm run api:generate`.
 - [ ] **Step 6: Verify generation is clean and deterministic.**
 
@@ -97,7 +98,7 @@
   Expected: PASS twice in succession with no tracked-file changes.
 - [ ] **Step 7: Run generator tests and TypeScript compilation.**
 
-  Run: `npm run test:run -- scripts/generate-openapi.test.ts && npm run build:ci`
+  Run: `npm run test:run -- src/api/generate-openapi.test.ts && npm run build:ci`
 
   Expected: focused script tests and build PASS.
 - [ ] **Step 8: Independent review** of production exposure, child-process handling, temp-file cleanup, and generated-diff logic. Resolve findings before the task commit.
