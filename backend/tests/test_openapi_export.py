@@ -25,7 +25,11 @@ def test_exported_schema_contains_company_dashboard_and_diagnostic() -> None:
 
     models = schema["components"]["schemas"]
     assert set(models["CompanyDashboardResponse"]["properties"]) == {
-        "company_id", "financial", "kpis", "indicators", "obligations",
+        "company_id",
+        "financial",
+        "kpis",
+        "indicators",
+        "obligations",
     }
     assert models["CompanyDashboardResponse"]["properties"]["financial"] == {
         "$ref": "#/components/schemas/CompanyDashboardFinancial"
