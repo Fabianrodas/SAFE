@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: actividad reciente Admin conectada a API; fase y QA manual pendientes (2026-10-26)
+
+- **Estado:** tercer corte vertical de PROD-01 completado y revisado en `codex/prod-01-openapi-client`; la fase sigue abierta. La QA manual acumulada sigue pendiente y no se registra como aprobada.
+- **Alcance:** las tarjetas “Empresas recientes” y “Solicitudes recientes” de `AdminRecentActivity` consultan las APIs de gestión existentes, con contratos generados desde OpenAPI. El administrador ve hasta cuatro registros por tarjeta, carga/vacío/error y reintento independiente, sin datos seed como fallback.
+- **Contrato conservado:** `/admin/applications` mantiene por defecto su orden anterior (pendientes/en revisión primero y fecha ascendente). El parámetro opcional `orden=recientes` ordena por fecha descendente solo para la tarjeta del dashboard. No se agregaron endpoints, tablas ni permisos.
+- **Verificación:** Vitest **375/375 en 67 archivos**; `api:check` PASS; `build:ci` PASS; ESLint completo terminó sin errores y con 57 warnings del repositorio; `backend/check.py --fast` PASS (Ruff check/formato, mypy 169 archivos y compileall). La prueba de integración de orden reciente está añadida, pero pytest la omitió porque `SAFE_TEST_DATABASE_URL` no está configurada; no se afirma verificación contra PostgreSQL.
+- **Revisión/commits:** revisión independiente PASS de plan, API y UI. Commits: `d39a968` plan; `4570874` API tipada y orden opcional; `eeb2e5d` tarjetas conectadas a API.
+- **Siguiente acción:** inventariar los consumidores restantes de `public.ts`, `AdminDataContext` y `PortalDataContext` para escoger el próximo corte pequeño de PROD-01.
+- **QA manual:** pendiente. El usuario aún debe confirmar visualmente el dashboard real y escenarios de error/reintento; no se marca como aceptada.
+
 ## PROD-01: operaciones de Obligaciones tipadas; fase y QA manual pendientes (2026-10-26)
 
 - **Estado:** segundo corte vertical de PROD-01 completado y revisado en `codex/prod-01-openapi-client`; la fase continúa abierta. El usuario autorizó seguir sin convertir la QA manual acumulada en aprobada.
