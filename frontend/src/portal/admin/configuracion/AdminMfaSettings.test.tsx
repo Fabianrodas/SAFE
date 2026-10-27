@@ -10,7 +10,7 @@ vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ logout: vi.fn() }) }))
 
 function renderSettings(enabled: boolean) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <AdminMfaSettings enabled={enabled} />
     </MemoryRouter>,
   )

@@ -34,7 +34,7 @@ function Location() {
 
 function renderScreen() {
   return render(
-    <MemoryRouter initialEntries={['/app/configuracion/cuenta']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={['/app/configuracion/cuenta']}>
       <Routes>
         <Route path="/app/configuracion/cuenta" element={<AdminEditAccountScreen />} />
         <Route path="*" element={<Location />} />

@@ -60,7 +60,7 @@ export default function App() {
             <Route path="configuracion" element={<ConfiguracionResolver />} />
             <Route path="configuracion/cuenta" element={<EditarCuentaResolver />} />
             <Route path="tutoriales" element={<TutorialesResolver />} />
-            <Route path="*" element={<Navigate to="dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/app/dashboard" replace />} />
           </Route>
         </Route>
         <Route path="/*" element={<PublicLayout />} />
