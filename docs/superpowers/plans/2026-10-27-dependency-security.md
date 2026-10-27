@@ -30,7 +30,9 @@
 ### Task 3: Integration gate
 
 - [x] Review the full diff and confirm no application behavior was changed accidentally.
-- [x] Run the repository's relevant checks and record any alerts that are outside these manifests.
-- [ ] Commit the verified changes on the isolated security branch.
+- [ ] Run the repository's relevant checks and reconcile the remaining GitHub alert count.
+- [x] Commit the verified changes on the isolated security branch.
 
 **Verification:** npm audit found 0 vulnerabilities; pip-audit found no known vulnerabilities. Frontend: 376 tests passed, production build passed, API contract check passed, ESLint exited successfully with 57 existing warnings and no errors. Backend: 262 passed, 293 skipped, Ruff passed, mypy passed. React Router 7 required changing the unknown portal route redirect to an absolute path; the existing MFA-related test wrappers no longer pass obsolete v7 future flags.
+
+**Pending:** GitHub's push response still reports 27 alerts on the default branch. The repository contains only the npm lockfile and Python project manifest, both clean under local audits. The exact remaining Dependabot alert records require authenticated GitHub access to reconcile.
