@@ -701,11 +701,15 @@ export type MarketplaceCompanyRequestsQuery = {
 
 const marketplaceReadRequests = new Map<string, Promise<unknown>>()
 
-function marketplaceRead<T>(path: string): Promise<T> {
-  const existing = marketplaceReadRequests.get(path)
+function marketplaceRead<T>(
+  cacheKey: string,
+  read?: () => Promise<{ data?: unknown; error?: unknown; response: Response }>,
+): Promise<T> {
+  const existing = marketplaceReadRequests.get(cacheKey)
   if (existing) return existing as Promise<T>
-  const pending = request<T>(path).finally(() => marketplaceReadRequests.delete(path))
-  marketplaceReadRequests.set(path, pending)
+  const pending = (read ? getCompanyOpenApiResponse<T>(read) : request<T>(cacheKey))
+    .finally(() => marketplaceReadRequests.delete(cacheKey))
+  marketplaceReadRequests.set(cacheKey, pending)
   return pending
 }
 
@@ -742,6 +746,9 @@ export function getMarketplaceProfessionals(
 export function getMarketplaceProfessionalProfile(professionalId: string): Promise<MarketplaceProfileResponse> {
   return marketplaceRead<MarketplaceProfileResponse>(
     `/marketplace/professionals/${encodeURIComponent(professionalId)}`,
+    () => apiClient.GET('/api/v1/marketplace/professionals/{professional_id}', {
+      params: { path: { professional_id: professionalId } },
+    }),
   )
 }
 
@@ -761,6 +768,14 @@ export function getMarketplaceProfessionalReviews(
   params.set('page_size', String(query.pageSize))
   return marketplaceRead<MarketplaceReviewsResponse>(
     `/marketplace/professionals/${encodeURIComponent(professionalId)}/reviews?${params.toString()}`,
+    () => apiClient.GET('/api/v1/marketplace/professionals/{professional_id}/reviews', {
+      params: { path: { professional_id: professionalId }, query: {
+        calificacion: query.calificacion,
+        orden: query.orden,
+        page: query.page,
+        page_size: query.pageSize,
+      } },
+    }),
   )
 }
 
@@ -774,6 +789,13 @@ export function getMarketplaceAvailability(
   if (query.dias !== undefined) params.set('dias', String(query.dias))
   return marketplaceRead<MarketplaceAvailabilityResponse>(
     `/marketplace/professionals/${encodeURIComponent(professionalId)}/availability?${params.toString()}`,
+    () => apiClient.GET('/api/v1/marketplace/professionals/{professional_id}/availability', {
+      params: { path: { professional_id: professionalId }, query: {
+        service_id: query.serviceId,
+        fecha_desde: query.fechaDesde,
+        dias: query.dias,
+      } },
+    }),
   )
 }
 

@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: perfil, reseñas y disponibilidad de marketplace usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** décimo cuarto corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** ficha profesional, reseñas paginadas y disponibilidad consultan operaciones generadas con IDs en path y filtros tipados. Se preserva la deduplicación de lecturas concurrentes con la misma clave. Contratos y permisos del backend no cambian.
+- **Prueba de comportamiento:** tests verifican rutas, parámetros, IDs y deduplicación; regresión focal y global pasan.
+- **Verificación:** Vitest **381/381 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** diff inspeccionado y `git diff --check` PASS. Sin cambios backend, persistencia ni visuales.
+- **Siguiente acción:** revisar la reserva de marketplace, que requiere preservar CSRF e idempotencia.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: búsqueda de marketplace usa cliente OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** décimo tercer corte vertical completado; PROD-01 (67/86) sigue abierto.

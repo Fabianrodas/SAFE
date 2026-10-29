@@ -915,6 +915,8 @@ describe('collaborator request response API', () => {
 })
 
 describe('marketplace profile API', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('creates a CSRF-protected company review with an encoded request ID', async () => {
     const review = { id: 'review-1', calificacion: 5, comentario: 'Excelente', estado: 'PUBLICADA', created_at: '2026-10-01T10:00:00Z' }
     const fetchMock = vi.fn()
@@ -933,8 +935,10 @@ describe('marketplace profile API', () => {
 
   it('deduplicates identical in-flight profile reads', async () => {
     const profile = { profesional: { id: 'professional-1' }, especialidades: [], servicios: [], horarios: [] }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(profile), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: profile,
+      response: new Response(JSON.stringify(profile), { status: 200 }),
+    } as never)
 
     const [first, second] = await Promise.all([
       getMarketplaceProfessionalProfile('professional-1'),
@@ -943,18 +947,17 @@ describe('marketplace profile API', () => {
 
     expect(first).toEqual(profile)
     expect(second).toEqual(profile)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(getSpy).toHaveBeenCalledTimes(1)
   })
 
   it('loads a public profile, paginated reviews, and service availability with encoded IDs', async () => {
     const profile = { profesional: { id: 'professional/1' }, especialidades: [], servicios: [], horarios: [] }
     const reviews = { items: [], total: 0, page: 0, page_size: 6, total_pages: 0 }
     const availability = { zona_horaria: 'America/Guayaquil', fecha_desde: '2026-10-02', fecha_hasta: '2026-10-05', dias: [] }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(profile), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(reviews), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(availability), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET')
+      .mockResolvedValueOnce({ data: profile, response: new Response(JSON.stringify(profile), { status: 200 }) } as never)
+      .mockResolvedValueOnce({ data: reviews, response: new Response(JSON.stringify(reviews), { status: 200 }) } as never)
+      .mockResolvedValueOnce({ data: availability, response: new Response(JSON.stringify(availability), { status: 200 }) } as never)
 
     await expect(getMarketplaceProfessionalProfile('professional/1')).resolves.toEqual(profile)
     await expect(getMarketplaceProfessionalReviews('professional/1', {
@@ -964,14 +967,19 @@ describe('marketplace profile API', () => {
       serviceId: 'service 1', fechaDesde: '2026-10-02', dias: 4,
     })).resolves.toEqual(availability)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1,
-      '/api/v1/marketplace/professionals/professional%2F1', { credentials: 'include' })
-    expect(fetchMock).toHaveBeenNthCalledWith(2,
-      '/api/v1/marketplace/professionals/professional%2F1/reviews?calificacion=5&orden=MEJOR_VALORADAS&page=2&page_size=3',
-      { credentials: 'include' })
-    expect(fetchMock).toHaveBeenNthCalledWith(3,
-      '/api/v1/marketplace/professionals/professional%2F1/availability?service_id=service+1&fecha_desde=2026-10-02&dias=4',
-      { credentials: 'include' })
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/marketplace/professionals/{professional_id}', {
+      params: { path: { professional_id: 'professional/1' } },
+    })
+    expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v1/marketplace/professionals/{professional_id}/reviews', {
+      params: { path: { professional_id: 'professional/1' }, query: {
+        calificacion: 5, orden: 'MEJOR_VALORADAS', page: 2, page_size: 3,
+      } },
+    })
+    expect(getSpy).toHaveBeenNthCalledWith(3, '/api/v1/marketplace/professionals/{professional_id}/availability', {
+      params: { path: { professional_id: 'professional/1' }, query: {
+        service_id: 'service 1', fecha_desde: '2026-10-02', dias: 4,
+      } },
+    })
   })
 
   it('creates a CSRF-protected reservation with an idempotency key', async () => {
