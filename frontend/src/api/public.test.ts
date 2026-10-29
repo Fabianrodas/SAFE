@@ -1564,11 +1564,13 @@ describe('public SAFE API client', () => {
 
   it('loads only companies returned by the authenticated endpoint', async () => {
     const companies = [{ id: 'company-1', ruc: '1792146739001' }]
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(companies), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: companies,
+      response: new Response(JSON.stringify(companies), { status: 200 }),
+    } as never)
 
     await expect(getOwnedCompanies()).resolves.toEqual(companies)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies', { credentials: 'include' })
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/companies')
   })
 
   it('loads a read-only tour marker without writing demo data', async () => {

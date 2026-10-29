@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: lista de empresas propias usa cliente OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** noveno corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** `getOwnedCompanies` usa la operación GET generada de `/companies`; el backend ya limita el resultado a empresas del usuario autenticado y publica `CompanyRecordResponse`. No se alteran selección de empresa ni persistencia.
+- **Prueba de comportamiento:** test actualizado para exigir el cliente tipado; pasó después de fallar con la petición manual.
+- **Verificación:** Vitest **376/376 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** diff enfocado, sin cambios de backend ni UI; `git diff --check` PASS.
+- **Siguiente acción:** seguir inventariando consumers con respuestas OpenAPI estructuradas. Las rutas de historial de pagos y suscripción no declaran `response_model`; mantenerlas fuera hasta publicar contratos.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: esquema de captura financiera usa cliente OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** octavo corte vertical completado; PROD-01 (67/86) sigue abierto.

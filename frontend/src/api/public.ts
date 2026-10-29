@@ -1686,7 +1686,7 @@ export async function registerCompany(
 }
 
 export function getOwnedCompanies(): Promise<OwnedCompanyRecord[]> {
-  return request<OwnedCompanyRecord[]>('/companies')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/companies'))
 }
 
 export function getCompanyDemoMarker(): Promise<CompanyDemoMarker> {
