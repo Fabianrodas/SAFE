@@ -1238,11 +1238,13 @@ describe('financial input schema API', () => {
         regla_validacion: { min: 0 }, orden_visualizacion: 30,
       }],
     }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(schema), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: schema,
+      response: new Response(JSON.stringify(schema), { status: 200 }),
+    } as never)
 
     await expect(getMyFinancialInputSchema()).resolves.toEqual(schema)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/financial-input-schema', { credentials: 'include' })
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/me/financial-input-schema')
   })
 })
 

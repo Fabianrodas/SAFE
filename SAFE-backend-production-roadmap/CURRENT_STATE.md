@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: esquema de captura financiera usa cliente OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** octavo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** `getMyFinancialInputSchema` usa GET generado para el endpoint autenticado que devuelve el esquema de la empresa activa. El `response_model` ya existía. Se mantienen DTOs y reglas de selección de empresa actuales; no hay cambios de UI ni backend.
+- **Prueba de comportamiento:** el test exige que el método llame la operación generada y pasó luego de fallar contra el facade manual anterior.
+- **Verificación:** Vitest **376/376 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** diff inspeccionado y `git diff --check` PASS. Autorización y selección de empresa siguen validadas por backend.
+- **Siguiente acción:** continuar el inventario de lecturas existentes con respuesta OpenAPI tipada y dependencias claras.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: catálogos de tutoriales Empresa y Colaborador usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** séptimo corte vertical completado; PROD-01 (67/86) sigue abierto.

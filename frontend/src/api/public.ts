@@ -1010,7 +1010,7 @@ export type FinancialInputSchema = {
 }
 
 export function getMyFinancialInputSchema(): Promise<FinancialInputSchema> {
-  return request<FinancialInputSchema>('/me/financial-input-schema')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/me/financial-input-schema'))
 }
 
 export type FinancialDraftRecord = {
