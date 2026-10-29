@@ -983,11 +983,11 @@ export type CompanyTutorial = TutorialCatalogItem & { audiencia: 'EMPRESA' }
 export type CollaboratorTutorial = TutorialCatalogItem & { audiencia: 'COLABORADOR' | 'TODOS' }
 
 export function getMyTutorials(): Promise<CompanyTutorial[]> {
-  return request<CompanyTutorial[]>('/me/tutorials')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/me/tutorials'))
 }
 
 export function getMyCollaboratorTutorials(): Promise<CollaboratorTutorial[]> {
-  return request<CollaboratorTutorial[]>('/collaborators/me/tutorials')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/tutorials'))
 }
 
 export type FinancialConceptInput = {

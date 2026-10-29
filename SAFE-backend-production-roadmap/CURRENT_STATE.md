@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: catálogos de tutoriales Empresa y Colaborador usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** séptimo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** `getMyTutorials` y `getMyCollaboratorTutorials` ahora usan GET generados para rutas autenticadas existentes, con `response_model` publicado. No cambia backend, permisos, filtro de audiencia ni UI.
+- **Prueba de comportamiento:** pruebas de facade demostraron que ambos métodos pasan por sus operaciones generadas; la suite de pantalla de colaborador verifica la ruta y las cookies leyendo el `Request` del cliente OpenAPI. La expectativa anterior falló porque inspeccionaba el formato de `fetch` previo.
+- **Verificación:** Vitest **376/376 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings preexistentes.
+- **Revisión:** cambios limitados a dos facades, sus pruebas y una expectativa de transporte en la prueba de pantalla. Sin cambios visuales que requieran Browser QA.
+- **Siguiente acción:** inventariar otras operaciones de lectura con contratos OpenAPI para escoger el próximo corte migrable.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: perfil propio del colaborador usa operaciones OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** sexto corte vertical completado; PROD-01 (67/86) sigue abierto. QA manual acumulada pendiente.

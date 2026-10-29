@@ -33,7 +33,9 @@ describe('CollaboratorTutorialsScreen', () => {
     expect(screen.getByText(/paso a paso para aprovechar al máximo tus herramientas como profesional/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Gestiona solicitudes/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Completa el perfil/ })).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/collaborators/me/tutorials', { credentials: 'include' })
+    const request = fetchMock.mock.calls[0]?.[0] as Request
+    expect(new URL(request.url).pathname).toBe('/api/v1/collaborators/me/tutorials')
+    expect(request.credentials).toBe('include')
 
     fireEvent.click(screen.getByRole('button', { name: /^Solicitudes y citas$/ }))
     fireEvent.click(screen.getByRole('button', { name: /Gestiona solicitudes/ }))

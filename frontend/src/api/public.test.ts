@@ -1201,11 +1201,13 @@ describe('company tutorials API', () => {
       url_video: null, url_miniatura: null, duracion_segundos: 90, orden_visualizacion: 1,
       published_at: null, estado: 'PUBLICADO', audiencia: 'EMPRESA', recurso_disponible: false,
     }]
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(tutorials), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: tutorials,
+      response: new Response(JSON.stringify(tutorials), { status: 200 }),
+    } as never)
 
     await expect(getMyTutorials()).resolves.toEqual(tutorials)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/tutorials', { credentials: 'include' })
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/me/tutorials')
   })
 })
 
@@ -1217,11 +1219,13 @@ describe('collaborator tutorials API', () => {
       orden_visualizacion: 1, published_at: null, estado: 'PUBLICADO',
       audiencia: 'COLABORADOR', recurso_disponible: false,
     }]
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(tutorials), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: tutorials,
+      response: new Response(JSON.stringify(tutorials), { status: 200 }),
+    } as never)
 
     await expect(getMyCollaboratorTutorials()).resolves.toEqual(tutorials)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/collaborators/me/tutorials', { credentials: 'include' })
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/collaborators/me/tutorials')
   })
 })
 
