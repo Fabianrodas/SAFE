@@ -65,6 +65,7 @@ import {
   getMyCollaboratorProfile,
   getMyCollaboratorDashboard,
   updateMyCollaboratorProfile,
+  getMyCollaboratorServices,
   acceptMyCollaboratorRequest,
   rejectMyCollaboratorRequest,
   getAdminManagedUsers,
@@ -802,6 +803,21 @@ describe('collaborator self-service profile API', () => {
 
     await expect(updateMyCollaboratorProfile(patch)).resolves.toEqual(updated)
     expect(apiClient.PATCH).toHaveBeenCalledWith('/api/v1/collaborators/me/profile', { body: patch })
+  })
+})
+
+describe('collaborator self-service services API', () => {
+  it('lists the authenticated collaborator services through the generated operation', async () => {
+    const services = { items: [], total: 0, page: 2, page_size: 100 }
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: services,
+      response: new Response(JSON.stringify(services), { status: 200 }),
+    } as never)
+
+    await expect(getMyCollaboratorServices(2, true)).resolves.toEqual(services)
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/collaborators/me/services', {
+      params: { query: { page: 2, page_size: 100, active_only: true } },
+    })
   })
 })
 

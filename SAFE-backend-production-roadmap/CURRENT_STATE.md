@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: listado de servicios propios del colaborador usa OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** décimo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** `getMyCollaboratorServices` usa la operación generada y serializa `page`, `page_size=100` y `active_only` como parámetros tipados. El backend ya restringe la consulta al colaborador autenticado y define `ServicesPageResponse`. POST/PATCH de servicios quedan fuera de este corte.
+- **Prueba de comportamiento:** prueba nueva exige la operación y los parámetros generados; falla con la petición manual y pasa tras el cambio.
+- **Verificación:** Vitest **377/377 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** diff inspeccionado y `git diff --check` PASS. Sin cambios de backend, persistencia ni UI.
+- **Siguiente acción:** revisar POST/PATCH de servicios para verificar payload, idempotencia, CSRF y permisos antes de decidir su migración.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: lista de empresas propias usa cliente OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** noveno corte vertical completado; PROD-01 (67/86) sigue abierto.

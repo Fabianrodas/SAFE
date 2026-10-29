@@ -1977,7 +1977,10 @@ export async function rejectMyCollaboratorRequest(
 }
 
 export function getMyCollaboratorServices(page = 1, activeOnly = false): Promise<CollaboratorServicesPage> {
-  return request<CollaboratorServicesPage>(`/collaborators/me/services?page=${page}&page_size=100&active_only=${activeOnly}`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/collaborators/me/services',
+    { params: { query: { page, page_size: 100, active_only: activeOnly } } },
+  ))
 }
 
 export async function createMyCollaboratorService(
