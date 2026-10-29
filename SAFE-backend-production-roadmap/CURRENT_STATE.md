@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: dashboard de colaborador usa cliente OpenAPI tipado; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** quinto corte vertical completado en `main`; PROD-01 (67/86) sigue abierto y la QA manual acumulada no se marca como aprobada.
+- **Alcance:** `getMyCollaboratorDashboard` usa `apiClient.GET` generado para la ruta actual y sus tipos públicos se derivan de `components['schemas']`. El endpoint y su respuesta ya estaban publicados en OpenAPI; no hubo cambios de backend, permisos, datos ni interfaz.
+- **Prueba de comportamiento:** se actualizó el test para exigir la operación OpenAPI. Primero falló usando la petición manual anterior; pasó después de la migración.
+- **Verificación:** Vitest **376/376 en 67 archivos**; `api:check` PASS; `build:ci` PASS; ESLint sin errores, con **57 warnings existentes**. `backend/check.py` completo PASS: **555/555** y siete puertas (Ruff, mypy, compileall, pytest y checks Alembic).
+- **Revisión:** diff revisado; `git diff --check` PASS. No hay cambio visual que requiera Browser QA para este corte de cliente API.
+- **Siguiente acción:** continuar el inventario de consumidores manuales de `public.ts` y contextos para escoger el siguiente corte seguro de PROD-01.
+- **QA manual acumulada:** sigue pendiente de confirmación de usuario; esta tarea no modifica ni da por aprobada esa QA.
+
 ## PROD-01: biblioteca Admin de tutoriales con cliente tipado; QA manual pendiente (2026-10-26)
 
 - **Estado:** cuarto corte vertical completado y revisado en `codex/prod-01-openapi-client`; PROD-01 sigue abierto. La QA manual acumulada sigue pendiente.

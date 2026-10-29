@@ -1761,15 +1761,13 @@ describe('public SAFE API client', () => {
       metricas: [],
       solicitud_reciente: null,
     }
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify(dashboard), { status: 200 }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: dashboard,
+      response: new Response(JSON.stringify(dashboard), { status: 200 }),
+    } as never)
 
     await expect(getMyCollaboratorDashboard()).resolves.toEqual(dashboard)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/collaborators/me/dashboard', {
-      credentials: 'include',
-    })
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/collaborators/me/dashboard')
   })
 
   it('sends registration fields and preserves stable API errors', async () => {
