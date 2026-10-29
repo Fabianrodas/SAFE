@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: búsqueda de marketplace usa cliente OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** décimo tercer corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** `getMarketplaceProfessionals` usa la operación generada; conserva trim de búsqueda, filtros opcionales, orden y paginación. El endpoint mantiene respuesta `MarketplaceSearchResponse` y requiere sesión.
+- **Prueba de comportamiento:** pruebas verifican filtros convertidos a parámetros tipados y que valores vacíos no se envíen; fallaron antes de migrar y pasan ahora.
+- **Verificación:** Vitest **381/381 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** diff inspeccionado y `git diff --check` PASS. Sin cambios backend ni UI.
+- **Siguiente acción:** migrar otras lecturas de marketplace con modelos tipados; las rutas financieras detalladas aún carecen de `response_model` y necesitan definir el contrato antes de usarlas como tipos generados.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: operaciones de solicitudes del colaborador usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** duodécimo corte vertical completado; PROD-01 (67/86) sigue abierto.

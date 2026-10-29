@@ -1469,8 +1469,10 @@ describe('public SAFE API client', () => {
     const result = {
       items: [], featured: [], especialidades: [], total: 0, page: 1, page_size: 6, total_pages: 0,
     }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: result,
+      response: new Response(JSON.stringify(result), { status: 200 }),
+    } as never)
 
     await expect(getMarketplaceProfessionals({
       q: '  María José  ',
@@ -1482,22 +1484,29 @@ describe('public SAFE API client', () => {
       page: 2,
       pageSize: 12,
     })).resolves.toEqual(result)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/marketplace/professionals?q=Mar%C3%ADa+Jos%C3%A9&especialidad_id=specialty%2F1&modalidad=VIRTUAL&calificacion_minima=4.5&tarifa_maxima=40&orden=MENOR_PRECIO&page=2&page_size=12',
-      { credentials: 'include' },
-    )
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/marketplace/professionals', {
+      params: { query: {
+        q: 'María José', especialidad_id: 'specialty/1', modalidad: 'VIRTUAL',
+        calificacion_minima: 4.5, tarifa_maxima: 40, orden: 'MENOR_PRECIO', page: 2, page_size: 12,
+      } },
+    })
   })
 
   it('omits blank optional marketplace filters', async () => {
     const result = { items: [], featured: [], especialidades: [], total: 0, page: 0, page_size: 6, total_pages: 0 }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: result,
+      response: new Response(JSON.stringify(result), { status: 200 }),
+    } as never)
 
     await expect(getMarketplaceProfessionals({ orden: 'RELEVANCIA', page: 1, pageSize: 6 })).resolves.toEqual(result)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/marketplace/professionals?orden=RELEVANCIA&page=1&page_size=6',
-      { credentials: 'include' },
-    )
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/marketplace/professionals', {
+      params: { query: {
+        q: undefined, especialidad_id: undefined, modalidad: undefined,
+        calificacion_minima: undefined, tarifa_maxima: undefined,
+        orden: 'RELEVANCIA', page: 1, page_size: 6,
+      } },
+    })
   })
 
   it('loads active plans from the backend catalog', async () => {

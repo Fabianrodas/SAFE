@@ -723,19 +723,20 @@ export type MarketplaceSearchQuery = {
 export function getMarketplaceProfessionals(
   query: MarketplaceSearchQuery,
 ): Promise<MarketplaceSearchResponse> {
-  const params = new URLSearchParams()
   const search = query.q?.trim()
-  if (search) params.set('q', search)
-  if (query.especialidadId) params.set('especialidad_id', query.especialidadId)
-  if (query.modalidad) params.set('modalidad', query.modalidad)
-  if (query.calificacionMinima !== undefined) {
-    params.set('calificacion_minima', String(query.calificacionMinima))
-  }
-  if (query.tarifaMaxima !== undefined) params.set('tarifa_maxima', String(query.tarifaMaxima))
-  params.set('orden', query.orden)
-  params.set('page', String(query.page))
-  params.set('page_size', String(query.pageSize))
-  return request<MarketplaceSearchResponse>(`/marketplace/professionals?${params.toString()}`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/marketplace/professionals',
+    { params: { query: {
+      q: search || undefined,
+      especialidad_id: query.especialidadId,
+      modalidad: query.modalidad,
+      calificacion_minima: query.calificacionMinima,
+      tarifa_maxima: query.tarifaMaxima,
+      orden: query.orden,
+      page: query.page,
+      page_size: query.pageSize,
+    } } },
+  ))
 }
 
 export function getMarketplaceProfessionalProfile(professionalId: string): Promise<MarketplaceProfileResponse> {
