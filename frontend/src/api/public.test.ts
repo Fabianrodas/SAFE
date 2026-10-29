@@ -66,6 +66,8 @@ import {
   getMyCollaboratorDashboard,
   updateMyCollaboratorProfile,
   getMyCollaboratorServices,
+  createMyCollaboratorService,
+  updateMyCollaboratorService,
   acceptMyCollaboratorRequest,
   rejectMyCollaboratorRequest,
   getAdminManagedUsers,
@@ -817,6 +819,39 @@ describe('collaborator self-service services API', () => {
     await expect(getMyCollaboratorServices(2, true)).resolves.toEqual(services)
     expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/collaborators/me/services', {
       params: { query: { page: 2, page_size: 100, active_only: true } },
+    })
+  })
+
+  it('creates a service through the generated operation with its idempotency key', async () => {
+    const service = { id: 'service-1', nombre: 'Asesoría' }
+    vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: service,
+      response: new Response(JSON.stringify(service), { status: 201 }),
+    } as never)
+    const payload = {
+      nombre: 'Asesoría', descripcion: null, duracion_estimada_minutos: 60,
+      tarifa_referencial: '50.00', modalidad: 'VIRTUAL' as const, icon_key: 'accounting' as const,
+    }
+
+    await expect(createMyCollaboratorService(payload, 'service-create-1')).resolves.toEqual(service)
+    expect(apiClient.POST).toHaveBeenCalledWith('/api/v1/collaborators/me/services', {
+      params: { header: { 'Idempotency-Key': 'service-create-1' } },
+      body: payload,
+    })
+  })
+
+  it('updates the owned service through its generated path operation', async () => {
+    const service = { id: 'service-1', activo: false }
+    vi.spyOn(apiClient, 'PATCH').mockResolvedValue({
+      data: service,
+      response: new Response(JSON.stringify(service), { status: 200 }),
+    } as never)
+    const payload = { activo: false }
+
+    await expect(updateMyCollaboratorService('service-1', payload)).resolves.toEqual(service)
+    expect(apiClient.PATCH).toHaveBeenCalledWith('/api/v1/collaborators/me/services/{service_id}', {
+      params: { path: { service_id: 'service-1' } },
+      body: payload,
     })
   })
 })

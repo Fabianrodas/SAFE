@@ -1986,22 +1986,19 @@ export function getMyCollaboratorServices(page = 1, activeOnly = false): Promise
 export async function createMyCollaboratorService(
   payload: CollaboratorServiceInput, idempotencyKey: string,
 ): Promise<CollaboratorServiceDto> {
-  const csrf = await getCsrfToken()
-  return request<CollaboratorServiceDto>('/collaborators/me/services', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Idempotency-Key': idempotencyKey },
-    body: JSON.stringify(payload),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/collaborators/me/services',
+    { params: { header: { 'Idempotency-Key': idempotencyKey } }, body: payload },
+  ))
 }
 
 export async function updateMyCollaboratorService(
   id: string, payload: Partial<CollaboratorServiceInput & { activo: boolean }>,
 ): Promise<CollaboratorServiceDto> {
-  const csrf = await getCsrfToken()
-  return request<CollaboratorServiceDto>(`/collaborators/me/services/${encodeURIComponent(id)}`, {
-    method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-    body: JSON.stringify(payload),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/collaborators/me/services/{service_id}',
+    { params: { path: { service_id: id } }, body: payload },
+  ))
 }
 
 function adminManagementQuery(

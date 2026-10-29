@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: operaciones de servicios propios del colaborador usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** undécimo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** GET paginado, POST y PATCH de servicios usan operaciones generadas. El POST conserva `Idempotency-Key`; el middleware del cliente adjunta CSRF y cookies; PATCH serializa el ID de servicio por parámetro de ruta. Backend ya valida ownership y publica modelos de request/response.
+- **Prueba de comportamiento:** tests verifican query, body, header de idempotencia y path. Inicialmente fallaron con las llamadas manuales; pasan con las operaciones generadas.
+- **Verificación:** Vitest **379/379 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** diff inspeccionado y `git diff --check` PASS. Sin cambios backend, persistencia ni UI.
+- **Siguiente acción:** continuar inventario, priorizando lecturas de compañía/finanzas con modelos OpenAPI y evitando respuestas `unknown` sin contrato.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: listado de servicios propios del colaborador usa OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** décimo corte vertical completado; PROD-01 (67/86) sigue abierto.
