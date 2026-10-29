@@ -68,6 +68,8 @@ import {
   getMyCollaboratorServices,
   createMyCollaboratorService,
   updateMyCollaboratorService,
+  getMyCollaboratorRequests,
+  getMyCollaboratorRequest,
   acceptMyCollaboratorRequest,
   rejectMyCollaboratorRequest,
   getAdminManagedUsers,
@@ -857,40 +859,57 @@ describe('collaborator self-service services API', () => {
 })
 
 describe('collaborator request response API', () => {
-  it('accepts the authenticated request with CSRF and no client-controlled body', async () => {
-    const accepted = { id: 'request-1', estado: 'CONTACTO_LIBERADO' }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-request' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(accepted), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+  it('lists requests with generated pagination parameters', async () => {
+    const requests = { items: [], total: 0, page: 2, page_size: 50, total_pages: 0 }
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: requests,
+      response: new Response(JSON.stringify(requests), { status: 200 }),
+    } as never)
 
-    await expect(acceptMyCollaboratorRequest('request/1')).resolves.toEqual(accepted)
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', { credentials: 'include' })
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/collaborators/me/requests/request%2F1/accept', {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-request' },
-      credentials: 'include',
+    await expect(getMyCollaboratorRequests(2)).resolves.toEqual(requests)
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/collaborators/me/requests', {
+      params: { query: { page: 2, page_size: 50 } },
     })
   })
 
-  it('rejects with the collaborator supplied reason and CSRF protection', async () => {
+  it('loads request detail through its generated owned path', async () => {
+    const detail = { id: 'request-1', estado: 'ENVIADA' }
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: detail,
+      response: new Response(JSON.stringify(detail), { status: 200 }),
+    } as never)
+
+    await expect(getMyCollaboratorRequest('request/1')).resolves.toEqual(detail)
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/collaborators/me/requests/{request_id}', {
+      params: { path: { request_id: 'request/1' } },
+    })
+  })
+
+  it('accepts the authenticated request through its generated operation without a body', async () => {
+    const accepted = { id: 'request-1', estado: 'CONTACTO_LIBERADO' }
+    vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: accepted,
+      response: new Response(JSON.stringify(accepted), { status: 200 }),
+    } as never)
+
+    await expect(acceptMyCollaboratorRequest('request/1')).resolves.toEqual(accepted)
+    expect(apiClient.POST).toHaveBeenCalledWith('/api/v1/collaborators/me/requests/{request_id}/accept', {
+      params: { path: { request_id: 'request/1' } },
+    })
+  })
+
+  it('rejects with the collaborator supplied reason through the generated operation', async () => {
     const rejected = { id: 'request-1', estado: 'RECHAZADA' }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-request' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(rejected), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: rejected,
+      response: new Response(JSON.stringify(rejected), { status: 200 }),
+    } as never)
     const reason = 'No puedo atender esta solicitud en el horario indicado.'
 
     await expect(rejectMyCollaboratorRequest('request-1', reason)).resolves.toEqual(rejected)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/collaborators/me/requests/request-1/reject', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': 'csrf-request',
-      },
-      credentials: 'include',
-      body: JSON.stringify({ motivo: reason }),
+    expect(apiClient.POST).toHaveBeenCalledWith('/api/v1/collaborators/me/requests/{request_id}/reject', {
+      params: { path: { request_id: 'request-1' } },
+      body: { motivo: reason },
     })
   })
 })

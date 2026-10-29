@@ -1950,30 +1950,33 @@ export type CollaboratorRequestsPage = {
 }
 
 export function getMyCollaboratorRequests(page = 1): Promise<CollaboratorRequestsPage> {
-  return request<CollaboratorRequestsPage>(`/collaborators/me/requests?page=${page}&page_size=50`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/collaborators/me/requests',
+    { params: { query: { page, page_size: 50 } } },
+  ))
 }
 
 export function getMyCollaboratorRequest(id: string): Promise<CollaboratorRequestDto> {
-  return request<CollaboratorRequestDto>(`/collaborators/me/requests/${encodeURIComponent(id)}`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/collaborators/me/requests/{request_id}',
+    { params: { path: { request_id: id } } },
+  ))
 }
 
 export async function acceptMyCollaboratorRequest(id: string): Promise<CollaboratorRequestDto> {
-  const csrf = await getCsrfToken()
-  return request<CollaboratorRequestDto>(`/collaborators/me/requests/${encodeURIComponent(id)}/accept`, {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'X-CSRF-Token': csrf },
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/collaborators/me/requests/{request_id}/accept',
+    { params: { path: { request_id: id } } },
+  ))
 }
 
 export async function rejectMyCollaboratorRequest(
   id: string, motivo: string,
 ): Promise<CollaboratorRequestDto> {
-  const csrf = await getCsrfToken()
-  return request<CollaboratorRequestDto>(`/collaborators/me/requests/${encodeURIComponent(id)}/reject`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrf },
-    body: JSON.stringify({ motivo }),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/collaborators/me/requests/{request_id}/reject',
+    { params: { path: { request_id: id } }, body: { motivo } },
+  ))
 }
 
 export function getMyCollaboratorServices(page = 1, activeOnly = false): Promise<CollaboratorServicesPage> {

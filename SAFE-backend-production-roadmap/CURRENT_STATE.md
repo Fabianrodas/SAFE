@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: operaciones de solicitudes del colaborador usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** duodécimo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** listado paginado, detalle, aceptar y rechazar solicitudes usan operaciones generadas. Se conservan el motivo de rechazo, el método POST sin body al aceptar, cookies y CSRF del middleware. El backend mantiene autorización y ownership.
+- **Prueba de comportamiento:** los tests verifican parámetros de paginación, path por ID y body de rechazo; primero fallaron con el cliente manual y pasan tras la migración.
+- **Verificación:** Vitest **381/381 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** diff inspeccionado y `git diff --check` PASS. Sin cambios backend ni visuales.
+- **Siguiente acción:** continuar inventario de consumers con contratos estructurados, priorizando lecturas financieras y de compañía.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: operaciones de servicios propios del colaborador usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** undécimo corte vertical completado; PROD-01 (67/86) sigue abierto.
