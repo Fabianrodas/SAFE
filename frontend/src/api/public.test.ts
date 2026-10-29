@@ -783,41 +783,25 @@ describe('collaborator self-service profile API', () => {
       cv_visible: false,
       estado_disponibilidad: 'NO_DISPONIBLE',
     }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(profile), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: profile,
+      response: new Response(JSON.stringify(profile), { status: 200 }),
+    } as never)
 
     await expect(getMyCollaboratorProfile()).resolves.toEqual(profile)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/collaborators/me/profile',
-      { credentials: 'include' },
-    )
+    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/collaborators/me/profile')
   })
 
-  it('patches editable profile fields with CSRF and no caller-selected identity', async () => {
+  it('patches editable profile fields through the generated operation', async () => {
     const updated = { id: 'collaborator-1', nombres: 'Ada María' }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-profile' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'PATCH').mockResolvedValue({
+      data: updated,
+      response: new Response(JSON.stringify(updated), { status: 200 }),
+    } as never)
     const patch = { nombres: 'Ada María', profesion: 'Asesora financiera' }
 
     await expect(updateMyCollaboratorProfile(patch)).resolves.toEqual(updated)
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', { credentials: 'include' })
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/collaborators/me/profile', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': 'csrf-profile',
-      },
-      credentials: 'include',
-      body: JSON.stringify(patch),
-    })
-    const sentPayload = JSON.parse(
-      (fetchMock.mock.calls[1]?.[1] as RequestInit).body as string,
-    ) as Record<string, unknown>
-    expect(sentPayload).not.toHaveProperty('correo')
-    expect(sentPayload).not.toHaveProperty('estado')
+    expect(apiClient.PATCH).toHaveBeenCalledWith('/api/v1/collaborators/me/profile', { body: patch })
   })
 })
 

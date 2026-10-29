@@ -1,5 +1,16 @@
 # CURRENT STATE
 
+## PROD-01: perfil propio del colaborador usa operaciones OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** sexto corte vertical completado; PROD-01 (67/86) sigue abierto. QA manual acumulada pendiente.
+- **Alcance:** GET y PATCH de `/collaborators/me/profile` llaman las operaciones generadas; el body PATCH usa el tipo de request OpenAPI. El middleware existente mantiene cookies y CSRF; autorización y ownership siguen a cargo del backend. No se cambió el backend ni la interfaz.
+- **Compatibilidad de dominio:** se conservan los DTO públicos existentes. Una conversión directa a `CollaboratorProfileResponse` detectó que OpenAPI publica `dia_semana` como `number`, mientras las pantallas restringen ese valor a 1–7; ampliar el tipo público causaría errores en varias pantallas y tests. Esta tarea no modifica dicho contrato.
+- **Prueba de comportamiento:** pruebas GET/PATCH cambiadas para exigir rutas del cliente OpenAPI; ambas fallaron con el facade manual anterior y pasan con el nuevo.
+- **Verificación:** Vitest **376/376 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings preexistentes. Sin cambios backend, persistencia ni visuales.
+- **Revisión:** diff inspeccionado y `git diff --check` PASS. El middleware de cliente tiene pruebas existentes de cookies y CSRF.
+- **Siguiente acción:** seguir el inventario de llamadas manuales y elegir un corte con tipos OpenAPI compatibles con el contrato de dominio.
+- **QA manual acumulada:** sigue pendiente de confirmación del usuario; no se registra como aprobada.
+
 ## PROD-01: dashboard de colaborador usa cliente OpenAPI tipado; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** quinto corte vertical completado en `main`; PROD-01 (67/86) sigue abierto y la QA manual acumulada no se marca como aprobada.

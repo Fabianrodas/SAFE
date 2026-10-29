@@ -1855,7 +1855,7 @@ export function getCurrentUser(): Promise<LoginResponse> {
 }
 
 export function getMyCollaboratorProfile(): Promise<CollaboratorProfileDto> {
-  return request<CollaboratorProfileDto>('/collaborators/me/profile')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/profile'))
 }
 
 export function getMyCollaboratorDashboard(): Promise<CollaboratorDashboard> {
@@ -1865,16 +1865,10 @@ export function getMyCollaboratorDashboard(): Promise<CollaboratorDashboard> {
 export async function updateMyCollaboratorProfile(
   payload: CollaboratorProfilePatch,
 ): Promise<CollaboratorProfileDto> {
-  const csrfToken = await getCsrfToken()
-  return request<CollaboratorProfileDto>('/collaborators/me/profile', {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(payload),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/collaborators/me/profile',
+    { body: payload },
+  ))
 }
 
 export type CollaboratorServiceDto = {
