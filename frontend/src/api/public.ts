@@ -2072,23 +2072,20 @@ export function getAdminApplications(
 }
 
 export function getAdminApplication(id: string): Promise<AdminApplicationDetail> {
-  return request(`/admin/applications/${encodeURIComponent(id)}`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/admin/applications/{application_id}',
+    { params: { path: { application_id: id } } },
+  ))
 }
 
 export async function reviewAdminApplication(
   id: string,
   input: AdminApplicationReviewInput,
 ): Promise<AdminApplicationReviewResult> {
-  const csrfToken = await getCsrfToken()
-  return request(`/admin/applications/${encodeURIComponent(id)}/review`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(input),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/admin/applications/{application_id}/review',
+    { params: { path: { application_id: id } }, body: input },
+  ))
 }
 
 export async function stepUpAdminAuthorization(code: string): Promise<AdminAuthorization> {

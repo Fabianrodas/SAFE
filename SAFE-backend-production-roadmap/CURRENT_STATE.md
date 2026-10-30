@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: detalle y revisión de postulaciones Admin usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** vigésimo segundo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** el detalle de postulación y su comando de revisión usan operaciones tipadas. El body conserva evidencia y estado, el middleware común conserva cookies y CSRF, y el backend mantiene permisos Admin y step-up. La descarga de archivos privados sigue en su transporte binario dedicado.
+- **Prueba de comportamiento:** tests verifican ruta, ID y body tipado; el nuevo contrato de operación falló antes de migrar la fachada.
+- **Verificación:** Vitest **383/383 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios de backend, persistencia ni UI.
+- **Siguiente acción:** revisar operaciones Admin restantes con responses OpenAPI estructuradas; diferir descargas y endpoints sin contrato de respuesta.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: listados administrativos de usuarios y colaboradores usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** vigésimo primer corte vertical completado; PROD-01 (67/86) sigue abierto.

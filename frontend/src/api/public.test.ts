@@ -349,19 +349,20 @@ describe('admin user management API', () => {
     })
   })
 
-  it('loads application projections and sends evidence in the CSRF protected review command', async () => {
+  it('loads application projections and submits evidence through generated admin operations', async () => {
     const page = { items: [], total: 0, page: 2, page_size: 20, total_pages: 0 }
     const detail = { id: 'application-1', archivos: [] }
     const reviewed = {
       id: 'application-1', estado: 'APROBADA', reviewed_at: '2026-10-02T12:00:00Z',
       activation_email_sent: true,
     }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(page), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(detail), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-review' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(reviewed), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET')
+      .mockResolvedValueOnce({ data: page, response: new Response(JSON.stringify(page), { status: 200 }) } as never)
+      .mockResolvedValueOnce({ data: detail, response: new Response(JSON.stringify(detail), { status: 200 }) } as never)
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: reviewed,
+      response: new Response(JSON.stringify(reviewed), { status: 200 }),
+    } as never)
 
     await expect(getAdminApplications({ page: 2, pageSize: 20, q: ' Ada ', state: 'PENDIENTE' }))
       .resolves.toEqual(page)
@@ -370,23 +371,17 @@ describe('admin user management API', () => {
       estado: 'APROBADA', evidencia_revision: 'Registro público consultado y coincidencia confirmada.',
     })).resolves.toEqual(reviewed)
 
-    const applicationsRequest = fetchMock.mock.calls[0]?.[0] as Request
-    expect(new URL(applicationsRequest.url).pathname + new URL(applicationsRequest.url).search).toBe(
-      '/api/v1/admin/applications?page=2&page_size=20&q=Ada&estado=PENDIENTE',
-    )
-    expect(applicationsRequest.credentials).toBe('include')
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/v1/admin/applications/application-1')
-    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/admin/applications/application-1/review', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': 'csrf-review',
-      },
-      body: JSON.stringify({
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/admin/applications', {
+      params: { query: { page: 2, page_size: 20, q: 'Ada', estado: 'PENDIENTE', orden: undefined } },
+    })
+    expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v1/admin/applications/{application_id}', {
+      params: { path: { application_id: 'application-1' } },
+    })
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/admin/applications/{application_id}/review', {
+      params: { path: { application_id: 'application-1' } },
+      body: {
         estado: 'APROBADA', evidencia_revision: 'Registro público consultado y coincidencia confirmada.',
-      }),
-      credentials: 'include',
+      },
     })
   })
 })
