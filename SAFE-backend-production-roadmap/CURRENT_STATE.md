@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: step-up y cambios de estado de usuario Admin usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** vigésimo tercer corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** step-up TOTP y cambio de estado de usuario Admin usan operaciones OpenAPI generadas. El cliente central conserva cookies y CSRF; el backend mantiene la autorización step-up y la transacción.
+- **Prueba de comportamiento:** pruebas verifican las rutas, parámetros y bodies generados; el comportamiento de error 403 de la autorización Admin se conserva.
+- **Verificación:** Vitest **383/383 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios backend, persistencia ni UI.
+- **Siguiente acción:** continuar con otros recursos Admin que publiquen responses tipadas; `operations-audit` y `security-alerts` quedan pendientes hasta publicar `response_model` explícitos.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: detalle y revisión de postulaciones Admin usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** vigésimo segundo corte vertical completado; PROD-01 (67/86) sigue abierto.

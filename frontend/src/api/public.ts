@@ -2089,32 +2089,20 @@ export async function reviewAdminApplication(
 }
 
 export async function stepUpAdminAuthorization(code: string): Promise<AdminAuthorization> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminAuthorization>('/admin/step-up', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify({ code }),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/admin/step-up',
+    { body: { code } },
+  ))
 }
 
 export async function updateAdminManagedUserState(
   userId: string,
   state: 'ACTIVO' | 'SUSPENDIDO',
 ): Promise<{ id: string; estado: 'ACTIVO' | 'SUSPENDIDO' }> {
-  const csrfToken = await getCsrfToken()
-  return request(`/admin/management/users/${encodeURIComponent(userId)}/state`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify({ estado: state }),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/admin/management/users/{user_id}/state',
+    { params: { path: { user_id: userId } }, body: { estado: state } },
+  ))
 }
 
 export function getAdminPlans(): Promise<AdminPlansCatalog> {

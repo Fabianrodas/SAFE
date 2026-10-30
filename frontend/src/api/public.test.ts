@@ -325,27 +325,24 @@ describe('admin user management API', () => {
   it('performs step-up and sends a CSRF protected state change', async () => {
     const authorization = { permissions: ['ADMIN_ACCESS'], step_up_valid_until: null }
     const updated = { id: 'user-1', estado: 'SUSPENDIDO' }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-admin' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(authorization), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-admin' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: authorization,
+      response: new Response(JSON.stringify(authorization), { status: 200 }),
+    } as never)
+    const patchSpy = vi.spyOn(apiClient, 'PATCH').mockResolvedValue({
+      data: updated,
+      response: new Response(JSON.stringify(updated), { status: 200 }),
+    } as never)
 
     await expect(stepUpAdminAuthorization('123456')).resolves.toEqual(authorization)
     await expect(updateAdminManagedUserState('user-1', 'SUSPENDIDO')).resolves.toEqual(updated)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/step-up', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-admin' },
-      body: JSON.stringify({ code: '123456' }),
-      credentials: 'include',
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/admin/step-up', {
+      body: { code: '123456' },
     })
-    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/admin/management/users/user-1/state', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-admin' },
-      body: JSON.stringify({ estado: 'SUSPENDIDO' }),
-      credentials: 'include',
+    expect(patchSpy).toHaveBeenCalledWith('/api/v1/admin/management/users/{user_id}/state', {
+      params: { path: { user_id: 'user-1' } },
+      body: { estado: 'SUSPENDIDO' },
     })
   })
 
