@@ -1768,15 +1768,27 @@ describe('public SAFE API client', () => {
 
   it('sends TOTP with the second-factor login attempt', async () => {
     const session = { user: { email: 'ana@example.org', role: 'EMPRESA' } }
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(session), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: session,
+      response: new Response(JSON.stringify(session), { status: 200 }),
+    } as never)
     await expect(loginAccount('ana@example.org', 'CorrectHorseBattery123!', false, '123456')).resolves.toEqual(session)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/auth/login', expect.objectContaining({
-      body: JSON.stringify({ correo: 'ana@example.org', password: 'CorrectHorseBattery123!', recordarme: false, mfa_code: '123456' }),
-    }))
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/login', {
+      body: { correo: 'ana@example.org', password: 'CorrectHorseBattery123!', recordarme: false, mfa_code: '123456' },
+    })
+
+    const challengeError = {
+      error: { code: 'MFA_CODE_REQUIRED', message: 'Ingresa el código de tu aplicación de autenticación.' },
+    }
+    postSpy.mockResolvedValueOnce({
+      error: challengeError,
+      response: new Response(JSON.stringify(challengeError), { status: 401 }),
+    } as never)
+    await expect(loginAccount('ana@example.org', 'CorrectHorseBattery123!', false)).rejects.toMatchObject({
+      code: 'MFA_CODE_REQUIRED',
+      status: 401,
+      message: 'Ingresa el código de tu aplicación de autenticación.',
+    })
   })
 
   it('obtains CSRF and maps account/profile preference updates to the API contract', async () => {
@@ -2008,36 +2020,32 @@ describe('public SAFE API client', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', {
       credentials: 'include',
     })
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/auth/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': 'csrf-value',
-      },
-      credentials: 'include',
-      body: JSON.stringify({ correo: 'ana@example.org', password: 'CorrectHorseBattery123!', recordarme: true }),
+    const loginRequest = fetchMock.mock.calls[1]?.[0] as Request
+    expect(loginRequest.url).toContain('/api/v1/auth/login')
+    expect(loginRequest.method).toBe('POST')
+    expect(loginRequest.credentials).toBe('include')
+    expect(loginRequest.headers.get('X-CSRF-Token')).toBe('csrf-value')
+    await expect(loginRequest.clone().json()).resolves.toEqual({
+      correo: 'ana@example.org', password: 'CorrectHorseBattery123!', recordarme: true,
     })
     expect(localStorage.length).toBe(0)
   })
 
   it('restores /me with cookies and obtains CSRF to revoke only the current session', async () => {
     const identity = { user: { email: 'ana@example.org', role: 'EMPRESA' } }
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(identity), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-again' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: identity,
+      response: new Response(JSON.stringify(identity), { status: 200 }),
+    } as never)
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: undefined,
+      response: new Response(null, { status: 204 }),
+    } as never)
 
     await expect(getCurrentUser()).resolves.toEqual(identity)
     await expect(logoutAccount()).resolves.toBeUndefined()
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/auth/me', { credentials: 'include' })
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/auth/logout', {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-again' },
-      credentials: 'include',
-    })
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/auth/me')
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/logout')
   })
 
   it('loads typed aggregate dashboard metrics from the admin endpoint', async () => {

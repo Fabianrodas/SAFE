@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: login, sesión y logout usan OpenAPI sin cambiar el reto MFA; QA manual acumulada pendiente (2026-10-30)
+
+- **Estado:** vigésimo séptimo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** login, lectura `/auth/me` y logout usan el cliente generado. Se conserva el body TOTP, `MFA_CODE_REQUIRED` con status 401, CSRF en escrituras y logout vacío 204.
+- **Prueba de comportamiento:** tests verifican operación y payload; un caso verifica además que el error del reto MFA conserva código, mensaje y status.
+- **Verificación:** Vitest **385/385 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios de backend, sesión, persistencia ni UI.
+- **Siguiente acción:** migrar registro, verificación de correo y recuperación/activación de contraseña, manteniendo cuerpos con tokens y errores estables.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: cambio de contraseña y MFA usan operaciones OpenAPI; QA manual acumulada pendiente (2026-10-30)
 
 - **Estado:** vigésimo sexto corte vertical completado; PROD-01 (67/86) sigue abierto.

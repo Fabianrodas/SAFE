@@ -1839,7 +1839,7 @@ export function verifyEmail(token: string): Promise<{ email_verified: true }> {
 }
 
 export function getCurrentUser(): Promise<LoginResponse> {
-  return request<LoginResponse>('/auth/me')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/auth/me'))
 }
 
 export function getMyCollaboratorProfile(): Promise<CollaboratorProfileDto> {
@@ -2326,24 +2326,13 @@ export async function loginAccount(
   recordarme: boolean,
   mfaCode?: string,
 ): Promise<LoginResponse> {
-  const csrfToken = await getCsrfToken()
-  return request<LoginResponse>('/auth/login', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify({ correo, password, recordarme, mfa_code: mfaCode }),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/auth/login', {
+    body: { correo, password, recordarme, mfa_code: mfaCode },
+  }))
 }
 
 export async function logoutAccount(): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<void>('/auth/logout', {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-  })
+  await getCompanyOpenApiResponse<void>(() => apiClient.POST('/api/v1/auth/logout'))
 }
 
 export function getAccount(): Promise<AccountResponse> {
