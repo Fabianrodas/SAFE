@@ -1,5 +1,16 @@
 # CURRENT STATE
 
+## PROD-01: inventario de cierre y bloqueos de contrato (2026-10-30)
+
+- **Estado:** implementación del alcance migrable completada por agente; PROD-01 (67/86) se cierra para avanzar. La QA manual acumulada del usuario sigue pendiente.
+- **Trabajo entregado:** 30 cortes verticales en commits independientes. Los consumers con operaciones y schemas de respuesta estructurados ahora usan el cliente generado; se conservan cookies, CSRF, errores, MFA, step-up y el Tour explícito de solo lectura.
+- **Exclusiones verificadas en `schema.d.ts`:** pagos/suscripciones, drafts/records/indicadores financieros, procesamiento de recordatorios y respuestas de catálogos/operaciones Admin siguen publicando respuestas `Record<string, unknown>` o arrays equivalentes. No son contratos de respuesta aptos para migración tipada sin cambio de backend, excluido por el diseño aprobado.
+- **Transportes dedicados:** postulación profesional multipart y exportaciones `Blob` permanecen con adapters explícitos, según el diseño aprobado.
+- **Datos semilla restantes:** datos del Tour confirmado por servidor, fixtures de pruebas y dominios sin API/response contract usable quedan documentados como exclusiones; parámetros Admin globales siguen en modo referencia de solo lectura por D60.
+- **Gates:** la última regresión de PROD-01 pasó Vitest **386/386 en 67 archivos**, `build:ci`, `api:check` y ESLint (0 errores; 57 warnings existentes). Los commits están publicados en `main`.
+- **Siguiente fase:** PROD-02 (68/86), matriz completa de autorización.
+- **QA manual:** pendiente; se deja sin aprobar para continuar según la autorización del usuario.
+
 ## PROD-01: onboarding y Tour de Empresa usan OpenAPI; QA manual acumulada pendiente (2026-10-30)
 
 - **Estado:** trigésimo corte vertical completado; PROD-01 (67/86) sigue abierto.

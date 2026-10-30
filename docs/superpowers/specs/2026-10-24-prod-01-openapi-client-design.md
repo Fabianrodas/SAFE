@@ -1,6 +1,6 @@
 # PROD-01 — Cliente OpenAPI tipado y retiro progresivo de seeds
 
-**Estado:** propuesta de diseño para revisión del usuario  
+**Estado:** diseño aprobado por el usuario; implementación migrable completada (2026-10-30)
 **Roadmap:** fase 67/86, `PROD-01`  
 **Aprobación de enfoque:** cliente tipado gradual desde FastAPI, migrado por dominios con pruebas.
 
@@ -64,6 +64,13 @@ Usar el contrato OpenAPI generado por FastAPI como fuente de tipos para las llam
 - Cambios de versión de FastAPI pueden alterar el JSON generado; el chequeo de deriva detectará ese cambio para revisión.
 - La generación automática tipará el contrato publicado, pero no valida que la lógica de negocio coincida con el SRS ni reemplaza pruebas de autorización.
 - Esta fase es transversal y se cerrará solo cuando las superficies migrables del inventario estén completadas o documentadas como exclusiones por falta de API/decisión; el piloto por sí solo no elimina todos los mocks.
+
+## Resultado de ejecución y exclusiones verificadas
+
+- Se migraron 30 cortes verticales con commits enfocados a `main`; los contratos generados se validaron en cada corte.
+- Permanecen excluidos los endpoints de suscripción/pagos, drafts/records/indicadores financieros, proceso de recordatorios y varias respuestas Admin que OpenAPI genera como `Record<string, unknown>` o arrays equivalentes. Para tiparlos hace falta un contrato backend explícito, fuera del diseño aprobado.
+- Postulación multipart y exportaciones `Blob` conservan adapters dedicados. Los datos del Tour siguen condicionados al marcador server-side `is_demo` y `read_only`; ajustes globales Admin continúan en modo de referencia por D60.
+- La regresión final disponible para el cierre fue Vitest 386/386, build y chequeo de OpenAPI correctos, ESLint con cero errores y 57 warnings preexistentes. La QA manual del usuario continúa pendiente para el cierre final del roadmap.
 
 ## Próximo paso
 

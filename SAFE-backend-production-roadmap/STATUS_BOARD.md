@@ -1,8 +1,8 @@
 # SAFE Backend Production — Status Board
 
-ADM-S6-11 (orden 65/86) y ADM-S6-12 (66/86) están completadas por agente tras pasar regresiones, revisiones independientes y Browser QA. La QA manual de ADM-S6-12 y fases anteriores sigue pendiente, sin marcarse como aprobada. Por la autorización explícita del usuario para continuar el roadmap, el siguiente foco es PROD-01 (67/86). D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
+ADM-S6-11 (orden 65/86), ADM-S6-12 (66/86) y PROD-01 (67/86) están completadas por agente. La QA manual de PROD-01, ADM-S6-12 y fases anteriores sigue pendiente, sin marcarse como aprobada. Por la autorización explícita del usuario para continuar el roadmap, el siguiente foco es PROD-02 (68/86), matriz de autorización completa. D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
 
-PROD-01 continúa en curso. La base OpenAPI y el cliente tipado ya incluyen treinta cortes verticales: Dashboard/Diagnóstico, onboarding, Tour y operaciones de Empresa, Obligaciones, Actividad reciente Admin, Biblioteca de tutoriales Admin, Dashboard y Perfil de colaborador, catálogos de tutoriales Empresa/Colaborador, esquema financiero, lista de empresas propias, operaciones de servicios y solicitudes del colaborador, consultas de marketplace, reservas/pagos, notificaciones/preferencias de colaborador, listados Admin de usuarios/colaboradores, detalle/revisión de postulaciones, step-up/cambio de estado Admin, documentos legales vigentes, perfil/preferencias de cuenta, cambio de contraseña/MFA, login/sesión/logout y registro/verificación/recuperación. Se preservan los errores de segundo factor, tokens de un solo uso, cookies, CSRF y step-up donde aplica. La fase completa y la QA manual acumulada siguen pendientes; la siguiente acción es revisar planes y suscripciones con contratos estructurados antes de migrar los consumers restantes. Ver `CURRENT_STATE.md`.
+PROD-01 se completó en treinta cortes verticales para todas las superficies migrables con contratos de respuesta estructurados. El inventario restante se excluye por contrato OpenAPI incompleto (responses `Record<string, unknown>`), por transporte binario/multipart dedicado o por ser referencia de solo lectura; ver detalle en `CURRENT_STATE.md`. La QA manual acumulada sigue pendiente. La fase activa es PROD-02 (68/86), matriz de autorización completa.
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
@@ -72,7 +72,7 @@ PROD-01 continúa en curso. La base OpenAPI y el cliente tipado ya incluyen trei
 | ADM-S6-10 | Administrador | Sprint 6 | Incidencias, auditoría y security alerts | ✅ | ⬜ |
 | ADM-S6-11 | Administrador | Sprint 6 | Métricas administrativas agregadas | ✅ | ⬜ |
 | ADM-S6-12 | Administrador | Sprint 6 | Configuración y operación admin final | ✅ | ⬜ |
-| PROD-01 | Production / Cross-cutting | Post-Sprint hardening | Cliente OpenAPI y retiro progresivo de mocks | ⬜ | ⬜ |
+| PROD-01 | Production / Cross-cutting | Post-Sprint hardening | Cliente OpenAPI y retiro progresivo de mocks | ✅ | ⬜ |
 | PROD-02 | Production / Cross-cutting | Post-Sprint hardening | Matriz de autorización completa | ⬜ | ⬜ |
 | PROD-03 | Production / Cross-cutting | Post-Sprint hardening | Rate limits, abuse controls, CORS/CSRF/headers | ⬜ | ⬜ |
 | PROD-04 | Production / Cross-cutting | Post-Sprint hardening | Pipeline de archivos seguro | ⬜ | ⬜ |
