@@ -1691,25 +1691,21 @@ export function getCompanyDemoMarker(): Promise<CompanyDemoMarker> {
   return request<CompanyDemoMarker>('/tour/company-demo')
 }
 
-async function companyMutation<T>(path: string, method: 'POST' | 'PATCH', payload?: unknown): Promise<T> {
-  const csrfToken = await getCsrfToken()
-  return request<T>(path, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
-  })
-}
-
 export function activateOwnedCompany(id: string): Promise<{ active_company_id: string }> {
-  return companyMutation(`/companies/${encodeURIComponent(id)}/activate`, 'POST')
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/companies/{company_id}/activate',
+    { params: { path: { company_id: id } } },
+  ))
 }
 
-export function updateOwnedCompany<T>(id: string, payload: unknown): Promise<T> {
-  return companyMutation(`/companies/${encodeURIComponent(id)}`, 'PATCH', payload)
+export function updateOwnedCompany(
+  id: string,
+  payload: components['schemas']['CompanyPatchRequest'],
+): Promise<components['schemas']['CompanyRecordResponse']> {
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/companies/{company_id}',
+    { params: { path: { company_id: id } }, body: payload },
+  ))
 }
 
 export function getCompanyObligations(

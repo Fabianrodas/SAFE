@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: activación y edición de empresa usan OpenAPI; QA manual acumulada pendiente (2026-10-30)
+
+- **Estado:** vigésimo noveno corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** activar la empresa de la sesión y editar una empresa propia usan operaciones generadas, parámetros de ruta y `CompanyPatchRequest`; el middleware conserva cookies y CSRF. La confirmación de datos sensibles continúa explícita.
+- **Prueba de comportamiento:** tests verifican rutas, parámetros, body tipado y resultado de ambas mutaciones; las nuevas expectativas fallaron antes de migrar.
+- **Verificación:** Vitest **386/386 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios backend, sesión, persistencia ni UI.
+- **Siguiente acción:** revisar registro y catálogos de Empresa que publiquen contratos estructurados; dejar finanzas y catálogos fuera si carecen de schemas de respuesta adecuados.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: registro, correo y restablecimiento de contraseña usan OpenAPI; QA manual acumulada pendiente (2026-10-30)
 
 - **Estado:** vigésimo octavo corte vertical completado; PROD-01 (67/86) sigue abierto.

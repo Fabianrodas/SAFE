@@ -1709,44 +1709,32 @@ describe('public SAFE API client', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/tour/company-demo', { credentials: 'include' })
   })
 
-  it('persists active company selection with CSRF protection', async () => {
+  it('activates an owned company through the generated API', async () => {
     const result = { active_company_id: 'company/2' }
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-active' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: result,
+      response: new Response(JSON.stringify(result), { status: 200 }),
+    } as never)
 
     await expect(activateOwnedCompany('company/2')).resolves.toEqual(result)
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/companies/company%2F2/activate',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-active' }),
-      }),
-    )
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/companies/{company_id}/activate', {
+      params: { path: { company_id: 'company/2' } },
+    })
   })
 
-  it('saves owned company edits with CSRF protection', async () => {
-    const patch = { nombre_comercial: 'Acme Actualizada' }
+  it('updates an owned company through the generated API', async () => {
+    const patch = { nombre_comercial: 'Acme Actualizada', confirmar_datos_sensibles: false }
     const result = { id: 'company-1', nombre_comercial: patch.nombre_comercial }
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-edit' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const patchSpy = vi.spyOn(apiClient, 'PATCH').mockResolvedValue({
+      data: result,
+      response: new Response(JSON.stringify(result), { status: 200 }),
+    } as never)
 
     await expect(updateOwnedCompany('company-1', patch)).resolves.toEqual(result)
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/companies/company-1',
-      expect.objectContaining({
-        method: 'PATCH',
-        headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-edit' }),
-        body: JSON.stringify(patch),
-      }),
-    )
+    expect(patchSpy).toHaveBeenCalledWith('/api/v1/companies/{company_id}', {
+      params: { path: { company_id: 'company-1' } },
+      body: patch,
+    })
   })
 
   it('loads only the current published legal documents', async () => {
