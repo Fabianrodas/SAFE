@@ -12,6 +12,11 @@
 
 Preparar despliegue seguro, health/readiness, graceful shutdown, trusted proxy.
 
+## Pendiente trasladado desde PROD-03 (D61)
+
+- [ ] **Throttling global por IP en producción.** Definir hosting, topología de proxies de confianza y derivación segura de IP cliente antes de elegir e implementar políticas/límites. Integrar su configuración con reverse proxy/HTTPS y probar respuestas `429` y spoofing de headers de IP/proxy. Este trabajo permanece pendiente; el cierre de PROD-03 solo cubre CORS/CSRF, headers, límites de tamaño y controles 429 acotados existentes.
+- [ ] Fijar el dominio productivo real conforme a D21: `SAFE_CORS_ORIGINS` explícita, HTTPS en staging/production y sin `*`.
+
 ## Superficies conocidas
 
 **Frontend a inspeccionar:** `served frontend/API`  

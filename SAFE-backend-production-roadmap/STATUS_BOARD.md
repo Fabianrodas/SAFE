@@ -1,8 +1,8 @@
 # SAFE Backend Production — Status Board
 
-ADM-S6-11 (orden 65/86), ADM-S6-12 (66/86), PROD-01 (67/86) y PROD-02 (68/86) están completadas por agente. La QA manual de fases previas sigue pendiente. Las marcas `†` aceptan avanzar por la instrucción explícita del usuario y no representan una sesión manual. El siguiente foco es PROD-03 (69/86), rate limits, abuso, CORS/CSRF y headers. D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
+ADM-S6-11 (orden 65/86), ADM-S6-12 (66/86), PROD-01 (67/86), PROD-02 (68/86) y PROD-03 (69/86) están completadas por agente. La QA manual de fases previas sigue pendiente. Las marcas `†` aceptan avanzar por la instrucción explícita del usuario y no representan una sesión manual. El siguiente foco es PROD-04 (70/86). D61 cierra el alcance aprobado de PROD-03 y mantiene pendiente el throttling global por IP en PROD-15. D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
 
-PROD-01 se completó en treinta cortes verticales para todas las superficies migrables con contratos de respuesta estructurados. El inventario restante se excluye por contrato OpenAPI incompleto (responses `Record<string, unknown>`), por transporte binario/multipart dedicado o por ser referencia de solo lectura; ver detalle en `CURRENT_STATE.md`. PROD-02 añadió una prueba común para lecturas Admin y documentó la cobertura BOLA/BFLA de las suites por dominio en `AUTHORIZATION_MATRIX.md`. La fase activa es PROD-03 (69/86).
+PROD-01 se completó en treinta cortes verticales para todas las superficies migrables con contratos de respuesta estructurados. El inventario restante se excluye por contrato OpenAPI incompleto (responses `Record<string, unknown>`), por transporte binario/multipart dedicado o por ser referencia de solo lectura; ver detalle en `CURRENT_STATE.md`. PROD-02 añadió una prueba común para lecturas Admin y documentó la cobertura BOLA/BFLA de las suites por dominio en `AUTHORIZATION_MATRIX.md`. PROD-03 cierra documentalmente CORS/CSRF, headers, límites de tamaño y controles 429 acotados existentes, sin cambios de código, esquema ni UI. Baseline: backend 7 gates / 556 tests; frontend build, 386 tests, OpenAPI y lint (0 errores; 57 warnings existentes). La QA se acepta para avanzar con `†`; el throttling global por IP queda pendiente en PROD-15 hasta definir proxies de confianza. La siguiente fase es PROD-04 (70/86).
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
@@ -74,7 +74,7 @@ PROD-01 se completó en treinta cortes verticales para todas las superficies mig
 | ADM-S6-12 | Administrador | Sprint 6 | Configuración y operación admin final | ✅ | ⬜ |
 | PROD-01 | Production / Cross-cutting | Post-Sprint hardening | Cliente OpenAPI y retiro progresivo de mocks | ✅ | ✅† |
 | PROD-02 | Production / Cross-cutting | Post-Sprint hardening | Matriz de autorización completa | ✅ | ✅† |
-| PROD-03 | Production / Cross-cutting | Post-Sprint hardening | Rate limits, abuse controls, CORS/CSRF/headers | ⬜ | ⬜ |
+| PROD-03 | Production / Cross-cutting | Post-Sprint hardening | CORS/CSRF, headers, límites de tamaño y controles 429 existentes (D61) | ✅ | ✅† |
 | PROD-04 | Production / Cross-cutting | Post-Sprint hardening | Pipeline de archivos seguro | ⬜ | ⬜ |
 | PROD-05 | Production / Cross-cutting | Post-Sprint hardening | Secrets y supply-chain security | ⬜ | ⬜ |
 | PROD-06 | Production / Cross-cutting | Post-Sprint hardening | Observabilidad: logs, metrics, traces, alerts | ⬜ | ⬜ |
@@ -86,7 +86,7 @@ PROD-01 se completó en treinta cortes verticales para todas las superficies mig
 | PROD-12 | Production / Cross-cutting | Post-Sprint hardening | Backups, restore y PITR | ⬜ | ⬜ |
 | PROD-13 | Production / Cross-cutting | Post-Sprint hardening | Privacidad, export/delete y retención | ⬜ | ⬜ |
 | PROD-14 | Production / Cross-cutting | Post-Sprint hardening | CI/CD y quality gates | ⬜ | ⬜ |
-| PROD-15 | Production / Cross-cutting | Post-Sprint hardening | Container, reverse proxy, HTTPS y runtime hardening | ⬜ | ⬜ |
+| PROD-15 | Production / Cross-cutting | Post-Sprint hardening | Container, reverse proxy, HTTPS, runtime hardening y throttling global por IP (D61) | ⬜ | ⬜ |
 | PROD-16 | Production / Cross-cutting | Post-Sprint hardening | Disaster recovery y external outage drills | ⬜ | ⬜ |
 | PROD-17 | Production / Cross-cutting | Post-Sprint hardening | Browser E2E multi-perfil completo | ⬜ | ⬜ |
 | PROD-18 | Production / Cross-cutting | Post-Sprint hardening | Adversarial security verification | ⬜ | ⬜ |

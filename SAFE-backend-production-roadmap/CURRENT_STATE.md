@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-03: cierre del alcance aprobado; throttling global por IP pendiente en PROD-15 (2026-10-30)
+
+- **Estado:** PROD-03 (69/86) completada para el alcance aprobado por el usuario (opción 1), registrado en D61. QA aceptada para avanzar con `†` por la instrucción explícita de continuar; no representa una sesión manual. La QA manual acumulada sigue pendiente para el cierre final.
+- **Alcance verificado existente:** CORS con allowlist/preflight/credenciales y validación HTTPS productiva, CSRF double-submit para mutaciones, headers de seguridad, límites de tamaño de recursos y controles acotados con `429` (bloqueo TOTP administrativo); los uploads excedidos responden `413`. No se afirma throttling global por IP.
+- **Evidencia baseline aportada para este cierre:** backend `check.py`, 7 gates y **556 tests** aprobados; Alembic current=head `0031_admin_ops_audit_indexes`. Frontend build, Vitest **386/386**, contrato OpenAPI y lint aprobados (0 errores; 57 warnings existentes). Suites de referencia: `backend/tests/security/test_cors.py`, `test_csrf.py` y `test_security_headers.py`, además de integración TOTP/uploads.
+- **Cambios:** únicamente documentación del roadmap. Sin cambios de código, comportamiento runtime, esquema/migraciones, endpoints ni UI; no hace falta integración frontend. Browser QA no aplica a este cierre documental. La revisión documental incluye `git diff` y `git diff --check`.
+- **Pendiente productivo nombrado — PROD-15: throttling global por IP:** definir topología de proxies de confianza y derivación segura de IP cliente; después establecer e implementar políticas/límites y pruebas de `429` y spoofing de headers junto con reverse proxy/HTTPS. Este trabajo permanece abierto y no se declara terminado el hardening completo de producción.
+- **Orígenes:** D21 sigue vigente; `SAFE_CORS_ORIGINS` explícita y HTTPS en staging/production, sin `*`. El dominio real y el proxy se fijan en PROD-15.
+- **Siguiente fase:** PROD-04 (70/86). PROD-15 conserva su estado pendiente.
+
 ## PROD-02: matriz cross-role y cobertura BOLA/BFLA (2026-10-30)
 
 - **Estado:** autorización del lado servidor completada por agente; PROD-02 (68/86) queda lista para avanzar. Por la instrucción explícita del usuario de continuar el roadmap, se registra aceptación para avanzar, no una sesión manual de QA.

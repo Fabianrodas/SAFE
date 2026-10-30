@@ -8,6 +8,20 @@
 **Epic / requerimientos:** RNF / Production  
 **Dependencias:** UE-S1-05, UE-S3-04
 
+## Cierre aprobado (2026-10-30)
+
+**Estado:** completada para avanzar, QA `✅†` por la instrucción explícita de continuar; no hubo sesión manual del usuario. D61 registra la opción 1 aprobada.
+
+- Se cierra la revisión de CORS, CSRF, headers de seguridad, límites de tamaño de recursos y controles 429 acotados existentes (bloqueo TOTP administrativo). Los límites de uploads ya responden `413`.
+- La evidencia existente cubre allowlist CORS, preflight, credenciales, HTTPS en configuración productiva, CSRF double-submit/mutaciones y headers (`backend/tests/security/test_cors.py`, `test_csrf.py`, `test_security_headers.py`), además de integración TOTP/uploads.
+- Baseline aportado para el cierre: `check.py` backend con 7 gates y **556 tests** aprobados; Alembic current=head `0031_admin_ops_audit_indexes`; frontend build, **386 tests**, OpenAPI y lint aprobados (0 errores; 57 warnings existentes).
+- Este corte solo actualiza documentación: sin código, comportamiento runtime, esquema/migraciones, endpoints ni UI. No requiere integración frontend ni Browser QA nuevo. Las tareas de implementación/tests nuevos del procedimiento genérico no aplican; se revisa el diff documental y `git diff --check` antes del commit.
+- **Pendiente explícito en PROD-15: throttling global por IP**, junto con reverse proxy/HTTPS. Definir primero la topología de proxies de confianza y la IP cliente confiable; luego implementar políticas/límites y pruebas 429/spoofing. PROD-15 y el hardening productivo completo siguen pendientes.
+- D21 permanece vigente para orígenes: allowlist explícita, HTTPS en staging/production, sin `*`; el dominio real se fija en PROD-15.
+- QA manual acumulada pendiente para el cierre final; `†` solo acepta avanzar. Siguiente fase: PROD-04 (70/86).
+
+El procedimiento siguiente queda como referencia del plan original; el alcance y cierre efectivos son los de este bloque y D61.
+
 ## Goal
 
 Hardening de business flows sensibles y resource budgets.
@@ -28,7 +42,7 @@ Hardening de business flows sensibles y resource budgets.
 
 ## DECISION GATE
 
-Exact production origins and proxy topology
+D21 mantiene la política de orígenes; dominio real y topología de proxies de confianza se resuelven en PROD-15. D61 permite cerrar el alcance documentado de PROD-03 y difiere allí el throttling global por IP.
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
