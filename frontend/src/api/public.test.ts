@@ -65,6 +65,8 @@ import {
   updateOwnedCompany,
   validateCompanyRuc,
   verifyEmail,
+  requestPasswordReset,
+  resetPassword,
   getCompanyExport,
   submitProfessionalApplication,
   activateCollaboratorAccount,
@@ -741,26 +743,18 @@ describe('professional application API', () => {
 })
 
 describe('collaborator activation API', () => {
-  it('sends the one-time token and new password with CSRF protection', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-activation' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
-    vi.stubGlobal('fetch', fetchMock)
+  it('sends the one-time token and new password through the generated operation', async () => {
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: undefined,
+      response: new Response(null, { status: 204 }),
+    } as never)
 
     await expect(activateCollaboratorAccount('opaque-activation-token-value', 'Reloj-Menta-Cafe-382!'))
       .resolves.toBeUndefined()
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', { credentials: 'include' })
-    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit]
-    expect(url).toBe('/api/v1/auth/activate-collaborator')
-    expect(init.method).toBe('POST')
-    expect(init.credentials).toBe('include')
-    expect(init.headers).toEqual({
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': 'csrf-activation',
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/activate-collaborator', {
+      body: { token: 'opaque-activation-token-value', password: 'Reloj-Menta-Cafe-382!' },
     })
-    expect(init.body).toBe(JSON.stringify({ token: 'opaque-activation-token-value', password: 'Reloj-Menta-Cafe-382!' }))
   })
 })
 
@@ -1963,15 +1957,11 @@ describe('public SAFE API client', () => {
   })
 
   it('sends registration fields and preserves stable API errors', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          error: { code: 'EMAIL_ALREADY_REGISTERED', message: 'Este correo ya está registrado.' },
-        }),
-        { status: 409 },
-      ),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const error = { error: { code: 'EMAIL_ALREADY_REGISTERED', message: 'Este correo ya está registrado.' } }
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      error,
+      response: new Response(JSON.stringify(error), { status: 409 }),
+    } as never)
     const payload = {
       nombres: 'Ana',
       apellidos: 'Prueba',
@@ -1986,25 +1976,36 @@ describe('public SAFE API client', () => {
       status: 409,
       message: 'Este correo ya está registrado.',
     })
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(payload),
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/register', {
+      body: payload,
     })
   })
 
   it('sends the verification token only in the POST body', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ email_verified: true }), { status: 200 }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const result = { email_verified: true as const }
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: result,
+      response: new Response(JSON.stringify(result), { status: 200 }),
+    } as never)
     await expect(verifyEmail('opaque-token-value')).resolves.toEqual({ email_verified: true })
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/verify-email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ token: 'opaque-token-value' }),
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/verify-email', {
+      body: { token: 'opaque-token-value' },
+    })
+  })
+
+  it('sends password recovery tokens only in generated POST bodies', async () => {
+    const postSpy = vi.spyOn(apiClient, 'POST')
+      .mockResolvedValueOnce({ data: { accepted: true }, response: new Response('{"accepted":true}', { status: 202 }) } as never)
+      .mockResolvedValueOnce({ data: undefined, response: new Response(null, { status: 204 }) } as never)
+
+    await expect(requestPasswordReset('ana@example.org')).resolves.toBeUndefined()
+    await expect(resetPassword('opaque-reset-token', 'NewPassword123!')).resolves.toBeUndefined()
+
+    expect(postSpy).toHaveBeenNthCalledWith(1, '/api/v1/auth/password/forgot', {
+      body: { correo: 'ana@example.org' },
+    })
+    expect(postSpy).toHaveBeenNthCalledWith(2, '/api/v1/auth/password/reset', {
+      body: { token: 'opaque-reset-token', password: 'NewPassword123!' },
     })
   })
 

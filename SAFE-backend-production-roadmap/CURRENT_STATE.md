@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: registro, correo y restablecimiento de contraseña usan OpenAPI; QA manual acumulada pendiente (2026-10-30)
+
+- **Estado:** vigésimo octavo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** registro, verificación de correo, activación de cuenta colaborador y solicitud/restablecimiento de contraseña usan operaciones generadas. Los tokens de un solo uso viajan solo en el body; cuerpos y status 202/204 se conservan.
+- **Prueba de comportamiento:** tests verifican rutas, payloads, status vacíos y error estable de correo duplicado; las nuevas expectativas fallaron antes de migrar.
+- **Verificación:** Vitest **386/386 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios backend, sesión, persistencia ni UI.
+- **Siguiente acción:** revisar endpoints de Empresa/finanzas restantes, priorizando respuestas estructuradas y retirando fallbacks solo cuando su fuente autoritativa esté probada.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: login, sesión y logout usan OpenAPI sin cambiar el reto MFA; QA manual acumulada pendiente (2026-10-30)
 
 - **Estado:** vigésimo séptimo corte vertical completado; PROD-01 (67/86) sigue abierto.

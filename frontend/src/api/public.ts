@@ -1823,19 +1823,11 @@ export function completeCompanyObligation(
 }
 
 export function registerAccount(payload: RegistrationRequest): Promise<RegistrationResponse> {
-  return request<RegistrationResponse>('/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(payload),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/auth/register', { body: payload }))
 }
 
 export function verifyEmail(token: string): Promise<{ email_verified: true }> {
-  return request<{ email_verified: true }>('/auth/verify-email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ token }),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/auth/verify-email', { body: { token } }))
 }
 
 export function getCurrentUser(): Promise<LoginResponse> {
@@ -2361,34 +2353,21 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 
 export async function requestPasswordReset(correo: string): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<void>('/auth/password/forgot', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ correo }),
-  })
+  await getCompanyOpenApiResponse<void>(() => apiClient.POST('/api/v1/auth/password/forgot', {
+    body: { correo },
+  }))
 }
 
 export async function resetPassword(token: string, password: string): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<void>('/auth/password/reset', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ token, password }),
-  })
+  await getCompanyOpenApiResponse<void>(() => apiClient.POST('/api/v1/auth/password/reset', {
+    body: { token, password },
+  }))
 }
 
 export async function activateCollaboratorAccount(token: string, password: string): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<void>('/auth/activate-collaborator', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify({ token, password }),
-  })
+  await getCompanyOpenApiResponse<void>(() => apiClient.POST('/api/v1/auth/activate-collaborator', {
+    body: { token, password },
+  }))
 }
 
 export async function setupMfa(password: string): Promise<MfaSetupResponse> {
