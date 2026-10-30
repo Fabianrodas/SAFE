@@ -1745,49 +1745,39 @@ export async function updateCompanyObligationReminder(
 }
 
 export function getNotifications(): Promise<NotificationList> {
-  return request<NotificationList>('/notifications')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/notifications'))
 }
 
 export async function markNotificationRead(id: string): Promise<{ id: string; leida: true; read_at: string }> {
-  const csrfToken = await getCsrfToken()
-  return request(`/notifications/${id}/read`, {
-    method: 'PATCH',
-    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-  })
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/notifications/{notification_id}/read',
+    { params: { path: { notification_id: id } } },
+  ))
 }
 
 export function getCollaboratorNotificationPreferences(): Promise<CollaboratorNotificationPreferences> {
-  return request<CollaboratorNotificationPreferences>('/collaborators/me/notification-preferences')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/notification-preferences'))
 }
 
 export async function updateCollaboratorNotificationPreference(
   category: CollaboratorNotificationCategory,
   patch: Partial<Pick<CollaboratorNotificationPreference, 'correo_activo' | 'frecuencia'>>,
 ): Promise<CollaboratorNotificationPreference> {
-  const csrfToken = await getCsrfToken()
-  return request<CollaboratorNotificationPreference>(
-    `/collaborators/me/notification-preferences/${encodeURIComponent(category)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-      body: JSON.stringify(patch),
-    },
-  )
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/collaborators/me/notification-preferences/{category}',
+    { params: { path: { category } }, body: patch },
+  ))
 }
 
 export function getCollaboratorNotifications(): Promise<NotificationList> {
-  return request<NotificationList>('/collaborators/me/notifications')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/notifications'))
 }
 
 export async function markCollaboratorNotificationRead(id: string): Promise<CollaboratorNotificationRead> {
-  const csrfToken = await getCsrfToken()
-  return request<CollaboratorNotificationRead>(
-    `/collaborators/me/notifications/${encodeURIComponent(id)}/read`,
-    {
-      method: 'PATCH',
-      headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    },
-  )
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/collaborators/me/notifications/{notification_id}/read',
+    { params: { path: { notification_id: id } } },
+  ))
 }
 
 function localDateIso(value: Date): string {

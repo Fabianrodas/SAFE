@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: notificaciones Empresa y Colaborador usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** vigésimo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** lectura de bandejas, marcado de lectura, lectura de preferencias de notificación y actualización de preferencias del colaborador usan operaciones generadas. Cookies, CSRF, IDs en path y payload permanecen gestionados por el middleware/contrato publicado.
+- **Prueba de comportamiento:** pruebas verifican rutas generadas, parámetros y payloads; regresión de bandejas y preferencias pasa.
+- **Verificación:** Vitest **383/383 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios de backend, persistencia ni UI.
+- **Siguiente acción:** seguir inventariando consumers con respuestas OpenAPI publicadas; endpoints financieros sin `response_model` permanecen fuera del alcance hasta establecer contrato.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: mutaciones y estado de pagos marketplace usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** décimo noveno corte vertical completado; PROD-01 (67/86) sigue abierto.

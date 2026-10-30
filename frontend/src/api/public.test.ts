@@ -1113,6 +1113,57 @@ describe('marketplace profile API', () => {
   })
 })
 
+describe('typed notification API', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('uses generated routes for company and collaborator notification inboxes', async () => {
+    const inbox = { items: [] }
+    const markedRead = { id: 'notice/1', leida: true, read_at: '2026-10-29T12:00:00Z' }
+    const preferences = { items: [{ categoria: 'NEW_REQUEST', correo_activo: true, frecuencia: 'INMEDIATA' }] }
+    const preference = { categoria: 'NEW_REQUEST', correo_activo: false, frecuencia: 'SEMANAL' }
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: inbox,
+      response: new Response(JSON.stringify(inbox), { status: 200 }),
+    } as never)
+    const patchSpy = vi.spyOn(apiClient, 'PATCH').mockResolvedValue({
+      data: markedRead,
+      response: new Response(JSON.stringify(markedRead), { status: 200 }),
+    } as never)
+
+    await expect(getNotifications()).resolves.toEqual(inbox)
+    await expect(markNotificationRead('notice/1')).resolves.toEqual(markedRead)
+    getSpy.mockResolvedValueOnce({
+      data: preferences,
+      response: new Response(JSON.stringify(preferences), { status: 200 }),
+    } as never)
+    await expect(getCollaboratorNotificationPreferences()).resolves.toEqual(preferences)
+    patchSpy.mockResolvedValueOnce({
+      data: preference,
+      response: new Response(JSON.stringify(preference), { status: 200 }),
+    } as never)
+    await expect(updateCollaboratorNotificationPreference('NEW_REQUEST', {
+      correo_activo: false,
+      frecuencia: 'SEMANAL',
+    })).resolves.toEqual(preference)
+    await expect(getCollaboratorNotifications()).resolves.toEqual(inbox)
+    await expect(markCollaboratorNotificationRead('notice/1')).resolves.toEqual(markedRead)
+
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/notifications')
+    expect(patchSpy).toHaveBeenNthCalledWith(1, '/api/v1/notifications/{notification_id}/read', {
+      params: { path: { notification_id: 'notice/1' } },
+    })
+    expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v1/collaborators/me/notification-preferences')
+    expect(patchSpy).toHaveBeenNthCalledWith(2, '/api/v1/collaborators/me/notification-preferences/{category}', {
+      params: { path: { category: 'NEW_REQUEST' } },
+      body: { correo_activo: false, frecuencia: 'SEMANAL' },
+    })
+    expect(getSpy).toHaveBeenNthCalledWith(3, '/api/v1/collaborators/me/notifications')
+    expect(patchSpy).toHaveBeenNthCalledWith(3, '/api/v1/collaborators/me/notifications/{notification_id}/read', {
+      params: { path: { notification_id: 'notice/1' } },
+    })
+  })
+})
+
 describe('company data export API', () => {
   it('downloads the owner-scoped JSON as a Blob using the session cookie', async () => {
     const payload = { schema_version: 1, kind: 'diagnostic', company_id: 'company / 1', data: {} }
@@ -1773,11 +1824,13 @@ describe('public SAFE API client', () => {
     expect(reminderRequest.method).toBe('PATCH')
     expect(reminderRequest.headers.get('X-CSRF-Token')).toBe('csrf-reminder')
     await expect(reminderRequest.clone().json()).resolves.toEqual({ activo: true, dias_anticipacion: 5 })
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/notifications', { credentials: 'include' })
-    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/notifications/notice-1/read', expect.objectContaining({
-      method: 'PATCH',
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-read' }),
-    }))
+    const notificationInboxRequest = fetchMock.mock.calls[2]?.[0] as Request
+    expect(notificationInboxRequest.url).toContain('/api/v1/notifications')
+    expect(notificationInboxRequest.credentials).toBe('include')
+    const notificationReadRequest = fetchMock.mock.calls[4]?.[0] as Request
+    expect(notificationReadRequest.url).toContain('/api/v1/notifications/notice-1/read')
+    expect(notificationReadRequest.method).toBe('PATCH')
+    expect(notificationReadRequest.headers.get('X-CSRF-Token')).toBe('csrf-read')
   })
 
   it('persists collaborator notification preferences and reads its private inbox', async () => {
@@ -1801,20 +1854,23 @@ describe('public SAFE API client', () => {
     })).resolves.toEqual(preference)
     await expect(getCollaboratorNotifications()).resolves.toEqual(inbox)
     await expect(markCollaboratorNotificationRead('collaborator-notice')).resolves.toEqual(read)
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/collaborators/me/notification-preferences', {
-      credentials: 'include',
+    const preferencesRequest = fetchMock.mock.calls[0]?.[0] as Request
+    expect(preferencesRequest.url).toContain('/api/v1/collaborators/me/notification-preferences')
+    expect(preferencesRequest.credentials).toBe('include')
+    const preferenceUpdateRequest = fetchMock.mock.calls[2]?.[0] as Request
+    expect(preferenceUpdateRequest.url).toContain('/api/v1/collaborators/me/notification-preferences/NEW_REQUEST')
+    expect(preferenceUpdateRequest.method).toBe('PATCH')
+    await expect(preferenceUpdateRequest.clone().json()).resolves.toEqual({
+      correo_activo: false,
+      frecuencia: 'SEMANAL',
     })
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/collaborators/me/notification-preferences/NEW_REQUEST', expect.objectContaining({
-      method: 'PATCH',
-      body: JSON.stringify({ correo_activo: false, frecuencia: 'SEMANAL' }),
-    }))
-    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/collaborators/me/notifications', {
-      credentials: 'include',
-    })
-    expect(fetchMock).toHaveBeenNthCalledWith(6, '/api/v1/collaborators/me/notifications/collaborator-notice/read', expect.objectContaining({
-      method: 'PATCH',
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-collaborator-read' }),
-    }))
+    const collaboratorInboxRequest = fetchMock.mock.calls[3]?.[0] as Request
+    expect(collaboratorInboxRequest.url).toContain('/api/v1/collaborators/me/notifications')
+    expect(collaboratorInboxRequest.credentials).toBe('include')
+    const collaboratorReadRequest = fetchMock.mock.calls[5]?.[0] as Request
+    expect(collaboratorReadRequest.url).toContain('/api/v1/collaborators/me/notifications/collaborator-notice/read')
+    expect(collaboratorReadRequest.method).toBe('PATCH')
+    expect(collaboratorReadRequest.headers.get('X-CSRF-Token')).toBe('csrf-collaborator-read')
   })
 
   it('reads the authenticated collaborator dashboard aggregate', async () => {
