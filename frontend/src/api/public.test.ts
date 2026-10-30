@@ -917,20 +917,19 @@ describe('collaborator request response API', () => {
 describe('marketplace profile API', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('creates a CSRF-protected company review with an encoded request ID', async () => {
+  it('creates a company review through the generated operation', async () => {
     const review = { id: 'review-1', calificacion: 5, comentario: 'Excelente', estado: 'PUBLICADA', created_at: '2026-10-01T10:00:00Z' }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-review' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(review), { status: 201 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: review,
+      response: new Response(JSON.stringify(review), { status: 201 }),
+    } as never)
 
     await expect(createMarketplaceCompanyReview('request/1', { calificacion: 5, comentario: 'Excelente' }))
       .resolves.toEqual(review)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/marketplace/requests/request%2F1/reviews', expect.objectContaining({
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-review' },
-      body: JSON.stringify({ calificacion: 5, comentario: 'Excelente' }),
-    }))
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/marketplace/requests/{request_id}/reviews', {
+      params: { path: { request_id: 'request/1' } },
+      body: { calificacion: 5, comentario: 'Excelente' },
+    })
   })
 
   it('deduplicates identical in-flight profile reads', async () => {
@@ -982,7 +981,7 @@ describe('marketplace profile API', () => {
     })
   })
 
-  it('creates a CSRF-protected reservation with an idempotency key', async () => {
+  it('creates a reservation through the generated operation with an idempotency key', async () => {
     const reservation = {
       id: 'request-1',
       servicio_id: 'service-1',
@@ -995,44 +994,43 @@ describe('marketplace profile API', () => {
       hold_expira_at: '2026-10-01T09:40:00Z',
       created_at: '2026-10-01T09:30:00Z',
     }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-reservation' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(reservation), { status: 201 }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: reservation,
+      response: new Response(JSON.stringify(reservation), { status: 201 }),
+    } as never)
+    const payload = {
+      servicio_id: 'service-1',
+      fecha_preferida: '2026-10-02',
+      hora_preferida: '09:00',
+      descripcion: 'Necesito asesoría',
+    }
 
     await expect(createMarketplaceReservation(
       'professional/1',
-      {
-        servicio_id: 'service-1',
-        fecha_preferida: '2026-10-02',
-        hora_preferida: '09:00',
-        descripcion: 'Necesito asesoría',
-      },
+      payload,
       'intent-key-12345678',
     )).resolves.toEqual(reservation)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', {
-      credentials: 'include',
+    expect(apiClient.POST).toHaveBeenCalledWith('/api/v1/marketplace/professionals/{professional_id}/requests', {
+      params: {
+        path: { professional_id: 'professional/1' },
+        header: { 'Idempotency-Key': 'intent-key-12345678' },
+      },
+      body: payload,
     })
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/marketplace/professionals/professional%2F1/requests',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          'X-CSRF-Token': 'csrf-reservation',
-          'Idempotency-Key': 'intent-key-12345678',
-        },
-        body: JSON.stringify({
-          servicio_id: 'service-1',
-          fecha_preferida: '2026-10-02',
-          hora_preferida: '09:00',
-          descripcion: 'Necesito asesoría',
-        }),
-      }),
+  })
+
+  it('reads marketplace payment status through the generated operation', async () => {
+    const status = { solicitud_id: 'request-1', solicitud_estado: 'PENDIENTE_PAGO' }
+    vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: status,
+      response: new Response(JSON.stringify(status), { status: 200 }),
+    } as never)
+
+    await expect(getMarketplacePaymentStatus('request/1')).resolves.toEqual(status)
+    expect(apiClient.GET).toHaveBeenCalledWith(
+      '/api/v1/marketplace/requests/{request_id}/payment-status',
+      { params: { path: { request_id: 'request/1' } } },
     )
   })
 
@@ -1071,33 +1069,24 @@ describe('marketplace profile API', () => {
     await expect(simulateMarketplacePaymentEvent('payment-1', 'payment.succeeded'))
       .resolves.toEqual(status)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/marketplace/requests/request%2F1/checkout-intents',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        headers: expect.objectContaining({
-          'X-CSRF-Token': 'csrf-payment',
-          'Idempotency-Key': 'payment-key-12345678',
-        }),
-        body: '{}',
-      }),
-    )
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      3,
-      '/api/v1/marketplace/requests/request%2F1/payment-status',
-      { credentials: 'include' },
-    )
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      5,
-      '/api/v1/me/mock-marketplace-payments/payment-1/events',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-payment' }),
-        body: JSON.stringify({ type: 'payment.succeeded' }),
-      }),
-    )
+    const checkoutRequest = fetchMock.mock.calls[1]?.[0] as Request
+    expect(checkoutRequest).toBeInstanceOf(Request)
+    expect(checkoutRequest.url).toContain('/api/v1/marketplace/requests/request%2F1/checkout-intents')
+    expect(checkoutRequest.method).toBe('POST')
+    expect(checkoutRequest.credentials).toBe('include')
+    expect(checkoutRequest.headers.get('X-CSRF-Token')).toBe('csrf-payment')
+    expect(checkoutRequest.headers.get('Idempotency-Key')).toBe('payment-key-12345678')
+    await expect(checkoutRequest.text()).resolves.toBe('{}')
+    const paymentStatusRequest = fetchMock.mock.calls[2]?.[0] as Request
+    expect(paymentStatusRequest).toBeInstanceOf(Request)
+    expect(paymentStatusRequest.url).toContain('/api/v1/marketplace/requests/request%2F1/payment-status')
+    expect(paymentStatusRequest.credentials).toBe('include')
+    const eventRequest = fetchMock.mock.calls[4]?.[0] as Request
+    expect(eventRequest).toBeInstanceOf(Request)
+    expect(eventRequest.url).toContain('/api/v1/me/mock-marketplace-payments/payment-1/events')
+    expect(eventRequest.method).toBe('POST')
+    expect(eventRequest.headers.get('X-CSRF-Token')).toBe('csrf-payment')
+    await expect(eventRequest.text()).resolves.toBe(JSON.stringify({ type: 'payment.succeeded' }))
   })
 
   it('lists company requests with server filters and loads an encoded private detail', async () => {

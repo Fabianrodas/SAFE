@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: mutaciones y estado de pagos marketplace usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** décimo noveno corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** reserva, creación de intención de checkout, consulta del estado de pago, publicación de reseña y simulación de eventos de pago usan operaciones OpenAPI generadas con parámetros, body y header de idempotencia tipados. El middleware común conserva cookies y CSRF en mutaciones; la simulación sigue limitada al endpoint explícito `SAFE_MOCK`.
+- **Prueba de comportamiento:** tests de API verifican método, ruta, datos, header de idempotencia, CSRF y cookies; las pruebas de reserva, lectura de pago, reseña y evento fallaron inicialmente frente al facade manual y pasan con cliente OpenAPI.
+- **Verificación:** Vitest **382/382 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** diff enfocado y `git diff --check` PASS. Sin cambios de backend, persistencia ni UI.
+- **Siguiente acción:** inventariar las llamadas manuales restantes para identificar grupos con operaciones OpenAPI generadas y contratos response seguros; no migrar respuestas sin contrato estructurado.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: perfil, reseñas y disponibilidad de marketplace usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** décimo cuarto corte vertical completado; PROD-01 (67/86) sigue abierto.

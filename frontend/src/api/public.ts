@@ -804,48 +804,41 @@ export async function createMarketplaceReservation(
   payload: MarketplaceReservationRequest,
   idempotencyKey: string,
 ): Promise<MarketplaceReservationResponse> {
-  const csrfToken = await getCsrfToken()
-  return request<MarketplaceReservationResponse>(
-    `/marketplace/professionals/${encodeURIComponent(professionalId)}/requests`,
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/marketplace/professionals/{professional_id}/requests',
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-        'Idempotency-Key': idempotencyKey,
+      params: {
+        path: { professional_id: professionalId },
+        header: { 'Idempotency-Key': idempotencyKey },
       },
-      body: JSON.stringify(payload),
+      body: payload,
     },
-  )
+  ))
 }
 
 export async function createMarketplaceCheckoutIntent(
   requestId: string,
   idempotencyKey: string,
 ): Promise<MarketplacePaymentStatusResponse> {
-  const csrfToken = await getCsrfToken()
-  return request<MarketplacePaymentStatusResponse>(
-    `/marketplace/requests/${encodeURIComponent(requestId)}/checkout-intents`,
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/marketplace/requests/{request_id}/checkout-intents',
     {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-        'Idempotency-Key': idempotencyKey,
+      params: {
+        path: { request_id: requestId },
+        header: { 'Idempotency-Key': idempotencyKey },
       },
-      body: JSON.stringify({}),
+      body: {},
     },
-  )
+  ))
 }
 
 export function getMarketplacePaymentStatus(
   requestId: string,
 ): Promise<MarketplacePaymentStatusResponse> {
-  return request<MarketplacePaymentStatusResponse>(
-    `/marketplace/requests/${encodeURIComponent(requestId)}/payment-status`,
-  )
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/marketplace/requests/{request_id}/payment-status',
+    { params: { path: { request_id: requestId } } },
+  ))
 }
 
 export function getMarketplaceRequests(
@@ -873,38 +866,20 @@ export async function createMarketplaceCompanyReview(
   requestId: string,
   payload: { calificacion: number; comentario?: string },
 ): Promise<MarketplaceCompanyReviewDto> {
-  const csrfToken = await getCsrfToken()
-  return request<MarketplaceCompanyReviewDto>(
-    `/marketplace/requests/${encodeURIComponent(requestId)}/reviews`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-      },
-      body: JSON.stringify(payload),
-    },
-  )
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/marketplace/requests/{request_id}/reviews',
+    { params: { path: { request_id: requestId } }, body: payload },
+  ))
 }
 
 export async function simulateMarketplacePaymentEvent(
   paymentId: string,
   type: MarketplacePaymentEventType,
 ): Promise<MarketplacePaymentStatusResponse> {
-  const csrfToken = await getCsrfToken()
-  return request<MarketplacePaymentStatusResponse>(
-    `/me/mock-marketplace-payments/${encodeURIComponent(paymentId)}/events`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-      },
-      body: JSON.stringify({ type }),
-    },
-  )
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/me/mock-marketplace-payments/{payment_id}/events',
+    { params: { path: { payment_id: paymentId } }, body: { type } },
+  ))
 }
 
 export function getPublicPlans(): Promise<PublicPlan[]> {
