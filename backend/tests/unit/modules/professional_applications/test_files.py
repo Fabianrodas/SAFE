@@ -61,6 +61,20 @@ def test_profile_image_is_decoded_reencoded_and_loses_metadata() -> None:
         assert image.getexif() == {}
 
 
+def test_profile_image_polyglot_is_reencoded_without_trailing_active_content() -> None:
+    marker = b"<html><script>window.polyglot = true</script></html>"
+    output = io.BytesIO()
+    Image.new("RGB", (3, 2), color=(10, 20, 30)).save(output, format="PNG")
+
+    normalized = validate_upload(UploadKind.PHOTO, "profile.png", output.getvalue() + marker)
+
+    assert marker not in normalized.content
+    assert normalized.content_type == "image/png"
+    with Image.open(io.BytesIO(normalized.content)) as image:
+        assert image.format == "PNG"
+        assert image.size == (3, 2)
+
+
 @pytest.mark.parametrize("kind", list(UploadKind))
 def test_each_upload_kind_enforces_its_configured_size_limit(kind: UploadKind) -> None:
     if kind is UploadKind.CV:

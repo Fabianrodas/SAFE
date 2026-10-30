@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-04: pipeline de archivos verificado y cobertura polyglot (2026-10-30)
+
+- **Estado:** PROD-04 (70/86) completada por agente; `✅†` permite avanzar por la instrucción explícita de continuar el roadmap. No representa sesión manual ni aprobación de QA manual; la QA acumulada sigue pendiente para el cierre global. Revisión independiente y commit pendientes.
+- **D08/D50:** storage local/test privado fuera del webroot; staging/production requieren S3 compatible privado y ClamAV INSTREAM. Claves aleatorias generadas por servidor, sin URLs firmadas de upload al cliente, validación exacta de tipos/tamaños, imágenes decodificadas y reserializadas, escaneo fail-closed y lecturas autorizadas como attachment. CV PDF ≤10 MiB, credencial PDF/JPEG/PNG ≤10 MiB, foto JPEG/PNG ≤5 MiB, body ≤28 MiB.
+- **Cambio:** test unitario de PNG con HTML/JavaScript anexado comprueba eliminación del payload y formato/dimensiones válidos; test de integración del endpoint comprueba que scanner y storage privado reciben los bytes normalizados sin el payload. Solo tests y documentación; sin cambios runtime, esquema/migraciones, endpoints ni UI. Los tests pasan contra la implementación existente de COL-S6-01.
+- **Evidencia aportada:** ambas suites focales PASS; backend `check.py` **7/7**, **557 tests**, incluidos descargas Admin y matriz de roles PROD-02; Ruff, formato, mypy, compileall y Alembic PASS, current=head `0031_admin_ops_audit_indexes`. Frontend build, Vitest **386/386**, contrato API y lint PASS (0 errores; 57 warnings existentes). Revisión del diff y `git diff --check` antes del commit.
+- **Browser QA:** no aplica una sesión nueva para esta ampliación de tests. COL-S6-01 ya verificó 503 recuperable→201, multipart/CSRF, persistencia PostgreSQL, doble clic/refresh y ausencia de excepciones JS con scanner/storage en memoria; esa evidencia no usa infraestructura real S3/ClamAV.
+- **Fuera de fase:** despliegue e integración reales de S3 privado y ClamAV en staging/production, y retención legal D11. No se afirma verificación productiva de extremo a extremo ni cierre de D11.
+- **Siguiente fase:** PROD-05 (71/86), secrets y supply-chain security, después de revisión/commit de PROD-04; aún no iniciada.
+
 ## PROD-03: cierre del alcance aprobado; throttling global por IP pendiente en PROD-15 (2026-10-30)
 
 - **Estado:** PROD-03 (69/86) completada para el alcance aprobado por el usuario (opción 1), registrado en D61. QA aceptada para avanzar con `†` por la instrucción explícita de continuar; no representa una sesión manual. La QA manual acumulada sigue pendiente para el cierre final.

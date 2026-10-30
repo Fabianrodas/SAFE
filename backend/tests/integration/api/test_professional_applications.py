@@ -80,9 +80,11 @@ class FakeScanner:
         self.infected = infected
         self.unavailable = unavailable
         self.calls = 0
+        self.scanned_contents: list[bytes] = []
 
-    async def scan(self, _content: bytes) -> bool:
+    async def scan(self, content: bytes) -> bool:
         self.calls += 1
+        self.scanned_contents.append(content)
         if self.unavailable:
             raise OSError("scanner unavailable")
         return self.infected
@@ -111,6 +113,9 @@ async def test_application_persists_form_and_three_scanned_private_assets(
 ) -> None:
     storage = MemoryPrivateStorage()
     scanner = FakeScanner()
+    polyglot_marker = b"<html><script>window.polyglot = true</script></html>"
+    files = _files()
+    files["foto"] = ("perfil.png", _image_bytes("PNG") + polyglot_marker, "image/png")
     app_settings = Settings(
         _env_file=None,
         environment="test",
@@ -129,7 +134,7 @@ async def test_application_persists_form_and_three_scanned_private_assets(
             _ENDPOINT,
             headers={"X-CSRF-Token": csrf.json()["csrf_token"]},
             data=_form(),
-            files=_files(),
+            files=files,
         )
 
     assert response.status_code == 201, response.text
@@ -173,6 +178,9 @@ async def test_application_persists_form_and_three_scanned_private_assets(
     assert len(storage.objects) == 3
     assert scanner.calls == 3
     assert all(".." not in asset["storage_key"] for asset in assets)
+    assert all(polyglot_marker not in content for content in scanner.scanned_contents)
+    photo_key = next(asset["storage_key"] for asset in assets if asset["tipo"] == "FOTO")
+    assert polyglot_marker not in storage.objects[photo_key][0]
 
     # The API commits through its own session. Remove the test row so the
     # migration downgrade safety test can verify its empty-database path.
