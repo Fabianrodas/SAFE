@@ -1750,15 +1750,14 @@ describe('public SAFE API client', () => {
   })
 
   it('loads only the current published legal documents', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify([{ id: 'doc-1', type: 'TERMINOS' }]), { status: 200 }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const documents = [{ id: 'doc-1', type: 'TERMINOS' }]
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: documents,
+      response: new Response(JSON.stringify(documents), { status: 200 }),
+    } as never)
 
-    await expect(getCurrentLegalDocuments()).resolves.toEqual([{ id: 'doc-1', type: 'TERMINOS' }])
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/legal/documents/current', {
-      credentials: 'include',
-    })
+    await expect(getCurrentLegalDocuments()).resolves.toEqual(documents)
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/legal/documents/current')
   })
 
   it('sends TOTP with the second-factor login attempt', async () => {

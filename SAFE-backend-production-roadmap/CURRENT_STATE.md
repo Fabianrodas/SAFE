@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: documentos legales vigentes usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** vigésimo cuarto corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** la lectura pública de documentos legales vigentes consume la operación generada y el schema `LegalDocument`; no cambia el registro ni la política de publicación.
+- **Prueba de comportamiento:** la prueba del facade exige la ruta OpenAPI generada y pasó luego de fallar con el transporte manual.
+- **Verificación:** Vitest **383/383 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios de backend, persistencia ni UI.
+- **Siguiente acción:** continuar con otros facades que tengan respuestas explícitas; conservar el upload multipart en su adaptador específico.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: step-up y cambios de estado de usuario Admin usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** vigésimo tercer corte vertical completado; PROD-01 (67/86) sigue abierto.

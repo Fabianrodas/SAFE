@@ -1618,7 +1618,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function getCurrentLegalDocuments(): Promise<LegalDocument[]> {
-  return request<LegalDocument[]>('/legal/documents/current')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/legal/documents/current'))
 }
 
 export async function submitProfessionalApplication(
