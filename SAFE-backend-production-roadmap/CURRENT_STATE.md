@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## PROD-02: matriz cross-role y cobertura BOLA/BFLA (2026-10-30)
+
+- **Estado:** autorización del lado servidor completada por agente; PROD-02 (68/86) queda lista para avanzar. Por la instrucción explícita del usuario de continuar el roadmap, se registra aceptación para avanzar, no una sesión manual de QA.
+- **Cambio:** `tests/integration/api/test_admin_authorization.py` recorre 17 lecturas Admin y comprueba que anónimo recibe `401 UNAUTHENTICATED` y EMPRESA/COLABORADOR reciben `403 ADMIN_REQUIRED`; cubre IDs de tutorial, postulación y archivo. `AUTHORIZATION_MATRIX.md` relaciona perfiles, ownership, campos protegidos y suites por dominio.
+- **Cobertura existente auditada:** autorización por empresa, perfil/servicio/solicitud Colaborador, marketplace, pagos propios y objetos Admin; MFA/permisos dinámicos, step-up, CSRF y rechazo de campos no permitidos se prueban en módulos focales.
+- **Verificación:** test focal de la matriz PASS; suite completa backend **556 passed**; gates Ruff, formato, mypy, compileall y Alembic head/current PASS; frontend Vitest **386/386**, build y OpenAPI PASS, ESLint 0 errores / 57 warnings existentes.
+- **Browser QA:** no aplica: el cambio solo amplía pruebas backend y documentación, sin cambiar endpoints ni integración visible. Sin migraciones DB.
+- **Siguiente fase:** PROD-03 (69/86), rate limits, abuso, CORS/CSRF y headers.
+
 ## PROD-01: inventario de cierre y bloqueos de contrato (2026-10-30)
 
 - **Estado:** implementación del alcance migrable completada por agente; PROD-01 (67/86) se cierra para avanzar. La QA manual acumulada del usuario sigue pendiente.

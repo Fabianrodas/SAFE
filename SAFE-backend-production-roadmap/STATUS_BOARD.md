@@ -1,8 +1,8 @@
 # SAFE Backend Production — Status Board
 
-ADM-S6-11 (orden 65/86), ADM-S6-12 (66/86) y PROD-01 (67/86) están completadas por agente. La QA manual de PROD-01, ADM-S6-12 y fases anteriores sigue pendiente, sin marcarse como aprobada. Por la autorización explícita del usuario para continuar el roadmap, el siguiente foco es PROD-02 (68/86), matriz de autorización completa. D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
+ADM-S6-11 (orden 65/86), ADM-S6-12 (66/86), PROD-01 (67/86) y PROD-02 (68/86) están completadas por agente. La QA manual de fases previas sigue pendiente. Las marcas `†` aceptan avanzar por la instrucción explícita del usuario y no representan una sesión manual. El siguiente foco es PROD-03 (69/86), rate limits, abuso, CORS/CSRF y headers. D60 mantiene los ajustes globales de Admin en solo lectura. Ver `CURRENT_STATE.md`.
 
-PROD-01 se completó en treinta cortes verticales para todas las superficies migrables con contratos de respuesta estructurados. El inventario restante se excluye por contrato OpenAPI incompleto (responses `Record<string, unknown>`), por transporte binario/multipart dedicado o por ser referencia de solo lectura; ver detalle en `CURRENT_STATE.md`. La QA manual acumulada sigue pendiente. La fase activa es PROD-02 (68/86), matriz de autorización completa.
+PROD-01 se completó en treinta cortes verticales para todas las superficies migrables con contratos de respuesta estructurados. El inventario restante se excluye por contrato OpenAPI incompleto (responses `Record<string, unknown>`), por transporte binario/multipart dedicado o por ser referencia de solo lectura; ver detalle en `CURRENT_STATE.md`. PROD-02 añadió una prueba común para lecturas Admin y documentó la cobertura BOLA/BFLA de las suites por dominio en `AUTHORIZATION_MATRIX.md`. La fase activa es PROD-03 (69/86).
 
 | Fase | Perfil | Sprint | Entregable | Agent done | User QA |
 |---|---|---|---|---:|---:|
@@ -72,8 +72,8 @@ PROD-01 se completó en treinta cortes verticales para todas las superficies mig
 | ADM-S6-10 | Administrador | Sprint 6 | Incidencias, auditoría y security alerts | ✅ | ⬜ |
 | ADM-S6-11 | Administrador | Sprint 6 | Métricas administrativas agregadas | ✅ | ⬜ |
 | ADM-S6-12 | Administrador | Sprint 6 | Configuración y operación admin final | ✅ | ⬜ |
-| PROD-01 | Production / Cross-cutting | Post-Sprint hardening | Cliente OpenAPI y retiro progresivo de mocks | ✅ | ⬜ |
-| PROD-02 | Production / Cross-cutting | Post-Sprint hardening | Matriz de autorización completa | ⬜ | ⬜ |
+| PROD-01 | Production / Cross-cutting | Post-Sprint hardening | Cliente OpenAPI y retiro progresivo de mocks | ✅ | ✅† |
+| PROD-02 | Production / Cross-cutting | Post-Sprint hardening | Matriz de autorización completa | ✅ | ✅† |
 | PROD-03 | Production / Cross-cutting | Post-Sprint hardening | Rate limits, abuse controls, CORS/CSRF/headers | ⬜ | ⬜ |
 | PROD-04 | Production / Cross-cutting | Post-Sprint hardening | Pipeline de archivos seguro | ⬜ | ⬜ |
 | PROD-05 | Production / Cross-cutting | Post-Sprint hardening | Secrets y supply-chain security | ⬜ | ⬜ |

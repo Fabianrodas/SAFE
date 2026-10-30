@@ -18,6 +18,25 @@ from tests.integration.api.test_auth_sessions import (
 )
 
 MFA_KEY = "mfa-integration-test-key-with-32-bytes-minimum"
+ADMIN_READ_ENDPOINTS = (
+    "/api/v1/admin/dashboard-metrics",
+    "/api/v1/admin/financial-catalog",
+    "/api/v1/admin/simulation-catalog",
+    "/api/v1/admin/tutorials",
+    f"/api/v1/admin/tutorials/{uuid4()}",
+    "/api/v1/admin/operations-audit",
+    "/api/v1/admin/security-alerts",
+    "/api/v1/admin/normative-catalog",
+    "/api/v1/admin/plans",
+    "/api/v1/admin/roles/permissions",
+    "/api/v1/admin/me/authorization",
+    "/api/v1/admin/management/users",
+    "/api/v1/admin/management/companies",
+    "/api/v1/admin/management/collaborators",
+    "/api/v1/admin/applications",
+    f"/api/v1/admin/applications/{uuid4()}",
+    f"/api/v1/admin/applications/{uuid4()}/files/CV",
+)
 
 
 async def seed_enabled_mfa(
@@ -45,6 +64,37 @@ def invalid_totp(secret: str) -> str:
         for value in range(1_000_000)
         if valid_totp_step(secret, code := f"{value:06d}") is None
     )
+
+
+async def test_admin_read_matrix_rejects_anonymous_and_non_admin_roles(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    async with api_client(settings) as client:
+        anonymous = [await client.get(path) for path in ADMIN_READ_ENDPOINTS]
+
+    assert all(response.status_code == 401 for response in anonymous)
+    assert all(response.json()["error"]["code"] == "UNAUTHENTICATED" for response in anonymous)
+
+    for role_code in ("EMPRESA", "COLABORADOR"):
+        user_id, email = await create_user(db_session, role_code=role_code)
+        try:
+            async with api_client(settings) as client:
+                csrf = await csrf_token(client)
+                login = await client.post(
+                    "/api/v1/auth/login",
+                    json={"correo": email, "password": VALID_CREDENTIAL, "recordarme": False},
+                    headers={"X-CSRF-Token": csrf},
+                )
+                assert login.status_code == 200
+                denied = [await client.get(path) for path in ADMIN_READ_ENDPOINTS]
+
+            assert all(response.status_code == 403 for response in denied), role_code
+            assert all(
+                response.json()["error"]["code"] == "ADMIN_REQUIRED" for response in denied
+            ), role_code
+        finally:
+            await cleanup_user(db_session, user_id)
 
 
 async def wait_for_next_totp_step(consumed_step: int) -> None:
