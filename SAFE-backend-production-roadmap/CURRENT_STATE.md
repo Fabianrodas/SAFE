@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: cambio de contraseña y MFA usan operaciones OpenAPI; QA manual acumulada pendiente (2026-10-30)
+
+- **Estado:** vigésimo sexto corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** cambio de contraseña, alta TOTP, activación y desactivación de MFA usan operaciones y cuerpos generados. El middleware conserva cookies y CSRF; las respuestas 204 se resuelven sin parsear JSON.
+- **Prueba de comportamiento:** pruebas verifican métodos, rutas, payloads y respuestas vacías; la prueba API focal pasó con la nueva fachada.
+- **Verificación:** Vitest **385/385 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios backend, persistencia ni UI.
+- **Siguiente acción:** revisar login, registro y recuperación de contraseña, que también tienen operaciones publicadas, preservando exactamente los errores MFA y los flujos de token.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: perfil de cuenta y preferencias propias usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** vigésimo quinto corte vertical completado; PROD-01 (67/86) sigue abierto.

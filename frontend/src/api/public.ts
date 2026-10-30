@@ -2366,12 +2366,9 @@ export async function updateAccountPreferences(payload: PreferencePatch): Promis
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<void>('/account/password/change', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
-  })
+  await getCompanyOpenApiResponse<void>(() => apiClient.POST('/api/v1/account/password/change', {
+    body: { current_password: currentPassword, new_password: newPassword },
+  }))
 }
 
 export async function requestPasswordReset(correo: string): Promise<void> {
@@ -2406,28 +2403,15 @@ export async function activateCollaboratorAccount(token: string, password: strin
 }
 
 export async function setupMfa(password: string): Promise<MfaSetupResponse> {
-  const csrfToken = await getCsrfToken()
-  return request<MfaSetupResponse>('/account/mfa/setup', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ password }),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/account/mfa/setup', { body: { password } }))
 }
 
 export async function enableMfa(code: string): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<void>('/account/mfa/enable', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ code }),
-  })
+  await getCompanyOpenApiResponse<void>(() => apiClient.POST('/api/v1/account/mfa/enable', { body: { code } }))
 }
 
 export async function disableMfa(code: string, password: string): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<void>('/account/mfa', {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ code, password }),
-  })
+  await getCompanyOpenApiResponse<void>(() => apiClient.DELETE('/api/v1/account/mfa', {
+    body: { code, password },
+  }))
 }

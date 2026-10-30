@@ -51,6 +51,10 @@ import {
   getAccountPreferences,
   updateAccount,
   updateAccountPreferences,
+  changePassword,
+  setupMfa,
+  enableMfa,
+  disableMfa,
   updateCompanyObligationReminder,
   getNotifications,
   markNotificationRead,
@@ -1822,6 +1826,36 @@ describe('public SAFE API client', () => {
     expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v1/account/preferences')
     expect(patchSpy).toHaveBeenNthCalledWith(2, '/api/v1/account/preferences', {
       body: { notificaciones_correo: false },
+    })
+  })
+
+  it('uses generated password and MFA operations while resolving empty success responses', async () => {
+    const setup = { secret: 'ABCDEFGHIJKLMNOP', otpauth_url: 'otpauth://totp/SAFE:ana', recovery_codes: [] }
+    const postSpy = vi.spyOn(apiClient, 'POST')
+      .mockResolvedValueOnce({ data: undefined, response: new Response(null, { status: 204 }) } as never)
+      .mockResolvedValueOnce({ data: setup, response: new Response(JSON.stringify(setup), { status: 200 }) } as never)
+      .mockResolvedValueOnce({ data: undefined, response: new Response(null, { status: 204 }) } as never)
+    const deleteSpy = vi.spyOn(apiClient, 'DELETE').mockResolvedValue({
+      data: undefined,
+      response: new Response(null, { status: 204 }),
+    } as never)
+
+    await expect(changePassword('OldPassword123!', 'NewPassword123!')).resolves.toBeUndefined()
+    await expect(setupMfa('CurrentPass123!')).resolves.toEqual(setup)
+    await expect(enableMfa('123456')).resolves.toBeUndefined()
+    await expect(disableMfa('654321', 'CurrentPass123!')).resolves.toBeUndefined()
+
+    expect(postSpy).toHaveBeenNthCalledWith(1, '/api/v1/account/password/change', {
+      body: { current_password: 'OldPassword123!', new_password: 'NewPassword123!' },
+    })
+    expect(postSpy).toHaveBeenNthCalledWith(2, '/api/v1/account/mfa/setup', {
+      body: { password: 'CurrentPass123!' },
+    })
+    expect(postSpy).toHaveBeenNthCalledWith(3, '/api/v1/account/mfa/enable', {
+      body: { code: '123456' },
+    })
+    expect(deleteSpy).toHaveBeenCalledWith('/api/v1/account/mfa', {
+      body: { code: '654321', password: 'CurrentPass123!' },
     })
   })
 
