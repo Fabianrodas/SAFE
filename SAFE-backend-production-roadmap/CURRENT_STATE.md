@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: listados administrativos de usuarios y colaboradores usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** vigésimo primer corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** los listados admin de usuarios y colaboradores usan operaciones y schemas generados. Filtros, paginación y estados permitidos quedan tipados en frontend; búsqueda vacía se omite como antes. El backend mantiene autorización Admin.
+- **Prueba de comportamiento:** las pruebas verifican operación y mapping de parámetros de usuarios, empresas y colaboradores; la expectativa migrada falló antes del cambio.
+- **Verificación:** Vitest **383/383 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios backend, persistencia ni UI.
+- **Siguiente acción:** migrar otros métodos Admin que ya tengan contratos OpenAPI; mantener file downloads en el transporte dedicado y no tipar respuestas incompletas.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: notificaciones Empresa y Colaborador usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** vigésimo corte vertical completado; PROD-01 (67/86) sigue abierto.

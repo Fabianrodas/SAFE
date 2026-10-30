@@ -285,7 +285,7 @@ export type AdminManagedCollaboratorsQuery = {
   pageSize?: number
   q?: string
   accountState?: AdminManagedUser['estado']
-  profileState?: string
+  profileState?: 'ACTIVO' | 'SUSPENDIDO' | 'INACTIVO'
 }
 
 export type AdminApplicationState = components['schemas']['AdminApplicationListItem']['estado']
@@ -1992,25 +1992,23 @@ export async function updateMyCollaboratorService(
   ))
 }
 
-function adminManagementQuery(
-  input: { page?: number; pageSize?: number; q?: string },
-): URLSearchParams {
-  const query = new URLSearchParams({
-    page: String(input.page ?? 1),
-    page_size: String(input.pageSize ?? 10),
-  })
-  const search = input.q?.trim()
-  if (search) query.set('q', search)
-  return query
-}
-
 export function getAdminManagedUsers(
   input: AdminManagedUsersQuery = {},
 ): Promise<AdminManagementPage<AdminManagedUser>> {
-  const query = adminManagementQuery(input)
-  if (input.state) query.set('estado', input.state)
-  if (input.withoutCompany) query.set('sin_empresa', 'true')
-  return request(`/admin/management/users?${query.toString()}`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/admin/management/users',
+    {
+      params: {
+        query: {
+          page: input.page ?? 1,
+          page_size: input.pageSize ?? 10,
+          q: input.q?.trim() || undefined,
+          estado: input.state,
+          sin_empresa: input.withoutCompany ? true : undefined,
+        },
+      },
+    },
+  ))
 }
 
 export function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics> {
@@ -2038,10 +2036,20 @@ export function getAdminManagedCompanies(
 export function getAdminManagedCollaborators(
   input: AdminManagedCollaboratorsQuery = {},
 ): Promise<AdminManagementPage<AdminManagedCollaborator>> {
-  const query = adminManagementQuery(input)
-  if (input.accountState) query.set('estado_cuenta', input.accountState)
-  if (input.profileState) query.set('estado_perfil', input.profileState)
-  return request(`/admin/management/collaborators?${query.toString()}`)
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/admin/management/collaborators',
+    {
+      params: {
+        query: {
+          page: input.page ?? 1,
+          page_size: input.pageSize ?? 10,
+          q: input.q?.trim() || undefined,
+          estado_cuenta: input.accountState,
+          estado_perfil: input.profileState,
+        },
+      },
+    },
+  ))
 }
 
 export function getAdminApplications(

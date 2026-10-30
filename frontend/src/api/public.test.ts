@@ -253,38 +253,40 @@ describe('company obligations OpenAPI facade', () => {
 describe('admin user management API', () => {
   it('loads a bounded user page using server-side filters', async () => {
     const result = { items: [], total: 0, page: 2, page_size: 20, total_pages: 0 }
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify(result), { status: 200 }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: result,
+      response: new Response(JSON.stringify(result), { status: 200 }),
+    } as never)
 
     await expect(getAdminManagedUsers({ page: 2, pageSize: 20, q: 'Ada', state: 'ACTIVO' }))
       .resolves.toEqual(result)
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/admin/management/users?page=2&page_size=20&q=Ada&estado=ACTIVO',
-      { credentials: 'include' },
-    )
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/admin/management/users', {
+      params: { query: { page: 2, page_size: 20, q: 'Ada', estado: 'ACTIVO', sin_empresa: undefined } },
+    })
   })
 
   it('maps company and collaborator filters to the API contract', async () => {
     const result = { items: [], total: 0, page: 1, page_size: 10, total_pages: 0 }
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: result,
+      response: new Response(JSON.stringify(result), { status: 200 }),
+    } as never)
 
     await getAdminManagedCompanies({ q: 'Acme', state: 'ACTIVA' })
     await getAdminManagedCollaborators({ accountState: 'SUSPENDIDO', profileState: 'ACTIVO' })
 
-    const companyRequest = fetchMock.mock.calls[0]?.[0] as Request
-    expect(new URL(companyRequest.url).pathname + new URL(companyRequest.url).search).toBe(
-      '/api/v1/admin/management/companies?page=1&page_size=10&q=Acme&estado=ACTIVA',
-    )
-    expect(companyRequest.credentials).toBe('include')
-    expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      '/api/v1/admin/management/collaborators?page=1&page_size=10&estado_cuenta=SUSPENDIDO&estado_perfil=ACTIVO',
-    )
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/admin/management/companies', {
+      params: { query: { page: 1, page_size: 10, q: 'Acme', estado: 'ACTIVA' } },
+    })
+    expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v1/admin/management/collaborators', {
+      params: {
+        query: {
+          page: 1, page_size: 10, q: undefined,
+          estado_cuenta: 'SUSPENDIDO', estado_perfil: 'ACTIVO',
+        },
+      },
+    })
   })
 
   it('loads bounded recent company and application pages using the generated query names', async () => {
