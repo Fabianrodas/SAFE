@@ -47,6 +47,8 @@ import {
   logoutAccount,
   registerAccount,
   registerCompany,
+  getAccount,
+  getAccountPreferences,
   updateAccount,
   updateAccountPreferences,
   updateCompanyObligationReminder,
@@ -1786,14 +1788,41 @@ describe('public SAFE API client', () => {
 
     await updateAccount({ email: 'ana@example.org', nombres: 'Ana' })
     await updateAccountPreferences({ notificaciones_correo: false })
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/account', expect.objectContaining({
-      method: 'PATCH',
-      body: JSON.stringify({ nombres: 'Ana', correo: 'ana@example.org' }),
-    }))
-    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/account/preferences', expect.objectContaining({
-      method: 'PATCH',
-      body: JSON.stringify({ notificaciones_correo: false }),
-    }))
+    const accountRequest = fetchMock.mock.calls[1]?.[0] as Request
+    expect(accountRequest.url).toContain('/api/v1/account')
+    expect(accountRequest.method).toBe('PATCH')
+    expect(accountRequest.headers.get('X-CSRF-Token')).toBe('csrf-account')
+    await expect(accountRequest.clone().json()).resolves.toEqual({ nombres: 'Ana', correo: 'ana@example.org' })
+    const preferencesRequest = fetchMock.mock.calls[3]?.[0] as Request
+    expect(preferencesRequest.url).toContain('/api/v1/account/preferences')
+    expect(preferencesRequest.method).toBe('PATCH')
+    expect(preferencesRequest.headers.get('X-CSRF-Token')).toBe('csrf-preferences')
+    await expect(preferencesRequest.clone().json()).resolves.toEqual({ notificaciones_correo: false })
+  })
+
+  it('uses generated account and preference operations with the public email alias', async () => {
+    const account = { email: 'ana@example.org', nombres: 'Ana' }
+    const preferences = { notificaciones_correo: false }
+    const getSpy = vi.spyOn(apiClient, 'GET')
+      .mockResolvedValueOnce({ data: account, response: new Response(JSON.stringify(account), { status: 200 }) } as never)
+      .mockResolvedValueOnce({ data: preferences, response: new Response(JSON.stringify(preferences), { status: 200 }) } as never)
+    const patchSpy = vi.spyOn(apiClient, 'PATCH')
+      .mockResolvedValueOnce({ data: account, response: new Response(JSON.stringify(account), { status: 200 }) } as never)
+      .mockResolvedValueOnce({ data: preferences, response: new Response(JSON.stringify(preferences), { status: 200 }) } as never)
+
+    await expect(getAccount()).resolves.toEqual(account)
+    await expect(updateAccount({ email: 'ana@example.org', nombres: 'Ana' })).resolves.toEqual(account)
+    await expect(getAccountPreferences()).resolves.toEqual(preferences)
+    await expect(updateAccountPreferences({ notificaciones_correo: false })).resolves.toEqual(preferences)
+
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/account')
+    expect(patchSpy).toHaveBeenNthCalledWith(1, '/api/v1/account', {
+      body: { nombres: 'Ana', correo: 'ana@example.org' },
+    })
+    expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v1/account/preferences')
+    expect(patchSpy).toHaveBeenNthCalledWith(2, '/api/v1/account/preferences', {
+      body: { notificaciones_correo: false },
+    })
   })
 
   it('persists obligation reminder preferences and reads the server notification inbox', async () => {

@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: perfil de cuenta y preferencias propias usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
+
+- **Estado:** vigésimo quinto corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** lectura y actualización del perfil de la cuenta, y lectura/actualización de preferencias, usan operaciones y schemas generados. Se preserva la fachada `email` y su traducción a `correo`; las mutaciones mantienen CSRF por middleware.
+- **Prueba de comportamiento:** tests verifican operaciones, payloads y traducción del correo; la ruta manual anterior falla ante la prueba nueva de cliente generado.
+- **Verificación:** Vitest **384/384 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios backend, persistencia ni UI.
+- **Siguiente acción:** continuar con otros métodos de cuenta que publiquen contratos, preservando factores MFA y errores estables.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: documentos legales vigentes usan OpenAPI; QA manual acumulada pendiente (2026-10-29)
 
 - **Estado:** vigésimo cuarto corte vertical completado; PROD-01 (67/86) sigue abierto.

@@ -2347,30 +2347,22 @@ export async function logoutAccount(): Promise<void> {
 }
 
 export function getAccount(): Promise<AccountResponse> {
-  return request<AccountResponse>('/account')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/account'))
 }
 
 export async function updateAccount(payload: AccountPatch): Promise<AccountResponse> {
-  const csrfToken = await getCsrfToken()
   const { email, ...editable } = payload
-  return request<AccountResponse>('/account', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ ...editable, ...(email === undefined ? {} : { correo: email }) }),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.PATCH('/api/v1/account', {
+    body: { ...editable, ...(email === undefined ? {} : { correo: email }) },
+  }))
 }
 
 export function getAccountPreferences(): Promise<UserPreferences> {
-  return request<UserPreferences>('/account/preferences')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/account/preferences'))
 }
 
 export async function updateAccountPreferences(payload: PreferencePatch): Promise<UserPreferences> {
-  const csrfToken = await getCsrfToken()
-  return request<UserPreferences>('/account/preferences', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify(payload),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.PATCH('/api/v1/account/preferences', { body: payload }))
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
