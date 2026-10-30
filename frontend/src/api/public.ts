@@ -1454,68 +1454,10 @@ export type UserPreferences = {
 }
 export type PreferencePatch = Partial<UserPreferences>
 export type MfaSetupResponse = { secret: string; otpauth_uri: string }
-export type CompanyOnboardingCatalogs = {
-  tipos_persona: { codigo: string; nombre: string }[]
-  regimenes_tributarios: { codigo: string; nombre: string }[]
-  actividades_economicas: {
-    id: string
-    codigo: string
-    nombre: string
-    sector: string | null
-    categoria: string | null
-  }[]
-  estructuras_societarias: { id: string; codigo: string; nombre: string; tipo_persona: string }[]
-  tipos_contribuyente: {
-    id: string
-    codigo: string
-    nombre: string
-    tipo_persona: string
-    regimen_tributario: string
-  }[]
-  provincias: string[]
-  opciones_booleanas: { valor: boolean; nombre: string }[]
-}
-export type RucFormatValidation = {
-  is_valid: boolean
-  normalized_ruc: string
-  validation_level: 'FORMATO'
-  code: string | null
-  message: string
-}
-
-export type CompanyRegistrationRequest = {
-  ruc: string
-  razon_social: string
-  nombre_comercial: string
-  tipo_persona: 'NATURAL' | 'JURIDICA'
-  estructura_societaria_id: string
-  regimen_tributario: string
-  actividad_economica_id: string
-  fecha_constitucion: string | null
-  numero_empleados: number | null
-  lleva_contabilidad: boolean
-  agente_retencion: boolean
-  correo_empresarial: string
-  telefono_empresarial: string
-  sitio_web: string | null
-  representante: { nombre: string; cedula: string }
-  provincia: string
-  ciudad: string
-  direccion: string
-}
-
-export type CompanyRegistrationResponse = {
-  id: string
-  ruc: string
-  razon_social: string
-  nombre_comercial: string
-  estado: string
-  tamano_empresa: 'MICRO' | 'PEQUENA' | 'MEDIANA' | 'GRANDE'
-  etapa_negocio: string
-  created_at: string
-  representante: { nombre: string }
-  active_company_id: string
-}
+export type CompanyOnboardingCatalogs = components['schemas']['CompanyOnboardingCatalogResponse']
+export type RucFormatValidation = components['schemas']['RucFormatValidationResponse']
+export type CompanyRegistrationRequest = components['schemas']['CompanyRegistrationRequest']
+export type CompanyRegistrationResponse = components['schemas']['CompanyRegistrationResponse']
 
 export type OwnedCompanyRecord = {
   id: string
@@ -1547,13 +1489,7 @@ export type OwnedCompanyRecord = {
   created_at: string
 }
 
-export type CompanyDemoMarker = {
-  mode: 'TOUR'
-  is_demo: true
-  read_only: true
-  dataset: string
-  notice: string
-}
+export type CompanyDemoMarker = components['schemas']['CompanyDemoResponse']
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
@@ -1660,27 +1596,20 @@ export async function submitProfessionalApplication(
 }
 
 export function getCompanyOnboardingCatalogs(): Promise<CompanyOnboardingCatalogs> {
-  return request<CompanyOnboardingCatalogs>('/catalogs/company-onboarding')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/catalogs/company-onboarding'))
 }
 
-export async function validateCompanyRuc(ruc: string): Promise<RucFormatValidation> {
-  const csrfToken = await getCsrfToken()
-  return request<RucFormatValidation>('/catalogs/company-onboarding/validate-ruc', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify({ ruc }),
-  })
+export function validateCompanyRuc(ruc: string): Promise<RucFormatValidation> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/catalogs/company-onboarding/validate-ruc',
+    { body: { ruc } },
+  ))
 }
 
 export async function registerCompany(
   payload: CompanyRegistrationRequest,
 ): Promise<CompanyRegistrationResponse> {
-  const csrfToken = await getCsrfToken()
-  return request<CompanyRegistrationResponse>('/companies', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify(payload),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/companies', { body: payload }))
 }
 
 export function getOwnedCompanies(): Promise<OwnedCompanyRecord[]> {
@@ -1688,7 +1617,7 @@ export function getOwnedCompanies(): Promise<OwnedCompanyRecord[]> {
 }
 
 export function getCompanyDemoMarker(): Promise<CompanyDemoMarker> {
-  return request<CompanyDemoMarker>('/tour/company-demo')
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/tour/company-demo'))
 }
 
 export function activateOwnedCompany(id: string): Promise<{ active_company_id: string }> {

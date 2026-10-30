@@ -1620,34 +1620,31 @@ describe('public SAFE API client', () => {
     expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('token_proveedor')
   })
 
-  it('loads server-owned onboarding catalogs', async () => {
+  it('loads server-owned onboarding catalogs through the generated API', async () => {
     const catalogs = { provincias: ['Pichincha'], actividades_economicas: [{ codigo: 'F4100' }] }
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(catalogs), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: catalogs,
+      response: new Response(JSON.stringify(catalogs), { status: 200 }),
+    } as never)
 
     await expect(getCompanyOnboardingCatalogs()).resolves.toEqual(catalogs)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/catalogs/company-onboarding', {
-      credentials: 'include',
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/catalogs/company-onboarding')
+  })
+
+  it('validates the RUC through the generated API', async () => {
+    const validation = { is_valid: true, normalized_ruc: '1792146739001', validation_level: 'FORMATO' }
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: validation,
+      response: new Response(JSON.stringify(validation), { status: 200 }),
+    } as never)
+
+    await expect(validateCompanyRuc('1792146739001')).resolves.toEqual(validation)
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/catalogs/company-onboarding/validate-ruc', {
+      body: { ruc: '1792146739001' },
     })
   })
 
-  it('obtains CSRF and posts the RUC for server-side format validation', async () => {
-    const validation = { is_valid: true, normalized_ruc: '1792146739001', validation_level: 'FORMATO' }
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-ruc' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(validation), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await expect(validateCompanyRuc('1792146739001')).resolves.toEqual(validation)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/catalogs/company-onboarding/validate-ruc', expect.objectContaining({
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-ruc' },
-      body: JSON.stringify({ ruc: '1792146739001' }),
-    }))
-  })
-
-  it('obtains CSRF and persists the complete company registration', async () => {
+  it('persists the complete company registration through the generated API', async () => {
     const result = { id: 'company-1', ruc: '1792146739001', estado: 'ACTIVA' }
     const payload = {
       ruc: '1792146739001',
@@ -1669,18 +1666,13 @@ describe('public SAFE API client', () => {
       ciudad: 'Quito',
       direccion: 'Av. SAFE 123',
     }
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-company' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 201 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: result,
+      response: new Response(JSON.stringify(result), { status: 201 }),
+    } as never)
 
     await expect(registerCompany(payload)).resolves.toEqual(result)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/companies', expect.objectContaining({
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-company' },
-      body: JSON.stringify(payload),
-    }))
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/companies', { body: payload })
   })
 
   it('loads only companies returned by the authenticated endpoint', async () => {
@@ -1694,7 +1686,7 @@ describe('public SAFE API client', () => {
     expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/companies')
   })
 
-  it('loads a read-only tour marker without writing demo data', async () => {
+  it('loads a read-only tour marker through the generated API without writing demo data', async () => {
     const marker = {
       mode: 'TOUR',
       is_demo: true,
@@ -1702,11 +1694,13 @@ describe('public SAFE API client', () => {
       dataset: 'frontend/src/portal/data/semilla-portal.ts',
       notice: 'Datos ficticios de referencia; no representan una empresa real.',
     } as const
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(marker), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: marker,
+      response: new Response(JSON.stringify(marker), { status: 200 }),
+    } as never)
 
     await expect(getCompanyDemoMarker()).resolves.toEqual(marker)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/tour/company-demo', { credentials: 'include' })
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/tour/company-demo')
   })
 
   it('activates an owned company through the generated API', async () => {

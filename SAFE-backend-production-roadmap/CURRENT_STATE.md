@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-01: onboarding y Tour de Empresa usan OpenAPI; QA manual acumulada pendiente (2026-10-30)
+
+- **Estado:** trigésimo corte vertical completado; PROD-01 (67/86) sigue abierto.
+- **Alcance:** catálogos de onboarding, validación de formato RUC, registro de empresa y marcador de Tour usan operaciones y schemas generados. La validación/registro mantienen CSRF por middleware; Tour sigue siendo de solo lectura y server-confirmed.
+- **Prueba de comportamiento:** tests verifican rutas, cuerpos, resultados y que Tour no escriba datos demo; las nuevas expectativas fallaron antes de migrar.
+- **Verificación:** Vitest **386/386 en 67 archivos**; `build:ci` PASS; `api:check` PASS; ESLint sin errores y 57 warnings existentes.
+- **Revisión:** `git diff --check` PASS. Sin cambios backend, persistencia ni diseño del onboarding.
+- **Siguiente acción:** inspeccionar lecturas públicas de planes y recursos de suscripción; migrar solo operaciones con respuestas y requests estructurados, dejando finanzas sin contrato afuera.
+- **QA manual acumulada:** pendiente; no se marca como aprobada.
+
 ## PROD-01: activación y edición de empresa usan OpenAPI; QA manual acumulada pendiente (2026-10-30)
 
 - **Estado:** vigésimo noveno corte vertical completado; PROD-01 (67/86) sigue abierto.
