@@ -2,13 +2,27 @@
 
 ## PROD-04: pipeline de archivos verificado y cobertura polyglot (2026-10-30)
 
-- **Estado:** PROD-04 (70/86) completada por agente; `✅†` permite avanzar por la instrucción explícita de continuar el roadmap. No representa sesión manual ni aprobación de QA manual; la QA acumulada sigue pendiente para el cierre global. Revisión independiente y commit pendientes.
+- **Estado:** PROD-04 (70/86) completada y revisada independientemente; `✅†` permite avanzar por la instrucción explícita de continuar el roadmap. No representa sesión manual ni aprobación de QA manual; la QA acumulada sigue pendiente para el cierre global.
 - **D08/D50:** storage local/test privado fuera del webroot; staging/production requieren S3 compatible privado y ClamAV INSTREAM. Claves aleatorias generadas por servidor, sin URLs firmadas de upload al cliente, validación exacta de tipos/tamaños, imágenes decodificadas y reserializadas, escaneo fail-closed y lecturas autorizadas como attachment. CV PDF ≤10 MiB, credencial PDF/JPEG/PNG ≤10 MiB, foto JPEG/PNG ≤5 MiB, body ≤28 MiB.
 - **Cambio:** test unitario de PNG con HTML/JavaScript anexado comprueba eliminación del payload y formato/dimensiones válidos; test de integración del endpoint comprueba que scanner y storage privado reciben los bytes normalizados sin el payload. Solo tests y documentación; sin cambios runtime, esquema/migraciones, endpoints ni UI. Los tests pasan contra la implementación existente de COL-S6-01.
 - **Evidencia aportada:** ambas suites focales PASS; backend `check.py` **7/7**, **557 tests**, incluidos descargas Admin y matriz de roles PROD-02; Ruff, formato, mypy, compileall y Alembic PASS, current=head `0031_admin_ops_audit_indexes`. Frontend build, Vitest **386/386**, contrato API y lint PASS (0 errores; 57 warnings existentes). Revisión del diff y `git diff --check` antes del commit.
 - **Browser QA:** no aplica una sesión nueva para esta ampliación de tests. COL-S6-01 ya verificó 503 recuperable→201, multipart/CSRF, persistencia PostgreSQL, doble clic/refresh y ausencia de excepciones JS con scanner/storage en memoria; esa evidencia no usa infraestructura real S3/ClamAV.
 - **Fuera de fase:** despliegue e integración reales de S3 privado y ClamAV en staging/production, y retención legal D11. No se afirma verificación productiva de extremo a extremo ni cierre de D11.
-- **Siguiente fase:** PROD-05 (71/86), secrets y supply-chain security, después de revisión/commit de PROD-04; aún no iniciada.
+- **Publicación:** commit `ff18c87` (`test(prod-04): verify polyglot upload sanitization`) publicado en `main` y sincronizado con `origin/main`.
+- **Siguiente fase:** PROD-05 (71/86), secrets y supply-chain security, ahora en curso.
+
+## PROD-05: lock Python y auditoría local de dependencias/secretos (2026-10-31)
+
+- **Estado:** PROD-05 (71/86) completada por agente; revisión independiente limpia tras corregir dos hallazgos; este commit la publica en `main`. `✅†` permite continuar conforme a la instrucción general del usuario y no representa QA manual. La QA manual acumulada sigue pendiente para el cierre global.
+- **Decisión D62:** el usuario difiere CI por ahora. La fase entrega herramientas locales reproducibles; no crea workflows ni servicios automatizados.
+- **Cambios preparados:** `backend/uv.lock` fija las dependencias directas y transitivas para Python 3.13+; `frontend/package-lock.json` fija frontend. El extra opcional `security` incluye `pip-audit`, `detect-secrets` y `cyclonedx-bom`, sin añadirlas al runtime de producción. `scripts/security-check.sh` ejecuta npm audit, pip-audit, detector de secretos y genera SBOM CycloneDX ignorados por Git en `artifacts/sbom/`. `scripts/staged_secret_scan.py` lee los blobs exactos del índice, incluye ambos lockfiles y elimina solo sus hashes de integridad antes de escanear.
+- **Hallazgo y corrección:** npm audit online encontró 14 alertas moderadas de `minimatch`; el fix disponible directamente requería downgrades mayores. Un override versionado fija `minimatch` 11.0.3 a través de las ramas afectadas; `npm install` auditó 347 paquetes con 0 vulnerabilidades y la regresión frontend pasó con las dependencias actualizadas.
+- **Actualización backend:** el entorno anterior tenía Pillow 12.3.0, aunque `pyproject.toml` ya exige >=13; el lock fija Pillow 13.0.0 y también fija versiones corregidas de Starlette y python-multipart. `pip-audit` no reporta vulnerabilidades conocidas; omite únicamente el paquete local `safe-backend` por no publicarse en PyPI.
+- **Escaneo de secretos existente:** el escaneo heurístico del repositorio encontró candidatos históricos en IDs de `MANIFEST.json`, ejemplos de entorno y fixtures/pruebas. No se creó un baseline global que silencie todos esos candidatos; la rutina local revisa cambios staged nuevos. Se documenta el resultado como revisión del histórico pendiente si se requieren alertas sobre todo el repositorio.
+- **Regresión con locks actualizados:** backend `check.py` 7/7, **557 pruebas** en Python 3.13 y en el `.venv` local Python 3.14; frontend Vitest **386/386**, build, OpenAPI y lint 0 errores (57 warnings existentes). npm audit online queda en cero. `./scripts/security-check.sh` PASS: pip-audit sin vulnerabilidades conocidas, detección staged sin hallazgos y SBOM CycloneDX válidos (frontend 63 componentes; backend 45 runtime). Las pruebas unitarias del escáner verifican snapshot staged y normalización segura de lockfiles.
+- **Revisión:** dos hallazgos P2 iniciales fueron corregidos: escanear el blob staged para evitar discrepancias con working tree, y escanear lockfiles excluyendo únicamente hashes de integridad. La revisión de seguimiento solicitó una actualización documental, ya aplicada.
+- **Publicación:** se incluye en este commit enfocado de `main`; el push sincroniza el checkpoint con `origin/main`.
+- **Siguiente fase:** PROD-06 (72/86), observabilidad. La decisión sobre proveedor SaaS de telemetría se revisará contra el alcance real y se evitará acoplamiento de vendor.
 
 ## PROD-03: cierre del alcance aprobado; throttling global por IP pendiente en PROD-15 (2026-10-30)
 
@@ -18,7 +32,7 @@
 - **Cambios:** únicamente documentación del roadmap. Sin cambios de código, comportamiento runtime, esquema/migraciones, endpoints ni UI; no hace falta integración frontend. Browser QA no aplica a este cierre documental. La revisión documental incluye `git diff` y `git diff --check`.
 - **Pendiente productivo nombrado — PROD-15: throttling global por IP:** definir topología de proxies de confianza y derivación segura de IP cliente; después establecer e implementar políticas/límites y pruebas de `429` y spoofing de headers junto con reverse proxy/HTTPS. Este trabajo permanece abierto y no se declara terminado el hardening completo de producción.
 - **Orígenes:** D21 sigue vigente; `SAFE_CORS_ORIGINS` explícita y HTTPS en staging/production, sin `*`. El dominio real y el proxy se fijan en PROD-15.
-- **Siguiente fase:** PROD-04 (70/86). PROD-15 conserva su estado pendiente.
+- **Siguiente fase:** PROD-04 (70/86), completada. PROD-15 conserva su estado pendiente.
 
 ## PROD-02: matriz cross-role y cobertura BOLA/BFLA (2026-10-30)
 

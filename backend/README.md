@@ -17,7 +17,7 @@ python -m venv .venv
 cp .env.example .env                              # y completar credenciales
 ```
 
-`SAFE_DATABASE_URL` se escribe **sin driver** (`postgresql://usuario:clave@host:puerto/base`).
+`SAFE_DATABASE_URL` se escribe **sin driver** (`postgresql://usuario:clave@host:puerto/base`). <!-- pragma: allowlist secret -->
 La aplicación deriva `postgresql+asyncpg://` y Alembic deriva `postgresql+psycopg://`.
 Motivo en la decisión D18 de `14_DECISIONS_GATES.md`.
 
@@ -145,3 +145,13 @@ python -m compileall -q app tests alembic
 
 Las pruebas que necesitan PostgreSQL se saltan con un motivo visible si
 `SAFE_TEST_DATABASE_URL` no está configurada. Nunca pasan en falso.
+
+## Dependencias y seguridad local
+
+`uv.lock` y `frontend/package-lock.json` fijan las versiones resueltas. Para preparar el backend con herramientas de desarrollo y seguridad:
+
+```bash
+uv sync --locked --extra dev --extra security
+```
+
+Desde la raíz del repositorio, ejecuta `./scripts/security-check.sh` para auditar dependencias, revisar archivos staged en busca de nuevos secretos y generar SBOM CycloneDX en `artifacts/sbom/`. La carpeta de SBOM está ignorada por Git. PROD-05 no instala ni configura CI; ver la decisión D62 del roadmap.

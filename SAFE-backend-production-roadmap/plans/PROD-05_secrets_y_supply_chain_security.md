@@ -26,11 +26,26 @@ Lock dependencies, scanning, secret detection, SBOM where practical.
 5. tests existentes;
 6. conversación del usuario solo para decisiones nuevas.
 
-## DECISION GATE
+## Decisión del gate
 
-CI platform if unknown
+D62: el usuario decidió diferir CI. Esta fase implementa controles locales; no crea workflows. Reabrir la automatización en una fase posterior cuando el usuario decida habilitar CI.
 
-No continuar más allá del punto que dependa de una decisión abierta.
+## Cierre de implementación (2026-10-31)
+
+**Estado:** implementación verificada y revisada independientemente; este commit cierra PROD-05 en `main`. La autorización `✅†` permite continuar el roadmap y no sustituye QA manual acumulada, que sigue pendiente.
+
+- `backend/uv.lock` fija las dependencias completas compatibles con Python 3.13+; `frontend/package-lock.json` ya estaba versionado y se conserva como lock del frontend.
+- El extra opcional `security` añade `pip-audit`, `detect-secrets` y `cyclonedx-bom` al entorno de desarrollo cuando se solicita; no se instalan en producción.
+- `scripts/security-check.sh` corre `npm audit`, valida lock y ejecuta `pip-audit`, invoca `scripts/staged_secret_scan.py` para inspeccionar los blobs exactos del índice y genera SBOM CycloneDX para frontend y dependencias runtime Python en `artifacts/sbom/`, ignorado por Git. El detector escanea ambos lockfiles tras retirar únicamente los hashes de integridad; conserva las URLs y el resto de campos.
+- La línea base del entorno bloqueado Python 3.13 pasó backend `check.py` **7/7** y **557 pruebas**, Alembic current=head `0031_admin_ops_audit_indexes`. Frontend pasó Vitest **386/386**, build, OpenAPI y lint con 0 errores (57 warnings existentes). npm audit online detectó 14 alertas moderadas de `minimatch`; el override global versionado resuelve a 11.0.3 y `npm install` reporta 0 vulnerabilidades. Auditoría Python del nuevo entorno no reporta vulnerabilidades conocidas y omite solo el paquete local `safe-backend` por no estar en PyPI.
+- El escaneo histórico de detect-secrets produjo candidatos heurísticos principalmente en el manifest de IDs y fixtures de pruebas/ejemplos. No se genera baseline global para no silenciar esos resultados sin revisión manual. El script aplica detección a los cambios staged nuevos; la clasificación exhaustiva de candidatos históricos queda documentada como pendiente.
+- El `.venv` local quedó sincronizado con el lock, además de la validación aislada Python 3.13. No hay cambios runtime, API, esquema o UI. Browser QA y migraciones no aplican. La regresión cerrada con el lock no cambia pantallas ni endpoints.
+- `./scripts/security-check.sh` final PASS: audit npm online **0 vulnerabilidades**, pip-audit **0 vulnerabilidades conocidas**, escaneo staged PASS, SBOM CycloneDX JSON válido con 63 componentes frontend y 45 dependencias Python runtime. `safe-backend` se omite por paquete local no publicado en PyPI. Las pruebas de `scripts/test_staged_secret_scan.py` comprueban lectura del snapshot staged y filtrado acotado de hashes.
+- Revisión independiente detectó dos defectos iniciales (lectura desde working tree y exclusión entera de lockfiles); se corrigieron y una segunda revisión confirmó que solo queda una actualización documental requerida, ya aplicada aquí.
+
+## Uso local
+
+Ejecuta desde la raíz del repositorio `./scripts/security-check.sh`. El script necesita conexión a npm/PyPI para consultar avisos actuales; sus SBOM se escriben en `artifacts/sbom/`. El escáner de secretos obtiene el contenido del índice de Git (lo que se commiteará), incluye los dos lockfiles y filtra solo los hashes de integridad para evitar que se confundan con credenciales.
 
 ## Procedimiento paso a paso
 
@@ -53,7 +68,7 @@ No continuar más allá del punto que dependa de una decisión abierta.
 - [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
 - [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
 - [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(prod-05): secrets y supply-chain security` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **20. Registrar QA manual pendiente y continuar.** La instrucción general explícita del usuario autoriza avanzar por el roadmap sin detenerse en cada fase; `✅†` no representa QA manual realizada.
 
 ## Tests específicos esperados
 

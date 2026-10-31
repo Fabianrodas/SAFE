@@ -10,7 +10,7 @@
 
 ## Cierre verificado (2026-10-30)
 
-**Estado:** completada por agente; QA `✅†` permite avanzar por la instrucción explícita del usuario de continuar el roadmap. No representa sesión manual ni aprobación de QA manual. Pendiente revisión independiente y commit de esta fase; PROD-05 (71/86) es la siguiente fase, aún no iniciada.
+**Estado:** completada por agente, aprobada por revisión independiente y publicada en el commit `ff18c87` de `main`; QA `✅†` permite avanzar por la instrucción explícita del usuario de continuar el roadmap. No representa sesión manual ni aprobación de QA manual.
 
 - **Contrato D08/D50 vigente:** local/test usan storage privado fuera del webroot; staging/production exigen S3 compatible privado y ClamAV mediante INSTREAM. El servidor genera claves aleatorias; no entrega URLs firmadas de upload al cliente. Las lecturas autorizadas sirven archivos como attachment. CV: PDF hasta 10 MiB; credencial: PDF/JPEG/PNG hasta 10 MiB; foto: JPEG/PNG hasta 5 MiB; cuerpo completo hasta 28 MiB. Validación de tipos y tamaños, decode/re-encode de imágenes y escaneo fail-closed permanecen vigentes.
 - **Cobertura añadida:** `backend/tests/unit/modules/professional_applications/test_files.py` verifica que una foto PNG con HTML/JavaScript anexado se reserializa sin el payload, conservando formato y dimensiones válidos. `backend/tests/integration/api/test_professional_applications.py` envía el mismo polyglot por el endpoint y comprueba que el escáner y el almacenamiento privado reciben bytes sin ese payload. Se preservan los casos existentes de archivos malformados, límites, infección, fallo del escáner/storage y compensación.
@@ -18,8 +18,10 @@
 - **Alcance del cambio:** tests y documentación; sin cambios runtime, esquema/migraciones, endpoints ni UI. Las pruebas nuevas pasan contra la implementación existente de COL-S6-01; son cobertura de regresión, no una afirmación de ciclo rojo/verde ni de implementación nueva. Los pasos genéricos de implementación/migración no aplican.
 - **Browser QA:** no aplica una sesión nueva al cambio de tests. Se conserva la evidencia de COL-S6-01: recuperación 503→201, envío multipart con CSRF, persistencia real en PostgreSQL, doble clic/refresh y ausencia de excepciones JS, con scanner/storage en memoria. No ejerció infraestructura real S3/ClamAV.
 - **Fuera de esta fase:** despliegue e integración reales del bucket S3 privado y ClamAV en staging/production, y retención legal D11. No se declara verificada la infraestructura productiva de extremo a extremo ni resuelto D11.
-- **Revisión:** inspección completa del diff y `git diff --check` antes del commit; conservar cambios de ambos tests. Un commit enfocado queda pendiente hasta la revisión entre tareas; sin push previo a esa revisión.
+- **Revisión:** inspección completa del diff y `git diff --check`; revisión independiente PASS sin hallazgos críticos, importantes ni menores. Commit `ff18c87` en `main`, push a `origin/main` confirmado.
 - **QA manual acumulada:** sigue pendiente para el cierre global. Comprobaciones sugeridas sobre un entorno preparado: (1) postular con CV, credencial y foto válidos; (2) refrescar tras éxito y comprobar que no se duplica el envío; (3) adjuntar un archivo inválido o excedido y corregir el error; (4) abrir la descarga como Admin autorizado y comprobar attachment, y denegarla sin autorización; (5) confirmar que el diseño/copy del formulario y las lecturas Admin previas se conservan.
+
+La siguiente fase del roadmap es PROD-05 (71/86).
 
 El procedimiento siguiente queda como referencia del plan original; el alcance y cierre efectivos son los de este bloque y D08/D50.
 

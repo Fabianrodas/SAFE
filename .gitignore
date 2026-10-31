@@ -17,6 +17,7 @@ backend/.email-sink/
 backend/.private-uploads/
 frontend/test-results/
 frontend/playwright-report/
+artifacts/sbom/
 
 # Python caches and virtual environments
 __pycache__/
