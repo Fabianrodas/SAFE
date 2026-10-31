@@ -79,8 +79,10 @@ Este ejemplo requiere un collector OTLP local administrado por el operador;
 para staging/production la URL debe usar HTTPS. Se rechazan credenciales
 embebidas, queries, fragments, caracteres de control y puertos inválidos.
 El valor normal de sampling es 0.1 (10%; rango 0–1); el 100% del ejemplo es para
-verificación local. El sampling local prevalece sobre el flag de muestreo del
-cliente, para evitar que un caller fuerce exportaciones ilimitadas.
+verificación local. Para cada padre remoto, la decisión usa entropía local e
+ignora tanto el `trace_id` como el flag de muestreo enviados por el cliente; los
+spans hijos heredan la decisión del span local. Así, un caller no puede forzar
+exportaciones ilimitadas eligiendo un `traceparent`.
 
 Se crea un span SERVER por request con cuatro atributos permitidos:
 `http.request.method`, `http.route`, `http.response.status_code` y `request.id`.

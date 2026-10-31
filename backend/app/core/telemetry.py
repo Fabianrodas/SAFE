@@ -1,5 +1,6 @@
 """Optional, process-local operational telemetry with an explicit data allowlist."""
 
+import secrets
 from contextlib import AbstractContextManager, nullcontext
 from typing import Any
 
@@ -8,7 +9,7 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.sdk.trace.sampling import TraceIdRatioBased
+from opentelemetry.sdk.trace.sampling import Decision, Sampler, SamplingResult
 from opentelemetry.trace import Span, SpanKind, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from prometheus_client import CollectorRegistry, Counter, Histogram, generate_latest
@@ -22,6 +23,41 @@ HTTP_METHODS = frozenset(
 
 def normalized_method(method: str) -> str:
     return method if method in HTTP_METHODS else "OTHER"
+
+
+class SafeRatioSampler(Sampler):
+    """Apply the configured rate without letting remote trace IDs choose it."""
+
+    def __init__(self, ratio: float) -> None:
+        self._threshold = int(ratio * (1 << 64))
+
+    def should_sample(
+        self,
+        parent_context: Any,
+        trace_id: int,
+        name: str,
+        kind: SpanKind | None = None,
+        attributes: Any = None,
+        links: Any = None,
+        trace_state: Any = None,
+    ) -> SamplingResult:
+        parent = trace.get_current_span(parent_context).get_span_context()
+        if parent.is_valid and not parent.is_remote:
+            decision = Decision.RECORD_AND_SAMPLE if parent.trace_flags.sampled else Decision.DROP
+        else:
+            decision = (
+                Decision.RECORD_AND_SAMPLE
+                if secrets.randbits(64) < self._threshold
+                else Decision.DROP
+            )
+        return SamplingResult(
+            decision,
+            attributes if decision is Decision.RECORD_AND_SAMPLE else None,
+            parent.trace_state if parent.is_valid else None,
+        )
+
+    def get_description(self) -> str:
+        return "SafeRatioSampler"
 
 
 class Telemetry:
@@ -50,8 +86,8 @@ class Telemetry:
                         "deployment.environment.name": settings.environment,
                     }
                 ),
-                # An untrusted caller cannot override the local sampling budget.
-                sampler=TraceIdRatioBased(settings.tracing_sample_ratio),
+                # Remote trace IDs and sampled flags cannot override local policy.
+                sampler=SafeRatioSampler(settings.tracing_sample_ratio),
                 shutdown_on_exit=False,
             )
             self.tracer_provider.add_span_processor(

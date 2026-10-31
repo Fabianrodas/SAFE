@@ -225,6 +225,40 @@ def test_otlp_endpoint_rejects_malformed_authority_and_controls(endpoint: str) -
         Settings(_env_file=None, tracing_enabled=True, otlp_traces_endpoint=endpoint)
 
 
+def test_remote_trace_id_cannot_force_sampling(monkeypatch: pytest.MonkeyPatch) -> None:
+    from opentelemetry.sdk.trace.sampling import Decision
+    from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+
+    from app.core.telemetry import SafeRatioSampler
+
+    sampler = SafeRatioSampler(0.1)
+    remote_context = TraceContextTextMapPropagator().extract(
+        {"traceparent": "00-00000000000000000000000000000001-0000000000000001-01"}
+    )
+    # The adversarial trace ID falls below TraceIdRatioBased's 10% threshold.
+    # Sampling must instead depend on SAFE's local entropy, not traceparent.
+    monkeypatch.setattr("app.core.telemetry.secrets.randbits", lambda _bits: (1 << 64) - 1)
+    dropped = sampler.should_sample(
+        remote_context,
+        trace_id=1,
+        name="GET /api/v1/health",
+    )
+    assert dropped.decision is Decision.DROP
+
+    # The remote parent's sampled flag is also untrusted; local policy may sample
+    # even when the caller marked its incoming trace as unsampled.
+    unsampled_remote_context = TraceContextTextMapPropagator().extract(
+        {"traceparent": "00-00000000000000000000000000000001-0000000000000001-00"}
+    )
+    monkeypatch.setattr("app.core.telemetry.secrets.randbits", lambda _bits: 0)
+    sampled = sampler.should_sample(
+        unsampled_remote_context,
+        trace_id=1,
+        name="GET /api/v1/health",
+    )
+    assert sampled.decision is Decision.RECORD_AND_SAMPLE
+
+
 async def test_real_otlp_http_export_flushes_on_lifespan_shutdown() -> None:
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
