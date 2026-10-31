@@ -13,6 +13,7 @@ credencial en el entorno y ningún sitio donde las dos puedan desalinearse.
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -75,6 +76,48 @@ class Settings(BaseSettings):
     clamd_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
 
     log_level: str = "INFO"
+    metrics_enabled: bool = False
+    metrics_token: SecretStr | None = None
+    tracing_enabled: bool = False
+    otlp_traces_endpoint: str | None = None
+    tracing_sample_ratio: float = Field(default=0.1, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _validate_telemetry(self) -> Self:
+        if self.metrics_enabled:
+            token = self.metrics_token.get_secret_value() if self.metrics_token else ""
+            if (
+                len(token) < 32
+                or not token.isascii()
+                or not token.isprintable()
+                or any(c.isspace() for c in token)
+            ):
+                raise ValueError(
+                    "SAFE_METRICS_TOKEN requires at least 32 ASCII non-space characters"
+                )
+        if self.tracing_enabled and not self.otlp_traces_endpoint:
+            raise ValueError("SAFE_OTLP_TRACES_ENDPOINT is required when tracing is enabled")
+        if self.otlp_traces_endpoint:
+            if any(c.isspace() or not c.isprintable() for c in self.otlp_traces_endpoint):
+                raise ValueError("OTLP endpoint cannot contain spaces or control characters")
+            endpoint = urlsplit(self.otlp_traces_endpoint)
+            # Accessing .port validates numeric syntax and the TCP port range.
+            if endpoint.port is not None and endpoint.port == 0:
+                raise ValueError("OTLP endpoint requires a nonzero port")
+            if (
+                endpoint.scheme not in ("http", "https")
+                or not endpoint.hostname
+                or endpoint.username is not None
+                or endpoint.password is not None
+                or endpoint.query
+                or endpoint.fragment
+            ):
+                raise ValueError(
+                    "OTLP endpoint must be HTTP(S) without credentials, query or fragment"
+                )
+            if self.environment in ("staging", "production") and endpoint.scheme != "https":
+                raise ValueError("OTLP endpoint requires HTTPS in staging/production")
+        return self
 
     # Orígenes del navegador autorizados. En local son los de `vite dev`.
     # `NoDecode` evita que pydantic-settings exija JSON en la variable de

@@ -30,30 +30,30 @@ Hacer operable el sistema sin loggear datos sensibles.
 
 Telemetry provider if SaaS; prefer open standards
 
-No continuar más allá del punto que dependa de una decisión abierta.
+**Resuelto para este alcance (D63):** estándares abiertos, sin SaaS/receptor y sin destino externo predeterminado. Métricas y trazas deshabilitadas por defecto; token de scrape obligatorio y red/TLS documentados. Las decisiones operativas de producción siguen explícitamente pendientes en D63 y no bloquean esta instrumentación neutral.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(prod-06): observabilidad: logs, metrics, traces, alerts` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
+- [x] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
+- [x] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
+- [x] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
+- [x] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
+- [x] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
+- [x] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
+- [x] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
+- [x] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
+- [x] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
+- [x] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
+- [x] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
+- [x] **16. Browser QA del agente** según el bloque siguiente.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
+- [x] **19. Commit único y enfocado.** Mensaje sugerido: `feat(prod-06): observabilidad: logs, metrics, traces, alerts` (adaptar `fix/test/chore` si corresponde).
+- [x] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
 
 ## Tests específicos esperados
 
@@ -98,3 +98,24 @@ El usuario prueba. Si reporta un problema, la fase continúa abierta.
 - documentación/state actualizados;
 - un commit enfocado;
 - ningún TODO/TBD de implementación escondido dentro de la fase.
+
+
+## Resultado de ejecución — 2026-10-31
+
+Estado: `WAITING_USER_QA`; código completado por agente. `✅†` solo autoriza
+continuar por instrucción general del usuario; la QA manual está pendiente.
+
+- Baseline confirmado en `da7c03e`: backend 7/7 y 557 tests; frontend 386 tests,
+  build/lint/OpenAPI. Sin cambios ajenos en la rama de trabajo.
+- TDD: fallos observados en scrape no protegido/ausente, métricas ausentes,
+  configuración insegura, correlación de trazas ausente, rutas concretas y texto
+  de excepción sensible. Implementación mínima y regresión verde.
+- Resultado: backend 7/7, 578 tests con PostgreSQL desechable, Alembic current=head
+  `0031_admin_ops_audit_indexes`; frontend 386 tests, build:ci/OpenAPI/lint, 0
+  errores y 57 warnings heredados. Focal 46 tests, incluido OTLP HTTP protobuf
+  real local y flush de cierre. No migraciones ni UI; browser QA no aplica.
+- Runbook, límites por proceso, ejemplos de scrape/alertas y cinco pasos de QA
+  manual: `observability/README.md`. Sin CI, SaaS ni receptor elegido.
+- Trazas y métricas inactivas por omisión; endpoints de negocio sin cambios.
+  Privacidad: access path normalizado y stack sin texto/código/locales sensibles.
+- Próxima fase: PROD-07, después de revisión; no ejecutada aquí.

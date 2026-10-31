@@ -91,4 +91,4 @@ async def test_route_template_replaces_ids_to_keep_log_cardinality_low(
 
     context = last_completed_request(caplog).context
     assert context["route"] == "/api/v1/empresas/{empresa_id}/periodos/{periodo}"
-    assert context["path"] == "/api/v1/empresas/8f14e45f-ea/periodos/2026-01"
+    assert context["path"] == "/api/v1/empresas/{empresa_id}/periodos/{periodo}"

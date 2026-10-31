@@ -8,10 +8,12 @@ para que el access log se emita también cuando la respuesta es un error.
 import logging
 import time
 from collections.abc import Awaitable, Callable, MutableMapping
+from contextlib import nullcontext
 from typing import Any
 
 from app.core.errors import PayloadTooLargeError, unexpected_error_response
 from app.core.request_context import normalize_incoming_request_id, request_id_context
+from app.core.telemetry import Telemetry, normalized_method
 
 logger = logging.getLogger("app.http")
 
@@ -64,8 +66,16 @@ class RequestBodyLimitMiddleware:
 
 
 class RequestContextMiddleware:
-    def __init__(self, app: Callable[[Scope, Receive, Send], Awaitable[None]]) -> None:
+    def __init__(
+        self,
+        app: Callable[[Scope, Receive, Send], Awaitable[None]],
+        *,
+        telemetry: Telemetry,
+        api_prefix: str,
+    ) -> None:
         self.app = app
+        self.telemetry = telemetry
+        self.api_prefix = api_prefix
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -89,29 +99,45 @@ class RequestContextMiddleware:
                 message = {**message, "headers": headers}
             await send(message)
 
+        method = normalized_method(str(scope.get("method", "")))
+        # Scraping does not create its own metric series or traces.
+        is_scrape = scope.get("path") == "/metrics"
+        span_context = (
+            nullcontext(None)
+            if is_scrape
+            else self.telemetry.request_span(method, _header(scope, b"traceparent"))
+        )
         try:
-            await self.app(scope, receive, send_with_request_id)
-        except Exception as exc:
-            if response_started:
-                # La respuesta ya empezó a viajar: no se puede reemplazar.
-                raise
-            response = unexpected_error_response(exc)
-            await response(scope, receive, send_with_request_id)
+            with span_context as span:
+                try:
+                    await self.app(scope, receive, send_with_request_id)
+                except Exception as exc:
+                    if response_started:
+                        status_code = 500
+                        raise
+                    response = unexpected_error_response(exc)
+                    await response(scope, receive, send_with_request_id)
+                finally:
+                    duration = time.perf_counter() - started
+                    route = _route_template(scope, self.api_prefix)
+                    if not is_scrape:
+                        self.telemetry.complete(
+                            method, route, status_code, duration, request_id, span
+                        )
+                    logger.info(
+                        "request completado",
+                        extra={
+                            "event": "request_completed",
+                            "context": {
+                                "method": method,
+                                "path": route,
+                                "route": route,
+                                "status": status_code,
+                                "duration_ms": round(duration * 1000, 2),
+                            },
+                        },
+                    )
         finally:
-            duration_ms = round((time.perf_counter() - started) * 1000, 2)
-            logger.info(
-                "request completado",
-                extra={
-                    "event": "request_completed",
-                    "context": {
-                        "method": scope.get("method"),
-                        "path": scope.get("path"),
-                        "route": _route_template(scope),
-                        "status": status_code,
-                        "duration_ms": duration_ms,
-                    },
-                },
-            )
             request_id_context.reset(token)
 
 
@@ -123,21 +149,22 @@ def _header(scope: Scope, name: bytes) -> str | None:
     return None
 
 
-def _route_template(scope: Scope) -> str:
-    """Plantilla de ruta (`/api/v1/empresas/{empresa_id}`) para agrupar métricas.
+def _route_template(scope: Scope, api_prefix: str) -> str:
+    """Use only registered templates, including catch-all parameters.
 
-    Agrupar por `path` haría explotar la cardinalidad con un id por empresa.
-    No sirve `scope["route"].path_format`: FastAPI monta los routers incluidos,
-    así que la ruta interna llega sin su prefijo (`/health` en vez de
-    `/api/v1/health`) y `root_path` viene vacío. Se reconstruye sustituyendo, por
-    segmento completo, cada valor de parámetro por su nombre.
+    FastAPI's included router exposes an internal template without its include
+    prefix. This application uses one configured API prefix. No value from an
+    actual request path or parameter is ever copied into the returned label.
     """
-    path = str(scope.get("path", ""))
-    params = scope.get("path_params") or {}
-    if not params:
-        return path
-    names_by_value = {str(value): "{" + str(name) + "}" for name, value in params.items()}
-    return "/".join(names_by_value.get(segment, segment) for segment in path.split("/"))
+    route = scope.get("route")
+    template = getattr(route, "path_format", None)
+    if not isinstance(template, str):
+        return "unmatched"
+    if str(scope.get("path", "")).startswith(api_prefix + "/") and not template.startswith(
+        api_prefix + "/"
+    ):
+        return api_prefix + template
+    return template
 
 
 class SecurityHeadersMiddleware:

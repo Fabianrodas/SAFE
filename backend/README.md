@@ -155,3 +155,10 @@ uv sync --locked --extra dev --extra security
 ```
 
 Desde la raíz del repositorio, ejecuta `./scripts/security-check.sh` para auditar dependencias, revisar archivos staged en busca de nuevos secretos y generar SBOM CycloneDX en `artifacts/sbom/`. La carpeta de SBOM está ignorada por Git. PROD-05 no instala ni configura CI; ver la decisión D62 del roadmap.
+
+## Observabilidad opcional
+
+Métricas Prometheus con credencial dedicada y trazas OpenTelemetry/OTLP HTTP están
+inactivas por defecto. Configuración, protección de scrape, límites por proceso,
+reglas portables de alertas y QA manual: [`observability/README.md`](../observability/README.md).
+No se configura proveedor comercial, receptor de alertas ni CI.

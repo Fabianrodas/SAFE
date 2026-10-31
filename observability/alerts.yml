@@ -1,0 +1,43 @@
+# Portable Prometheus rules. Thresholds are an initial baseline, not an approved SLO.
+groups:
+  - name: safe-backend
+    rules:
+      - alert: SafeBackendTargetDown
+        expr: up{job="safe-backend"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: SAFE backend scrape has failed for five minutes
+          description: Check process health, private network access and the scrape credential.
+      - alert: SafeBackendHighErrorRate
+        expr: |
+          (
+            sum by (job) (rate(safe_http_requests_total{job="safe-backend",status=~"5.."}[5m]))
+            /
+            sum by (job) (rate(safe_http_requests_total{job="safe-backend"}[5m]))
+          ) > 0.05
+          and on (job)
+          sum by (job) (increase(safe_http_requests_total{job="safe-backend"}[5m])) >= 30
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: SAFE backend exceeds five percent server errors
+          description: Sustained over ten minutes with at least thirty requests per five minutes.
+      - alert: SafeBackendHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (job, le) (
+              rate(safe_http_request_duration_seconds_bucket{job="safe-backend"}[5m])
+            )
+          ) > 1
+          and on (job)
+          sum by (job) (increase(safe_http_request_duration_seconds_count{job="safe-backend"}[5m])) >= 30
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: SAFE backend p95 latency exceeds one second
+          description: Sustained over ten minutes with at least thirty requests per five minutes.

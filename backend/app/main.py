@@ -1,11 +1,13 @@
 """Punto de entrada de la aplicación FastAPI."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.metrics import register_metrics
 from app.api.middleware import (
     RequestBodyLimitMiddleware,
     RequestContextMiddleware,
@@ -39,6 +41,7 @@ from app.core.csrf import CSRF_HEADER
 from app.core.errors import register_error_handlers
 from app.core.events import EventDispatcher
 from app.core.logging import configure_logging
+from app.core.telemetry import Telemetry
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.billing.payment_gateway import MockPaymentGateway
 from app.modules.identity.email import LocalFileEmailAdapter
@@ -50,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Construye la app. Recibir `settings` permite probar entornos distintos."""
     settings = settings or get_settings()
     configure_logging(settings.log_level)
+    telemetry = Telemetry(settings)
 
     # El engine se crea sin abrir conexiones, así que puede construirse aquí y
     # quedar disponible para clientes ASGI de test que no ejecutan el lifespan.
@@ -60,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            await asyncio.to_thread(telemetry.shutdown)
             if engine is not None:
                 await engine.dispose()
 
@@ -84,7 +89,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         hsts_enabled=settings.hsts_enabled,
         hsts_max_age_seconds=settings.hsts_max_age_seconds,
     )
-    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(
+        RequestContextMiddleware, telemetry=telemetry, api_prefix=settings.api_v1_prefix
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -103,6 +110,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     register_error_handlers(app)
     app.state.settings = settings
+    app.state.telemetry = telemetry
+    register_metrics(app, settings, telemetry)
     app.state.email_adapter = (
         LocalFileEmailAdapter(settings) if settings.environment in ("local", "test") else None
     )

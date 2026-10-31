@@ -11,15 +11,19 @@ auditoría.
 import json
 import logging
 import sys
+import traceback
 from datetime import UTC, datetime
 from typing import Any
 
 from app.core.redaction import redact
 from app.core.request_context import get_request_id
+from app.core.telemetry import current_trace_fields
 
 # Campos que ya vienen en la envoltura del log; el resto del `context` se
 # aplana en la raíz del evento.
-_RESERVED_FIELDS = frozenset({"timestamp", "level", "logger", "message", "event", "request_id"})
+_RESERVED_FIELDS = frozenset(
+    {"timestamp", "level", "logger", "message", "event", "request_id", "trace_id", "span_id"}
+)
 
 
 class JsonFormatter(logging.Formatter):
@@ -39,6 +43,9 @@ class JsonFormatter(logging.Formatter):
         if request_id is not None:
             payload["request_id"] = request_id
 
+        for key, value in getattr(record, "trace_fields", {}).items():
+            payload[key] = value
+
         context = getattr(record, "context", None)
         if isinstance(context, dict):
             for key, value in redact(context).items():
@@ -47,7 +54,11 @@ class JsonFormatter(logging.Formatter):
 
         if record.exc_info and record.exc_info[0] is not None:
             payload["exception"] = record.exc_info[0].__name__
-            payload["traceback"] = self.formatException(record.exc_info)
+            # Exception text, source lines and locals may contain request data.
+            payload["traceback"] = [
+                {"file": frame.filename, "line": frame.lineno, "function": frame.name}
+                for frame in traceback.extract_tb(record.exc_info[2])
+            ]
 
         return json.dumps(payload, ensure_ascii=False, default=str)
 
@@ -70,6 +81,7 @@ def install_record_factory() -> None:
     def factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
         record = base(*args, **kwargs)
         record.request_id = get_request_id()
+        record.trace_fields = current_trace_fields()
         return record
 
     setattr(factory, _FACTORY_MARK, True)

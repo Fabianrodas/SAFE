@@ -68,7 +68,11 @@ def test_exception_class_is_logged_without_the_client_seeing_it() -> None:
         payload = json.loads(JsonFormatter().format(record))
 
     assert payload["exception"] == "ValueError"
-    assert "detalle interno" in payload["traceback"]
+    assert "detalle interno" not in json.dumps(payload["traceback"])
+    assert (
+        payload["traceback"][0]["function"]
+        == "test_exception_class_is_logged_without_the_client_seeing_it"
+    )
 
 
 @pytest.mark.parametrize(
@@ -97,7 +101,7 @@ def test_sensitive_keys_are_redacted(key: str) -> None:
 def test_redaction_reaches_nested_structures() -> None:
     payload = redact(
         {
-            "usuario": {"correo": "a@b.c", "password": "secreta"},
+            "usuario": {"correo": "a@b.c", "password": "secreta"},  # pragma: allowlist secret
             "sesiones": [{"token": "abc"}, {"ip": "127.0.0.1"}],
             "monto": 10,
         }
