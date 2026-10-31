@@ -28,6 +28,24 @@ DASHBOARD_PATH = "/api/v1/collaborators/me/dashboard"
 LOCAL_ZONE = ZoneInfo("America/Guayaquil")
 
 
+@pytest.mark.asyncio
+async def test_dashboard_response_window_has_matching_partial_index(
+    db_session: AsyncSession,
+) -> None:
+    index_definition = await db_session.scalar(
+        text(
+            "SELECT indexdef FROM pg_indexes "
+            "WHERE schemaname='public' "
+            "AND indexname='idx_solicitud_colaborador_fecha_respuesta'"
+        )
+    )
+
+    assert index_definition is not None
+    normalized = index_definition.lower().replace('"', "")
+    assert "using btree (colaborador_id, fecha_respuesta)" in normalized
+    assert "where (fecha_respuesta is not null)" in normalized
+
+
 @asynccontextmanager
 async def _prepared_dashboard(
     migrated_database: str,

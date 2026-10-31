@@ -68,6 +68,15 @@ def test_normative_parameter_versions_reject_overlap_and_downgrade_data_loss(
         )
         sync_connection.commit()
         command.upgrade(alembic_config(migrated_database), "head")
+        assert (
+            sync_connection.scalar(
+                text(
+                    "SELECT count(*) FROM pg_indexes WHERE schemaname='public' "
+                    "AND indexname='idx_solicitud_colaborador_fecha_respuesta'"
+                )
+            )
+            == 1
+        )
 
 
 def test_normative_parameter_versions_migration_supports_clean_downgrade_and_upgrade(

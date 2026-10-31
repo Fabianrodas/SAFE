@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## PROD-07 en curso: Query/index performance pass (73/86; 2026-10-31)
+
+- **Baseline:** rama `codex/prod-07-query-index` desde `bcea54c6496c21286c49e30d4ce2f62e876a33d1`; backend 7/7 puertas y 579 tests; frontend 386 tests, build, OpenAPI y lint (57 warnings existentes); Alembic `0031_admin_ops_audit_indexes`. No se configura CI (D62).
+- **Superficies medidas:** dashboards Empresa/Colaborador/Admin y búsqueda Marketplace. Los dashboards Empresa y Colaborador ya tienen consultas agregadas y límites de consultas de integración; el índice vigente de registros financieros, obligaciones, citas y solicitudes cubre sus filtros principales. No se encontró un patrón N+1 que justifique reescribir estas lecturas.
+- **Hallazgo e índice candidato:** el agregado del dashboard de Colaborador busca respuestas por `colaborador_id` y rango de `fecha_respuesta`; el índice existente `(colaborador_id, estado, created_at DESC)` no resuelve ese rango. Se propone el índice parcial `(colaborador_id, fecha_respuesta) WHERE fecha_respuesta IS NOT NULL`, creado concurrentemente por migración `0032_collab_response_window_idx`.
+- **Evidencia EXPLAIN:** experimento reversible en tabla TEMP de `safe_test`, clonada desde `solicitud_contacto` con índices actuales, 100.000 filas sintéticas, 10.000 para el colaborador consultado y 597 coincidencias en el rango de 60 días. Antes: Bitmap Heap Scan, 9.403 filas descartadas, 1.655 bloques locales (10 hit/1.645 read), 2,152 ms. Con el índice candidato: Bitmap Heap Scan, 174 bloques locales (101 hit/77 read), 0,155 ms (~9,5× menos bloques y ~13,9× menos tiempo en esta ejecución). Es evidencia sintética para escoger el índice, no un SLA ni una medición de producción.
+- **TDD/migración:** el nuevo test de catálogo del índice falló antes de la migración y pasó después; una regresión adicional confirma que el índice sobrevive un downgrade anterior que falla. El alta usa `CREATE INDEX CONCURRENTLY` en la migración head; el downgrade es transaccional para evitar desincronizar `alembic_version` ante fallos posteriores. Downgrade `0032→0031` y upgrade a head pasaron en `safe_test`; `safe_dev` quedó actualizado a `0032_collab_response_window_idx`. Backend **7/7 puertas**, **580/580 tests**; suite de migraciones **51/51**. Frontend **386/386**, build/OpenAPI/lint PASS (57 warnings existentes).
+- **UI/QA:** no hay cambios de frontend ni contrato; Browser QA no aplica a esta optimización exclusivamente de backend/esquema. QA manual queda pendiente y no se representa como aprobada.
+
 ## PROD-06: métricas protegidas y trazas opcionales sin proveedor (2026-10-31)
 
 - **Estado:** PROD-06 (72/86) completada por agente; QA manual pendiente (`WAITING_USER_QA`). `✅†` registra únicamente la autorización general de continuar el roadmap, no una sesión ni aprobación manual. La QA acumulada sigue pendiente para el cierre global.
