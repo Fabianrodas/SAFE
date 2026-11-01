@@ -44,6 +44,20 @@ async def test_dashboard_response_window_has_matching_partial_index(
     normalized = index_definition.lower().replace('"', "")
     assert "using btree (colaborador_id, fecha_respuesta)" in normalized
     assert "where (fecha_respuesta is not null)" in normalized
+    assert (
+        await db_session.scalar(
+            text(
+                "SELECT index_state.indisvalid FROM pg_index AS index_state "
+                "JOIN pg_class AS index_class ON index_class.oid=index_state.indexrelid "
+                "JOIN pg_namespace AS index_schema "
+                "ON index_schema.oid=index_class.relnamespace "
+                "JOIN pg_class AS table_class ON table_class.oid=index_state.indrelid "
+                "WHERE index_schema.nspname='public' "
+                "AND index_class.relname='idx_solicitud_colaborador_fecha_respuesta' "
+                "AND table_class.relname='solicitud_contacto'"
+            )
+        )
+    ) is True
 
 
 @asynccontextmanager

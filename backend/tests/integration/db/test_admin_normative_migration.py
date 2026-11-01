@@ -1,5 +1,6 @@
 """ADM-S4-06 dated parameter migration invariants."""
 
+import pytest
 from alembic import command
 from sqlalchemy import Connection, text
 
@@ -112,3 +113,27 @@ def test_normative_parameter_versions_migration_supports_clean_downgrade_and_upg
         )
         == 1
     )
+
+
+def test_response_window_migration_rejects_valid_index_name_collision(
+    migrated_database: str, sync_connection: Connection
+) -> None:
+    config = alembic_config(migrated_database)
+    sync_connection.rollback()
+    command.downgrade(config, "0031_admin_ops_audit_indexes")
+    sync_connection.exec_driver_sql(
+        "CREATE INDEX idx_solicitud_colaborador_fecha_respuesta "
+        "ON public.solicitud_contacto (created_at)"
+    )
+    sync_connection.commit()
+
+    try:
+        with pytest.raises(RuntimeError, match="definición incompatible"):
+            command.upgrade(config, "head")
+    finally:
+        sync_connection.rollback()
+        sync_connection.exec_driver_sql(
+            "DROP INDEX IF EXISTS public.idx_solicitud_colaborador_fecha_respuesta"
+        )
+        sync_connection.commit()
+        command.upgrade(config, "head")
