@@ -1,5 +1,15 @@
 # CURRENT STATE
 
+## PROD-08 completada por agente: pruebas de carga/capacidad RNF-01/02 (74/86; 2026-11-01)
+
+- **Runner local:** `backend/scripts/load_capacity.py` usa `httpx`/`asyncio` ya instalados; no añade dependencias ni configura CI (D62). Solo permite `safe_test`, verifica `current_database()`, crea datos sintéticos y los elimina en `finally`.
+- **Carga medida:** 1.000 empresas propias con 24 periodos cada una (24.000 registros históricos); 100 GET autenticados al dashboard y 100 confirmaciones financieras concurrentes que ejecutan y persisten indicadores. ASGI de un proceso, pool 5 + 5; las 100 solicitudes comparten la sesión sintética. No incluye TCP/proxy/múltiples workers ni representa 100 cuentas separadas.
+- **Resultados:** dashboard p50/p95/p99 **41,55/46,85/48,09 ms**, 0 errores, p95 ≤3 s; confirmación + indicadores **175,22/292,97/304,86 ms**, 0 errores, p95 ≤5 s. Ambas metas se cumplen en esta ejecución local. El pool llegó a **10/10 conexiones** en ambas superficies: límite de capacidad observado para vigilar; esta medición no demuestra demora atribuible al pool ni un SLA productivo.
+- **Limpieza:** en `safe_test`, 0 cuentas/empresas/registros `PROD-08` tras la ejecución; 0 triggers de aplicación deshabilitados. Sin cambios de esquema, endpoint o frontend.
+- **TDD y verificación:** RED observado al faltar el módulo; tests focalizados del runner 4/4; backend **7/7 puertas**, **586/586 tests**, Ruff, formato, mypy y compileall PASS; Alembic `0032_collab_response_window_idx` en current/head. Frontend **386/386 tests**, OpenAPI y build PASS; lint 0 errores y 57 warnings existentes. La suite imprime trazas de error de un componente QR en un test negativo esperado, pero termina 386/386 PASS.
+- **Browser/QA:** browser QA no aplica; no hubo cambio visual. QA manual acumulada sigue pendiente y no se marca como realizada; `✅†` refleja la autorización general para avanzar. Método, resultado reproducible y limitaciones en `PROD-08_LOAD_RUNBOOK.md`.
+- **Siguiente fase:** PROD-09 (75/86), scheduler, worker y transactional outbox.
+
 ## PROD-07 completada por agente: Query/index performance pass (73/86; 2026-11-01)
 
 - **Baseline:** rama `codex/prod-07-query-index` desde `bcea54c6496c21286c49e30d4ce2f62e876a33d1`; backend 7/7 puertas y 579 tests; frontend 386 tests, build, OpenAPI y lint (57 warnings existentes); Alembic `0031_admin_ops_audit_indexes`. No se configura CI por decisión D62.
