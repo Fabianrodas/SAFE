@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
+from app.modules.notifications.outbox import enqueue_outbox_event
 from app.modules.notifications.schemas import (
     MarkNotificationReadResponse,
     NotificationItem,
@@ -55,7 +56,7 @@ _INSERT_NOTIFICATION = text(
     "VALUES (:company_id,:user_id,:dedupe_key,'RECORDATORIO_TRIBUTARIO',:title,:message,"
     "'NORMAL','INTERNO','ENVIADO',false,:target,now()) "
     "ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING "
-    "RETURNING titulo,mensaje"
+    "RETURNING notificacion_empresa_id,titulo,mensaje"
 )
 _USER_EMAIL = text("SELECT correo FROM public.usuario WHERE usuario_id=:user_id")
 
@@ -150,6 +151,9 @@ async def process_reminders(
     candidates = (
         await session.execute(_REMINDER_CANDIDATES, {"user_id": user_id, "as_of": as_of})
     ).mappings()
+    email = None
+    if preferences["notificaciones_correo"]:
+        email = await session.scalar(_USER_EMAIL, {"user_id": user_id})
     created: list[dict[str, Any]] = []
     for row in candidates:
         title = f"Vence pronto: {row['nombre']}"
@@ -174,8 +178,14 @@ async def process_reminders(
         )
         if inserted is not None:
             created.append(dict(inserted))
-
-    email = None
-    if created and preferences["notificaciones_correo"]:
-        email = await session.scalar(_USER_EMAIL, {"user_id": user_id})
+            if email:
+                await enqueue_outbox_event(
+                    session,
+                    event_type="notification.email_requested",
+                    idempotency_key=f"{dedupe_key}:email",
+                    payload={
+                        "notification_id": str(inserted["notificacion_empresa_id"]),
+                        "user_id": str(user_id),
+                    },
+                )
     return created, email

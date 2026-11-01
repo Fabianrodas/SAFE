@@ -77,7 +77,7 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    assert count_tables(sync_connection) == BASELINE_TABLES + 4
+    assert count_tables(sync_connection) == BASELINE_TABLES + 5
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -104,8 +104,8 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
     assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 9
     # 0023/0027 add paired idempotency constraints and bounded step-up attempts;
-    # 0030 adds positive checks for formula revisions and their snapshots.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 26
+    # 0030 adds formula revision checks and 0033 adds two outbox state checks.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 28
     # 0024 availability and 0029 normative versioning add exclusion constraints.
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 2
     assert sync_connection.execute(
@@ -114,6 +114,14 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
             "AND table_name='sesion_usuario' AND column_name='empresa_activa_id'"
         )
     ).scalar_one_or_none()
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_schema='public' AND table_name='outbox_event'",
+        )
+        == 11
+    )
     assert (
         scalar(sync_connection, "SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")
         == BASELINE_TRIGGERS + 1
@@ -750,7 +758,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 4
+    assert count_tables(sync_connection) == BASELINE_TABLES + 5
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

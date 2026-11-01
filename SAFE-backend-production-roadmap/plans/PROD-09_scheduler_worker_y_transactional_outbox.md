@@ -28,30 +28,30 @@ Separar trabajo background confiable: reminders, renewals, email, retries.
 
 ## DECISION GATE
 
-D09 queue backend
+D09 queue backend — cerrado para esta fase: PostgreSQL outbox/worker local, sin Redis. D06/D07 y despliegue productivo siguen abiertos.
 
 No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
+- [x] **1. Reconstruir contexto.** Se revisaron Git, plan/prompt, estado, decisiones, notificaciones, adapters y esquema.
+- [x] **2. Baseline antes de cambiar código.** Backend 586/586 con `SAFE_TEST_DATABASE_URL` aislada; Ruff, formato, mypy, compileall y Alembic PASS. Frontend OpenAPI, 386/386, build y lint (57 warnings previos) PASS.
+- [x] **3. Capturar comportamiento actual.** API creaba inbox y enviaba email best-effort síncrono tras commit; un crash podía perder el email.
+- [x] **4. Definir contrato mínimo.** Inbox y job de email se escriben juntos; respuesta agrega `email_queued_count`; el worker revalida destinatario y contenido desde PostgreSQL.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Integración cubre idempotencia, lease/reclaim, reintento, inbox/outbox y entrega local.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** RED observado por módulo outbox inexistente.
+- [x] **7. Implementar dominio/application primero.** Enqueue, claim, complete, retry, scheduler diario por usuario y worker polling.
+- [x] **8. Implementar persistencia/migración.** Alembic `0033_transactional_outbox`; upgrade, downgrade y re-upgrade validados.
+- [x] **9. Implementar endpoint/adapters.** Recordatorio escribe outbox transaccional; sink local idempotente; errores se almacenan como códigos estables.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** OpenAPI/TypeScript y tipo público actualizados; sin cambio visual.
+- [x] **11. Tests focalizados por consola.** Outbox/API/sink/migración **27/27 PASS**.
+- [x] **12. Regresión backend completa.** **589/589 PASS**; Ruff, formato, mypy y compileall PASS.
+- [x] **13. Regresión frontend completa.** OpenAPI, **386/386**, build PASS; lint 0 errores/57 avisos preexistentes.
+- [x] **14. DB disposable check.** `safe_test`: upgrade limpio, integración, downgrade/upgrade, tabla/constraints; Alembic `0033_transactional_outbox` current/head.
+- [x] **15. Revisar seguridad.** Payload guarda UUIDs, no correo ni secretos; handler vuelve a leer datos; errores genéricos; sink local bloqueado fuera de local/test.
+- [x] **16. Browser QA del agente.** No hubo cambio visual; API, entrega asíncrona y error path verificados mediante integración httpx. QA manual del usuario pendiente.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Revisados antes de cierre.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Estado, decisiones, tests, límites, runbook y QA pendiente documentados.
 - [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(prod-09): scheduler, worker y transactional outbox` (adaptar `fix/test/chore` si corresponde).
 - [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
 

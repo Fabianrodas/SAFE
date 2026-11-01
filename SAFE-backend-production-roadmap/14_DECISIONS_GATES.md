@@ -12,7 +12,7 @@ Este archivo se actualiza durante ejecución. No borrar decisiones antiguas; mar
 | D06 | Proveedor de pago real | OPEN | Mock primero; proveedor real requiere decisión/costos |
 | D07 | Proveedor email | OPEN | Adapter local de desarrollo en JSON ignorados por Git para probar verificaci?n; proveedor productivo, credenciales, DNS y reintentos se eligen antes de producci?n. No exponer tokens en API/logs. |
 | D08 | Object storage | CLOSED_FOR_MVP_REVISABLE | Staging/production require a private S3-compatible bucket; local/test use a private filesystem outside the webroot. The server validates and scans before storage; no public ACLs or client-side upload URLs. Object keys are random. Revisit if deployment provider changes. |
-| D09 | Queue/Redis | OPEN | Introducir solo con hosting/operación aprobados |
+| D09 | Queue/Redis | CLOSED_FOR_SCOPE | Autorizado implementar una outbox durable respaldada por PostgreSQL y un worker de polling que use la base existente; Redis ni otro servicio de cola no forman parte de esta fase. La verificación es local sobre `safe_test`. Esto no aprueba ni acredita topología de workers productivos, operación/despliegue, proveedor de correo productivo (D07) ni proveedor de pagos reales (D06); esos gates siguen separados. |
 | D10 | RLS PostgreSQL | EVALUATE_LATER | App auth primero; defensa adicional si diseño estable |
 | D11 | Política retención/borrado legal | OPEN | Requiere decisión de negocio/legal |
 | D12 | RPO/RTO producción | OPEN | Definir antes de release |

@@ -50,6 +50,28 @@ async def test_collaborator_activation_token_is_in_fragment_not_query(tmp_path) 
     assert parse_qs(parsed.fragment) == {"token": [value]}
 
 
+@pytest.mark.asyncio
+async def test_local_notification_sink_is_idempotent_across_worker_retries(tmp_path) -> None:
+    sink = LocalFileEmailAdapter(
+        Settings(_env_file=None, environment="local", email_sink_dir=tmp_path)
+    )
+
+    for _ in range(2):
+        await sink.send_notification_once(
+            email="ana@example.org",
+            title="Vence pronto",
+            message="Tu obligación vence mañana.",
+            idempotency_key="reminder:obligation:email",
+        )
+
+    [message_file] = tmp_path.glob("notification-*.json")
+    assert json.loads(message_file.read_text(encoding="utf-8")) == {
+        "to": "ana@example.org",
+        "subject": "Vence pronto",
+        "notification": "Tu obligación vence mañana.",
+    }
+
+
 def test_local_sink_cannot_be_enabled_for_production(tmp_path) -> None:
     settings = Settings(
         _env_file=None,

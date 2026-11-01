@@ -54,3 +54,4 @@ class ProcessRemindersResponse(BaseModel):
     created_count: int
     email_sent_count: int
     email_failed_count: int
+    email_queued_count: int = 0

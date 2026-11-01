@@ -9103,6 +9103,11 @@
             "title": "Email Failed Count",
             "type": "integer"
           },
+          "email_queued_count": {
+            "default": 0,
+            "title": "Email Queued Count",
+            "type": "integer"
+          },
           "email_sent_count": {
             "title": "Email Sent Count",
             "type": "integer"

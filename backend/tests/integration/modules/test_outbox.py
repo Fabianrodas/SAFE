@@ -1,0 +1,82 @@
+"""Transactional outbox contract against disposable PostgreSQL."""
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from app.modules.notifications.outbox import (
+    claim_outbox_events,
+    complete_outbox_event,
+    enqueue_outbox_event,
+    run_outbox_once,
+)
+
+
+async def test_outbox_enqueue_is_idempotent_and_claim_is_durable(db_session) -> None:
+    payload = {"notification_id": "9dd97499-73c9-4b45-9ae6-2578df67e971"}
+    first_id = await enqueue_outbox_event(
+        db_session,
+        event_type="notification.email_requested",
+        idempotency_key="test:notification:1",
+        payload=payload,
+    )
+    duplicate_id = await enqueue_outbox_event(
+        db_session,
+        event_type="notification.email_requested",
+        idempotency_key="test:notification:1",
+        payload=payload,
+    )
+    await db_session.commit()
+
+    assert first_id is not None
+    assert duplicate_id is None
+
+    claimed = await claim_outbox_events(db_session, limit=10)
+    await db_session.commit()
+    assert [event.id for event in claimed] == [first_id]
+    assert claimed[0].attempts == 1
+
+    # An uncompleted claim becomes available after its lease expires, including
+    # after process death between claim and handling.
+    await db_session.execute(
+        text("UPDATE public.outbox_event SET locked_at=now()-interval '10 minutes' WHERE id=:id"),
+        {"id": first_id},
+    )
+    await db_session.commit()
+    reclaimed = await claim_outbox_events(db_session, limit=10)
+    await db_session.commit()
+    assert [event.id for event in reclaimed] == [first_id]
+    assert reclaimed[0].attempts == 2
+
+    await complete_outbox_event(db_session, first_id)
+    await db_session.commit()
+    assert await claim_outbox_events(db_session, limit=10) == []
+
+
+async def test_worker_retries_failed_handler_without_leaking_exception(db_session) -> None:
+    event_id = await enqueue_outbox_event(
+        db_session,
+        event_type="test.failure",
+        idempotency_key="test:worker:failure",
+        payload={"safe": True},
+    )
+    await db_session.commit()
+    assert event_id is not None
+
+    async def fail(session, event) -> None:
+        raise RuntimeError("must not persist exception text")
+
+    # A real async_sessionmaker is needed by the worker's lease/handler lifecycle.
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    succeeded, failed = await run_outbox_once(factory, {"test.failure": fail})
+    assert (succeeded, failed) == (0, 1)
+    state = (
+        await db_session.execute(
+            text("SELECT status,attempts,last_error_code FROM public.outbox_event WHERE id=:id"),
+            {"id": event_id},
+        )
+    ).one()
+    assert state.status == "PENDING"
+    assert state.attempts == 1
+    assert state.last_error_code == "HANDLER_FAILED"
+    await db_session.execute(text("DELETE FROM public.outbox_event WHERE id=:id"), {"id": event_id})
+    await db_session.commit()

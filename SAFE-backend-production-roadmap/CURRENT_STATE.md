@@ -1,5 +1,16 @@
 # CURRENT STATE
 
+## PROD-09 completada por agente: scheduler, worker y transactional outbox (75/86; 2026-11-01)
+
+- **D09:** el usuario autorizó outbox local respaldada por PostgreSQL, sin Redis/cola externa. Esto cierra solo el alcance local de la fase; D06 (pagos reales), D07 (correo productivo), operaciones/topología de producción y despliegue siguen pendientes.
+- **Migración:** `0033_transactional_outbox` agrega `outbox_event`, payload JSONB mínimo, claves de idempotencia únicas, disponibilidad, lease recuperable, intentos, estado/código de error y un índice parcial de pendientes. Upgrade desde cero, downgrade y re-upgrade comprobados contra `safe_test`; Alembic current/head `0033_transactional_outbox`.
+- **Scheduler/worker:** `python -m app.modules.notifications.worker` corre solo en `local/test`; cada día encola, por usuario con preferencias activas, tareas identificadas por fecha. `SKIP LOCKED` permite reclamo concurrente; lease de 5 minutos recupera crashes; backoff exponencial con máximo de 1 hora y estado `DEAD` después de diez intentos. Error persistido es código estable, sin texto de excepción.
+- **Transacción/entrega:** crear recordatorio de inbox y encolar email comparte la transacción de PostgreSQL. API informa `email_queued_count`; entrega se procesa fuera del request. Payload guarda solo IDs UUID; el worker vuelve a leer correo/título/mensaje. El sink local deriva nombre de archivo de SHA-256 de la clave idempotente y escribe de forma atómica/idempotente, evitando duplicado si cae después del efecto y antes del commit.
+- **Límites:** no hay proveedor productivo de email ni cobros/renovaciones reales. El scheduler usa fecha del host; timezone empresarial, ventana horaria, métricas/alertas y topología de despliegue requieren definición antes de producción. No se afirma disponibilidad ni entrega productiva.
+- **Pruebas:** RED por módulo ausente confirmado. Focales outbox/API/sink y migraciones **27/27**; backend completo **589/589**, Ruff, formato, mypy y compileall PASS; frontend **386/386**, OpenAPI, build PASS; lint **0 errores/57 avisos preexistentes**. Alembic `0033_transactional_outbox` current/head. Browser QA no aplica a una pantalla: el cambio frontend se limita a tipos generados y la ruta se cubre con integración httpx.
+- **QA manual:** pendiente; `✅†` representa la autorización general para avanzar, no una sesión de QA. Pasos locales en `PROD-09_OUTBOX_RUNBOOK.md`.
+- **Siguiente fase:** PROD-10 (76/86), confiabilidad de email y plantillas; respetar D07 abierto y no activar proveedor externo sin decisión.
+
 ## PROD-08 completada por agente: pruebas de carga/capacidad RNF-01/02 (74/86; 2026-11-01)
 
 - **Runner local:** `backend/scripts/load_capacity.py` usa `httpx`/`asyncio` ya instalados; no añade dependencias ni configura CI (D62). Solo permite `safe_test`, verifica `current_database()`, crea datos sintéticos y los elimina en `finally`.

@@ -1,4 +1,4 @@
-# Evolución propuesta del schema — no aplicar sin fase/gate
+# Evolución del schema — propuestas y cambios aplicados
 
 Este documento separa **candidatos de producción** de cambios confirmados. La fuente sigue siendo `SAFE_dump(3).sql` hasta que Alembic establezca el baseline.
 
@@ -7,6 +7,20 @@ Este documento separa **candidatos de producción** de cambios confirmados. La f
 - Campos financieros complementarios → `concepto_financiero`/`valor_financiero`.
 - Ratings agregados → vista/cálculo existente, no duplicar columna salvo medición.
 - Estado visual de simulación → resolver D15 antes de columna nueva.
+
+## Aplicado
+
+### `outbox_event` — PROD-09 / migración `0033_transactional_outbox`
+
+Tabla PostgreSQL para efectos laterales durables. Guarda tipo de evento, clave de idempotencia,
+payload JSONB mínimo con UUIDs, fechas de disponibilidad/proceso, lease, intentos, estado y un
+código de error estable. El índice parcial cubre eventos pendientes. No almacenar correo,
+credenciales, tokens ni contenido del mensaje; el worker vuelve a leer la notificación y dirección
+vigentes al entregar. `SKIP LOCKED` permite varios workers; el lease recupera reclamos abandonados.
+
+La entrega local al sink aplica la clave de idempotencia también al archivo generado, para que una
+caída entre escribirlo y marcar el evento no duplique ese efecto local. Un proveedor externo deberá
+aceptar claves de idempotencia antes de habilitar email en producción (D07).
 
 ## Candidatos con alta justificación
 

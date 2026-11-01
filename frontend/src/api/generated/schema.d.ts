@@ -5516,6 +5516,11 @@ export interface components {
             created_count: number;
             /** Email Failed Count */
             email_failed_count: number;
+            /**
+             * Email Queued Count
+             * @default 0
+             */
+            email_queued_count: number;
             /** Email Sent Count */
             email_sent_count: number;
         };

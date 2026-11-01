@@ -4,9 +4,12 @@ import asyncio
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
+from app.modules.identity.email import LocalFileEmailAdapter
+from app.modules.notifications.outbox import OutboxEvent, run_outbox_once
+from app.modules.notifications.worker import _deliver_notification_email
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration, _login
@@ -125,31 +128,22 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
         await _cleanup_registration(db_session, other_user_id, other_company_id)
 
 
-async def test_email_failure_does_not_undo_internal_notification(
-    migrated_database: str, db_session: AsyncSession
+async def test_notification_email_is_queued_with_durable_inbox_item(
+    migrated_database: str, db_session: AsyncSession, tmp_path
 ) -> None:
+    # Tests share the disposable PostgreSQL schema within a pytest session.
+    # Remove earlier outbox fixtures so this worker assertion is scoped here.
+    await db_session.execute(text("DELETE FROM public.outbox_event"))
+    await db_session.commit()
     user_id, email = await create_company_user(db_session)
-    settings = Settings(_env_file=None, database_url=migrated_database)
+    settings = Settings(_env_file=None, database_url=migrated_database, email_sink_dir=tmp_path)
     company_id: str | None = None
     obligation_id = uuid4()
     instance_id = uuid4()
     code = f"MAIL_{uuid4().hex[:12]}"
 
-    class FailingEmailAdapter:
-        async def send_verification(self, *, email: str, token: str) -> None:
-            raise AssertionError("Unexpected verification email")
-
-        async def send_password_reset(self, *, email: str, token: str) -> None:
-            raise AssertionError("Unexpected password email")
-
-        async def send_notification(self, *, email: str, title: str, message: str) -> None:
-            raise RuntimeError("mail sink unavailable")
-
-    def configure(app) -> None:
-        app.state.email_adapter = FailingEmailAdapter()
-
     try:
-        async with api_client(settings, configure) as client:
+        async with api_client(settings) as client:
             company_id, _ = await _register_company(db_session, client, email)
             csrf = await _login(client, email)
             await db_session.execute(
@@ -187,8 +181,28 @@ async def test_email_failure_does_not_undo_internal_notification(
             inbox = await client.get("/api/v1/notifications")
         assert processed.status_code == 200, processed.text
         assert processed.json()["created_count"] == 1
-        assert processed.json()["email_failed_count"] == 1
+        assert processed.json()["email_queued_count"] == 1
+        assert processed.json()["email_failed_count"] == 0
         assert len(inbox.json()["items"]) == 1
+        queued = await db_session.execute(
+            text(
+                "SELECT count(*) FROM public.outbox_event "
+                "WHERE event_type='notification.email_requested' AND status='PENDING' "
+                "AND payload->>'user_id'=:user_id"
+            ).bindparams(user_id=str(user_id))
+        )
+        assert queued.scalar_one() == 1
+        factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+        adapter = LocalFileEmailAdapter(settings)
+
+        async def deliver(session: AsyncSession, event: OutboxEvent) -> None:
+            await _deliver_notification_email(session, event, adapter)
+
+        handlers = {"notification.email_requested": deliver}
+        assert await run_outbox_once(factory, handlers) == (1, 0)
+        assert len(list(tmp_path.glob("notification-*.json"))) == 1
+        assert await run_outbox_once(factory, handlers) == (0, 0)
+        assert len(list(tmp_path.glob("notification-*.json"))) == 1
     finally:
         await db_session.execute(
             text("DELETE FROM public.obligacion_empresa WHERE obligacion_empresa_id=:id"),

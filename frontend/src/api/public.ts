@@ -1128,6 +1128,7 @@ export type ReminderProcessing = {
   created_count: number
   email_sent_count: number
   email_failed_count: number
+  email_queued_count: number
 }
 
 export type CollaboratorDashboardMetric = components['schemas']['CollaboratorDashboardMetric']
