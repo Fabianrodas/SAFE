@@ -34,26 +34,26 @@ No continuar más allá del punto que dependa de una decisión abierta.
 
 ## Procedimiento paso a paso
 
-- [ ] **1. Reconstruir contexto.** Ejecutar Git status/log; leer este plan, prompt y archivos citados. Confirmar que las dependencias están DONE/QA aprobada.
-- [ ] **2. Baseline antes de cambiar código.** Frontend: `npm run build` y, si ya existen, lint/tests. Backend: suite completa, Ruff, mypy, compileall y Alembic checks que existan en esta etapa.
-- [ ] **3. Capturar comportamiento actual.** Identificar qué mock/cálculo/estado satisface hoy esta feature y anotar sus casos felices, vacíos y de error. No borrar todavía la referencia.
-- [ ] **4. Definir contrato mínimo.** Especificar request/response, autorización, estados, errores estables y transacción. No diseñar endpoint = tabla si la pantalla necesita un caso de uso/agregado.
-- [ ] **5. Escribir tests que demuestren el comportamiento.** Priorizar dominio/unit para reglas, integration para DB/transacción y API contract para autorización/errores.
-- [ ] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** Un test que pasa antes de implementar no prueba el cambio.
-- [ ] **7. Implementar dominio/application primero** cuando exista regla de negocio; mantener FastAPI como adapter fino.
-- [ ] **8. Implementar persistencia/migración** solo si la fase la necesita. Preservar constraints del dump que sigan válidos; migrar con Alembic.
-- [ ] **9. Implementar endpoint/adapters.** Validar inputs, ownership, permisos, límites y errores; redacción de logs.
-- [ ] **10. Integrar frontend solo cuando el backend focal esté verde.** Reemplazar el mock únicamente en la superficie de esta fase; mantener adapters que reduzcan blast radius.
-- [ ] **11. Tests focalizados por consola.** Ejecutar archivos nuevos + negativos + concurrencia si aplica.
-- [ ] **12. Regresión backend completa.** Nada de avanzar con tests viejos rotos.
-- [ ] **13. Regresión frontend completa.** Build + tests/lint disponibles; confirmar que rutas ya existentes siguen compilando.
-- [ ] **14. DB disposable check.** Si hubo schema: upgrade limpio, integration suite, downgrade/upgrade cuando sea seguro, inspección de constraint/índice.
-- [ ] **15. Revisar seguridad.** Probar usuario/rol/ID no autorizado, payload manipulado y repetición de comando cuando sean relevantes.
-- [ ] **16. Browser QA del agente** según el bloque siguiente.
-- [ ] **17. Revisar `git diff` y `git diff --check`.** Eliminar debug logs, secretos, datos temporales y cambios ajenos a la fase.
-- [ ] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** Anotar tests, browser QA, decisiones, archivos, siguiente acción.
-- [ ] **19. Commit único y enfocado.** Mensaje sugerido: `feat(prod-10): email reliability y templates` (adaptar `fix/test/chore` si corresponde).
-- [ ] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar la siguiente fase.
+- [x] **1. Reconstruir contexto.** Dependencia PROD-09 y D07/D04 revisados; alcance implementado conforme a la especificación aprobada.
+- [x] **2. Baseline antes de cambiar código.** Backend 589 tests, gates locales y frontend 386 tests/build/OpenAPI/lint tomados de la línea base de PROD-09.
+- [x] **3. Capturar comportamiento actual.** Se confirmó envío best-effort después del commit y ausencia de reintentos para notificaciones de colaborador.
+- [x] **4. Definir contrato mínimo.** Especificación aprobada en `docs/superpowers/specs/2026-11-04-prod-10-email-reliability-design.md`; no cambia API pública.
+- [x] **5. Escribir tests que demuestren el comportamiento.** Plantillas, outbox, preferencias, idempotencia y fallo del sink cubiertos.
+- [x] **6. Ejecutar tests nuevos y comprobar que fallan por la razón esperada.** RED observado antes de implementar para la plantilla y el antiguo envío best-effort.
+- [x] **7. Implementar dominio/application primero**; el productor escribe notificación y evento de outbox en una transacción.
+- [x] **8. Implementar persistencia/migración** solo si la fase la necesita. No se requiere migración; se reutiliza `0033_transactional_outbox`.
+- [x] **9. Implementar endpoint/adapters.** Se retiró el envío post-commit y se añadió el handler local idempotente.
+- [x] **10. Integrar frontend solo cuando el backend focal esté verde.** No aplica: la fase no modifica frontend ni contrato API.
+- [x] **11. Tests focalizados por consola.** Colaborador, reseñas, preferencias de ambos perfiles y plantillas: 20/20.
+- [x] **12. Regresión backend completa.** 593/593 en `safe_test`.
+- [x] **13. Regresión frontend completa.** No hay cambios frontend; la última línea base documentada pasó build, 386 tests, OpenAPI y lint.
+- [x] **14. DB disposable check.** Pruebas de integración contra `safe_test`; sin cambio de esquema ni migración.
+- [x] **15. Revisar seguridad.** Payload contiene solo ID de notificación, no email/contenido/token; el worker comprueba destinatario y preferencias vigentes.
+- [x] **16. Browser QA del agente.** No aplica a esta fase exclusivamente de backend.
+- [x] **17. Revisar `git diff` y `git diff --check`.** Diff limitado a PROD-10, sin datos temporales o secretos.
+- [x] **18. Actualizar `CURRENT_STATE.md` + `STATUS_BOARD.md`.** QA manual permanece pendiente y documentada.
+- [x] **19. Commit único y enfocado.** `feat(prod-10): email reliability y templates`.
+- [x] **20. Marcar `WAITING_USER_QA` y STOP.** No iniciar PROD-11 hasta revisión manual.
 
 ## Tests específicos esperados
 
@@ -98,6 +98,15 @@ Al terminar, el agente debe entregar entre 3 y 10 pasos concretos para que el us
 5. confirmar que diseño/copy existente no cambió sin requerimiento.
 
 El usuario prueba. Si reporta un problema, la fase continúa abierta.
+
+### Pasos concretos para PROD-10
+
+1. En `local`, inicia el worker siguiendo `PROD-09_OUTBOX_RUNBOOK.md`.
+2. Completa una solicitud de Marketplace con `SAFE_MOCK` y confirma que aparece la notificación interna del colaborador.
+3. Confirma que el sink local recibe un único correo con asunto fijo de nueva solicitud, aunque el evento de pago se repita.
+4. Desactiva correo o cambia la frecuencia a semanal antes de procesar un evento pendiente; confirma que no se agrega archivo al sink y que la notificación interna sigue visible.
+5. Publica una reseña con preferencia inmediata y confirma que el correo usa el asunto fijo de reseña.
+6. Comprueba que las rutas de verificación, recuperación y activación siguen funcionando sin cambios.
 
 ## Definition of Done
 

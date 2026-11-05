@@ -26,10 +26,6 @@ from app.modules.marketplace.schemas import (
     MarketplacePaymentEventRequest,
     MarketplacePaymentStatusResponse,
 )
-from app.modules.notifications.email_delivery import (
-    EmailNotification,
-    deliver_email_notifications,
-)
 
 router = APIRouter(tags=["payments"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
@@ -93,7 +89,6 @@ async def post_mock_marketplace_payment_event(
 ) -> MarketplacePaymentStatusResponse:
     if not marketplace_mock_checkout_enabled(request.app.state.settings.environment):
         raise NotFoundError("PAYMENT_PROVIDER_NOT_FOUND", "No encontramos ese proveedor de pagos.")
-    notification_emails: list[EmailNotification] = []
     payment_status = await simulate_marketplace_payment_event(
         uow.session,
         user_id=authenticated.user_id,
@@ -101,12 +96,8 @@ async def post_mock_marketplace_payment_event(
         payment_id=payment_id,
         event_type=payload.type,
         gateway=request.app.state.payment_gateway,
-        notification_emails=notification_emails,
     )
     await uow.commit()
-    await deliver_email_notifications(
-        getattr(request.app.state, "email_adapter", None), notification_emails
-    )
     return payment_status
 
 
@@ -130,7 +121,6 @@ async def post_payment_webhook(
         raise UnprocessableError(
             "PAYMENT_EVENT_INVALID", "El evento de pago no es válido."
         ) from error
-    notification_emails: list[EmailNotification] = []
     duplicate = await apply_mock_webhook(
         uow.session,
         event_id=event.event_id,
@@ -139,10 +129,6 @@ async def post_payment_webhook(
         amount=event.amount,
         currency=event.currency,
         raw_body=body,
-        notification_emails=notification_emails,
     )
     await uow.commit()
-    await deliver_email_notifications(
-        getattr(request.app.state, "email_adapter", None), notification_emails
-    )
     return {"accepted": True, "duplicate": duplicate}

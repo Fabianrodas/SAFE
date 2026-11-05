@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.modules.identity.email import LocalFileEmailAdapter
-from app.modules.notifications.outbox import OutboxEvent, run_outbox_once
+from app.modules.notifications.outbox import OutboxEvent, enqueue_outbox_event, run_outbox_once
 from app.modules.notifications.worker import _deliver_notification_email
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
@@ -212,4 +212,68 @@ async def test_notification_email_is_queued_with_durable_inbox_item(
             text("DELETE FROM public.obligacion WHERE obligacion_id=:id"), {"id": obligation_id}
         )
         await db_session.commit()
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def test_company_email_worker_rechecks_current_correspondence_preference(
+    migrated_database: str, db_session: AsyncSession, tmp_path
+) -> None:
+    await db_session.execute(text("DELETE FROM public.outbox_event"))
+    await db_session.commit()
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database, email_sink_dir=tmp_path)
+    company_id: str | None = None
+    notification_id = uuid4()
+    try:
+        async with api_client(settings) as client:
+            company_id, _ = await _register_company(db_session, client, email)
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.preferencia_usuario (usuario_id,notificaciones_correo) "
+                    "VALUES (:user,false) ON CONFLICT (usuario_id) DO UPDATE "
+                    "SET notificaciones_correo=false"
+                ),
+                {"user": user_id},
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.notificacion_empresa "
+                    "(notificacion_empresa_id,empresa_id,destinatario_usuario_id,dedupe_key,"
+                    "tipo,titulo,mensaje,"
+                    "prioridad,canal,estado_envio,sent_at) "
+                    "VALUES (:notification,:company,:user,:dedupe,'RECORDATORIO_TRIBUTARIO',"
+                    "'Vence pronto',"
+                    "'Hay una obligación próxima.','NORMAL','INTERNO','ENVIADO',now())"
+                ),
+                {
+                    "notification": notification_id,
+                    "company": UUID(company_id),
+                    "user": user_id,
+                    "dedupe": f"preference-test:{uuid4()}",
+                },
+            )
+            await enqueue_outbox_event(
+                db_session,
+                event_type="notification.email_requested",
+                idempotency_key=f"preference-test:{uuid4()}:email",
+                payload={"notification_id": str(notification_id), "user_id": str(user_id)},
+            )
+            await db_session.commit()
+
+        adapter = LocalFileEmailAdapter(settings)
+        factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+
+        async def deliver(session: AsyncSession, event: OutboxEvent) -> None:
+            await _deliver_notification_email(session, event, adapter)
+
+        assert await run_outbox_once(factory, {"notification.email_requested": deliver}) == (1, 0)
+        outbox_status = await db_session.scalar(
+            text(
+                "SELECT status FROM public.outbox_event "
+                "WHERE idempotency_key LIKE 'preference-test:%'"
+            )
+        )
+        assert outbox_status == "PROCESSED"
+        assert list(tmp_path.glob("notification-*.json")) == []
+    finally:
         await _cleanup_registration(db_session, user_id, company_id)

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.identity.email import LocalFileEmailAdapter
+from app.modules.notifications.email_templates import render_collaborator_notification
 from app.modules.notifications.outbox import (
     OutboxEvent,
     OutboxHandler,
@@ -20,16 +21,32 @@ from app.modules.notifications.outbox import (
 from app.modules.notifications.service import process_reminders
 
 _NOTIFICATION_EMAIL = text(
-    "SELECT account.correo,notification.titulo,notification.mensaje "
+    "SELECT account.correo,notification.titulo,notification.mensaje,"
+    "COALESCE(preference.notificaciones_correo,true) AS correo_activo "
     "FROM public.usuario account "
     "JOIN public.notificacion_empresa notification "
     "ON notification.destinatario_usuario_id=account.usuario_id "
+    "LEFT JOIN public.preferencia_usuario preference ON preference.usuario_id=account.usuario_id "
     "WHERE account.usuario_id=:user_id "
     "AND notification.notificacion_empresa_id=:notification_id"
 )
 _REMINDER_USERS = text(
     "SELECT usuario_id FROM public.preferencia_usuario "
     "WHERE notificaciones_internas AND recordatorios_tributarios ORDER BY usuario_id"
+)
+_COLLABORATOR_NOTIFICATION_EMAIL = text(
+    "SELECT account.correo,notification.tipo,notification.titulo,notification.mensaje,"
+    "COALESCE(preference.correo_activo,true) AS correo_activo,"
+    "COALESCE(preference.frecuencia,CASE notification.tipo WHEN 'NEW_REVIEW' THEN 'SEMANAL' "
+    "ELSE 'INMEDIATA' END) AS frecuencia "
+    "FROM public.notificacion_colaborador notification "
+    "LEFT JOIN public.colaborador collaborator USING(colaborador_id) "
+    "LEFT JOIN public.usuario account USING(usuario_id) "
+    "LEFT JOIN public.preferencia_notificacion_colaborador preference "
+    "ON preference.colaborador_id=notification.colaborador_id "
+    "AND preference.categoria=notification.tipo "
+    "WHERE notification.notificacion_colaborador_id=CAST(:notification_id AS uuid) "
+    "AND notification.canal='INTERNO' AND notification.tipo IN ('NEW_REQUEST','NEW_REVIEW')"
 )
 logger = logging.getLogger(__name__)
 
@@ -52,6 +69,8 @@ async def _deliver_notification_email(
     )
     if row is None:
         raise LookupError("notification target no longer exists")
+    if not row["correo_activo"]:
+        return
     send_once = getattr(adapter, "send_notification_once", None)
     if send_once is None:
         raise RuntimeError("email adapter does not support idempotent notification delivery")
@@ -59,6 +78,39 @@ async def _deliver_notification_email(
         email=row["correo"],
         title=row["titulo"],
         message=row["mensaje"],
+        idempotency_key=event.idempotency_key,
+    )
+
+
+async def _deliver_collaborator_notification_email(
+    session: AsyncSession, event: OutboxEvent, adapter: LocalFileEmailAdapter
+) -> None:
+    row = (
+        (
+            await session.execute(
+                _COLLABORATOR_NOTIFICATION_EMAIL,
+                {"notification_id": event.payload["notification_id"]},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        return
+    if row["correo"] is None:
+        raise LookupError("collaborator email recipient no longer exists")
+    if not row["correo_activo"] or row["frecuencia"] != "INMEDIATA":
+        return
+    rendered = render_collaborator_notification(
+        row["tipo"], title=row["titulo"], message=row["mensaje"]
+    )
+    send_once = getattr(adapter, "send_notification_once", None)
+    if send_once is None:
+        raise RuntimeError("email adapter does not support idempotent notification delivery")
+    await send_once(
+        email=row["correo"],
+        title=rendered.subject,
+        message=rendered.body,
         idempotency_key=event.idempotency_key,
     )
 
@@ -101,9 +153,13 @@ async def run() -> None:
     async def reminders(session: AsyncSession, event: OutboxEvent) -> None:
         await _process_reminder_job(session, event)
 
+    async def deliver_collaborator(session: AsyncSession, event: OutboxEvent) -> None:
+        await _deliver_collaborator_notification_email(session, event, adapter)
+
     handlers: dict[str, OutboxHandler] = {
         "notification.email_requested": deliver,
         "notification.reminders_requested": reminders,
+        "collaborator.notification_email_requested": deliver_collaborator,
     }
     try:
         scheduled_date: date | None = None

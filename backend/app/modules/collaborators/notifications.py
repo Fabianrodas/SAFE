@@ -17,7 +17,7 @@ from app.modules.collaborators.notification_schemas import (
     CollaboratorNotificationsResponse,
 )
 from app.modules.collaborators.profile import get_own_collaborator_profile
-from app.modules.notifications.email_delivery import EmailNotification
+from app.modules.notifications.outbox import enqueue_outbox_event
 
 _DEFAULTS: tuple[CollaboratorNotificationPreference, ...] = (
     CollaboratorNotificationPreference(
@@ -79,14 +79,12 @@ _CREATE_NOTIFICATION = text(
     "INSERT INTO public.notificacion_colaborador "
     "(colaborador_id,tipo,titulo,mensaje,prioridad,canal,estado_envio,sent_at,enlace_destino) "
     "VALUES (:collaborator_id,:category,:title,:message,:priority,'INTERNO','ENVIADO',"
-    "clock_timestamp(),:link)"
+    "clock_timestamp(),:link) RETURNING notificacion_colaborador_id"
 )
 _GET_DELIVERY_PREFERENCE = text(
-    "SELECT usuario.correo,"
-    "COALESCE(preference.correo_activo,:default_email) AS correo_activo,"
+    "SELECT COALESCE(preference.correo_activo,:default_email) AS correo_activo,"
     "COALESCE(preference.frecuencia,:default_frequency) AS frecuencia "
     "FROM public.colaborador collaborator "
-    "JOIN public.usuario usuario ON usuario.usuario_id=collaborator.usuario_id "
     "LEFT JOIN public.preferencia_notificacion_colaborador preference "
     "ON preference.colaborador_id=collaborator.colaborador_id "
     "AND preference.categoria=:category "
@@ -204,9 +202,9 @@ async def create_collaborator_notification(
     message: str,
     priority: str,
     destination: str,
-) -> EmailNotification | None:
-    """Persist an in-app notification and return mail only for immediate preferences."""
-    await session.execute(
+) -> None:
+    """Persist an in-app notification and eligible email job in the same transaction."""
+    notification_id = await session.scalar(
         _CREATE_NOTIFICATION,
         {
             "collaborator_id": collaborator_id,
@@ -217,6 +215,8 @@ async def create_collaborator_notification(
             "link": destination,
         },
     )
+    if notification_id is None:
+        return
     default = next(item for item in _DEFAULTS if item.categoria == category)
     preference = (
         (
@@ -237,5 +237,9 @@ async def create_collaborator_notification(
         preference["correo_activo"]
         and preference["frecuencia"] == CollaboratorNotificationFrequency.INMEDIATA.value
     ):
-        return EmailNotification(email=preference["correo"], title=title, message=message)
-    return None
+        await enqueue_outbox_event(
+            session,
+            event_type="collaborator.notification_email_requested",
+            idempotency_key=f"collaborator-notification:{notification_id}:email",
+            payload={"notification_id": str(notification_id)},
+        )

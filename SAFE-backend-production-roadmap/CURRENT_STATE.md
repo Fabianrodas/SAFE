@@ -1,5 +1,17 @@
 # CURRENT STATE
 
+## PROD-10 completada por agente: confiabilidad de correo y plantillas (76/86; 2026-11-05)
+
+- **Alcance:** `NEW_REQUEST` y `NEW_REVIEW` encolan correo en PostgreSQL dentro de la transacción que guarda la notificación interna. Se retiró el envío best-effort de los handlers de pagos y reseñas. D07 sigue abierto: el worker conserva el sink idempotente local y limitado a `local/test`; no se configura proveedor productivo ni credenciales.
+- **Preferencias vigentes:** el productor encola solo para frecuencia `INMEDIATA` y correo activo. Antes de enviar, el worker consulta de nuevo las preferencias actuales de colaboradores y usuarios Empresa; si se desactivaron o la frecuencia dejó de ser inmediata, completa el evento sin enviar. Las preferencias actuales de recordatorios Empresa ya se respetaban al encolar y ahora también se comprueban durante la entrega.
+- **Payload y plantillas:** el evento de colaborador guarda solo `notification_id`, con clave idempotente derivada de ese ID. El handler resuelve correo, tipo y contenido al despachar; usa asuntos fijos y cuerpos de texto renderizados por `notifications/email_templates.py`. No persiste correo, tokens, HTML ni cuerpo renderizado. Los correos de verificación, reset y activación siguen en el sink inmediato para no guardar tokens en la outbox. D04 mantiene las plantillas editables del Admin como referencia de solo lectura.
+- **Reintentos:** el handler colaborador usa el sink idempotente existente y la política de reintentos/backoff de PROD-09. Un fallo del sink deja el pago y la notificación interna confirmados y programa el evento para reintento con `HANDLER_FAILED`.
+- **Cambios de esquema/UI:** no se necesita migración; se reutiliza `outbox_event` de `0033_transactional_outbox`. No hay cambio visual ni de contrato API; browser QA no aplica.
+- **Pruebas/verificación:** RED observado para la nueva plantilla y el envío best-effort previo. Suite backend **593/593** PASS en `safe_test`; pruebas focales de colaborador, reseñas, preferencias de ambos perfiles y plantillas **20/20**. Ruff, formato, mypy (175 módulos), compileall y `git diff --check` PASS. Sin migración nueva; no se cambió `safe_dev`.
+- **QA manual:** pendiente; el cambio no tiene superficie visual. El usuario puede validar con un pago Marketplace y una reseña con preferencia inmediata, y después observar el correo generado en el sink local. No se marca como QA manual realizada.
+- **Decisiones abiertas:** D07 proveedor productivo y D04 plantillas editables siguen abiertos/fuera de alcance. No se agregan batches para categorías configuradas como diaria/semanal/mensual; las notificaciones internas continúan disponibles aunque no se encole correo inmediato.
+- **Siguiente fase:** PROD-11 (77/86), proveedor de pagos real y conciliación.
+
 ## PROD-09 completada por agente: scheduler, worker y transactional outbox (75/86; 2026-11-01)
 
 - **D09:** el usuario autorizó outbox local respaldada por PostgreSQL, sin Redis/cola externa. Esto cierra solo el alcance local de la fase; D06 (pagos reales), D07 (correo productivo), operaciones/topología de producción y despliegue siguen pendientes.

@@ -44,10 +44,6 @@ from app.modules.marketplace.schemas import (
     MarketplaceSearchResponse,
 )
 from app.modules.marketplace.search import search_marketplace_professionals
-from app.modules.notifications.email_delivery import (
-    EmailNotification,
-    deliver_email_notifications,
-)
 
 router = APIRouter(prefix="/marketplace", tags=["marketplace"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
@@ -104,24 +100,18 @@ async def get_company_marketplace_request_detail(
 async def post_company_marketplace_review(
     request_id: UUID,
     payload: MarketplaceCompanyReviewCreate,
-    request: Request,
     uow: Uow,
     authenticated: CurrentSession,
     _: CsrfProtected,
 ) -> MarketplaceCompanyReview:
-    notification_emails: list[EmailNotification] = []
     review = await create_company_marketplace_review(
         uow.session,
         user_id=authenticated.user_id,
         session_id=authenticated.session_id,
         request_id=request_id,
         payload=payload,
-        notification_emails=notification_emails,
     )
     await uow.commit()
-    await deliver_email_notifications(
-        getattr(request.app.state, "email_adapter", None), notification_emails
-    )
     return review
 
 

@@ -19,7 +19,6 @@ from app.modules.marketplace.schemas import (
     MarketplacePaymentSummary,
 )
 from app.modules.marketplace.search import _require_marketplace_access
-from app.modules.notifications.email_delivery import EmailNotification
 
 MARKETPLACE_COMMISSION_RATE = Decimal("0.00")
 _USD_CENT = Decimal("0.01")
@@ -347,7 +346,6 @@ async def apply_marketplace_mock_webhook(
     amount: Decimal,
     currency: str,
     raw_body: bytes,
-    notification_emails: list[EmailNotification] | None = None,
 ) -> bool:
     payload_hash = hashlib.sha256(raw_body).hexdigest()
     await session.execute(
@@ -452,7 +450,7 @@ async def apply_marketplace_mock_webhook(
         },
     )
     if request_sent:
-        email_notification = await create_collaborator_notification(
+        await create_collaborator_notification(
             session,
             collaborator_id=reservation["colaborador_id"],
             category=CollaboratorNotificationCategory.NEW_REQUEST,
@@ -463,8 +461,6 @@ async def apply_marketplace_mock_webhook(
             priority="ALTA",
             destination="/app/solicitudes",
         )
-        if email_notification is not None and notification_emails is not None:
-            notification_emails.append(email_notification)
     return False
 
 
@@ -476,7 +472,6 @@ async def simulate_marketplace_payment_event(
     payment_id: UUID,
     event_type: Literal["payment.succeeded", "payment.failed"],
     gateway: MockPaymentGateway,
-    notification_emails: list[EmailNotification] | None = None,
 ) -> MarketplacePaymentStatusResponse:
     payment = await _load_marketplace_payment(session, payment_id)
     if payment is None or payment["proveedor"] != "SAFE_MOCK":
@@ -509,7 +504,6 @@ async def simulate_marketplace_payment_event(
         amount=Decimal(event["amount"]),
         currency=event["currency"],
         raw_body=raw_body,
-        notification_emails=notification_emails,
     )
     reservation = await _owned_reservation(
         session,
