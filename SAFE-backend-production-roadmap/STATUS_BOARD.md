@@ -86,7 +86,7 @@ PROD-04 verifica el pipeline existente conforme a D08/D50 y añade cobertura PNG
 | PROD-10 | Production / Cross-cutting | Post-Sprint hardening | Email reliability y templates | ✅ | ⬜ |
 | PROD-11 | Production / Cross-cutting | Post-Sprint hardening | Fuera de alcance por D06: sin cobros ni proveedor | N/A | N/A |
 | PROD-12 | Production / Cross-cutting | Post-Sprint hardening | Backups, restore y PITR | En curso: runner restauró base sintética; acceso a esquema SAFE y PITR/producción sin validar | ⬜ |
-| PROD-13 | Production / Cross-cutting | Post-Sprint hardening | Privacidad, export/delete y retención | ⬜ | ⬜ |
+| PROD-13 | Production / Cross-cutting | Post-Sprint hardening | Privacidad, export/delete y retención | En curso: inventario; D11 legal abierta. Exportación existente solo para empresa; borrado no está conectado a backend | ⬜ |
 | PROD-14 | Production / Cross-cutting | Post-Sprint hardening | CI/CD y quality gates | ⬜ | ⬜ |
 | PROD-15 | Production / Cross-cutting | Post-Sprint hardening | Container, reverse proxy, HTTPS, runtime hardening y throttling global por IP (D61) | ⬜ | ⬜ |
 | PROD-16 | Production / Cross-cutting | Post-Sprint hardening | Disaster recovery y external outage drills | ⬜ | ⬜ |

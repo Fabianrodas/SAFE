@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## PROD-13 — inventario inicial y gate D11 abierto (79/86; 2026-11-06)
+
+- **Alcance revisado:** no se inició borrado ni cambio de esquema. El gate D11 sigue abierto y el plan PROD-13 exige resolverlo antes de implementar políticas de retención/borrado.
+- **Exportación existente:** `GET /api/v1/companies/{company_id}/exports/{kind}` exporta finanzas, diagnóstico y simulaciones de una empresa activa propia; valida sesión/propiedad, limita tamaño/cantidad, registra `DATA_EXPORT` y responde `no-store`. No es una exportación integral de la cuenta ni cubre colaboradores.
+- **Borrado actual:** la pantalla Empresa anuncia que la cuenta se marcará para eliminación pero solo cierra sesión; la pantalla Colaborador desactiva datos semilla locales y cierra sesión. Ninguna crea una solicitud persistida ni elimina datos en backend. No se debe presentar como una eliminación real.
+- **Recomendación para avanzar sin inventar plazos legales:** mantener exportación propia acotada; convertir la acción de eliminación en una solicitud revisable y auditable; no ejecutar purgas automáticas ni borrar historial financiero; decidir retención por finalidad y obligación aplicable, con revisión/retención legal antes de una eliminación irreversible. Esto es una recomendación de producto, no una determinación legal ni una declaración de cumplimiento.
+- **D06 confirmado:** SAFE no tendrá cobros ni movimiento de dinero. Los mocks que sobreviven en local/test son simulaciones técnicas sin cargo; no se habilitan como cobro de usuario ni en despliegues. No se incorpora proveedor, checkout cobrable ni servicio pagado.
+- **Siguiente paso:** cerrar D11 para MVP o definir revisión legal antes de implementar el flujo persistido de solicitudes. PROD-13 permanece en curso hasta entonces.
+
 ## PROD-10 completada por agente: confiabilidad de correo y plantillas (76/86; 2026-11-05)
 
 - **Alcance:** `NEW_REQUEST` y `NEW_REVIEW` encolan correo en PostgreSQL dentro de la transacción que guarda la notificación interna. Se retiró el envío best-effort de los handlers de pagos y reseñas. D07 sigue abierto: el worker conserva el sink idempotente local y limitado a `local/test`; no se configura proveedor productivo ni credenciales.
