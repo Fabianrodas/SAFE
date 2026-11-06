@@ -6,11 +6,11 @@
 **Perfil:** Production / Cross-cutting  
 **Sprint de origen:** Post-Sprint hardening  
 **Epic / requerimientos:** RNF / Production  
-**Dependencias:** PROD-09,11,12,15
+**Dependencias:** PROD-09,12,15
 
 ## Goal
 
-Simular DB restore, email/payment outage, job retry y rollback deploy.
+Simular recuperación de DB, interrupción de correo, reintento de jobs y rollback de despliegue. D06 excluye proveedores, checkout y ensayos de cobro/pagos.
 
 ## Superficies conocidas
 

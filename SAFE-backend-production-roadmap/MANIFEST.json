@@ -87,8 +87,8 @@
     },
     {
       "path": "13_PHASE_MAP.md",
-      "sha256": "a5514679a478e107e2d759df2407e83eb6998b85d93b3a7d591e3c2cc1d532bc",
-      "bytes": 5370
+      "sha256": "afdb3841e51de0af1f6456fa0f358b722cc0a59b7958d721784076111b1ccd3a",
+      "bytes": 3049
     },
     {
       "path": "14_DECISIONS_GATES.md",
@@ -147,8 +147,8 @@
     },
     {
       "path": "STATUS_BOARD.md",
-      "sha256": "c40c8e3eeca57f5692ff0ffa54b574a7ad59c91f096462b94e45684e5ad40336",
-      "bytes": 12813
+      "sha256": "5d0d44fcceb065df7607a419dc804aba594225b561eb8f03e9ceb413891f2164",
+      "bytes": 2799
     },
     {
       "path": "database/MIGRATION_POLICY.md",
@@ -402,8 +402,8 @@
     },
     {
       "path": "plans/PROD-16_disaster_recovery_y_external_outage_drills.md",
-      "sha256": "a641d786e83aacff7bc73c90ec443ca489f50a039a634a446b35b47740341222",
-      "bytes": 5994
+      "sha256": "0f37c7b1c1505b5cf01fe7411e1891786c08879d58b4f4c60b36e43bc7e57048",
+      "bytes": 6078
     },
     {
       "path": "plans/PROD-17_browser_e2e_multi_perfil_completo.md",
@@ -417,8 +417,8 @@
     },
     {
       "path": "plans/PROD-19_data_integrity_and_reconciliation_audit.md",
-      "sha256": "a86fe7b3fcdeaeb5dd131711b5dd0452204203114baa6415865f6c29f40f2f1c",
-      "bytes": 5517
+      "sha256": "05768b71a38035b7614c82ab5e40f6dacbcee4982940ccb206432bc7cd9fbeaf",
+      "bytes": 5724
     },
     {
       "path": "plans/PROD-20_release_candidate_user_acceptance_y_production_checklist.md",

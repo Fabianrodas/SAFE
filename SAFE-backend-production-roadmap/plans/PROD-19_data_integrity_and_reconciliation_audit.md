@@ -6,11 +6,11 @@
 **Perfil:** Production / Cross-cutting  
 **Sprint de origen:** Post-Sprint hardening  
 **Epic / requerimientos:** RNF / Production  
-**Dependencias:** PROD-11,12
+**Dependencias:** PROD-12. PROD-11 está N/A por D06.
 
 ## Goal
 
-Cruzar pagos/suscripciones/solicitudes/citas/resultados/versiones y reparar solo con scripts auditables.
+Auditar integridad de registros financieros, solicitudes, citas, resultados y versiones; reparar solo con scripts auditables. Por D06, pagos, suscripciones y conciliación de cobros quedan fuera de alcance. Los datos simulados históricos, si existen, se preservan como datos de prueba.
 
 ## Superficies conocidas
 
