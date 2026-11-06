@@ -1,0 +1,300 @@
+"""Create a local safe_test backup and prove it restores into an isolated cluster.
+
+This utility is deliberately limited to the loopback ``safe_test`` database.
+It never targets safe_dev, staging, production, or an external database.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import ipaddress
+import json
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import psycopg
+from psycopg import sql
+from sqlalchemy.engine import URL, make_url
+
+from app.core.config import get_settings
+
+
+def validate_source_url(url: URL) -> None:
+    """Refuse every source except the dedicated local safe_test database."""
+    if url.database != "safe_test":
+        raise ValueError("El ensayo de backup solo permite la base safe_test")
+    try:
+        address = ipaddress.ip_address(url.host or "")
+    except ValueError as error:
+        raise ValueError("El ensayo de backup solo permite hosts loopback") from error
+    if not address.is_loopback:
+        raise ValueError("El ensayo de backup solo permite hosts loopback")
+    if url.query:
+        raise ValueError("El ensayo de backup no admite parámetros de conexión")
+
+
+def _run(command: list[str], *, env: dict[str, str] | None = None) -> str:
+    # The executable is resolved from the local PostgreSQL installation and every argument is
+    # constructed below from fixed flags or private temporary paths.
+    result = subprocess.run(  # noqa: S603
+        command, check=True, capture_output=True, text=True, env=env, timeout=120
+    )
+    return result.stdout
+
+
+def _source_connection_parameters(url: URL) -> dict[str, Any]:
+    validate_source_url(url)
+    host = str(ipaddress.ip_address(url.host or ""))
+    return {
+        "dbname": url.database,
+        "user": url.username,
+        "password": url.password,
+        "host": host,
+        "hostaddr": host,
+        "port": url.port or 5432,
+        "sslmode": "disable",
+        "connect_timeout": 5,
+    }
+
+
+def _local_connection_parameters(*, host: Path, port: int, database: str) -> dict[str, Any]:
+    return {
+        "dbname": database,
+        "user": "postgres",
+        "host": str(host),
+        "port": port,
+        "sslmode": "disable",
+        "connect_timeout": 5,
+    }
+
+
+@contextmanager
+def _clean_libpq_environment() -> Iterator[None]:
+    """Temporarily remove libpq overrides while making in-process connections."""
+    removed = {key: os.environ.pop(key) for key in tuple(os.environ) if key.startswith("PG")}
+    try:
+        yield
+    finally:
+        os.environ.update(removed)
+
+
+def _database_counts(parameters: Mapping[str, Any]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    with _clean_libpq_environment(), psycopg.connect(**parameters) as connection:
+        relations = connection.execute(
+            """
+                SELECT schemaname, tablename
+                FROM pg_tables
+                WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+                ORDER BY schemaname, tablename
+                """
+        ).fetchall()
+        for schema_name, table_name in relations:
+            row = connection.execute(
+                sql.SQL("SELECT count(*) FROM {}.{}").format(
+                    sql.Identifier(schema_name), sql.Identifier(table_name)
+                )
+            ).fetchone()
+            if row is None:
+                raise RuntimeError(f"No se pudo contar la tabla {schema_name}.{table_name}")
+            count = row[0]
+            counts[f"{schema_name}.{table_name}"] = count
+    return counts
+
+
+def _postgres_environment(url: URL) -> dict[str, str]:
+    env = os.environ.copy()
+    for key in tuple(env):
+        if key.startswith("PG"):
+            env.pop(key)
+    if url.username:
+        env["PGUSER"] = url.username
+    if url.password:
+        env["PGPASSWORD"] = url.password
+    if url.host:
+        env["PGHOST"] = url.host
+    if url.port:
+        env["PGPORT"] = str(url.port)
+    if url.database:
+        env["PGDATABASE"] = url.database
+    return env
+
+
+def _start_postgres_command(
+    *, executable: str, data_dir: Path, socket_dir: Path, port: int, log_path: Path
+) -> list[str]:
+    options = (
+        "-c listen_addresses='' "
+        f"-c unix_socket_directories='{socket_dir}' "
+        "-c unix_socket_permissions=0700 "
+        f"-p {port}"
+    )
+    return [
+        executable,
+        "--pgdata",
+        str(data_dir),
+        "--options",
+        options,
+        "--log",
+        str(log_path),
+        "--wait",
+        "start",
+    ]
+
+
+def run_backup_drill(database_url: str, backup_dir: Path) -> dict[str, object]:
+    url = make_url(database_url)
+    validate_source_url(url)
+
+    tool_names = ("pg_dump", "pg_restore", "initdb", "pg_ctl", "createdb")
+    tools = {name: path for name in tool_names if (path := shutil.which(name)) is not None}
+    missing = [name for name in tool_names if name not in tools]
+    if missing:
+        raise RuntimeError(f"Faltan herramientas PostgreSQL: {', '.join(missing)}")
+
+    backup_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(backup_dir, 0o700)
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    archive_path = backup_dir / f"safe_test-{timestamp}.dump"
+    source_env = _postgres_environment(url)
+
+    source_counts = _database_counts(_source_connection_parameters(url))
+    _run(
+        [
+            tools["pg_dump"],
+            "--format=custom",
+            "--no-owner",
+            "--no-privileges",
+            f"--file={archive_path}",
+        ],
+        env=source_env,
+    )
+    os.chmod(archive_path, 0o600)
+
+    archive_entries = _run([tools["pg_restore"], "--list", str(archive_path)])
+    if " TABLE " not in archive_entries or " TABLE DATA " not in archive_entries:
+        raise RuntimeError("El dump no contiene tablas y datos restaurables")
+
+    checksum = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+    manifest_path = archive_path.with_suffix(".sha256")
+    manifest_path.write_text(f"{checksum}  {archive_path.name}\n", encoding="utf-8")
+    os.chmod(manifest_path, 0o600)
+
+    with tempfile.TemporaryDirectory(prefix="safe-prod12-restore-") as temporary_dir:
+        root = Path(temporary_dir)
+        data_dir = root / "data"
+        socket_dir = root / "socket"
+        socket_dir.mkdir(mode=0o700)
+        _run(
+            [
+                tools["initdb"],
+                "--pgdata",
+                str(data_dir),
+                "--username=postgres",
+                "--auth-local=trust",
+                "--auth-host=reject",
+                "--no-sync",
+            ]
+        )
+
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
+
+        server_log = root / "postgres.log"
+        server_start_attempted = False
+        try:
+            server_start_attempted = True
+            _run(
+                _start_postgres_command(
+                    executable=tools["pg_ctl"],
+                    data_dir=data_dir,
+                    socket_dir=socket_dir,
+                    port=port,
+                    log_path=server_log,
+                )
+            )
+            restore_env = {
+                key: value for key, value in os.environ.items() if not key.startswith("PG")
+            }
+            restore_env.update(
+                {"PGHOST": str(socket_dir), "PGPORT": str(port), "PGUSER": "postgres"}
+            )
+            _run([tools["createdb"], "--maintenance-db=postgres", "safe_restore"], env=restore_env)
+            _run(
+                [
+                    tools["pg_restore"],
+                    "--exit-on-error",
+                    "--no-owner",
+                    "--no-privileges",
+                    "--dbname=safe_restore",
+                    str(archive_path),
+                ],
+                env=restore_env,
+            )
+            restored_counts = _database_counts(
+                _local_connection_parameters(host=socket_dir, port=port, database="safe_restore")
+            )
+        finally:
+            if server_start_attempted:
+                status = subprocess.run(  # noqa: S603
+                    [tools["pg_ctl"], "--pgdata", str(data_dir), "status"],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    env={
+                        key: value for key, value in os.environ.items() if not key.startswith("PG")
+                    },
+                )
+                if status.returncode == 0:
+                    _run(
+                        [
+                            tools["pg_ctl"],
+                            "--pgdata",
+                            str(data_dir),
+                            "--mode=immediate",
+                            "--wait",
+                            "stop",
+                        ]
+                    )
+
+    if source_counts != restored_counts:
+        raise RuntimeError("El conteo de filas restaurado no coincide con safe_test")
+
+    return {
+        "source_database": "safe_test",
+        "backup_file": str(archive_path),
+        "manifest_file": str(manifest_path),
+        "sha256": checksum,
+        "table_count": len(source_counts),
+        "total_rows": sum(source_counts.values()),
+        "restore_verified": True,
+        "counts_match": True,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--backup-dir", type=Path, default=Path(".local-backups"), help="directorio local privado"
+    )
+    args = parser.parse_args()
+    database_url = os.environ.get("SAFE_TEST_DATABASE_URL") or get_settings().test_database_url
+    if not database_url:
+        parser.error("SAFE_TEST_DATABASE_URL debe apuntar a la base local safe_test")
+    report = run_backup_drill(database_url, args.backup_dir)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

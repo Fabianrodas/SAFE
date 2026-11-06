@@ -28,9 +28,9 @@ Automatizar backup y demostrar restore; no dar por cumplido solo por configuraci
 
 ## DECISION GATE
 
-D12 RPO/RTO
+D12 resuelto por autorización del usuario para elegir las opciones recomendadas: objetivo RPO ≤1 hora y RTO ≤4 horas. Son metas de diseño y no acreditan SLA o capacidad. Validar por ensayo medido en la plataforma productiva antes del release.
 
-No continuar más allá del punto que dependa de una decisión abierta.
+Esta fase no puede declararse completa sin restore real desde el backup elegido y configuración/prueba de PITR. No contratar ni provisionar infraestructura durante el trabajo local.
 
 ## Procedimiento paso a paso
 

@@ -87,13 +87,13 @@
     },
     {
       "path": "13_PHASE_MAP.md",
-      "sha256": "b38cefc9d05bdde9288d620496782bf57b47242e6af9aa83f809908f78a5853f",
-      "bytes": 5348
+      "sha256": "a5514679a478e107e2d759df2407e83eb6998b85d93b3a7d591e3c2cc1d532bc",
+      "bytes": 5370
     },
     {
       "path": "14_DECISIONS_GATES.md",
-      "sha256": "add204a9e0ce8cf10767cade074ad28a13d1fb0d95f4f6759fa3c01c9243c989",
-      "bytes": 1469
+      "sha256": "334c2a81883ca94f37736e7314962e4e02fd02f51c622c2c28e532fba00d4268",
+      "bytes": 36043
     },
     {
       "path": "15_FRONTEND_BACKEND_INTEGRATION_MAP.md",
@@ -127,13 +127,18 @@
     },
     {
       "path": "CURRENT_STATE.md",
-      "sha256": "f05b12f27f6f440b2e242cbe53841e2a46e009731305d2b034df6a61f65020d4",
-      "bytes": 461
+      "sha256": "f00bceec695930bea055282927523dea2da2f164cc5b03fb058130eb22ec29fb",
+      "bytes": 250297
     },
     {
       "path": "MASTER_PROMPT.md",
       "sha256": "26ea4ecb866186f4c32c8cf2efa57d510803759281ad7dd945f04a0e6e38618c",
       "bytes": 3148
+    },
+    {
+      "path": "PROD-12_BACKUP_RUNBOOK.md",
+      "sha256": "b6d4cdb4ac761fa695b8151bb1054957ada452fcf7888cb9195d21d4028240f9",
+      "bytes": 2455
     },
     {
       "path": "README_COPY_INSTRUCTIONS.md",
@@ -142,8 +147,8 @@
     },
     {
       "path": "STATUS_BOARD.md",
-      "sha256": "f8136d939d0808dd211b6a1c97ffed4f4985674acb02235b35c97229b7cd0466",
-      "bytes": 8802
+      "sha256": "c40c8e3eeca57f5692ff0ffa54b574a7ad59c91f096462b94e45684e5ad40336",
+      "bytes": 12813
     },
     {
       "path": "database/MIGRATION_POLICY.md",
@@ -377,8 +382,8 @@
     },
     {
       "path": "plans/PROD-12_backups_restore_y_pitr.md",
-      "sha256": "e1d183a20d2cf1b13078e562b32991d4226232db4190f8a07cdee469fc8b181d",
-      "bytes": 5286
+      "sha256": "157cc45dfc8f297db170c26c157366209047311c2b9055b2e6a6a7750f8f9f1b",
+      "bytes": 5634
     },
     {
       "path": "plans/PROD-13_privacidad_export_delete_y_retenci_n.md",
@@ -802,13 +807,13 @@
     },
     {
       "path": "prompts/PROD-11.md",
-      "sha256": "e142f90fc06b5babd0aead2af6bf32bbef7dd671bd75549407cb629967eed576",
-      "bytes": 855
+      "sha256": "990c943cbf688a3f7bc11b6216b84fccc2882831d83af36a0a63526ad9426b4c",
+      "bytes": 497
     },
     {
       "path": "prompts/PROD-12.md",
-      "sha256": "51fd912e2355629f8b7f64e538d14dcbaeb7e1c293b69be7d34f68a0f0b950d0",
-      "bytes": 839
+      "sha256": "1f5ae840cc11fc0621bdec2881a0572d7dfffcebb42f15f40d56870940d744ad",
+      "bytes": 881
     },
     {
       "path": "prompts/PROD-13.md",

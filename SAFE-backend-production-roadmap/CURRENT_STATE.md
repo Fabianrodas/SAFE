@@ -20,6 +20,16 @@
 - La fila de PROD-11 se marca `N/A`, no como fase implementada ni como QA aprobada. Se retira el scaffolding Kushki no conectado que se había iniciado en esta rama.
 - El siguiente trabajo del roadmap es PROD-12.
 
+## PROD-12 — en curso, restore local limitado por permisos
+
+- **D12:** para desbloquear el diseño se seleccionaron objetivos RPO ≤1 hora y RTO ≤4 horas, conforme a la autorización previa del usuario para escoger las opciones recomendadas. Son metas, no SLA ni resultados medidos.
+- **Herramienta local:** `backend/scripts/postgres_backup_drill.py` valida que la fuente sea `safe_test` en loopback, rechaza parámetros de conexión y limpia overrides `PG*`, genera dump custom y SHA-256, restaura en un clúster temporal aislado y compara conteos de filas. El proceso temporal escribe su log a archivo y tiene timeout. No toca `safe_dev` ni producción, y no crea servicios facturables.
+- **Bloqueo de base compartida:** la URL habitual del rol `safe_app` conecta con `safe_test`, pero carece de permiso de lectura sobre `public`; el conteo falla con `permission denied for schema public`. No se alteraron grants ni roles. No había rol administrativo `postgres` disponible localmente.
+- **Restore drill sintético:** una instancia temporal PostgreSQL 17 con base sintética `safe_test` produjo un dump, checksum SHA-256 y restauración completa en un segundo clúster efímero. Coincidieron las filas de 1 tabla/3 registros; el ensayo también pasó con `PGHOSTADDR` y `PGSERVICE` apuntando a valores hostiles, confirmando que se usaron conexiones loopback. El clúster origen se apagó y eliminó.
+- **Estado productivo:** falta un backup de la base SAFE completa con un rol local autorizado. No se configuraron backups programados, almacenamiento fuera del equipo, retención cifrada ni archivado WAL/PITR; PROD-12 no está completa y no se afirma recuperación productiva.
+- **Revisión y verificación de código:** revisión independiente encontró problemas P1 de aislamiento/arranque y P2 de conexión libpq; se corrigieron y re-revisaron. TDD observó RED para overrides de host, log del servidor y limpieza de `PG*`; tests focales **8/8**, Ruff/formato y mypy del runner PASS. Runbook: `PROD-12_BACKUP_RUNBOOK.md`.
+- **Siguiente paso:** proporcionar una URL local dedicada de backup para `safe_test` con permisos de lectura y repetir el ensayo. No compartir la contraseña en el chat; cargarla solo en el entorno local.
+
 ## PROD-09 completada por agente: scheduler, worker y transactional outbox (75/86; 2026-11-01)
 
 - **D09:** el usuario autorizó outbox local respaldada por PostgreSQL, sin Redis/cola externa. Esto cerró solo el alcance local de la fase. En la fecha de este checkpoint D06 aún estaba abierto; el 2026-11-06 el usuario lo cerró fuera de alcance al descartar cobros. D07 (correo productivo), operaciones/topología de producción y despliegue siguen pendientes.

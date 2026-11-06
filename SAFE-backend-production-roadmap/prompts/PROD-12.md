@@ -6,7 +6,7 @@ Antes de tocar código:
 1. lee `MASTER_PROMPT.md`, `STATUS_BOARD.md`, `CURRENT_STATE.md`;
 2. localiza `plans/PROD-12_*.md` y léelo completo;
 3. ejecuta baseline por consola;
-4. si existe un `DECISION GATE` no resuelto que afecte la implementación, pregunta al usuario y detente. No asumas.
+4. D12 ya define objetivos de diseño (RPO ≤1 hora, RTO ≤4 horas); no los presentes como garantías. No contrates ni habilites infraestructura facturable.
 
 Durante la fase:
 - aplica TDD;
