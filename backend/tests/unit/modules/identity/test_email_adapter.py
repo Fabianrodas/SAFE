@@ -76,6 +76,7 @@ def test_local_sink_cannot_be_enabled_for_production(tmp_path) -> None:
     settings = Settings(
         _env_file=None,
         environment="production",
+        payment_provider="NONE",
         database_url="postgresql://safe_app:secret@localhost/safe",
         cors_origins=["https://app.example.org"],
         mfa_encryption_key="test-only-key-that-is-at-least-32-characters-long",

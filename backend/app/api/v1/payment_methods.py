@@ -8,7 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
+from app.core.errors import ServiceUnavailableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.billing.payment_gateway import mock_payments_enabled
 from app.modules.billing.payment_methods import (
     add_payment_method,
     delete_payment_method,
@@ -39,6 +41,15 @@ class ExpirationRequest(BaseModel):
     anio_expiracion: int = Field(ge=2000, le=2200)
 
 
+def _require_mock_provider(request: Request) -> None:
+    settings = request.app.state.settings
+    if not mock_payments_enabled(settings.environment, settings.payment_provider):
+        raise ServiceUnavailableError(
+            "PAYMENT_PROVIDER_NOT_CONFIGURED",
+            "El registro de tarjetas todavía no está habilitado para este proveedor.",
+        )
+
+
 @router.get("", summary="Consultar métodos de pago propios")
 async def get_payment_methods(uow: Uow, authenticated: CurrentSession) -> list[dict[str, object]]:
     return await list_payment_methods(uow.session, authenticated.user_id)
@@ -56,6 +67,7 @@ async def post_payment_method(
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
 ) -> list[dict[str, object]]:
+    _require_mock_provider(request)
     result = await add_payment_method(
         uow.session,
         authenticated.user_id,
@@ -73,10 +85,12 @@ async def post_payment_method(
 @router.patch("/{method_id}/default", summary="Seleccionar método de pago predeterminado")
 async def patch_default_payment_method(
     method_id: UUID,
+    request: Request,
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
 ) -> list[dict[str, object]]:
+    _require_mock_provider(request)
     result = await set_default_payment_method(uow.session, authenticated.user_id, method_id)
     await uow.commit()
     return result
@@ -86,10 +100,12 @@ async def patch_default_payment_method(
 async def patch_payment_method_expiration(
     method_id: UUID,
     payload: ExpirationRequest,
+    request: Request,
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
 ) -> list[dict[str, object]]:
+    _require_mock_provider(request)
     result = await update_payment_method_expiration(
         uow.session,
         authenticated.user_id,
@@ -104,10 +120,12 @@ async def patch_payment_method_expiration(
 @router.delete("/{method_id}", summary="Eliminar un método de pago")
 async def delete_owned_payment_method(
     method_id: UUID,
+    request: Request,
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
 ) -> list[dict[str, object]]:
+    _require_mock_provider(request)
     result = await delete_payment_method(uow.session, authenticated.user_id, method_id)
     await uow.commit()
     return result

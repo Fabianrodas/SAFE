@@ -110,6 +110,37 @@ async def test_checkout_is_server_priced_and_idempotent_for_same_request(
         await _cleanup(db_session, user_id)
 
 
+async def test_no_payment_provider_rejects_subscription_checkout(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_user(db_session)
+    settings = Settings(
+        _env_file=None,
+        database_url=migrated_database,
+        payment_provider="NONE",
+    )
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email)
+            response = await _start_checkout(client, csrf)
+
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "PAYMENT_PROVIDER_NOT_CONFIGURED"
+        assert (
+            await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.pago p "
+                    "JOIN public.suscripcion s USING(suscripcion_id) "
+                    "WHERE s.usuario_id=:id"
+                ),
+                {"id": user_id},
+            )
+            == 0
+        )
+    finally:
+        await _cleanup(db_session, user_id)
+
+
 async def test_signed_webhook_activates_once_and_duplicate_event_is_replay_safe(
     migrated_database: str, db_session: AsyncSession
 ) -> None:

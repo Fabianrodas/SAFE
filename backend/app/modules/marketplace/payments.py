@@ -11,7 +11,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
-from app.modules.billing.payment_gateway import MockPaymentGateway
+from app.modules.billing.payment_gateway import MockPaymentGateway, mock_payments_enabled
 from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
 from app.modules.collaborators.notifications import create_collaborator_notification
 from app.modules.marketplace.schemas import (
@@ -24,9 +24,9 @@ MARKETPLACE_COMMISSION_RATE = Decimal("0.00")
 _USD_CENT = Decimal("0.01")
 
 
-def marketplace_mock_checkout_enabled(environment: str) -> bool:
+def marketplace_mock_checkout_enabled(environment: str, provider: str = "SAFE_MOCK") -> bool:
     """The mock payment path is never a settlement option outside local/test."""
-    return environment in ("local", "test")
+    return mock_payments_enabled(environment, provider)
 
 
 def split_marketplace_amount(gross: Decimal, rate: Decimal) -> tuple[Decimal, Decimal]:

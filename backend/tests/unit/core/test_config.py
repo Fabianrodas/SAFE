@@ -8,6 +8,7 @@ from app.core.config import Settings, get_settings
 PRODUCTION = {
     "_env_file": None,
     "environment": "production",
+    "payment_provider": "NONE",
     "database_url": "postgresql://safe_app:x@db:5432/safe_prod",
     "cors_origins": ["https://app.safe.ec"],
     "mfa_encryption_key": "test-only-key-that-is-at-least-32-characters-long",
@@ -37,6 +38,7 @@ def test_reads_environment_with_safe_prefix(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("SAFE_UPLOAD_STORAGE_BACKEND", "s3")
     monkeypatch.setenv("SAFE_UPLOAD_S3_BUCKET", "safe-private-staging")
     monkeypatch.setenv("SAFE_CLAMD_HOST", "clamav-staging.internal")
+    monkeypatch.setenv("SAFE_PAYMENT_PROVIDER", "NONE")
     monkeypatch.setenv(
         "SAFE_MFA_ENCRYPTION_KEY", "test-only-key-that-is-at-least-32-characters-long"
     )
@@ -68,6 +70,7 @@ def test_staging_requires_private_object_storage_and_malware_scanner() -> None:
     staging = {
         **PRODUCTION,
         "environment": "staging",
+        "payment_provider": "NONE",
         "upload_storage_backend": "s3",
         "upload_s3_bucket": "safe-private-staging",
         "clamd_host": "clamav.internal",
@@ -107,7 +110,37 @@ def test_database_url_is_optional_locally_but_required_in_production() -> None:
     assert Settings(_env_file=None).database_url is None
 
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, environment="production", cors_origins=["https://app.safe.ec"])
+        Settings(
+            _env_file=None,
+            environment="production",
+            payment_provider="NONE",
+            cors_origins=["https://app.safe.ec"],
+        )
+
+
+def test_production_disables_mock_and_external_payment_providers() -> None:
+    with pytest.raises(ValidationError, match="cobros están deshabilitados"):
+        Settings(
+            _env_file=None,
+            environment="production",
+            payment_provider="SAFE_MOCK",
+            database_url="postgresql://safe_app:x@db:5432/safe_prod",
+            cors_origins=["https://app.safe.ec"],
+            mfa_encryption_key="x" * 32,
+            upload_storage_backend="s3",
+            upload_s3_bucket="safe-private",
+            clamd_host="clamav.internal",
+        )
+
+
+def test_staging_disables_payment_collection() -> None:
+    with pytest.raises(ValidationError, match="cobros están deshabilitados"):
+        Settings(**(PRODUCTION | {"environment": "staging", "payment_provider": "SAFE_MOCK"}))
+
+
+def test_unknown_payment_provider_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, payment_provider="EXTERNAL")  # type: ignore[arg-type]
 
 
 def test_database_url_must_not_carry_a_driver() -> None:

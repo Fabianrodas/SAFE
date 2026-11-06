@@ -115,7 +115,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.email_adapter = (
         LocalFileEmailAdapter(settings) if settings.environment in ("local", "test") else None
     )
-    app.state.payment_gateway = MockPaymentGateway()
+    app.state.payment_gateway = (
+        MockPaymentGateway() if settings.payment_provider == "SAFE_MOCK" else None
+    )
     app.state.professional_application_storage = build_object_storage(settings)
     app.state.professional_application_scanner = ClamAVScanner(
         settings.clamd_host,
@@ -145,7 +147,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(marketplace_router, prefix=settings.api_v1_prefix)
     app.include_router(professional_applications_router, prefix=settings.api_v1_prefix)
     app.include_router(plans_router, prefix=settings.api_v1_prefix)
-    app.include_router(payment_methods_router, prefix=settings.api_v1_prefix)
+    if settings.payment_provider == "SAFE_MOCK" and settings.environment in ("local", "test"):
+        app.include_router(payment_methods_router, prefix=settings.api_v1_prefix)
     app.include_router(payments_router, prefix=settings.api_v1_prefix)
     app.include_router(subscriptions_router, prefix=settings.api_v1_prefix)
     app.include_router(security_router, prefix=settings.api_v1_prefix)

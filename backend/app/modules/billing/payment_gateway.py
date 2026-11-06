@@ -9,6 +9,11 @@ from typing import Protocol
 from app.core.errors import UnprocessableError
 
 
+def mock_payments_enabled(environment: str, provider: str) -> bool:
+    """The simulated gateway is available only when explicitly selected locally."""
+    return provider == "SAFE_MOCK" and environment in ("local", "test")
+
+
 @dataclass(frozen=True)
 class TokenizedCard:
     provider_token: str

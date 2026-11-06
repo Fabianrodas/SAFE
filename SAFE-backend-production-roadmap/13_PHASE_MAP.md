@@ -88,7 +88,7 @@ Total estimado: **86 fases**. La cantidad no es arbitraria: cada fase busca un e
 74. `PROD-08` — Load/capacity tests contra RNF-01/02
 75. `PROD-09` — Scheduler, worker y transactional outbox
 76. `PROD-10` — Email reliability y templates
-77. `PROD-11` — Proveedor de pagos real y conciliación
+77. `PROD-11` — N/A por D06: usuario no autoriza cobros ni proveedor de pagos
 78. `PROD-12` — Backups, restore y PITR
 79. `PROD-13` — Privacidad, export/delete y retención
 80. `PROD-14` — CI/CD y quality gates

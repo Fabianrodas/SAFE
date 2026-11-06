@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
-from app.core.errors import NotFoundError, UnprocessableError
+from app.core.errors import NotFoundError, ServiceUnavailableError, UnprocessableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.billing.payment_checkout import (
     apply_mock_webhook,
@@ -17,6 +17,7 @@ from app.modules.billing.payment_checkout import (
     require_valid_mock_signature,
     start_checkout,
 )
+from app.modules.billing.payment_gateway import mock_payments_enabled
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.marketplace.payments import (
     marketplace_mock_checkout_enabled,
@@ -59,12 +60,19 @@ async def get_my_payments(uow: Uow, authenticated: CurrentSession) -> list[dict[
 )
 async def post_checkout_intent(
     payload: CheckoutRequest,
+    request: Request,
     response: Response,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=16, max_length=120)],
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
 ) -> dict[str, object]:
+    if not mock_payments_enabled(
+        request.app.state.settings.environment, request.app.state.settings.payment_provider
+    ):
+        raise ServiceUnavailableError(
+            "PAYMENT_PROVIDER_NOT_CONFIGURED", "El proveedor de pago todavía no está habilitado."
+        )
     payment, created = await start_checkout(
         uow.session, authenticated.user_id, idempotency_key, payload.plan_code
     )
@@ -87,7 +95,9 @@ async def post_mock_marketplace_payment_event(
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
 ) -> MarketplacePaymentStatusResponse:
-    if not marketplace_mock_checkout_enabled(request.app.state.settings.environment):
+    if not marketplace_mock_checkout_enabled(
+        request.app.state.settings.environment, request.app.state.settings.payment_provider
+    ):
         raise NotFoundError("PAYMENT_PROVIDER_NOT_FOUND", "No encontramos ese proveedor de pagos.")
     payment_status = await simulate_marketplace_payment_event(
         uow.session,
@@ -108,7 +118,9 @@ async def post_payment_webhook(
     uow: Uow,
     signature: Annotated[str | None, Header(alias="X-SAFE-Mock-Signature")] = None,
 ) -> dict[str, bool]:
-    if provider != "SAFE_MOCK" or request.app.state.settings.environment not in ("local", "test"):
+    if provider != "SAFE_MOCK" or not mock_payments_enabled(
+        request.app.state.settings.environment, request.app.state.settings.payment_provider
+    ):
         raise NotFoundError("PAYMENT_PROVIDER_NOT_FOUND", "No encontramos ese proveedor de pagos.")
     body = await request.body()
     if not body or len(body) > 16_384:

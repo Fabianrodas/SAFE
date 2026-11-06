@@ -22,6 +22,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 Environment = Literal["local", "test", "staging", "production"]
 UploadStorageBackend = Literal["local", "s3"]
+PaymentProvider = Literal["SAFE_MOCK", "NONE"]
 
 DB_URL_PREFIX = "postgresql://"
 ASYNC_DB_DRIVER = "postgresql+asyncpg://"
@@ -65,6 +66,8 @@ class Settings(BaseSettings):
     mfa_encryption_key: SecretStr | None = None
     frontend_base_url: str = "http://localhost:5173"
     email_sink_dir: Path = BACKEND_ROOT / ".email-sink"
+
+    payment_provider: PaymentProvider = "SAFE_MOCK"
 
     upload_storage_backend: UploadStorageBackend = "local"
     upload_storage_dir: Path = BACKEND_ROOT / ".private-uploads"
@@ -189,6 +192,10 @@ class Settings(BaseSettings):
     def _validate_deployment_invariants(self) -> Self:
         if self.is_production and self.debug:
             raise ValueError("SAFE_DEBUG no puede estar activo en producción")
+        if self.environment in ("staging", "production") and self.payment_provider != "NONE":
+            raise ValueError("Los cobros están deshabilitados en staging/production; use NONE")
+        if self.payment_provider == "SAFE_MOCK" and self.environment not in ("local", "test"):
+            raise ValueError("SAFE_MOCK solo está permitido en local/test; use NONE en despliegues")
         if self.environment in ("staging", "production"):
             if self.database_url is None:
                 raise ValueError(f"SAFE_DATABASE_URL es obligatoria en {self.environment}")

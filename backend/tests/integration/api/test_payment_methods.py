@@ -88,6 +88,33 @@ async def test_tokenizes_without_persisting_or_returning_pan_or_cvc(
         await _cleanup(db_session, user_id)
 
 
+async def test_no_payment_provider_hides_card_tokenization_routes(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_user(db_session)
+    settings = Settings(
+        _env_file=None,
+        database_url=migrated_database,
+        payment_provider="NONE",
+    )
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email)
+            response = await _add_card(client, csrf, pan="4242424242424242", cvc="123")
+
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "NOT_FOUND"
+        assert (
+            await db_session.scalar(
+                text("SELECT count(*) FROM public.metodo_pago WHERE usuario_id=:id"),
+                {"id": user_id},
+            )
+            == 0
+        )
+    finally:
+        await _cleanup(db_session, user_id)
+
+
 async def test_default_method_is_unique_switches_and_deletion_reassigns(
     migrated_database: str, db_session: AsyncSession
 ) -> None:

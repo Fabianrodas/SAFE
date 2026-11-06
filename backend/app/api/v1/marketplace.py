@@ -139,7 +139,9 @@ async def post_marketplace_checkout_intent(
     authenticated: CurrentSession,
     _: CsrfProtected,
 ) -> MarketplacePaymentStatusResponse:
-    simulacion_permitida = marketplace_mock_checkout_enabled(request.app.state.settings.environment)
+    simulacion_permitida = marketplace_mock_checkout_enabled(
+        request.app.state.settings.environment, request.app.state.settings.payment_provider
+    )
     if not simulacion_permitida:
         raise ServiceUnavailableError(
             "PAYMENT_PROVIDER_NOT_CONFIGURED",
@@ -176,7 +178,7 @@ async def get_marketplace_request_payment_status(
         session_id=authenticated.session_id,
         request_id=request_id,
         simulacion_permitida=marketplace_mock_checkout_enabled(
-            request.app.state.settings.environment
+            request.app.state.settings.environment, request.app.state.settings.payment_provider
         ),
     )
 
@@ -204,7 +206,9 @@ async def post_marketplace_reservation(
         ),
     ],
 ) -> MarketplaceReservationResponse:
-    if not marketplace_mock_checkout_enabled(request.app.state.settings.environment):
+    if not marketplace_mock_checkout_enabled(
+        request.app.state.settings.environment, request.app.state.settings.payment_provider
+    ):
         raise ServiceUnavailableError(
             "PAYMENT_PROVIDER_NOT_CONFIGURED",
             "El proveedor de pago de Marketplace todavÃ­a no estÃ¡ habilitado.",

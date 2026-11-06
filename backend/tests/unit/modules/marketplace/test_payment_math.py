@@ -32,6 +32,11 @@ def test_mock_checkout_is_disabled_outside_local_test_environments(environment: 
     assert marketplace_mock_checkout_enabled(environment) is False
 
 
+def test_mock_checkout_is_disabled_when_no_payment_provider_is_selected() -> None:
+    assert marketplace_mock_checkout_enabled("local", "NONE") is False
+    assert marketplace_mock_checkout_enabled("test", "NONE") is False
+
+
 @pytest.mark.parametrize(
     ("gross", "rate"),
     [

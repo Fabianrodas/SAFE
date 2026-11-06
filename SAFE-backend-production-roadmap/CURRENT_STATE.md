@@ -10,11 +10,19 @@
 - **Pruebas/verificación:** RED observado para la nueva plantilla y el envío best-effort previo. Suite backend **593/593** PASS en `safe_test`; pruebas focales de colaborador, reseñas, preferencias de ambos perfiles y plantillas **20/20**. Ruff, formato, mypy (175 módulos), compileall y `git diff --check` PASS. Sin migración nueva; no se cambió `safe_dev`.
 - **QA manual:** pendiente; el cambio no tiene superficie visual. El usuario puede validar con un pago Marketplace y una reseña con preferencia inmediata, y después observar el correo generado en el sink local. No se marca como QA manual realizada.
 - **Decisiones abiertas:** D07 proveedor productivo y D04 plantillas editables siguen abiertos/fuera de alcance. No se agregan batches para categorías configuradas como diaria/semanal/mensual; las notificaciones internas continúan disponibles aunque no se encole correo inmediato.
-- **Siguiente fase:** PROD-11 (77/86), proveedor de pagos real y conciliación.
+- **Decisión D06 (2026-11-06):** el usuario no quiere cobros. No habrá proveedor externo ni movimiento de dinero. PROD-11 queda fuera de alcance; `SAFE_MOCK` solo puede simular local/test y los despliegues deben usar `SAFE_PAYMENT_PROVIDER=NONE`.
+- **Siguiente fase:** PROD-12 (78/86), backups, restore y PITR.
+
+## PROD-11 — fuera de alcance por decisión D06 (2026-11-06)
+
+- El usuario decidió no integrar proveedores ni procesar cobros. No se harán pruebas UAT, checkout, webhooks, reembolsos ni conciliación externa.
+- `SAFE_MOCK` representa únicamente flujos simulados para desarrollo y test, sin mover dinero. `NONE` deshabilita checkout, tokenización y webhooks; se exige en staging y production.
+- La fila de PROD-11 se marca `N/A`, no como fase implementada ni como QA aprobada. Se retira el scaffolding Kushki no conectado que se había iniciado en esta rama.
+- El siguiente trabajo del roadmap es PROD-12.
 
 ## PROD-09 completada por agente: scheduler, worker y transactional outbox (75/86; 2026-11-01)
 
-- **D09:** el usuario autorizó outbox local respaldada por PostgreSQL, sin Redis/cola externa. Esto cierra solo el alcance local de la fase; D06 (pagos reales), D07 (correo productivo), operaciones/topología de producción y despliegue siguen pendientes.
+- **D09:** el usuario autorizó outbox local respaldada por PostgreSQL, sin Redis/cola externa. Esto cerró solo el alcance local de la fase. En la fecha de este checkpoint D06 aún estaba abierto; el 2026-11-06 el usuario lo cerró fuera de alcance al descartar cobros. D07 (correo productivo), operaciones/topología de producción y despliegue siguen pendientes.
 - **Migración:** `0033_transactional_outbox` agrega `outbox_event`, payload JSONB mínimo, claves de idempotencia únicas, disponibilidad, lease recuperable, intentos, estado/código de error y un índice parcial de pendientes. Upgrade desde cero, downgrade y re-upgrade comprobados contra `safe_test`; Alembic current/head `0033_transactional_outbox`.
 - **Scheduler/worker:** `python -m app.modules.notifications.worker` corre solo en `local/test`; cada día encola, por usuario con preferencias activas, tareas identificadas por fecha. `SKIP LOCKED` permite reclamo concurrente; lease de 5 minutos recupera crashes; backoff exponencial con máximo de 1 hora y estado `DEAD` después de diez intentos. Error persistido es código estable, sin texto de excepción.
 - **Transacción/entrega:** crear recordatorio de inbox y encolar email comparte la transacción de PostgreSQL. API informa `email_queued_count`; entrega se procesa fuera del request. Payload guarda solo IDs UUID; el worker vuelve a leer correo/título/mensaje. El sink local deriva nombre de archivo de SHA-256 de la clave idempotente y escribe de forma atómica/idempotente, evitando duplicado si cae después del efecto y antes del commit.

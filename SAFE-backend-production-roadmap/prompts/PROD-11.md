@@ -1,21 +1,5 @@
-# Prompt de ejecución — PROD-11
+# PROD-11 — excluida por D06
 
-Ejecuta **únicamente** la fase `PROD-11 — Proveedor de pagos real y conciliación`.
+Por decisión explícita del usuario del 2026-11-06, SAFE no tendrá proveedor externo de pagos ni procesará cobros. Esta fase no debe ejecutarse ni pedir credenciales. `SAFE_MOCK` se conserva solamente como simulación local/test; staging y production deben configurar `SAFE_PAYMENT_PROVIDER=NONE`.
 
-Antes de tocar código:
-1. lee `MASTER_PROMPT.md`, `STATUS_BOARD.md`, `CURRENT_STATE.md`;
-2. localiza `plans/PROD-11_*.md` y léelo completo;
-3. ejecuta baseline por consola;
-4. si existe un `DECISION GATE` no resuelto que afecte la implementación, pregunta al usuario y detente. No asumas.
-
-Durante la fase:
-- aplica TDD;
-- prueba primero por consola;
-- después corre regresión completa;
-- si hay integración visible, usa Chrome DevTools MCP para browser QA intensivo y revisa Console + Network;
-- no rompas ni rediseñes pantallas fuera de alcance;
-- no elimines mocks de otros módulos;
-- actualiza status/current state;
-- haz un solo commit enfocado;
-- marca WAITING_USER_QA;
-- entrégame pasos de QA manual y **detente**.
+La fila de PROD-11 está marcada N/A en `STATUS_BOARD.md`. El roadmap continúa en PROD-12. Reabrir PROD-11 solo si el usuario cambia expresamente esta decisión.

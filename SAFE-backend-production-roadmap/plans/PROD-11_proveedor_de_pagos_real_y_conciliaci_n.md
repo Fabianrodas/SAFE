@@ -1,5 +1,7 @@
 # PROD-11 — Proveedor de pagos real y conciliación
 
+> **FUERA DE ALCANCE por decisión del usuario (2026-11-06):** no integrar proveedor de pagos ni procesar cobros. D06 queda `CLOSED_FOR_SCOPE`. Mantener `SAFE_MOCK` solamente como simulación en local/test; staging y production deben usar `SAFE_PAYMENT_PROVIDER=NONE`. Esta fase no requiere checkout sandbox, webhooks reales, reembolsos ni conciliación de proveedor. No iniciar la lista de implementación abajo; reabrir solo ante nueva decisión explícita del usuario.
+
 > **Para agentes:** ejecutar una sola fase. Usar Superpowers `test-driven-development` cuando haya comportamiento nuevo, `systematic-debugging` ante fallos y `verification-before-completion` antes del commit.
 
 **Orden:** 77 de 86  
@@ -10,7 +12,7 @@
 
 ## Goal
 
-Sustituir mock por provider elegido, signature verification, refund/conciliation.
+Fuera de alcance por D06. No integrar proveedor ni procesar cobros. Las simulaciones SAFE_MOCK existentes solo se permiten en local/test.
 
 ## Superficies conocidas
 
