@@ -42,6 +42,11 @@ export type AdminManagedUser = {
 
 export type AdminManagedCompany = components['schemas']['AdminManagedCompany']
 export type AdminManagedCompaniesPage = components['schemas']['AdminManagedCompaniesPage']
+export type AccountDeletionRequest = components['schemas']['DeletionRequestView']
+export type AccountDeletionRequestState = AccountDeletionRequest['estado']
+export type AdminDeletionRequest = components['schemas']['AdminDeletionRequestItem']
+export type AdminDeletionRequestsPage = components['schemas']['AdminDeletionRequestsPage']
+export type AdminDeletionDecision = components['schemas']['DeletionRequestResolve']['decision']
 
 export type AdminManagedCollaborator = {
   id: string
@@ -2020,6 +2025,58 @@ export async function updateAdminManagedUserState(
   return getCompanyOpenApiResponse(() => apiClient.PATCH(
     '/api/v1/admin/management/users/{user_id}/state',
     { params: { path: { user_id: userId } }, body: { estado: state } },
+  ))
+}
+
+export async function getAccountDeletionRequest(): Promise<AccountDeletionRequest | null> {
+  const result = await getCompanyOpenApiResponse<{ solicitud: AccountDeletionRequest | null }>(() => apiClient.GET('/api/v1/account/deletion-request'))
+  return result.solicitud ?? null
+}
+
+export async function createAccountDeletionRequest(motivo?: string): Promise<AccountDeletionRequest> {
+  const result = await getCompanyOpenApiResponse<{ solicitud: AccountDeletionRequest | null }>(() => apiClient.POST(
+    '/api/v1/account/deletion-request',
+    { body: { confirmacion: 'ELIMINAR', motivo: motivo?.trim() || null } },
+  ))
+  if (!result.solicitud) throw new Error('No pudimos registrar la solicitud. Intenta nuevamente.')
+  return result.solicitud
+}
+
+export async function cancelAccountDeletionRequest(): Promise<AccountDeletionRequest> {
+  const result = await getCompanyOpenApiResponse<{ solicitud: AccountDeletionRequest | null }>(() => apiClient.POST('/api/v1/account/deletion-request/cancel'))
+  if (!result.solicitud) throw new Error('No pudimos cancelar la solicitud. Intenta nuevamente.')
+  return result.solicitud
+}
+
+export function getAdminDeletionRequests(input: {
+  page?: number
+  pageSize?: number
+  q?: string
+  state?: AccountDeletionRequestState
+} = {}): Promise<AdminDeletionRequestsPage> {
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/admin/deletion-requests',
+    {
+      params: {
+        query: {
+          page: input.page ?? 1,
+          page_size: input.pageSize ?? 10,
+          q: input.q?.trim() || undefined,
+          estado: input.state,
+        },
+      },
+    },
+  ))
+}
+
+export function resolveAdminDeletionRequest(
+  requestId: string,
+  decision: AdminDeletionDecision,
+  nota: string,
+): Promise<AccountDeletionRequest> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/admin/deletion-requests/{request_id}/resolve',
+    { params: { path: { request_id: requestId } }, body: { decision, nota } },
   ))
 }
 

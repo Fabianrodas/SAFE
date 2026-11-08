@@ -36,6 +36,7 @@ ADMIN_READ_ENDPOINTS = (
     "/api/v1/admin/applications",
     f"/api/v1/admin/applications/{uuid4()}",
     f"/api/v1/admin/applications/{uuid4()}/files/CV",
+    "/api/v1/admin/deletion-requests",
 )
 
 

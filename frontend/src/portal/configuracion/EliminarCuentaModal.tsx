@@ -1,36 +1,73 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAuth } from '@/auth/AuthContext'
+import { Textarea } from '@/components/ui/textarea'
 import { Dialog } from '@/components/ui/dialog'
 
 const TEXTO_CONFIRMACION = 'ELIMINAR'
+const MOTIVO_MAXIMO = 500
 
-export function EliminarCuentaModal({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
-  const navigate = useNavigate()
-  const { logout } = useAuth()
+export function EliminarCuentaModal({
+  abierto,
+  onCerrar,
+  onConfirmar,
+}: {
+  abierto: boolean
+  onCerrar: () => void
+  onConfirmar: (motivo: string) => Promise<void>
+}) {
   const [texto, setTexto] = useState('')
+  const [motivo, setMotivo] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState('')
 
   if (!abierto) return null
 
   const confirmado = texto === TEXTO_CONFIRMACION
 
-  const handleConfirmar = () => {
-    if (!confirmado) return
+  const cerrar = () => {
+    if (enviando) return
+    setTexto('')
+    setMotivo('')
+    setError('')
     onCerrar()
-    logout()
-    navigate('/')
+  }
+
+  const handleConfirmar = async () => {
+    if (!confirmado || enviando) return
+    setEnviando(true)
+    setError('')
+    try {
+      await onConfirmar(motivo)
+      setTexto('')
+      setMotivo('')
+      onCerrar()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos enviar la solicitud. Intenta nuevamente.')
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
-    <Dialog open={abierto} onClose={onCerrar} title="Eliminar cuenta" className="max-w-[460px]">
+    <Dialog open={abierto} onClose={cerrar} title="Solicitar eliminación de cuenta" className="max-w-[460px]">
       <p className="mt-2 text-sm leading-relaxed text-ink-700">
-        Se marcará tu cuenta para eliminación. Perderás acceso al portal, a tus empresas, cargas
-        financieras, indicadores, obligaciones y simulaciones. Escribe <strong>ELIMINAR</strong> para
+        Enviaremos tu solicitud al equipo SAFE para revisarla. Tu cuenta seguirá activa mientras tanto y
+        podrás cancelar la solicitud desde esta pantalla. Si se aprueba, la cuenta se desactivará; parte
+        del historial puede conservarse cuando la ley lo exija. Escribe <strong>ELIMINAR</strong> para
         confirmar.
       </p>
+      <div className="mt-4">
+        <Label htmlFor="eliminar-motivo">Motivo (opcional)</Label>
+        <Textarea
+          id="eliminar-motivo"
+          value={motivo}
+          maxLength={MOTIVO_MAXIMO}
+          onChange={(e) => setMotivo(e.target.value)}
+          className="mt-1.5"
+        />
+      </div>
       <div className="mt-4">
         <Label htmlFor="eliminar-texto">Escribe ELIMINAR</Label>
         <Input
@@ -41,12 +78,17 @@ export function EliminarCuentaModal({ abierto, onCerrar }: { abierto: boolean; o
           className="mt-1.5"
         />
       </div>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
       <div className="mt-5 flex justify-end gap-2.5">
-        <Button variant="outline" onClick={onCerrar}>
+        <Button variant="outline" onClick={cerrar} disabled={enviando}>
           Cancelar
         </Button>
-        <Button variant="destructive" disabled={!confirmado} onClick={handleConfirmar}>
-          Eliminar cuenta
+        <Button variant="destructive" disabled={!confirmado || enviando} onClick={() => void handleConfirmar()}>
+          {enviando ? 'Enviando…' : 'Enviar solicitud'}
         </Button>
       </div>
     </Dialog>

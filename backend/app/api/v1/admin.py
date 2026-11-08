@@ -124,6 +124,14 @@ from app.modules.identity.admin_authorization import (
     perform_admin_step_up,
     read_admin_authorization,
 )
+from app.modules.identity.deletion_requests import (
+    AdminDeletionRequestsPage,
+    DeletionRequestResolve,
+    DeletionRequestState,
+    DeletionRequestView,
+    list_deletion_requests,
+    resolve_deletion_request,
+)
 from app.modules.identity.schemas import MfaCodeRequest
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.professional_applications.files import PrivateObjectStorage
@@ -1072,6 +1080,44 @@ async def patch_managed_user_state(
         user_id=user_id,
         next_state=payload.estado,
         actor_id=authenticated.user_id,
+    )
+    await uow.commit()
+    return result
+
+
+@router.get(
+    "/deletion-requests",
+    response_model=AdminDeletionRequestsPage,
+    summary="Consultar solicitudes de eliminación de cuenta",
+)
+async def get_deletion_requests(
+    uow: Uow,
+    _access: AdminAccessRequired,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    estado: Annotated[DeletionRequestState | None, Query()] = None,
+) -> AdminDeletionRequestsPage:
+    return await list_deletion_requests(
+        uow.session, page=page, page_size=page_size, state=estado, search=q
+    )
+
+
+@router.post(
+    "/deletion-requests/{request_id}/resolve",
+    response_model=DeletionRequestView,
+    summary="Resolver una solicitud de eliminación sin borrar datos",
+)
+async def post_resolve_deletion_request(
+    request_id: UUID,
+    payload: DeletionRequestResolve,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> DeletionRequestView:
+    result = await resolve_deletion_request(
+        uow.session, request_id=request_id, payload=payload, actor_id=authenticated.user_id
     )
     await uow.commit()
     return result

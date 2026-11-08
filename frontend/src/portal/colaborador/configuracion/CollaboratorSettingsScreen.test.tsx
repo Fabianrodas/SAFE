@@ -36,7 +36,9 @@ vi.mock('@/api/public', () => ({
   enableMfa: vi.fn(),
   disableMfa: vi.fn(),
 }))
-vi.mock('./EliminarCuentaColaboradorModal', () => ({ EliminarCuentaColaboradorModal: () => null }))
+vi.mock('@/portal/configuracion/SolicitudEliminacionCuenta', () => ({
+  SolicitudEliminacionCuenta: () => <div data-testid="solicitud-eliminacion" />,
+}))
 
 const serverPreferences: CollaboratorNotificationPreferences = {
   items: [
@@ -226,11 +228,11 @@ describe('collaborator notification settings', () => {
     expect(mocks.logout).not.toHaveBeenCalled()
   })
 
-  it('keeps privacy actions disabled until the privacy roadmap phase exists', () => {
+  it('keeps export disabled and offers the reviewable deletion request', () => {
     renderSettings()
     expect(screen.getByRole('button', { name: 'Exportar mis datos' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Eliminar cuenta' })).toBeDisabled()
-    expect(screen.getByText(/PROD-13/)).toBeInTheDocument()
+    expect(screen.getByTestId('solicitud-eliminacion')).toBeInTheDocument()
+    expect(screen.queryByText(/PROD-13/)).not.toBeInTheDocument()
   })
 
   it('requires exactly six digits and preserves the MFA setup when confirmation fails', async () => {

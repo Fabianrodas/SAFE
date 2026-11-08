@@ -22,6 +22,47 @@ export interface paths {
         patch: operations["patch_account_api_v1_account_patch"];
         trace?: never;
     };
+    "/api/v1/account/deletion-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Deletion Request
+         * @description Última solicitud de eliminación del titular; `null` si nunca pidió una.
+         */
+        get: operations["get_deletion_request_api_v1_account_deletion_request_get"];
+        put?: never;
+        /**
+         * Post Deletion Request
+         * @description Registra una solicitud revisable. No borra datos ni cierra la sesión (D11).
+         */
+        post: operations["post_deletion_request_api_v1_account_deletion_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/deletion-request/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Cancel Deletion Request */
+        post: operations["post_cancel_deletion_request_api_v1_account_deletion_request_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/mfa": {
         parameters: {
             query?: never;
@@ -187,6 +228,40 @@ export interface paths {
         get: operations["get_admin_dashboard_metrics_endpoint_api_v1_admin_dashboard_metrics_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/deletion-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar solicitudes de eliminación de cuenta */
+        get: operations["get_deletion_requests_api_v1_admin_deletion_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/deletion-requests/{request_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolver una solicitud de eliminación sin borrar datos */
+        post: operations["post_resolve_deletion_request_api_v1_admin_deletion_requests__request_id__resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2592,6 +2667,65 @@ export interface components {
             /** Step Up Valid Until */
             step_up_valid_until: string | null;
         };
+        /** AdminDeletionRequestItem */
+        AdminDeletionRequestItem: {
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "PENDIENTE" | "CANCELADA" | "ATENDIDA" | "RECHAZADA";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Motivo */
+            motivo: string | null;
+            /** Nota Resolucion */
+            nota_resolucion: string | null;
+            /** Resuelto En */
+            resuelto_en: string | null;
+            usuario: components["schemas"]["AdminDeletionRequestUser"];
+        };
+        /** AdminDeletionRequestUser */
+        AdminDeletionRequestUser: {
+            /** Apellidos */
+            apellidos: string;
+            /** Correo */
+            correo: string;
+            /** Estado */
+            estado: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nombres */
+            nombres: string;
+            /**
+             * Rol
+             * @enum {string}
+             */
+            rol: "EMPRESA" | "COLABORADOR";
+        };
+        /** AdminDeletionRequestsPage */
+        AdminDeletionRequestsPage: {
+            /** Items */
+            items: components["schemas"]["AdminDeletionRequestItem"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
         /** AdminFinancialBenchmarkWrite */
         AdminFinancialBenchmarkWrite: {
             /**
@@ -4461,6 +4595,54 @@ export interface components {
             /** Csrf Token */
             csrf_token: string;
         };
+        /** DeletionRequestCreate */
+        DeletionRequestCreate: {
+            /**
+             * Confirmacion
+             * @constant
+             */
+            confirmacion: "ELIMINAR";
+            /** Motivo */
+            motivo?: string | null;
+        };
+        /** DeletionRequestEnvelope */
+        DeletionRequestEnvelope: {
+            solicitud: components["schemas"]["DeletionRequestView"] | null;
+        };
+        /** DeletionRequestResolve */
+        DeletionRequestResolve: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "ATENDIDA" | "RECHAZADA";
+            /** Nota */
+            nota: string;
+        };
+        /** DeletionRequestView */
+        DeletionRequestView: {
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "PENDIENTE" | "CANCELADA" | "ATENDIDA" | "RECHAZADA";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Motivo */
+            motivo: string | null;
+            /** Nota Resolucion */
+            nota_resolucion: string | null;
+            /** Resuelto En */
+            resuelto_en: string | null;
+        };
         /** DiagnosticCoverage */
         DiagnosticCoverage: {
             /** Available Indicators */
@@ -6150,6 +6332,88 @@ export interface operations {
             };
         };
     };
+    get_deletion_request_api_v1_account_deletion_request_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequestEnvelope"];
+                };
+            };
+        };
+    };
+    post_deletion_request_api_v1_account_deletion_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletionRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequestEnvelope"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequestEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_cancel_deletion_request_api_v1_account_deletion_request_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequestEnvelope"];
+                };
+            };
+        };
+    };
     mfa_disable_api_v1_account_mfa_delete: {
         parameters: {
             query?: never;
@@ -6480,6 +6744,75 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_deletion_requests_api_v1_admin_deletion_requests_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                q?: string | null;
+                estado?: ("PENDIENTE" | "CANCELADA" | "ATENDIDA" | "RECHAZADA") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeletionRequestsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_resolve_deletion_request_api_v1_admin_deletion_requests__request_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletionRequestResolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionRequestView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

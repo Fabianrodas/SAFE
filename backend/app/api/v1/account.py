@@ -19,6 +19,13 @@ from app.modules.identity.account import (
     update_account,
     update_preferences,
 )
+from app.modules.identity.deletion_requests import (
+    DeletionRequestCreate,
+    DeletionRequestEnvelope,
+    cancel_deletion_request,
+    create_deletion_request,
+    read_own_deletion_request,
+)
 from app.modules.identity.email import EmailAdapter
 from app.modules.identity.recovery import change_password
 from app.modules.identity.registration import is_duplicate_email_violation
@@ -229,3 +236,38 @@ async def mfa_disable(
     )
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
+
+
+@router.get("/deletion-request", response_model=DeletionRequestEnvelope)
+async def get_deletion_request(uow: Uow, authenticated: CurrentSession) -> DeletionRequestEnvelope:
+    """Última solicitud de eliminación del titular; `null` si nunca pidió una."""
+    return await read_own_deletion_request(uow.session, authenticated.user_id)
+
+
+@router.post(
+    "/deletion-request",
+    response_model=DeletionRequestEnvelope,
+    status_code=status.HTTP_201_CREATED,
+    responses={200: {"model": DeletionRequestEnvelope}},
+)
+async def post_deletion_request(
+    payload: DeletionRequestCreate,
+    response: Response,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> DeletionRequestEnvelope:
+    """Registra una solicitud revisable. No borra datos ni cierra la sesión (D11)."""
+    result, created = await create_deletion_request(uow.session, authenticated.user_id, payload)
+    await uow.commit()
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return result
+
+
+@router.post("/deletion-request/cancel", response_model=DeletionRequestEnvelope)
+async def post_cancel_deletion_request(
+    uow: Uow, authenticated: CurrentSession, _csrf: CsrfProtected
+) -> DeletionRequestEnvelope:
+    result = await cancel_deletion_request(uow.session, authenticated.user_id)
+    await uow.commit()
+    return result

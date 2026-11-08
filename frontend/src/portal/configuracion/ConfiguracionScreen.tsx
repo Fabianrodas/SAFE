@@ -27,7 +27,7 @@ import type { FrecuenciaResumen } from '@/portal/types'
 import type { PreferenciaUsuario } from '@/portal/types'
 import { DOCUMENTOS_LEGALES } from './catalogo'
 import { useTemaPreferencia } from './useTemaPreferencia'
-import { EliminarCuentaModal } from './EliminarCuentaModal'
+import { SolicitudEliminacionCuenta } from './SolicitudEliminacionCuenta'
 import { CompanyDataExport } from './CompanyDataExport'
 
 const OPCIONES_RESUMEN: { valor: FrecuenciaResumen; etiqueta: string }[] = [
@@ -63,7 +63,7 @@ function fromApiPreferences(value: UserPreferences): PreferenciaUsuario {
 export function ConfiguracionScreen() {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
-  const { preferencias, actualizarPreferencia, planActivoCodigo } = usePortalData()
+  const { preferencias, actualizarPreferencia, planActivoCodigo, isReadOnlyTour } = usePortalData()
   const [tema, setTema] = useTemaPreferencia()
   const [apiPreferencias, setApiPreferencias] = useState<PreferenciaUsuario | null>(null)
   const [preferenciasError, setPreferenciasError] = useState('')
@@ -73,7 +73,6 @@ export function ConfiguracionScreen() {
   const [pwd, setPwd] = useState<PasswordForm>({ actual: '', nueva: '', confirma: '' })
   const [pwdVisible, setPwdVisible] = useState(false)
   const [documentoAbierto, setDocumentoAbierto] = useState<string | null>(null)
-  const [eliminarAbierto, setEliminarAbierto] = useState(false)
   const [mfaSetupData, setMfaSetupData] = useState<MfaSetupResponse | null>(null)
   const [mfaPassword, setMfaPassword] = useState('')
   const [mfaCode, setMfaCode] = useState('')
@@ -472,14 +471,8 @@ export function ConfiguracionScreen() {
         <h2 className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
         <p className="mt-1.5 text-sm text-ink-600">Descarga datos disponibles de la empresa seleccionada como JSON.</p>
         <CompanyDataExport />
-        <div className="mt-3.5 flex flex-wrap gap-2.5">
-          <Button variant="destructive" onClick={() => setEliminarAbierto(true)}>
-            Eliminar cuenta
-          </Button>
-        </div>
+        <SolicitudEliminacionCuenta deshabilitado={isReadOnlyTour} />
       </section>
-
-      <EliminarCuentaModal abierto={eliminarAbierto} onCerrar={() => setEliminarAbierto(false)} />
     </section>
   )
 }

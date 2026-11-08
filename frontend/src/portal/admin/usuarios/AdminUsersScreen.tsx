@@ -26,8 +26,9 @@ import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { AdminTabs } from '@/portal/admin/components/ui/AdminTabs'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
 import { AdminApplicationsPanel } from './AdminApplicationsPanel'
+import { AdminDeletionRequestsPanel } from './AdminDeletionRequestsPanel'
 
-type UserTab = 'companies' | 'collaborators' | 'applications' | 'tour'
+type UserTab = 'companies' | 'collaborators' | 'applications' | 'deletions' | 'tour'
 type ManagedPage = AdminManagementPage<AdminManagedCompany | AdminManagedCollaborator | AdminManagedUser>
 type DetailTarget =
   | { kind: 'company'; record: AdminManagedCompany }
@@ -42,7 +43,8 @@ type PendingStateChange = {
   activeAppointments: number
 } | null
 
-const userTabs: UserTab[] = ['companies', 'collaborators', 'applications', 'tour']
+const userTabs: UserTab[] = ['companies', 'collaborators', 'applications', 'deletions', 'tour']
+const selfContainedTabs: UserTab[] = ['applications', 'deletions']
 const tabIsValid = (value: string | null): value is UserTab =>
   value !== null && userTabs.includes(value as UserTab)
 const pageSize = 10
@@ -83,7 +85,8 @@ export function AdminUsersScreen() {
   const [savingState, setSavingState] = useState(false)
   const [stateError, setStateError] = useState('')
   const requestKey = JSON.stringify([tab, page, deferredSearch, status, reloadNonce])
-  const loading = tab !== 'applications' && settledRequestKey !== requestKey && loadErrorKey !== requestKey
+  const selfContained = selfContainedTabs.includes(tab)
+  const loading = !selfContained && settledRequestKey !== requestKey && loadErrorKey !== requestKey
   const requestError = loadErrorKey === requestKey ? loadError : ''
 
   useEffect(() => {
@@ -92,7 +95,7 @@ export function AdminUsersScreen() {
   }, [requestedTab, setSearchParams])
 
   useEffect(() => {
-    if (tab === 'applications') {
+    if (selfContainedTabs.includes(tab)) {
       return
     }
     let current = true
@@ -168,7 +171,7 @@ export function AdminUsersScreen() {
       onSearch={(value) => { setSearch(value); setPage(1) }}
       searchLabel={`Buscar ${exportTitle}`}
       searchPlaceholder="Buscar por texto"
-      actions={tab === 'applications' ? undefined : <>
+      actions={selfContained ? undefined : <>
         <AdminButton size="sm" variant="ghost" onClick={resetFilters}><RefreshCcw aria-hidden="true" size={16} />Limpiar filtros</AdminButton>
         <AdminButton size="sm" onClick={() => downloadExcel(exportTitle, exportHeaders, rowsForExport, `safe-${tab}`)}><Download aria-hidden="true" size={16} />Exportar página</AdminButton>
       </>}
@@ -230,6 +233,7 @@ export function AdminUsersScreen() {
         { value: 'companies', label: 'Empresas', count: companyPage?.total },
         { value: 'collaborators', label: 'Colaboradores', count: collaboratorPage?.total },
         { value: 'applications', label: 'Solicitudes' },
+        { value: 'deletions', label: 'Eliminación de cuentas' },
         { value: 'tour', label: 'Usuarios sin empresa', count: userPage?.total },
       ]}>
         <div className="p-4">
@@ -251,7 +255,8 @@ export function AdminUsersScreen() {
           {tab === 'applications' ? <>
             <AdminApplicationsPanel />
           </> : null}
-          {tab !== 'applications' && !loading && !loadError && pageInfo && pageInfo.total_pages > 1 ? <div className="mt-4 flex items-center justify-between"><span>Página {pageInfo.page} de {pageInfo.total_pages} · {pageInfo.total} resultados</span><div className="flex gap-2"><AdminButton disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Anterior</AdminButton><AdminButton disabled={page >= pageInfo.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</AdminButton></div></div> : null}
+          {tab === 'deletions' ? <AdminDeletionRequestsPanel /> : null}
+          {!selfContained && !loading && !loadError && pageInfo && pageInfo.total_pages > 1 ? <div className="mt-4 flex items-center justify-between"><span>Página {pageInfo.page} de {pageInfo.total_pages} · {pageInfo.total} resultados</span><div className="flex gap-2"><AdminButton disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Anterior</AdminButton><AdminButton disabled={page >= pageInfo.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</AdminButton></div></div> : null}
         </div>
       </AdminTabs>
     </AdminCard>

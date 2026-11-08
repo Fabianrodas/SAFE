@@ -11,7 +11,7 @@
 
 ## Cobertura de rutas Admin
 
-`tests/integration/api/test_admin_authorization.py::test_admin_read_matrix_rejects_anonymous_and_non_admin_roles` recorre las 17 lecturas Admin del router: métricas, catálogos, auditoría, alertas, tutoriales, planes, permisos, postulaciones y gestión. Comprueba `401` para anónimo y `403 ADMIN_REQUIRED` para EMPRESA y COLABORADOR, incluidos IDs de tutorial, postulación y archivo.
+`tests/integration/api/test_admin_authorization.py::test_admin_read_matrix_rejects_anonymous_and_non_admin_roles` recorre las 18 lecturas Admin del router: métricas, catálogos, auditoría, alertas, tutoriales, planes, permisos, postulaciones, gestión y solicitudes de eliminación (PROD-13). Comprueba `401` para anónimo y `403 ADMIN_REQUIRED` para EMPRESA y COLABORADOR, incluidos IDs de tutorial, postulación y archivo.
 
 Las rutas Admin con escritura verifican además step-up y CSRF en sus suites de dominio. `test_admin_authorization.py` cubre MFA obligatorio, refresco de permisos DB por solicitud, TOTP replay/lockout y la prohibición de retirar MFA por la API general.
 
@@ -32,3 +32,11 @@ Los schemas de escritura rechazan campos administrados por servidor o ajenos al 
 ## Resultado de validación
 
 La matriz consolidada no sustituye los tests transaccionales de cada dominio. Se apoya en esas pruebas para las combinaciones ID/propiedad y añade una pasada común sobre cada lectura Admin para cerrar cobertura cross-role. La ejecución completa queda registrada en `CURRENT_STATE.md`.
+
+## Solicitudes de eliminación de cuenta (PROD-13 / D11)
+
+| Ruta | Quién | Reglas probadas |
+|---|---|---|
+| `GET/POST /api/v1/account/deletion-request`, `POST .../cancel` | EMPRESA y COLABORADOR titulares | `401` anónimo; CSRF obligatorio en escrituras; ADMIN recibe `403 DELETION_REQUEST_ROLE_FORBIDDEN`; payload con `estado`/`usuario_id` extra se rechaza (`422`); solo se opera sobre la cuenta de la sesión, sin ID en la ruta. |
+| `GET /api/v1/admin/deletion-requests` | ADMIN con MFA | Incluida en la matriz de lecturas Admin (`401`/`403 ADMIN_REQUIRED`); paginación acotada a 100. |
+| `POST /api/v1/admin/deletion-requests/{id}/resolve` | ADMIN con step-up | Sin step-up `403`; CSRF; nota obligatoria; ID inexistente `404`; solicitud ya resuelta `409`. `tests/integration/api/test_account_deletion_requests.py`. |
