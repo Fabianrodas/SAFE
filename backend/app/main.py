@@ -13,6 +13,7 @@ from app.api.middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
+from app.api.rate_limit import GlobalRateLimitMiddleware, TrustedProxyMiddleware
 from app.api.v1.account import router as account_router
 from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
@@ -81,6 +82,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         path=f"{settings.api_v1_prefix}/professional-applications",
         max_bytes=MAX_REQUEST_BYTES,
     )
+    # D64: dentro de los headers de seguridad y del request id, para que un 429
+    # también los lleve; fuera de las rutas, para frenar antes de tocar la DB.
+    app.add_middleware(
+        GlobalRateLimitMiddleware,
+        api_prefix=settings.api_v1_prefix,
+        limit_per_minute=settings.effective_rate_limit_per_minute,
+        exempt_prefixes=(f"{settings.api_v1_prefix}/health", "/metrics"),
+    )
     # El orden importa: el último añadido es el más externo. CORS debe envolver
     # todo para responder también los preflight y los errores.
     app.add_middleware(
@@ -92,6 +101,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         RequestContextMiddleware, telemetry=telemetry, api_prefix=settings.api_v1_prefix
     )
+    # Antes que todo lo demás: logs, auditoría y límites ven la IP real.
+    app.add_middleware(TrustedProxyMiddleware, trusted_proxies=settings.trusted_proxies)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

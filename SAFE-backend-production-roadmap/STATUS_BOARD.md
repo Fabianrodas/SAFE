@@ -9,7 +9,7 @@ El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida po
 | PROD-12 | En curso | Ensayo local con el esquema SAFE completo ya pasó (64 tablas, 2026-11-08). Falta elegir plataforma, backups programados/cifrados y demostrar PITR y RPO/RTO antes de producción. |
 | PROD-13 | Entregada por agente; QA de usuario pendiente | Exportación propia de cuenta y solicitudes de eliminación revisables (D11) implementadas y probadas. Plazos de retención y borrado irreversible quedan sujetos a revisión legal. |
 | PROD-14 | Diferida (D62) | CI/CD no se configura hasta nueva autorización. Mantener gates locales. |
-| PROD-15 | Pendiente | Definir hosting, dominio y proxies confiables (D21/D61); terminar runtime hardening y throttling global por IP. Preparación local permitida, sin contratar infraestructura. |
+| PROD-15 | Entregada localmente; QA de usuario pendiente | D64: VM + Docker Compose con Caddy/HTTPS, proxy de confianza, throttling por IP, imágenes sin root y apagado ordenado; smoke en Docker verificado. Falta dominio real (D21) y provisión de infraestructura. |
 | PROD-16 | Pendiente | Después de PROD-12/15: ensayos locales de recuperación de DB y correo. Excluir pagos por D06. |
 | PROD-17 | Pendiente | Después de PROD-15: recorridos E2E multi-perfil en navegador y entorno controlado. |
 | PROD-18 | Pendiente | Después de PROD-15: verificación adversarial de autorización, abuso, límites y configuración. |
@@ -22,5 +22,5 @@ El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida po
 - **D07 — Correo productivo:** proveedor y credenciales siguen pendientes; el sink local no demuestra entrega productiva.
 - **D11 — Retención/borrado:** cerrado para MVP (2026-11-08) con solicitudes revisables sin purga automática; plazos de retención y cualquier borrado irreversible siguen requiriendo revisión legal.
 - **D12 — Recuperación:** RPO ≤1 h y RTO ≤4 h son objetivos de diseño, no SLA ni capacidad productiva verificada.
-- **D21/D61 — Dominio/proxy:** faltan dominio/orígenes y topología de proxies confiables para cerrar el throttling global en producción.
+- **D21/D61/D64 — Dominio/proxy:** topología y throttling resueltos (D64); falta el dominio real y la provisión de la VM.
 - **D62 — CI:** diferido por decisión del usuario; no agregar workflows de CI hasta nueva autorización.

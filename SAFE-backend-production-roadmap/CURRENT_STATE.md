@@ -1,5 +1,27 @@
 # CURRENT STATE
 
+## PROD-15 entregada localmente por agente: contenedores, Caddy/HTTPS, proxy de confianza y throttling; dominio y provisión pendientes (81/86; 2026-11-08)
+
+- **D64 (usuario, opción recomendada):** una VM con Docker Compose. Caddy es el único proxy y termina HTTPS. La API es un solo proceso uvicorn y solo confía en la IP fija de Caddy. El throttling por IP vive en memoria (válido con un proceso). Dominio aún sin definir: `SAFE_DOMAIN`/`SAFE_CORS_ORIGINS` son obligatorias sin valor por defecto.
+- **Backend:**
+  - `TrustedProxyMiddleware` reescribe la IP cliente solo si el par es un proxy de confianza, tomando la primera IP no confiable desde la derecha de `X-Forwarded-For`; ante entradas inválidas usa el par. Así auditoría, sesiones y login obtienen la IP real.
+  - `GlobalRateLimitMiddleware` usa ventana fija por IP con LRU acotada. Responde 429 `RATE_LIMITED` con `Retry-After`, request id y headers de seguridad; `health` y OPTIONS quedan exentos.
+  - Settings `SAFE_TRUSTED_PROXIES` (rechaza `/0`) y `SAFE_GLOBAL_RATE_LIMIT_PER_MINUTE` (por defecto 0 en local/test y 600 en staging/production, donde 0 se rechaza).
+  - Los opcionales vacíos (`VAR=`) ahora cuentan como sin valor.
+- **Despliegue:**
+  - `backend/Dockerfile`: dependencias desde `uv.lock`, sin root, healthcheck de readiness, `--no-proxy-headers`, apagado ordenado.
+  - `frontend/Dockerfile`: build del SPA y servido por Caddy.
+  - `deploy/Caddyfile`: HTTPS, CSP/HSTS/headers, caché de assets, SPA fallback, `/metrics` 404 y límites de body/timeout.
+  - `deploy/compose.yaml`: red con subred fija, `migrate` antes de `api`, ClamAV, perfil `bundled-db`, solo lectura, `cap_drop` y `no-new-privileges`.
+  - `deploy/.env.example` y `PROD-15_DEPLOY_RUNBOOK.md`.
+- **Pruebas:**
+  - TDD RED observado para el módulo nuevo y para el endpoint vacío.
+  - Nuevas 8: spoofing sin proxy y desde un par no confiable, IP más a la derecha, IPv6, cabecera inválida, 429 no evadible, buckets separados tras el proxy, ventana/LRU y validación de settings.
+  - Backend **623/623**, `check.py` 7/7. Frontend **400/400**, build PASS, lint 0 errores/57 avisos preexistentes.
+- **Smoke test en Docker:** las imágenes construyen y `migrate` aplica la cadena completa. Se verificó HTTPS local, `http→https` 308, CSP/HSTS, readiness con DB, `/metrics` 404 y 429 con `X-Forwarded-For` falsificado. En Chrome no hubo violaciones de CSP ni errores, y el login funciona con cookies `Secure` + CSRF. SIGTERM da salida 0. El smoke detectó y se corrigieron dos fallos (endpoint S3 vacío, orden de `/metrics` en Caddy). Stack desechable eliminado.
+- **Pendiente:** dominio y correo ACME (D21), provisión de VM/S3/ClamAV con firmas, WAL/PITR (PROD-12), correo productivo (D07), y escaneo/publicación de imágenes (requiere CI, diferido por D62). QA manual al final por instrucción del usuario; no se marca como realizada.
+- **QA manual sugerida:** con Docker, seguir el smoke del runbook con `SAFE_DOMAIN=localhost`: abrir `https://localhost`, iniciar sesión, navegar y recargar un deep link, y comprobar que con un límite bajo aparece el mensaje "Demasiadas solicitudes".
+
 ## PROD-13 completada por agente: exportación de cuenta + solicitudes de eliminación; QA de usuario pendiente (79/86; 2026-11-08)
 
 - **Exportación propia de cuenta:** `GET /api/v1/account/export` (EMPRESA y COLABORADOR; ADMIN `403 ACCOUNT_EXPORT_ROLE_FORBIDDEN`) descarga `safe-cuenta-AAAA-MM-DD.json` (`safe-account-export/v1`) con cuenta, preferencias, aceptaciones legales, empresas propias con representante legal, perfil profesional con servicios, especialidades y preferencias de notificación, solicitudes de eliminación y sesiones recientes (≤500 filas por sección, límite de 4 MiB compartido, `no-store`, `nosniff`, `log_sistema` `DATA_EXPORT`/`ACCOUNT_EXPORT`). Excluye hashes de contraseña y de token, secreto MFA, estado step-up y rutas internas de CV/credencial/foto (solo indica si existen). Las finanzas, diagnósticos y simulaciones siguen en la exportación por empresa.

@@ -1,0 +1,61 @@
+# PROD-15 / D64: único reverse proxy. HTTPS automático para {$SAFE_DOMAIN}.
+# Sin `trusted_proxies`, Caddy descarta el X-Forwarded-For que envía el cliente
+# y pone la IP real; la API solo confía en esta red (SAFE_TRUSTED_PROXIES).
+{
+	email {$SAFE_ACME_EMAIL}
+	servers {
+		timeouts {
+			read_body 30s
+			read_header 10s
+			write 60s
+			idle 2m
+		}
+	}
+}
+
+{$SAFE_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'self' blob: https://www.google.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	# Métricas solo por la red interna (PROD-06); nunca públicas. Va en su
+	# propio `handle` porque `respond` se evalúa después de `handle`.
+	handle /metrics* {
+		respond 404
+	}
+
+	handle /api/v1/* {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy api:8000 {
+			health_uri /api/v1/health
+			health_interval 15s
+			lb_try_duration 5s
+		}
+	}
+
+	handle {
+		root * /srv
+		# Los assets llevan hash en el nombre; el HTML del SPA siempre se revalida.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@spa not path /assets/*
+		header @spa Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -11,6 +11,7 @@ credencial en el entorno y ningún sitio donde las dos puedan desalinearse.
 """
 
 from functools import lru_cache
+from ipaddress import IPv4Network, IPv6Network, ip_network
 from pathlib import Path
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
@@ -130,6 +131,37 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
+    # D64: redes de los proxies de confianza (Caddy en la red Compose). Vacío =
+    # no se confía en `X-Forwarded-For`. Formato `.env`: `172.30.0.0/24,10.0.0.1`.
+    trusted_proxies: Annotated[list[IPv4Network | IPv6Network], NoDecode] = []
+    # Solicitudes por minuto e IP en la API. `None` = 0 (apagado) en local/test y
+    # 600 en staging/production; en despliegues no puede ser 0.
+    global_rate_limit_per_minute: int | None = Field(default=None, ge=0, le=100_000)
+
+    @field_validator("trusted_proxies", mode="before")
+    @classmethod
+    def _split_trusted_proxies(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = [item.strip() for item in value.split(",") if item.strip()]
+        if isinstance(value, list):
+            return [ip_network(str(item), strict=False) for item in value]
+        return value
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _forbid_trusting_everyone(
+        cls, value: list[IPv4Network | IPv6Network]
+    ) -> list[IPv4Network | IPv6Network]:
+        if any(network.prefixlen == 0 for network in value):
+            raise ValueError("SAFE_TRUSTED_PROXIES no puede confiar en todas las direcciones")
+        return value
+
+    @property
+    def effective_rate_limit_per_minute(self) -> int:
+        if self.global_rate_limit_per_minute is not None:
+            return self.global_rate_limit_per_minute
+        return 600 if self.environment in ("staging", "production") else 0
+
     session_cookie_name: str = "safe_session"
     csrf_cookie_name: str = "safe_csrf"
     session_max_age_hours: int = Field(default=12, ge=1, le=24)
@@ -162,6 +194,14 @@ class Settings(BaseSettings):
         """Con credenciales, un comodín deja a cualquier sitio leer datos del usuario."""
         if "*" in value:
             raise ValueError("SAFE_CORS_ORIGINS no admite el comodín '*' con credenciales")
+        return value
+
+    @field_validator("upload_s3_endpoint_url", "otlp_traces_endpoint", "clamd_host", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        """Compose y los `.env` escriben `VAR=` para "sin valor"; eso no es un endpoint."""
+        if isinstance(value, str) and not value.strip():
+            return None
         return value
 
     @field_validator("database_url", "test_database_url")
@@ -197,6 +237,11 @@ class Settings(BaseSettings):
         if self.payment_provider == "SAFE_MOCK" and self.environment not in ("local", "test"):
             raise ValueError("SAFE_MOCK solo está permitido en local/test; use NONE en despliegues")
         if self.environment in ("staging", "production"):
+            if self.effective_rate_limit_per_minute == 0:
+                raise ValueError(
+                    "SAFE_GLOBAL_RATE_LIMIT_PER_MINUTE (global_rate_limit) debe ser mayor que 0 "
+                    f"en {self.environment}"
+                )
             if self.database_url is None:
                 raise ValueError(f"SAFE_DATABASE_URL es obligatoria en {self.environment}")
             if not self.cors_origins:

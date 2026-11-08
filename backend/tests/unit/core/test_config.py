@@ -164,3 +164,16 @@ def test_derived_urls_pick_the_right_driver_per_use() -> None:
 def test_require_database_url_fails_loudly_when_missing() -> None:
     with pytest.raises(RuntimeError, match="SAFE_DATABASE_URL"):
         Settings(_env_file=None).require_database_url()
+
+
+def test_blank_optional_endpoints_are_treated_as_unset() -> None:
+    """Compose pasa `VAR=` como cadena vacía; no debe convertirse en un endpoint."""
+    settings = Settings(
+        _env_file=None,
+        upload_s3_endpoint_url="",
+        otlp_traces_endpoint="  ",
+        clamd_host="",
+    )
+    assert settings.upload_s3_endpoint_url is None
+    assert settings.otlp_traces_endpoint is None
+    assert settings.clamd_host is None
