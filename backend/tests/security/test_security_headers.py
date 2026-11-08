@@ -14,6 +14,7 @@ PRODUCTION = {
     "upload_storage_backend": "s3",
     "upload_s3_bucket": "safe-private-test",
     "clamd_host": "clamav-test.internal",
+    "payment_provider": "NONE",
 }
 
 

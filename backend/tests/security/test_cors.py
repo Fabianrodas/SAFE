@@ -90,6 +90,7 @@ def test_production_requires_explicit_https_origins() -> None:
         "upload_storage_backend": "s3",
         "upload_s3_bucket": "safe-private-test",
         "clamd_host": "clamav-test.internal",
+        "payment_provider": "NONE",
     }
 
     with pytest.raises(ValidationError, match="SAFE_CORS_ORIGINS"):
