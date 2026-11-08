@@ -1,5 +1,6 @@
 """Endpoints autenticados para perfil, preferencias y MFA."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
@@ -7,9 +8,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.api.v1.auth import require_authenticated_session, require_current_session
+from app.core.audit import record_system_log
 from app.core.csrf import require_csrf_token
 from app.core.errors import ConflictError, ForbiddenError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.exports.account import build_account_export
 from app.modules.identity.account import (
     disable_mfa,
     enable_mfa,
@@ -271,3 +274,38 @@ async def post_cancel_deletion_request(
     result = await cancel_deletion_request(uow.session, authenticated.user_id)
     await uow.commit()
     return result
+
+
+@router.get(
+    "/export",
+    summary="Descargar la exportación JSON de los datos propios de la cuenta",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/json": {"schema": {"type": "object"}}}},
+        401: {"description": "Sesión requerida"},
+        403: {"description": "Las cuentas Admin no usan esta exportación"},
+        413: {"description": "Se superó el límite del recurso"},
+    },
+)
+async def download_account_export(
+    request: Request, uow: Uow, authenticated: CurrentSession
+) -> Response:
+    content = await build_account_export(uow.session, authenticated.user_id)
+    await record_system_log(
+        uow.session,
+        action="DATA_EXPORT",
+        module="ACCOUNT_EXPORT",
+        actor_id=authenticated.user_id,
+        ip=request.client.host if request.client is not None else None,
+    )
+    await uow.commit()
+    filename = f"safe-cuenta-{datetime.now(UTC).date().isoformat()}.json"
+    return Response(
+        content=content,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

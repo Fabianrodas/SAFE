@@ -1501,11 +1501,11 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
 export type CompanyExportKind = 'financial' | 'diagnostic' | 'simulation'
 
-export async function getCompanyExport(companyId: string, kind: CompanyExportKind): Promise<Blob> {
+async function downloadJsonExport(path: string): Promise<Blob> {
   let response: Response
   try {
     response = await fetch(
-      `${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/exports/${kind}`,
+      `${API_BASE_URL}${path}`,
       { credentials: 'include', headers: { Accept: 'application/json' } },
     )
   } catch {
@@ -1533,6 +1533,15 @@ export async function getCompanyExport(companyId: string, kind: CompanyExportKin
     )
   }
   return response.blob()
+}
+
+export function getCompanyExport(companyId: string, kind: CompanyExportKind): Promise<Blob> {
+  return downloadJsonExport(`/companies/${encodeURIComponent(companyId)}/exports/${kind}`)
+}
+
+/** Datos personales y de perfil de la cuenta en sesión (PROD-13). */
+export function getAccountExport(): Promise<Blob> {
+  return downloadJsonExport('/account/export')
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

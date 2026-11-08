@@ -36,6 +36,9 @@ vi.mock('@/api/public', () => ({
   enableMfa: vi.fn(),
   disableMfa: vi.fn(),
 }))
+vi.mock('@/portal/configuracion/AccountDataExport', () => ({
+  AccountDataExport: () => <button type="button">Exportar mis datos</button>,
+}))
 vi.mock('@/portal/configuracion/SolicitudEliminacionCuenta', () => ({
   SolicitudEliminacionCuenta: () => <div data-testid="solicitud-eliminacion" />,
 }))
@@ -228,9 +231,9 @@ describe('collaborator notification settings', () => {
     expect(mocks.logout).not.toHaveBeenCalled()
   })
 
-  it('keeps export disabled and offers the reviewable deletion request', () => {
+  it('offers the account export and the reviewable deletion request', () => {
     renderSettings()
-    expect(screen.getByRole('button', { name: 'Exportar mis datos' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Exportar mis datos' })).toBeEnabled()
     expect(screen.getByTestId('solicitud-eliminacion')).toBeInTheDocument()
     expect(screen.queryByText(/PROD-13/)).not.toBeInTheDocument()
   })

@@ -68,6 +68,7 @@ import {
   requestPasswordReset,
   resetPassword,
   getCompanyExport,
+  getAccountExport,
   submitProfessionalApplication,
   activateCollaboratorAccount,
   getMyCollaboratorProfile,
@@ -1191,6 +1192,36 @@ describe('company data export API', () => {
       code: 'EXPORT_RESOURCE_LIMIT',
       status: 413,
     })
+  })
+})
+
+describe('account data export API', () => {
+  it('downloads the session account export as a JSON Blob', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('{"formato":"safe-account-export/v1"}', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const blob = await getAccountExport()
+
+    expect(await blob.text()).toContain('safe-account-export/v1')
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/account/export',
+      { credentials: 'include', headers: { Accept: 'application/json' } },
+    )
+  })
+
+  it('surfaces the stable role error for admin accounts', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ error: { code: 'ACCOUNT_EXPORT_ROLE_FORBIDDEN', message: 'No disponible.' } }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+      ),
+    ))
+    await expect(getAccountExport()).rejects.toMatchObject({ code: 'ACCOUNT_EXPORT_ROLE_FORBIDDEN', status: 403 })
   })
 })
 

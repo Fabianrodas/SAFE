@@ -7,7 +7,7 @@ El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida po
 | Fase pendiente | Estado | Lo que falta |
 |---|---|---|
 | PROD-12 | En curso | Ensayo local con el esquema SAFE completo ya pasó (64 tablas, 2026-11-08). Falta elegir plataforma, backups programados/cifrados y demostrar PITR y RPO/RTO antes de producción. |
-| PROD-13 | Entregado por agente: solicitudes de eliminación; QA de usuario pendiente | D11 cerrado para MVP (2026-11-08). Solicitud revisable Empresa/Colaborador + revisión Admin con step-up implementadas y probadas. Pendiente: exportación propia de cuenta/colaborador (hoy solo existe la exportación por empresa) y plazos de retención con revisión legal. |
+| PROD-13 | Entregada por agente; QA de usuario pendiente | Exportación propia de cuenta y solicitudes de eliminación revisables (D11) implementadas y probadas. Plazos de retención y borrado irreversible quedan sujetos a revisión legal. |
 | PROD-14 | Diferida (D62) | CI/CD no se configura hasta nueva autorización. Mantener gates locales. |
 | PROD-15 | Pendiente | Definir hosting, dominio y proxies confiables (D21/D61); terminar runtime hardening y throttling global por IP. Preparación local permitida, sin contratar infraestructura. |
 | PROD-16 | Pendiente | Después de PROD-12/15: ensayos locales de recuperación de DB y correo. Excluir pagos por D06. |

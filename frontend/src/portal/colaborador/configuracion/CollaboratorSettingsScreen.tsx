@@ -22,6 +22,7 @@ import {
 import { CollaboratorMfaSettings } from './CollaboratorMfaSettings'
 import { useOwnCollaboratorNotificationPreferences } from './use-own-collaborator-notification-preferences'
 import { SolicitudEliminacionCuenta } from '@/portal/configuracion/SolicitudEliminacionCuenta'
+import { AccountDataExport } from '@/portal/configuracion/AccountDataExport'
 
 const FILAS_NOTIFICACION: { categoria: CollaboratorNotificationCategory; label: string }[] = [
   { categoria: 'NEW_REQUEST', label: 'Nuevas solicitudes de citas' },
@@ -368,12 +369,10 @@ export function CollaboratorSettingsScreen() {
       <section className="rounded-xl border border-line bg-surface p-4.5">
         <h2 className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
         <p className="mt-2 text-sm text-ink-700">
-          La exportación de datos del perfil profesional aún no está disponible. Puedes solicitar la
+          Descarga como JSON los datos de tu cuenta y perfil profesional. También puedes solicitar la
           eliminación de tu cuenta; el equipo SAFE revisará la solicitud.
         </p>
-        <div className="mt-3.5 flex flex-wrap gap-2.5">
-          <Button variant="outline" disabled>Exportar mis datos</Button>
-        </div>
+        <AccountDataExport />
         <SolicitudEliminacionCuenta />
       </section>
 

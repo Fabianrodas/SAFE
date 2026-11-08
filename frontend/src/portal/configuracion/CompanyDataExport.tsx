@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getCompanyExport, type CompanyExportKind } from '@/api/public'
 import { Button } from '@/components/ui/button'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { descargarArchivo } from './descargarArchivo'
 
 const EXPORT_OPTIONS: { value: CompanyExportKind; label: string }[] = [
   { value: 'financial', label: 'Finanzas' },
@@ -27,14 +28,7 @@ export function CompanyDataExport() {
     setFeedback(null)
     try {
       const blob = await getCompanyExport(empresaActiva.id, kind)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `safe-${kind}-${new Date().toISOString().slice(0, 10)}.json`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      descargarArchivo(blob, `safe-${kind}-${new Date().toISOString().slice(0, 10)}.json`)
       setFeedback({ message: 'La descarga comenzó.', error: false })
     } catch (error) {
       setFeedback({

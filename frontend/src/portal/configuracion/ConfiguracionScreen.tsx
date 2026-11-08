@@ -29,6 +29,7 @@ import { DOCUMENTOS_LEGALES } from './catalogo'
 import { useTemaPreferencia } from './useTemaPreferencia'
 import { SolicitudEliminacionCuenta } from './SolicitudEliminacionCuenta'
 import { CompanyDataExport } from './CompanyDataExport'
+import { AccountDataExport } from './AccountDataExport'
 
 const OPCIONES_RESUMEN: { valor: FrecuenciaResumen; etiqueta: string }[] = [
   { valor: 'NINGUNA', etiqueta: 'Ninguna' },
@@ -471,6 +472,8 @@ export function ConfiguracionScreen() {
         <h2 className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
         <p className="mt-1.5 text-sm text-ink-600">Descarga datos disponibles de la empresa seleccionada como JSON.</p>
         <CompanyDataExport />
+        <p className="mt-4 text-sm text-ink-600">Descarga como JSON los datos personales y de perfil de tu cuenta.</p>
+        <AccountDataExport deshabilitado={isReadOnlyTour} />
         <SolicitudEliminacionCuenta deshabilitado={isReadOnlyTour} />
       </section>
     </section>

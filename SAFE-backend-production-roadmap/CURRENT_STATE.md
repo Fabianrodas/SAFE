@@ -1,5 +1,13 @@
 # CURRENT STATE
 
+## PROD-13 completada por agente: exportación de cuenta + solicitudes de eliminación; QA de usuario pendiente (79/86; 2026-11-08)
+
+- **Exportación propia de cuenta:** `GET /api/v1/account/export` (EMPRESA y COLABORADOR; ADMIN `403 ACCOUNT_EXPORT_ROLE_FORBIDDEN`) descarga `safe-cuenta-AAAA-MM-DD.json` (`safe-account-export/v1`) con cuenta, preferencias, aceptaciones legales, empresas propias con representante legal, perfil profesional con servicios, especialidades y preferencias de notificación, solicitudes de eliminación y sesiones recientes (≤500 filas por sección, límite de 4 MiB compartido, `no-store`, `nosniff`, `log_sistema` `DATA_EXPORT`/`ACCOUNT_EXPORT`). Excluye hashes de contraseña y de token, secreto MFA, estado step-up y rutas internas de CV/credencial/foto (solo indica si existen). Las finanzas, diagnósticos y simulaciones siguen en la exportación por empresa.
+- **Frontend:** `AccountDataExport` ("Exportar mis datos") en Configuración Empresa (deshabilitado en Tour) y Colaborador (antes deshabilitado). Se extrajo `descargarArchivo` y `downloadJsonExport` para compartir la descarga con la exportación por empresa sin cambiar su contrato.
+- **Pruebas:** RED observado (404). Integración nueva 3/3 (contenido propio Empresa sin secretos ni datos de otra cuenta, cabeceras y log; Colaborador con servicios/especialidades sin ruta privada del CV; 401 anónimo y 403 Admin). Backend **615/615**, `check.py` 7/7. Frontend **400/400**, OpenAPI al día, build PASS, lint 0 errores/57 avisos preexistentes. Browser QA Playwright (Chrome local, actores QA desechables limpiados): 413 inyectado visible y recuperable, descarga real `safe-cuenta-2026-11-08.json` con la cuenta y 1 empresa y sin secretos.
+- **Estado de la fase:** con D11 cerrado, el alcance de PROD-13 (exportación, solicitud de eliminación revisable, auditoría) está entregado. Siguen fuera: plazos de retención y cualquier borrado irreversible, que requieren revisión legal. Por instrucción del usuario (2026-11-08) la QA manual se hará al final de todo; no se marca como realizada.
+- **QA manual adicional:** descargar "Exportar mis datos" como Empresa y como Colaborador y revisar que el JSON contiene tus datos y ninguno de otra cuenta; comprobar que en Tour el botón está deshabilitado.
+
 ## PROD-13 — solicitudes de eliminación revisables; QA de usuario pendiente (79/86; 2026-11-08)
 
 - **D11 cerrado para MVP** por decisión del usuario (opción recomendada): eliminar cuenta crea una solicitud persistida, auditada y revisable. No hay purga automática, borrado irreversible ni eliminación de historial financiero. No es una declaración de cumplimiento legal.

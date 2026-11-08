@@ -1,0 +1,41 @@
+import { useState } from 'react'
+import { getAccountExport } from '@/api/public'
+import { Button } from '@/components/ui/button'
+import { descargarArchivo } from './descargarArchivo'
+
+/** Exportación JSON de los datos personales y de perfil de la cuenta (PROD-13). */
+export function AccountDataExport({ deshabilitado = false }: { deshabilitado?: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState<{ message: string; error: boolean } | null>(null)
+
+  async function download() {
+    if (busy || deshabilitado) return
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const blob = await getAccountExport()
+      descargarArchivo(blob, `safe-cuenta-${new Date().toISOString().slice(0, 10)}.json`)
+      setFeedback({ message: 'La descarga comenzó.', error: false })
+    } catch (error) {
+      setFeedback({
+        message: error instanceof Error ? error.message : 'No pudimos crear la exportación. Intenta nuevamente.',
+        error: true,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-3.5">
+      <Button variant="outline" disabled={busy || deshabilitado} onClick={() => void download()}>
+        {busy ? 'Preparando…' : 'Exportar mis datos'}
+      </Button>
+      {feedback && (
+        <p role={feedback.error ? 'alert' : 'status'} className={`mt-1.5 text-sm ${feedback.error ? 'text-red-700' : 'text-ink-700'}`}>
+          {feedback.message}
+        </p>
+      )}
+    </div>
+  )
+}
