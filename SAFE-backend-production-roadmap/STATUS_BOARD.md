@@ -6,7 +6,7 @@ El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida po
 
 | Fase pendiente | Estado | Lo que falta |
 |---|---|---|
-| PROD-12 | En curso | Ensayo con `safe_test` mediante rol local dedicado de solo lectura; demostrar PITR en la plataforma elegida antes de producción. El restore sintético local ya pasó. |
+| PROD-12 | En curso | Ensayo local con el esquema SAFE completo ya pasó (64 tablas, 2026-11-08). Falta elegir plataforma, backups programados/cifrados y demostrar PITR y RPO/RTO antes de producción. |
 | PROD-13 | En curso: inventario | Resolver D11; ampliar exportación propia y conectar cualquier solicitud de borrado a un flujo persistido y revisable. No purgar automáticamente. |
 | PROD-14 | Diferida (D62) | CI/CD no se configura hasta nueva autorización. Mantener gates locales. |
 | PROD-15 | Pendiente | Definir hosting, dominio y proxies confiables (D21/D61); terminar runtime hardening y throttling global por IP. Preparación local permitida, sin contratar infraestructura. |

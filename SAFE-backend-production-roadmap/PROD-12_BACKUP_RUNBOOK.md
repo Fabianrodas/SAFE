@@ -21,6 +21,8 @@ El usuario `safe_app` de esta instalación no tiene permiso `USAGE`/lectura en `
 
 El 2026-11-06 se probó el runner completo contra una base sintética `safe_test` en loopback y un clúster restaurado efímero: **1 tabla, 3 filas, SHA-256 válido, conteos iguales y restauración confirmada**. También se inyectaron `PGHOSTADDR`/`PGSERVICE` hostiles y la conexión permaneció local. Esto verifica el mecanismo del runner, no el dump del esquema SAFE compartido; ese intento sigue pendiente por los permisos de `safe_app`.
 
+El 2026-11-08, en otra máquina del equipo donde `safe_app` sí lee `public` en `safe_test`, el ensayo pasó con el esquema SAFE completo: **64 tablas, 166 filas, SHA-256 válido, restauración verificada y conteos iguales**. La URL debe usar `127.0.0.1` (el runner rechaza `localhost`).
+
 ## Lo que falta para producción
 
 - El repositorio no configura un trabajo programado ni almacenamiento externo cifrado/retención. No se afirma que haya backups periódicos.
