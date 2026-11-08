@@ -4985,25 +4985,16 @@ export interface components {
              * @enum {string}
              */
             estado: "PENDIENTE_PAGO" | "PAGADA" | "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA";
-            /**
-             * Fecha Preferida
-             * Format: date
-             */
-            fecha_preferida: string;
+            /** Fecha Preferida */
+            fecha_preferida: string | null;
             /** Fecha Respuesta */
             fecha_respuesta: string | null;
-            /**
-             * Hold Expira At
-             * Format: date-time
-             */
-            hold_expira_at: string;
+            /** Hold Expira At */
+            hold_expira_at: string | null;
             /** Hold Vigente */
             hold_vigente: boolean;
-            /**
-             * Hora Preferida
-             * Format: time
-             */
-            hora_preferida: string;
+            /** Hora Preferida */
+            hora_preferida: string | null;
             /**
              * Id
              * Format: uuid
@@ -5015,7 +5006,7 @@ export interface components {
              */
             moneda: "USD";
             /** Monto Cotizado */
-            monto_cotizado: string;
+            monto_cotizado: string | null;
             /** Motivo Rechazo */
             motivo_rechazo: string | null;
             pago: components["schemas"]["MarketplaceCompanyRequestPayment"] | null;

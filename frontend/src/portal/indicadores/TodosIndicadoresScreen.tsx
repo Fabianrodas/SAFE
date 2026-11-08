@@ -29,7 +29,7 @@ const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
 
 export function TodosIndicadoresScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, registrosFinancieros } = usePortalData()
+  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
   const [busqueda, setBusqueda] = useState('')
   const [factorFiltro, setFactorFiltro] = useState<'todos' | FactorIndicador>('todos')
   const [semaforoFiltro, setSemaforoFiltro] = useState<'todos' | SemaforoIndicador>('todos')
@@ -44,6 +44,7 @@ export function TodosIndicadoresScreen() {
   const [recordsRetry, setRecordsRetry] = useState(0)
 
   useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getMyFinancialRecords()
       .then((rows: FinancialDraftRecord[]) => {
@@ -62,7 +63,7 @@ export function TodosIndicadoresScreen() {
         }
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, recordsRetry])
+  }, [empresaActiva.id, recordsRetry, companyContextLoading, companyContextUnavailable])
 
   const registros = registrosPersistidos?.companyId === empresaActiva.id
     ? registrosPersistidos.rows
@@ -71,6 +72,7 @@ export function TodosIndicadoresScreen() {
   const currentRecordId = registro?.id
 
   useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
     if (!currentRecordId || !/^[0-9a-f-]{36}$/i.test(currentRecordId)) return
     let cancelled = false
     getCompanyFinancialIndicators(empresaActiva.id, currentRecordId)
@@ -87,7 +89,7 @@ export function TodosIndicadoresScreen() {
         }
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, currentRecordId, retry])
+  }, [empresaActiva.id, currentRecordId, retry, companyContextLoading, companyContextUnavailable])
 
   // Memoize calcularIndicadores result on registro (MUST be unconditional, before early return)
   const indicadores = useMemo(() => {
@@ -132,6 +134,7 @@ export function TodosIndicadoresScreen() {
   if (!registro) {
     return (
       <section className="flex flex-col gap-4">
+        <h1 className="text-[28px] font-bold leading-tight">Todos los indicadores</h1>
         <button type="button" onClick={() => navigate('/app/indicadores')} className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500">
           ← Indicadores
         </button>

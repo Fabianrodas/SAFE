@@ -150,8 +150,7 @@ describe('AdminSettingsScreen', () => {
     fireEvent.change(screen.getByLabelText('Confirma contraseña nueva'), { target: { value: 'NewPassword123!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
     await waitFor(() => expect(changePassword).toHaveBeenCalledWith('CurrentPass123!', 'NewPassword123!'))
-    await waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce())
-    expect(await screen.findByTestId('location')).toHaveTextContent('/login?password_changed=1')
+    await waitFor(() => expect(mocks.logout).toHaveBeenCalledWith({ redirectTo: '/login?password_changed=1' }))
   })
 
   it('mantiene la sesión y muestra el error recuperable si falla el cambio de contraseña', async () => {

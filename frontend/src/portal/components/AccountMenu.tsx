@@ -45,8 +45,8 @@ export function AccountMenu({ onClose }: { onClose: () => void }) {
         role="menuitem"
         onClick={() => {
           onClose()
-          logout()
-          navigate('/')
+          // RequireAuth lleva a la portada: navegar aquí compite con su redirección a /login.
+          void logout({ redirectTo: '/' })
         }}
         className="block min-h-11 w-full rounded-lg px-2.5 text-left text-[13.5px] font-medium text-destructive hover:bg-surface"
       >

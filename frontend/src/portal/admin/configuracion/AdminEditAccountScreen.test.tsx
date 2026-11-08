@@ -101,8 +101,8 @@ describe('AdminEditAccountScreen', () => {
     await user.type(screen.getByLabelText('Correo electrónico'), 'nuevo@safe.ec')
     await user.type(screen.getByLabelText(/contraseña actual/i), 'clave-actual')
     await user.click(screen.getByRole('button', { name: /guardar cambios/i }))
-    await waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce())
-    expect(screen.getByLabelText('ruta actual')).toHaveTextContent('/login')
+    // RequireAuth lleva al destino indicado al borrar la sesión.
+    await waitFor(() => expect(mocks.logout).toHaveBeenCalledWith({ redirectTo: '/login' }))
   })
 
   it('muestra los errores del servidor y permite volver a guardar', async () => {

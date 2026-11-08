@@ -47,7 +47,8 @@ async function waitForStepAfter(previousStep: number): Promise<number> {
 
 test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores recuperables', async ({ page }) => {
   test.skip(!email || !password || !secret || !companyRuc || !tourEmail || !collaboratorEmail, 'run backend/tests/e2e/run_collaborator_browser.py')
-  test.setTimeout(90_000)
+  // Tres pasos TOTP distintos (login, suspender, reactivar) pueden sumar ~90 s de espera.
+  test.setTimeout(150_000)
 
   const pageErrors: string[] = []
   const managementResponses: Array<{ path: string; status: number }> = []

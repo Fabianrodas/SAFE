@@ -124,8 +124,7 @@ export function AdminSettingsScreen() {
     setPwdSaving(true)
     try {
       await changePassword(pwd.actual, pwd.nueva)
-      await logout()
-      navigate('/login?password_changed=1', { replace: true })
+      await logout({ redirectTo: '/login?password_changed=1' })
     } catch (error) { setPwdError(errorMessage(error, 'No pudimos cambiar la contraseña.')) }
     finally { setPwdSaving(false) }
   }

@@ -41,10 +41,17 @@ const FILTERS: { value: RequestFilter; label: string }[] = [
   })),
 ]
 
-function formatMoney(value: string): string {
+function formatMoney(value: string | null): string {
+  if (value === null) return 'Monto no disponible'
   const amount = Number(value)
   if (!Number.isFinite(amount)) return 'Monto no disponible'
   return new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(amount)
+}
+
+/** Fecha y hora preferidas; pueden faltar en solicitudes del flujo del colaborador. */
+function formatSlot(fecha: string | null, hora: string | null): string {
+  if (!fecha) return 'Por coordinar'
+  return hora ? `${formatDate(fecha)} · ${hora.slice(0, 5)}` : formatDate(fecha)
 }
 
 function formatDate(value: string): string {
@@ -94,7 +101,7 @@ function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
         <div>
           <dt className="text-xs text-ink-500">Fecha solicitada</dt>
           <dd className="font-medium text-ink-800">
-            {formatDate(request.fecha_preferida)} · {request.hora_preferida.slice(0, 5)}
+            {formatSlot(request.fecha_preferida, request.hora_preferida)}
           </dd>
         </div>
         <div>
@@ -158,7 +165,7 @@ function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Fecha preferida</dt>
             <dd className="mt-1 text-sm font-medium text-ink-900">
-              {formatDate(request.fecha_preferida)} · {request.hora_preferida.slice(0, 5)}
+              {formatSlot(request.fecha_preferida, request.hora_preferida)}
             </dd>
           </div>
           <div>

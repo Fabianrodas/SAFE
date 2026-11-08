@@ -144,7 +144,7 @@ def _request_projection(row: RowMapping) -> MarketplaceCompanyRequest:
         fecha_preferida=row["fecha_preferida"],
         hora_preferida=row["hora_preferida"],
         descripcion=row["descripcion"],
-        monto_cotizado=Decimal(row["monto_cotizado"]),
+        monto_cotizado=(None if row["monto_cotizado"] is None else Decimal(row["monto_cotizado"])),
         moneda="USD",
         hold_expira_at=row["hold_expira_at"],
         hold_vigente=bool(row["hold_vigente"]),

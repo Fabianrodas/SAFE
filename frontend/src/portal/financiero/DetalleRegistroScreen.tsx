@@ -65,6 +65,7 @@ export function DetalleRegistroScreen() {
   if (companyContextUnavailable) {
     return (
       <section role="alert" className="flex flex-col gap-4">
+        <h1 className="text-[28px] font-bold leading-tight">Registro financiero</h1>
         <p className="text-[14px] text-destructive">No pudimos verificar tu empresa activa. Vuelve a intentarlo desde Estados financieros.</p>
         <button
           type="button"
@@ -84,6 +85,7 @@ export function DetalleRegistroScreen() {
   if (!registro && error) {
     return (
       <section role="alert" className="flex flex-col gap-4">
+        <h1 className="text-[28px] font-bold leading-tight">Registro financiero</h1>
         <p className="text-[14px] text-destructive">No pudimos cargar este registro. Comprueba tu conexión e intenta de nuevo.</p>
         <button
           type="button"
@@ -106,6 +108,7 @@ export function DetalleRegistroScreen() {
   if (!registro) {
     return (
       <section className="flex flex-col gap-4">
+        <h1 className="text-[28px] font-bold leading-tight">Registro financiero</h1>
         <p className="text-[14px] text-ink-700">No se encontró ese registro financiero.</p>
         <button
           type="button"

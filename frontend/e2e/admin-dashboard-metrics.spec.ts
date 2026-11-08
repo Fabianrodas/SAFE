@@ -49,7 +49,9 @@ test('Admin dashboard loads real aggregate metrics and recovers from a temporary
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
   const statuses: number[] = []
-  let failFirstRead = true
+  // Se activa justo antes de navegar: tras el login la app ya pide métricas y
+  // consumiría el fallo simulado antes de que el test lo espere.
+  let failFirstRead = false
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
@@ -85,9 +87,17 @@ test('Admin dashboard loads real aggregate metrics and recovers from a temporary
   const loginStep = await nextTotpStep(Math.floor(Date.now() / 30_000))
   await page.locator('#login-mfa-code').fill(currentTotp(secret!, loginStep))
   const login = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login'))
+  // El login redirige al dashboard, que ya lee métricas: esperar esa lectura
+  // antes de activar el fallo simulado para el siguiente acceso.
+  const postLoginMetrics = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/admin/dashboard-metrics'),
+  )
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await login).status()).toBe(200)
+  await postLoginMetrics
 
+  statuses.length = 0
+  failFirstRead = true
   const initialMetrics = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/admin/dashboard-metrics'),
   )

@@ -7,7 +7,10 @@ import { expect, test } from '@playwright/test'
 const backendDirectory = path.resolve('..', 'backend')
 const sinkDirectory = process.env.SAFE_EMAIL_SINK_DIR ?? path.join(backendDirectory, '.email-sink')
 const cleanupScript = path.join(backendDirectory, 'scripts', 'cleanup_email_e2e.py')
-const python = path.join(backendDirectory, '.venv', 'Scripts', 'python.exe')
+// El venv usa `Scripts/python.exe` en Windows y `bin/python` en macOS/Linux.
+const python = process.env.SAFE_E2E_PYTHON ?? (process.platform === 'win32'
+  ? path.join(backendDirectory, '.venv', 'Scripts', 'python.exe')
+  : path.join(backendDirectory, '.venv', 'bin', 'python'))
 
 function totp(secret: string, timestamp = Date.now()): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'

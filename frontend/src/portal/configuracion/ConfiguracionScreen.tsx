@@ -141,8 +141,7 @@ export function ConfiguracionScreen() {
     try {
       if (mfaMode === 'setup') await enableMfa(mfaCode)
       else await disableMfa(mfaCode, mfaPassword)
-      await logout()
-      navigate('/login?mfa_updated=1', { replace: true })
+      await logout({ redirectTo: '/login?mfa_updated=1' })
     } catch (error) {
       setMfaError(error instanceof Error ? error.message : 'El codigo no es valido.')
     } finally {
@@ -165,8 +164,7 @@ export function ConfiguracionScreen() {
     }
     try {
       await changePassword(pwd.actual, pwd.nueva)
-      await logout()
-      navigate('/login?password_changed=1', { replace: true })
+      await logout({ redirectTo: '/login?password_changed=1' })
     } catch (error) {
       setPasswordError(error instanceof Error ? error.message : 'No pudimos cambiar la contrasena.')
     }

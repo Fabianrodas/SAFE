@@ -43,7 +43,7 @@ function formatBenchmark(row: FinancialIndicatorComparison['indicadores'][number
 
 export function CompararIndicadoresScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, registrosFinancieros } = usePortalData()
+  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
   const [persistedRecords, setPersistedRecords] = useState<{
     companyId: string
     rows: FinancialDraftRecord[]
@@ -59,6 +59,7 @@ export function CompararIndicadoresScreen() {
   const [comparisonRetry, setComparisonRetry] = useState(0)
 
   useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getMyFinancialRecords()
       .then((rows) => {
@@ -73,7 +74,7 @@ export function CompararIndicadoresScreen() {
         }
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, recordsRetry])
+  }, [empresaActiva.id, recordsRetry, companyContextLoading, companyContextUnavailable])
 
   const opciones = useMemo(() => {
     const fallbackRecords = registrosFinancieros[empresaActiva.id] ?? []
@@ -104,6 +105,7 @@ export function CompararIndicadoresScreen() {
   const comparisonLoading = Boolean(idA && idB && idA !== idB && !comparison && !comparisonError)
 
   useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
     if (!idA || !idB || idA === idB) return
     let cancelled = false
     getCompanyFinancialRecordComparison(empresaActiva.id, idA, idB)
@@ -114,11 +116,12 @@ export function CompararIndicadoresScreen() {
         if (!cancelled) setComparisonErrorKey(comparisonKey)
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, idA, idB, comparisonKey, comparisonRetry])
+  }, [empresaActiva.id, idA, idB, comparisonKey, comparisonRetry, companyContextLoading, companyContextUnavailable])
 
   if (opciones.length < 2) {
     return (
       <section className="flex flex-col gap-4">
+        <h1 className="text-[28px] font-bold leading-tight">Comparar indicadores</h1>
         {recordsApiError && (
           <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             <span>No pudimos cargar los periodos guardados.</span>

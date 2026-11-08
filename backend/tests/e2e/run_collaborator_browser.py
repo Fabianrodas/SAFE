@@ -9,6 +9,7 @@ import argparse
 import asyncio
 import hashlib
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -33,7 +34,7 @@ from app.modules.professional_applications.lifecycle import review_professional_
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_admin_authorization import MFA_KEY
-from tests.integration.api.test_auth_sessions import cleanup_user, create_user
+from tests.integration.api.test_auth_sessions import VALID_CREDENTIAL, cleanup_user, create_user
 from tests.integration.api.test_collaborator_activation import (
     _cleanup as cleanup_activation,
 )
@@ -53,10 +54,18 @@ def plan_browser_commands(
     production: bool,
     dashboard_only: bool = False,
     settings_only: bool = False,
+    specs: list[str] | None = None,
 ) -> list[list[str]]:
     test_command = [npm, "run", "test:e2e"]
     build_command = [npm, "run", "build:ci"]
-    if settings_only:
+    if specs:
+        invalid = [
+            spec for spec in specs if not re.fullmatch(r"e2e/[A-Za-z0-9_.-]+\.spec\.ts", spec)
+        ]
+        if invalid:
+            raise ValueError(f"Specs must be files inside e2e/: {invalid}")
+        test_command += ["--", *specs]
+    elif settings_only:
         test_command += ["--", "e2e/admin-settings.spec.ts"]
     elif dashboard_only:
         test_command += ["--", "e2e/admin-dashboard-metrics.spec.ts"]
@@ -187,6 +196,7 @@ async def run(
     production: bool = False,
     dashboard_only: bool = False,
     settings_only: bool = False,
+    specs: list[str] | None = None,
 ) -> int:
     temporary_storage = tempfile.TemporaryDirectory(prefix="safe-admin-review-e2e-")
     temporary_root = Path(temporary_storage.name).resolve()
@@ -218,6 +228,8 @@ async def run(
             admin_email = None
             review_applicant_email = None
             management_admin_email = management_admin_secret = None
+            settings_admin_id: UUID | None = None
+            settings_admin_email = settings_admin_secret = None
             tutorial_admin_email = tutorial_admin_secret = None
             application_admin_email = application_admin_secret = None
             company_user_id = company_id = service_id = None
@@ -260,6 +272,17 @@ async def run(
                         "secret": management_admin_secret,
                         "key": MFA_KEY,
                     },
+                )
+                # admin-settings cambia la contraseña de su actor: necesita uno propio para
+                # no dejar sin acceso a los specs que usan el admin de gestión (PROD-17).
+                settings_admin_id, settings_admin_email = await _create_actor(session, "ADMIN")
+                settings_admin_secret = new_secret()
+                await session.execute(
+                    text(
+                        "UPDATE public.usuario SET mfa_secret_enc=pgp_sym_encrypt(:secret,:key),"
+                        "mfa_habilitado=true,mfa_last_used_step=NULL WHERE usuario_id=:id"
+                    ),
+                    {"id": settings_admin_id, "secret": settings_admin_secret, "key": MFA_KEY},
                 )
                 operations_incident_id = uuid4()
                 await session.execute(
@@ -605,9 +628,9 @@ async def run(
                     SAFE_E2E_OPERATIONS_INCIDENT_ID=str(operations_incident_id),
                     SAFE_E2E_OPERATIONS_INCIDENT_CODE=operations_incident_code,
                     SAFE_E2E_OPERATIONS_ALERT_IP=operations_alert_ip,
-                    SAFE_E2E_DASHBOARD_ADMIN_EMAIL=management_admin_email,
+                    SAFE_E2E_DASHBOARD_ADMIN_EMAIL=settings_admin_email,
                     SAFE_E2E_DASHBOARD_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
-                    SAFE_E2E_DASHBOARD_ADMIN_TOTP_SECRET=management_admin_secret,
+                    SAFE_E2E_DASHBOARD_ADMIN_TOTP_SECRET=settings_admin_secret,
                     SAFE_E2E_SIMULATION_RESULT_CODE="E2E_RESULT",
                     SAFE_E2E_TUTORIAL_ADMIN_EMAIL=tutorial_admin_email,
                     SAFE_E2E_TUTORIAL_ADMIN_PASSWORD=_ADMIN_BROWSER_PASSWORD,
@@ -628,6 +651,8 @@ async def run(
                     SAFE_E2E_SHARED_TUTORIAL_TITLE=shared_tutorial_title,
                     SAFE_E2E_COMPANY_TUTORIAL_TITLE=company_tutorial_title,
                     SAFE_E2E_COMPANY_RUC=company_ruc,
+                    SAFE_E2E_COMPANY_EMAIL=company_email,
+                    SAFE_E2E_COMPANY_PASSWORD=VALID_CREDENTIAL,
                     SAFE_E2E_TOUR_USER_EMAIL=tour_email,
                     SAFE_E2E_DRAFT_TUTORIAL_TITLE=draft_tutorial_title,
                     SAFE_E2E_ACTIVATION_EMAIL=activation_email,
@@ -647,6 +672,7 @@ async def run(
                     production=production,
                     dashboard_only=dashboard_only,
                     settings_only=settings_only,
+                    specs=specs,
                 ):
                     command_environment = environment
                     if production and command[1:3] == ["run", "test:e2e"]:
@@ -768,6 +794,8 @@ async def run(
                             await cleanup_user(session, tour_user_id)
                         if management_admin_id is not None:
                             await cleanup_user(session, management_admin_id)
+                        if settings_admin_id is not None:
+                            await cleanup_user(session, settings_admin_id)
                         if tutorial_admin_id is not None:
                             await cleanup_user(session, tutorial_admin_id)
                         if application_admin_id is not None:
@@ -795,6 +823,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Run only the Admin settings browser test.",
     )
+    parser.add_argument(
+        "--spec",
+        action="append",
+        dest="specs",
+        help="Run only this Playwright spec (repeatable), e.g. e2e/plans.spec.ts.",
+    )
     arguments = parser.parse_args()
     raise SystemExit(
         asyncio.run(
@@ -803,6 +837,7 @@ if __name__ == "__main__":
                 production=arguments.production,
                 dashboard_only=arguments.dashboard_only,
                 settings_only=arguments.settings_only,
+                specs=arguments.specs,
             )
         )
     )

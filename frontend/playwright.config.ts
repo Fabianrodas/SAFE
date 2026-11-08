@@ -1,8 +1,14 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const browserPath =
-  process.env.SAFE_PLAYWRIGHT_CHROME ??
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+const defaultChrome: Record<string, string> = {
+  win32: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  linux: '/usr/bin/google-chrome',
+}
+const browserPath = process.env.SAFE_PLAYWRIGHT_CHROME ?? defaultChrome[process.platform]
+const backendPython = process.platform === 'win32'
+  ? '..\\backend\\.venv\\Scripts\\python.exe'
+  : '../backend/.venv/bin/python'
 const backendPort = process.env.SAFE_PLAYWRIGHT_API_PORT ?? '18000'
 const frontendPort = process.env.SAFE_PLAYWRIGHT_FRONTEND_PORT ?? '15173'
 const productionPreview = process.env.SAFE_PLAYWRIGHT_PRODUCTION === '1'
@@ -21,12 +27,18 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: `http://localhost:${frontendPort}`,
-    launchOptions: { executablePath: browserPath },
+    launchOptions: {
+      executablePath: browserPath,
+      // La suite no depende de internet: cualquier host salvo localhost falla al
+      // instante (fuentes, fotos de relleno, mapas), así un tercero lento no puede
+      // colgar `load`/`reload` ni volver intermitente un test (PROD-17).
+      args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
+    },
     trace: 'retain-on-failure',
   },
   webServer: externalServers ? [] : [
     {
-      command: `..\\backend\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host localhost --port ${backendPort}`,
+      command: `${backendPython} -m uvicorn app.main:app --host localhost --port ${backendPort}`,
       cwd: '../backend',
       url: `http://localhost:${backendPort}/api/v1/health`,
       reuseExistingServer: false,

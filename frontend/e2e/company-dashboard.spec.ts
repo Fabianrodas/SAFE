@@ -59,6 +59,7 @@ const emptyDashboard = {
 
 test('carga el agregado persistido, recupera errores y refresca al cambiar de empresa', async ({ page }) => {
   let companyACalls = 0
+  let failDiagnostic = true
   const dashboardCalls: string[] = []
   const diagnosticCalls: string[] = []
   const pageErrors: string[] = []
@@ -85,7 +86,9 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
       const companyId = url.pathname.split('/')[4]!
       diagnosticCalls.push(companyId)
       if (companyId === 'dashboard-company-a') {
-        if (diagnosticCalls.filter((id) => id === companyId).length <= 2) {
+        // Falla hasta que el usuario pulsa reintentar: no depender de cuántas veces
+        // monte el efecto (StrictMode en dev hace dos llamadas, el build una).
+        if (failDiagnostic) {
           return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
         }
         return route.fulfill({ json: {
@@ -130,6 +133,7 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
 
   await page.goto('/app/dashboard')
   await expect(page.getByRole('alert', { name: 'diagnostic-load-error' })).toBeVisible()
+  failDiagnostic = false
   await page.getByRole('button', { name: 'Reintentar diagnóstico' }).click()
   await expect(page.getByText('78.26% de indicadores con valor disponible')).toBeVisible()
   await expect(page.getByText('No se generó un puntaje de salud')).toBeVisible()

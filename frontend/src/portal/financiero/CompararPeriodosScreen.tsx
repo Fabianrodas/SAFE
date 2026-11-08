@@ -61,6 +61,7 @@ export function CompararPeriodosScreen() {
   if (opciones.length < 2 || !registroA || !registroB) {
     return (
       <section className="flex flex-col gap-4">
+        <h1 className="text-[28px] font-bold leading-tight">Comparar periodos</h1>
         <p className="text-[14px] text-ink-700">
           Necesitas al menos 2 periodos vigentes o reemplazados para comparar.
         </p>

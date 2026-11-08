@@ -7624,9 +7624,16 @@
             "type": "string"
           },
           "fecha_preferida": {
-            "format": "date",
-            "title": "Fecha Preferida",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Preferida"
           },
           "fecha_respuesta": {
             "anyOf": [
@@ -7641,18 +7648,32 @@
             "title": "Fecha Respuesta"
           },
           "hold_expira_at": {
-            "format": "date-time",
-            "title": "Hold Expira At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Expira At"
           },
           "hold_vigente": {
             "title": "Hold Vigente",
             "type": "boolean"
           },
           "hora_preferida": {
-            "format": "time",
-            "title": "Hora Preferida",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hora Preferida"
           },
           "id": {
             "format": "uuid",
@@ -7665,9 +7686,16 @@
             "type": "string"
           },
           "monto_cotizado": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Monto Cotizado",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monto Cotizado"
           },
           "motivo_rechazo": {
             "anyOf": [

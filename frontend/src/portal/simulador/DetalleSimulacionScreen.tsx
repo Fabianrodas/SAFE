@@ -17,6 +17,7 @@ export function DetalleSimulacionScreen() {
   if (!simulacion) {
     return (
       <section className="flex flex-col gap-4">
+        <h1 className="text-[28px] font-bold leading-tight">Simulación</h1>
         <p className="text-[14px] text-ink-700">No se encontró esa simulación.</p>
         <button
           type="button"

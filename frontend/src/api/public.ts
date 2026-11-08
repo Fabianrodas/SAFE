@@ -637,12 +637,13 @@ export type MarketplaceRequestState = MarketplacePaymentStatusResponse['solicitu
 export type MarketplaceCompanyRequestDto = {
   id: string
   estado: MarketplaceRequestState
-  fecha_preferida: string
-  hora_preferida: string
+  // Pueden faltar en solicitudes del flujo del colaborador o heredadas (PROD-17).
+  fecha_preferida: string | null
+  hora_preferida: string | null
   descripcion: string
-  monto_cotizado: string
+  monto_cotizado: string | null
   moneda: 'USD'
-  hold_expira_at: string
+  hold_expira_at: string | null
   hold_vigente: boolean
   created_at: string
   fecha_respuesta: string | null

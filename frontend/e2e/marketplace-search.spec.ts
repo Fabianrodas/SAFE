@@ -622,7 +622,10 @@ test('filtra solicitudes rechazadas, muestra reembolso y protege contacto en el 
   await page.getByLabel('Filtrar por estado').selectOption('RECHAZADA')
   await page.getByRole('link', { name: 'Ver seguimiento' }).click()
   await expect(page).toHaveURL(/\/app\/marketplace\/solicitudes\/request-marketplace-1$/)
-  await expect(page.getByText('Rechazada')).toBeVisible()
+  // La ruta de detalle se carga en diferido: esperar su encabezado antes de leer
+  // el estado, porque la lista sigue montada mientras llega el chunk.
+  await expect(page.getByRole('heading', { name: 'Seguimiento de solicitud' })).toBeVisible()
+  await expect(page.getByRole('main').getByText('Rechazada', { exact: true })).toBeVisible()
   await expect(page.getByText('No puedo atender el horario.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Estado del pago' })).toBeVisible()
   await expect(page.getByText('REEMBOLSADO')).toBeVisible()

@@ -53,8 +53,7 @@ export function AdminEditAccountScreen() {
         ciudad: account.ciudad,
       })
       if (changedEmail && !account.email_verified) {
-        await logout()
-        navigate('/login', { replace: true })
+        await logout({ redirectTo: '/login' })
         return
       }
       navigate('/app/configuracion')

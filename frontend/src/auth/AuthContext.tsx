@@ -24,7 +24,9 @@ type AuthContextValue = {
   user: AuthUser | null
   isLoading: boolean
   login: (user: AuthUser) => void
-  logout: () => Promise<void>
+  /** `redirectTo` fija adónde lleva RequireAuth tras un cierre voluntario. */
+  logout: (options?: { redirectTo?: string }) => Promise<void>
+  signOutRedirect: string | null
   updateUser: (patch: Partial<Pick<AuthUser, 'nombres' | 'apellidos' | 'correo' | 'telefono' | 'pais' | 'ciudad'>>) => void
   toggleMfa: () => void
 }
@@ -72,6 +74,7 @@ function loadCurrentSession(): Promise<AuthUser | null> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [signOutRedirect, setSignOutRedirect] = useState<string | null>(null)
   const authFlowVersion = useRef(0)
 
   useEffect(() => {
@@ -89,18 +92,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = (nextUser: AuthUser) => {
     authFlowVersion.current += 1
+    setSignOutRedirect(null)
     setUser(nextUser)
     setIsLoading(false)
   }
 
-  const logout = async () => {
+  const logout = async (options?: { redirectTo?: string }) => {
     authFlowVersion.current += 1
-    setUser(null)
     try {
+      // Primero se invalida la sesión en el servidor: si la UI redirigiera antes,
+      // la navegación podría cancelar el POST y la cookie seguiría siendo válida.
       await logoutAccount()
     } catch {
       // Una caída de red no debe conservar la identidad en memoria del navegador.
     } finally {
+      // Destino y usuario en el mismo render: RequireAuth decide sin competir con
+      // una navegación en transición.
+      setSignOutRedirect(options?.redirectTo ?? null)
       setUser(null)
     }
   }
@@ -121,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, updateUser, toggleMfa }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, signOutRedirect, updateUser, toggleMfa }}>
       {children}
     </AuthContext.Provider>
   )

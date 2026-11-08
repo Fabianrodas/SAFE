@@ -184,3 +184,40 @@ async def test_company_request_detail_is_private_and_requires_company_role(
             from tests.integration.api.test_company_registration import _cleanup_registration
 
             await _cleanup_registration(db_session, foreign_user_id, foreign_company_id)
+
+
+@pytest.mark.asyncio
+async def test_company_requests_tolerate_rows_without_hold_or_preferred_slot(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    """PROD-17: la DB permite NULL en ventana/fecha/hora/monto (flujos del colaborador y
+    datos heredados). Una sola fila así no debe tumbar el listado con 500."""
+    async with _prepared_paid_marketplace(migrated_database, db_session) as fixture:
+        legacy_id = uuid4()
+        await db_session.execute(
+            text(
+                "INSERT INTO public.solicitud_contacto "
+                "(solicitud_contacto_id,empresa_id,colaborador_id,servicio_id,descripcion,estado) "
+                "VALUES (:id,:company,:collaborator,:service,'Solicitud heredada','ENVIADA')"
+            ),
+            {
+                "id": legacy_id,
+                "company": UUID(str(fixture["company_id"])),
+                "collaborator": fixture["professional_id"],
+                "service": fixture["service_id"],
+            },
+        )
+        await db_session.commit()
+
+        listing = await fixture["client"].get("/api/v1/marketplace/requests?page=1&page_size=10")
+        detail = await fixture["client"].get(f"/api/v1/marketplace/requests/{legacy_id}")
+
+        assert listing.status_code == 200, listing.text
+        item = next(i for i in listing.json()["items"] if i["id"] == str(legacy_id))
+        assert item["hold_expira_at"] is None
+        assert item["hold_vigente"] is False
+        assert item["fecha_preferida"] is None
+        assert item["hora_preferida"] is None
+        assert item["monto_cotizado"] is None
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["estado"] == "ENVIADA"

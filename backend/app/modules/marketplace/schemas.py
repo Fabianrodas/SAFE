@@ -307,12 +307,13 @@ class MarketplaceCompanyRequest(BaseModel):
 
     id: UUID
     estado: MarketplaceRequestState
-    fecha_preferida: date
-    hora_preferida: time
+    fecha_preferida: date | None
+    hora_preferida: time | None
     descripcion: str
-    monto_cotizado: Decimal
+    monto_cotizado: Decimal | None
     moneda: Literal["USD"]
-    hold_expira_at: datetime
+    # La DB los admite NULL (solicitudes del flujo colaborador y datos heredados).
+    hold_expira_at: datetime | None
     hold_vigente: bool
     created_at: datetime
     fecha_respuesta: datetime | None

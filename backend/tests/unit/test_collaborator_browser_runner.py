@@ -103,3 +103,29 @@ def test_production_browser_run_refuses_to_reuse_an_occupied_local_port(monkeypa
                     "SAFE_PLAYWRIGHT_FRONTEND_PORT": "15182",
                 }
             )
+
+
+def test_explicit_specs_run_only_the_requested_files() -> None:
+    assert plan_browser_commands(
+        "npm",
+        all_tests=False,
+        production=True,
+        specs=["e2e/multi-profile-routes.spec.ts", "e2e/admin-tutorials.spec.ts"],
+    ) == [
+        ["npm", "run", "build:ci"],
+        [
+            "npm",
+            "run",
+            "test:e2e",
+            "--",
+            "e2e/multi-profile-routes.spec.ts",
+            "e2e/admin-tutorials.spec.ts",
+        ],
+    ]
+
+
+def test_explicit_specs_reject_paths_outside_the_e2e_folder() -> None:
+    with pytest.raises(ValueError, match="e2e/"):
+        plan_browser_commands(
+            "npm", all_tests=False, production=False, specs=["../backend/x.spec.ts"]
+        )

@@ -1,5 +1,34 @@
 # CURRENT STATE
 
+## PROD-17 completada por agente: E2E multi-perfil completo en navegador (83/86; 2026-11-08)
+
+- **Suite completa en macOS:**
+  - `python -m tests.e2e.run_collaborator_browser --all --production` → **63/63 PASS en 9,2 min** contra el backend real, con fixtures desechables en `safe_dev` y limpieza verificada (0 cuentas QA restantes). La línea base inicial fue 52/58: 6 fallos.
+  - El runner admite `--spec e2e/<archivo>.spec.ts` (repetible y validado).
+  - `playwright.config.ts` detecta Chrome y el Python del venv por plataforma (antes solo Windows). Chrome corre con `--host-resolver-rules` para que ningún tercero lento cuelgue un test.
+  - Ejecutar con `caffeinate -i` en Mac: un reposo del sistema pausó una corrida a mitad de un login.
+- **Barrido nuevo `e2e/multi-profile-routes.spec.ts`:** rutas públicas; todas las del portal Empresa (24), Colaborador (10) y Admin con MFA (14, incluidas todas las pestañas de usuarios); vista móvil 390 px sin desborde horizontal. Cada ruta: sin redirección inesperada, con encabezado visible, sin errores de página/consola ni respuestas 5xx. Aislamiento: cada perfil es redirigido desde las pantallas de los otros y la API responde 403.
+- **Bugs reales encontrados y corregidos (TDD, RED observado en cada uno):**
+  1. `GET /api/v1/marketplace/requests` respondía **500** en cuanto la empresa tenía una solicitud sin `hold_expira_at`, `fecha_preferida`, `hora_preferida` o `monto_cotizado`, que la DB permite NULL (flujo del colaborador o datos heredados). Esquema y proyección los admiten; la UI muestra "Por coordinar" y "Monto no disponible".
+  2. **Logout:** "Cerrar sesión" terminaba en `/login` en vez de la portada, porque `RequireAuth` ganaba a la navegación. Además, al redirigir antes de que respondiera `POST /auth/logout`, la navegación podía cancelarlo y **dejar viva la sesión del servidor**. Ahora `logout({ redirectTo })` invalida primero en el servidor y `RequireAuth` usa ese destino. Los flujos de contraseña/MFA/correo conservan su `/login?...`.
+  3. **Indicadores:** `CompararIndicadoresScreen` y `TodosIndicadoresScreen` consultaban la API con la empresa de demostración `emp-1` y registros semilla mientras se restauraba la empresa real (422). Ahora esperan `companyContextLoading` como `IndicadoresScreen`.
+  4. **Accesibilidad:** cinco estados vacíos o de error sin encabezado (comparar periodos/indicadores, todos los indicadores, detalle de registro y de simulación) ahora tienen `h1`.
+- **Tests E2E corregidos (no eran bugs de la app):**
+  - El runner compartía el admin de gestión con `admin-settings`, que le cambia la contraseña: ahora tiene un admin propio.
+  - `company-dashboard` y `admin-dashboard-metrics` dependían de la doble llamada de StrictMode o de una carrera post-login.
+  - `marketplace-search` leía la lista mientras cargaba la ruta diferida.
+  - `email-verification` tenía la ruta de Python de Windows.
+  - `admin-user-management` tenía un presupuesto de tiempo insuficiente para tres pasos TOTP.
+- **Hallazgos registrados, no corregidos:**
+  - Las páginas públicas cargan fotos de relleno de `i.pravatar.cc` e `images.unsplash.com`: la IP del visitante llega a terceros y la página depende de su disponibilidad. Decisión de contenido para el equipo antes de producción. Terceros vistos: Google Fonts, pravatar, Unsplash, Google Maps.
+  - La app no tiene un error boundary de React: un error de render deja la página en blanco. Propuesto para PROD-18/20.
+  - Las páginas públicas no usan el landmark `<main>`.
+- **Pruebas:** backend **630/630**, `check.py` 7/7. Frontend **411/411** unitarios (nuevos: logout 3, estados vacíos 4, contexto pendiente 2, solicitudes con nulos 2), lint 0 errores/57 avisos preexistentes, OpenAPI al día. E2E 63/63.
+- **QA manual al final** (instrucción del usuario):
+  - Cerrar sesión desde el menú y comprobar que se llega a la portada y que `/app/dashboard` exige login otra vez.
+  - Abrir Indicadores → Comparar/Todos sin dos periodos y ver el título.
+  - Revisar el listado de solicitudes Marketplace con una solicitud aceptada por el colaborador.
+
 ## PROD-16 completada por agente: ensayos de recuperación y caídas externas (82/86; 2026-11-08)
 
 - **Caída de PostgreSQL:** `unexpected_error_response` clasifica la conectividad de la DB (timeout del pool, conexión invalidada, fallo de red originado en el driver) como `503 DATABASE_UNAVAILABLE` con `Retry-After: 5`. Antes respondía 500 `INTERNAL_ERROR`. El log es un warning `database_unavailable` sin traza. Un `ConnectionRefusedError` de otro servicio sigue siendo 500. TDD: RED por clasificador ausente; tests nuevos 2/2.

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { disableMfa, enableMfa, setupMfa, type MfaSetupResponse } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { MfaEnrollmentQr } from '@/components/MfaEnrollmentQr'
@@ -8,7 +7,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 export function CollaboratorMfaSettings({ enabled, allowDisable = true }: { enabled: boolean; allowDisable?: boolean }) {
-  const navigate = useNavigate()
   const { logout } = useAuth()
   const [setupData, setSetupData] = useState<MfaSetupResponse | null>(null)
   const [password, setPassword] = useState('')
@@ -37,8 +35,7 @@ export function CollaboratorMfaSettings({ enabled, allowDisable = true }: { enab
     try {
       if (mode === 'setup') await enableMfa(code)
       else await disableMfa(code, password)
-      await logout()
-      navigate('/login?mfa_updated=1', { replace: true })
+      await logout({ redirectTo: '/login?mfa_updated=1' })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'El código no es válido.')
     } finally {

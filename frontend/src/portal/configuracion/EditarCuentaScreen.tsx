@@ -48,8 +48,7 @@ export function EditarCuentaScreen() {
         ciudad: account.ciudad,
       })
       if (emailChanged && !account.email_verified) {
-        await logout()
-        navigate('/login', { replace: true })
+        await logout({ redirectTo: '/login' })
         return
       }
       navigate('/app/configuracion')

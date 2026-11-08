@@ -96,8 +96,7 @@ export function CollaboratorSettingsScreen() {
     setPwdCargando(true)
     try {
       await changePassword(pwd.actual, pwd.nueva)
-      await logout()
-      navigate('/login?password_changed=1', { replace: true })
+      await logout({ redirectTo: '/login?password_changed=1' })
     } catch (error) {
       setPwdError(error instanceof Error ? error.message : 'No pudimos cambiar la contraseña.')
     } finally {
