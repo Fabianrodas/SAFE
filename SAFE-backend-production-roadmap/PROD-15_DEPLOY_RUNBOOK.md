@@ -22,9 +22,10 @@ Internet ──80/443──▶ caddy (172.30.0.5, HTTPS automático, SPA estáti
 
 1. Dominio apuntando a la VM (pendiente: D21). Puertos 80/443 abiertos.
 2. `cp deploy/.env.example deploy/.env` y completar los valores reales. `deploy/.env` está ignorado por git.
-3. Con base en contenedor: `docker compose -f deploy/compose.yaml --env-file deploy/.env --profile bundled-db up -d --build`. Con base gestionada se omite el perfil y `SAFE_DATABASE_URL` apunta a ella.
+3. Fijar `SAFE_RELEASE` (versión de imagen) y, con base en contenedor: `docker compose -f deploy/compose.yaml --env-file deploy/.env --profile bundled-db up -d --build`. Con base gestionada se omite el perfil y `SAFE_DATABASE_URL` apunta a ella.
 4. Verificar: `https://DOMINIO/api/v1/health/ready` → `ready`; `http://` redirige a `https://`; `/metrics` → 404.
 5. Backups/PITR según `PROD-12_BACKUP_RUNBOOK.md`. El perfil `bundled-db` no configura archivado WAL.
+6. Rollback y caídas: `PROD-16_RECOVERY_RUNBOOK.md`. Nunca desplegar la imagen anterior con `up -d` sin revisar las migraciones.
 
 ## Smoke test local (2026-11-08)
 

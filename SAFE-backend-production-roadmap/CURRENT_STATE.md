@@ -1,5 +1,20 @@
 # CURRENT STATE
 
+## PROD-16 completada por agente: ensayos de recuperación y caídas externas (82/86; 2026-11-08)
+
+- **Caída de PostgreSQL:** `unexpected_error_response` clasifica la conectividad de la DB (timeout del pool, conexión invalidada, fallo de red originado en el driver) como `503 DATABASE_UNAVAILABLE` con `Retry-After: 5`. Antes respondía 500 `INTERNAL_ERROR`. El log es un warning `database_unavailable` sin traza. Un `ConnectionRefusedError` de otro servicio sigue siendo 500. TDD: RED por clasificador ausente; tests nuevos 2/2.
+- **Ensayos en Docker (D64):**
+  - Postgres detenido: 503 + `Retry-After`, readiness 503, liveness 200; recuperación en 0,6 s sin reiniciar la API y 0 excepciones no controladas.
+  - Rollback ingenuo a la imagen anterior: **deja el sitio caído**, porque su `migrate` no conoce `0034`.
+  - Procedimiento A (`up -d --no-deps api caddy`, migración aditiva): 5,9 s sin pérdida de datos. Roll-forward: 7,5 s.
+  - Procedimiento B (downgrade con la imagen actual y después la anterior): 8,3 s, con pérdida de la tabla nueva; backup previo obligatorio.
+  - Compose ahora versiona imágenes con `SAFE_RELEASE`.
+- **Correo/jobs:** ensayo automatizado sobre la outbox real (`test_outbox_outage_drill.py`, 2/2): backoff creciente durante la caída, entrega exactamente una vez al recuperarse, `DEAD` tras 10 intentos y sin más reclamos. Caracteriza un comportamiento existente, así que pasó sin RED. El lease vencido ya estaba cubierto.
+- **Restore:** runner PROD-12 sobre `safe_test`: 65 tablas verificadas en 1,4 s. Con datos sintéticos no demuestra RTO productivo (D12).
+- **Pruebas:** backend **627/627**, `check.py` 7/7. Frontend sin cambios (400/400 en PROD-15). Runbook: `PROD-16_RECOVERY_RUNBOOK.md`; PROD-15 runbook enlazado.
+- **Pendiente:** RPO/RTO reales con WAL/PITR (PROD-12), correo productivo (D07), alertas (D63) y ensayo de pérdida total de la VM cuando exista infraestructura. D06 excluye pagos. QA manual al final por instrucción del usuario.
+- **QA manual sugerida:** con el stack del runbook, detener `postgres`, abrir el portal y ver un error recuperable (no una pantalla rota); arrancarlo y reintentar. Probar el rollback A con dos versiones.
+
 ## PROD-15 entregada localmente por agente: contenedores, Caddy/HTTPS, proxy de confianza y throttling; dominio y provisión pendientes (81/86; 2026-11-08)
 
 - **D64 (usuario, opción recomendada):** una VM con Docker Compose. Caddy es el único proxy y termina HTTPS. La API es un solo proceso uvicorn y solo confía en la IP fija de Caddy. El throttling por IP vive en memoria (válido con un proceso). Dominio aún sin definir: `SAFE_DOMAIN`/`SAFE_CORS_ORIGINS` son obligatorias sin valor por defecto.

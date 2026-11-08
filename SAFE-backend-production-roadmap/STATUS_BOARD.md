@@ -10,7 +10,7 @@ El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida po
 | PROD-13 | Entregada por agente; QA de usuario pendiente | Exportación propia de cuenta y solicitudes de eliminación revisables (D11) implementadas y probadas. Plazos de retención y borrado irreversible quedan sujetos a revisión legal. |
 | PROD-14 | Diferida (D62) | CI/CD no se configura hasta nueva autorización. Mantener gates locales. |
 | PROD-15 | Entregada localmente; QA de usuario pendiente | D64: VM + Docker Compose con Caddy/HTTPS, proxy de confianza, throttling por IP, imágenes sin root y apagado ordenado; smoke en Docker verificado. Falta dominio real (D21) y provisión de infraestructura. |
-| PROD-16 | Pendiente | Después de PROD-12/15: ensayos locales de recuperación de DB y correo. Excluir pagos por D06. |
+| PROD-16 | Completada por agente; QA de usuario pendiente | 503 `DATABASE_UNAVAILABLE` ante caída de DB, ensayos Docker de caída/recuperación y rollback (A sin pérdida, B con downgrade), ensayo de outbox y restore. RPO/RTO productivos dependen de PROD-12. |
 | PROD-17 | Pendiente | Después de PROD-15: recorridos E2E multi-perfil en navegador y entorno controlado. |
 | PROD-18 | Pendiente | Después de PROD-15: verificación adversarial de autorización, abuso, límites y configuración. |
 | PROD-19 | Pendiente | Después de PROD-12: auditar solicitudes, citas, resultados y versiones. Conciliación de pagos/suscripciones excluida por D06. |

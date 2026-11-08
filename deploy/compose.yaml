@@ -28,7 +28,7 @@ services:
   caddy:
     build:
       context: ../frontend
-    image: safe-web:local
+    image: safe-web:${SAFE_RELEASE:-local}
     restart: unless-stopped
     environment:
       SAFE_DOMAIN: ${SAFE_DOMAIN:?SAFE_DOMAIN es obligatoria (dominio sin esquema)}
@@ -56,7 +56,7 @@ services:
   migrate:
     build:
       context: ../backend
-    image: safe-api:local
+    image: safe-api:${SAFE_RELEASE:-local}
     command: ["alembic", "upgrade", "head"]
     environment: *api-env
     networks: [edge]
@@ -73,7 +73,7 @@ services:
   api:
     build:
       context: ../backend
-    image: safe-api:local
+    image: safe-api:${SAFE_RELEASE:-local}
     pull_policy: never
     restart: unless-stopped
     environment: *api-env

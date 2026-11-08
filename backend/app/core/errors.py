@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import exc as sqlalchemy_exc
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.request_context import get_request_id
@@ -138,6 +139,37 @@ def field_errors_from_validation(exc: RequestValidationError) -> FieldErrors:
     return grouped
 
 
+DATABASE_RETRY_AFTER_SECONDS = 5
+_DB_DRIVER_MODULES = ("asyncpg.", "psycopg.")
+
+
+def _raised_by_database_driver(exc: BaseException) -> bool:
+    traceback = exc.__traceback__
+    while traceback is not None:
+        module = traceback.tb_frame.f_globals.get("__name__", "")
+        if isinstance(module, str) and module.startswith(_DB_DRIVER_MODULES):
+            return True
+        traceback = traceback.tb_next
+    return False
+
+
+def is_database_unavailable(exc: BaseException) -> bool:
+    """¿La excepción indica que PostgreSQL no está accesible (y reintentar sirve)?
+
+    Se limita a conectividad: timeout del pool, conexión invalidada o un fallo de
+    red/arranque que nace dentro del driver. Un `ConnectionRefusedError` de otro
+    servicio (ClamAV, S3) no se clasifica aquí.
+    """
+
+    if isinstance(exc, sqlalchemy_exc.TimeoutError):
+        return True
+    if isinstance(exc, sqlalchemy_exc.DBAPIError):
+        return bool(exc.connection_invalidated) or isinstance(exc, sqlalchemy_exc.InterfaceError)
+    if isinstance(exc, OSError | TimeoutError) or type(exc).__module__.startswith("asyncpg"):
+        return _raised_by_database_driver(exc)
+    return False
+
+
 def unexpected_error_response(exc: BaseException) -> JSONResponse:
     """Último recurso: se registra completo y se responde genérico.
 
@@ -149,6 +181,22 @@ def unexpected_error_response(exc: BaseException) -> JSONResponse:
     de Starlette, y su respuesta no pasaría por el middleware que añade la
     cabecera `X-Request-ID`.
     """
+    if is_database_unavailable(exc):
+        # Caída de dependencia, no un bug: sin traza (puede incluir host/usuario).
+        logger.warning(
+            "base de datos no disponible",
+            extra={
+                "event": "database_unavailable",
+                "context": {"exception": type(exc).__name__},
+            },
+        )
+        response = error_response(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "DATABASE_UNAVAILABLE",
+            "El servicio no está disponible en este momento. Intenta nuevamente en unos segundos.",
+        )
+        response.headers["Retry-After"] = str(DATABASE_RETRY_AFTER_SECONDS)
+        return response
     logger.error(
         "excepción no controlada",
         extra={"event": "unhandled_exception"},
