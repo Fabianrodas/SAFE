@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Scan the exact Git index snapshot for secret candidates."""
+"""Busca secretos en lo staged (local) o en un rango de commits (CI).
+
+Uso: staged_secret_scan.py <repo> [--range BASE..HEAD]
+"""
 
 from __future__ import annotations
 
@@ -20,6 +23,18 @@ def staged_paths(root: Path) -> list[str]:
         cwd=root,
     )
     return [path for path in raw_paths.decode().split("\0") if path]
+
+
+def range_paths(root: Path, commit_range: str) -> list[str]:
+    raw_paths = subprocess.check_output(
+        ["git", "diff", "--name-only", "--diff-filter=ACMR", "-z", commit_range],
+        cwd=root,
+    )
+    return [path for path in raw_paths.decode().split("\0") if path]
+
+
+def read_blob_at(root: Path, revision: str, path: str) -> bytes:
+    return subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=root)
 
 
 def read_staged_blob(root: Path, path: str) -> bytes:
@@ -47,17 +62,28 @@ def normalize_for_scan(path: str, content: bytes) -> bytes:
     return content
 
 
-def scan(root: Path, backend: Path) -> None:
-    paths = staged_paths(root)
+def scan(root: Path, backend: Path, commit_range: str | None = None) -> None:
+    if commit_range:
+        head = commit_range.split("..", 1)[1] or "HEAD"
+        paths = range_paths(root, commit_range)
+
+        def read(relative: str) -> bytes:
+            return read_blob_at(root, head, relative)
+    else:
+        paths = staged_paths(root)
+
+        def read(relative: str) -> bytes:
+            return read_staged_blob(root, relative)
+
     if not paths:
-        print("No staged files to scan.")
+        print("No files to scan.")
         return
 
     with tempfile.TemporaryDirectory(prefix="safe-staged-secrets-") as directory:
         snapshot = Path(directory)
         scan_paths: list[str] = []
         for relative in paths:
-            staged_content = read_staged_blob(root, relative)
+            staged_content = read(relative)
             normalized = normalize_for_scan(relative, staged_content)
             target = snapshot / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -76,4 +102,9 @@ def scan(root: Path, backend: Path) -> None:
 
 if __name__ == "__main__":
     repository = Path(sys.argv[1]).resolve()
-    scan(repository, repository / "backend")
+    selected_range = None
+    if len(sys.argv) == 4 and sys.argv[2] == "--range" and ".." in sys.argv[3]:
+        selected_range = sys.argv[3]
+    elif len(sys.argv) != 2:
+        raise SystemExit("Uso: staged_secret_scan.py <repo> [--range BASE..HEAD]")
+    scan(repository, repository / "backend", selected_range)

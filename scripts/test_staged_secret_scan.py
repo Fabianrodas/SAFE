@@ -25,6 +25,31 @@ class StagedSecretScanTests(unittest.TestCase):
 
         self.assertEqual(content, b"staged snapshot\n")
 
+    def test_range_mode_lists_changed_files_and_reads_them_at_head(self):
+        """CI escanea lo que cambió entre dos commits, en su versión final."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git = lambda *args: subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+            git("init", "-q")
+            git("config", "user.email", "ci@example.invalid")
+            git("config", "user.name", "CI")
+            (root / "old.txt").write_text("sin cambios\n")
+            (root / "edited.txt").write_text("v1\n")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+            (root / "edited.txt").write_text("v2\n")
+            (root / "new.txt").write_text("nuevo\n")
+            (root / "old.txt").unlink()
+            git("add", "-A")
+            git("commit", "-qm", "cambios")
+
+            paths = staged_secret_scan.range_paths(root, f"{base}..HEAD")
+            content = staged_secret_scan.read_blob_at(root, "HEAD", "edited.txt")
+
+        self.assertEqual(sorted(paths), ["edited.txt", "new.txt"])
+        self.assertEqual(content, b"v2\n")
+
     def test_lock_normalization_removes_hashes_but_keeps_dependency_urls(self):
         package_lock = b'{"packages":{"":{"resolved":"https://example.invalid/pkg.tgz","integrity":"sha512-dummyhash"}}}'
         uv_lock = b'sdist = { url = "https://example.invalid/pkg.tar.gz", hash = "sha256:abcdef0123456789", size = 42 }\n'
