@@ -1,13 +1,24 @@
 # CURRENT STATE
 
-## PROD-18 en curso: verificación adversarial (84/86; 2026-11-08)
+## PROD-18 completada por agente: verificación adversarial (84/86; 2026-11-08)
 
-- **Hecho:**
-  - `tests/security/test_route_inventory.py` fija invariantes sobre las 154 rutas: lista cerrada de 14 rutas públicas, CSRF en toda mutación autenticada, `extra="forbid"` en los 58 modelos de entrada (sin mass assignment), paginación ≤100 y ningún secreto en esquemas de respuesta.
-  - `tests/security/test_adversarial_route_sweep.py`: 5.476 peticiones hostiles (IDs inexistentes/malformados/traversal, cuerpos vacíos u hostiles, búsquedas con SQL/XSS/NUL/5000 caracteres) como anónimo, Empresa, Colaborador y Admin con step-up → **0 respuestas 5xx**, sesiones vivas todo el barrido.
-  - **XSS por URL:** `sitio_web` aceptaba `javascript:`. Ahora el backend solo admite http(s) sin credenciales y completa `https://` en dominios simples (16 casos). El frontend ya filtraba la mayoría de los enlaces; se añadió la guarda a los archivos propios del colaborador.
-  - Backend **655/655**, `check.py` 7/7; frontend 411/411.
-- **Pendiente para cerrar PROD-18:** error boundary de React (hallazgo de PROD-17), revisión de open redirect y SSRF (no hay fetch de URLs de usuario en el backend; falta documentarlo) y verificación de la fuerza bruta de login. QA manual al final.
+- **Invariantes sobre las 154 rutas** (`tests/security/test_route_inventory.py`): lista cerrada de 14 rutas públicas; CSRF en toda mutación autenticada (exentos solo registro, verificación de correo y webhook firmado); `extra="forbid"` en los 58 modelos de entrada (sin mass assignment); paginación ≤100; ningún secreto en esquemas de respuesta.
+- **Barrido adversarial** (`tests/security/test_adversarial_route_sweep.py`): 5.476 peticiones hostiles como anónimo, Empresa, Colaborador y Admin con step-up (IDs inexistentes/malformados/traversal, cuerpos vacíos u hostiles, búsquedas con SQL/XSS/NUL/5000 caracteres) → **0 respuestas 5xx**. Las sesiones siguieron vivas todo el barrido (0 respuestas 401 para los perfiles autenticados).
+- **Corregido, XSS por URL:** `sitio_web` aceptaba `javascript:`; ahora solo admite http(s) sin credenciales y completa `https://` en dominios simples (16 casos). El frontend ya filtraba la mayoría de los enlaces; se añadió la guarda a los archivos propios del colaborador.
+- **Corregido, fuerza bruta en el login:** los fallos solo se registraban para alertas y nunca frenaban. Ahora hay límite por cuenta (10 fallos / 15 min, por hash del correo normalizado, exista o no la cuenta: sin enumeración) y por IP (50 / 15 min, contra password spraying). Responde 429 `LOGIN_RATE_LIMITED` con `Retry-After` aunque la contraseña sea correcta; un login exitoso reinicia el contador de la cuenta. Configurable (`SAFE_LOGIN_MAX_FAILURES_PER_ACCOUNT/_PER_IP`, `SAFE_LOGIN_FAILURE_WINDOW_SECONDS`). Vive en memoria del proceso (D64). Tests nuevos: 6.
+- **Corregido, pantalla en blanco:** `AppErrorBoundary` envuelve todas las rutas. Ante un error de render muestra "Algo salió mal" con recargar o ir al inicio, sin exponer el mensaje de la excepción, y se recupera al navegar (3 tests).
+- **Revisado sin cambios:**
+  - Open redirect: el destino post-login sale del *state* del router y solo se acepta si empieza por `/app/`.
+  - Enlaces de correo: usan `SAFE_FRONTEND_BASE_URL`, no la cabecera `Host`.
+  - SSRF: el backend solo conecta con S3, ClamAV y OTLP, fijados por configuración; las URLs de tutoriales se validan y nunca se descargan.
+  - Inyección SQL: todas las consultas usan parámetros (ruff S608) y el barrido con metacaracteres no produjo errores.
+  - CORS, CSRF, cabeceras y throttling global siguen cubiertos por sus suites.
+- **Pruebas:** backend **661/661**, `check.py` 7/7. Frontend **414/414**, build OK, lint 0 errores/57 avisos preexistentes. E2E **63/63**.
+- **Pendiente fuera de alcance:** los contadores en memoria (throttling global y de login) exigen un almacén compartido si se escala a varios procesos (D64). Fotos de terceros en las páginas públicas (hallazgo de PROD-17). QA manual al final.
+- **QA manual sugerida:**
+  - Fallar el login 10 veces con una cuenta y ver "Demasiados intentos"; comprobar que otra cuenta sí entra.
+  - Intentar guardar `javascript:alert(1)` como sitio web de la empresa y ver el rechazo.
+  - Guardar `acme.ec` y ver que queda `https://acme.ec`.
 
 ## PROD-17 completada por agente: E2E multi-perfil completo en navegador (83/86; 2026-11-08)
 

@@ -162,6 +162,11 @@ class Settings(BaseSettings):
             return self.global_rate_limit_per_minute
         return 600 if self.environment in ("staging", "production") else 0
 
+    # PROD-18: freno a la fuerza bruta del login (fallos dentro de la ventana).
+    login_max_failures_per_account: int = Field(default=10, ge=1, le=1000)
+    login_max_failures_per_ip: int = Field(default=50, ge=1, le=100_000)
+    login_failure_window_seconds: int = Field(default=900, ge=60, le=86_400)
+
     session_cookie_name: str = "safe_session"
     csrf_cookie_name: str = "safe_csrf"
     session_max_age_hours: int = Field(default=12, ge=1, le=24)

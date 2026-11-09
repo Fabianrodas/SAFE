@@ -12,10 +12,12 @@ from app.core.errors import (
     ForbiddenError,
     ServiceUnavailableError,
     UnauthenticatedError,
+    error_response,
 )
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.activation import activate_collaborator_account
 from app.modules.identity.email import EmailAdapter
+from app.modules.identity.login_throttle import LoginThrottle, account_key, ip_key
 from app.modules.identity.recovery import issue_password_reset, reset_password
 from app.modules.identity.registration import (
     is_duplicate_email_violation,
@@ -211,10 +213,26 @@ async def login(
     _csrf: CsrfProtected,
 ) -> LoginResponse:
     settings = request.app.state.settings
+    throttle: LoginThrottle = request.app.state.login_throttle
+    keys = (
+        account_key(str(payload.correo)),
+        ip_key(request.client.host if request.client else None),
+    )
+    wait = throttle.retry_after(*keys)
+    if wait is not None:
+        # Mismo trato para cuentas existentes e inexistentes: no revela registros.
+        limited = error_response(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "LOGIN_RATE_LIMITED",
+            "Demasiados intentos de inicio de sesión. Espera unos minutos e intenta de nuevo.",
+        )
+        limited.headers["Retry-After"] = str(wait)
+        return limited  # type: ignore[return-value]
     try:
         raw_session, user = await login_user(uow.session, payload, request, settings)
     except UnauthenticatedError as exc:
         if exc.code in {"INVALID_CREDENTIALS", "MFA_INVALID_CODE"}:
+            throttle.register_failure(*keys)
             # The attempted login must survive the rejected login transaction.
             # Roll back first so trial/session/MFA writes cannot commit on failure.
             await uow.rollback()
@@ -222,6 +240,7 @@ async def login(
             await uow.commit()
         raise
     await uow.commit()
+    throttle.reset(keys[0])
     response.set_cookie(
         settings.session_cookie_name,
         raw_session,

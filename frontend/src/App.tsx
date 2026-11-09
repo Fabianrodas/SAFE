@@ -17,6 +17,7 @@ import { empresaRoutes } from './routes/empresa'
 import { colaboradorRoutes } from './routes/colaborador'
 import { adminRoutes } from './routes/admin'
 import { NotificacionesScreen } from './routes/screens'
+import { AppErrorBoundary } from '@/components/AppErrorBoundary'
 
 function DocumentTitle() {
   const location = useLocation()
@@ -32,6 +33,7 @@ export default function App() {
   return (
     <>
       <DocumentTitle />
+      <AppErrorBoundary>
       <Routes>
         <Route
           path="/app"
@@ -65,6 +67,7 @@ export default function App() {
         </Route>
         <Route path="/*" element={<PublicLayout />} />
       </Routes>
+      </AppErrorBoundary>
     </>
   )
 }
