@@ -1728,7 +1728,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Listar el historial de simulaciones de la empresa propia */
+        get: operations["list_company_simulations_api_v1_companies__company_id__simulations_get"];
         put?: never;
         /** Ejecutar y guardar una simulación con una fórmula validada */
         post: operations["create_company_simulation_api_v1_companies__company_id__simulations_post"];
@@ -5987,6 +5988,17 @@ export interface components {
              */
             scenario_id: string;
         };
+        /** SimulationHistoryPage */
+        SimulationHistoryPage: {
+            /** Items */
+            items: components["schemas"]["SimulationResponse"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
         /** SimulationInputSnapshot */
         SimulationInputSnapshot: {
             /** Codigo */
@@ -9822,6 +9834,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReminderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_company_simulations_api_v1_companies__company_id__simulations_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationHistoryPage"];
                 };
             };
             /** @description Validation Error */

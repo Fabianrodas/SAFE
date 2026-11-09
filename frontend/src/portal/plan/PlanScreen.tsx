@@ -18,6 +18,7 @@ import { PREGUNTAS_PLAN, planPorCodigo } from './catalogo'
 import { estadisticasDeUso } from './calculo'
 import { formatExpiracion } from './formato'
 import { usePlanCatalog } from './usePlanCatalog'
+import { useUsoDelPlan } from './useUsoDelPlan'
 import { useMySubscription } from './useMySubscription'
 import {
   cancelScheduledSubscriptionPlan,
@@ -44,9 +45,15 @@ export function PlanScreen() {
     planActivoCodigo,
     empresaActiva,
     registrosFinancieros,
-    simulaciones,
     obligacionesEmpresa,
+    isReadOnlyTour,
+    companyContextLoading,
+    companyContextUnavailable,
   } = usePortalData()
+  const usoReal = useUsoDelPlan(
+    empresaActiva.id,
+    !isReadOnlyTour && !companyContextLoading && !companyContextUnavailable,
+  )
 
   const codigoPlanActual = subscription?.plan.codigo ?? planActivoCodigo
   const planConfigurado = planesActualizados.find((item) => item.codigo === codigoPlanActual)
@@ -86,16 +93,17 @@ export function PlanScreen() {
     incluido: ('moduleCodes' in plan ? plan.moduleCodes : []).includes(code),
   }))
 
-  const registros = registrosFinancieros[empresaActiva.id] ?? []
-  const vigentes = registros.filter((r) => r.estado === 'VIGENTE').length
+  // En Tour se muestran los datos de demostración; con una empresa real, los del servidor.
+  const registrosTour = registrosFinancieros[empresaActiva.id] ?? []
+  const registros = usoReal?.registros ?? (isReadOnlyTour ? registrosTour.length : 0)
+  const vigentes = usoReal?.vigentes ?? (isReadOnlyTour ? registrosTour.filter((r) => r.estado === 'VIGENTE').length : 0)
   const obligaciones = obligacionesEmpresa[empresaActiva.id] ?? []
   const cumplidas = obligaciones.filter((o) => o.fechaCumplimiento).length
-  const sims = simulaciones[empresaActiva.id] ?? []
 
   const stats = estadisticasDeUso({
-    registrosFinancieros: registros.length,
+    registrosFinancieros: registros,
     indicadoresCalculados: TOTAL_INDICADORES_MVP * vigentes,
-    simulacionesRealizadas: sims.length,
+    simulacionesRealizadas: usoReal?.simulaciones ?? 0,
     obligacionesCumplidas: cumplidas,
   })
 

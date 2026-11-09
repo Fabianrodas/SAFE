@@ -1,24 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { usePortalData } from '@/portal/PortalDataContext'
-import { Switch } from '@/components/ui/switch'
-import type { EscenarioSimulacion, RegistroFinanciero, Simulacion } from '@/portal/types'
-import { formatUSD } from '@/portal/financiero/formato'
-import { utilidadNeta } from '@/portal/financiero/calculo'
-import { formatFecha } from '@/portal/obligaciones/formato'
-import { ESCENARIOS_SIMULACION, escenarioPorCodigo, VARIABLES_POR_ESCENARIO } from './catalogo'
-import {
-  HOY_SIMULADOR,
-  pctCostoVariableSugerido,
-  simularAumentoVentas,
-  simularContratacionPersonal,
-  ultimoRegistroVigente,
-} from './calculo'
-import { NIVEL_RIESGO_BADGE, NIVEL_RIESGO_LABEL } from './estilo'
-import { SimulacionChart } from './SimulacionChart'
-import { SeverityIcon } from '@/portal/components/SeverityIcon'
-import { Card } from '@/portal/components/Card'
 import { Building2, Landmark, TrendingUp, UserPlus } from 'lucide-react'
+import {
+  ApiRequestError,
+  getCompanySimulations,
+  getMyFinancialRecords,
+  getSimulationScenario,
+  getSimulationScenarios,
+  runCompanySimulation,
+  type CompanySimulation,
+  type SimulationScenarioDetail,
+  type SimulationScenarioSummary,
+} from '@/api/public'
+import { usePortalData } from '@/portal/PortalDataContext'
+import { Card } from '@/portal/components/Card'
+import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
+import { formatFecha } from '@/portal/obligaciones/formato'
+import type { RegistroFinanciero } from '@/portal/types'
+import { ResultadosSimulacion } from './ResultadosSimulacion'
+import { ultimoRegistroVigente, valoresIniciales } from './sugerencias'
 
 const ESCENARIO_ICON: Record<string, typeof TrendingUp> = {
   CONTRATACION_PERSONAL: UserPlus,
@@ -27,109 +27,160 @@ const ESCENARIO_ICON: Record<string, typeof TrendingUp> = {
   AUMENTO_CAPITAL: Building2,
 }
 
-const RIESGO_A_SEVERIDAD: Record<Simulacion['resultado']['nivelRiesgo'], 'baja' | 'media' | 'alta' | 'critica'> = {
-  BAJO: 'baja',
-  MEDIO: 'media',
-  ALTO: 'alta',
-  CRITICO: 'critica',
+type Paso = 1 | 2 | 3
+type Catalogo =
+  | { estado: 'cargando' }
+  | { estado: 'listo'; escenarios: SimulationScenarioSummary[] }
+  | { estado: 'sin-modulo' }
+  | { estado: 'error'; mensaje: string }
+
+function mensajeDe(error: unknown, alternativo: string): string {
+  return error instanceof Error && error.message ? error.message : alternativo
 }
 
-type Paso = 1 | 2 | 3
-
-function disponibilidadEscenario(
-  escenario: EscenarioSimulacion,
-  registroBase: RegistroFinanciero | undefined,
-): { disponible: boolean; motivo?: string } {
-  if (!escenario.implementado) return { disponible: false, motivo: 'Próximamente' }
-  if (escenario.codigo === 'AUMENTO_VENTAS' && !registroBase) {
-    return { disponible: false, motivo: 'Requiere registro financiero vigente' }
+/** Valida contra los rangos del escenario; devuelve números o los errores por campo. */
+function validar(
+  escenario: SimulationScenarioDetail,
+  valores: Record<string, string>,
+): { entradas: Record<string, number> } | { errores: Record<string, string> } {
+  const entradas: Record<string, number> = {}
+  const errores: Record<string, string> = {}
+  for (const variable of escenario.variables) {
+    const texto = (valores[variable.codigo] ?? '').trim()
+    const numero = Number(texto)
+    const minimo = variable.valor_minimo === null ? null : Number(variable.valor_minimo)
+    const maximo = variable.valor_maximo === null ? null : Number(variable.valor_maximo)
+    if (texto === '' || !Number.isFinite(numero)) {
+      errores[variable.codigo] = 'Ingresa un número.'
+    } else if ((minimo !== null && numero < minimo) || (maximo !== null && numero > maximo)) {
+      errores[variable.codigo] =
+        minimo !== null && maximo !== null
+          ? `Debe estar entre ${minimo} y ${maximo}.`
+          : minimo !== null
+            ? `Debe ser al menos ${minimo}.`
+            : `Debe ser como máximo ${maximo}.`
+    } else {
+      entradas[variable.codigo] = numero
+    }
   }
-  return { disponible: true }
+  return Object.keys(errores).length ? { errores } : { entradas }
 }
 
 export function SimuladorScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, registrosFinancieros, simulaciones, guardarSimulacion } = usePortalData()
+  const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable } = usePortalData()
+  const habilitado = !isReadOnlyTour && !companyContextLoading && !companyContextUnavailable
 
   const [step, setStep] = useState<Paso>(1)
-  const [maxStepReached, setMaxStepReached] = useState<Paso>(1)
-  const [escenarioCodigo, setEscenarioCodigo] = useState<string | null>(null)
-  const [entradas, setEntradas] = useState<Record<string, number | boolean>>({})
-  const [resultadoActual, setResultadoActual] = useState<Simulacion['resultado'] | null>(null)
+  const [catalogo, setCatalogo] = useState<Catalogo>({ estado: 'cargando' })
+  const [catalogoIntento, setCatalogoIntento] = useState(0)
+  const [escenario, setEscenario] = useState<SimulationScenarioDetail | null>(null)
+  const [cargandoEscenario, setCargandoEscenario] = useState(false)
+  const [valores, setValores] = useState<Record<string, string>>({})
+  const [erroresCampo, setErroresCampo] = useState<Record<string, string>>({})
+  const [errorAccion, setErrorAccion] = useState('')
+  const [ejecutando, setEjecutando] = useState(false)
+  const [resultado, setResultado] = useState<CompanySimulation | null>(null)
+  const [registroBase, setRegistroBase] = useState<RegistroFinanciero | undefined>(undefined)
+  const [historial, setHistorial] = useState<CompanySimulation[] | null>(null)
+  const [errorHistorial, setErrorHistorial] = useState('')
 
-  // Si la empresa activa cambia (p. ej. desde el CompanySwitcher del Topbar) mientras el wizard
-  // está en el paso 2 o 3, el estado local (congelado por useState) queda desincronizado de la
-  // empresa nueva — mismo problema que NuevaCargaScreen.tsx resuelve para su draft. Sin este
-  // efecto, "Ejecutar simulación" podría ser un no-op silencioso (p. ej. AUMENTO_VENTAS sin
-  // registro financiero vigente en la empresa nueva) o el paso 3 podría seguir mostrando el
-  // resultado de la empresa anterior mientras el Historial de abajo ya muestra la empresa nueva.
+  useEffect(() => {
+    if (!habilitado) return
+    let vigente = true
+    getSimulationScenarios()
+      .then((escenarios) => { if (vigente) setCatalogo({ estado: 'listo', escenarios }) })
+      .catch((error: unknown) => {
+        if (!vigente) return
+        setCatalogo(
+          error instanceof ApiRequestError && error.code === 'SIMULATION_MODULE_FORBIDDEN'
+            ? { estado: 'sin-modulo' }
+            : { estado: 'error', mensaje: mensajeDe(error, 'No pudimos cargar los escenarios.') },
+        )
+      })
+    return () => { vigente = false }
+  }, [habilitado, catalogoIntento])
+
+  const cargarHistorial = useCallback(() => {
+    if (!habilitado) return () => {}
+    let vigente = true
+    getCompanySimulations(empresaActiva.id, 1, 10)
+      .then((pagina) => { if (vigente) { setHistorial(pagina.items); setErrorHistorial('') } })
+      .catch((error: unknown) => {
+        if (vigente) setErrorHistorial(mensajeDe(error, 'No pudimos cargar el historial.'))
+      })
+    return () => { vigente = false }
+  }, [habilitado, empresaActiva.id])
+
+  useEffect(() => cargarHistorial(), [cargarHistorial])
+
+  useEffect(() => {
+    if (!habilitado) return
+    let vigente = true
+    getMyFinancialRecords()
+      .then((registros) => {
+        if (vigente) setRegistroBase(ultimoRegistroVigente(registros.map(registroDesdeBorrador)))
+      })
+      .catch(() => { if (vigente) setRegistroBase(undefined) })
+    return () => { vigente = false }
+  }, [habilitado, empresaActiva.id])
+
+  // Cambiar de empresa reinicia el asistente: el resultado pertenece a la anterior.
   useEffect(() => {
     setStep(1)
-    setMaxStepReached(1)
-    setEscenarioCodigo(null)
-    setEntradas({})
-    setResultadoActual(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setEscenario(null)
+    setResultado(null)
+    setErrorAccion('')
   }, [empresaActiva.id])
 
-  const registroBase = ultimoRegistroVigente(registrosFinancieros[empresaActiva.id] ?? [])
-
-  const historial = [...(simulaciones[empresaActiva.id] ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha))
-
-  const escenarioActivo = escenarioCodigo ? escenarioPorCodigo(escenarioCodigo) : undefined
-  const variablesActivo = escenarioCodigo ? (VARIABLES_POR_ESCENARIO[escenarioCodigo] ?? []) : []
-
-  const seleccionarEscenario = (codigo: string) => {
-    const variables = VARIABLES_POR_ESCENARIO[codigo] ?? []
-    const draft: Record<string, number | boolean> = {}
-    for (const v of variables) draft[v.codigo] = v.default
-    if (codigo === 'AUMENTO_VENTAS' && registroBase) {
-      draft.pctCostoVariable = pctCostoVariableSugerido(registroBase)
+  const seleccionar = async (resumen: SimulationScenarioSummary) => {
+    setCargandoEscenario(true)
+    setErrorAccion('')
+    try {
+      const detalle = await getSimulationScenario(resumen.id)
+      setEscenario(detalle)
+      setValores(valoresIniciales(detalle, registroBase))
+      setErroresCampo({})
+      setResultado(null)
+      setStep(2)
+    } catch (error) {
+      setErrorAccion(mensajeDe(error, 'No pudimos abrir el escenario.'))
+    } finally {
+      setCargandoEscenario(false)
     }
-    setEscenarioCodigo(codigo)
-    setEntradas(draft)
-    setResultadoActual(null)
-    setStep(2)
-    setMaxStepReached((m) => (m < 2 ? 2 : m))
   }
 
-  const actualizarVariable = (codigo: string, valor: number | boolean) => {
-    setEntradas((current) => ({ ...current, [codigo]: valor }))
-  }
-
-  const handleEjecutar = () => {
-    if (!escenarioCodigo) return
-    const resultado =
-      escenarioCodigo === 'CONTRATACION_PERSONAL'
-        ? simularContratacionPersonal(entradas)
-        : registroBase
-          ? simularAumentoVentas(entradas, registroBase.ingresosOperacionales, utilidadNeta(registroBase))
-          : null
-    if (!resultado) return
-    const nuevaSimulacion: Simulacion = {
-      id: crypto.randomUUID(),
-      escenarioCodigo,
-      fecha: HOY_SIMULADOR,
-      entradas,
-      resultado,
+  const ejecutar = async () => {
+    if (!escenario || ejecutando) return
+    const validacion = validar(escenario, valores)
+    if ('errores' in validacion) {
+      setErroresCampo(validacion.errores)
+      return
     }
-    guardarSimulacion(empresaActiva.id, nuevaSimulacion)
-    setResultadoActual(resultado)
-    setStep(3)
-    setMaxStepReached(3)
+    setErroresCampo({})
+    setErrorAccion('')
+    setEjecutando(true)
+    try {
+      const ejecutada = await runCompanySimulation(empresaActiva.id, escenario.id, validacion.entradas)
+      setResultado(ejecutada)
+      setStep(3)
+      cargarHistorial()
+    } catch (error) {
+      setErrorAccion(
+        error instanceof ApiRequestError && error.code === 'PLAN_LIMIT_REACHED'
+          ? 'Alcanzaste el límite de simulaciones de tu plan este mes.'
+          : mensajeDe(error, 'No pudimos ejecutar la simulación.'),
+      )
+    } finally {
+      setEjecutando(false)
+    }
   }
 
-  const handleNuevaSimulacion = () => {
-    setEscenarioCodigo(null)
-    setEntradas({})
-    setResultadoActual(null)
+  const nuevaSimulacion = () => {
+    setEscenario(null)
+    setResultado(null)
+    setErrorAccion('')
     setStep(1)
-    setMaxStepReached(1)
-  }
-
-  const irAPaso = (n: Paso) => {
-    if (n > maxStepReached || (n === 3 && !resultadoActual)) return
-    setStep(n)
   }
 
   const pasos: { n: Paso; label: string }[] = [
@@ -137,19 +188,7 @@ export function SimuladorScreen() {
     { n: 2, label: 'Variables' },
     { n: 3, label: 'Resultado' },
   ]
-
-  const baselineLabel =
-    escenarioCodigo === 'CONTRATACION_PERSONAL'
-      ? 'Empleados actuales'
-      : escenarioCodigo === 'AUMENTO_VENTAS'
-        ? 'Ingresos mensuales base (último registro vigente)'
-        : ''
-  const baselineValor =
-    escenarioCodigo === 'CONTRATACION_PERSONAL'
-      ? empresaActiva.general.numeroEmpleados
-      : escenarioCodigo === 'AUMENTO_VENTAS' && registroBase
-        ? formatUSD(registroBase.ingresosOperacionales)
-        : ''
+  const pasoDisponible = (n: Paso) => n === 1 || (n === 2 && escenario !== null) || (n === 3 && resultado !== null)
 
   return (
     <section className="flex flex-col gap-4.5">
@@ -163,7 +202,7 @@ export function SimuladorScreen() {
         {step === 3 && (
           <button
             type="button"
-            onClick={handleNuevaSimulacion}
+            onClick={nuevaSimulacion}
             className="min-h-11 rounded-lg border border-line bg-card px-4 text-[13.5px] font-semibold text-navy-700"
           >
             Nueva simulación
@@ -171,257 +210,195 @@ export function SimuladorScreen() {
         )}
       </div>
 
-      <ol className="flex flex-wrap gap-5">
-        {pasos.map((p) => (
-          <li key={p.n} className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => irAPaso(p.n)}
-              disabled={p.n > maxStepReached}
-              aria-current={p.n === step}
-              className={`grid h-7.5 w-7.5 place-items-center rounded-full border text-[13px] font-bold disabled:cursor-not-allowed ${
-                p.n === step
-                  ? 'border-navy-600 bg-navy-600 text-white'
-                  : p.n < step
-                    ? 'border-emerald-brand bg-emerald-soft text-emerald-deep'
-                    : 'border-line bg-card text-ink-500'
-              }`}
-            >
-              {p.n}
-            </button>
-            <span className={`text-[13px] ${p.n === step ? 'font-semibold text-ink-900' : 'text-ink-500'}`}>{p.label}</span>
-          </li>
-        ))}
-      </ol>
-
-      {step === 1 && (
-        <Card as="section" className="p-5">
-          <h2 className="text-lg font-semibold">1. Escenario</h2>
-          <p className="mt-1.5 text-[13.5px] text-ink-700">Selecciona el tipo de escenario que deseas simular.</p>
-          <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            {ESCENARIOS_SIMULACION.map((e) => {
-              const { disponible, motivo } = disponibilidadEscenario(e, registroBase)
-              const EscenarioIcon = ESCENARIO_ICON[e.codigo] ?? TrendingUp
-              return (
+      {isReadOnlyTour ? (
+        <Card as="section" padding="lg">
+          <p className="text-sm text-ink-700">
+            El simulador usa los datos de tu empresa: registra tu empresa para ejecutar y guardar simulaciones.
+          </p>
+        </Card>
+      ) : (
+        <>
+          <ol className="flex flex-wrap gap-5">
+            {pasos.map((p) => (
+              <li key={p.n} className="flex items-center gap-2.5">
                 <button
-                  key={e.codigo}
                   type="button"
-                  disabled={!disponible}
-                  onClick={() => seleccionarEscenario(e.codigo)}
-                  className={`flex flex-col items-center gap-3 rounded-xl border border-line bg-card p-5 text-center disabled:cursor-not-allowed ${
-                    disponible ? 'hover:border-navy-600' : 'opacity-60'
+                  onClick={() => pasoDisponible(p.n) && setStep(p.n)}
+                  disabled={!pasoDisponible(p.n)}
+                  aria-current={p.n === step}
+                  className={`grid h-7.5 w-7.5 place-items-center rounded-full border text-[13px] font-bold disabled:cursor-not-allowed ${
+                    p.n === step
+                      ? 'border-navy-600 bg-navy-600 text-white'
+                      : p.n < step
+                        ? 'border-emerald-brand bg-emerald-soft text-emerald-deep'
+                        : 'border-line bg-card text-ink-500'
                   }`}
                 >
-                  <span className="self-end text-[10.5px] font-bold uppercase tracking-wide text-ink-500">
-                    {disponible ? e.categoria : `${e.categoria} · ${motivo}`}
-                  </span>
-                  <span className="grid h-14 w-14 place-items-center rounded-full bg-navy-100 text-navy-700">
-                    <EscenarioIcon className="h-7 w-7" aria-hidden="true" />
-                  </span>
-                  <h3 className="text-[16px] font-semibold">{e.nombre}</h3>
-                  <p className="text-[13px] leading-relaxed text-ink-700">{e.descripcion}</p>
+                  {p.n}
                 </button>
-              )
-            })}
-          </div>
-        </Card>
-      )}
-
-      {step === 1 && (
-        <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Historial de simulaciones</h2>
-          <div className="mt-3 flex flex-col gap-2.5">
-            {historial.length === 0 ? (
-              <p className="py-6 text-center text-[13px] text-ink-500">Todavía no has ejecutado ninguna simulación.</p>
-            ) : (
-              historial.map((s) => {
-                const catalogo = escenarioPorCodigo(s.escenarioCodigo)
-                return (
-                  <div key={s.id} className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line/70 p-3">
-                    <div className="min-w-0 flex-1 basis-[200px]">
-                      <p className="text-[13.5px] font-semibold">{catalogo?.nombre ?? s.escenarioCodigo}</p>
-                      <p className="mt-0.5 text-[12px] text-ink-500">
-                        {formatFecha(s.fecha)} · {empresaActiva.nombre}
-                      </p>
-                    </div>
-                    <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-700">
-                      <SeverityIcon nivel={RIESGO_A_SEVERIDAD[s.resultado.nivelRiesgo]} />
-                      Riesgo {NIVEL_RIESGO_LABEL[s.resultado.nivelRiesgo]}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/app/simulador/${s.id}`)}
-                      className="min-h-9.5 rounded-lg border border-line bg-card px-3 text-[12.5px] font-semibold text-navy-700"
-                    >
-                      Ver detalle
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="min-h-9.5 rounded-lg bg-navy-600 px-3 text-[12.5px] font-semibold text-white"
-                    >
-                      Exportar PDF
-                    </button>
-                  </div>
-                )
-              })
-            )}
-          </div>
-        </Card>
-      )}
-
-      {step === 2 && escenarioActivo && (
-        <div className="grid grid-cols-1 gap-4.5 lg:grid-cols-[1fr_280px] lg:items-start">
-          <Card as="section" className="p-5">
-            <h2 className="text-lg font-semibold">2. Variables</h2>
-            <p className="mt-1.5 text-[13.5px] text-ink-700">
-              Completa la información requerida para tu simulación.
-            </p>
-            <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
-              {variablesActivo.map((v) => (
-                <div key={v.codigo} className="min-w-0">
-                  <label htmlFor={`sim-${v.codigo}`} className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">
-                    {v.label}
-                  </label>
-                  {v.tipoDato === 'BOOLEANO' ? (
-                    <div id={`sim-${v.codigo}`} className="flex min-h-11 w-full items-center justify-between gap-2.5 rounded-lg border border-line bg-card px-3 text-[13.5px]">
-                      <span>{entradas[v.codigo] ? 'Sí' : 'No'}</span>
-                      <Switch
-                        checked={Boolean(entradas[v.codigo])}
-                        onCheckedChange={() => actualizarVariable(v.codigo, !entradas[v.codigo])}
-                        label={v.label}
-                      />
-                    </div>
-                  ) : (
-                    <div className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-line bg-card px-3">
-                      <input
-                        id={`sim-${v.codigo}`}
-                        type="number"
-                        value={typeof entradas[v.codigo] === 'number' ? (entradas[v.codigo] as number) : 0}
-                        min={v.valorMinimo}
-                        max={v.valorMaximo}
-                        onChange={(e) => {
-                          const parsed = Number(e.target.value)
-                          actualizarVariable(v.codigo, Number.isFinite(parsed) ? parsed : 0)
-                        }}
-                        className="min-w-0 flex-1 bg-transparent text-[14px] focus:outline-none"
-                      />
-                      {v.unidad && <span className="shrink-0 text-[12px] text-ink-500">{v.unidad}</span>}
-                    </div>
-                  )}
-                  {v.hint && <p className="mt-1.5 text-[11.5px] text-ink-500">{v.hint}</p>}
-                </div>
-              ))}
-            </div>
-            <div className="mt-5 flex flex-wrap justify-end gap-2.5 border-t border-line/70 pt-4">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="min-h-11 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-ink-700"
-              >
-                Atrás
-              </button>
-              <button
-                type="button"
-                onClick={handleEjecutar}
-                className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white"
-              >
-                Ejecutar simulación
-              </button>
-            </div>
-          </Card>
-
-          <aside className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4.5 lg:sticky lg:top-4.5">
-            <div>
-              <span className="rounded-full bg-navy-100 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-navy-700">
-                {escenarioActivo.categoria}
-              </span>
-              <h3 className="mt-2 text-[15px] font-semibold leading-tight">{escenarioActivo.nombre}</h3>
-              <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-700">{escenarioActivo.descripcion}</p>
-            </div>
-            <div className="rounded-lg border border-line/70 bg-card p-3.5">
-              <p className="text-[12px] text-ink-500">{baselineLabel}</p>
-              <p className="num mt-1.5 font-display text-xl font-bold">{baselineValor}</p>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      {step === 3 && resultadoActual && escenarioActivo && (
-        <section className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-            {resultadoActual.cards.map((c) => (
-              <Card key={c.titulo} className="flex min-h-[130px] flex-col gap-2">
-                <p className="text-[12.5px] font-semibold text-ink-500">{c.titulo}</p>
-                <p className="num mt-auto text-[26px] font-bold leading-none">
-                  {c.formato === 'USD' ? formatUSD(c.valor) : `${c.valor.toFixed(1)}%`}
-                </p>
-                <p className="text-[12px] leading-snug text-ink-500">{c.sub}</p>
-              </Card>
+                <span className={`text-[13px] ${p.n === step ? 'font-semibold text-ink-900' : 'text-ink-500'}`}>{p.label}</span>
+              </li>
             ))}
-          </div>
+          </ol>
 
-          <SimulacionChart serie={resultadoActual.serie} />
+          {errorAccion && step !== 2 && (
+            <p role="alert" className="text-sm text-red-700">{errorAccion}</p>
+          )}
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className={`rounded-full px-3 py-1 text-[12.5px] font-bold ${NIVEL_RIESGO_BADGE[resultadoActual.nivelRiesgo]}`}>
-              Riesgo {NIVEL_RIESGO_LABEL[resultadoActual.nivelRiesgo]}
-            </span>
-            <p className="text-[13px] text-ink-700">{resultadoActual.riesgoTexto}</p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card as="section" padding="lg">
-              <h2 className="text-[16px] font-semibold">Recomendaciones</h2>
-              <ol className="mt-3 flex flex-col gap-2.5 pl-5 text-[13px] leading-relaxed text-ink-900">
-                {resultadoActual.recomendaciones.map((r) => (
-                  <li key={r} className="list-decimal">
-                    {r}
-                  </li>
-                ))}
-              </ol>
+          {step === 1 && (
+            <Card as="section" className="p-5">
+              <h2 className="text-lg font-semibold">1. Escenario</h2>
+              <p className="mt-1.5 text-[13.5px] text-ink-700">Selecciona el tipo de escenario que deseas simular.</p>
+              {catalogo.estado === 'cargando' && (
+                <p role="status" className="mt-4 text-sm text-ink-600">Cargando escenarios…</p>
+              )}
+              {catalogo.estado === 'sin-modulo' && (
+                <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-ink-700">
+                  <span>Tu plan no incluye el simulador.</span>
+                  <button type="button" onClick={() => navigate('/app/plan')} className="min-h-10 rounded-lg border border-line bg-card px-3 font-semibold text-navy-700">
+                    Ver planes
+                  </button>
+                </div>
+              )}
+              {catalogo.estado === 'error' && (
+                <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-sm text-red-700">
+                  <span>{catalogo.mensaje}</span>
+                  <button
+                    type="button"
+                    onClick={() => { setCatalogo({ estado: 'cargando' }); setCatalogoIntento((n) => n + 1) }}
+                    className="min-h-10 rounded-lg border border-line bg-card px-3 font-semibold text-navy-700"
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              )}
+              {catalogo.estado === 'listo' && catalogo.escenarios.length === 0 && (
+                <p className="mt-4 text-sm text-ink-700">
+                  Todavía no hay escenarios publicados. El equipo SAFE los habilitará desde la administración.
+                </p>
+              )}
+              {catalogo.estado === 'listo' && catalogo.escenarios.length > 0 && (
+                <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {catalogo.escenarios.map((e) => {
+                    const Icono = ESCENARIO_ICON[e.codigo] ?? TrendingUp
+                    return (
+                      <button
+                        key={e.id}
+                        type="button"
+                        disabled={cargandoEscenario}
+                        onClick={() => void seleccionar(e)}
+                        className="flex flex-col items-center gap-3 rounded-xl border border-line bg-card p-5 text-center hover:border-navy-600 disabled:cursor-wait"
+                      >
+                        <span className="self-end text-[10.5px] font-bold uppercase tracking-wide text-ink-500">{e.categoria}</span>
+                        <span className="grid h-14 w-14 place-items-center rounded-full bg-navy-100 text-navy-700">
+                          <Icono className="h-7 w-7" aria-hidden="true" />
+                        </span>
+                        <h3 className="text-[16px] font-semibold">{e.nombre}</h3>
+                        {e.descripcion && <p className="text-[13px] leading-relaxed text-ink-700">{e.descripcion}</p>}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </Card>
-            <div className="flex flex-col gap-4">
-              <Card as="section" padding="lg">
-                <h2 className="text-[16px] font-semibold">Supuestos del escenario</h2>
-                <ul className="mt-3 flex flex-col gap-2 pl-5 text-[12.5px] leading-relaxed text-ink-700">
-                  {resultadoActual.supuestos.map((s) => (
-                    <li key={s} className="list-disc">
-                      {s}
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-              <section className="rounded-xl border border-line bg-surface p-4.5">
-                <h2 className="text-[16px] font-semibold">Limitaciones</h2>
-                <ul className="mt-3 flex flex-col gap-2 pl-5 text-[12.5px] leading-relaxed text-ink-700">
-                  {resultadoActual.limitaciones.map((l) => (
-                    <li key={l} className="list-disc">
-                      {l}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </div>
-          </div>
+          )}
 
-          <div className="flex flex-wrap justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              className="min-h-11 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-ink-700"
-            >
-              Regresar al Simulador
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white"
-            >
-              Exportar PDF
-            </button>
-          </div>
-        </section>
+          {step === 1 && (
+            <Card as="section" padding="lg" aria-label="Historial de simulaciones">
+              <h2 className="text-[16px] font-semibold">Historial de simulaciones</h2>
+              <div className="mt-3 flex flex-col gap-2.5">
+                {errorHistorial ? (
+                  <p role="alert" className="text-sm text-red-700">{errorHistorial}</p>
+                ) : historial === null ? (
+                  <p role="status" className="py-6 text-center text-[13px] text-ink-500">Cargando historial…</p>
+                ) : historial.length === 0 ? (
+                  <p className="py-6 text-center text-[13px] text-ink-500">Todavía no has ejecutado ninguna simulación.</p>
+                ) : (
+                  historial.map((s) => (
+                    <div key={s.id} className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line/70 p-3">
+                      <div className="min-w-0 flex-1 basis-[200px]">
+                        <p className="text-[13.5px] font-semibold">{s.nombre_escenario}</p>
+                        <p className="mt-0.5 text-[12px] text-ink-500">
+                          {formatFecha(s.created_at.slice(0, 10))} · {empresaActiva.nombre}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/app/simulador/${s.id}`)}
+                        className="min-h-9.5 rounded-lg border border-line bg-card px-3 text-[12.5px] font-semibold text-navy-700"
+                      >
+                        Ver detalle
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </Card>
+          )}
+
+          {step === 2 && escenario && (
+            <div className="grid grid-cols-1 gap-4.5 lg:grid-cols-[1fr_280px] lg:items-start">
+              <Card as="section" className="p-5">
+                <h2 className="text-lg font-semibold">2. Variables</h2>
+                <p className="mt-1.5 text-[13.5px] text-ink-700">Completa la información requerida para tu simulación.</p>
+                <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
+                  {escenario.variables.map((v) => (
+                    <div key={v.codigo} className="min-w-0">
+                      <label htmlFor={`sim-${v.codigo}`} className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">
+                        {v.nombre}
+                      </label>
+                      <div className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-line bg-card px-3">
+                        <input
+                          id={`sim-${v.codigo}`}
+                          type="number"
+                          inputMode="decimal"
+                          value={valores[v.codigo] ?? ''}
+                          min={v.valor_minimo ?? undefined}
+                          max={v.valor_maximo ?? undefined}
+                          aria-invalid={Boolean(erroresCampo[v.codigo])}
+                          onChange={(event) => setValores((actual) => ({ ...actual, [v.codigo]: event.target.value }))}
+                          className="min-w-0 flex-1 bg-transparent text-[14px] focus:outline-none"
+                        />
+                        {v.unidad && <span className="shrink-0 text-[12px] text-ink-500">{v.unidad}</span>}
+                      </div>
+                      {erroresCampo[v.codigo] && <p className="mt-1.5 text-[11.5px] text-red-700">{erroresCampo[v.codigo]}</p>}
+                      {v.descripcion && <p className="mt-1.5 text-[11.5px] text-ink-500">{v.descripcion}</p>}
+                    </div>
+                  ))}
+                </div>
+                {errorAccion && <p role="alert" className="mt-4 text-sm text-red-700">{errorAccion}</p>}
+                <div className="mt-5 flex flex-wrap justify-end gap-2.5 border-t border-line/70 pt-4">
+                  <button type="button" onClick={() => setStep(1)} className="min-h-11 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-ink-700">
+                    Atrás
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void ejecutar()}
+                    disabled={ejecutando}
+                    className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {ejecutando ? 'Ejecutando…' : 'Ejecutar simulación'}
+                  </button>
+                </div>
+              </Card>
+
+              <aside className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4.5 lg:sticky lg:top-4.5">
+                <span className="w-fit rounded-full bg-navy-100 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-navy-700">
+                  {escenario.categoria}
+                </span>
+                <h3 className="text-[15px] font-semibold leading-tight">{escenario.nombre}</h3>
+                {escenario.descripcion && <p className="text-[12.5px] leading-relaxed text-ink-700">{escenario.descripcion}</p>}
+                <p className="text-[12px] text-ink-500">
+                  Los resultados se calculan en SAFE con fórmulas revisadas y quedan guardados en tu historial.
+                </p>
+              </aside>
+            </div>
+          )}
+
+          {step === 3 && resultado && (
+            <ResultadosSimulacion simulacion={resultado} onVolver={() => setStep(2)} />
+          )}
+        </>
       )}
     </section>
   )

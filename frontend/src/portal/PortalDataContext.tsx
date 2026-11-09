@@ -27,7 +27,6 @@ import type {
   PreferenciaUsuario,
   RegistroFinanciero,
   ServicioProfesional,
-  Simulacion,
   SolicitudContacto,
 } from './types'
 import {
@@ -36,7 +35,6 @@ import {
   registrosFinancierosSemilla,
   indicadoresPrincipalesSemilla,
   obligacionesEmpresaSemilla,
-  simulacionesSemilla,
   solicitudesContactoSemilla,
   planActivoCodigoSemilla,
   suscripcionSemilla,
@@ -141,8 +139,6 @@ type PortalDataContextValue = {
   marcarObligacionCumplida: (empresaId: string, id: string) => Promise<ObligationCompletion | null>
   activarRecordatorioObligacion: (empresaId: string, id: string, diasAnticipacion: number) => Promise<void>
   desactivarRecordatorioObligacion: (empresaId: string, id: string) => Promise<void>
-  simulaciones: Record<string, Simulacion[]>
-  guardarSimulacion: (empresaId: string, sim: Simulacion) => void
   solicitudesContacto: Record<string, SolicitudContacto[]>
   planActivoCodigo: PlanCodigo
   cambiarPlan: (codigo: PlanCodigo) => void
@@ -291,7 +287,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   )
   const [obligationsLoadingCompanyId, setObligationsLoadingCompanyId] = useState<string | null>(null)
   const [obligationsErrorByCompany, setObligationsErrorByCompany] = useState<Record<string, string>>({})
-  const [simulaciones, setSimulaciones] = useState<Record<string, Simulacion[]>>(simulacionesSemilla)
   const [solicitudesContacto, setSolicitudesContacto] = useState<Record<string, SolicitudContacto[]>>(() => {
     const inicial: Record<string, SolicitudContacto[]> = { ...solicitudesContactoSemilla }
     for (const solicitud of SOLICITUDES_COLABORADOR_SEMILLA) {
@@ -513,12 +508,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     }))
   }
 
-  const guardarSimulacion = (empresaId: string, sim: Simulacion) => {
-    setSimulaciones((current) => ({
-      ...current,
-      [empresaId]: [sim, ...(current[empresaId] ?? [])],
-    }))
-  }
 
   const cambiarPlan = (codigo: PlanCodigo) => {
     setPlanActivoCodigo(codigo)
@@ -706,8 +695,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         marcarObligacionCumplida,
         activarRecordatorioObligacion,
         desactivarRecordatorioObligacion,
-        simulaciones,
-        guardarSimulacion,
         solicitudesContacto,
         planActivoCodigo,
         cambiarPlan,

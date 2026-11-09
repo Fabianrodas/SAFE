@@ -1,0 +1,53 @@
+import type { SimulationScenarioDetail } from '@/api/public'
+import type { RegistroFinanciero } from '@/portal/types'
+
+/**
+ * Valores con los que arranca el formulario (D65). Son solo sugerencias de la UI:
+ * el backend valida rangos y calcula con las fórmulas que configura el Admin.
+ */
+const SUGERENCIAS: Record<string, Record<string, number>> = {
+  CONTRATACION_PERSONAL: {
+    numeroContrataciones: 1,
+    salarioMensual: 460,
+    mesesSimular: 12,
+    costoReclutamiento: 300,
+    otrosBeneficios: 0,
+    porcentajeFondosReserva: 0,
+    ingresoAdicionalEsperado: 0,
+    mesesProductividadPlena: 3,
+  },
+  AUMENTO_VENTAS: {
+    incrementoPct: 5,
+    mesesSimular: 12,
+    inversionInicial: 500,
+    gastoOperativoAdicional: 0,
+  },
+}
+
+export function ultimoRegistroVigente(registros: RegistroFinanciero[]): RegistroFinanciero | undefined {
+  return [...registros]
+    .filter((registro) => registro.estado === 'VIGENTE')
+    .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
+}
+
+/** Valores iniciales como texto (el formulario edita cadenas). */
+export function valoresIniciales(
+  escenario: SimulationScenarioDetail,
+  registroBase: RegistroFinanciero | undefined,
+): Record<string, string> {
+  const sugeridos: Record<string, number> = { ...(SUGERENCIAS[escenario.codigo] ?? {}) }
+  if (registroBase && registroBase.ingresosOperacionales > 0) {
+    sugeridos.ingresosMensualesBase = registroBase.ingresosOperacionales
+    sugeridos.pctCostoVariable = Math.min(
+      100,
+      Math.max(0, Math.round((registroBase.costoVentas / registroBase.ingresosOperacionales) * 100)),
+    )
+  }
+  const valores: Record<string, string> = {}
+  for (const variable of escenario.variables) {
+    const sugerido = sugeridos[variable.codigo]
+    const minimo = variable.valor_minimo === null ? 0 : Number(variable.valor_minimo)
+    valores[variable.codigo] = String(sugerido ?? minimo)
+  }
+  return valores
+}

@@ -48,6 +48,33 @@ _ADMIN_BROWSER_PASSWORD = "Test-Password-639!"  # noqa: S105 - disposable local 
 _APPLICATION_REVIEW_PDF = b"%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n"
 
 
+async def _delete_company_simulations(session, company_id: UUID) -> None:
+    """Las simulaciones son inmutables (triggers): la empresa desechable no se borraría."""
+    tables = ("entrada_simulacion", "resultado_simulacion", "simulacion")
+    for table in tables:
+        await session.execute(text(f"ALTER TABLE public.{table} DISABLE TRIGGER USER"))
+    try:
+        ids = list(
+            (
+                await session.execute(
+                    text("SELECT simulacion_id FROM public.simulacion WHERE empresa_id=:id"),
+                    {"id": company_id},
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for table in tables:
+            await session.execute(
+                text(f"DELETE FROM public.{table} WHERE simulacion_id=ANY(:ids)"),  # noqa: S608
+                {"ids": ids},
+            )
+    finally:
+        for table in tables:
+            await session.execute(text(f"ALTER TABLE public.{table} ENABLE TRIGGER USER"))
+    await session.commit()
+
+
 def plan_browser_commands(
     npm: str,
     *,
@@ -811,6 +838,8 @@ async def run(
                                 {"id": service_id},
                             )
                             await session.commit()
+                        if company_id is not None:
+                            await _delete_company_simulations(session, UUID(company_id))
                         if company_user_id is not None:
                             await _cleanup_registration(session, company_user_id, company_id)
                         if user_id is not None and application_id is not None:

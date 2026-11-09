@@ -43,6 +43,10 @@ export type AdminManagedUser = {
 export type AdminManagedCompany = components['schemas']['AdminManagedCompany']
 export type AdminManagedCompaniesPage = components['schemas']['AdminManagedCompaniesPage']
 export type AccountDeletionRequest = components['schemas']['DeletionRequestView']
+export type SimulationScenarioSummary = components['schemas']['SimulationScenarioSummary']
+export type SimulationScenarioDetail = components['schemas']['SimulationScenarioDetail']
+export type CompanySimulation = components['schemas']['SimulationResponse']
+export type CompanySimulationPage = components['schemas']['SimulationHistoryPage']
 export type AccountDeletionRequestState = AccountDeletionRequest['estado']
 export type AdminDeletionRequest = components['schemas']['AdminDeletionRequestItem']
 export type AdminDeletionRequestsPage = components['schemas']['AdminDeletionRequestsPage']
@@ -2035,6 +2039,48 @@ export async function updateAdminManagedUserState(
   return getCompanyOpenApiResponse(() => apiClient.PATCH(
     '/api/v1/admin/management/users/{user_id}/state',
     { params: { path: { user_id: userId } }, body: { estado: state } },
+  ))
+}
+
+// --- Simulador (D65): catálogo publicado por el Admin, ejecución e historial en el servidor ---
+
+export function getSimulationScenarios(): Promise<SimulationScenarioSummary[]> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/simulation-scenarios'))
+}
+
+export function getSimulationScenario(scenarioId: string): Promise<SimulationScenarioDetail> {
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/simulation-scenarios/{scenario_id}',
+    { params: { path: { scenario_id: scenarioId } } },
+  ))
+}
+
+export function runCompanySimulation(
+  companyId: string,
+  scenarioId: string,
+  inputs: Record<string, number>,
+): Promise<CompanySimulation> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/companies/{company_id}/simulations',
+    { params: { path: { company_id: companyId } }, body: { scenario_id: scenarioId, inputs } },
+  ))
+}
+
+export function getCompanySimulations(
+  companyId: string,
+  page = 1,
+  pageSize = 10,
+): Promise<CompanySimulationPage> {
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/simulations',
+    { params: { path: { company_id: companyId }, query: { page, page_size: pageSize } } },
+  ))
+}
+
+export function getCompanySimulation(companyId: string, simulationId: string): Promise<CompanySimulation> {
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/simulations/{simulation_id}',
+    { params: { path: { company_id: companyId, simulation_id: simulationId } } },
   ))
 }
 
