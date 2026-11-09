@@ -24,6 +24,8 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 Environment = Literal["local", "test", "staging", "production"]
 UploadStorageBackend = Literal["local", "s3"]
 PaymentProvider = Literal["SAFE_MOCK", "NONE"]
+EmailBackend = Literal["sink", "smtp"]
+SmtpSecurity = Literal["starttls", "ssl", "none"]
 
 DB_URL_PREFIX = "postgresql://"
 ASYNC_DB_DRIVER = "postgresql+asyncpg://"
@@ -69,6 +71,23 @@ class Settings(BaseSettings):
     email_sink_dir: Path = BACKEND_ROOT / ".email-sink"
 
     payment_provider: PaymentProvider = "SAFE_MOCK"
+
+    # D07: correo. `sink` escribe archivos (solo local/test); `smtp` envía por cualquier
+    # proveedor SMTP. Sin valor: sink en local/test y obligatorio `smtp` en despliegues.
+    email_backend: EmailBackend | None = None
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_security: SmtpSecurity = "starttls"
+    smtp_timeout_seconds: float = Field(default=10, gt=0, le=60)
+    email_from: str | None = None
+
+    @property
+    def effective_email_backend(self) -> EmailBackend | None:
+        if self.email_backend is not None:
+            return self.email_backend
+        return "sink" if self.environment in ("local", "test") else None
 
     upload_storage_backend: UploadStorageBackend = "local"
     upload_storage_dir: Path = BACKEND_ROOT / ".private-uploads"
@@ -201,7 +220,15 @@ class Settings(BaseSettings):
             raise ValueError("SAFE_CORS_ORIGINS no admite el comodín '*' con credenciales")
         return value
 
-    @field_validator("upload_s3_endpoint_url", "otlp_traces_endpoint", "clamd_host", mode="before")
+    @field_validator(
+        "upload_s3_endpoint_url",
+        "otlp_traces_endpoint",
+        "clamd_host",
+        "smtp_host",
+        "smtp_username",
+        "email_from",
+        mode="before",
+    )
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         """Compose y los `.env` escriben `VAR=` para "sin valor"; eso no es un endpoint."""
@@ -241,7 +268,19 @@ class Settings(BaseSettings):
             raise ValueError("Los cobros están deshabilitados en staging/production; use NONE")
         if self.payment_provider == "SAFE_MOCK" and self.environment not in ("local", "test"):
             raise ValueError("SAFE_MOCK solo está permitido en local/test; use NONE en despliegues")
+        if self.effective_email_backend == "smtp":
+            if not self.smtp_host:
+                raise ValueError("SAFE_SMTP_HOST es obligatorio con SAFE_EMAIL_BACKEND=smtp")
+            if not self.email_from:
+                raise ValueError("SAFE_EMAIL_FROM es obligatorio con SAFE_EMAIL_BACKEND=smtp")
         if self.environment in ("staging", "production"):
+            if self.effective_email_backend != "smtp":
+                raise ValueError(
+                    f"SAFE_EMAIL_BACKEND=smtp es obligatorio en {self.environment}: sin correo "
+                    "nadie puede verificar su cuenta"
+                )
+            if self.smtp_security == "none":
+                raise ValueError("smtp_security=none solo se permite en local/test")
             if self.effective_rate_limit_per_minute == 0:
                 raise ValueError(
                     "SAFE_GLOBAL_RATE_LIMIT_PER_MINUTE (global_rate_limit) debe ser mayor que 0 "

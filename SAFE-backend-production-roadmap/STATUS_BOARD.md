@@ -19,7 +19,7 @@ El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida po
 ## Gates y límites vigentes
 
 - **D06 — Cobros:** cerrado fuera de alcance. No integrar proveedores, checkout cobrable, reembolsos ni conciliación de pagos.
-- **D07 — Correo productivo:** proveedor y credenciales siguen pendientes; el sink local no demuestra entrega productiva.
+- **D07 — Correo productivo:** cerrado para MVP con SMTP genérico configurable; falta contratar proveedor, credenciales y DNS.
 - **D11 — Retención/borrado:** cerrado para MVP (2026-11-08) con solicitudes revisables sin purga automática; plazos de retención y cualquier borrado irreversible siguen requiriendo revisión legal.
 - **D12 — Recuperación:** RPO ≤1 h y RTO ≤4 h son objetivos de diseño, no SLA ni capacidad productiva verificada.
 - **D21/D61/D64 — Dominio/proxy:** topología y throttling resueltos (D64); falta el dominio real y la provisión de la VM.

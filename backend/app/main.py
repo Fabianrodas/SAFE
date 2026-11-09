@@ -45,7 +45,7 @@ from app.core.logging import configure_logging
 from app.core.telemetry import Telemetry
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.billing.payment_gateway import MockPaymentGateway
-from app.modules.identity.email import LocalFileEmailAdapter
+from app.modules.identity.email import build_email_adapter
 from app.modules.identity.login_throttle import LoginThrottle
 from app.modules.professional_applications.files import ClamAVScanner, build_object_storage
 from app.modules.professional_applications.service import MAX_REQUEST_BYTES
@@ -124,9 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.telemetry = telemetry
     register_metrics(app, settings, telemetry)
-    app.state.email_adapter = (
-        LocalFileEmailAdapter(settings) if settings.environment in ("local", "test") else None
-    )
+    app.state.email_adapter = build_email_adapter(settings)
     app.state.payment_gateway = (
         MockPaymentGateway() if settings.payment_provider == "SAFE_MOCK" else None
     )

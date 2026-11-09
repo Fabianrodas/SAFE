@@ -1,5 +1,32 @@
 # CURRENT STATE
 
+## Pendientes funcionales cerrados por agente (2026-11-09); QA de usuario al final
+
+Revisión del código pedida por el usuario para dejar la app funcional sin datos falsos (sin despliegue a corto plazo):
+
+1. **Suscripción en Configuración** (`521a6d2`): plan y "Siguiente renovación" salían de datos semilla fijos; ahora vienen de `GET /me/subscription` (carga, error con reintento, sin suscripción, Tour).
+2. **Simulador conectado al backend (D65)** (`2612805`, `97df5be`, `f577a85`):
+   - Escenarios *Contratación de personal* y *Aumento de ventas* como configuración inicial editable por el Admin (migración `0035`). Sus fórmulas cerradas coinciden con el cálculo mes a mes anterior (±0,01, verificado contra una reimplementación iterativa).
+   - Nuevo `GET /companies/{id}/simulations` (historial paginado).
+   - La pantalla ejecuta en el servidor y guarda historial y detalle, que sobreviven a recargar. Se retiraron el cálculo local, el riesgo, las recomendaciones y las simulaciones semilla.
+   - El uso del plan cuenta datos reales.
+   - El runner E2E limpia las simulaciones inmutables.
+3. **Indicadores principales persistidos** (`3e32b3e`): migración `0036` y `GET/PUT /companies/{id}/main-indicators` (exactamente cuatro códigos activos, dueño y CSRF, auditado). Antes se perdían al recargar.
+4. **Correo real y resúmenes (D07):**
+   - `SmtpEmailAdapter` y factoría (`build_email_adapter`); despliegues exigen SMTP.
+   - El worker usa el transporte configurado (ya no solo local) y entra en el Compose.
+   - Resúmenes diario, semanal (lunes) y mensual (día 1) para colaboradores (por categoría) y empresas (`frecuencia_resumen`): job idempotente por destinatario y periodo, re-chequeo de preferencia al enviar y nada si el periodo está vacío.
+   - Envío SMTP real verificado contra Mailpit en Docker.
+
+**Pruebas:** backend **676/676**, `check.py` 7/7. Frontend **435/435**, lint 0 errores/56 avisos. E2E completo **64/64** tras el simulador, más `main-indicators`, barrido multi-perfil y flujos de correo. Auditoría de integridad sin errores en cada corrida; `safe_dev` sin residuos.
+
+**Pendiente:**
+- Contratar el proveedor SMTP y configurar su DNS.
+- QA manual acumulada (al final, por instrucción del usuario).
+- Fotos de terceros en páginas públicas.
+- Plataforma con PITR.
+- Dominio.
+
 ## PROD-19 completada por agente: auditoría de integridad de datos (85/86; 2026-11-08)
 
 - **Auditor de solo lectura** (`app/modules/admin/integrity.py` + `python -m scripts.integrity_audit`): 18 invariantes que cruzan tablas y que ninguna constraint garantiza. Cubren versionado financiero (tolerancia D37, secuencia 1..n, vigente/reemplazada, indicadores), ciclo de solicitudes y citas, reseñas, simulaciones, outbox, eliminaciones atendidas (D11), sesiones de cuentas inactivas y empresas con dueño inactivo. Corre en transacción `READ ONLY`, informa solo ids y nunca repara: las correcciones requieren un script propio y revisado. Pagos/suscripciones fuera por D06. Runbook: `PROD-19_INTEGRITY_RUNBOOK.md`.

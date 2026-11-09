@@ -9,6 +9,9 @@ PRODUCTION = {
     "_env_file": None,
     "environment": "production",
     "payment_provider": "NONE",
+    "email_backend": "smtp",
+    "smtp_host": "smtp.example.org",
+    "email_from": "no-reply@example.org",
     "database_url": "postgresql://safe_app:x@db:5432/safe_prod",
     "cors_origins": ["https://app.safe.ec"],
     "mfa_encryption_key": "test-only-key-that-is-at-least-32-characters-long",
@@ -39,6 +42,9 @@ def test_reads_environment_with_safe_prefix(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("SAFE_UPLOAD_S3_BUCKET", "safe-private-staging")
     monkeypatch.setenv("SAFE_CLAMD_HOST", "clamav-staging.internal")
     monkeypatch.setenv("SAFE_PAYMENT_PROVIDER", "NONE")
+    monkeypatch.setenv("SAFE_EMAIL_BACKEND", "smtp")
+    monkeypatch.setenv("SAFE_SMTP_HOST", "smtp.example.org")
+    monkeypatch.setenv("SAFE_EMAIL_FROM", "no-reply@example.org")
     monkeypatch.setenv(
         "SAFE_MFA_ENCRYPTION_KEY", "test-only-key-that-is-at-least-32-characters-long"
     )
@@ -71,6 +77,9 @@ def test_staging_requires_private_object_storage_and_malware_scanner() -> None:
         **PRODUCTION,
         "environment": "staging",
         "payment_provider": "NONE",
+        "email_backend": "smtp",
+        "smtp_host": "smtp.example.org",
+        "email_from": "no-reply@example.org",
         "upload_storage_backend": "s3",
         "upload_s3_bucket": "safe-private-staging",
         "clamd_host": "clamav.internal",
@@ -114,6 +123,9 @@ def test_database_url_is_optional_locally_but_required_in_production() -> None:
             _env_file=None,
             environment="production",
             payment_provider="NONE",
+            email_backend="smtp",
+            smtp_host="smtp.example.org",
+            email_from="no-reply@example.org",
             cors_origins=["https://app.safe.ec"],
         )
 

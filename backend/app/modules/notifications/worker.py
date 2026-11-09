@@ -1,4 +1,7 @@
-"""Local PostgreSQL outbox polling worker: ``python -m app.modules.notifications.worker``."""
+"""Worker de la outbox en PostgreSQL: ``python -m app.modules.notifications.worker``.
+
+Usa el transporte de correo configurado (D07): sink en local/test, SMTP en despliegues.
+"""
 
 import asyncio
 import logging
@@ -10,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.db.session import create_db_engine, create_session_factory
-from app.modules.identity.email import LocalFileEmailAdapter
+from app.modules.identity.email import EmailAdapter, build_email_adapter
+from app.modules.notifications.digests import DIGEST_EVENT, deliver_digest, enqueue_digest_jobs
 from app.modules.notifications.email_templates import render_collaborator_notification
 from app.modules.notifications.outbox import (
     OutboxEvent,
@@ -52,7 +56,7 @@ logger = logging.getLogger(__name__)
 
 
 async def _deliver_notification_email(
-    session: AsyncSession, event: OutboxEvent, adapter: LocalFileEmailAdapter
+    session: AsyncSession, event: OutboxEvent, adapter: EmailAdapter
 ) -> None:
     row = (
         (
@@ -83,7 +87,7 @@ async def _deliver_notification_email(
 
 
 async def _deliver_collaborator_notification_email(
-    session: AsyncSession, event: OutboxEvent, adapter: LocalFileEmailAdapter
+    session: AsyncSession, event: OutboxEvent, adapter: EmailAdapter
 ) -> None:
     row = (
         (
@@ -141,17 +145,20 @@ async def _enqueue_daily_reminder_jobs(
 
 async def run() -> None:
     settings = Settings()
-    if settings.environment not in ("local", "test"):
-        raise RuntimeError("D07 sigue abierto: el worker solo permite el sink local en local/test")
     engine = create_db_engine(settings)
     session_factory = create_session_factory(engine)
-    adapter = LocalFileEmailAdapter(settings)
+    adapter = build_email_adapter(settings)
+    if adapter is None:
+        raise RuntimeError("El worker necesita un transporte de correo (SAFE_EMAIL_BACKEND).")
 
     async def deliver(session: AsyncSession, event: OutboxEvent) -> None:
         await _deliver_notification_email(session, event, adapter)
 
     async def reminders(session: AsyncSession, event: OutboxEvent) -> None:
         await _process_reminder_job(session, event)
+
+    async def digest(session: AsyncSession, event: OutboxEvent) -> None:
+        await deliver_digest(session, event, adapter)
 
     async def deliver_collaborator(session: AsyncSession, event: OutboxEvent) -> None:
         await _deliver_collaborator_notification_email(session, event, adapter)
@@ -160,6 +167,7 @@ async def run() -> None:
         "notification.email_requested": deliver,
         "notification.reminders_requested": reminders,
         "collaborator.notification_email_requested": deliver_collaborator,
+        DIGEST_EVENT: digest,
     }
     try:
         scheduled_date: date | None = None
@@ -168,6 +176,9 @@ async def run() -> None:
                 today = date.today()
                 if today != scheduled_date:
                     await _enqueue_daily_reminder_jobs(session_factory, today)
+                    async with session_factory() as session:
+                        await enqueue_digest_jobs(session, today)
+                        await session.commit()
                     scheduled_date = today
                 await run_outbox_once(session_factory, handlers)
             except Exception:

@@ -15,6 +15,9 @@ PRODUCTION = {
     "upload_s3_bucket": "safe-private-test",
     "clamd_host": "clamav-test.internal",
     "payment_provider": "NONE",
+    "email_backend": "smtp",
+    "smtp_host": "smtp.example.org",
+    "email_from": "no-reply@example.org",
 }
 
 

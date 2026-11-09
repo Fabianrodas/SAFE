@@ -23,6 +23,14 @@ x-api-env: &api-env
   AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
   SAFE_CLAMD_HOST: clamav
   SAFE_LOG_LEVEL: ${SAFE_LOG_LEVEL:-INFO}
+  # D07: correo por SMTP (cualquier proveedor).
+  SAFE_EMAIL_BACKEND: smtp
+  SAFE_SMTP_HOST: ${SAFE_SMTP_HOST:?SAFE_SMTP_HOST es obligatoria}
+  SAFE_SMTP_PORT: ${SAFE_SMTP_PORT:-587}
+  SAFE_SMTP_SECURITY: ${SAFE_SMTP_SECURITY:-starttls}
+  SAFE_SMTP_USERNAME: ${SAFE_SMTP_USERNAME:-}
+  SAFE_SMTP_PASSWORD: ${SAFE_SMTP_PASSWORD:-}
+  SAFE_EMAIL_FROM: ${SAFE_EMAIL_FROM:?SAFE_EMAIL_FROM es obligatoria}
 
 services:
   caddy:
@@ -75,6 +83,23 @@ services:
       context: ../backend
     image: safe-api:${SAFE_RELEASE:-local}
     pull_policy: never
+    restart: unless-stopped
+    environment: *api-env
+    networks: [edge]
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Procesa la outbox: correos, recordatorios y resúmenes (PROD-09/10, D07).
+  worker:
+    image: safe-api:${SAFE_RELEASE:-local}
+    pull_policy: never
+    command: ["python", "-m", "app.modules.notifications.worker"]
     restart: unless-stopped
     environment: *api-env
     networks: [edge]
