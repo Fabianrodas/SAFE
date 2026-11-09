@@ -1,0 +1,134 @@
+# PROD-14 / D62 — CI-2: seguridad de dependencias, secretos y SBOM.
+# Corre en cada push y PR a main y una vez por semana, porque aparecen
+# vulnerabilidades nuevas aunque el código no cambie.
+name: Seguridad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1" # lunes 06:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Dependencias (npm audit, pip-audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      # Solo falla con vulnerabilidades altas o críticas (ver PROD-14_CI_CD_FASES).
+      - name: npm audit
+        working-directory: frontend
+        run: npm audit --audit-level=high
+
+      - name: uv.lock al día con pyproject
+        working-directory: backend
+        run: uv lock --check
+
+      - name: pip-audit
+        working-directory: backend
+        run: |
+          uv sync --locked --extra security --python 3.13
+          uv run --locked --extra security pip-audit
+
+  secrets:
+    name: Secretos en el diff
+    # El barrido semanal y el manual auditan dependencias; los secretos se
+    # revisan sobre lo que entra en cada push o PR.
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Escanear el rango del push o PR
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          base="${PR_BASE:-$PUSH_BEFORE}"
+          # Rama nueva o historia reescrita: sin base conocida se revisa el último commit.
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="${HEAD_SHA}~1"
+          fi
+          echo "Rango: ${base}..${HEAD_SHA}"
+          python3 scripts/staged_secret_scan.py . --range "${base}..${HEAD_SHA}"
+
+  sbom:
+    name: SBOM (CycloneDX)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Generar SBOMs de ejecución
+        run: |
+          mkdir -p artifacts/sbom
+          (cd frontend && npm ci --ignore-scripts && npm sbom --omit=dev --sbom-format=cyclonedx > ../artifacts/sbom/frontend.cdx.json)
+          uv export --project backend --locked --no-dev --no-emit-project \
+            --format requirements.txt --output-file "$RUNNER_TEMP/backend-requirements.txt" > /dev/null
+          uv run --project backend --locked --extra security --python 3.13 \
+            cyclonedx-py requirements "$RUNNER_TEMP/backend-requirements.txt" \
+            --of JSON --output-file artifacts/sbom/backend.cdx.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.sha }}
+          path: artifacts/sbom/
+          retention-days: 90

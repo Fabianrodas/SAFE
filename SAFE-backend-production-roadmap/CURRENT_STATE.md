@@ -1,5 +1,17 @@
 # CURRENT STATE
 
+## PROD-14 / CI-2 implementada: seguridad en GitHub Actions (2026-11-09) — falta confirmar la corrida real
+
+- `.github/workflows/security.yml` corre en cada push y PR a `main`, los lunes 06:17 UTC y de forma manual:
+  - **Dependencias:** `npm audit --audit-level=high`, `uv lock --check` y `pip-audit`.
+  - **Secretos en el diff:** `scripts/staged_secret_scan.py` ganó el modo `--range BASE..HEAD` (lee cada archivo en el commit final). Solo en push y PR.
+  - **SBOM CycloneDX** de frontend y backend como artefacto (90 días).
+- `.github/dependabot.yml`: npm, `uv`, GitHub Actions y Docker, semanal y agrupado.
+- **Hallazgo al preparar CI-2:** `pip-audit` local marcaba `uv 0.9.7` (CVE-2026-114110 y GHSA-4gg8-gxpx-9rph). `uv` no está en `uv.lock`; venía del venv local. Se fijó **uv 0.13.7** en CI y en `backend/Dockerfile`; `uv.lock` no cambia.
+- El escáner detectó la contraseña desechable de CI en `ci.yml`; las URLs ahora usan `$PGPASSWORD`.
+- **Simulación en contenedor Linux:** npm 0 vulnerabilidades, lock OK, `pip-audit` sin hallazgos, ambos SBOM generados.
+- **Pendiente:** confirmar en la pestaña Actions que *Seguridad* queda verde. Luego el dueño puede exigir también sus checks en `main`.
+
 ## PROD-14 / CI-1 completada: calidad en GitHub Actions (2026-11-09)
 
 - `.github/workflows/ci.yml` corre en cada push y PR a `main` y de forma manual:
@@ -10,7 +22,7 @@
   - El `openapi.json` commiteado venía de un entorno local desfasado del lockfile (pydantic 2.13.5 / fastapi 0.142 en vez de 2.14.2 / 0.162). Corregido en `f7f5182`; el entorno local se sincroniza ahora con `uv sync --locked`.
   - Las URLs de base deben ir en `backend/.env`, no como variables del job, porque hay tests de "sin base configurada".
 - **Pendiente del dueño del repositorio:** proteger `main` exigiendo los checks *Backend (check.py)* y *Frontend (lint, build, tests, OpenAPI)*.
-- **Siguiente:** CI-2 (seguridad).
+- **Siguiente:** CI-2 (seguridad) — ver arriba.
 
 ## Pendientes funcionales cerrados por agente (2026-11-09); QA de usuario al final
 

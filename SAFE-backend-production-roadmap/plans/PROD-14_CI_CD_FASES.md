@@ -31,11 +31,13 @@ Cada fase es un commit enfocado, se verifica en GitHub con una corrida real (no 
 
 ## CI-2 — Seguridad (cada push y PR, más una revisión semanal)
 
-- `npm audit --audit-level=moderate`, `uv lock --check`, `pip-audit`.
-- Detección de secretos sobre el diff del push o PR (no solo lo *staged*).
-- SBOM CycloneDX (frontend y backend) como artefacto.
-- Dependabot para npm, pip (`uv`), GitHub Actions y Docker.
-- Política: una vulnerabilidad alta o crítica falla el job. Excepciones solo documentadas y con fecha de revisión.
+- `npm audit --audit-level=high`, `uv lock --check`, `pip-audit`.
+- Detección de secretos sobre el diff del push o PR (no solo lo *staged*): `staged_secret_scan.py --range BASE..HEAD`.
+- SBOM CycloneDX (frontend y backend) como artefacto, 90 días.
+- Dependabot semanal y agrupado para npm, `uv`, GitHub Actions y Docker.
+- Política: en npm, una vulnerabilidad alta o crítica falla el job; `pip-audit` falla con cualquier vulnerabilidad conocida. Excepciones solo documentadas aquí y con fecha de revisión (hoy: ninguna).
+- El barrido semanal (lunes) y el manual auditan dependencias y SBOM; el escaneo de secretos corre solo en push y PR.
+- **Hecho cuando:** el workflow *Seguridad* queda verde en `main`.
 
 ## CI-3 — E2E en navegador (cada push a `main` + manual)
 
