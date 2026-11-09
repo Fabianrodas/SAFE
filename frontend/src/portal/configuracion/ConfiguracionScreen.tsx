@@ -20,14 +20,12 @@ import {
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
-import { formatFecha } from '@/portal/obligaciones/formato'
-import { suscripcionSemilla } from '@/portal/data/semilla-portal'
-import { planPorCodigo } from '@/portal/plan/catalogo'
 import type { FrecuenciaResumen } from '@/portal/types'
 import type { PreferenciaUsuario } from '@/portal/types'
 import { DOCUMENTOS_LEGALES } from './catalogo'
 import { useTemaPreferencia } from './useTemaPreferencia'
 import { SolicitudEliminacionCuenta } from './SolicitudEliminacionCuenta'
+import { SuscripcionResumen } from './SuscripcionResumen'
 import { CompanyDataExport } from './CompanyDataExport'
 import { AccountDataExport } from './AccountDataExport'
 
@@ -64,7 +62,7 @@ function fromApiPreferences(value: UserPreferences): PreferenciaUsuario {
 export function ConfiguracionScreen() {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
-  const { preferencias, actualizarPreferencia, planActivoCodigo, isReadOnlyTour } = usePortalData()
+  const { preferencias, actualizarPreferencia, isReadOnlyTour } = usePortalData()
   const [tema, setTema] = useTemaPreferencia()
   const [apiPreferencias, setApiPreferencias] = useState<PreferenciaUsuario | null>(null)
   const [preferenciasError, setPreferenciasError] = useState('')
@@ -103,7 +101,6 @@ export function ConfiguracionScreen() {
 
   if (!user) return null
 
-  const plan = planPorCodigo(planActivoCodigo)
   const savedPreferences = apiPreferencias ?? preferencias
 
   async function guardarPreferencia<K extends keyof PreferenciaUsuario>(key: K, value: PreferenciaUsuario[K]) {
@@ -411,26 +408,7 @@ export function ConfiguracionScreen() {
         </div>
       </Card>
 
-      <Card as="section" padding="lg">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[16px] font-semibold text-ink-900">Suscripción</h2>
-          <Button variant="outline" onClick={() => navigate('/app/plan')}>
-            Administrar plan
-          </Button>
-        </div>
-        <dl className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <div>
-            <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">Plan actual</dt>
-            <dd className="mt-1 text-[13.5px] text-ink-900">{plan.nombre}</dd>
-          </div>
-          <div>
-            <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">
-              Siguiente renovación
-            </dt>
-            <dd className="mt-1 text-[13.5px] text-ink-900">{formatFecha(suscripcionSemilla.proximaRenovacion)}</dd>
-          </div>
-        </dl>
-      </Card>
+      <SuscripcionResumen modoTour={isReadOnlyTour} />
 
       <section className="overflow-hidden rounded-xl border border-line bg-card">
         <h2 className="border-b border-line-soft px-4.5 py-4 text-[16px] font-semibold text-ink-900">
