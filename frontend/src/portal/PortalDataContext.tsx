@@ -130,7 +130,6 @@ type PortalDataContextValue = {
   addRegistroFinanciero: (empresaId: string, registro: RegistroFinanciero) => void
   updateRegistroFinanciero: (empresaId: string, id: string, patch: Partial<RegistroFinanciero>) => void
   indicadoresPrincipales: Record<string, string[]>
-  setIndicadoresPrincipales: (empresaId: string, codigos: string[]) => void
   obligacionesEmpresa: Record<string, ObligacionEmpresa[]>
   obligationsLoading: boolean
   obligationsError: string | null
@@ -279,7 +278,7 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   const [registrosFinancieros, setRegistrosFinancieros] = useState<Record<string, RegistroFinanciero[]>>(
     registrosFinancierosSemilla,
   )
-  const [indicadoresPrincipales, setIndicadoresPrincipalesState] = useState<Record<string, string[]>>(
+  const [indicadoresPrincipales] = useState<Record<string, string[]>>(
     indicadoresPrincipalesSemilla,
   )
   const [obligacionesEmpresa, setObligacionesEmpresa] = useState<Record<string, ObligacionEmpresa[]>>(
@@ -450,9 +449,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     }))
   }
 
-  const setIndicadoresPrincipales = (empresaId: string, codigos: string[]) => {
-    setIndicadoresPrincipalesState((current) => ({ ...current, [empresaId]: codigos }))
-  }
 
   const marcarObligacionCumplida = async (
     empresaId: string,
@@ -686,7 +682,6 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         addRegistroFinanciero,
         updateRegistroFinanciero,
         indicadoresPrincipales,
-        setIndicadoresPrincipales,
         obligacionesEmpresa,
         obligationsLoading: obligationsLoadingCompanyId === empresaActivaId,
         obligationsError: obligationsErrorByCompany[empresaActivaId] ?? null,

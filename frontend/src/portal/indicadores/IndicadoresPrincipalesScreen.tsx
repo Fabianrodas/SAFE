@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
@@ -6,6 +6,7 @@ import type { FactorIndicador } from '@/portal/types'
 import { listarIndicadores } from '@/portal/financiero/calculo'
 import { DESCRIPCION_INDICADOR } from './descripciones'
 import { Card } from '@/portal/components/Card'
+import { useIndicadoresPrincipales } from './useIndicadoresPrincipales'
 
 const FACTOR_LABEL: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Liquidez',
@@ -18,15 +19,15 @@ const CATALOGO = listarIndicadores()
 
 export function IndicadoresPrincipalesScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, indicadoresPrincipales, setIndicadoresPrincipales } = usePortalData()
-  const [seleccion, setSeleccion] = useState<string[]>(indicadoresPrincipales[empresaActiva.id] ?? [])
+  const { empresaActiva } = usePortalData()
+  const principales = useIndicadoresPrincipales()
+  // `null` = sin editar: se muestra lo guardado; al tocar algo pasa a ser un borrador local.
+  const [borrador, setBorrador] = useState<{ empresaId: string; codigos: string[] } | null>(null)
   const [mensaje, setMensaje] = useState('')
-
-  useEffect(() => {
-    setSeleccion(indicadoresPrincipales[empresaActiva.id] ?? [])
-    setMensaje('')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaActiva.id])
+  const [guardando, setGuardando] = useState(false)
+  const seleccion = borrador?.empresaId === empresaActiva.id ? borrador.codigos : principales.codigos
+  const setSeleccion = (actualizar: (actual: string[]) => string[]) =>
+    setBorrador({ empresaId: empresaActiva.id, codigos: actualizar(seleccion) })
 
   const agregar = (codigo: string) => {
     if (seleccion.includes(codigo) || seleccion.length >= 4) return
@@ -39,13 +40,22 @@ export function IndicadoresPrincipalesScreen() {
     setMensaje('')
   }
 
-  const guardar = () => {
+  const guardar = async () => {
     if (seleccion.length !== 4) {
       setMensaje('Elige exactamente cuatro indicadores.')
       return
     }
-    setIndicadoresPrincipales(empresaActiva.id, seleccion)
-    setMensaje('Guardado.')
+    setGuardando(true)
+    setMensaje('')
+    try {
+      await principales.guardar(seleccion)
+      setBorrador(null)
+      setMensaje('Guardado.')
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : 'No pudimos guardar. Intenta nuevamente.')
+    } finally {
+      setGuardando(false)
+    }
   }
 
   const slotsVacios = Array.from({ length: Math.max(0, 4 - seleccion.length) }, (_, i) => seleccion.length + i + 1)
@@ -90,9 +100,16 @@ export function IndicadoresPrincipalesScreen() {
           ))}
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3.5">
-          <p className="text-[12.5px] text-ink-500">{mensaje}</p>
-          <button type="button" onClick={guardar} className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white">
-            Guardar
+          <p role="status" className="text-[12.5px] text-ink-500">
+            {mensaje || (principales.error ? 'No pudimos cargar tu selección guardada; se muestran los indicadores por defecto.' : '')}
+          </p>
+          <button
+            type="button"
+            onClick={() => void guardar()}
+            disabled={guardando || principales.cargando || principales.soloLectura}
+            className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {guardando ? 'Guardando…' : 'Guardar'}
           </button>
         </div>
       </Card>

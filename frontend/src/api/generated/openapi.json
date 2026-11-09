@@ -7451,6 +7451,41 @@
         "title": "LoginResponse",
         "type": "object"
       },
+      "MainIndicatorsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "codigos": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Codigos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codigos"
+        ],
+        "title": "MainIndicatorsRequest",
+        "type": "object"
+      },
+      "MainIndicatorsResponse": {
+        "properties": {
+          "codigos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Codigos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codigos"
+        ],
+        "title": "MainIndicatorsResponse",
+        "type": "object"
+      },
       "MarkNotificationReadResponse": {
         "additionalProperties": false,
         "properties": {
@@ -15810,6 +15845,100 @@
           }
         },
         "summary": "Consultar indicadores financieros versionados",
+        "tags": [
+          "financial-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/main-indicators": {
+      "get": {
+        "operationId": "read_main_indicators_api_v1_companies__company_id__main_indicators_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainIndicatorsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consultar los cuatro indicadores principales de la empresa",
+        "tags": [
+          "financial-drafts"
+        ]
+      },
+      "put": {
+        "operationId": "put_main_indicators_api_v1_companies__company_id__main_indicators_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MainIndicatorsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainIndicatorsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guardar los cuatro indicadores principales de la empresa",
         "tags": [
           "financial-drafts"
         ]

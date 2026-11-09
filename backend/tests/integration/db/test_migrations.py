@@ -77,7 +77,7 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    assert count_tables(sync_connection) == BASELINE_TABLES + 6
+    assert count_tables(sync_connection) == BASELINE_TABLES + 7
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -102,11 +102,11 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 11
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 13
     # 0023/0027 add paired idempotency constraints and bounded step-up attempts;
     # 0030 adds formula revision checks, 0033 adds two outbox state checks and
-    # 0034 adds two deletion-request state checks.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 30
+    # 0034 adds two deletion-request state checks and 0036 a main-indicator position check.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 31
     # 0024 availability and 0029 normative versioning add exclusion constraints.
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 2
     assert sync_connection.execute(
@@ -759,7 +759,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 6
+    assert count_tables(sync_connection) == BASELINE_TABLES + 7
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

@@ -22,6 +22,12 @@ from app.modules.finance.drafts import (
     save_financial_draft,
 )
 from app.modules.finance.indicators import get_persisted_indicators
+from app.modules.finance.main_indicators import (
+    MainIndicatorsRequest,
+    MainIndicatorsResponse,
+    get_main_indicators,
+    save_main_indicators,
+)
 from app.modules.identity.sessions import AuthenticatedSession
 
 router = APIRouter(tags=["financial-drafts"])
@@ -181,5 +187,33 @@ async def post_confirm_financial_record(
     result = await confirm_financial_record(
         uow.session, authenticated.user_id, company_id, draft_id
     )
+    await uow.commit()
+    return result
+
+
+@router.get(
+    "/companies/{company_id}/main-indicators",
+    response_model=MainIndicatorsResponse,
+    summary="Consultar los cuatro indicadores principales de la empresa",
+)
+async def read_main_indicators(
+    company_id: UUID, uow: Uow, authenticated: CurrentSession
+) -> MainIndicatorsResponse:
+    return await get_main_indicators(uow.session, authenticated.user_id, company_id)
+
+
+@router.put(
+    "/companies/{company_id}/main-indicators",
+    response_model=MainIndicatorsResponse,
+    summary="Guardar los cuatro indicadores principales de la empresa",
+)
+async def put_main_indicators(
+    company_id: UUID,
+    payload: MainIndicatorsRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> MainIndicatorsResponse:
+    result = await save_main_indicators(uow.session, authenticated.user_id, company_id, payload)
     await uow.commit()
     return result

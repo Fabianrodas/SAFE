@@ -1636,6 +1636,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{company_id}/main-indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar los cuatro indicadores principales de la empresa */
+        get: operations["read_main_indicators_api_v1_companies__company_id__main_indicators_get"];
+        /** Guardar los cuatro indicadores principales de la empresa */
+        put: operations["put_main_indicators_api_v1_companies__company_id__main_indicators_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{company_id}/obligations": {
         parameters: {
             query?: never;
@@ -4908,6 +4926,16 @@ export interface components {
         /** LoginResponse */
         LoginResponse: {
             user: components["schemas"]["SessionUserResponse"];
+        };
+        /** MainIndicatorsRequest */
+        MainIndicatorsRequest: {
+            /** Codigos */
+            codigos: string[];
+        };
+        /** MainIndicatorsResponse */
+        MainIndicatorsResponse: {
+            /** Codigos */
+            codigos: string[];
         };
         /** MarkNotificationReadResponse */
         MarkNotificationReadResponse: {
@@ -9659,6 +9687,72 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_main_indicators_api_v1_companies__company_id__main_indicators_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainIndicatorsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_main_indicators_api_v1_companies__company_id__main_indicators_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MainIndicatorsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainIndicatorsResponse"];
                 };
             };
             /** @description Validation Error */

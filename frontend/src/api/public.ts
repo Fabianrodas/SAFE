@@ -2042,6 +2042,24 @@ export async function updateAdminManagedUserState(
   ))
 }
 
+// --- Indicadores principales por empresa (antes solo en memoria del navegador) ---
+
+export async function getMainIndicators(companyId: string): Promise<string[]> {
+  const result = await getCompanyOpenApiResponse<{ codigos: string[] }>(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/main-indicators',
+    { params: { path: { company_id: companyId } } },
+  ))
+  return result.codigos
+}
+
+export async function saveMainIndicators(companyId: string, codigos: string[]): Promise<string[]> {
+  const result = await getCompanyOpenApiResponse<{ codigos: string[] }>(() => apiClient.PUT(
+    '/api/v1/companies/{company_id}/main-indicators',
+    { params: { path: { company_id: companyId } }, body: { codigos } },
+  ))
+  return result.codigos
+}
+
 // --- Simulador (D65): catálogo publicado por el Admin, ejecución e historial en el servidor ---
 
 export function getSimulationScenarios(): Promise<SimulationScenarioSummary[]> {

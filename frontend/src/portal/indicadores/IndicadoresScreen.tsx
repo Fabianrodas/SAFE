@@ -11,6 +11,7 @@ import {
   type PersistedFinancialIndicator,
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { useIndicadoresPrincipales } from './useIndicadoresPrincipales'
 import type { FactorIndicador, IndicadorCalculado } from '@/portal/types'
 import { calcularIndicadores, calcularSaludDesdeIndicadores, calcularSaludFinanciera } from '@/portal/financiero/calculo'
 import { formatPeriodo, formatPorcentaje } from '@/portal/financiero/formato'
@@ -37,7 +38,6 @@ const FACTOR_ICON: Record<FactorIndicador, typeof TrendingUp> = {
   RENTABILIDAD: TrendingUp,
 }
 
-const DEFAULT_INDICADORES_PRINCIPALES = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
 const ESPECIALIDAD_POR_FACTOR: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Contador',
@@ -69,10 +69,10 @@ export function IndicadoresScreen() {
   const {
     empresaActiva,
     registrosFinancieros,
-    indicadoresPrincipales,
     companyContextLoading,
     companyContextUnavailable,
   } = usePortalData()
+  const { codigos: codigosPrincipales } = useIndicadoresPrincipales()
 
   const [registrosPersistidos, setRegistrosPersistidos] = useState<{
     companyId: string
@@ -214,7 +214,6 @@ export function IndicadoresScreen() {
     )
   }
 
-  const codigosPrincipales = indicadoresPrincipales[empresaActiva.id] ?? DEFAULT_INDICADORES_PRINCIPALES
   const indicadoresLocales = calcularIndicadores(registro)
   const persistedRows = indicadoresPersistidos?.recordId === registro.id ? indicadoresPersistidos.rows : null
   const indicadores = persistedRows !== null && persistedRows !== undefined
