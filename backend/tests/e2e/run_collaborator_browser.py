@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
+from app.modules.admin.integrity import run_integrity_audit, summarize
 from app.modules.identity.totp import new_secret
 from app.modules.professional_applications.files import LocalPrivateObjectStorage
 from app.modules.professional_applications.lifecycle import review_professional_application
@@ -516,11 +517,12 @@ async def run(
                         "INSERT INTO public.solicitud_contacto "
                         "(solicitud_contacto_id,empresa_id,colaborador_id,servicio_id,"
                         "fecha_preferida,hora_preferida,descripcion,estado,monto_cotizado,"
-                        "contacto_liberado_at) VALUES "
+                        "contacto_liberado_at,fecha_respuesta) VALUES "
                         "(:pending,:company,:collaborator,:service,:preferred_date,'09:30',"
-                        "'Browser SAFE S6-07 pendiente','ENVIADA',75,NULL),"
+                        "'Browser SAFE S6-07 pendiente','ENVIADA',75,NULL,NULL),"
                         "(:released,:company,:collaborator,:service,:preferred_date,'10:30',"
-                        "'Browser SAFE S6-07 liberada','CONTACTO_LIBERADO',75,clock_timestamp())"
+                        "'Browser SAFE S6-07 liberada','CONTACTO_LIBERADO',75,clock_timestamp(),"
+                        "clock_timestamp())"
                     ),
                     {
                         "pending": pending_id,
@@ -690,7 +692,34 @@ async def run(
                     print(f"Browser command exited with status {completed.returncode}.")
                     if completed.returncode != 0:
                         return completed.returncode
-                return 0
+                # PROD-19: auditar los datos que dejaron los flujos reales antes de limpiarlos.
+                async with factory() as audit_session:
+                    counts = (
+                        await audit_session.execute(
+                            text(
+                                "SELECT (SELECT count(*) FROM public.registro_financiero),"
+                                "(SELECT count(*) FROM public.resultado_indicador),"
+                                "(SELECT count(*) FROM public.solicitud_contacto),"
+                                "(SELECT count(*) FROM public.cita),"
+                                "(SELECT count(*) FROM public.simulacion),"
+                                "(SELECT count(*) FROM public.sesion_usuario)"
+                            )
+                        )
+                    ).one()
+                    await audit_session.rollback()
+                    audit = summarize(await run_integrity_audit(audit_session))
+                print(
+                    "Audited rows: registros={} indicadores={} solicitudes={} citas={} "
+                    "simulaciones={} sesiones={}".format(*counts)
+                )
+                print(
+                    "Integrity audit: "
+                    f"{audit['invariants_checked']} invariants, {audit['errors']} errors, "
+                    f"{audit['warnings']} warnings."
+                )
+                for finding in audit["findings"]:  # type: ignore[attr-defined]
+                    print(f"  {finding['severity']} {finding['code']}: {finding['count']}")
+                return 1 if audit["errors"] else 0
             finally:
                 await session.rollback()
                 try:

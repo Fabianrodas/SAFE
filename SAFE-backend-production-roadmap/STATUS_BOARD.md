@@ -13,7 +13,7 @@ El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida po
 | PROD-16 | Completada por agente; QA de usuario pendiente | 503 `DATABASE_UNAVAILABLE` ante caída de DB, ensayos Docker de caída/recuperación y rollback (A sin pérdida, B con downgrade), ensayo de outbox y restore. RPO/RTO productivos dependen de PROD-12. |
 | PROD-17 | Completada por agente; QA de usuario pendiente | E2E 63/63 en macOS con barrido multi-perfil. Corrigió 500 en solicitudes Marketplace, logout que dejaba la sesión viva o iba al login, consultas con empresa demo y títulos faltantes. Pendientes: fotos de terceros en páginas públicas y error boundary. |
 | PROD-18 | Completada por agente; QA de usuario pendiente | Inventario de rutas, barrido adversarial (5.476 peticiones, 0 errores 5xx), freno a la fuerza bruta del login, XSS de `sitio_web` y error boundary. Open redirect y SSRF revisados. |
-| PROD-19 | Pendiente | Después de PROD-12: auditar solicitudes, citas, resultados y versiones. Conciliación de pagos/suscripciones excluida por D06. |
+| PROD-19 | Completada por agente; QA de usuario pendiente | Auditor de integridad de solo lectura (18 invariantes) integrado en los runners E2E y de carga: 24.100 registros y flujos E2E sin errores. Falta auditar una copia de datos reales antes de producción. |
 | PROD-20 | Pendiente | Después de PROD-16 a PROD-19: release candidate, QA manual acumulada, aceptación del usuario y checklist del entorno productivo. |
 
 ## Gates y límites vigentes

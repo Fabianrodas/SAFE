@@ -1,5 +1,19 @@
 # CURRENT STATE
 
+## PROD-19 completada por agente: auditoría de integridad de datos (85/86; 2026-11-08)
+
+- **Auditor de solo lectura** (`app/modules/admin/integrity.py` + `python -m scripts.integrity_audit`): 18 invariantes que cruzan tablas y que ninguna constraint garantiza. Cubren versionado financiero (tolerancia D37, secuencia 1..n, vigente/reemplazada, indicadores), ciclo de solicitudes y citas, reseñas, simulaciones, outbox, eliminaciones atendidas (D11), sesiones de cuentas inactivas y empresas con dueño inactivo. Corre en transacción `READ ONLY`, informa solo ids y nunca repara: las correcciones requieren un script propio y revisado. Pagos/suscripciones fuera por D06. Runbook: `PROD-19_INTEGRITY_RUNBOOK.md`.
+- **Evidencia sobre datos reales:**
+  - Runner de carga PROD-08: **24.100 registros financieros y 2.300 resultados de indicadores, 0 errores**. Una advertencia esperada: los 24.000 históricos insertados por SQL directo no tienen indicadores, mientras que los 100 confirmados por el flujo real sí (100 × 23). SLO de carga sigue cumpliéndose.
+  - Runner E2E completo (63/63): la auditoría corre tras los specs y antes de la limpieza; ahora la ejecución falla si hay errores. 4 solicitudes, 2 citas y 29 sesiones, 0 errores.
+  - `safe_dev` está vacía tras la limpieza de los E2E, así que su "0 violaciones" no se toma como evidencia.
+- **Corregido en los tests:**
+  - El fixture E2E creaba una solicitud liberada sin `fecha_respuesta`, algo que el flujo real nunca produce.
+  - `collaborator-responses` dependía de forma oculta de `collaborator-availability` (que corre antes por orden alfabético) para tener disponibilidad. Ahora la prepara por la API y pasa aislado.
+- **Pruebas:** TDD sobre invariantes sembradas (outbox, eliminación, sesiones, ciclo de solicitudes; 3 tests). Prueba de mutación: desactivar una invariante hace fallar el test. Backend **664/664**, `check.py` 7/7. E2E 63/63.
+- **Nota de entorno:** ejecutar las suites largas con `caffeinate -i`; un reposo del Mac pausó una corrida.
+- **QA manual al final:** ejecutar `python -m scripts.integrity_audit` contra una copia de datos reales (por ejemplo el dump) antes de producción y revisar cada hallazgo antes de corregir.
+
 ## PROD-18 completada por agente: verificación adversarial (84/86; 2026-11-08)
 
 - **Invariantes sobre las 154 rutas** (`tests/security/test_route_inventory.py`): lista cerrada de 14 rutas públicas; CSRF en toda mutación autenticada (exentos solo registro, verificación de correo y webhook firmado); `extra="forbid"` en los 58 modelos de entrada (sin mass assignment); paginación ≤100; ningún secreto en esquemas de respuesta.

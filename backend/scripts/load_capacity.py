@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.main import create_app
+from app.modules.admin.integrity import run_integrity_audit, summarize
 
 COMPANY_COUNT = 1_000
 HISTORICAL_MONTHS = 24
@@ -394,6 +395,23 @@ async def run_load_test(*, company_count: int = COMPANY_COUNT) -> dict[str, Any]
             "indicator_confirmation": indicators,
             "slo_met": bool(dashboard["slo_met"] and indicators["slo_met"]),
         }
+        # PROD-19: auditar la integridad con el volumen sintético antes de borrarlo.
+        async with session_factory() as audit_session:
+            audited = (
+                await audit_session.execute(
+                    text(
+                        "SELECT (SELECT count(*) FROM public.registro_financiero),"
+                        "(SELECT count(*) FROM public.resultado_indicador)"
+                    )
+                )
+            ).one()
+            await audit_session.rollback()
+            audit = summarize(await run_integrity_audit(audit_session))
+        report["integrity_audit"] = {
+            "financial_records": audited[0],
+            "indicator_results": audited[1],
+            **audit,
+        }
         return report
     finally:
         if client is not None:
@@ -417,7 +435,7 @@ async def _main() -> int:
     args = parser.parse_args()
     report = await run_load_test(company_count=args.companies)
     print(json.dumps(report, indent=2, ensure_ascii=False))
-    return 0 if report["slo_met"] else 1
+    return 0 if report["slo_met"] and not report["integrity_audit"]["errors"] else 1
 
 
 if __name__ == "__main__":

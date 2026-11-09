@@ -45,6 +45,31 @@ test('accept and reject persist through the API with recoverable errors and one 
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await login).status()).toBe(200)
 
+  // Los turnos 09:00 y 10:00 del lunes necesitan disponibilidad. Antes la creaba de
+  // forma implícita collaborator-availability.spec (que corre antes en la suite);
+  // se prepara aquí para que el spec no dependa del orden (PROD-19).
+  const profile = await page.request.get('/api/v1/collaborators/me/profile')
+  expect(profile.status()).toBe(200)
+  const current = await profile.json() as {
+    disponibilidad_version: number
+    horarios_disponibilidad: Array<{ dia_semana: number }>
+  }
+  if (!current.horarios_disponibilidad.some((slot) => slot.dia_semana === 1)) {
+    const cookies = await page.context().cookies()
+    const csrf = cookies.find((cookie) => cookie.name === 'safe_csrf')?.value ?? ''
+    const seeded = await page.request.patch('/api/v1/collaborators/me/profile', {
+      headers: { 'X-CSRF-Token': csrf },
+      data: {
+        disponibilidad_version: current.disponibilidad_version,
+        horarios_disponibilidad: [
+          { dia_semana: 1, hora_inicio: '09:00', hora_fin: '10:00', modalidad: null },
+          { dia_semana: 1, hora_inicio: '10:00', hora_fin: '11:00', modalidad: null },
+        ],
+      },
+    })
+    expect(seeded.status()).toBe(200)
+  }
+
   await page.goto('/app/solicitudes')
   const acceptedCard = page.locator('article').filter({ hasText: '09:00' })
   await expect(acceptedCard).toHaveCount(1)
