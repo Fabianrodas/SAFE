@@ -5,14 +5,18 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.sessions import AuthenticatedSession
-from app.modules.simulations.execution import create_simulation, get_simulation_detail
+from app.modules.simulations.execution import (
+    create_simulation,
+    get_simulation_detail,
+    list_simulations,
+)
 
 router = APIRouter(prefix="/companies", tags=["simulations"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
@@ -129,3 +133,30 @@ async def get_company_simulation(
         uow.session, authenticated.user_id, company_id, simulation_id
     )
     return SimulationResponse.model_validate(result)
+
+
+class SimulationHistoryPage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[SimulationResponse]
+    total: int
+    page: int
+    page_size: int
+
+
+@router.get(
+    "/{company_id}/simulations",
+    response_model=SimulationHistoryPage,
+    summary="Listar el historial de simulaciones de la empresa propia",
+)
+async def list_company_simulations(
+    company_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> SimulationHistoryPage:
+    result = await list_simulations(
+        uow.session, authenticated.user_id, company_id, page=page, page_size=page_size
+    )
+    return SimulationHistoryPage.model_validate(result)

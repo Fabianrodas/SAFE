@@ -419,3 +419,35 @@ async def get_simulation_detail(
         "baseline_comparison": None,
         "disclaimer": _DISCLAIMER,
     }
+
+
+async def list_simulations(
+    session: AsyncSession, user_id: UUID, company_id: UUID, *, page: int, page_size: int
+) -> dict[str, object]:
+    """Historial propio, más reciente primero. Cada elemento es el snapshot inmutable."""
+    await _require_company_and_simulator(session, user_id, company_id)
+    total = int(
+        await session.scalar(
+            text("SELECT count(*) FROM public.simulacion WHERE empresa_id=:company_id"),
+            {"company_id": company_id},
+        )
+        or 0
+    )
+    ids = (
+        (
+            await session.execute(
+                text(
+                    "SELECT simulacion_id FROM public.simulacion WHERE empresa_id=:company_id "
+                    "ORDER BY created_at DESC, simulacion_id DESC LIMIT :limit OFFSET :offset"
+                ),
+                {"company_id": company_id, "limit": page_size, "offset": (page - 1) * page_size},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    items = [
+        await get_simulation_detail(session, user_id, company_id, simulation_id)
+        for simulation_id in ids
+    ]
+    return {"items": items, "total": total, "page": page, "page_size": page_size}

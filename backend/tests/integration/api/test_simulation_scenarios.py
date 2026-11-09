@@ -131,7 +131,9 @@ async def test_catalog_and_detail_only_expose_active_validated_config(
             hidden_text_output = await client.get(f"/api/v1/simulation-scenarios/{text_output}")
         assert anonymous.status_code == 401
         assert catalog.status_code == 200, catalog.text
-        assert [item["codigo"] for item in catalog.json()] == ["PUBLISHED"]
+        # D65: el catálogo base incluye los escenarios iniciales; aquí solo cuentan los sembrados.
+        own = {str(scenario_id) for scenario_id in scenario_ids}
+        assert [item["codigo"] for item in catalog.json() if item["id"] in own] == ["PUBLISHED"]
         assert detail.status_code == 200, detail.text
         assert detail.json()["estado_publicacion"] == "PUBLICADO"
         assert detail.json()["variables"] == [
@@ -212,6 +214,14 @@ async def test_catalog_is_empty_when_no_scenario_configuration_is_published(
 ) -> None:
     user_id, email = await create_company_user(db_session)
     settings = Settings(_env_file=None, database_url=migrated_database)
+    # D65 publica dos escenarios iniciales: se desactivan para probar
+    # el catálogo sin nada publicado.
+    initial = ("CONTRATACION_PERSONAL", "AUMENTO_VENTAS")
+    await db_session.execute(
+        text("UPDATE public.escenario_simulacion SET activo=false WHERE codigo = ANY(:codes)"),
+        {"codes": list(initial)},
+    )
+    await db_session.commit()
     try:
         async with api_client(settings) as client:
             await _login(client, email)
@@ -219,4 +229,9 @@ async def test_catalog_is_empty_when_no_scenario_configuration_is_published(
         assert response.status_code == 200, response.text
         assert response.json() == []
     finally:
+        await db_session.execute(
+            text("UPDATE public.escenario_simulacion SET activo=true WHERE codigo = ANY(:codes)"),
+            {"codes": list(initial)},
+        )
+        await db_session.commit()
         await _cleanup_scenarios(db_session, [user_id], [])
