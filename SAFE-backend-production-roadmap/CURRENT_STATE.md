@@ -1,5 +1,17 @@
 # CURRENT STATE
 
+## PROD-14 / CI-1 completada: calidad en GitHub Actions (2026-11-09)
+
+- `.github/workflows/ci.yml` corre en cada push y PR a `main` y de forma manual:
+  - **Backend:** Python 3.13 (como producción), `uv sync --locked`, PostgreSQL 17.6 de servicio, migración y `check.py` (7 puertas, 676 tests).
+  - **Frontend:** Node 24, `npm ci`, lint, build, vitest (435) y `api:check`.
+- **Primera corrida real:** CI #1 sobre `c2dad8d` **verde** en 4 min 35 s (confirmada por el usuario en la pestaña Actions).
+- **Simulación previa en contenedores Linux.** Detectó dos problemas:
+  - El `openapi.json` commiteado venía de un entorno local desfasado del lockfile (pydantic 2.13.5 / fastapi 0.142 en vez de 2.14.2 / 0.162). Corregido en `f7f5182`; el entorno local se sincroniza ahora con `uv sync --locked`.
+  - Las URLs de base deben ir en `backend/.env`, no como variables del job, porque hay tests de "sin base configurada".
+- **Pendiente del dueño del repositorio:** proteger `main` exigiendo los checks *Backend (check.py)* y *Frontend (lint, build, tests, OpenAPI)*.
+- **Siguiente:** CI-2 (seguridad).
+
 ## Pendientes funcionales cerrados por agente (2026-11-09); QA de usuario al final
 
 Revisión del código pedida por el usuario para dejar la app funcional sin datos falsos (sin despliegue a corto plazo):
