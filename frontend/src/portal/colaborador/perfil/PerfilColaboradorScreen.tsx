@@ -15,6 +15,7 @@ import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 import { useOwnCollaboratorServices } from './use-own-collaborator-services'
 import { mapOwnService } from './service-mapping'
+import { esUrlDocumentoPermitida } from '@/portal/marketplace/documentos'
 
 type Campo = { label: string; valor: ReactNode }
 
@@ -66,7 +67,8 @@ export function PerfilColaboradorScreen() {
     ? colaboradorPerfil.archivoCredencialUrl.split('/').pop()
     : null
 
-  const enlaceArchivo = (url: string, texto: string) => (
+  // PROD-18: solo se enlaza un destino permitido; nunca un `javascript:` guardado.
+  const enlaceArchivo = (url: string, texto: string) => !esUrlDocumentoPermitida(url) ? texto : (
     <a
       href={url}
       target="_blank"

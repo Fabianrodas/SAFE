@@ -1,10 +1,47 @@
 """Contratos de catálogos y validación para el onboarding de empresa."""
 
+import re
 from datetime import date
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+_BARE_DOMAIN = re.compile(
+    r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)+(?:/\S*)?$"
+)
+
+
+def normalize_company_website(value: str | None) -> str | None:
+    """Solo URLs web: el sitio se muestra como enlace, también al Admin (PROD-18).
+
+    Rechaza `javascript:`, `data:` y cualquier esquema distinto de http(s),
+    credenciales embebidas y URLs relativas al protocolo. Un dominio sin esquema
+    (`acme.ec`) se completa con `https://`.
+    """
+
+    if value is None or not value.strip():
+        return None
+    candidate = value.strip()
+    if "://" not in candidate:
+        if candidate.startswith("/") or ".." in candidate or not _BARE_DOMAIN.match(candidate):
+            raise ValueError("Ingresa un sitio web válido (por ejemplo https://tuempresa.ec).")
+        candidate = f"https://{candidate}"
+    try:
+        parsed = urlsplit(candidate)
+        host = parsed.hostname
+    except ValueError as exc:
+        raise ValueError("Ingresa un sitio web válido (por ejemplo https://tuempresa.ec).") from exc
+    if (
+        parsed.scheme.lower() not in ("http", "https")
+        or not host
+        or parsed.username is not None
+        or parsed.password is not None
+        or any(ch.isspace() for ch in candidate)
+    ):
+        raise ValueError("Ingresa un sitio web válido (por ejemplo https://tuempresa.ec).")
+    return candidate
 
 
 class PersonTypeOption(BaseModel):
@@ -98,6 +135,11 @@ class CompanyRegistrationRequest(BaseModel):
     ciudad: str = Field(min_length=1, max_length=100)
     direccion: str = Field(min_length=1, max_length=2000)
 
+    @field_validator("sitio_web", mode="before")
+    @classmethod
+    def _website_is_a_web_url(cls, value: object) -> object:
+        return normalize_company_website(value) if isinstance(value, str) else value
+
 
 class CompanyRegistrationResponse(BaseModel):
     id: UUID
@@ -162,6 +204,11 @@ class CompanyPatchRequest(BaseModel):
     ciudad: str | None = Field(default=None, min_length=1, max_length=100)
     direccion: str | None = Field(default=None, min_length=1, max_length=2000)
     confirmar_datos_sensibles: bool = False
+
+    @field_validator("sitio_web", mode="before")
+    @classmethod
+    def _website_is_a_web_url(cls, value: object) -> object:
+        return normalize_company_website(value) if isinstance(value, str) else value
 
 
 class CompanyDemoResponse(BaseModel):

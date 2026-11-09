@@ -1,5 +1,14 @@
 # CURRENT STATE
 
+## PROD-18 en curso: verificación adversarial (84/86; 2026-11-08)
+
+- **Hecho:**
+  - `tests/security/test_route_inventory.py` fija invariantes sobre las 154 rutas: lista cerrada de 14 rutas públicas, CSRF en toda mutación autenticada, `extra="forbid"` en los 58 modelos de entrada (sin mass assignment), paginación ≤100 y ningún secreto en esquemas de respuesta.
+  - `tests/security/test_adversarial_route_sweep.py`: 5.476 peticiones hostiles (IDs inexistentes/malformados/traversal, cuerpos vacíos u hostiles, búsquedas con SQL/XSS/NUL/5000 caracteres) como anónimo, Empresa, Colaborador y Admin con step-up → **0 respuestas 5xx**, sesiones vivas todo el barrido.
+  - **XSS por URL:** `sitio_web` aceptaba `javascript:`. Ahora el backend solo admite http(s) sin credenciales y completa `https://` en dominios simples (16 casos). El frontend ya filtraba la mayoría de los enlaces; se añadió la guarda a los archivos propios del colaborador.
+  - Backend **655/655**, `check.py` 7/7; frontend 411/411.
+- **Pendiente para cerrar PROD-18:** error boundary de React (hallazgo de PROD-17), revisión de open redirect y SSRF (no hay fetch de URLs de usuario en el backend; falta documentarlo) y verificación de la fuerza bruta de login. QA manual al final.
+
 ## PROD-17 completada por agente: E2E multi-perfil completo en navegador (83/86; 2026-11-08)
 
 - **Suite completa en macOS:**
