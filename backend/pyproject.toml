@@ -31,7 +31,7 @@ dev = [
     "mypy>=1.13",
 ]
 security = [
-    "cyclonedx-bom>=5,<7",
+    "cyclonedx-bom>=5,<9",
     "detect-secrets>=1.5,<2",
     "pip-audit>=2.9,<3",
 ]
