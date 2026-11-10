@@ -11,7 +11,11 @@
   - npm ignora versiones mayores.
   - En Docker: Python solo parches de 3.13; Node no sale de la línea 24.
   - Las migraciones mayores (React 19, vite 8, Python/Node nuevos) se harán a mano, cambiando CI y Dockerfiles juntos.
-- **PRs a cerrar** con `@dependabot ignore this major version`: #5 jsdom 31, #6 plugin-react 6 (exige vite 8) y #7 React 19 (sin `react-dom`). #4 vitest 5 y #8 `python-menores` están verdes.
+- **PRs cerrados** con `@dependabot ignore this major version`: #5 jsdom 31, #6 plugin-react 6 (exige vite 8) y #7 React 19 (sin `react-dom`).
+- **vitest 4 → 5, migración manual:**
+  - La nueva regla de mayores cerró el #4.
+  - Hace falta porque jsdom 30.1.3 (#14) rompe 2 tests de `PostulacionPage` con vitest 4: `URL.createObjectURL` → `makeCompatBlob`.
+  - Con vitest 5.1.0: lint, build, 435/435 tests y `api:check` pasan, y `npm audit` está limpio.
 - **Pendiente:** confirmar *Seguridad* verde en un push a `main`.
 
 ## PROD-14 / CI-2 implementada: seguridad en GitHub Actions (2026-11-09) — falta confirmar la corrida real
