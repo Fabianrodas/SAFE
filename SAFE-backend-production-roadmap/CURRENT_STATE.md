@@ -1,5 +1,19 @@
 # CURRENT STATE
 
+## PROD-14 / CI-2: primera tanda de Dependabot y corrección de imágenes base (2026-11-10)
+
+- **Fusionados** (CI y Seguridad verdes): #1 imágenes base, #2 Actions v7, #3 `npm-menores` (17 actualizaciones), #9 sqlalchemy `<2.2`, #10 pytest-asyncio, #11 cyclonedx-bom 8.
+- **Problema en #1:** subió `python` 3.13.9 → **3.15.0** y `node` 24.13 → **26.13** en los Dockerfiles. Sus checks pasaron porque CI no construye imágenes (eso es CI-4): producción habría corrido versiones que CI no prueba.
+- **Corrección:**
+  - Se vuelve a `python:3.13.9` y `node:24.13.0`. Se mantiene `caddy:2.11`.
+  - Verificado: ambas imágenes construyen localmente; la API corre en Python 3.13.9 con fastapi 0.162 y sqlalchemy 2.1.8.
+- **`dependabot.yml`:**
+  - npm ignora versiones mayores.
+  - En Docker: Python solo parches de 3.13; Node no sale de la línea 24.
+  - Las migraciones mayores (React 19, vite 8, Python/Node nuevos) se harán a mano, cambiando CI y Dockerfiles juntos.
+- **PRs a cerrar** con `@dependabot ignore this major version`: #5 jsdom 31, #6 plugin-react 6 (exige vite 8) y #7 React 19 (sin `react-dom`). #4 vitest 5 y #8 `python-menores` están verdes.
+- **Pendiente:** confirmar *Seguridad* verde en un push a `main`.
+
 ## PROD-14 / CI-2 implementada: seguridad en GitHub Actions (2026-11-09) — falta confirmar la corrida real
 
 - `.github/workflows/security.yml` corre en cada push y PR a `main`, los lunes 06:17 UTC y de forma manual:

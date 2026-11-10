@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # PROD-15 / D64: imagen de la API. Un solo proceso uvicorn detrás de Caddy.
 
-FROM python:3.15.0-slim-bookworm AS build
+FROM python:3.13.9-slim-bookworm AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -13,7 +13,7 @@ COPY alembic ./alembic
 COPY alembic.ini ./
 RUN uv sync --frozen --no-dev
 
-FROM python:3.15.0-slim-bookworm AS runtime
+FROM python:3.13.9-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH" \
     SAFE_ENVIRONMENT=production
 RUN groupadd --system --gid 10001 safe \

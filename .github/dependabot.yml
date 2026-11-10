@@ -1,5 +1,7 @@
 # PROD-14 / D62 — CI-2: actualizaciones semanales agrupadas para no saturar de PRs.
 # Las de seguridad llegan aparte, en cuanto se publica el aviso.
+# Las versiones mayores (React 19, vite 8, Python/Node nuevos) se migran a mano y
+# a propósito: CI y Dockerfiles cambian juntos para que producción use lo probado.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -11,6 +13,9 @@ updates:
     groups:
       npm-menores:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: uv
     directory: /backend
@@ -39,3 +44,10 @@ updates:
     groups:
       imagenes-base:
         patterns: ["*"]
+    ignore:
+      # CI prueba con Python 3.13 y Node 24: no salir de esas líneas.
+      # En Python 3.13 -> 3.15 cuenta como "minor"; en Node 24.x -> 24.y sí se acepta.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
