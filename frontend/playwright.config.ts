@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
 
 const defaultChrome: Record<string, string> = {
@@ -5,7 +6,11 @@ const defaultChrome: Record<string, string> = {
   darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   linux: '/usr/bin/google-chrome',
 }
-const browserPath = process.env.SAFE_PLAYWRIGHT_CHROME ?? defaultChrome[process.platform]
+// PROD-14 / CI-3: sin Chrome del sistema (contenedores Linux), se usa el Chromium
+// de Playwright (`npx playwright install chromium`). Una ruta explícita manda siempre.
+const systemChrome = defaultChrome[process.platform]
+const browserPath = process.env.SAFE_PLAYWRIGHT_CHROME
+  ?? (systemChrome && existsSync(systemChrome) ? systemChrome : undefined)
 const backendPython = process.platform === 'win32'
   ? '..\\backend\\.venv\\Scripts\\python.exe'
   : '../backend/.venv/bin/python'

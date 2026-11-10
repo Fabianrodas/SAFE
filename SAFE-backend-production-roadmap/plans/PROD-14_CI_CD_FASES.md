@@ -43,8 +43,8 @@ Cada fase es un commit enfocado, se verifica en GitHub con una corrida real (no 
 
 - Adaptar el runner a Linux:
   - Chromium de Playwright si no hay Chrome del sistema.
-  - Base E2E configurable (sigue rechazando cualquier base que no sea desechable).
-- PostgreSQL de servicio, build de producción, 64 specs y auditoría de integridad al final.
+  - ~~Base E2E configurable~~: no hace falta. El servicio PostgreSQL de CI ya se llama `safe_dev`, es efímero y el runner mantiene su guarda (solo `safe_dev` y entorno `local`).
+- PostgreSQL de servicio, build de producción, suite completa (hoy 65 tests) y auditoría de integridad al final.
 - Artefactos si falla: trazas de Playwright y logs de API y preview (sin secretos).
 - Disparadores: `push` a `main` y `workflow_dispatch`. No en PR (decisión del usuario).
 

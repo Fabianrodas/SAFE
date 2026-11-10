@@ -1,0 +1,91 @@
+# PROD-14 / D62 — CI-3: suite E2E completa en navegador sobre el build de producción.
+# Solo en push a main y a mano (no en PR, por decisión del usuario).
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E (Playwright + auditoría de integridad)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        # Misma versión que deploy/compose.yaml. La base se llama safe_dev porque el
+        # runner rechaza cualquier otra; el contenedor es efímero y se destruye al final.
+        image: postgres:17.6-bookworm
+        env:
+          POSTGRES_USER: safe_app
+          # Credencial desechable solo para el contenedor efímero de CI.
+          POSTGRES_PASSWORD: ci-only-password # pragma: allowlist secret
+          POSTGRES_DB: safe_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U safe_app -d safe_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGPASSWORD: ci-only-password # pragma: allowlist secret
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias bloqueadas
+        run: |
+          (cd backend && uv sync --locked --extra dev --python 3.13)
+          (cd frontend && npm ci)
+
+      - name: Preparar configuración y migrar safe_dev
+        working-directory: backend
+        run: |
+          cp .env.example .env
+          sed -i '/^SAFE_DATABASE_URL=/d;/^SAFE_TEST_DATABASE_URL=/d' .env
+          echo "SAFE_DATABASE_URL=postgresql://safe_app:${PGPASSWORD}@localhost:5432/safe_dev" >> .env
+          uv run --locked alembic upgrade head
+
+      # El runner de ubuntu-24.04 trae Google Chrome en /usr/bin/google-chrome, el
+      # mismo navegador que se usa en local. Sin él, playwright.config.ts cae al
+      # Chromium de Playwright.
+      - name: Suite E2E completa (build de producción)
+        working-directory: backend
+        run: uv run --locked python -m tests.e2e.run_collaborator_browser --all --production
+
+      # Datos de prueba desechables (base efímera); sin secretos reales.
+      - name: Guardar trazas y logs si falla
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-fallo-${{ github.sha }}
+          path: |
+            frontend/test-results/
+            backend/.col-browser-api.log
+            backend/.col-browser-preview.log
+          retention-days: 14
+          if-no-files-found: ignore

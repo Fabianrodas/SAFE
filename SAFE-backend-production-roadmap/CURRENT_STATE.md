@@ -1,5 +1,18 @@
 # CURRENT STATE
 
+## PROD-14 / CI-3 implementada: E2E en GitHub Actions (2026-11-10) — falta confirmar la corrida real
+
+- `.github/workflows/e2e.yml` corre en push a `main` y de forma manual (no en PR):
+  - PostgreSQL 17.6 de servicio con la base efímera `safe_dev`. No hizo falta una "base E2E configurable": el runner conserva su guarda (solo `safe_dev` y entorno `local`).
+  - Python 3.13, Node 24, migración y `run_collaborator_browser --all --production`: build de producción, suite completa y auditoría de integridad.
+  - Si falla, sube como artefacto (14 días) `test-results/` y los logs de API y preview. Solo datos desechables.
+- `frontend/playwright.config.ts`: sin Chrome del sistema usa el Chromium de Playwright. `SAFE_PLAYWRIGHT_CHROME` sigue mandando. En GitHub, ubuntu-24.04 trae Google Chrome.
+- **Simulación en contenedor Linux** (imagen Playwright 1.65, sin Chrome del sistema, PostgreSQL 17.6):
+  - **65/65** en 9 min.
+  - Auditoría: 18 invariantes, 0 errores, 0 avisos.
+  - Fixtures limpiados.
+- **Pendiente:** confirmar en Actions que *E2E* queda verde en `main`.
+
 ## PROD-14 / CI-2: primera tanda de Dependabot y corrección de imágenes base (2026-11-10)
 
 - **Fusionados** (CI y Seguridad verdes): #1 imágenes base, #2 Actions v7, #3 `npm-menores` (17 actualizaciones), #9 sqlalchemy `<2.2`, #10 pytest-asyncio, #11 cyclonedx-bom 8.
