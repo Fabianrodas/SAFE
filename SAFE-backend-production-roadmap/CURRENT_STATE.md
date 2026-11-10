@@ -11,6 +11,13 @@
   - **65/65** en 9 min.
   - Auditoría: 18 invariantes, 0 errores, 0 avisos.
   - Fixtures limpiados.
+- **Primera corrida real (E2E #1, `c562318`): 64/65.**
+  - Falló `marketplace-search.spec.ts:507`: el fondo del diálogo interceptaba el clic en "Simular pago rechazado".
+  - **Bug real de UI en `ReservaModal`:** en el paso de pago, los tres botones del pie (sin salto de línea) miden unos 870 px en un diálogo de 560 y desbordaban por la izquierda.
+    - "Cerrar por ahora" quedaba invisible incluso en Mac.
+    - Con las fuentes más anchas de Linux, el centro de "Simular pago rechazado" caía fuera del diálogo.
+  - **Corrección:** el pie usa `sm:flex-wrap`.
+  - El test ahora verifica que los tres botones caben dentro del diálogo. Falla sin el arreglo y pasa con él.
 - **Pendiente:** confirmar en Actions que *E2E* queda verde en `main`.
 
 ## PROD-14 / CI-2: primera tanda de Dependabot y corrección de imágenes base (2026-11-10)

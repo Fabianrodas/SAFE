@@ -589,6 +589,17 @@ test('rechaza el pago sin enviar la solicitud y permite un nuevo intento', async
   await page.getByLabel('Describe tu necesidad').fill('Consulta de obligaciones')
   await page.getByRole('button', { name: 'Revisar solicitud' }).click()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
+  // Los tres botones del pago deben caber dentro del diálogo: antes desbordaban por
+  // la izquierda y quedaban recortados (CI-3 lo detectó con las fuentes de Linux).
+  const dialogo = page.getByRole('dialog')
+  const botonesPago = ['Cerrar por ahora', 'Simular pago rechazado (SAFE_MOCK)', 'Simular pago aprobado (SAFE_MOCK)']
+  await expect(dialogo.getByRole('button', { name: botonesPago[2] })).toBeVisible()
+  const cajaDialogo = (await dialogo.boundingBox())!
+  for (const nombre of botonesPago) {
+    const caja = (await dialogo.getByRole('button', { name: nombre }).boundingBox())!
+    expect(caja.x, nombre).toBeGreaterThanOrEqual(cajaDialogo.x)
+    expect(caja.x + caja.width, nombre).toBeLessThanOrEqual(cajaDialogo.x + cajaDialogo.width)
+  }
   await page.getByRole('button', { name: 'Simular pago rechazado (SAFE_MOCK)' }).click()
   await expect(page.getByText('PAGO RECHAZADO')).toBeVisible()
   await expect(page.getByRole('alert').getByText(/La solicitud no se envió/)).toBeVisible()

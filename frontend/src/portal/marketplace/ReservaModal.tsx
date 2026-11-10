@@ -683,7 +683,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
           )}
         </div>
 
-        <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-line/70 bg-card px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
+        <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-line/70 bg-card px-4 py-3 sm:flex-row sm:flex-wrap sm:justify-end sm:px-6">
           {paso === 1 && (
             <>
               <Button type="button" variant="outline" size="lg" onClick={cerrar}>
