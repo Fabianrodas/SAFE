@@ -16,9 +16,12 @@
   - La nueva regla de mayores cerró el #4.
   - Hace falta porque jsdom 30.1.3 (#14) rompe 2 tests de `PostulacionPage` con vitest 4: `URL.createObjectURL` → `makeCompatBlob`.
   - Con vitest 5.1.0: lint, build, 435/435 tests y `api:check` pasan, y `npm audit` está limpio.
-- **Pendiente:** confirmar *Seguridad* verde en un push a `main`.
+- **Fusionados después:** #12 `python-menores` (fastapi 0.162.2, pydantic 2.14.3, boto3/botocore), #13 imágenes base (`python:3.13.18`, `node:24.22.2`) y #14 jsdom 30.1.3. No quedan PRs abiertos.
+- **CI-2 completada:** sobre `4128e74`, *CI* #35 y *Seguridad* #33 quedaron **verdes** (confirmado por el usuario en la pestaña Actions).
+  - Las corridas grises de `18fb380` y `50a98c4` son cancelaciones por `cancel-in-progress`, no fallos.
+- **Siguiente:** CI-3 (E2E en navegador).
 
-## PROD-14 / CI-2 implementada: seguridad en GitHub Actions (2026-11-09) — falta confirmar la corrida real
+## PROD-14 / CI-2 implementada: seguridad en GitHub Actions (2026-11-09) — confirmada el 2026-11-10 (ver arriba)
 
 - `.github/workflows/security.yml` corre en cada push y PR a `main`, los lunes 06:17 UTC y de forma manual:
   - **Dependencias:** `npm audit --audit-level=high`, `uv lock --check` y `pip-audit`.
