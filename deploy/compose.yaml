@@ -101,6 +101,11 @@ services:
     pull_policy: never
     command: ["python", "-m", "app.modules.notifications.worker"]
     restart: unless-stopped
+    # La imagen trae el HEALTHCHECK HTTP de la API (127.0.0.1:8000), que el worker
+    # no sirve: quedaba "unhealthy" para siempre (detectado en CI-4). Si el proceso
+    # muere, el contenedor termina y `restart` lo levanta.
+    healthcheck:
+      disable: true
     environment: *api-env
     networks: [edge]
     stop_grace_period: 30s
@@ -142,6 +147,10 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/24
+          # Las IPs automáticas salen de .128-.255 para que la IP fija de Caddy
+          # (.5) nunca esté ocupada: Caddy arranca último (espera a la API) y,
+          # sin esto, otro contenedor podía quedarse con .5 (detectado en CI-4).
+          ip_range: 172.30.0.128/25
 
 volumes:
   caddy_data:

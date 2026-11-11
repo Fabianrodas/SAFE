@@ -9,5 +9,5 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM caddy:2.11-alpine AS runtime
+FROM caddy:2.11.9-alpine AS runtime
 COPY --from=build /src/dist /srv
