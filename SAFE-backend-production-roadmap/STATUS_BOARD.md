@@ -2,7 +2,7 @@
 
 Las fases anteriores a PROD-12 se entregaron por el agente. PROD-11 queda fuera de alcance por D06: no habrá cobros ni movimiento de dinero. `SAFE_MOCK` solo simula local/test y staging/production requieren `SAFE_PAYMENT_PROVIDER=NONE`.
 
-El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida por D62. La QA manual acumulada de fases ya entregadas sigue pendiente; avanzar por autorización del usuario no equivale a que esa revisión se haya realizado. Para historial, decisiones y evidencia por fase, consultar `CURRENT_STATE.md`.
+El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 se reactivó por decisión del usuario (D62). La QA manual acumulada de fases ya entregadas sigue pendiente; avanzar por autorización del usuario no equivale a que esa revisión se haya realizado. Para historial, decisiones y evidencia por fase, consultar `CURRENT_STATE.md`.
 
 | Fase pendiente | Estado | Lo que falta |
 |---|---|---|
@@ -23,4 +23,4 @@ El mapa activo conserva únicamente PROD-12 a PROD-20. PROD-14 está diferida po
 - **D11 — Retención/borrado:** cerrado para MVP (2026-11-08) con solicitudes revisables sin purga automática; plazos de retención y cualquier borrado irreversible siguen requiriendo revisión legal.
 - **D12 — Recuperación:** RPO ≤1 h y RTO ≤4 h son objetivos de diseño, no SLA ni capacidad productiva verificada.
 - **D21/D61/D64 — Dominio/proxy:** topología y throttling resueltos (D64); falta el dominio real y la provisión de la VM.
-- **D62 — CI:** diferido por decisión del usuario; no agregar workflows de CI hasta nueva autorización.
+- **D62 — CI:** reactivado por decisión del usuario. CI-1 a CI-4 verdes; CD-5/CD-6 esperan la VM, el dominio y PITR.
