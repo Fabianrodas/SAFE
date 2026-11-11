@@ -1,6 +1,6 @@
 # CURRENT STATE
 
-## PROD-14 / CI-3 implementada: E2E en GitHub Actions (2026-11-10) — falta confirmar la corrida real
+## PROD-14 / CI-3 completada: E2E en GitHub Actions (2026-11-10)
 
 - `.github/workflows/e2e.yml` corre en push a `main` y de forma manual (no en PR):
   - PostgreSQL 17.6 de servicio con la base efímera `safe_dev`. No hizo falta una "base E2E configurable": el runner conserva su guarda (solo `safe_dev` y entorno `local`).
@@ -18,7 +18,8 @@
     - Con las fuentes más anchas de Linux, el centro de "Simular pago rechazado" caía fuera del diálogo.
   - **Corrección:** el pie usa `sm:flex-wrap`.
   - El test ahora verifica que los tres botones caben dentro del diálogo. Falla sin el arreglo y pasa con él.
-- **Pendiente:** confirmar en Actions que *E2E* queda verde en `main`.
+- **CI-3 completada:** sobre `1b84d00`, *E2E* #2 (12 min 4 s), *CI* #38 y *Seguridad* #36 quedaron **verdes** (confirmado por el usuario en la pestaña Actions).
+- **Siguiente:** CI-4 (imágenes: build, smoke con Compose, Trivy y GHCR).
 
 ## PROD-14 / CI-2: primera tanda de Dependabot y corrección de imágenes base (2026-11-10)
 
