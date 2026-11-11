@@ -1,6 +1,6 @@
 # CURRENT STATE
 
-## PROD-14 / CI-4 implementada: imágenes en GitHub Actions (2026-11-11) — falta confirmar la corrida real
+## PROD-14 / CI-4 completada: imágenes en GitHub Actions (2026-11-11)
 
 - `.github/workflows/images.yml` corre en push a `main` y de forma manual. Pasos:
   1. Build de `safe-api` y `safe-web` como `sha-<commit>`.
@@ -22,7 +22,12 @@
   - smoke completo OK (5/5);
   - Trivy con 0 hallazgos en ambas imágenes, con la excepción documentada;
   - el smoke limpia contenedores y volúmenes al terminar.
-- **Pendiente:** confirmar en Actions que *Imágenes* queda verde y que los paquetes aparecen en GHCR.
+- **Primera corrida real (Imágenes #1, `2be8432`): falló al levantar el stack.**
+  - Todo quedó *healthy*, pero la versión de Docker Compose del runner hace fallar `up --wait` si un servicio no tiene healthcheck (el worker lo tiene desactivado). En local (Compose v5.7.0) no falla.
+  - Corregido en `38eb3d6`: `--wait` espera al resto del stack y el worker se levanta aparte; el paso 5 sigue verificando que corra sin reinicios.
+  - **Para CD-5:** el despliegue no puede usar `up --wait` incluyendo al worker, salvo que el worker tenga un healthcheck real (latido).
+- **Imágenes #2 (`38eb3d6`) verde en 3m27s:** smoke, Trivy y publicación en GHCR. CI #41, Seguridad #39 y E2E #5 también verdes en el mismo commit.
+- **Siguiente:** CD-5/CD-6, bloqueadas hasta tener VM, dominio y PITR. Revisar la excepción de Trivy de Caddy antes del 2026-11-25.
 
 ## PROD-14 / CI-3 completada: E2E en GitHub Actions (2026-11-10)
 
