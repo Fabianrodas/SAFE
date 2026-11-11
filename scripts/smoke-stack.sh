@@ -84,7 +84,11 @@ SAFE_SMTP_SECURITY=starttls
 SAFE_EMAIL_FROM=SAFE Smoke <no-reply@example.com>
 EOF
 
-services=(caddy api worker migrate postgres mailpit)
+# El worker no tiene healthcheck (no sirve HTTP). Algunas versiones de Compose
+# (la del runner de GitHub) hacen fallar `up --wait` si un servicio no tiene
+# healthcheck, así que se espera al resto y el worker se levanta aparte; el
+# paso 5 comprueba que siga corriendo sin reinicios.
+services=(caddy api migrate postgres mailpit)
 if [ "${SAFE_SMOKE_SKIP_BUILD:-0}" != "1" ]; then
   echo "==> Construyendo imágenes safe-api y safe-web:${SAFE_RELEASE}"
   compose build api caddy
@@ -92,6 +96,7 @@ fi
 echo "==> Levantando el stack"
 compose up -d --no-build --wait --wait-timeout 180 "${services[@]}" \
   || fail "el stack no quedó en pie (ver logs)"
+compose up -d --no-build worker || fail "el worker no arrancó (ver logs)"
 
 curl_https() { curl -sS --cacert "$work/caddy-root.crt" --resolve localhost:443:127.0.0.1 "$@"; }
 
