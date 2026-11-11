@@ -1,0 +1,7 @@
+# PROD-14 / CI-4 — excepciones del escaneo de imágenes (Trivy). Cada una lleva
+# motivo y vencimiento (`exp:`); al vencer, Trivy vuelve a reportarla y CI falla.
+
+# safe-web: golang.org/x/net 0.60.0 dentro del binario de Caddy 2.11.9 (DoS en
+# x/net/html, arreglado en 0.62.0). No hay release de Caddy que lo incluya; se
+# revisa con la próxima versión de la imagen oficial (Dependabot la propone).
+CVE-2026-78661 exp:2026-11-25

@@ -1,0 +1,77 @@
+# PROD-14 / D62 — CI-4: imágenes de producción en cada push a main.
+# Construye safe-api y safe-web, las prueba con el stack real (smoke), las escanea
+# con Trivy y solo entonces las publica en GHCR como sha-<commit> y main.
+name: Imágenes
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.76.1
+
+jobs:
+  images:
+    name: Build, smoke, Trivy y GHCR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Calcular la versión
+        run: echo "SAFE_RELEASE=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      # Construye safe-api/safe-web:$SAFE_RELEASE y prueba el stack completo:
+      # readiness, 308 a HTTPS, /metrics 404, correo real por SMTP y worker en pie.
+      - name: Build y smoke del stack
+        run: scripts/smoke-stack.sh
+
+      - name: Caché de la base de Trivy
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+
+      # Falla con vulnerabilidades altas o críticas que ya tengan arreglo. Las
+      # excepciones viven en deploy/trivyignore, con motivo y vencimiento.
+      - name: Escaneo de vulnerabilidades (Trivy)
+        run: |
+          for image in "safe-api:${SAFE_RELEASE}" "safe-web:${SAFE_RELEASE}"; do
+            echo "::group::Trivy ${image}"
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+              -v "$PWD/deploy/trivyignore:/trivyignore:ro" \
+              "$TRIVY_IMAGE" image --quiet --scanners vuln \
+              --severity HIGH,CRITICAL --ignore-unfixed \
+              --ignorefile /trivyignore --exit-code 1 "$image"
+            echo "::endgroup::"
+          done
+
+      - name: Publicar en GHCR
+        env:
+          OWNER: ${{ github.repository_owner }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          registry="ghcr.io/${OWNER,,}"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for name in safe-api safe-web; do
+            for tag in "$SAFE_RELEASE" main; do
+              docker tag "${name}:${SAFE_RELEASE}" "${registry}/${name}:${tag}"
+              docker push --quiet "${registry}/${name}:${tag}"
+            done
+            echo "Publicada ${registry}/${name}:${SAFE_RELEASE}"
+          done
+          docker logout ghcr.io

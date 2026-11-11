@@ -1,0 +1,34 @@
+# PROD-14 / CI-4 — override SOLO para el smoke del stack (scripts/smoke-stack.sh).
+# Añade Mailpit como SMTP con STARTTLS (la API no acepta SMTP sin TLS fuera de
+# local/test) y hace que API/worker/migrate confíen en la CA desechable del smoke.
+# No se usa en despliegues reales.
+
+x-smoke-ca: &smoke-ca
+  volumes:
+    - ${SAFE_SMOKE_CERTS:?}/ca.crt:/smoke/ca.crt:ro
+  environment:
+    SSL_CERT_FILE: /smoke/ca.crt
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    command:
+      - --smtp-tls-cert=/smoke/mailpit.crt
+      - --smtp-tls-key=/smoke/mailpit.key
+      - --smtp-require-starttls
+    volumes:
+      - ${SAFE_SMOKE_CERTS:?}:/smoke:ro
+    networks: [edge]
+    ports:
+      # Solo el API HTTP de Mailpit, y solo en loopback, para leer el buzón.
+      - "127.0.0.1:8025:8025"
+
+  migrate: *smoke-ca
+
+  api:
+    <<: *smoke-ca
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  worker: *smoke-ca

@@ -54,6 +54,10 @@ Cada fase es un commit enfocado, se verifica en GitHub con una corrida real (no 
 - Smoke del stack con Compose (`bundled-db` + Mailpit como SMTP): readiness, 308 a HTTPS, `/metrics` 404 y un correo real recibido.
 - Escaneo de vulnerabilidades de la imagen (Trivy).
 - Publicación en GHCR con etiqueta `sha-<commit>` (más `main`), para el rollback por versión de PROD-16.
+- Implementación: `.github/workflows/images.yml`, `scripts/smoke-stack.sh` (reutilizable en local), `deploy/smoke/compose.smoke.yaml` y `deploy/trivyignore`.
+- Política de Trivy: falla con vulnerabilidades HIGH/CRITICAL que tengan arreglo publicado. Las excepciones van en `deploy/trivyignore`, con motivo y vencimiento (`exp:`).
+  - Hoy: CVE-2026-78661 (`golang.org/x/net` dentro de Caddy 2.11.9, sin release que lo arregle), vence el 2026-11-25.
+- ClamAV y S3 no se levantan en el smoke: la configuración los exige, pero ningún paso sube archivos.
 
 ## CD-5 — Staging (preparado; bloqueado por VM y dominio)
 
@@ -70,5 +74,5 @@ Cada fase es un commit enfocado, se verifica en GitHub con una corrida real (no 
 ## Tareas del dueño del repositorio (Fabián)
 
 - Proteger `main`: PR obligatorio y checks de CI-1/CI-2 requeridos.
-- Habilitar GHCR para el paquete.
+- Habilitar GHCR para el paquete (si la organización restringe paquetes; con `packages: write` el `GITHUB_TOKEN` del workflow publica).
 - Crear los *environments* `staging`/`production` con sus secretos cuando exista infraestructura.

@@ -1,5 +1,29 @@
 # CURRENT STATE
 
+## PROD-14 / CI-4 implementada: imágenes en GitHub Actions (2026-11-11) — falta confirmar la corrida real
+
+- `.github/workflows/images.yml` corre en push a `main` y de forma manual. Pasos:
+  1. Build de `safe-api` y `safe-web` como `sha-<commit>`.
+  2. **Smoke del stack** (`scripts/smoke-stack.sh`): Compose de producción + `bundled-db` + Mailpit con STARTTLS sobre una CA desechable. Comprueba:
+     - readiness a través de Caddy (HTTPS con la CA interna de Caddy);
+     - 308 a HTTPS;
+     - `/metrics` 404;
+     - un registro de Empresa entrega su correo de verificación por SMTP real;
+     - el worker sigue en pie sin reinicios.
+  3. **Trivy 0.76.1:** falla con HIGH/CRITICAL que ya tengan arreglo. Excepciones en `deploy/trivyignore`, con vencimiento.
+  4. **Publicación en GHCR** como `sha-<commit>` y `main`.
+- **Bugs reales detectados por el smoke** (corregidos en `bb97730`):
+  - **IP fija de Caddy ocupada:** Caddy arranca último y Docker podía dar su `172.30.0.5` a otro contenedor ("Address already in use"). Ahora las IPs automáticas salen de `.128/25`.
+  - **Worker "unhealthy" para siempre:** heredaba el healthcheck HTTP de la API. Se desactiva; si el proceso muere, `restart` lo levanta.
+    - Mejora futura: un latido real del worker para detectar cuelgues.
+  - **`safe-api`:** las librerías vendorizadas de pip tenían 5 CVEs altas (urllib3, msgpack, setuptools). Se elimina pip de la imagen final.
+  - **`safe-web`:** Caddy pasa de tag flotante a `2.11.9-alpine`. Queda una excepción: CVE-2026-78661, sin release de Caddy que la arregle; vence el 2026-11-25.
+- **Verificación local** (Docker):
+  - smoke completo OK (5/5);
+  - Trivy con 0 hallazgos en ambas imágenes, con la excepción documentada;
+  - el smoke limpia contenedores y volúmenes al terminar.
+- **Pendiente:** confirmar en Actions que *Imágenes* queda verde y que los paquetes aparecen en GHCR.
+
 ## PROD-14 / CI-3 completada: E2E en GitHub Actions (2026-11-10)
 
 - `.github/workflows/e2e.yml` corre en push a `main` y de forma manual (no en PR):
