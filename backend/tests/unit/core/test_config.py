@@ -115,7 +115,10 @@ def test_get_settings_is_cached() -> None:
     assert get_settings() is get_settings()
 
 
-def test_database_url_is_optional_locally_but_required_in_production() -> None:
+def test_database_url_is_optional_locally_but_required_in_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SAFE_DATABASE_URL", raising=False)
     assert Settings(_env_file=None).database_url is None
 
     with pytest.raises(ValidationError):
@@ -173,7 +176,8 @@ def test_derived_urls_pick_the_right_driver_per_use() -> None:
     assert settings.sync_database_url() == "postgresql+psycopg://safe_app:x@127.0.0.1:5432/d"
 
 
-def test_require_database_url_fails_loudly_when_missing() -> None:
+def test_require_database_url_fails_loudly_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SAFE_DATABASE_URL", raising=False)
     with pytest.raises(RuntimeError, match="SAFE_DATABASE_URL"):
         Settings(_env_file=None).require_database_url()
 

@@ -3,6 +3,7 @@
 import uuid
 from datetime import date
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -104,7 +105,10 @@ async def test_public_endpoint_returns_seeded_current_terms_and_privacy_document
     assert {document["type"] for document in response.json()} == {"TERMINOS", "PRIVACIDAD"}
 
 
-async def test_public_endpoint_returns_controlled_error_without_database() -> None:
+async def test_public_endpoint_returns_controlled_error_without_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SAFE_DATABASE_URL", raising=False)
     async with api_client(Settings(_env_file=None)) as client:
         response = await client.get("/api/v1/legal/documents/current")
 

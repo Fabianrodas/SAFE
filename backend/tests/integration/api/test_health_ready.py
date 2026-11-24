@@ -1,5 +1,7 @@
 """Readiness real contra PostgreSQL y degradación honesta cuando la DB no responde."""
 
+import pytest
+
 from app.core.config import Settings
 from tests.conftest import api_client
 
@@ -22,7 +24,10 @@ async def test_ready_reports_503_when_the_database_is_unreachable() -> None:
     assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
 
 
-async def test_ready_reports_503_when_no_database_is_configured() -> None:
+async def test_ready_reports_503_when_no_database_is_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SAFE_DATABASE_URL", raising=False)
     async with api_client(Settings(_env_file=None)) as client:
         response = await client.get("/api/v1/health/ready")
 
