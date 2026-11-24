@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from datetime import date
 from typing import cast
 from urllib.parse import quote
 from uuid import UUID
@@ -34,6 +35,7 @@ from app.modules.identity.schemas import (
 )
 from app.modules.identity.sessions import _verify_password
 from app.modules.identity.totp import new_secret, valid_totp_step
+from app.modules.notifications.outbox import enqueue_outbox_event
 
 _USER_TABLE = table(
     "usuario",
@@ -281,6 +283,9 @@ async def update_preferences(
         raise BadRequestError(
             "PREFERENCES_PATCH_EMPTY", "Indica al menos una preferencia para guardar."
         )
+    reminders_were_enabled = bool(
+        current["notificaciones_internas"] and current["recordatorios_tributarios"]
+    )
     values = {**current, **updates, "user_id": user_id}
     row = (await session.execute(_UPSERT_PREFERENCES, values)).mappings().one()
     await record_change(
@@ -292,7 +297,19 @@ async def update_preferences(
         after={**current, **updates},
         actor_id=user_id,
     )
-    return PreferencesResponse.model_validate(dict(row))
+    preferences = PreferencesResponse.model_validate(dict(row))
+    reminders_are_enabled = (
+        preferences.notificaciones_internas and preferences.recordatorios_tributarios
+    )
+    if reminders_are_enabled and not reminders_were_enabled:
+        as_of = date.today()
+        await enqueue_outbox_event(
+            session,
+            event_type="notification.reminders_requested",
+            idempotency_key=f"reminder-sweep:{user_id}:{as_of.isoformat()}",
+            payload={"user_id": str(user_id), "as_of": as_of.isoformat()},
+        )
+    return preferences
 
 
 async def setup_mfa(

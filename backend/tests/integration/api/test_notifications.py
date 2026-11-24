@@ -62,11 +62,29 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
                 "/api/v1/notifications/reminders/process?as_of=2026-09-22",
                 headers={"X-CSRF-Token": csrf},
             )
+            disabled_reminder_jobs = await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.outbox_event "
+                    "WHERE event_type='notification.reminders_requested' "
+                    "AND idempotency_key LIKE :key_prefix"
+                ),
+                {"key_prefix": f"reminder-sweep:{user_id}:%"},
+            )
+            assert disabled_reminder_jobs == 0
             await client.patch(
                 "/api/v1/account/preferences",
                 json={"recordatorios_tributarios": True},
                 headers={"X-CSRF-Token": csrf},
             )
+            resumed_reminder_jobs = await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.outbox_event "
+                    "WHERE event_type='notification.reminders_requested' "
+                    "AND idempotency_key LIKE :key_prefix"
+                ),
+                {"key_prefix": f"reminder-sweep:{user_id}:%"},
+            )
+            assert resumed_reminder_jobs == 1
             configured = await client.patch(
                 f"/api/v1/companies/{company_id}/obligations/{instance_id}/reminder",
                 json={"activo": True, "dias_anticipacion": 7},
