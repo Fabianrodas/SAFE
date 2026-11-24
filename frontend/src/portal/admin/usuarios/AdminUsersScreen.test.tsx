@@ -108,6 +108,37 @@ describe('AdminUsersScreen', () => {
     expect(screen.queryByText(/meta financiera/i)).not.toBeInTheDocument()
   })
 
+  it('shows scheduled plan changes and separates company state from account state', async () => {
+    api.companies.mockResolvedValueOnce(page([{
+      ...company,
+      owner_estado: 'SUSPENDIDO',
+      plan: 'Plan Esencial',
+      next_plan: 'Plan Crecimiento',
+      next_plan_effective_at: '2026-11-29',
+    } as unknown as AdminManagedCompany]))
+    renderScreen()
+
+    expect(await screen.findByText('Cambio programado a Plan Crecimiento · 29 nov 2026')).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Estado de la empresa' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Estado de la cuenta' })).toBeVisible()
+    expect(screen.getByRole('row', { name: /Analytical Engines.*SUSPENDIDO.*ACTIVA/i })).toBeVisible()
+    expect(screen.getByText(/acciones de suspensión y reactivación/i)).toBeVisible()
+  })
+
+  it('does not repeat the area when it is already the primary specialty', async () => {
+    const user = userEvent.setup()
+    api.collaborators.mockResolvedValueOnce(page([{
+      ...collaborator,
+      area_especializacion: 'Contabilidad y tributación',
+      specialties: ['Contabilidad y tributación', 'Tributación'],
+    } as unknown as AdminManagedCollaborator]))
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: /Colaboradores/ }))
+
+    expect(await screen.findByText('Grace Hopper')).toBeVisible()
+    expect(screen.getAllByText('Contabilidad y tributación')).toHaveLength(1)
+  })
+
   it('requires TOTP before suspending a collaborator account and then reloads it', async () => {
     const user = userEvent.setup()
     api.collaborators

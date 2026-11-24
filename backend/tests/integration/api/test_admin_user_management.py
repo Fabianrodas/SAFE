@@ -566,6 +566,19 @@ async def test_admin_company_and_collaborator_pages_are_filtered_bounded_and_saf
             )
         assert registered.status_code == 201, registered.text
         company_id = registered.json()["id"]
+        next_plan_id = await db_session.scalar(
+            text("SELECT plan_id FROM public.plan WHERE codigo='CRECIMIENTO'")
+        )
+        change_date = await db_session.scalar(text("SELECT CURRENT_DATE + 7"))
+        assert next_plan_id is not None
+        await db_session.execute(
+            text(
+                "UPDATE public.suscripcion SET proximo_plan_id=:plan_id,"
+                "cambio_plan_efectivo_en=:effective_on WHERE usuario_id="
+                "(SELECT usuario_id FROM public.empresa WHERE empresa_id=:company_id)"
+            ),
+            {"plan_id": next_plan_id, "effective_on": change_date, "company_id": company_id},
+        )
 
         await db_session.execute(
             text(
@@ -671,6 +684,8 @@ async def test_admin_company_and_collaborator_pages_are_filtered_bounded_and_saf
         assert company_page["page_size"] == 1
         assert company_page["items"][0]["id"] == str(company_id)
         assert company_page["items"][0]["nombre_comercial"] == "Acme"
+        assert company_page["items"][0]["next_plan"] == "Plan Crecimiento"
+        assert company_page["items"][0]["next_plan_effective_at"] == str(change_date)
         assert "meta_financiera" not in company_page["items"][0]
         assert "objetivo_principal" not in company_page["items"][0]
 

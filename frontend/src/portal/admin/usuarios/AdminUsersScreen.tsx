@@ -132,15 +132,20 @@ export function AdminUsersScreen() {
   const companyColumns: AdminTableColumn<AdminManagedCompany>[] = [
     { id: 'company', header: 'Empresa', cell: (row) => <div><strong>{row.nombre_comercial}</strong><small>{row.ruc}</small></div> },
     { id: 'owner', header: 'Responsable', cell: (row) => <div><span>{row.owner_nombres} {row.owner_apellidos}</span><small>{row.owner_correo}</small></div> },
-    { id: 'plan', header: 'Plan', cell: (row) => row.plan },
+    { id: 'plan', header: 'Plan', cell: (row) => <div><span>{row.plan}</span>{row.next_plan && row.next_plan_effective_at ? <small>Cambio programado a {row.next_plan} · {formatDate(row.next_plan_effective_at)}</small> : null}</div> },
     { id: 'subscription', header: 'Suscripción', cell: (row) => <AdminStatusBadge status={row.subscription_state} /> },
-    { id: 'state', header: 'Estado', cell: (row) => <AdminStatusBadge status={row.estado} /> },
+    { id: 'owner-state', header: 'Estado de la cuenta', cell: (row) => <AdminStatusBadge status={row.owner_estado} /> },
+    { id: 'state', header: 'Estado de la empresa', cell: (row) => <AdminStatusBadge status={row.estado} /> },
     { id: 'created', header: 'Registro', cell: (row) => formatDate(row.created_at) },
   ]
   const collaboratorColumns: AdminTableColumn<AdminManagedCollaborator>[] = [
     { id: 'professional', header: 'Profesional', cell: (row) => <div><strong>{row.nombres} {row.apellidos}</strong><small>{row.profesion}</small></div> },
     { id: 'email', header: 'Correo', cell: (row) => row.correo },
-    { id: 'specialty', header: 'Especialidad', cell: (row) => <div><span>{row.specialties[0] ?? row.area_especializacion}</span><small>{row.area_especializacion}</small></div> },
+    { id: 'specialty', header: 'Especialidad', cell: (row) => {
+      const primarySpecialty = row.specialties[0]
+      const showArea = primarySpecialty && primarySpecialty.trim().toLocaleLowerCase('es') !== row.area_especializacion.trim().toLocaleLowerCase('es')
+      return <div><span>{primarySpecialty ?? row.area_especializacion}</span>{showArea ? <small>{row.area_especializacion}</small> : null}</div>
+    } },
     { id: 'state', header: 'Cuenta', cell: (row) => <AdminStatusBadge status={row.account_state} /> },
     { id: 'profile', header: 'Perfil', cell: (row) => <AdminStatusBadge status={row.estado} /> },
     { id: 'created', header: 'Registro', cell: (row) => formatDate(row.created_at) },
@@ -155,12 +160,12 @@ export function AdminUsersScreen() {
   ]
 
   const rowsForExport = tab === 'companies'
-    ? (companyPage?.items ?? []).map((row) => [row.nombre_comercial, row.ruc, row.ciudad, row.plan, row.subscription_state, row.estado, row.created_at])
+    ? (companyPage?.items ?? []).map((row) => [row.nombre_comercial, row.ruc, row.ciudad, row.plan, row.next_plan ?? '', row.next_plan_effective_at ?? '', row.subscription_state, row.owner_estado, row.estado, row.created_at])
     : tab === 'collaborators'
       ? (collaboratorPage?.items ?? []).map((row) => [`${row.nombres} ${row.apellidos}`, row.correo, row.profesion, row.specialties.join(', '), row.account_state, row.estado, row.created_at])
       : (userPage?.items ?? []).map((row) => [`${row.nombres} ${row.apellidos}`, row.correo, row.ciudad, row.correo_verificado ? 'Verificado' : 'Pendiente', row.estado, row.created_at])
   const exportHeaders = tab === 'companies'
-    ? ['Empresa', 'RUC', 'Ciudad', 'Plan', 'Suscripción', 'Estado', 'Registro']
+    ? ['Empresa', 'RUC', 'Ciudad', 'Plan', 'Cambio programado', 'Fecha de cambio', 'Suscripción', 'Estado de la cuenta', 'Estado de la empresa', 'Registro']
     : tab === 'collaborators'
       ? ['Profesional', 'Correo', 'Profesión', 'Especialidades', 'Cuenta', 'Perfil', 'Registro']
       : ['Usuario', 'Correo', 'Ciudad', 'Correo verificado', 'Estado', 'Registro']
@@ -238,7 +243,7 @@ export function AdminUsersScreen() {
       ]}>
         <div className="p-4">
           {tab === 'companies' ? <>
-            <div className="flex flex-wrap items-center justify-between gap-3"><h2>Empresas</h2><p className="text-sm text-ink-600">Vista administrativa de solo lectura.</p></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h2>Empresas</h2><p className="text-sm text-ink-600">Las acciones de suspensión y reactivación afectan a la cuenta responsable y requieren MFA.</p></div>
             {filterBar(['Todos', 'ACTIVA', 'INCOMPLETA', 'SUSPENDIDA', 'INACTIVA'])}
             {loading ? <p role="status">Cargando empresas…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={companyPage?.items ?? []} columns={companyColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Empresas administradas" itemLabel="empresas en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver empresa ${row.nombre_comercial}`} onClick={() => setDetail({ kind: 'company', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.owner_estado) ? <AdminButton size="sm" variant={row.owner_estado === 'ACTIVO' ? 'danger' : 'success'} onClick={() => openStateConfirmation({ id: row.usuario_id, nombres: row.owner_nombres, apellidos: row.owner_apellidos, estado: row.owner_estado })}>{row.owner_estado === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
           </> : null}

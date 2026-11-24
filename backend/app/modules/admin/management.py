@@ -82,6 +82,8 @@ _LIST_COMPANIES = text(
            e.tamano_empresa::text AS tamano_empresa,e.etapa_negocio::text AS etapa_negocio,
            e.numero_empleados,e.lleva_contabilidad,e.declara_impuestos,e.estado,
            coalesce(p.nombre,'Sin plan') AS plan,
+           next_plan.nombre AS next_plan,
+           s.cambio_plan_efectivo_en AS next_plan_effective_at,
            coalesce(s.estado,'SIN_SUSCRIPCION') AS subscription_state,
            coalesce(s.proxima_renovacion,s.fecha_fin) AS renewal,e.created_at
     FROM public.empresa e
@@ -93,13 +95,15 @@ _LIST_COMPANIES = text(
       ON es.estructura_societaria_id=e.estructura_societaria_id
     LEFT JOIN public.tipo_contribuyente tc ON tc.tipo_contribuyente_id=e.tipo_contribuyente_id
     LEFT JOIN LATERAL (
-        SELECT sub.plan_id,sub.estado,sub.proxima_renovacion,sub.fecha_fin
+        SELECT sub.plan_id,sub.proximo_plan_id,sub.cambio_plan_efectivo_en,
+               sub.estado,sub.proxima_renovacion,sub.fecha_fin
         FROM public.suscripcion sub
         WHERE sub.usuario_id=e.usuario_id
         ORDER BY sub.fecha_inicio DESC,sub.created_at DESC,sub.suscripcion_id DESC
         LIMIT 1
     ) s ON true
     LEFT JOIN public.plan p ON p.plan_id=s.plan_id
+    LEFT JOIN public.plan next_plan ON next_plan.plan_id=s.proximo_plan_id
     WHERE (CAST(:state AS text) IS NULL OR e.estado=CAST(:state AS text))
       AND (CAST(:search AS text) IS NULL OR
            strpos(

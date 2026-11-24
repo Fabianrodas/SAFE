@@ -1828,6 +1828,29 @@
             ],
             "title": "Lleva Contabilidad"
           },
+          "next_plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Plan"
+          },
+          "next_plan_effective_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Plan Effective At"
+          },
           "nombre_comercial": {
             "title": "Nombre Comercial",
             "type": "string"
@@ -1986,6 +2009,8 @@
           "declara_impuestos",
           "estado",
           "plan",
+          "next_plan",
+          "next_plan_effective_at",
           "subscription_state",
           "renewal",
           "created_at"

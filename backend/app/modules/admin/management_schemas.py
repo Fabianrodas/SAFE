@@ -70,6 +70,8 @@ class AdminManagedCompany(BaseModel):
     declara_impuestos: bool | None
     estado: CompanyState
     plan: str
+    next_plan: str | None
+    next_plan_effective_at: date | None
     subscription_state: str
     renewal: date | None
     created_at: datetime

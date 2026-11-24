@@ -3108,6 +3108,10 @@ export interface components {
             id: string;
             /** Lleva Contabilidad */
             lleva_contabilidad: boolean | null;
+            /** Next Plan */
+            next_plan: string | null;
+            /** Next Plan Effective At */
+            next_plan_effective_at: string | null;
             /** Nombre Comercial */
             nombre_comercial: string;
             /** Numero Empleados */
