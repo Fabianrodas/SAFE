@@ -1,9 +1,9 @@
 # Informe final de QA — SAFE
 
-**Fecha:** 24 de noviembre de 2026  
-**Base revisada:** `706f0cc` (`origin/main` después del pull)  
-**Rama:** `codex/qa-final-safe`  
-**Fuente de hallazgos:** `QA_FINAL_SAFE.md` (601 líneas, leído completo)
+- **Fecha:** 24 de noviembre de 2026
+- **Base revisada:** `706f0cc` (`origin/main` después del pull)
+- **Rama:** `codex/qa-final-safe`
+- **Fuente de hallazgos:** `QA_FINAL_SAFE.md` (601 líneas, leído completo)
 
 ## Resultado
 
