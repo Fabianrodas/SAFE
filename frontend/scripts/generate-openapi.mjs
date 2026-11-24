@@ -1,5 +1,3 @@
-#!/usr/bin/env node
-
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile, mkdir, rename } from 'node:fs/promises'
 import os from 'node:os'
@@ -108,7 +106,12 @@ function run(command, args, options = {}) {
 
 async function exportSchema(schemaPath, frontendRoot) {
   const configuredPython = process.env.SAFE_BACKEND_PYTHON?.trim()
-  const localPython = path.resolve(frontendRoot, '../backend/.venv/bin/python')
+  const localPython = path.resolve(
+    frontendRoot,
+    process.platform === 'win32'
+      ? '../backend/.venv/Scripts/python.exe'
+      : '../backend/.venv/bin/python',
+  )
   const pythonCandidates = configuredPython
     ? [configuredPython]
     : [localPython, 'python3', 'python']
@@ -145,7 +148,7 @@ export async function generateOpenApi({
   const artifacts = expectedPaths ?? resolveArtifactPaths(frontendRoot)
   const generatedDirectory = path.dirname(artifacts.schema)
   const temporaryDirectory = mode === 'check'
-    ? await mkdtemp(path.join(os.tmpdir(), 'safe-openapi-'))
+    ? await createSiblingStagingDirectory(generatedDirectory, '.generated-check-')
     : await createSiblingStagingDirectory(generatedDirectory)
   const generatedPaths = {
     schema: path.join(temporaryDirectory, 'openapi.json'),
@@ -172,9 +175,9 @@ export async function generateOpenApi({
   }
 }
 
-async function createSiblingStagingDirectory(generatedDirectory) {
+async function createSiblingStagingDirectory(generatedDirectory, prefix = '.generated-stage-') {
   await mkdir(path.dirname(generatedDirectory), { recursive: true })
-  return mkdtemp(path.join(path.dirname(generatedDirectory), '.generated-stage-'))
+  return mkdtemp(path.join(path.dirname(generatedDirectory), prefix))
 }
 
 async function main(args = process.argv.slice(2)) {

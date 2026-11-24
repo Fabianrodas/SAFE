@@ -48,24 +48,40 @@ test('Admin settings persists personal changes and recovers from API errors', as
 
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
+  const expectedNetworkErrorPaths = new Set([
+    '/api/v1/auth/me',
+    '/api/v1/auth/login',
+    '/api/v1/account/preferences',
+    '/api/v1/account/password/change',
+    '/api/v1/auth/logout',
+  ])
   const statuses: Record<string, number[]> = {
-    login: [], account: [], preferences: [], password: [], me: [],
+    login: [], account: [], preferences: [], password: [], me: [], logout: [],
   }
   const preferenceReads: number[] = []
   const preferencePatches: number[] = []
   let failFirstPreferencePatch = true
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('console', (message) => {
-    if (message.type() === 'error') {
-      const url = message.location().url
-      consoleErrors.push(`${url ? new URL(url).pathname : '<unknown>'}: ${message.text()}`)
+    if (message.type() !== 'error') return
+    const sourceUrl = message.location().url
+    let sourcePath = ''
+    try {
+      sourcePath = new URL(sourceUrl).pathname
+    } catch {
+      // Keep errors without a parseable source; they may be application errors.
     }
+    // Chromium reports expected HTTP failures in the console; Firefox may omit them.
+    // Their status is asserted from responses below, so only other console errors remain.
+    if (expectedNetworkErrorPaths.has(sourcePath)) return
+    consoleErrors.push(message.text())
   })
   page.on('response', (response) => {
     const path = new URL(response.url()).pathname
     if (path === '/api/v1/auth/login') statuses.login!.push(response.status())
     if (path === '/api/v1/account') statuses.account!.push(response.status())
     if (path === '/api/v1/auth/me') statuses.me!.push(response.status())
+    if (path === '/api/v1/auth/logout') statuses.logout!.push(response.status())
     if (path === '/api/v1/account/preferences') {
       statuses.preferences!.push(response.status())
       if (response.request().method() === 'GET') preferenceReads.push(response.status())
@@ -196,18 +212,13 @@ test('Admin settings persists personal changes and recovers from API errors', as
   expect(statuses.login).toEqual([403, 200])
   expect(statuses.account).toContain(200)
   expect(statuses.me).toContain(200)
+  expect(statuses.me!.every((status) => status === 200 || status === 401)).toBe(true)
+  expect(statuses.logout).toEqual([401])
   expect(preferencePatches).toEqual([503, 200])
   expect(preferenceReads.length).toBeGreaterThanOrEqual(4)
   expect(preferenceReads.every((status) => status === 200)).toBe(true)
   expect(statuses.password).toEqual([401, 204])
   expect(pageErrors).toEqual([])
-  expect(consoleErrors).toEqual([
-    '/api/v1/auth/me: Failed to load resource: the server responded with a status of 401 (Unauthorized)',
-    '/api/v1/auth/login: Failed to load resource: the server responded with a status of 403 (Forbidden)',
-    '/api/v1/account/preferences: Failed to load resource: the server responded with a status of 503 (Service Unavailable)',
-    '/api/v1/account/password/change: Failed to load resource: the server responded with a status of 401 (Unauthorized)',
-    '/api/v1/auth/logout: Failed to load resource: the server responded with a status of 401 (Unauthorized)',
-    '/api/v1/auth/me: Failed to load resource: the server responded with a status of 401 (Unauthorized)',
-  ])
+  expect(consoleErrors).toEqual([])
   console.log(`Admin settings API statuses: ${JSON.stringify(statuses)}`)
 })

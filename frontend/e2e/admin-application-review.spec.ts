@@ -73,7 +73,9 @@ test('Admin revisa adjuntos privados, registra evidencia y aprueba con auditorí
   await expect(page.getByRole('heading', { name: 'Solicitudes profesionales' })).toBeVisible()
   await page.getByLabel('Buscar postulaciones').fill(applicantEmail!)
   const applicantRow = page.getByRole('row').filter({ hasText: applicantEmail! })
-  await expect(applicantRow).toHaveCount(1)
+  // This list is loaded over the API and can render after the default 5-second
+  // assertion window on a cold production preview.
+  await expect(applicantRow).toHaveCount(1, { timeout: 15_000 })
   await applicantRow.getByRole('button', { name: 'Revisar' }).click()
   const dialog = page.getByRole('dialog', { name: 'Ada E2E Review' })
   await expect(dialog).toBeVisible()
@@ -106,7 +108,7 @@ test('Admin revisa adjuntos privados, registra evidencia y aprueba con auditorí
   await page.reload()
   await page.getByLabel('Buscar postulaciones').fill(applicantEmail!)
   const approvedRow = page.getByRole('row').filter({ hasText: applicantEmail! })
-  await expect(approvedRow).toContainText('APROBADA')
+  await expect(approvedRow).toContainText('APROBADA', { timeout: 15_000 })
   await approvedRow.getByRole('button', { name: 'Revisar' }).click()
   await expect(page.getByRole('dialog', { name: 'Ada E2E Review' })).toContainText(
     'Fixture sintético E2E; consulta pública de prueba confirmada.',

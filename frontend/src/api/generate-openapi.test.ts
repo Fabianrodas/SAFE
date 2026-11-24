@@ -7,8 +7,8 @@ const { generateOpenApi, parseArguments, resolveArtifactPaths } = await import(g
 
 const temporaryDirectories: string[] = []
 
-async function createTempDirectory() {
-  const directory = await mkdtemp(path.join(os.tmpdir(), 'safe-openapi-test-'))
+async function createTempDirectory(parent = os.tmpdir()) {
+  const directory = await mkdtemp(path.join(parent, 'safe-openapi-test-'))
   temporaryDirectories.push(directory)
   return directory
 }
@@ -28,8 +28,8 @@ describe('OpenAPI generator helpers', () => {
   it('resolves outputs to the checked-in generated contract directory', () => {
     const paths = resolveArtifactPaths('/repo/frontend')
 
-    expect(paths.schema).toBe('/repo/frontend/src/api/generated/openapi.json')
-    expect(paths.types).toBe('/repo/frontend/src/api/generated/schema.d.ts')
+    expect(paths.schema).toBe(path.join('/repo/frontend', 'src', 'api', 'generated', 'openapi.json'))
+    expect(paths.types).toBe(path.join('/repo/frontend', 'src', 'api', 'generated', 'schema.d.ts'))
   })
 
   it('detects byte drift without modifying the expected fixture files', async () => {
@@ -57,6 +57,38 @@ describe('OpenAPI generator helpers', () => {
 
     expect(await readFile(expectedSchemaPath)).toEqual(expectedSchema)
     expect(await readFile(expectedTypesPath)).toEqual(expectedTypes)
+  })
+
+  it('stages check artifacts beside the generated directory for Windows-safe output paths', async () => {
+    const directory = await createTempDirectory(process.cwd())
+    const generatedDirectory = path.join(directory, 'src', 'api', 'generated')
+    await mkdir(generatedDirectory, { recursive: true })
+    const expectedPaths = {
+      schema: path.join(generatedDirectory, 'openapi.json'),
+      types: path.join(generatedDirectory, 'schema.d.ts'),
+    }
+    const expectedSchema = Buffer.from('{"openapi":"3.1.0"}\\n')
+    const expectedTypes = Buffer.from('export interface paths {}\\n')
+    await Promise.all([
+      writeFile(expectedPaths.schema, expectedSchema),
+      writeFile(expectedPaths.types, expectedTypes),
+    ])
+
+    let generatedTypesPath = ''
+    await generateOpenApi({
+      mode: 'check',
+      frontendRoot: directory,
+      expectedPaths,
+      exportSchemaImpl: (schemaPath: string) => writeFile(schemaPath, expectedSchema),
+      generateTypesImpl: async (_schemaPath: string, typesPath: string) => {
+        generatedTypesPath = typesPath
+        await writeFile(typesPath, expectedTypes)
+      },
+    })
+
+    expect(path.dirname(path.dirname(generatedTypesPath))).toBe(
+      path.dirname(path.dirname(expectedPaths.schema)),
+    )
   })
 
   it('restores the previous schema and types if staged directory replacement fails', async () => {

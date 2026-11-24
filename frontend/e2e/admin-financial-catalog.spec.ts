@@ -117,7 +117,8 @@ test('Admin carga el catálogo financiero persistido, recupera errores y conserv
   expect(catalog.indicators.length).toBeGreaterThan(0)
   await page.getByRole('combobox', { name: 'Categoría' }).selectOption({ label: 'Indicadores' })
   const indicatorName = catalog.indicators[0]!.nombre
-  await expect(page.getByRole('row').filter({ hasText: indicatorName })).toHaveCount(1)
+  const indicatorsTable = page.getByRole('table', { name: 'Indicadores: parámetros administrados' })
+  await expect(indicatorsTable.getByRole('row').filter({ hasText: indicatorName })).toHaveCount(1)
 
   const refreshedLoad = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/admin/financial-catalog')
@@ -126,7 +127,7 @@ test('Admin carga el catálogo financiero persistido, recupera errores y conserv
   await page.reload()
   expect((await refreshedLoad).status()).toBe(200)
   await page.getByRole('tab', { name: 'Indicadores' }).click()
-  await expect(page.getByRole('row').filter({ hasText: indicatorName })).toHaveCount(1)
+  await expect(indicatorsTable.getByRole('row').filter({ hasText: indicatorName })).toHaveCount(1)
   expect(catalogResponses).toEqual([503, 200, 200])
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
