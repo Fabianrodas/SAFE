@@ -15,11 +15,13 @@ export function LoginPage({
   onRecuperar,
   onIrInicio,
   onIrCrearCuenta,
+  passwordChanged = false,
 }: {
   onIngresar?: (correo: string, password: string, recordarme: boolean, mfaCode?: string) => Promise<void>
   onRecuperar: () => void
   onIrInicio?: () => void
   onIrCrearCuenta?: () => void
+  passwordChanged?: boolean
 }) {
   const [showPassword, setShowPassword] = useState(false)
   const [correo, setCorreo] = useState('')
@@ -72,6 +74,12 @@ export function LoginPage({
               ? 'Ingresa el código de seis dígitos de tu aplicación autenticadora.'
               : 'Ingresa con tu correo corporativo.'}
           </p>
+
+          {passwordChanged ? (
+            <p role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+              Tu contraseña se actualizó. Inicia sesión con tu nueva contraseña.
+            </p>
+          ) : null}
 
           {formError ? (
             <p role="alert" aria-live="polite" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">

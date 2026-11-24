@@ -141,6 +141,7 @@ export function PublicLayout() {
                 onRecuperar={() => handleNavigate('recuperar')}
                 onIrInicio={() => handleNavigate('inicio')}
                 onIrCrearCuenta={() => handleNavigate('signup')}
+                passwordChanged={searchParams.get('password_changed') === '1'}
               />
             }
           />

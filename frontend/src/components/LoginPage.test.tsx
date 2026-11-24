@@ -31,6 +31,14 @@ describe('LoginPage', () => {
     )
   })
 
+  it('confirms a changed password after returning to login', () => {
+    render(<LoginPage passwordChanged onIngresar={vi.fn()} onRecuperar={vi.fn()} />)
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Tu contraseña se actualizó. Inicia sesión con tu nueva contraseña.',
+    )
+  })
+
   it('asks for a TOTP code after the server requires a second factor', async () => {
     const user = userEvent.setup()
     const onIngresar = vi
