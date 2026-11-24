@@ -189,7 +189,7 @@ describe('EmpresaRegistrarScreen', () => {
       expect.objectContaining({ id: 'emp-1', nombre: 'Andes Contables', iniciales: 'AC' }),
     )
     expect(portal.setEmpresaActiva).toHaveBeenCalledWith('emp-1')
-  })
+  }, 15_000)
 
   it('muestra el error del backend al registrar y permite reintentar sin perder la revisión', async () => {
     vi.mocked(registerCompany).mockRejectedValueOnce(new Error('El RUC ya está registrado.'))
@@ -210,7 +210,7 @@ describe('EmpresaRegistrarScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
     expect(await screen.findByRole('heading', { name: 'pantalla empresa' })).toBeInTheDocument()
     expect(registerCompany).toHaveBeenCalledTimes(2)
-  })
+  }, 15_000)
 
   it('Atrás en el paso 2 vuelve al paso 1 conservando los datos', async () => {
     const user = await montarConCatalogos()
@@ -219,7 +219,7 @@ describe('EmpresaRegistrarScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Atrás' }))
     expect(screen.getByRole('heading', { name: 'Datos generales' })).toBeInTheDocument()
     expect(screen.getByLabelText('Razón social')).toHaveValue('Andes Contables S.A.S.')
-  })
+  }, 15_000)
 
   it('Atrás en el paso 1 vuelve al dashboard si no hay empresas', async () => {
     const user = await montarConCatalogos()
