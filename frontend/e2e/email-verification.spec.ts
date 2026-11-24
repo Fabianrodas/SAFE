@@ -25,9 +25,20 @@ function totp(secret: string, timestamp = Date.now()): string {
   return String(value % 1_000_000).padStart(6, '0')
 }
 
+function generateCompanyRuc(): string {
+  const serial = Number.parseInt(randomUUID().replaceAll('-', '').slice(0, 6), 16) % 1_000_000
+  const prefix = `179${serial.toString().padStart(6, '0')}`
+  const weights = [4, 3, 2, 7, 6, 5, 4, 3, 2]
+  const remainder = [...prefix].reduce((sum, digit, index) => sum + Number(digit) * weights[index]!, 0) % 11
+  const rawCheckDigit = 11 - remainder
+  const checkDigit = rawCheckDigit === 11 ? 0 : rawCheckDigit === 10 ? 1 : rawCheckDigit
+  return `${prefix}${checkDigit}001`
+}
+
 test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ page }) => {
   test.setTimeout(180_000)
   const email = `qa-${randomUUID()}@example.org`
+  const registrationRuc = process.env.SAFE_E2E_REGISTRATION_RUC ?? generateCompanyRuc()
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
   const verificationRequests: string[] = []
@@ -171,13 +182,13 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await page.getByRole('option').first().click()
     await page.locator('#reg-razon-social').fill('QA Compania')
     await page.locator('#reg-nombre-comercial').fill('QA Comercial')
-    await page.locator('#reg-ruc').fill('1792146739002')
+    await page.locator('#reg-ruc').fill(`${registrationRuc.slice(0, 10)}002`)
     await page.locator('#reg-fecha-constitucion').fill('2016-03-14')
     await page.locator('#reg-num-empleados').fill('4')
     await page.getByRole('button', { name: 'Siguiente' }).click()
     await expect(page.getByRole('alert')).toContainText('terminar en 001')
     await expect(page.getByRole('heading', { name: 'Datos generales' })).toBeVisible()
-    await page.locator('#reg-ruc').fill('1792146739001')
+    await page.locator('#reg-ruc').fill(registrationRuc)
     await page.getByRole('button', { name: 'Siguiente' }).click()
     await expect(page.getByRole('heading', { name: 'Datos fiscales' })).toBeVisible()
     await page.locator('#reg-regimen').click()

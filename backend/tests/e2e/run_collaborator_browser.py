@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
 from app.modules.admin.integrity import run_integrity_audit, summarize
+from app.modules.companies.catalogs import validate_ruc_format
 from app.modules.identity.totp import new_secret
 from app.modules.professional_applications.files import LocalPrivateObjectStorage
 from app.modules.professional_applications.lifecycle import review_professional_application
@@ -73,6 +74,30 @@ async def _delete_company_simulations(session, company_id: UUID) -> None:
         for table in tables:
             await session.execute(text(f"ALTER TABLE public.{table} ENABLE TRIGGER USER"))
     await session.commit()
+
+
+async def _unique_company_registration_ruc(session) -> str:
+    """Return a valid synthetic company RUC not already assigned in safe_dev."""
+    weights = (4, 3, 2, 7, 6, 5, 4, 3, 2)
+    for _ in range(100):
+        prefix = f"179{uuid4().int % 1_000_000:06d}"
+        remainder = sum(
+            int(digit) * weight for digit, weight in zip(prefix, weights, strict=True)
+        ) % 11
+        raw_check_digit = 11 - remainder
+        check_digit = (
+            0 if raw_check_digit == 11 else 1 if raw_check_digit == 10 else raw_check_digit
+        )
+        ruc = f"{prefix}{check_digit}001"
+        if not validate_ruc_format(ruc).is_valid:
+            continue
+        already_assigned = await session.scalar(
+            text("SELECT EXISTS (SELECT 1 FROM public.empresa WHERE ruc=:ruc)"),
+            {"ruc": ruc},
+        )
+        if not already_assigned:
+            return ruc
+    raise RuntimeError("Could not provision a unique synthetic company RUC for browser QA.")
 
 
 def plan_browser_commands(
@@ -261,7 +286,7 @@ async def run(
             tutorial_admin_email = tutorial_admin_secret = None
             application_admin_email = application_admin_secret = None
             company_user_id = company_id = service_id = None
-            company_ruc = tour_email = None
+            company_ruc = tour_email = registration_ruc = None
             simulation_fixture_scenario_id: UUID | None = None
             simulation_fixture_code = f"SAFE_SIM_E2E_{uuid4().hex[:10].upper()}"
             request_ids: list[UUID] = []
@@ -440,6 +465,7 @@ async def run(
                 )
                 if company_ruc is None:
                     raise RuntimeError("The company browser fixture was not provisioned.")
+                registration_ruc = await _unique_company_registration_ruc(session)
 
                 collaborator_id = await session.scalar(
                     text("SELECT colaborador_id FROM public.colaborador WHERE usuario_id=:id"),
@@ -680,6 +706,7 @@ async def run(
                     SAFE_E2E_SHARED_TUTORIAL_TITLE=shared_tutorial_title,
                     SAFE_E2E_COMPANY_TUTORIAL_TITLE=company_tutorial_title,
                     SAFE_E2E_COMPANY_RUC=company_ruc,
+                    SAFE_E2E_REGISTRATION_RUC=registration_ruc,
                     SAFE_E2E_COMPANY_EMAIL=company_email,
                     SAFE_E2E_COMPANY_PASSWORD=VALID_CREDENTIAL,
                     SAFE_E2E_TOUR_USER_EMAIL=tour_email,

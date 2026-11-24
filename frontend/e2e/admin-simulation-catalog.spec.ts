@@ -99,7 +99,7 @@ test('Admin carga el catálogo de simulación persistido y permite recuperar un 
   await page.getByRole('tab', { name: 'Simulador' }).click()
   await expect(page.getByRole('alert')).toContainText('Catálogo de simulación temporalmente no disponible.')
   await expect(page.getByRole('button', { name: 'Nuevo' })).toBeDisabled()
-  await expect(page.getByRole('table').first()).not.toContainText('SCN_')
+  await expect(page.getByText(/SCN_/)).toHaveCount(0)
 
   const retriedLoad = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/admin/simulation-catalog')

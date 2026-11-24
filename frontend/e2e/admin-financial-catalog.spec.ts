@@ -100,7 +100,7 @@ test('Admin carga el catálogo financiero persistido, recupera errores y conserv
   await page.getByRole('combobox', { name: 'Categoría' }).selectOption({ label: 'Conceptos financieros' })
   await expect(page.getByText('No hay datos financieros disponibles.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nuevo' })).toBeDisabled()
-  await expect(page.getByRole('table').first()).not.toContainText('ACTIVO_CORRIENTE')
+  await expect(page.getByText('ACTIVO_CORRIENTE', { exact: true })).toHaveCount(0)
 
   const retriedLoad = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/admin/financial-catalog')
