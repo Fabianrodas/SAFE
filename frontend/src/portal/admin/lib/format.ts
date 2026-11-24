@@ -8,12 +8,14 @@ export function formatMoney(value: number, currency = 'USD'): string {
 
 export function formatDate(value: string | number | Date | null | undefined, withTime = false): string {
   if (!value) return '—'
-  const date = new Date(value)
+  const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  const date = new Date(dateOnly ? `${value}T00:00:00Z` : value)
   if (Number.isNaN(date.getTime())) return String(value)
   return new Intl.DateTimeFormat('es-EC', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    ...(dateOnly ? { timeZone: 'UTC' } : {}),
     ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
   }).format(date)
 }

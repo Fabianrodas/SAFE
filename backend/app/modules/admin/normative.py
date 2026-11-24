@@ -236,10 +236,13 @@ async def list_admin_normative_catalog(session: AsyncSession) -> dict[str, objec
         (
             await session.execute(
                 text(
-                    "SELECT auditoria_cambio_id AS id,usuario_id,tabla_afectada,registro_id,accion,"
-                    "valores_anteriores,valores_nuevos,created_at FROM public.auditoria_cambio "
-                    "WHERE tabla_afectada IN ('norma_legal','obligacion','regla_obligacion',"
-                    "'parametro_normativo') ORDER BY created_at DESC LIMIT 200"
+                    "SELECT audit.auditoria_cambio_id AS id,audit.usuario_id,"
+                    "actor.correo AS usuario_correo,audit.tabla_afectada,audit.registro_id,"
+                    "audit.accion,audit.valores_anteriores,audit.valores_nuevos,audit.created_at "
+                    "FROM public.auditoria_cambio AS audit "
+                    "LEFT JOIN public.usuario AS actor ON actor.usuario_id=audit.usuario_id "
+                    "WHERE audit.tabla_afectada IN ('norma_legal','obligacion','regla_obligacion',"
+                    "'parametro_normativo') ORDER BY audit.created_at DESC LIMIT 200"
                 )
             )
         )

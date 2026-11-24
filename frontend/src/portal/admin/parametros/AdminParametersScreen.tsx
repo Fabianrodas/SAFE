@@ -33,7 +33,6 @@ import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { normalizeText, uniqueValues } from '@/portal/admin/lib/filtering'
 import { displayValue, formatDate } from '@/portal/admin/lib/format'
 import type { AdminData, AuditRecord, EntityRecord } from '@/portal/admin/types'
-import { AHORA_ADMIN } from '@/portal/admin/catalogo'
 import { AdminParameterFormDialog } from './AdminParameterFormDialog'
 import { getCollectionKey, getParameterRows } from './parameterUtils'
 import { parameterGroups, type ColumnSchema, type ParameterEntityId, type ParameterEntitySchema } from './schemas'
@@ -58,6 +57,16 @@ const taxCollectionByEntity: Partial<Record<ParameterEntityId, AdminNormativeCol
 const normativeTables = new Set(['norma_legal', 'obligacion', 'regla_obligacion', 'parametro_normativo'])
 const financialTables = new Set(['concepto_financiero', 'cluster_concepto_financiero', 'magnitud_derivada', 'indicador', 'cluster_indicador', 'benchmark_indicador'])
 const simulationTables = new Set(['escenario_simulacion', 'variable_escenario', 'resultado_escenario'])
+const databaseCatalogTables = new Set([
+  ...normativeTables,
+  ...financialTables,
+  ...simulationTables,
+  'cluster_industria',
+  'actividad_economica',
+  'estructura_societaria',
+  'tipo_contribuyente',
+  'especialidad_profesional',
+])
 const tableByEntity: Partial<Record<ParameterEntityId, string>> = {
   scenarios: 'escenario_simulacion',
   scenarioVariables: 'variable_escenario',
@@ -245,9 +254,7 @@ export function AdminParametersScreen() {
       ...((financialCatalog?.audits ?? []) as AdminData['audits']),
       ...((simulationCatalog?.audits ?? []) as AdminData['audits']),
       ...seedData.audits.filter((audit) =>
-        !normativeTables.has(audit.tabla_afectada)
-        && !financialTables.has(audit.tabla_afectada)
-        && !simulationTables.has(audit.tabla_afectada),
+        !databaseCatalogTables.has(audit.tabla_afectada),
       ),
     ],
   }), [areaId, financialCatalog, normativeCatalog, seedData, simulationCatalog])
@@ -317,14 +324,19 @@ export function AdminParametersScreen() {
     if (audit.accion === 'CREATE' || audit.accion === 'INSERT') return `Se agregó nuevo registro de ${label}: ${name}.`
     if (audit.accion === 'DELETE') return `Se eliminó ${label}: ${name}.`
     if (audit.valores_nuevos && audit.valores_anteriores) {
-      const changedKey = Object.keys(audit.valores_nuevos).find((key) => key !== 'id' && displayValue(audit.valores_nuevos?.[key]) !== displayValue(audit.valores_anteriores?.[key]))
+      const changedKey = Object.keys(audit.valores_nuevos).find((key) =>
+        !['id', 'created_at', 'updated_at', 'created_by', 'updated_by'].includes(key)
+        && displayValue(audit.valores_nuevos?.[key]) !== displayValue(audit.valores_anteriores?.[key]),
+      )
       if (changedKey) return `Se actualizó ${changedKey.replace(/_/g, ' ')} de ${label} (${name}) de ${displayValue(audit.valores_anteriores[changedKey])} a ${displayValue(audit.valores_nuevos[changedKey])}.`
     }
     return `Se actualizó ${label}: ${name}.`
   }
+  const auditActor = (audit: AuditRecord) => audit.usuario_correo
+    || (audit.usuario_id ? `Usuario ${audit.usuario_id}` : 'Sistema o cuenta eliminada')
   const auditColumns: AdminTableColumn<AuditRecord>[] = [
-    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at || AHORA_ADMIN, true) },
-    { id: 'user', header: 'Usuario', cell: () => <div><strong>{data.admin.nombres} {data.admin.apellidos}</strong><small>Administrador SAFE</small></div> },
+    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) },
+    { id: 'user', header: 'Usuario', cell: (row) => <div><strong>{auditActor(row)}</strong>{row.usuario_id && !row.usuario_correo ? <small>{row.usuario_id}</small> : null}</div> },
     { id: 'action', header: 'Cambio realizado', cell: (row) => <AdminStatusBadge status={row.accion} /> },
     { id: 'table', header: 'Entidad', cell: (row) => row.tabla_afectada.replace(/_/g, ' ') },
     { id: 'detail', header: 'Detalle', cell: (row) => describeAudit(row) },

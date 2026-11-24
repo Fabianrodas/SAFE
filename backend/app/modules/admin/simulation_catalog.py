@@ -310,10 +310,13 @@ async def list_admin_simulation_catalog(session: AsyncSession) -> dict[str, Any]
     audits = (
         await session.execute(
             text(
-                "SELECT auditoria_cambio_id AS id,usuario_id,tabla_afectada,registro_id,accion,"
-                "valores_anteriores,valores_nuevos,created_at FROM public.auditoria_cambio "
-                "WHERE tabla_afectada=ANY(CAST(:tables AS varchar[])) "
-                "ORDER BY created_at DESC LIMIT 200"
+                "SELECT audit.auditoria_cambio_id AS id,audit.usuario_id,"
+                "actor.correo AS usuario_correo,audit.tabla_afectada,audit.registro_id,"
+                "audit.accion,audit.valores_anteriores,audit.valores_nuevos,audit.created_at "
+                "FROM public.auditoria_cambio AS audit "
+                "LEFT JOIN public.usuario AS actor ON actor.usuario_id=audit.usuario_id "
+                "WHERE audit.tabla_afectada=ANY(CAST(:tables AS varchar[])) "
+                "ORDER BY audit.created_at DESC LIMIT 200"
             ),
             {"tables": list(_AUDIT_TABLES.values())},
         )

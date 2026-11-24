@@ -93,6 +93,28 @@ function renderScreen() {
 }
 
 describe('AdminParametersScreen', () => {
+  it('shows the real actor for persisted parameter audit entries', async () => {
+    vi.mocked(getAdminNormativeCatalog).mockResolvedValue({
+      ...emptyCatalog,
+      audits: [{
+        id: 'audit-real-1',
+        usuario_id: 'actor-real-1',
+        usuario_correo: 'qa.persona3.admin@example.com',
+        tabla_afectada: 'regla_obligacion',
+        registro_id: 'rule-real-1',
+        accion: 'UPDATE',
+        valores_anteriores: { descripcion: 'Antes' },
+        valores_nuevos: { descripcion: 'Después', updated_at: '2026-11-24T12:00:00Z' },
+        created_at: '2026-11-24T12:00:00Z',
+      }],
+    })
+    renderScreen()
+
+    expect(await screen.findByText('qa.persona3.admin@example.com')).toBeInTheDocument()
+    expect(screen.queryByText('Emilio Pino')).not.toBeInTheDocument()
+    expect(screen.getByText(/Se actualizó descripcion de regla de obligación/)).toBeInTheDocument()
+  })
+
   it('uses persisted company catalogs for obligation rule relationships', async () => {
     vi.mocked(getAdminFinancialCatalog).mockResolvedValue({
       ...emptyFinancialCatalog,

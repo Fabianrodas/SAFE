@@ -167,6 +167,10 @@ async def test_admin_normative_parameter_versions_are_forward_only_and_audited(
         assert overlap.status_code == 409
         assert overlap.json()["error"]["code"] == "ADMIN_NORMATIVE_VERSION_ORDER_INVALID"
         assert catalog.status_code == 200, catalog.text
+        assert any(
+            audit["registro_id"] == str(first_id) and audit["usuario_correo"] == email
+            for audit in catalog.json()["audits"]
+        )
         versions = [
             item for item in catalog.json()["parameters"] if item["codigo"] == "ROADMAP_PARAM_TEST"
         ]

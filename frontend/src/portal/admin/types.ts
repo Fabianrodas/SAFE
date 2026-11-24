@@ -205,7 +205,8 @@ export interface LogRecord extends EntityRecord {
 
 export interface AuditRecord extends EntityRecord {
   id: string
-  usuario_id: string
+  usuario_id: string | null
+  usuario_correo?: string | null
   tabla_afectada: string
   registro_id: string
   accion: string
