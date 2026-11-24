@@ -28,7 +28,8 @@ Ensayos locales del 2026-11-08 sobre la topología D64 (Docker Compose + Caddy),
   ```sql
   UPDATE public.outbox_event SET status='PENDING', attempts=0, available_at=now() WHERE status='DEAD' AND event_type=...;
   ```
-- El worker productivo sigue limitado a local/test hasta cerrar D07.
+- Compose incluye el worker también en despliegues; usa SMTP allí. La entrega, alertas y operación
+  del proveedor siguen pendientes de D07.
 
 ## 3. Restauración de la base
 
@@ -43,8 +44,11 @@ Las imágenes llevan versión: `SAFE_RELEASE` (p. ej. el SHA corto del commit). 
 **Procedimiento A — la migración fue aditiva** (el código viejo tolera el esquema nuevo). Es lo preferido porque no pierde datos:
 
 ```sh
-SAFE_RELEASE=<anterior> docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --no-deps api caddy
+SAFE_RELEASE=<anterior> docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --no-deps api caddy worker
 ```
+
+Incluye `worker`: API y consumidor de outbox deben volver juntos a la misma versión para evitar
+procesar eventos con código distinto del que los encoló.
 
 Ensayo: servicio de vuelta en **5,9 s**, esquema intacto en `0034`. Roll-forward con `up -d` en 7,5 s.
 

@@ -9,6 +9,8 @@ Internet ──80/443──▶ caddy (172.30.0.5, HTTPS automático, SPA estáti
                       api (uvicorn, 1 proceso) ──▶ PostgreSQL (gestionado o perfil bundled-db)
                         │
                         └──▶ clamav (INSTREAM, D50)      S3 privado externo (D50)
+
+                worker (outbox: SMTP, recordatorios, resúmenes) ──▶ PostgreSQL/SMTP
 ```
 
 - Solo Caddy publica puertos. `migrate` corre `alembic upgrade head` y debe terminar bien antes de que arranque `api`.
@@ -16,7 +18,8 @@ Internet ──80/443──▶ caddy (172.30.0.5, HTTPS automático, SPA estáti
 - Throttling global: `SAFE_GLOBAL_RATE_LIMIT_PER_MINUTE` (600 por defecto) por IP en `/api/v1`. `health` queda exenta. El contador vive en memoria: **no subir `--workers` ni réplicas** sin mover el contador a un almacén compartido (reabrir D64).
 - Contenedores sin root (API uid 10001), sistema de archivos de solo lectura, `cap_drop: ALL` y `no-new-privileges`. El SIGTERM drena con `--timeout-graceful-shutdown 20` y `stop_grace_period: 30s`.
 - `/metrics` responde 404 desde fuera. Docs/OpenAPI están deshabilitados en `production`.
-- El worker de notificaciones (PROD-09) solo corre en local/test y no forma parte de este Compose. D07 (correo productivo) sigue abierto.
+- Compose también ejecuta el servicio interno `worker` con la misma imagen/versionado de la API.
+  En despliegues exige SMTP; D07 (validación de entrega, alertas y operación del correo) sigue abierto.
 
 ## Pasos
 
@@ -40,6 +43,23 @@ Resultados:
 - SIGTERM: apagado ordenado con salida 0. El stack se eliminó con sus volúmenes.
 
 El smoke encontró dos fallos, ya corregidos: un `VAR=` vacío de Compose se tomaba como endpoint S3 (ahora vacío = sin valor), y `/metrics` caía en el SPA por el orden de directivas de Caddy.
+
+### Confiar en el certificado local de Caddy en Windows
+
+Al usar `SAFE_DOMAIN=localhost`, Caddy crea una CA local en su volumen `caddy_data`. Para que
+Chrome/Edge confíe en el HTTPS del smoke test, copia el certificado raíz al almacén del usuario
+actual (no al almacén de máquina):
+
+```powershell
+$cert = Join-Path $env:TEMP 'safe-caddy-local-root.crt'
+docker compose -f deploy/compose.yaml --env-file deploy/.env cp caddy:/data/caddy/pki/authorities/local/root.crt $cert
+certutil -user -addstore -f Root $cert
+Remove-Item -LiteralPath $cert
+```
+
+Este certificado es solo para el dominio local y para el usuario de Windows actual. No lo instales
+en servidores ni lo distribuyas como certificado de producción. Si se elimina el volumen
+`caddy_data`, repite la copia e instalación con la nueva CA.
 
 ## Pendiente antes de producción
 

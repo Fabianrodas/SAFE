@@ -15,6 +15,17 @@ Configura `SAFE_TEST_DATABASE_URL` en el `.env` local no versionado con un rol l
 .venv/bin/python -m scripts.postgres_backup_drill --backup-dir /ruta/privada/backups
 ```
 
+En Windows, desde `backend/`, usa PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.postgres_backup_drill --backup-dir "$env:LOCALAPPDATA\SAFE\backups"
+```
+
+`initdb` fija `--locale=C` para que la restauración no dependa del idioma instalado. En Windows,
+el PostgreSQL temporal de restauración escucha solo en `127.0.0.1` en un puerto efímero; el modo
+`trust` corresponde únicamente a ese clúster temporal aislado. La fuente sigue limitada a
+`safe_test` en loopback.
+
 El runner solo acepta `safe_test` en loopback y rechaza parámetros de conexión o overrides `PG*` que puedan redirigir el host. Crea un dump PostgreSQL custom, un checksum SHA-256 con permisos privados, restaura el dump en un clúster temporal aislado y compara el número de filas de cada tabla. El clúster temporal se detiene y elimina al terminar.
 
 El usuario `safe_app` de esta instalación no tiene permiso `USAGE`/lectura en `public`, así que el dump con la URL habitual falla cerrado. Ejecutar el ensayo con un rol local dedicado con permiso de lectura en `safe_test`; no elevar ni modificar el rol de aplicación. No usar credenciales de `safe_dev`, staging o producción para este runner.

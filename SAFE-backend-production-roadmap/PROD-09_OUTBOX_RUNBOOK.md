@@ -4,7 +4,9 @@
 
 - El worker consulta PostgreSQL cada 30 segundos y programa un lote diario por usuario con
   preferencias internas/recordatorios activas. La clave `reminder-sweep:{usuario}:{fecha}` evita
-  encolar el mismo lote más de una vez por fecha del sistema operativo.
+  encolar el mismo lote más de una vez por fecha del sistema operativo. Si una persona vuelve a
+  activar cualquiera de esas dos preferencias después del barrido diario, el API solicita el lote
+  de ese usuario para el mismo día.
 - Los recordatorios internos y trabajos de email se confirman en la misma transacción PostgreSQL.
 - La respuesta inmediata reporta `email_queued_count`; los campos compatibles `email_sent_count` y
   `email_failed_count` permanecen en cero porque el request ya no espera al worker.
@@ -14,6 +16,9 @@
   pasan a `DEAD` al décimo intento. No se persisten mensajes de excepción.
 - El sink local recibe solo email de desarrollo. Su escritura idempotente evita archivos duplicados
   si el worker cae después de escribir y antes de marcar el trabajo como procesado.
+- Al arrancar, el worker registra `notifications_worker_started`. Cada lote con trabajo registra
+  únicamente los totales `succeeded` y `failed` (`outbox_batch_completed`); no escribe payloads ni
+  datos de destinatarios. Un ciclo fallido deja `outbox_iteration_failed`.
 
 ## Ejecución manual local
 
@@ -27,14 +32,16 @@
 5. Detén el worker con Ctrl+C. Los trabajos pendientes permanecen en PostgreSQL y se recuperan al
    volver a iniciarlo.
 
-## Límites del alcance
+## Despliegues y transporte de correo
 
-- Solo el entorno `local`/`test` puede usar el sink JSON. D07 sigue abierto para proveedor y entrega
-  de correo productivos; el worker se niega a arrancar en staging/production.
+- `sink` (archivos JSON locales) solo se permite en `local`/`test`. En staging/production el
+  transporte `smtp` es obligatorio; el worker arranca si están configurados host y remitente, y
+  Compose lo ejecuta como el servicio `worker`. La configuración del transporte no demuestra que
+  el proveedor entregue correo correctamente: D07 sigue abierto hasta probar entrega, alertas y
+  operación con el proveedor elegido.
 - No se ejecutan renovaciones/cobros: D06 continúa abierto y ningún handler procesa pagos.
 - Fecha y hora del scheduler siguen la zona horaria del host. Zona horaria empresarial, ventanas de
-  envío, alertas operativas, despliegue y cantidad/topología de workers deben definirse antes de
-  producción.
+  envío, alertas operativas y cantidad/topología de workers deben definirse antes de escalar.
 - El endpoint manual y el scheduler comparten claves idempotentes de recordatorio, así que repetir
   el comando no duplica inbox ni outbox.
 
