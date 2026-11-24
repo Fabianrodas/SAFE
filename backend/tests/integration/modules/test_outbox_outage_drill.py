@@ -5,7 +5,7 @@ perderse; al recuperarse se entrega exactamente una vez. Si la caída persiste,
 el evento termina en DEAD y deja de reclamarse.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -28,7 +28,8 @@ async def _state(session: AsyncSession, event_id: object):
 
 async def _make_due(session: AsyncSession, event_id: object) -> None:
     await session.execute(
-        text("UPDATE public.outbox_event SET available_at=now() WHERE id=:id"), {"id": event_id}
+        text("UPDATE public.outbox_event SET available_at=:available_at WHERE id=:id"),
+        {"id": event_id, "available_at": datetime.now(UTC) - timedelta(seconds=1)},
     )
     await session.commit()
 
