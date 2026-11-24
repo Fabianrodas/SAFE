@@ -4233,6 +4233,21 @@
             ],
             "title": "Especialidades"
           },
+          "estado_disponibilidad": {
+            "anyOf": [
+              {
+                "enum": [
+                  "DISPONIBLE",
+                  "NO_DISPONIBLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Disponibilidad"
+          },
           "horarios_disponibilidad": {
             "anyOf": [
               {
@@ -14873,6 +14888,49 @@
           }
         },
         "summary": "Post My Request Accept",
+        "tags": [
+          "collaborators"
+        ]
+      }
+    },
+    "/api/v1/collaborators/me/requests/{request_id}/complete": {
+      "post": {
+        "operationId": "post_my_request_complete_api_v1_collaborators_me_requests__request_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaboratorRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post My Request Complete",
         "tags": [
           "collaborators"
         ]

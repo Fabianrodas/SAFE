@@ -11,7 +11,6 @@ export function DisponibilidadSolicitudesSeccion({
   onToggle: () => void
 }) {
   return (
-    <fieldset disabled className="m-0 min-w-0 border-0 p-0">
     <Card
       as="section"
       aria-labelledby="disponibilidad-solicitudes-titulo"
@@ -34,7 +33,8 @@ export function DisponibilidadSolicitudesSeccion({
             </span>
           </div>
           <p className="mt-1.5 max-w-[70ch] text-[13px] leading-relaxed text-ink-500">
-            Puedes revisar tu estado de disponibilidad. Los cambios se habilitarán en esta sección.
+            Al activarla, tu perfil profesional será visible en el marketplace y podrás recibir solicitudes.
+            Necesitas al menos un servicio activo y un horario guardado. Puedes desactivarla cuando quieras.
           </p>
         </div>
         <Switch
@@ -45,6 +45,5 @@ export function DisponibilidadSolicitudesSeccion({
         />
       </div>
     </Card>
-    </fieldset>
   )
 }

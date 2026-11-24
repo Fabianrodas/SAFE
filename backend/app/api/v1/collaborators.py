@@ -36,7 +36,11 @@ from app.modules.collaborators.request_schemas import (
     CollaboratorRequestState,
 )
 from app.modules.collaborators.requests import get_own_request, list_own_requests
-from app.modules.collaborators.responses import accept_own_request, reject_own_request
+from app.modules.collaborators.responses import (
+    accept_own_request,
+    complete_own_request,
+    reject_own_request,
+)
 from app.modules.collaborators.schemas import (
     CollaboratorProfilePatchRequest,
     CollaboratorProfileResponse,
@@ -213,6 +217,22 @@ async def post_my_request_reject(
         request_id=request_id,
         payload=payload,
         environment=request.app.state.settings.environment,
+    )
+    await uow.commit()
+    return decision
+
+
+@router.post("/me/requests/{request_id}/complete", response_model=CollaboratorRequest)
+async def post_my_request_complete(
+    request_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> CollaboratorRequest:
+    decision = await complete_own_request(
+        uow.session,
+        user_id=authenticated.user_id,
+        request_id=request_id,
     )
     await uow.commit()
     return decision

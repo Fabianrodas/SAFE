@@ -232,6 +232,9 @@ export function construirActualizacionPerfil(
   if (formulario.aniosExperiencia !== inicial.aniosExperiencia) {
     patch.anios_experiencia = formulario.aniosExperiencia
   }
+  if (formulario.estadoDisponibilidad !== inicial.estadoDisponibilidad) {
+    patch.estado_disponibilidad = formulario.estadoDisponibilidad
+  }
   const licencia = formulario.numeroLicencia?.trim() || null
   const emisora = formulario.entidadEmisora?.trim() || null
   if (licencia !== (inicial.numeroLicencia?.trim() || null)) patch.numero_licencia = licencia

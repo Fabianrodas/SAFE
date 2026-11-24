@@ -474,6 +474,7 @@ export type CollaboratorProfilePatch = Partial<{
   zona_horaria: string
   tarifa_referencial: string | null
   anios_experiencia: number | null
+  estado_disponibilidad: 'DISPONIBLE' | 'NO_DISPONIBLE'
 }>
 
 export type PublicPlan = {
@@ -1901,6 +1902,13 @@ export async function rejectMyCollaboratorRequest(
   return getCompanyOpenApiResponse(() => apiClient.POST(
     '/api/v1/collaborators/me/requests/{request_id}/reject',
     { params: { path: { request_id: id } }, body: { motivo } },
+  ))
+}
+
+export async function completeMyCollaboratorRequest(id: string): Promise<CollaboratorRequestDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/collaborators/me/requests/{request_id}/complete',
+    { params: { path: { request_id: id } } },
   ))
 }
 

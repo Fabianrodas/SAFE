@@ -75,6 +75,7 @@ export function SolicitudesScreen() {
           onCerrar={cerrarDetalle}
           onAceptar={(solicitud) => setResponseAction({ kind: 'accept', solicitud })}
           onRechazar={(solicitud) => setResponseAction({ kind: 'reject', solicitud })}
+          onCompletada={responseUpdated}
           refreshVersion={detailRefreshVersion}
         />
       )}

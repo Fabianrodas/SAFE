@@ -109,6 +109,7 @@ class CollaboratorProfilePatchRequest(BaseModel):
         default=None, ge=Decimal("0"), max_digits=18, decimal_places=2
     )
     anios_experiencia: int | None = Field(default=None, ge=0, le=120)
+    estado_disponibilidad: Literal["DISPONIBLE", "NO_DISPONIBLE"] | None = None
     numero_licencia: str | None = Field(default=None, min_length=1, max_length=100)
     entidad_emisora: str | None = Field(default=None, min_length=1, max_length=180)
     especialidades: list[CollaboratorSpecialtyRequest] | None = Field(

@@ -42,7 +42,7 @@ _OWN_PROFILE = text(
            c.pais_atencion, c.ciudad_atencion, c.zona_horaria,
            c.tarifa_referencial, c.anios_experiencia, c.cv_url IS NOT NULL AS cv_presente,
            c.cv_visible,
-           c.estado_disponibilidad,c.numero_licencia,c.entidad_emisora,
+           c.estado_disponibilidad,c.visible_marketplace,c.numero_licencia,c.entidad_emisora,
            c.archivo_credencial_url IS NOT NULL AS credencial_presente,
            c.availability_version AS disponibilidad_version
     FROM public.usuario u
@@ -75,6 +75,7 @@ _UPDATE_COLLABORATOR_COLUMNS = {
     "anios_experiencia": "anios_experiencia",
     "numero_licencia": "numero_licencia",
     "entidad_emisora": "entidad_emisora",
+    "estado_disponibilidad": "estado_disponibilidad",
 }
 _USER_TABLE = table(
     "usuario",
@@ -103,6 +104,8 @@ _COLLABORATOR_TABLE = table(
     column("anios_experiencia"),
     column("numero_licencia"),
     column("entidad_emisora"),
+    column("estado_disponibilidad"),
+    column("visible_marketplace"),
     column("availability_version"),
     column("updated_at"),
     schema="public",
@@ -294,6 +297,7 @@ async def update_own_collaborator_profile(
     updates.pop("horarios_disponibilidad", None)
     requested_windows = payload.horarios_disponibilidad
     expected_availability_version = updates.pop("disponibilidad_version", None)
+    requested_availability_state = updates.get("estado_disponibilidad")
     if {"numero_licencia", "entidad_emisora"}.intersection(updates):
         number = updates.get("numero_licencia", current["numero_licencia"])
         issuer = updates.get("entidad_emisora", current["entidad_emisora"])
@@ -314,6 +318,7 @@ async def update_own_collaborator_profile(
 
     availability_requested = expected_availability_version is not None
     current_windows: list[dict[str, Any]] = []
+    proposed_windows: list[ScheduleWindow] | None = None
     availability_changed = False
     if availability_requested:
         current_windows = await get_own_schedule_rows(session, current["id"])
@@ -351,6 +356,31 @@ async def update_own_collaborator_profile(
         availability_changed = not same_availability
         if availability_changed:
             collaborator_updates["availability_version"] = current_version + 1
+
+    if requested_availability_state is not None:
+        if requested_availability_state == "DISPONIBLE":
+            schedule_windows = proposed_windows
+            if schedule_windows is None:
+                current_windows = await get_own_schedule_rows(session, current["id"])
+                schedule_windows = [_to_owned_window(row) for row in current_windows]
+            if not schedule_windows:
+                raise UnprocessableError(
+                    "COLLABORATOR_AVAILABILITY_REQUIRED",
+                    "Configura al menos un horario antes de recibir solicitudes.",
+                )
+            has_active_service = await session.scalar(
+                text(
+                    "SELECT EXISTS(SELECT 1 FROM public.servicio_profesional "
+                    "WHERE colaborador_id=:collaborator_id AND activo)"
+                ),
+                {"collaborator_id": current["id"]},
+            )
+            if not has_active_service:
+                raise UnprocessableError(
+                    "COLLABORATOR_SERVICE_REQUIRED",
+                    "Activa al menos un servicio antes de recibir solicitudes.",
+                )
+        collaborator_updates["visible_marketplace"] = requested_availability_state == "DISPONIBLE"
 
     if user_updates:
         await session.execute(

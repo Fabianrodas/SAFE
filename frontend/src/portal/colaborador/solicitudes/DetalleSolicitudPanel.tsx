@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { ShieldCheck, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { completeMyCollaboratorRequest } from '@/api/public'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatDuracion, formatModalidad } from '@/portal/marketplace/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
@@ -37,17 +39,22 @@ export function DetalleSolicitudPanel({
   onCerrar,
   onAceptar,
   onRechazar,
+  onCompletada,
   refreshVersion = 0,
 }: {
   solicitudId: string
   onCerrar: () => void
   onAceptar?: (solicitud: CollaboratorRequest) => void
   onRechazar?: (solicitud: CollaboratorRequest) => void
+  onCompletada?: () => void
   refreshVersion?: number
 }) {
   const detail = useOwnCollaboratorRequest(solicitudId, refreshVersion)
   const solicitud = detail.request
   const contacto = solicitud?.empresa.contacto
+  const [confirmarFinalizacion, setConfirmarFinalizacion] = useState(false)
+  const [finalizando, setFinalizando] = useState(false)
+  const [errorFinalizacion, setErrorFinalizacion] = useState<string | null>(null)
 
   const { dialogRef, titleRef: dialogTitleRef } = useOverlay<HTMLDivElement>(true, onCerrar)
 
@@ -58,6 +65,26 @@ export function DetalleSolicitudPanel({
   // sección en lugar de repetirse como valor de cada campo.
   const sinDatosContacto = !correoEmpresa && !telefonoEmpresa
   const mostrarAcciones = solicitud?.estado === 'ENVIADA' && (Boolean(onAceptar) || Boolean(onRechazar))
+  const puedeFinalizar = Boolean(
+    solicitud?.estado === 'CONTACTO_LIBERADO' &&
+    solicitud.cita?.estado === 'CONFIRMADA' &&
+    new Date(solicitud.cita.fechaFin).getTime() <= Date.now(),
+  )
+
+  const finalizarServicio = async () => {
+    if (!solicitud) return
+    setFinalizando(true)
+    setErrorFinalizacion(null)
+    try {
+      await completeMyCollaboratorRequest(solicitud.id)
+      setConfirmarFinalizacion(false)
+      onCompletada?.()
+    } catch (cause) {
+      setErrorFinalizacion(cause instanceof Error ? cause.message : 'No se pudo finalizar el servicio.')
+    } finally {
+      setFinalizando(false)
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
@@ -233,6 +260,30 @@ export function DetalleSolicitudPanel({
                       </div>
                     )}
                   </dl>
+                  {puedeFinalizar && (
+                    <div className="mt-3 rounded-xl border border-line/70 bg-surface/50 p-4">
+                      {confirmarFinalizacion ? (
+                        <div className="space-y-3">
+                          <p className="text-sm leading-6 text-ink-700">
+                            Confirma que el servicio se realizó. La empresa podrá dejar una reseña después de esta acción.
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button type="button" size="lg" disabled={finalizando} onClick={finalizarServicio}>
+                              {finalizando ? 'Guardando…' : 'Confirmar finalización'}
+                            </Button>
+                            <Button type="button" variant="outline" size="lg" disabled={finalizando} onClick={() => setConfirmarFinalizacion(false)}>
+                              Cancelar
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <Button type="button" variant="outline" size="lg" onClick={() => setConfirmarFinalizacion(true)}>
+                          Marcar servicio como completado
+                        </Button>
+                      )}
+                      {errorFinalizacion && <p role="alert" className="mt-2 text-sm text-red-700">{errorFinalizacion}</p>}
+                    </div>
+                  )}
                 </section>
               )}
 

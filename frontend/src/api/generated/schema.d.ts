@@ -1345,6 +1345,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collaborators/me/requests/{request_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post My Request Complete */
+        post: operations["post_my_request_complete_api_v1_collaborators_me_requests__request_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collaborators/me/requests/{request_id}/reject": {
         parameters: {
             query?: never;
@@ -3839,6 +3856,8 @@ export interface components {
             entidad_emisora?: string | null;
             /** Especialidades */
             especialidades?: components["schemas"]["CollaboratorSpecialtyRequest"][] | null;
+            /** Estado Disponibilidad */
+            estado_disponibilidad?: ("DISPONIBLE" | "NO_DISPONIBLE") | null;
             /** Horarios Disponibilidad */
             horarios_disponibilidad?: components["schemas"]["CollaboratorScheduleRequest"][] | null;
             /** Modalidad Atencion */
@@ -9034,6 +9053,37 @@ export interface operations {
                 "application/json": components["schemas"]["CollaboratorRequestAcceptRequest"] | null;
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaboratorRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_my_request_complete_api_v1_collaborators_me_requests__request_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

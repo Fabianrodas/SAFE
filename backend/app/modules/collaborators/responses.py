@@ -403,3 +403,61 @@ async def reject_own_request(
     if rejected is None:
         raise _not_actionable()
     return await get_own_request(session, user_id, request_id)
+
+
+async def complete_own_request(
+    session: AsyncSession,
+    *,
+    user_id: UUID,
+    request_id: UUID,
+) -> CollaboratorRequest:
+    """Complete a released request after its confirmed appointment has ended."""
+    profile = await _require_own_profile(session, user_id)
+    row = (
+        (
+            await session.execute(
+                text(
+                    "SELECT request.estado AS request_state,appointment.cita_id,"
+                    "appointment.estado AS appointment_state,appointment.fecha_fin "
+                    "FROM public.solicitud_contacto AS request "
+                    "JOIN public.cita AS appointment "
+                    "ON appointment.solicitud_contacto_id=request.solicitud_contacto_id "
+                    "WHERE request.solicitud_contacto_id=:request_id "
+                    "AND request.colaborador_id=:collaborator_id "
+                    "FOR UPDATE OF request,appointment"
+                ),
+                {"request_id": request_id, "collaborator_id": profile["id"]},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise NotFoundError("COLLABORATOR_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
+    if row["request_state"] != "CONTACTO_LIBERADO" or row["appointment_state"] != "CONFIRMADA":
+        raise ConflictError(
+            "COLLABORATOR_REQUEST_NOT_COMPLETABLE",
+            "Solo puedes finalizar una solicitud con cita confirmada y contacto liberado.",
+        )
+    if row["fecha_fin"] > datetime.now(UTC):
+        raise ConflictError(
+            "COLLABORATOR_APPOINTMENT_NOT_ENDED",
+            "Podrás marcar el servicio como completado cuando termine la cita.",
+        )
+
+    await session.execute(
+        text(
+            "UPDATE public.cita SET estado='COMPLETADA',updated_at=clock_timestamp() "
+            "WHERE cita_id=:appointment_id AND estado='CONFIRMADA'"
+        ),
+        {"appointment_id": row["cita_id"]},
+    )
+    await session.execute(
+        text(
+            "UPDATE public.solicitud_contacto SET estado='FINALIZADA',"
+            "updated_at=clock_timestamp() WHERE solicitud_contacto_id=:request_id "
+            "AND colaborador_id=:collaborator_id AND estado='CONTACTO_LIBERADO'"
+        ),
+        {"request_id": request_id, "collaborator_id": profile["id"]},
+    )
+    return await get_own_request(session, user_id, request_id)
