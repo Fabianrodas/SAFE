@@ -1,7 +1,7 @@
 """Run real collaborator browser tests with isolated local fixtures and cleanup.
 
 From backend: python -m tests.e2e.run_collaborator_browser [--all] [--production] [--settings-only]
-Requires migrated safe_dev and installed frontend/Chrome dependencies.
+Requires migrated safe_dev/local or safe_test/test and installed frontend/Chrome dependencies.
 Never prints passwords, activation links or the database URL.
 """
 
@@ -25,6 +25,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
@@ -47,6 +48,19 @@ from tests.integration.api.test_financial_drafts import _register_company
 
 _ADMIN_BROWSER_PASSWORD = "Test-Password-639!"  # noqa: S105 - disposable local browser actor only
 _APPLICATION_REVIEW_PDF = b"%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n"
+
+
+def validate_browser_fixture_target(database: str, environment: str, host: str | None) -> None:
+    allowed_environments = {("safe_dev", "local"), ("safe_test", "local")}
+    loopback_hosts = {"127.0.0.1", "localhost", "::1"}
+    if (database, environment) not in allowed_environments or (
+        host is not None and host.lower() not in loopback_hosts
+    ):
+        raise RuntimeError(
+            "Browser fixtures require safe_dev/local or safe_test/local on loopback."
+        )
+    if any(os.environ.get(name) for name in ("PGHOST", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")):
+        raise RuntimeError("Browser fixtures reject PostgreSQL host overrides.")
 
 
 async def _delete_company_simulations(session, company_id: UUID) -> None:
@@ -261,15 +275,19 @@ async def run(
         upload_storage_dir=upload_root,
         email_sink_dir=email_root,
     )
-    if settings.environment != "local":
-        raise RuntimeError("Browser fixtures require the local environment.")
-    engine = create_async_engine(settings.async_database_url())
+    database_url = make_url(settings.async_database_url())
+    validate_browser_fixture_target(
+        database_url.database or "", settings.environment, database_url.host
+    )
+    engine = create_async_engine(database_url)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     browser_servers: list[subprocess.Popen[bytes]] = []
     try:
         async with factory() as session:
-            if await session.scalar(text("SELECT current_database()")) != "safe_dev":
-                raise RuntimeError("Browser fixtures may only use safe_dev.")
+            database = await session.scalar(text("SELECT current_database()"))
+            validate_browser_fixture_target(
+                str(database), settings.environment, database_url.host
+            )
             user_id = application_id = admin_id = activation_application_id = None
             review_application_id = None
             management_admin_id = application_admin_id = tour_user_id = None

@@ -1,24 +1,47 @@
-"""Limpia la cuenta sintética creada por el browser E2E en safe_dev."""
+"""Limpia una cuenta sintética E2E solo en safe_dev/local o safe_test/test."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 from app.core.config import Settings
+
+
+def validate_cleanup_target(database: str, environment: str, host: str | None) -> None:
+    allowed_environments = {
+        ("safe_dev", "local"),
+        ("safe_test", "local"),
+        ("safe_test", "test"),
+    }
+    loopback_hosts = {"127.0.0.1", "localhost", "::1"}
+    if (database, environment) not in allowed_environments or (
+        host is not None and host.lower() not in loopback_hosts
+    ):
+        raise SystemExit(
+            "Solo se permite limpiar en safe_dev/local o safe_test/local o safe_test/test "
+            "en loopback"
+        )
+    if any(os.environ.get(name) for name in ("PGHOST", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")):
+        raise SystemExit("No se permiten overrides de host PostgreSQL al limpiar cuentas E2E")
 
 
 def main(email: str) -> None:
     if not email.startswith("qa-") or not email.endswith("@example.org"):
         raise SystemExit("Solo se permite limpiar correos qa-*@example.org")
     settings = Settings()
-    engine = create_engine(settings.sync_database_url())
+    database_url = make_url(settings.sync_database_url())
+    validate_cleanup_target(
+        database_url.database or "", settings.environment, database_url.host
+    )
+    engine = create_engine(database_url)
     try:
         with engine.begin() as connection:
             database = connection.scalar(text("SELECT current_database()"))
-            if database != "safe_dev" or settings.environment != "local":
-                raise SystemExit("La limpieza solo opera en safe_dev local")
+            validate_cleanup_target(database, settings.environment, database_url.host)
             connection.execute(
                 text(
                     "DELETE FROM public.auditoria_cambio WHERE registro_id IN "
