@@ -133,7 +133,7 @@ async def _lock_scenario(session: AsyncSession, scenario_id: UUID) -> dict[str, 
 
 
 async def _require_active_parent_remains_publishable(
-    session: AsyncSession, scenario_id: UUID
+    session: AsyncSession, scenario_id: UUID, *, activating: bool = False
 ) -> None:
     is_active = await session.scalar(
         text("SELECT activo FROM public.escenario_simulacion WHERE escenario_id=:id"),
@@ -142,7 +142,12 @@ async def _require_active_parent_remains_publishable(
     if is_active and not await _is_publishable(session, scenario_id):
         raise ConflictError(
             "ADMIN_SIMULATION_SCENARIO_NOT_PUBLISHABLE",
-            "Desactiva el escenario antes de guardar un cambio que lo deje incompleto.",
+            (
+                "Completa el escenario con variables numéricas y al menos un resultado numérico "
+                "con fórmula válida antes de publicarlo."
+                if activating
+                else "Desactiva el escenario antes de guardar un cambio que lo deje incompleto."
+            ),
         )
 
 
@@ -476,6 +481,7 @@ async def _update(
 ) -> dict[str, Any]:
     table, id_column = _ENTITY[kind]
     values = payload.model_dump()
+    activating_scenario = False
     if kind == "scenario":
         await session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
@@ -488,6 +494,7 @@ async def _update(
                 "El código de un escenario es inmutable después de crearse.",
             )
         scenario_id = record_id
+        activating_scenario = not bool(current["activo"]) and bool(values["activo"])
         before = _serializable_row(current, "escenario_id")
     else:
         parent_id = await session.scalar(
@@ -569,7 +576,9 @@ async def _update(
     )
     if kind in {"variable", "result"}:
         await _refresh_result_validation(session, scenario_id, actor_id)
-    await _require_active_parent_remains_publishable(session, scenario_id)
+    await _require_active_parent_remains_publishable(
+        session, scenario_id, activating=activating_scenario
+    )
     row = (
         (
             await session.execute(

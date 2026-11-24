@@ -165,7 +165,7 @@ describe('AdminParametersScreen', () => {
     await user.type(within(dialog).getByLabelText('Código'), 'ROADMAP_UI_SCENARIO')
     await user.type(within(dialog).getByLabelText('Nombre'), 'Escenario nuevo')
     await user.selectOptions(within(dialog).getByLabelText('Categoría'), 'FINANCIERO')
-    expect(within(dialog).getByLabelText('Activo')).not.toBeChecked()
+    expect(within(dialog).getByLabelText('Publicar escenario')).not.toBeChecked()
     await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
     await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
 

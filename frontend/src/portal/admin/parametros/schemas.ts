@@ -148,7 +148,7 @@ const benchmarks: ParameterEntitySchema = {
 const scenarios: ParameterEntitySchema = {
   id:'scenarios', title:'Escenarios', singular:'escenario', description:'Escenarios disponibles para simulaciones empresariales.', searchKeys:['codigo','nombre','categoria','descripcion'],
   columns:[{key:'codigo',label:'Código'},{key:'nombre',label:'Escenario',secondaryKey:'descripcion'},{key:'categoria',label:'Categoría'},{key:'variableCount',label:'Variables',type:'number'},{key:'resultCount',label:'Resultados',type:'number'},{key:'estado_publicacion',label:'Publicación',type:'status'},{key:'activo',label:'Activado',type:'boolean'}],
-  fields:[{key:'codigo',label:'Código',required:true},{key:'nombre',label:'Nombre',required:true},{key:'categoria',label:'Categoría',type:'select',options:['FINANCIERO','TRIBUTARIO','LABORAL','SOCIETARIO'],required:true},{key:'descripcion',label:'Descripción',type:'textarea',full:true},{key:'activo',label:'Activo',type:'checkbox',defaultValue:false}],
+  fields:[{key:'codigo',label:'Código',required:true},{key:'nombre',label:'Nombre',required:true},{key:'categoria',label:'Categoría',type:'select',options:['FINANCIERO','TRIBUTARIO','LABORAL','SOCIETARIO'],required:true},{key:'descripcion',label:'Descripción',type:'textarea',full:true},{key:'activo',label:'Publicar escenario',type:'checkbox',defaultValue:false}],
 }
 
 const scenarioVariables: ParameterEntitySchema = {

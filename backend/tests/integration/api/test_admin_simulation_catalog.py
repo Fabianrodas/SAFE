@@ -151,6 +151,10 @@ async def test_admin_can_manage_draft_and_publish_only_valid_scenarios(
                 premature_publish.json()["error"]["code"]
                 == "ADMIN_SIMULATION_SCENARIO_NOT_PUBLISHABLE"
             )
+            assert premature_publish.json()["error"]["message"] == (
+                "Completa el escenario con variables numéricas y al menos un resultado numérico "
+                "con fórmula válida antes de publicarlo."
+            )
 
             wrong_parent = await admin.post(
                 f"{_CATALOG}/variables",
