@@ -206,10 +206,10 @@ async def login(
         await ensure_initial_trial(session, row["usuario_id"])
     if row["mfa_habilitado"]:
         if payload.mfa_code is None:
-            raise ForbiddenError("MFA_CODE_REQUIRED", "Ingresa el codigo de autenticacion.")
+            raise ForbiddenError("MFA_CODE_REQUIRED", "Ingresa el código de autenticación.")
         if settings.mfa_encryption_key is None:
             raise ServiceUnavailableError(
-                "MFA_ENCRYPTION_NOT_CONFIGURED", "La autenticacion en dos pasos no esta disponible."
+                "MFA_ENCRYPTION_NOT_CONFIGURED", "La autenticación en dos pasos no está disponible."
             )
         secret = await session.scalar(
             text(
@@ -221,7 +221,7 @@ async def login(
         step = valid_totp_step(secret, payload.mfa_code) if secret else None
         if step is None:
             raise UnauthenticatedError(
-                "MFA_INVALID_CODE", "El codigo de autenticacion no es valido."
+                "MFA_INVALID_CODE", "El código de autenticación no es válido."
             )
         consumed_step = await session.scalar(
             text(
@@ -234,7 +234,7 @@ async def login(
         )
         if consumed_step is None:
             raise UnauthenticatedError(
-                "MFA_INVALID_CODE", "El codigo de autenticacion no es valido."
+                "MFA_INVALID_CODE", "El código de autenticación no es válido."
             )
 
     raw_session = secrets.token_urlsafe(32)

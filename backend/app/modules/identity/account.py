@@ -138,7 +138,7 @@ _REVOKE_ALL_SESSIONS = text(
 def _encryption_key(settings: Settings) -> str:
     if settings.mfa_encryption_key is None:
         raise ServiceUnavailableError(
-            "MFA_ENCRYPTION_NOT_CONFIGURED", "La autenticacion en dos pasos no esta disponible."
+            "MFA_ENCRYPTION_NOT_CONFIGURED", "La autenticación en dos pasos no está disponible."
         )
     key = settings.mfa_encryption_key.get_secret_value()
     if len(key) < 32:
@@ -310,12 +310,12 @@ async def setup_mfa(
             "CURRENT_PASSWORD_INVALID", "La contrasena actual no es correcta."
         )
     if row["mfa_habilitado"]:
-        raise ConflictError("MFA_ALREADY_ENABLED", "La autenticacion en dos pasos ya esta activa.")
+        raise ConflictError("MFA_ALREADY_ENABLED", "La autenticación en dos pasos ya está activa.")
 
     secret = new_secret()
     stored = await session.scalar(_SETUP_MFA, {"user_id": user_id, "secret": secret, "key": key})
     if stored is None:
-        raise ConflictError("MFA_ALREADY_ENABLED", "La autenticacion en dos pasos ya esta activa.")
+        raise ConflictError("MFA_ALREADY_ENABLED", "La autenticación en dos pasos ya está activa.")
     await record_change(
         session,
         table="usuario",
@@ -339,7 +339,7 @@ async def _get_mfa_secret(session: AsyncSession, user_id: UUID, settings: Settin
     )
     if not secret:
         raise ConflictError(
-            "MFA_SETUP_REQUIRED", "Configura primero la autenticacion en dos pasos."
+            "MFA_SETUP_REQUIRED", "Configura primero la autenticación en dos pasos."
         )
     return cast(str, secret)
 
@@ -350,10 +350,10 @@ async def enable_mfa(
     secret = await _get_mfa_secret(session, user_id, settings)
     step = valid_totp_step(secret, payload.code)
     if step is None:
-        raise UnauthenticatedError("MFA_INVALID_CODE", "El codigo de autenticacion no es valido.")
+        raise UnauthenticatedError("MFA_INVALID_CODE", "El código de autenticación no es válido.")
     enabled = await session.scalar(_ENABLE_MFA, {"user_id": user_id, "step": step})
     if enabled is None:
-        raise ConflictError("MFA_ALREADY_ENABLED", "La autenticacion en dos pasos ya esta activa.")
+        raise ConflictError("MFA_ALREADY_ENABLED", "La autenticación en dos pasos ya está activa.")
     await session.execute(_REVOKE_ALL_SESSIONS, {"user_id": user_id})
     await record_change(
         session,
@@ -376,12 +376,12 @@ async def disable_mfa(
     if role == "ADMIN":
         raise ForbiddenError(
             "ADMIN_MFA_ENFORCED",
-            "La autenticacion en dos pasos es obligatoria para administradores.",
+            "La autenticación en dos pasos es obligatoria para administradores.",
         )
     secret = await _get_mfa_secret(session, user_id, settings)
     step = valid_totp_step(secret, payload.code)
     if step is None:
-        raise UnauthenticatedError("MFA_INVALID_CODE", "El codigo de autenticacion no es valido.")
+        raise UnauthenticatedError("MFA_INVALID_CODE", "El código de autenticación no es válido.")
     row = (await session.execute(_ACCOUNT, {"user_id": user_id})).mappings().one()
     if not row["mfa_habilitado"] or not await _verify_password(
         row["password_hash"], payload.password.get_secret_value()
@@ -398,7 +398,7 @@ async def disable_mfa(
         {"id": user_id, "step": step},
     )
     if consumed_step is None:
-        raise UnauthenticatedError("MFA_INVALID_CODE", "El codigo de autenticacion no es valido.")
+        raise UnauthenticatedError("MFA_INVALID_CODE", "El código de autenticación no es válido.")
     await session.execute(_DISABLE_MFA, {"user_id": user_id})
     await session.execute(_REVOKE_ALL_SESSIONS, {"user_id": user_id})
     await record_change(

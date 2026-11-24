@@ -94,7 +94,7 @@ class AdminAuthorization:
 def _mfa_encryption_key(settings: Settings) -> str:
     if settings.mfa_encryption_key is None:
         raise ServiceUnavailableError(
-            "MFA_ENCRYPTION_NOT_CONFIGURED", "La autenticacion en dos pasos no esta disponible."
+            "MFA_ENCRYPTION_NOT_CONFIGURED", "La autenticación en dos pasos no está disponible."
         )
     key = settings.mfa_encryption_key.get_secret_value()
     if len(key) < 32:
@@ -176,9 +176,9 @@ async def _record_invalid_code(
     await session.execute(_RECORD_FAILED_STEP_UP, values)
     if values["locked_until"] is not None:
         raise RateLimitedError(
-            "ADMIN_STEP_UP_LOCKED", "La verificacion quedo bloqueada durante 15 minutos."
+            "ADMIN_STEP_UP_LOCKED", "La verificación quedó bloqueada durante 15 minutos."
         )
-    raise ForbiddenError("ADMIN_STEP_UP_INVALID", "El codigo de autenticacion no es valido.")
+    raise ForbiddenError("ADMIN_STEP_UP_INVALID", "El código de autenticación no es válido.")
 
 
 async def perform_admin_step_up(
@@ -217,7 +217,7 @@ async def perform_admin_step_up(
     if locked_until is not None:
         if locked_until > now:
             raise RateLimitedError(
-                "ADMIN_STEP_UP_LOCKED", "La verificacion quedo bloqueada durante 15 minutos."
+                "ADMIN_STEP_UP_LOCKED", "La verificación quedó bloqueada durante 15 minutos."
             )
         attempts = 0
 

@@ -198,14 +198,20 @@ async def test_totp_enrollment_requires_valid_code_and_login_cannot_bypass_mfa(
 
         assert bad_code.status_code == 401
         assert bad_code.json()["error"]["code"] == "MFA_INVALID_CODE"
+        assert bad_code.json()["error"]["message"] == "El código de autenticación no es válido."
         assert enabled_response.status_code == 204
         assert bypass.status_code == 403
         assert bypass.json()["error"]["code"] == "MFA_CODE_REQUIRED"
+        assert bypass.json()["error"]["message"] == "Ingresa el código de autenticación."
         assert wrong_code.status_code == 401
         assert wrong_code.json()["error"]["code"] == "MFA_INVALID_CODE"
+        assert wrong_code.json()["error"]["message"] == "El código de autenticación no es válido."
         assert mfa_login.status_code == 200
         assert mfa_login.json()["user"]["mfa_enabled"] is True
         assert replayed_code.status_code == 401
         assert replayed_code.json()["error"]["code"] == "MFA_INVALID_CODE"
+        assert replayed_code.json()["error"]["message"] == (
+            "El código de autenticación no es válido."
+        )
     finally:
         await cleanup_user(db_session, user_id)

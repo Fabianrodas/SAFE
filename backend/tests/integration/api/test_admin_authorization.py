@@ -386,6 +386,7 @@ async def test_admin_step_up_is_single_use_and_locks_after_five_failures(
         assert stepped_up.json()["step_up_valid_until"] is not None
         assert replayed.status_code == 403
         assert replayed.json()["error"]["code"] == "ADMIN_STEP_UP_INVALID"
+        assert replayed.json()["error"]["message"] == "El código de autenticación no es válido."
         assert sorted(response.status_code for response in failures) == [403, 403, 403, 429]
         locked_response = next(response for response in failures if response.status_code == 429)
         assert locked_response.json()["error"]["code"] == "ADMIN_STEP_UP_LOCKED"
