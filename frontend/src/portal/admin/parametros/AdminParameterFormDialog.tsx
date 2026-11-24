@@ -33,6 +33,12 @@ function relationOptions(data: AdminData, source: ParameterEntityId | 'modules',
   }))
 }
 
+function fieldOptions(options: FormFieldSchema['options']) {
+  return (options ?? []).map((option) => typeof option === 'string'
+    ? { value: option, label: option || 'Sin selección' }
+    : option)
+}
+
 function Field({ field, value, data, error, id, onChange }: {
   field: FormFieldSchema
   value: unknown
@@ -47,17 +53,17 @@ function Field({ field, value, data, error, id, onChange }: {
     return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id} className="flex min-h-11 items-center gap-2"><input id={id} type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} aria-describedby={describedBy} />{field.label}</label>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'radio') {
-    return <fieldset className={field.full ? 'form-field md:col-span-2' : 'form-field'} aria-describedby={describedBy}><legend>{field.label}</legend><div className="flex flex-wrap gap-2">{(field.options ?? []).map((option) => <label key={option} className="flex min-h-11 items-center gap-2"><input type="radio" name={id} value={option} checked={value === option} onChange={() => onChange(option)} aria-checked={value === option} />{option}</label>)}</div>{error ? <p id={errorId} role="alert">{error}</p> : null}</fieldset>
+    return <fieldset className={field.full ? 'form-field md:col-span-2' : 'form-field'} aria-describedby={describedBy}><legend>{field.label}</legend><div className="flex flex-wrap gap-2">{fieldOptions(field.options).map((option) => <label key={option.value} className="flex min-h-11 items-center gap-2"><input type="radio" name={id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} aria-checked={value === option.value} />{option.label}</label>)}</div>{error ? <p id={errorId} role="alert">{error}</p> : null}</fieldset>
   }
   if (field.type === 'multiselect') {
-    const options = field.optionsFrom ? relationOptions(data, field.optionsFrom, field.labelKey) : (field.options ?? []).map((option) => ({ value: option, label: option }))
+    const options = field.optionsFrom ? relationOptions(data, field.optionsFrom, field.labelKey) : fieldOptions(field.options)
     const selected = Array.isArray(value) ? value.map(String) : []
     return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}>{field.label}</label><select id={id} multiple value={selected} onChange={(event) => onChange(Array.from(event.currentTarget.selectedOptions, (option) => option.value))} aria-describedby={describedBy}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'select') {
     const options = field.optionsFrom
       ? relationOptions(data, field.optionsFrom, field.labelKey)
-      : (field.options ?? []).map((option) => ({ value: option, label: option || 'Sin selección' }))
+      : fieldOptions(field.options)
     return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}>{field.label}</label><select id={id} required={field.required} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>{field.nullable ? <option value="">Sin relación</option> : <option value="">Seleccionar</option>}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'textarea' || field.type === 'json') {

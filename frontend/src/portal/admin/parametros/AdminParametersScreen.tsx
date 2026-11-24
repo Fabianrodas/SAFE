@@ -31,7 +31,7 @@ import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { AdminTabs } from '@/portal/admin/components/ui/AdminTabs'
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { normalizeText, uniqueValues } from '@/portal/admin/lib/filtering'
-import { displayValue, formatDate } from '@/portal/admin/lib/format'
+import { displayValue, formatCompanySize, formatDate } from '@/portal/admin/lib/format'
 import type { AdminData, AuditRecord, EntityRecord } from '@/portal/admin/types'
 import { AdminParameterFormDialog } from './AdminParameterFormDialog'
 import { getCollectionKey, getParameterRows } from './parameterUtils'
@@ -120,6 +120,7 @@ function displayCell(row: EntityRecord, column: ColumnSchema, data: AdminData) {
   if (column.type === 'boolean') return value ? 'Sí' : 'No'
   if (column.type === 'date') return formatDate(String(value ?? ''))
   if (column.type === 'relation') return relationLabel(data, column.relationTo, value, column.labelKey)
+  if (column.key === 'tamano_empresa' || column.key === 'banda_tamano') return formatCompanySize(value)
   return secondary ? <div><strong>{displayValue(value)}</strong><small>{displayValue(secondary)}</small></div> : displayValue(value)
 }
 
@@ -403,7 +404,11 @@ export function AdminParametersScreen() {
     else { const key = getCollectionKey(schema.id); if (key) upsertEntity(key, record) }
     setEditing(undefined)
   }
-  const exportRows = rows.map((row) => schema.columns.map((column) => column.type === 'relation' ? relationLabel(data, column.relationTo, row[column.key], column.labelKey) : displayValue(row[column.key])))
+  const exportRows = rows.map((row) => schema.columns.map((column) => column.type === 'relation'
+    ? relationLabel(data, column.relationTo, row[column.key], column.labelKey)
+    : column.key === 'tamano_empresa' || column.key === 'banda_tamano'
+      ? formatCompanySize(row[column.key])
+      : displayValue(row[column.key])))
   const dialogKey = `${schema.id}:${editing === undefined ? 'closed' : editing === null ? 'new' : editing.id}`
   return (
     <>

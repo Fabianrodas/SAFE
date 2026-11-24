@@ -9,6 +9,7 @@ import { useAdminData } from '@/portal/admin/data/AdminDataContext'
 import type { CollaboratorRecord, CompanyRecord, UserRecord } from '@/portal/admin/types'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
+import { COMPANY_SIZE_OPTIONS } from '@/portal/admin/lib/format'
 import { hasDuplicateEmail, hasDuplicateRuc, isValidAdminEmail, normalizeAdminEmail } from './userLogic'
 
 export type AdminRegistrationKind = 'company' | 'collaborator'
@@ -402,7 +403,7 @@ export function AdminRegistrationDialog({
                 options={catalogOptions(data.corporateStructures)}
               />
               <SelectField field="tipo_contribuyente_id" label="Tipo de contribuyente" options={catalogOptions(data.taxpayerTypes)} />
-              <SelectField field="tamano_empresa" label="Tamaño" options={['MICRO', 'PEQUENA', 'MEDIANA', 'GRANDE']} />
+              <SelectField field="tamano_empresa" label="Tamaño" options={COMPANY_SIZE_OPTIONS} />
               <SelectField field="etapa_negocio" label="Etapa" options={['INICIAL', 'CRECIMIENTO', 'MADURA']} />
               <TextField field="numero_empleados" label="Empleados" type="number" min="1" />
               <ToggleField field="lleva_contabilidad" label="Lleva contabilidad" />

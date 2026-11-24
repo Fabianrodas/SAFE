@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ApiRequestError } from '@/api/public'
@@ -109,6 +109,7 @@ describe('AdminUsersScreen', () => {
   })
 
   it('shows scheduled plan changes and separates company state from account state', async () => {
+    const user = userEvent.setup()
     api.companies.mockResolvedValueOnce(page([{
       ...company,
       owner_estado: 'SUSPENDIDO',
@@ -123,6 +124,9 @@ describe('AdminUsersScreen', () => {
     expect(screen.getByRole('columnheader', { name: 'Estado de la cuenta' })).toBeVisible()
     expect(screen.getByRole('row', { name: /Analytical Engines.*SUSPENDIDO.*ACTIVA/i })).toBeVisible()
     expect(screen.getByText(/acciones de suspensión y reactivación/i)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Ver empresa Analytical Engines' }))
+    const companyDetail = await screen.findByRole('dialog', { name: 'Analytical Engines' })
+    expect(within(companyDetail).getByText('Pequeña empresa')).toBeVisible()
   })
 
   it('does not repeat the area when it is already the primary specialty', async () => {

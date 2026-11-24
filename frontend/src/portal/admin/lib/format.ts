@@ -20,6 +20,18 @@ export function formatDate(value: string | number | Date | null | undefined, wit
   }).format(date)
 }
 
+export const COMPANY_SIZE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'MICRO', label: 'Microempresa' },
+  { value: 'PEQUENA', label: 'Pequeña empresa' },
+  { value: 'MEDIANA', label: 'Mediana empresa' },
+  { value: 'GRANDE', label: 'Gran empresa' },
+]
+
+export function formatCompanySize(value: unknown): string {
+  if (typeof value !== 'string' || !value) return '—'
+  return COMPANY_SIZE_OPTIONS.find((option) => option.value === value)?.label ?? value
+}
+
 export function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
   const remaining = seconds % 60

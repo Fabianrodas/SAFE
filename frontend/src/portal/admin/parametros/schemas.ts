@@ -1,3 +1,5 @@
+import { COMPANY_SIZE_OPTIONS } from '@/portal/admin/lib/format'
+
 export type ParameterGroupId = 'normative' | 'financial' | 'indicators' | 'simulator' | 'catalogs'
 export type ParameterEntityId =
   | 'norms' | 'obligations' | 'obligationRules' | 'normativeParams'
@@ -19,7 +21,7 @@ export interface FormFieldSchema {
   type?: FieldType
   required?: boolean
   full?: boolean
-  options?: string[]
+  options?: Array<string | { value: string; label: string }>
   optionsFrom?: ParameterEntityId | 'modules'
   labelKey?: string
   nullable?: boolean
@@ -91,7 +93,7 @@ const obligationRules: ParameterEntitySchema = {
     {key:'obligacion_id',label:'Obligación',type:'select',optionsFrom:'obligations',labelKey:'nombre',required:true}, {key:'norma_legal_id',label:'Norma legal',type:'select',optionsFrom:'norms',labelKey:'nombre',nullable:true},
     {key:'nombre',label:'Nombre',required:true}, {key:'descripcion',label:'Descripción',type:'textarea',full:true}, {key:'tipo_contribuyente_id',label:'Tipo de contribuyente',type:'select',optionsFrom:'taxpayerTypes',labelKey:'nombre',nullable:true},
     {key:'estructura_societaria_id',label:'Estructura societaria',type:'select',optionsFrom:'corporateStructures',labelKey:'nombre',nullable:true}, {key:'actividad_economica_id',label:'Actividad económica',type:'select',optionsFrom:'economicActivities',labelKey:'nombre',nullable:true},
-    {key:'cluster_id',label:'Cluster',type:'select',optionsFrom:'industryClusters',labelKey:'nombre',nullable:true}, {key:'tamano_empresa',label:'Tamaño de empresa',type:'select',options:['','MICRO','PEQUENA','MEDIANA','GRANDE'],nullable:true},
+    {key:'cluster_id',label:'Cluster',type:'select',optionsFrom:'industryClusters',labelKey:'nombre',nullable:true}, {key:'tamano_empresa',label:'Tamaño de empresa',type:'select',options:COMPANY_SIZE_OPTIONS,nullable:true},
     {key:'noveno_digito_desde',label:'Noveno dígito desde',type:'number'}, {key:'noveno_digito_hasta',label:'Noveno dígito hasta',type:'number'}, {key:'requiere_contabilidad',label:'Requiere contabilidad',type:'checkbox'},
     {key:'requiere_declaracion_impuestos',label:'Requiere declaración de impuestos',type:'checkbox'}, {key:'formula_fecha',label:'Fórmula de fecha',type:'textarea',full:true},
     {key:'formula_monto',label:'Fórmula de monto',type:'textarea',full:true},
@@ -142,7 +144,7 @@ const clusterIndicators: ParameterEntitySchema = {
 const benchmarks: ParameterEntitySchema = {
   id:'benchmarks', title:'Benchmarks', singular:'benchmark', description:'Percentiles de referencia para comparar desempeño por cluster y tamaño.', searchKeys:['fuente','periodo_referencia','banda_tamano'],
   columns:[{key:'cluster_id',label:'Cluster',type:'relation',relationTo:'industryClusters',labelKey:'nombre'},{key:'indicador_id',label:'Indicador',type:'relation',relationTo:'indicators',labelKey:'nombre'},{key:'banda_tamano',label:'Tamaño'},{key:'periodo_referencia',label:'Periodo'},{key:'percentil_50',label:'P50',type:'number'},{key:'cantidad_muestra',label:'Muestra',type:'number'},{key:'activo',label:'Estado',type:'status'}],
-  fields:[{key:'cluster_id',label:'Cluster',type:'select',optionsFrom:'industryClusters',labelKey:'nombre',required:true},{key:'indicador_id',label:'Indicador',type:'select',optionsFrom:'indicators',labelKey:'nombre',required:true},{key:'banda_tamano',label:'Banda de tamaño',type:'select',options:['MICRO','PEQUENA','MEDIANA','GRANDE'],required:true},{key:'periodo_referencia',label:'Periodo de referencia',type:'date',required:true},{key:'percentil_10',label:'Percentil 10',type:'number',required:true},{key:'percentil_25',label:'Percentil 25',type:'number',required:true},{key:'percentil_50',label:'Percentil 50',type:'number',required:true},{key:'percentil_75',label:'Percentil 75',type:'number',required:true},{key:'percentil_90',label:'Percentil 90',type:'number',required:true},{key:'cantidad_muestra',label:'Cantidad de muestra',type:'number',required:true},{key:'fuente',label:'Fuente',full:true,required:true},{key:'vigente_desde',label:'Vigente desde',type:'date',nullable:true},{key:'vigente_hasta',label:'Vigente hasta',type:'date',nullable:true},{key:'activo',label:'Activo',type:'checkbox',defaultValue:true}],
+  fields:[{key:'cluster_id',label:'Cluster',type:'select',optionsFrom:'industryClusters',labelKey:'nombre',required:true},{key:'indicador_id',label:'Indicador',type:'select',optionsFrom:'indicators',labelKey:'nombre',required:true},{key:'banda_tamano',label:'Banda de tamaño',type:'select',options:COMPANY_SIZE_OPTIONS,required:true},{key:'periodo_referencia',label:'Periodo de referencia',type:'date',required:true},{key:'percentil_10',label:'Percentil 10',type:'number',required:true},{key:'percentil_25',label:'Percentil 25',type:'number',required:true},{key:'percentil_50',label:'Percentil 50',type:'number',required:true},{key:'percentil_75',label:'Percentil 75',type:'number',required:true},{key:'percentil_90',label:'Percentil 90',type:'number',required:true},{key:'cantidad_muestra',label:'Cantidad de muestra',type:'number',required:true},{key:'fuente',label:'Fuente',full:true,required:true},{key:'vigente_desde',label:'Vigente desde',type:'date',nullable:true},{key:'vigente_hasta',label:'Vigente hasta',type:'date',nullable:true},{key:'activo',label:'Activo',type:'checkbox',defaultValue:true}],
 }
 
 const scenarios: ParameterEntitySchema = {
