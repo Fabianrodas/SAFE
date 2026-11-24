@@ -156,9 +156,7 @@ export function PerfilProfesionalContenido({
               } ${profesional.cantidadResenas === 1 ? 'reseña' : 'reseñas'}`}
             >
               <Star className="h-4 w-4 fill-amber-deep text-amber-deep" aria-hidden="true" />
-              <span aria-hidden="true">
-                {profesional.calificacionPromedio.toFixed(1)} ({profesional.cantidadResenas} reseñas)
-              </span>
+              <span aria-hidden="true">{resumenCalificacion}</span>
             </span>
           </div>
         </div>

@@ -62,6 +62,7 @@ async def test_public_profile_returns_active_data_without_private_credentials(
                 specialty_code="TRIBUTARIO",
                 rate=45,
                 profession="Contadora",
+                experience=None,
                 active_service=True,
             )
             profiles.append(profile)
@@ -116,6 +117,7 @@ async def test_public_profile_returns_active_data_without_private_credentials(
         assert response.status_code == 200, response.text
         payload = response.json()
         assert payload["profesional"]["nombres"] == "Lucía"
+        assert payload["profesional"]["anios_experiencia"] == 8
         assert payload["profesional"]["cv_visible"] is True
         assert payload["profesional"]["cv_url"] == "https://files.example/cv.pdf"
         assert payload["profesional"]["foto_perfil_url"] == "https://files.example/profile.jpg"

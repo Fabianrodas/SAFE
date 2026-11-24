@@ -113,7 +113,7 @@ export function ProfesionalCard({
         <span aria-hidden="true">·</span>
         <Star className="h-3.5 w-3.5 fill-amber-deep text-amber-deep" aria-hidden="true" />
         <span>
-          {profesional.calificacionPromedio.toFixed(1)} ({profesional.cantidadResenas} reseñas)
+          {resumenCalificacion}
         </span>
       </p>
 

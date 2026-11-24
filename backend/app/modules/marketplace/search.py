@@ -39,6 +39,18 @@ _RATE_SQL = (
     "WHERE service.colaborador_id=c.colaborador_id AND service.activo))"
 )
 
+_EXPERIENCE_SQL = """COALESCE(
+    c.anios_experiencia,
+    (SELECT relation.anios_experiencia
+     FROM public.colaborador_especialidad relation
+     JOIN public.especialidad_profesional specialty
+       ON specialty.especialidad_id=relation.especialidad_id AND specialty.activo
+     WHERE relation.colaborador_id=c.colaborador_id
+       AND relation.activo AND relation.es_principal
+     ORDER BY specialty.codigo LIMIT 1),
+    0
+)"""
+
 _SELECT_PROFESSIONAL = """
 SELECT c.colaborador_id AS id,
        account.nombres,
@@ -56,7 +68,17 @@ SELECT c.colaborador_id AS id,
             FROM public.servicio_profesional service
             WHERE service.colaborador_id=c.colaborador_id AND service.activo)
        )::double precision AS tarifa_referencial,
-       COALESCE(c.anios_experiencia, 0) AS anios_experiencia,
+       COALESCE(
+           c.anios_experiencia,
+           (SELECT relation.anios_experiencia
+            FROM public.colaborador_especialidad relation
+            JOIN public.especialidad_profesional specialty
+              ON specialty.especialidad_id=relation.especialidad_id AND specialty.activo
+            WHERE relation.colaborador_id=c.colaborador_id
+              AND relation.activo AND relation.es_principal
+            ORDER BY specialty.codigo LIMIT 1),
+           0
+       ) AS anios_experiencia,
        c.cv_visible,
        c.estado_disponibilidad,
        c.visible_marketplace,
@@ -137,7 +159,7 @@ _ORDER_BY: dict[MarketplaceSort, str] = {
         "lower(account.nombres),lower(account.apellidos),c.colaborador_id"
     ),
     "MAYOR_EXPERIENCIA": (
-        "COALESCE(c.anios_experiencia,0) DESC," + f"{_RATING} DESC,"
+        f"{_EXPERIENCE_SQL} DESC,{_RATING} DESC,"
         "lower(account.nombres),lower(account.apellidos),c.colaborador_id"
     ),
 }

@@ -57,7 +57,17 @@ SELECT c.colaborador_id AS id,
             FROM public.servicio_profesional service
             WHERE service.colaborador_id=c.colaborador_id AND service.activo)
        )::double precision AS tarifa_referencial,
-       COALESCE(c.anios_experiencia, 0) AS anios_experiencia,
+       COALESCE(
+           c.anios_experiencia,
+           (SELECT relation.anios_experiencia
+            FROM public.colaborador_especialidad relation
+            JOIN public.especialidad_profesional specialty
+              ON specialty.especialidad_id=relation.especialidad_id AND specialty.activo
+            WHERE relation.colaborador_id=c.colaborador_id
+              AND relation.activo AND relation.es_principal
+            ORDER BY specialty.codigo LIMIT 1),
+           0
+       ) AS anios_experiencia,
        c.cv_visible,
        c.cv_url,
        c.foto_perfil_url,

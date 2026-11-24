@@ -59,4 +59,27 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
     renderAt('/app/marketplace/solicitudes/legacy-1')
     expect(await screen.findByText('Por coordinar')).toBeInTheDocument()
   })
+
+  it('identifies an expired payment hold and explains that the slot must be chosen again', async () => {
+    Object.assign(request, {
+      estado: 'PENDIENTE_PAGO',
+      hold_expira_at: '2026-11-08T10:10:00Z',
+      hold_vigente: false,
+    })
+    renderAt('/app/marketplace/solicitudes/legacy-1')
+
+    expect(await screen.findByText('Retención vencida')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/el horario volvió a estar disponible/i)
+  })
+
+  it('labels an expired payment hold in the request list', async () => {
+    Object.assign(request, {
+      estado: 'PENDIENTE_PAGO',
+      hold_expira_at: '2026-11-08T10:10:00Z',
+      hold_vigente: false,
+    })
+    renderAt('/app/marketplace/solicitudes')
+
+    expect(await screen.findByText('Retención vencida')).toBeInTheDocument()
+  })
 })

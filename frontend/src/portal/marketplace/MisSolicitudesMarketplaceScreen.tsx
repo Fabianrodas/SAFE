@@ -75,15 +75,17 @@ function formatAppointmentDate(value: string, timeZone: string): string {
   }
 }
 
-function StatusBadge({ state }: { state: MarketplaceRequestState }) {
+function StatusBadge({ state, holdExpired = false }: { state: MarketplaceRequestState; holdExpired?: boolean }) {
   return (
     <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${STATE_STYLE[state]}`}>
-      {STATE_LABEL[state]}
+      {holdExpired && state === 'PENDIENTE_PAGO' ? 'Retención vencida' : STATE_LABEL[state]}
     </span>
   )
 }
 
 function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
+  const holdExpired =
+    request.estado === 'PENDIENTE_PAGO' && request.hold_expira_at !== null && !request.hold_vigente
   return (
     <Card as="article" className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -95,7 +97,7 @@ function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
             {request.profesional.nombres} {request.profesional.apellidos} · {request.profesional.profesion}
           </p>
         </div>
-        <StatusBadge state={request.estado} />
+        <StatusBadge state={request.estado} holdExpired={holdExpired} />
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <div>
@@ -124,6 +126,8 @@ function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
 
 function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
   const contactReleased = request.contacto_profesional !== null
+  const holdExpired =
+    request.estado === 'PENDIENTE_PAGO' && request.hold_expira_at !== null && !request.hold_vigente
   const [rating, setRating] = useState('5')
   const [comment, setComment] = useState('')
   const [review, setReview] = useState(request.resena ?? null)
@@ -159,8 +163,13 @@ function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
               {request.profesional.nombres} {request.profesional.apellidos} · {request.profesional.profesion}
             </p>
           </div>
-          <StatusBadge state={request.estado} />
+          <StatusBadge state={request.estado} holdExpired={holdExpired} />
         </div>
+        {holdExpired && (
+          <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+            La retención venció. El horario volvió a estar disponible y esta solicitud ya no puede pagarse. Vuelve al Marketplace y elige otro horario para enviar una nueva solicitud.
+          </p>
+        )}
         <dl className="grid gap-4 border-t border-line/70 pt-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Fecha preferida</dt>

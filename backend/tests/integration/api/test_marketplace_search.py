@@ -23,7 +23,7 @@ async def _create_professional(
     specialty_code: str,
     rate: int,
     profession: str,
-    experience: int = 8,
+    experience: int | None = 8,
     city: str = "Quito",
     modality: str = "VIRTUAL",
     application_state: str = "APROBADA",
@@ -246,6 +246,7 @@ async def test_search_filters_public_profiles_sorts_and_bounds_pages(
                 specialty_code="TRIBUTARIO",
                 rate=35,
                 profession="Abogada",
+                experience=None,
                 city="Guayaquil",
                 active_service=True,
             )
@@ -389,6 +390,7 @@ async def test_search_filters_public_profiles_sorts_and_bounds_pages(
         assert default.json()["items"][0]["tiene_servicios_activos"] is True
         assert default.json()["items"][0]["calificacion_promedio"] == 5
         assert default.json()["items"][0]["cantidad_resenas"] == 1
+        assert default.json()["items"][0]["anios_experiencia"] == 8
         assert "correo" not in default.json()["items"][0]
         assert "cv_url" not in default.json()["items"][0]
         assert combined.status_code == 200, combined.text

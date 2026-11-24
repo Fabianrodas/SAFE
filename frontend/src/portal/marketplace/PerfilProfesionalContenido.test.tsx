@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ColaboradorMarketplace } from '@/portal/types'
 import { PerfilProfesionalContenido } from './PerfilProfesionalContenido'
+import { ProfesionalCard } from './ProfesionalCard'
 
 const profile = {
   id: 'collaborator-1',
@@ -51,5 +52,31 @@ describe('PerfilProfesionalContenido privacy projection', () => {
     expect(screen.queryByText('Credencial profesional')).not.toBeInTheDocument()
     expect(screen.queryByText('LIC-PRIVATE')).not.toBeInTheDocument()
     expect(screen.queryByText('Colegio privado')).not.toBeInTheDocument()
+  })
+
+  it('uses the singular label when the professional has one review', () => {
+    render(
+      <PerfilProfesionalContenido
+        profesional={{ ...profile, calificacionPromedio: 4, cantidadResenas: 1 }}
+        servicios={[]}
+        horarios={[]}
+        resenas={[]}
+        modo="vista-previa"
+      />,
+    )
+
+    expect(screen.getAllByText('4.0 (1 reseña)')).toHaveLength(2)
+  })
+
+  it('uses the singular review label on the marketplace card', () => {
+    render(
+      <ProfesionalCard
+        profesional={{ ...profile, calificacionPromedio: 4, cantidadResenas: 1 }}
+        especialidades={[]}
+        onVerPerfil={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('4.0 (1 reseña)')).toBeInTheDocument()
   })
 })
