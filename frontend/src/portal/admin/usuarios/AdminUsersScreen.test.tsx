@@ -108,6 +108,18 @@ describe('AdminUsersScreen', () => {
     expect(screen.queryByText(/meta financiera/i)).not.toBeInTheDocument()
   })
 
+  it('loads company and collaborator totals when opening users without company directly', async () => {
+    renderScreen('/portal/admin/users?tab=tour')
+
+    expect(await screen.findByRole('heading', { name: 'Usuarios sin empresa' })).toBeVisible()
+    await waitFor(() => {
+      expect(api.companies).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 1 }))
+      expect(api.collaborators).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 1 }))
+    })
+    expect([...document.querySelectorAll('.admin-kpi-card__value')].map((value) => value.textContent))
+      .toEqual(['1', '1'])
+  })
+
   it('shows scheduled plan changes and separates company state from account state', async () => {
     const user = userEvent.setup()
     api.companies.mockResolvedValueOnce(page([{
@@ -131,11 +143,13 @@ describe('AdminUsersScreen', () => {
 
   it('does not repeat the area when it is already the primary specialty', async () => {
     const user = userEvent.setup()
-    api.collaborators.mockResolvedValueOnce(page([{
-      ...collaborator,
-      area_especializacion: 'Contabilidad y tributación',
-      specialties: ['Contabilidad y tributación', 'Tributación'],
-    } as unknown as AdminManagedCollaborator]))
+    api.collaborators
+      .mockResolvedValueOnce(page([collaborator]))
+      .mockResolvedValueOnce(page([{
+        ...collaborator,
+        area_especializacion: 'Contabilidad y tributación',
+        specialties: ['Contabilidad y tributación', 'Tributación'],
+      } as unknown as AdminManagedCollaborator]))
     renderScreen()
     await user.click(screen.getByRole('tab', { name: /Colaboradores/ }))
 
@@ -146,6 +160,7 @@ describe('AdminUsersScreen', () => {
   it('requires TOTP before suspending a collaborator account and then reloads it', async () => {
     const user = userEvent.setup()
     api.collaborators
+      .mockResolvedValueOnce(page([collaborator]))
       .mockResolvedValueOnce(page([collaborator]))
       .mockResolvedValueOnce(page([{ ...collaborator, account_state: 'SUSPENDIDO' }]))
     renderScreen()
@@ -160,13 +175,15 @@ describe('AdminUsersScreen', () => {
 
     await waitFor(() => expect(api.stepUp).toHaveBeenCalledWith('123456'))
     await waitFor(() => expect(api.updateState).toHaveBeenCalledWith('user-1', 'SUSPENDIDO'))
-    await waitFor(() => expect(api.collaborators).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.collaborators).toHaveBeenCalledTimes(3))
     expect(await screen.findAllByText('SUSPENDIDO')).not.toHaveLength(0)
   })
 
   it('explains that suspension leaves existing appointments unchanged when none are pending', async () => {
     const user = userEvent.setup()
-    api.collaborators.mockResolvedValueOnce(page([{ ...collaborator, active_appointments: 0 }]))
+    api.collaborators
+      .mockResolvedValueOnce(page([collaborator]))
+      .mockResolvedValueOnce(page([{ ...collaborator, active_appointments: 0 }]))
     renderScreen()
 
     await user.click(screen.getByRole('tab', { name: /Colaboradores/ }))

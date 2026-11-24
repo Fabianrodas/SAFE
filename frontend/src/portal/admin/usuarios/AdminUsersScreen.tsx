@@ -78,6 +78,8 @@ export function AdminUsersScreen() {
   const [companyPage, setCompanyPage] = useState<AdminManagementPage<AdminManagedCompany> | null>(null)
   const [collaboratorPage, setCollaboratorPage] =
     useState<AdminManagementPage<AdminManagedCollaborator> | null>(null)
+  const [companyTotal, setCompanyTotal] = useState<number | null>(null)
+  const [collaboratorTotal, setCollaboratorTotal] = useState<number | null>(null)
   const [userPage, setUserPage] = useState<AdminManagementPage<AdminManagedUser> | null>(null)
   const [detail, setDetail] = useState<DetailTarget>(null)
   const [pendingStateChange, setPendingStateChange] = useState<PendingStateChange>(null)
@@ -107,8 +109,15 @@ export function AdminUsersScreen() {
         : getAdminManagedUsers({ ...query, state: status === 'Todos' ? undefined : status as AdminManagedUser['estado'], withoutCompany: true })
     void load.then((result) => {
       if (!current) return
-      if (tab === 'companies') setCompanyPage(result as AdminManagementPage<AdminManagedCompany>)
-      else if (tab === 'collaborators') setCollaboratorPage(result as AdminManagementPage<AdminManagedCollaborator>)
+      if (tab === 'companies') {
+        const companies = result as AdminManagementPage<AdminManagedCompany>
+        setCompanyPage(companies)
+        setCompanyTotal(companies.total)
+      } else if (tab === 'collaborators') {
+        const collaborators = result as AdminManagementPage<AdminManagedCollaborator>
+        setCollaboratorPage(collaborators)
+        setCollaboratorTotal(collaborators.total)
+      }
       else setUserPage(result as AdminManagementPage<AdminManagedUser>)
       setSettledRequestKey(requestKey)
       setLoadError('')
@@ -121,6 +130,22 @@ export function AdminUsersScreen() {
     })
     return () => { current = false }
   }, [tab, page, deferredSearch, status, reloadNonce, requestKey])
+
+  useEffect(() => {
+    let current = true
+    const summaryQuery = { page: 1, pageSize: 1, q: '' }
+    if (tab !== 'companies') {
+      void getAdminManagedCompanies(summaryQuery)
+        .then((result) => { if (current) setCompanyTotal(result.total) })
+        .catch(() => undefined)
+    }
+    if (tab !== 'collaborators') {
+      void getAdminManagedCollaborators(summaryQuery)
+        .then((result) => { if (current) setCollaboratorTotal(result.total) })
+        .catch(() => undefined)
+    }
+    return () => { current = false }
+  }, [tab, reloadNonce])
 
   const resetFilters = () => { setSearch(''); setStatus('Todos'); setPage(1) }
   const selectTab = (nextTab: UserTab) => {
@@ -226,8 +251,8 @@ export function AdminUsersScreen() {
 
   const pageInfo: ManagedPage | null = tab === 'companies' ? companyPage : tab === 'collaborators' ? collaboratorPage : userPage
   const kpis = [
-    { title: 'Empresas', value: companyPage?.total ?? '—', note: 'cuentas empresariales', icon: Building2 },
-    { title: 'Colaboradores', value: collaboratorPage?.total ?? '—', note: 'perfiles profesionales', icon: UsersRound },
+    { title: 'Empresas', value: companyTotal ?? '—', note: 'cuentas empresariales', icon: Building2 },
+    { title: 'Colaboradores', value: collaboratorTotal ?? '—', note: 'perfiles profesionales', icon: UsersRound },
   ]
 
   return <>
