@@ -1,9 +1,10 @@
 export function formatUSD(valor: number): string {
-  return new Intl.NumberFormat('es-EC', {
+  const formatted = new Intl.NumberFormat('es-EC', {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,
-  }).format(valor)
+  }).format(Math.abs(valor))
+  return valor < 0 ? `-${formatted}` : formatted
 }
 
 export function formatPorcentaje(valor: number): string {
