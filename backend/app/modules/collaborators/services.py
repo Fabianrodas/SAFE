@@ -184,4 +184,39 @@ async def update_own_service(
         before={key: before[key] for key in values},
         after={key: after[key] for key in values},
     )
+    if values.get("activo") is False:
+        has_active_service = await session.scalar(
+            text(
+                "SELECT EXISTS(SELECT 1 FROM public.servicio_profesional "
+                "WHERE colaborador_id=:collaborator_id AND activo)"
+            ),
+            {"collaborator_id": profile["id"]},
+        )
+        if not has_active_service and (
+            profile["estado_disponibilidad"] != "NO_DISPONIBLE"
+            or profile["visible_marketplace"]
+        ):
+            await session.execute(
+                text(
+                    "UPDATE public.colaborador SET estado_disponibilidad='NO_DISPONIBLE',"
+                    "visible_marketplace=false,updated_at=now() "
+                    "WHERE colaborador_id=:collaborator_id"
+                ),
+                {"collaborator_id": profile["id"]},
+            )
+            await record_change(
+                session,
+                table="colaborador",
+                record_id=profile["id"],
+                actor_id=user_id,
+                action="UPDATE",
+                before={
+                    "estado_disponibilidad": profile["estado_disponibilidad"],
+                    "visible_marketplace": profile["visible_marketplace"],
+                },
+                after={
+                    "estado_disponibilidad": "NO_DISPONIBLE",
+                    "visible_marketplace": False,
+                },
+            )
     return response

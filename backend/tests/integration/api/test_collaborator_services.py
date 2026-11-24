@@ -99,7 +99,7 @@ async def test_services_crud_persistence_logical_deactivation_and_audit(
             text("SELECT count(*) FROM public.auditoria_cambio WHERE usuario_id=:id"),
             {"id": user_id},
         )
-        == 4
+        == 5
     )
 
 
@@ -126,6 +126,110 @@ async def test_service_creation_replay_and_concurrent_requests_are_idempotent(
     conflict = await client.post(PATH, json=body(nombre="Otro"), headers=headers(csrf, key))
     assert conflict.status_code == 409
     assert conflict.json()["error"]["code"] == "SERVICE_IDEMPOTENCY_CONFLICT"
+
+
+@pytest.mark.asyncio
+async def test_deactivating_last_service_turns_off_marketplace_availability(
+    own_services: tuple,
+) -> None:
+    client, csrf, session, user_id = own_services
+    created = await client.post(PATH, json=body(), headers=headers(csrf))
+    assert created.status_code == 201, created.text
+    service_id = created.json()["id"]
+    collaborator_id = await session.scalar(
+        text("SELECT colaborador_id FROM public.colaborador WHERE usuario_id=:id"),
+        {"id": user_id},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO public.horario_disponibilidad "
+            "(colaborador_id,dia_semana,hora_inicio,hora_fin,modalidad,activo) "
+            "VALUES (:id,1,'09:00','10:00','VIRTUAL',true)"
+        ),
+        {"id": collaborator_id},
+    )
+    await session.execute(
+        text(
+            "UPDATE public.colaborador SET estado_disponibilidad='DISPONIBLE',"
+            "visible_marketplace=true WHERE colaborador_id=:id"
+        ),
+        {"id": collaborator_id},
+    )
+    await session.commit()
+
+    deactivated = await client.patch(
+        f"{PATH}/{service_id}", json={"activo": False}, headers=headers(csrf)
+    )
+    assert deactivated.status_code == 200, deactivated.text
+    states = (
+        await session.execute(
+            text(
+                "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
+                "WHERE colaborador_id=:id"
+            ),
+            {"id": collaborator_id},
+        )
+    ).mappings().one()
+    assert states["estado_disponibilidad"] == "NO_DISPONIBLE"
+    assert states["visible_marketplace"] is False
+    assert (
+        await session.scalar(
+            text(
+                "SELECT count(*) FROM public.auditoria_cambio "
+                "WHERE tabla_afectada='colaborador' AND registro_id=:id"
+            ),
+            {"id": collaborator_id},
+        )
+        == 1
+    )
+
+
+@pytest.mark.asyncio
+async def test_deactivating_one_of_multiple_services_preserves_availability(
+    own_services: tuple,
+) -> None:
+    client, csrf, session, user_id = own_services
+    first = await client.post(PATH, json=body(), headers=headers(csrf))
+    second = await client.post(
+        PATH, json=body(nombre="Seguimiento QA"), headers=headers(csrf)
+    )
+    assert first.status_code == second.status_code == 201
+    collaborator_id = await session.scalar(
+        text("SELECT colaborador_id FROM public.colaborador WHERE usuario_id=:id"),
+        {"id": user_id},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO public.horario_disponibilidad "
+            "(colaborador_id,dia_semana,hora_inicio,hora_fin,modalidad,activo) "
+            "VALUES (:id,1,'09:00','10:00','VIRTUAL',true)"
+        ),
+        {"id": collaborator_id},
+    )
+    await session.execute(
+        text(
+            "UPDATE public.colaborador SET estado_disponibilidad='DISPONIBLE',"
+            "visible_marketplace=true WHERE colaborador_id=:id"
+        ),
+        {"id": collaborator_id},
+    )
+    await session.commit()
+
+    deactivated = await client.patch(
+        f"{PATH}/{first.json()['id']}", json={"activo": False}, headers=headers(csrf)
+    )
+    assert deactivated.status_code == 200, deactivated.text
+    states = (
+        await session.execute(
+            text(
+                "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
+                "WHERE colaborador_id=:id"
+            ),
+            {"id": collaborator_id},
+        )
+    ).mappings().one()
+    assert states["estado_disponibilidad"] == "DISPONIBLE"
+    assert states["visible_marketplace"] is True
 
 
 @pytest.mark.asyncio
