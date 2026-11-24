@@ -635,3 +635,115 @@ async def test_two_requests_for_same_slot_cannot_both_be_accepted(
         {"id": conflicting_request},
     )
     await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_complete_requires_ended_appointment_and_unlocks_one_review(
+    collaborator_responses: dict[str, object], db_session: AsyncSession
+) -> None:
+    fixture = collaborator_responses
+    request_id = fixture["accepted_request"]
+    path = f"{BASE_PATH}/{request_id}/complete"
+    client = fixture["client"]
+
+    no_csrf = await client.post(path)
+    assert no_csrf.status_code in {403, 419}
+    async with api_client(fixture["settings"]) as anonymous:
+        unauthenticated = await anonymous.post(path)
+    assert unauthenticated.status_code == 401
+    wrong_role = await fixture["company_client"].post(
+        path, headers={"X-CSRF-Token": str(fixture["company_csrf"])}
+    )
+    assert wrong_role.status_code == 403
+    foreign = await client.post(
+        f"{BASE_PATH}/{fixture['foreign_request']}/complete", headers=_headers(fixture)
+    )
+    assert foreign.status_code == 404
+    not_accepted = await client.post(path, headers=_headers(fixture))
+    assert not_accepted.status_code == 409
+    assert not_accepted.json()["error"]["code"] == "COLLABORATOR_REQUEST_NOT_COMPLETABLE"
+
+    accepted = await client.post(
+        f"{BASE_PATH}/{request_id}/accept", headers=_headers(fixture)
+    )
+    assert accepted.status_code == 200, accepted.text
+    future = await client.post(path, headers=_headers(fixture))
+    assert future.status_code == 409
+    assert future.json()["error"]["code"] == "COLLABORATOR_APPOINTMENT_NOT_ENDED"
+
+    await db_session.execute(
+        text("UPDATE public.cita SET estado='CANCELADA' WHERE solicitud_contacto_id=:id"),
+        {"id": request_id},
+    )
+    await db_session.commit()
+    cancelled = await client.post(path, headers=_headers(fixture))
+    assert cancelled.status_code == 409
+    assert cancelled.json()["error"]["code"] == "COLLABORATOR_REQUEST_NOT_COMPLETABLE"
+
+    await db_session.execute(
+        text(
+            "UPDATE public.cita SET estado='CONFIRMADA',"
+            "fecha_inicio=clock_timestamp()-interval '2 hours',"
+            "fecha_fin=clock_timestamp()-interval '1 hour' "
+            "WHERE solicitud_contacto_id=:id"
+        ),
+        {"id": request_id},
+    )
+    await db_session.commit()
+    completed = await client.post(path, headers=_headers(fixture))
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["estado"] == "FINALIZADA"
+    assert completed.json()["cita"]["estado"] == "COMPLETADA"
+
+    duplicate = await client.post(path, headers=_headers(fixture))
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["code"] == "COLLABORATOR_REQUEST_NOT_COMPLETABLE"
+    assert (
+        await db_session.scalar(
+            text("SELECT count(*) FROM public.cita WHERE solicitud_contacto_id=:id"),
+            {"id": request_id},
+        )
+        == 1
+    )
+
+    review = await fixture["company_client"].post(
+        f"/api/v1/marketplace/requests/{request_id}/reviews",
+        headers={"X-CSRF-Token": str(fixture["company_csrf"])},
+        json={"calificacion": 5, "comentario": "Servicio de prueba completado correctamente."},
+    )
+    assert review.status_code == 201, review.text
+
+
+@pytest.mark.asyncio
+async def test_concurrent_completion_finalizes_exactly_once(
+    collaborator_responses: dict[str, object], db_session: AsyncSession
+) -> None:
+    fixture = collaborator_responses
+    request_id = fixture["accepted_request"]
+    client = fixture["client"]
+    accepted = await client.post(
+        f"{BASE_PATH}/{request_id}/accept", headers=_headers(fixture)
+    )
+    assert accepted.status_code == 200, accepted.text
+    await db_session.execute(
+        text(
+            "UPDATE public.cita SET fecha_inicio=clock_timestamp()-interval '2 hours',"
+            "fecha_fin=clock_timestamp()-interval '1 hour' "
+            "WHERE solicitud_contacto_id=:id"
+        ),
+        {"id": request_id},
+    )
+    await db_session.commit()
+    path = f"{BASE_PATH}/{request_id}/complete"
+    results = await asyncio.gather(
+        client.post(path, headers=_headers(fixture)),
+        client.post(path, headers=_headers(fixture)),
+    )
+    assert sorted(result.status_code for result in results) == [200, 409]
+    assert (
+        await db_session.scalar(
+            text("SELECT estado FROM public.solicitud_contacto WHERE solicitud_contacto_id=:id"),
+            {"id": request_id},
+        )
+        == "FINALIZADA"
+    )

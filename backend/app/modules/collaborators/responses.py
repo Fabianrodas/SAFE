@@ -413,18 +413,13 @@ async def complete_own_request(
 ) -> CollaboratorRequest:
     """Complete a released request after its confirmed appointment has ended."""
     profile = await _require_own_profile(session, user_id)
-    row = (
+    request = (
         (
             await session.execute(
                 text(
-                    "SELECT request.estado AS request_state,appointment.cita_id,"
-                    "appointment.estado AS appointment_state,appointment.fecha_fin "
-                    "FROM public.solicitud_contacto AS request "
-                    "JOIN public.cita AS appointment "
-                    "ON appointment.solicitud_contacto_id=request.solicitud_contacto_id "
-                    "WHERE request.solicitud_contacto_id=:request_id "
-                    "AND request.colaborador_id=:collaborator_id "
-                    "FOR UPDATE OF request,appointment"
+                    "SELECT estado FROM public.solicitud_contacto "
+                    "WHERE solicitud_contacto_id=:request_id AND colaborador_id=:collaborator_id "
+                    "FOR UPDATE"
                 ),
                 {"request_id": request_id, "collaborator_id": profile["id"]},
             )
@@ -432,14 +427,31 @@ async def complete_own_request(
         .mappings()
         .one_or_none()
     )
-    if row is None:
+    if request is None:
         raise NotFoundError("COLLABORATOR_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
-    if row["request_state"] != "CONTACTO_LIBERADO" or row["appointment_state"] != "CONFIRMADA":
+    appointment = (
+        (
+            await session.execute(
+                text(
+                    "SELECT cita_id,estado,fecha_fin<=clock_timestamp() AS appointment_ended "
+                    "FROM public.cita WHERE solicitud_contacto_id=:request_id FOR UPDATE"
+                ),
+                {"request_id": request_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if (
+        request["estado"] != "CONTACTO_LIBERADO"
+        or appointment is None
+        or appointment["estado"] != "CONFIRMADA"
+    ):
         raise ConflictError(
             "COLLABORATOR_REQUEST_NOT_COMPLETABLE",
             "Solo puedes finalizar una solicitud con cita confirmada y contacto liberado.",
         )
-    if row["fecha_fin"] > datetime.now(UTC):
+    if not appointment["appointment_ended"]:
         raise ConflictError(
             "COLLABORATOR_APPOINTMENT_NOT_ENDED",
             "Podrás marcar el servicio como completado cuando termine la cita.",
@@ -450,7 +462,7 @@ async def complete_own_request(
             "UPDATE public.cita SET estado='COMPLETADA',updated_at=clock_timestamp() "
             "WHERE cita_id=:appointment_id AND estado='CONFIRMADA'"
         ),
-        {"appointment_id": row["cita_id"]},
+        {"appointment_id": appointment["cita_id"]},
     )
     await session.execute(
         text(
