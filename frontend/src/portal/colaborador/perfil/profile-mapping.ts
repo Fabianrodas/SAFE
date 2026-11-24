@@ -31,7 +31,7 @@ export function mapOwnCollaboratorProfile(dto: CollaboratorProfileDto): Colabora
     ciudadAtencion: dto.ciudad_atencion ?? '',
     zonaHoraria: dto.zona_horaria,
     tarifaReferencial: Number(dto.tarifa_referencial ?? 0),
-    aniosExperiencia: dto.anios_experiencia ?? 0,
+    aniosExperiencia: dto.anios_experiencia,
     cvPresente: dto.cv_presente,
     cvVisible: dto.cv_visible,
     estadoDisponibilidad: dto.estado_disponibilidad,

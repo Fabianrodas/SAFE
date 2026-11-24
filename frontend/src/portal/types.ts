@@ -282,7 +282,7 @@ export type ColaboradorMarketplace = {
   ciudadAtencion: string
   zonaHoraria: string
   tarifaReferencial: number
-  aniosExperiencia: number
+  aniosExperiencia: number | null
   cvVisible: boolean
   cvPresente?: boolean
   credencialPresente?: boolean

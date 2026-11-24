@@ -95,7 +95,12 @@ export function PerfilColaboradorScreen() {
     { label: 'Especialidad principal', valor: especialidadPrincipal?.nombre ?? '—' },
     { label: 'Otras especialidades', valor: otrasEspecialidades || '—' },
     { label: 'Trabajo actual', valor: colaboradorPerfil.trabajoActual ?? 'No especificado' },
-    { label: 'Años de experiencia', valor: `${colaboradorPerfil.aniosExperiencia} años` },
+    {
+      label: 'Años de experiencia',
+      valor: colaboradorPerfil.aniosExperiencia === null
+        ? 'No especificado'
+        : `${colaboradorPerfil.aniosExperiencia} ${colaboradorPerfil.aniosExperiencia === 1 ? 'año' : 'años'}`,
+    },
     { label: 'Modalidad de atención', valor: formatModalidadEtiqueta(colaboradorPerfil.modalidadAtencion) },
     { label: 'País de atención', valor: colaboradorPerfil.paisAtencion },
     { label: 'Ciudad de atención', valor: colaboradorPerfil.ciudadAtencion },
@@ -196,7 +201,12 @@ export function PerfilColaboradorScreen() {
 
         <dl className="grid grid-cols-2 border-t border-line bg-surface sm:grid-cols-4">
           {[
-            { label: 'Experiencia', valor: `${colaboradorPerfil.aniosExperiencia} años` },
+            {
+              label: 'Experiencia',
+              valor: colaboradorPerfil.aniosExperiencia === null
+                ? 'No especificado'
+                : `${colaboradorPerfil.aniosExperiencia} ${colaboradorPerfil.aniosExperiencia === 1 ? 'año' : 'años'}`,
+            },
             { label: 'Modalidad', valor: formatModalidadEtiqueta(colaboradorPerfil.modalidadAtencion) },
             { label: 'Tarifa', valor: formatTarifaHora(colaboradorPerfil.tarifaReferencial) },
             { label: 'Ciudad', valor: colaboradorPerfil.ciudadAtencion },

@@ -76,7 +76,7 @@ export function construirFormulario(user: AuthUser | null, colaborador: Colabora
     profesion: colaborador.profesion,
     trabajoActual: colaborador.trabajoActual ?? '',
     descripcionProfesional: colaborador.descripcionProfesional,
-    aniosExperiencia: colaborador.aniosExperiencia,
+    aniosExperiencia: colaborador.aniosExperiencia ?? 0,
     modalidadAtencion: colaborador.modalidadAtencion,
     paisAtencion: colaborador.paisAtencion,
     ciudadAtencion: colaborador.ciudadAtencion,

@@ -54,6 +54,7 @@ describe('mapOwnCollaboratorProfile', () => {
     expect(mapped).not.toHaveProperty('cvUrl')
     expect(mapped).not.toHaveProperty('archivoCredencialUrl')
     expect(mapped).not.toHaveProperty('numeroLicencia')
+    expect(mapOwnCollaboratorProfile({ ...dto, anios_experiencia: null }).aniosExperiencia).toBeNull()
     expect(mapOwnSchedule(dto.horarios_disponibilidad[0])).toMatchObject({
       id: 'schedule-1', colaboradorId: 'collaborator-1', horaInicio: '09:00', horaFin: '10:00', modalidad: null,
     })

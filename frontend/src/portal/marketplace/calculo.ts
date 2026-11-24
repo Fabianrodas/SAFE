@@ -189,7 +189,7 @@ export function ordenarProfesionales({
       case 'MENOR_PRECIO':
         return a.tarifaReferencial - b.tarifaReferencial || compararNombre(a, b)
       case 'MAYOR_EXPERIENCIA':
-        return b.aniosExperiencia - a.aniosExperiencia || compararNombre(a, b)
+        return (b.aniosExperiencia ?? 0) - (a.aniosExperiencia ?? 0) || compararNombre(a, b)
       case 'RELEVANCIA':
         if (consulta === '') return compararRanking(a, b)
         return (
