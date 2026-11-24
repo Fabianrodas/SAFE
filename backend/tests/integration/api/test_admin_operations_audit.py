@@ -158,6 +158,7 @@ async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
 ) -> None:
     admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
     incident_id = uuid4()
+    unrelated_incident_id = uuid4()
     audit_id = uuid4()
     ids = [uuid4() for _ in range(22)]
     now = datetime.now(UTC)
@@ -170,9 +171,11 @@ async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
                 "INSERT INTO public.incidencia "
                 "(incidencia_id,codigo,codigo_error,titulo,descripcion,modulo,estado) "
                 "VALUES (:id,'ROADMAP-OPS-01','OPS-500','Error temporal',"
-                "'No se pudo completar; password=incident-secret', 'identity','ABIERTA')"
+                "'No se pudo completar; password=incident-secret', 'identity','ABIERTA'),"
+                "(:other_id,'EXISTING-OPS-02','OPS-OTHER','Otra incidencia',"
+                "'Incidencia previa de otra operación','billing','ABIERTA')"
             ),
-            {"id": incident_id},
+            {"id": incident_id, "other_id": unrelated_incident_id},
         )
         await db_session.execute(
             text(
@@ -257,8 +260,14 @@ async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
 
         assert operations.status_code == 200, operations.text
         body = operations.json()
-        assert len(body["incidents"]) == 1
-        assert body["incidents"][0] == {
+        incident = next(
+            row for row in body["incidents"] if row["id"] == str(incident_id)
+        )
+        assert {row["id"] for row in body["incidents"]} >= {
+            str(incident_id),
+            str(unrelated_incident_id),
+        }
+        assert incident == {
             "id": str(incident_id),
             "codigo": "ROADMAP-OPS-01",
             "codigo_error": "OPS-500",
@@ -266,8 +275,8 @@ async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
             "descripcion": "No se pudo completar; password=***",
             "modulo": "identity",
             "estado": "ABIERTA",
-            "created_at": body["incidents"][0]["created_at"],
-            "updated_at": body["incidents"][0]["updated_at"],
+            "created_at": incident["created_at"],
+            "updated_at": incident["updated_at"],
             "resolved_at": None,
             "log_id": None,
         }
@@ -311,6 +320,7 @@ async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
             {"id": audit_id},
         )
         await _delete_incident(db_session, incident_id)
+        await _delete_incident(db_session, unrelated_incident_id)
         await _delete_logs(db_session, ids)
         await cleanup_user(db_session, admin_id)
 
