@@ -79,4 +79,31 @@ describe('PerfilProfesionalContenido privacy projection', () => {
 
     expect(screen.getByText('4.0 (1 reseña)')).toBeInTheDocument()
   })
+
+  it('shows missing experience as unspecified in the public profile', () => {
+    render(
+      <PerfilProfesionalContenido
+        profesional={{ ...profile, aniosExperiencia: null }}
+        servicios={[]}
+        horarios={[]}
+        resenas={[]}
+        modo="vista-previa"
+      />,
+    )
+
+    const experienceLabel = screen.getByText('Experiencia', { exact: true })
+    expect(experienceLabel.parentElement?.textContent).toContain('No indicada')
+  })
+
+  it('shows missing experience as unspecified on the marketplace card', () => {
+    render(
+      <ProfesionalCard
+        profesional={{ ...profile, aniosExperiencia: null }}
+        especialidades={[]}
+        onVerPerfil={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Experiencia no indicada')).toBeInTheDocument()
+  })
 })

@@ -80,7 +80,10 @@ export function PerfilProfesionalContenido({
     { label: 'Ciudad de atención', valor: profesional.ciudadAtencion },
     { label: 'Zona horaria', valor: profesional.zonaHoraria },
     { label: 'Tarifa referencial', valor: formatTarifaHora(profesional.tarifaReferencial) },
-    { label: 'Experiencia', valor: `${profesional.aniosExperiencia} años` },
+    {
+      label: 'Experiencia',
+      valor: profesional.aniosExperiencia == null ? 'No indicada' : `${profesional.aniosExperiencia} años`,
+    },
     { label: 'Disponibilidad semanal', valor: `${horarios.length} franjas` },
     { label: 'Calificación', valor: resumenCalificacion },
   ]

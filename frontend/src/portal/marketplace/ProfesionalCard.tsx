@@ -109,7 +109,11 @@ export function ProfesionalCard({
       </div>
 
       <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-700">
-        <span>{profesional.aniosExperiencia} años de experiencia</span>
+        <span>
+          {profesional.aniosExperiencia == null
+            ? 'Experiencia no indicada'
+            : `${profesional.aniosExperiencia} años de experiencia`}
+        </span>
         <span aria-hidden="true">·</span>
         <Star className="h-3.5 w-3.5 fill-amber-deep text-amber-deep" aria-hidden="true" />
         <span>
