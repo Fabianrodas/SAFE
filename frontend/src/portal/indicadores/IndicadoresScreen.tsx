@@ -199,9 +199,18 @@ export function IndicadoresScreen() {
       <section className="flex flex-col gap-4">
         <div>
           <h1 className="text-[28px] font-bold leading-tight">Indicadores financieros</h1>
-          <p className="mt-1.5 text-[14.5px] text-ink-700">
-            {empresaActiva.nombre} todavía no tiene periodos financieros cargados.
-          </p>
+          {registrosApiError ? (
+            <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <span>No pudimos cargar los periodos financieros.</span>
+              <button type="button" onClick={() => setRegistrosRetry((attempt) => attempt + 1)} className="font-semibold underline">
+                Reintentar
+              </button>
+            </div>
+          ) : (
+            <p className="mt-1.5 text-[14.5px] text-ink-700">
+              {empresaActiva.nombre} todavía no tiene periodos financieros cargados.
+            </p>
+          )}
         </div>
         <button
           type="button"

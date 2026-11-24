@@ -128,7 +128,7 @@ export function FinancieroScreen() {
 
       {errorBorradores && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-card p-3.5">
-          <span className="text-sm text-destructive">No pudimos cargar los borradores guardados.</span>
+          <span className="text-sm text-destructive">No pudimos cargar los periodos financieros.</span>
           <button
             type="button"
             className="min-h-10 rounded-md border border-line px-3 text-sm font-semibold text-navy-700"
@@ -269,7 +269,7 @@ export function FinancieroScreen() {
               ))}
             </tbody>
           </table>
-          {filtradosPagina.length === 0 && (
+          {filtradosPagina.length === 0 && !errorBorradores && (
             <p className="px-4.5 py-8 text-center text-[13.5px] text-ink-500">
               {registros.length === 0
                 ? 'Aún no hay periodos cargados para esta empresa.'
