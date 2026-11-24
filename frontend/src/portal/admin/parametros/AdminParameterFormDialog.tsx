@@ -133,7 +133,7 @@ export function AdminParameterFormDialog({
       requestAnimationFrame(() => document.getElementById(idFor(firstError))?.focus())
       return
     }
-    if (requiresStepUp && !/^\d{6,8}$/.test(totpCode)) {
+    if (requiresStepUp && totpCode !== '' && !/^\d{6,8}$/.test(totpCode)) {
       setErrors({ stepUp: 'Ingresa un código de 6 a 8 dígitos.' })
       return
     }
@@ -156,6 +156,7 @@ export function AdminParameterFormDialog({
       {schema.id === 'obligationRules' ? <p className="md:col-span-2 text-sm" role="note">Las fórmulas solo se validan por sintaxis. Requieren revisión experta antes de producción y no se ejecutan.</p> : null}
       {requiresStepUp ? <div className="form-field md:col-span-2">
         <label htmlFor={`${baseId}-totp`}>Código de autenticación</label>
+        <p>Se solicita cuando no hay una verificación MFA vigente.</p>
         <input id={`${baseId}-totp`} inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={totpCode} onChange={(event) => { setTotpCode(event.target.value); setErrors((current) => { const copy = { ...current }; delete copy.stepUp; return copy }) }} aria-describedby={errors.stepUp ? `${baseId}-totp-error` : undefined} />
         {errors.stepUp ? <p id={`${baseId}-totp-error`} role="alert">{errors.stepUp}</p> : null}
       </div> : null}

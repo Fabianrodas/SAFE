@@ -2047,6 +2047,10 @@ export async function stepUpAdminAuthorization(code: string): Promise<AdminAutho
   ))
 }
 
+export async function getAdminAuthorization(): Promise<AdminAuthorization> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/me/authorization'))
+}
+
 export async function updateAdminManagedUserState(
   userId: string,
   state: 'ACTIVO' | 'SUSPENDIDO',

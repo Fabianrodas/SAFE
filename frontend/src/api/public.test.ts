@@ -103,6 +103,7 @@ import {
   createAdminPlan,
   updateAdminPlan,
   deleteAdminPlan,
+  getAdminAuthorization,
   stepUpAdminAuthorization,
   getAdminTutorialCatalog,
   getAdminOperationsAudit,
@@ -338,17 +339,23 @@ describe('admin user management API', () => {
       data: authorization,
       response: new Response(JSON.stringify(authorization), { status: 200 }),
     } as never)
+    const getSpy = vi.spyOn(apiClient, 'GET').mockResolvedValue({
+      data: authorization,
+      response: new Response(JSON.stringify(authorization), { status: 200 }),
+    } as never)
     const patchSpy = vi.spyOn(apiClient, 'PATCH').mockResolvedValue({
       data: updated,
       response: new Response(JSON.stringify(updated), { status: 200 }),
     } as never)
 
     await expect(stepUpAdminAuthorization('123456')).resolves.toEqual(authorization)
+    await expect(getAdminAuthorization()).resolves.toEqual(authorization)
     await expect(updateAdminManagedUserState('user-1', 'SUSPENDIDO')).resolves.toEqual(updated)
 
     expect(postSpy).toHaveBeenCalledWith('/api/v1/admin/step-up', {
       body: { code: '123456' },
     })
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/admin/me/authorization')
     expect(patchSpy).toHaveBeenCalledWith('/api/v1/admin/management/users/{user_id}/state', {
       params: { path: { user_id: 'user-1' } },
       body: { estado: 'SUSPENDIDO' },

@@ -32,8 +32,11 @@ vi.mock('@/api/public', async (importOriginal) => {
     getAdminNormativeCatalog: vi.fn(),
     stepUpAdminAuthorization: vi.fn(),
     updateAdminNormativeRecord: vi.fn(),
+    getAdminAuthorization: authorizationApi.getAdminAuthorization,
   }
 })
+
+const authorizationApi = vi.hoisted(() => ({ getAdminAuthorization: vi.fn() }))
 
 const emptyCatalog = {
   norms: [],
@@ -62,6 +65,9 @@ const emptySimulationCatalog = { scenarios: [], audits: [] }
 afterEach(() => vi.resetAllMocks())
 
 beforeEach(() => {
+  authorizationApi.getAdminAuthorization.mockResolvedValue({
+    permissions: ['ADMIN_ACCESS'], step_up_valid_until: null,
+  })
   vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
   vi.mocked(getAdminFinancialCatalog).mockResolvedValue(emptyFinancialCatalog)
   vi.mocked(getAdminSimulationCatalog).mockResolvedValue(emptySimulationCatalog)
@@ -465,6 +471,68 @@ describe('AdminParametersScreen', () => {
 
     expect(await screen.findByText('La fecha debe ser futura')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('reuses the active server step-up when retrying a failed save', async () => {
+    const initial = { ...emptyCatalog, obligations: [] }
+    const saved = {
+      id: 'obligation-retry', codigo: 'RETRY_SAVE', nombre: 'Reintento seguro',
+      categoria: 'TRIBUTARIA', periodicidad: 'MENSUAL', usa_noveno_digito: false,
+      permite_monto_estimado: false, activo: true,
+    }
+    vi.mocked(getAdminNormativeCatalog)
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce({ ...initial, obligations: [saved] })
+    authorizationApi.getAdminAuthorization
+      .mockResolvedValueOnce({ permissions: ['ADMIN_ACCESS'], step_up_valid_until: null })
+      .mockResolvedValueOnce({ permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2099-10-02T18:00:00Z' })
+    vi.mocked(stepUpAdminAuthorization)
+      .mockResolvedValueOnce({ permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2099-10-02T18:00:00Z' })
+      .mockRejectedValueOnce(new Error('El código de autenticación ya fue utilizado.'))
+    vi.mocked(createAdminNormativeRecord)
+      .mockRejectedValueOnce(new Error('La fecha debe ser futura'))
+      .mockResolvedValueOnce(saved)
+
+    const user = userEvent.setup()
+    renderScreen()
+    await screen.findByText('No hay datos tributarios disponibles.')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Obligaciones')
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Código'), 'RETRY_SAVE')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Reintento seguro')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByText('La fecha debe ser futura')).toBeInTheDocument()
+    await user.clear(within(dialog).getByLabelText('Código de autenticación'))
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(createAdminNormativeRecord).toHaveBeenCalledTimes(2))
+    expect(authorizationApi.getAdminAuthorization).toHaveBeenCalledTimes(2)
+    expect(stepUpAdminAuthorization).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Reintento seguro')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('requires a fresh MFA code when the server step-up has expired', async () => {
+    vi.mocked(getAdminNormativeCatalog).mockResolvedValue({ ...emptyCatalog, obligations: [] })
+    authorizationApi.getAdminAuthorization.mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: null,
+    })
+    const user = userEvent.setup()
+    renderScreen()
+    await screen.findByText('No hay datos tributarios disponibles.')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Obligaciones')
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Código'), 'EXPIRED_STEP_UP')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Autorización vencida')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByText('Ingresa un código de autenticación vigente para continuar.')).toBeInTheDocument()
+    expect(stepUpAdminAuthorization).not.toHaveBeenCalled()
+    expect(createAdminNormativeRecord).not.toHaveBeenCalled()
   })
 
   it('resets unsaved values when the editor is closed and reopened', async () => {

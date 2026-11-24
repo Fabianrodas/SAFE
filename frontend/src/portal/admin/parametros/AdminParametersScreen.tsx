@@ -4,6 +4,7 @@ import {
   createAdminFinancialRecord,
   createAdminNormativeRecord,
   createAdminSimulationRecord,
+  getAdminAuthorization,
   getCompanyOnboardingCatalogs,
   getAdminFinancialCatalog,
   getAdminNormativeCatalog,
@@ -352,12 +353,20 @@ export function AdminParametersScreen() {
     const nextVersion = nextDatabaseVersionDate(normativeCatalog, schema.id, record)
     setEditing(isVersionedEntity ? { ...record, vigente_desde: nextVersion } : record)
   }
+  const ensureAdminStepUp = async (totpCode?: string) => {
+    const authorization = await getAdminAuthorization()
+    const validUntil = authorization.step_up_valid_until
+      ? Date.parse(authorization.step_up_valid_until)
+      : Number.NaN
+    if (Number.isFinite(validUntil) && validUntil > Date.now()) return
+    if (!totpCode) throw new Error('Ingresa un código de autenticación vigente para continuar.')
+    await stepUpAdminAuthorization(totpCode)
+  }
   const save = async (record: EntityRecord, totpCode?: string) => {
     if (area.id === 'tax') {
       const collection = taxCollectionByEntity[schema.id]
       if (!collection) throw new Error('Esta entidad no admite escrituras desde el catálogo tributario.')
-      if (!totpCode) throw new Error('Ingresa el código de autenticación para continuar.')
-      await stepUpAdminAuthorization(totpCode)
+      await ensureAdminStepUp(totpCode)
       const payload = schema.id === 'obligationRules'
         ? { ...record, formula_fecha_validada: false, formula_monto_validada: false }
         : record
@@ -370,8 +379,7 @@ export function AdminParametersScreen() {
     if (area.id === 'indicators') {
       const collection = financialCollectionByEntity[schema.id]
       if (!collection) throw new Error('Esta entidad no admite escrituras desde el catálogo financiero.')
-      if (!totpCode) throw new Error('Ingresa el código de autenticación para continuar.')
-      await stepUpAdminAuthorization(totpCode)
+      await ensureAdminStepUp(totpCode)
       const payload = Object.fromEntries(schema.fields.map((field) => [field.key, record[field.key]]))
       if (schema.id === 'indicators') {
         payload.mejor_si_mayor = record.mejor_si_mayor === 'MAYOR'
@@ -392,8 +400,7 @@ export function AdminParametersScreen() {
       }
       const collection = collectionByEntity[schema.id]
       if (!collection) throw new Error('Esta entidad no admite escrituras desde el catálogo de simulación.')
-      if (!totpCode) throw new Error('Ingresa el código de autenticación para continuar.')
-      await stepUpAdminAuthorization(totpCode)
+      await ensureAdminStepUp(totpCode)
       const payload = Object.fromEntries(schema.fields.map((field) => [field.key, record[field.key]]))
       if (editing) await updateAdminSimulationRecord(collection, editing.id, payload)
       else await createAdminSimulationRecord(collection, payload)
