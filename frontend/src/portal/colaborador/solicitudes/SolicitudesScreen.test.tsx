@@ -96,7 +96,7 @@ describe('SolicitudesScreen backend integration', () => {
     )
   })
 
-  it('does not render an active meeting link for a non-http URL', async () => {
+  it('does not render an active meeting link for an insecure URL', async () => {
     vi.mocked(getMyCollaboratorRequest).mockResolvedValueOnce({
       ...request,
       estado: 'CONTACTO_LIBERADO',
@@ -104,7 +104,7 @@ describe('SolicitudesScreen backend integration', () => {
       empresa: { nombre: 'Acme Ecuador', contacto: { correo: null, telefono: null } },
       cita: {
         id: 'appointment-1', fecha_inicio: '2030-04-05T09:30:00Z', fecha_fin: '2030-04-05T10:30:00Z',
-        modalidad: 'VIRTUAL', estado: 'CONFIRMADA', enlace_reunion: 'javascript:alert(1)', ubicacion: null,
+        modalidad: 'VIRTUAL', estado: 'CONFIRMADA', enlace_reunion: 'http://meet.example/session', ubicacion: null,
       },
     })
     renderRoute('/app/solicitudes/request-1')
@@ -134,6 +134,32 @@ describe('SolicitudesScreen backend integration', () => {
     expect(getMyCollaboratorRequests).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Solicitud aceptada' })).not.toBeInTheDocument())
+  })
+
+  it('saves a secure virtual meeting link when accepting a request', async () => {
+    renderRoute()
+    await screen.findByRole('button', { name: 'Aceptar solicitud' })
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar solicitud' }))
+    const meetingLink = await screen.findByLabelText('Enlace de reunión (opcional)')
+    fireEvent.change(meetingLink, { target: { value: 'https://meet.example/safe-session' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await screen.findByText('Contacto liberado')
+    expect(acceptMyCollaboratorRequest).toHaveBeenCalledWith('request-1', {
+      enlace_reunion: 'https://meet.example/safe-session',
+    })
+  })
+
+  it('rejects an insecure meeting link before sending the acceptance', async () => {
+    renderRoute()
+    await screen.findByRole('button', { name: 'Aceptar solicitud' })
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar solicitud' }))
+    const meetingLink = await screen.findByLabelText('Enlace de reunión (opcional)')
+    fireEvent.change(meetingLink, { target: { value: 'http://meet.example/safe-session' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/https/i)
+    expect(acceptMyCollaboratorRequest).not.toHaveBeenCalled()
   })
 
   it('keeps the rejection draft after a recoverable backend error', async () => {

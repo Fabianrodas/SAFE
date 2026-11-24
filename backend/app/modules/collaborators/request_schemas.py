@@ -3,9 +3,10 @@
 from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 CollaboratorRequestState = Literal[
     "ENVIADA", "ACEPTADA", "RECHAZADA", "CONTACTO_LIBERADO", "FINALIZADA"
@@ -13,7 +14,28 @@ CollaboratorRequestState = Literal[
 
 
 class CollaboratorRequestAcceptRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    enlace_reunion: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("enlace_reunion")
+    @classmethod
+    def require_secure_meeting_url(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        try:
+            parsed = urlsplit(value)
+            _ = parsed.port
+        except ValueError as error:
+            raise ValueError("Ingresa un enlace HTTPS válido.") from error
+        if (
+            parsed.scheme.lower() != "https"
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise ValueError("Ingresa un enlace HTTPS válido sin credenciales.")
+        return value
 
 
 class CollaboratorRequestRejectRequest(BaseModel):

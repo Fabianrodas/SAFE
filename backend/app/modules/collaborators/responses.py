@@ -69,6 +69,7 @@ async def accept_own_request(
     *,
     user_id: UUID,
     request_id: UUID,
+    meeting_link: str | None = None,
 ) -> CollaboratorRequest:
     profile = await _require_own_profile(session, user_id)
     collaborator_id = profile["id"]
@@ -155,6 +156,12 @@ async def accept_own_request(
         raise ConflictError(
             "COLLABORATOR_REQUEST_SLOT_UNAVAILABLE",
             "El servicio ya no tiene una duración y modalidad reservables.",
+        )
+    if meeting_link is not None and service["modalidad"] != "VIRTUAL":
+        raise UnprocessableError(
+            "COLLABORATOR_MEETING_LINK_REQUIRES_VIRTUAL",
+            "El enlace de reunión solo se puede guardar para citas virtuales.",
+            field_errors={"enlace_reunion": ["Elige una modalidad virtual para usar este enlace."]},
         )
 
     timezone_name = str(collaborator["zona_horaria"] or "America/Guayaquil")
@@ -264,9 +271,10 @@ async def accept_own_request(
     await session.execute(
         text(
             "INSERT INTO public.cita "
-            "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,modalidad,estado) "
+            "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,modalidad,estado,"
+            "enlace_reunion) "
             "VALUES (:request_id,:collaborator_id,:start,:end,"
-            "CAST(:modality AS public.modalidad_atencion_enum),'CONFIRMADA')"
+            "CAST(:modality AS public.modalidad_atencion_enum),'CONFIRMADA',:meeting_link)"
         ),
         {
             "request_id": request_id,
@@ -274,6 +282,7 @@ async def accept_own_request(
             "start": expected_start,
             "end": expected_end,
             "modality": service["modalidad"],
+            "meeting_link": meeting_link,
         },
     )
     updated = await session.scalar(

@@ -3994,7 +3994,10 @@ export interface components {
             servicio: components["schemas"]["CollaboratorRequestService"];
         };
         /** CollaboratorRequestAcceptRequest */
-        CollaboratorRequestAcceptRequest: Record<string, never>;
+        CollaboratorRequestAcceptRequest: {
+            /** Enlace Reunion */
+            enlace_reunion?: string | null;
+        };
         /** CollaboratorRequestAppointment */
         CollaboratorRequestAppointment: {
             /** Enlace Reunion */

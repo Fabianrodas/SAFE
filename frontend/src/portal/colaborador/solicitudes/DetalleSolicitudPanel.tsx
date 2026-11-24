@@ -1,3 +1,4 @@
+import { useAppointmentCompletion } from './use-appointment-completion'
 import { useState } from 'react'
 import { ShieldCheck, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -27,8 +28,8 @@ function Fila({ label, valor, multilinea = false }: { label: string; valor: stri
 function isSafeMeetingUrl(value: string | null): value is string {
   if (!value) return false
   try {
-    const protocol = new URL(value).protocol
-    return protocol === 'https:' || protocol === 'http:'
+    const parsed = new URL(value)
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname) && !parsed.username && !parsed.password
   } catch {
     return false
   }
@@ -65,11 +66,10 @@ export function DetalleSolicitudPanel({
   // sección en lugar de repetirse como valor de cada campo.
   const sinDatosContacto = !correoEmpresa && !telefonoEmpresa
   const mostrarAcciones = solicitud?.estado === 'ENVIADA' && (Boolean(onAceptar) || Boolean(onRechazar))
-  const puedeFinalizar = Boolean(
-    solicitud?.estado === 'CONTACTO_LIBERADO' &&
-    solicitud.cita?.estado === 'CONFIRMADA' &&
-    new Date(solicitud.cita.fechaFin).getTime() <= Date.now(),
+  const citaTerminada = useAppointmentCompletion(
+    solicitud?.cita?.estado === 'CONFIRMADA' ? solicitud.cita.fechaFin : null,
   )
+  const puedeFinalizar = solicitud?.estado === 'CONTACTO_LIBERADO' && citaTerminada
 
   const finalizarServicio = async () => {
     if (!solicitud) return

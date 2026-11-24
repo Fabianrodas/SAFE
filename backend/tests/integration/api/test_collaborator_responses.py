@@ -194,7 +194,12 @@ async def test_accept_revalidates_slot_and_atomically_releases_contact_and_creat
     client = fixture["client"]
     request_id = fixture["accepted_request"]
 
-    response = await client.post(f"{BASE_PATH}/{request_id}/accept", headers=_headers(fixture))
+    meeting_link = "https://meet.example/safe-session"
+    response = await client.post(
+        f"{BASE_PATH}/{request_id}/accept",
+        json={"enlace_reunion": meeting_link},
+        headers=_headers(fixture),
+    )
 
     assert response.status_code == 200, response.text
     request = response.json()
@@ -203,7 +208,13 @@ async def test_accept_revalidates_slot_and_atomically_releases_contact_and_creat
     assert request["contacto_liberado_at"] is not None
     assert request["empresa"]["contacto"]["correo"] is not None
     assert request["cita"]["estado"] == "CONFIRMADA"
+    assert request["cita"]["enlace_reunion"] == meeting_link
     assert request["cita"]["fecha_inicio"] < request["cita"]["fecha_fin"]
+    company_view = await fixture["company_client"].get(
+        f"/api/v1/marketplace/requests/{request_id}"
+    )
+    assert company_view.status_code == 200, company_view.text
+    assert company_view.json()["cita"]["enlace_reunion"] == meeting_link
     persisted = (
         (
             await db_session.execute(
@@ -221,6 +232,66 @@ async def test_accept_revalidates_slot_and_atomically_releases_contact_and_creat
     )
     assert persisted["estado"] == "CONTACTO_LIBERADO"
     assert persisted["appointments"] == 1
+
+
+@pytest.mark.parametrize(
+    "meeting_link",
+    ["http://meet.example/session", "javascript:alert(1)", "https://user:pass@meet.example/session"],
+)
+@pytest.mark.asyncio
+async def test_accept_rejects_non_https_meeting_links_without_changing_request(
+    collaborator_responses: dict[str, object],
+    db_session: AsyncSession,
+    meeting_link: str,
+) -> None:
+    fixture = collaborator_responses
+    request_id = fixture["accepted_request"]
+    response = await fixture["client"].post(
+        f"{BASE_PATH}/{request_id}/accept",
+        json={"enlace_reunion": meeting_link},
+        headers=_headers(fixture),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert "enlace_reunion" in response.json()["error"]["field_errors"]
+    state = await db_session.scalar(
+        text("SELECT estado FROM public.solicitud_contacto WHERE solicitud_contacto_id=:id"),
+        {"id": request_id},
+    )
+    assert state == "ENVIADA"
+
+
+@pytest.mark.asyncio
+async def test_accept_rejects_meeting_link_for_in_person_service(
+    collaborator_responses: dict[str, object], db_session: AsyncSession
+) -> None:
+    fixture = collaborator_responses
+    await db_session.execute(
+        text(
+            "UPDATE public.servicio_profesional SET modalidad='PRESENCIAL' "
+            "WHERE servicio_id=:id"
+        ),
+        {"id": fixture["service_id"]},
+    )
+    await db_session.commit()
+
+    response = await fixture["client"].post(
+        f"{BASE_PATH}/{fixture['accepted_request']}/accept",
+        json={"enlace_reunion": "https://meet.example/safe-session"},
+        headers=_headers(fixture),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "COLLABORATOR_MEETING_LINK_REQUIRES_VIRTUAL"
+    state = await db_session.scalar(
+        text(
+            "SELECT request.estado FROM public.solicitud_contacto request "
+            "WHERE request.solicitud_contacto_id=:id"
+        ),
+        {"id": fixture["accepted_request"]},
+    )
+    assert state == "ENVIADA"
 
 
 @pytest.mark.asyncio

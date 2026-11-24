@@ -17,6 +17,15 @@ function Campo({ label, valor }: { label: string; valor: string }) {
   )
 }
 
+function isSecureMeetingLink(value: string): boolean {
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname) && !parsed.username && !parsed.password
+  } catch {
+    return false
+  }
+}
+
 export function AceptarSolicitudDialog({
   solicitud,
   onCerrar,
@@ -30,6 +39,7 @@ export function AceptarSolicitudDialog({
 }) {
   const [paso, setPaso] = useState<'CONFIRMAR' | 'EXITO'>('CONFIRMAR')
   const [error, setError] = useState<string | null>(null)
+  const [meetingLink, setMeetingLink] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
 
@@ -46,12 +56,21 @@ export function AceptarSolicitudDialog({
   const servicio = solicitud.servicio
 
   const confirmar = async () => {
+    const cleanMeetingLink = meetingLink.trim()
+    if (cleanMeetingLink && !isSecureMeetingLink(cleanMeetingLink)) {
+      setError('Ingresa un enlace HTTPS válido, sin usuario ni contraseña.')
+      return
+    }
     if (submittingRef.current) return
     submittingRef.current = true
     setIsSubmitting(true)
     setError(null)
     try {
-      await acceptMyCollaboratorRequest(solicitud.id)
+      if (cleanMeetingLink) {
+        await acceptMyCollaboratorRequest(solicitud.id, { enlace_reunion: cleanMeetingLink })
+      } else {
+        await acceptMyCollaboratorRequest(solicitud.id)
+      }
       onActualizado()
       setPaso('EXITO')
     } catch (cause) {
@@ -115,6 +134,28 @@ export function AceptarSolicitudDialog({
                   <Campo label="Modalidad" valor={formatModalidad(servicio.modalidad)} />
                 </dl>
               </div>
+              {servicio.modalidad === 'VIRTUAL' && (
+                <div className="space-y-1.5">
+                  <label htmlFor="accept-meeting-link" className="block text-sm font-medium text-ink-800">
+                    Enlace de reunión (opcional)
+                  </label>
+                  <input
+                    id="accept-meeting-link"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
+                    maxLength={2048}
+                    value={meetingLink}
+                    onChange={(event) => setMeetingLink(event.target.value)}
+                    placeholder="https://meet.example/..."
+                    className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+                    aria-describedby="accept-meeting-link-help"
+                  />
+                  <p id="accept-meeting-link-help" className="text-xs leading-5 text-ink-500">
+                    La empresa podrá abrir este enlace desde el seguimiento de la cita.
+                  </p>
+                </div>
+              )}
               {error && (
                 <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-destructive">
                   {error}
@@ -128,6 +169,11 @@ export function AceptarSolicitudDialog({
               <p className="mt-2 text-sm leading-6 text-ink-500">
                 La empresa ya puede ver tus datos de contacto y se creó una cita confirmada.
               </p>
+              {meetingLink.trim() && (
+                <p className="mt-2 text-sm leading-6 text-ink-500">
+                  El enlace de reunión quedó disponible en el seguimiento de la empresa.
+                </p>
+              )}
             </div>
           )}
         </div>

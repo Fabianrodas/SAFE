@@ -1890,10 +1890,16 @@ export function getMyCollaboratorRequest(id: string): Promise<CollaboratorReques
   ))
 }
 
-export async function acceptMyCollaboratorRequest(id: string): Promise<CollaboratorRequestDto> {
+export async function acceptMyCollaboratorRequest(
+  id: string,
+  payload?: components['schemas']['CollaboratorRequestAcceptRequest'],
+): Promise<CollaboratorRequestDto> {
   return getCompanyOpenApiResponse(() => apiClient.POST(
     '/api/v1/collaborators/me/requests/{request_id}/accept',
-    { params: { path: { request_id: id } } },
+    {
+      params: { path: { request_id: id } },
+      ...(payload ? { body: payload } : {}),
+    },
   ))
 }
 

@@ -4757,7 +4757,20 @@
       },
       "CollaboratorRequestAcceptRequest": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "enlace_reunion": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enlace Reunion"
+          }
+        },
         "title": "CollaboratorRequestAcceptRequest",
         "type": "object"
       },

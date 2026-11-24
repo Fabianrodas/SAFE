@@ -893,6 +893,22 @@ describe('collaborator request response API', () => {
     })
   })
 
+  it('sends an optional meeting link through the generated acceptance operation', async () => {
+    const accepted = { id: 'request-1', estado: 'CONTACTO_LIBERADO' }
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      data: accepted,
+      response: new Response(JSON.stringify(accepted), { status: 200 }),
+    } as never)
+    const link = 'https://meet.example/safe-session'
+
+    await expect(acceptMyCollaboratorRequest('request-1', { enlace_reunion: link }))
+      .resolves.toEqual(accepted)
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/collaborators/me/requests/{request_id}/accept', {
+      params: { path: { request_id: 'request-1' } },
+      body: { enlace_reunion: link },
+    })
+  })
+
   it('rejects with the collaborator supplied reason through the generated operation', async () => {
     const rejected = { id: 'request-1', estado: 'RECHAZADA' }
     vi.spyOn(apiClient, 'POST').mockResolvedValue({

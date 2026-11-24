@@ -197,6 +197,7 @@ async def post_my_request_accept(
         uow.session,
         user_id=authenticated.user_id,
         request_id=request_id,
+        meeting_link=None if _payload is None else _payload.enlace_reunion,
     )
     await uow.commit()
     return request
