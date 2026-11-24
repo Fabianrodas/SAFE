@@ -209,7 +209,7 @@ def unexpected_error_response(exc: BaseException) -> JSONResponse:
     )
 
 
-async def handle_app_error(_: Request, exc: Exception) -> JSONResponse:
+async def handle_app_error(request: Request, exc: Exception) -> JSONResponse:
     # La firma es `Exception` porque así la exige `add_exception_handler`; el
     # enrutado por tipo lo hace Starlette. `assert` no vale: desaparece con -O.
     if not isinstance(exc, AppError):
@@ -218,10 +218,12 @@ async def handle_app_error(_: Request, exc: Exception) -> JSONResponse:
         "error de aplicación",
         extra={"event": "app_error", "context": {"code": exc.code, "status": exc.status_code}},
     )
+    if exc.status_code >= status.HTTP_500_INTERNAL_SERVER_ERROR:
+        request.scope.setdefault("state", {})["operational_error_code"] = exc.code
     return error_response(exc.status_code, exc.code, exc.message, exc.field_errors)
 
 
-async def handle_http_exception(_: Request, exc: Exception) -> JSONResponse:
+async def handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, StarletteHTTPException):
         return unexpected_error_response(exc)
     default_message = DEFAULT_MESSAGES.get(exc.status_code, GENERIC_MESSAGE)
@@ -230,6 +232,8 @@ async def handle_http_exception(_: Request, exc: Exception) -> JSONResponse:
     else:
         code = STATUS_CODE_NAMES.get(exc.status_code, f"HTTP_{exc.status_code}")
         message = default_message
+    if exc.status_code >= status.HTTP_500_INTERNAL_SERVER_ERROR:
+        request.scope.setdefault("state", {})["operational_error_code"] = code
     return error_response(exc.status_code, code, message)
 
 

@@ -6,12 +6,20 @@ para que el access log se emita también cuando la respuesta es un error.
 """
 
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable, MutableMapping
 from contextlib import nullcontext
 from typing import Any
+from uuid import uuid4
 
-from app.core.errors import PayloadTooLargeError, unexpected_error_response
+from sqlalchemy import text
+
+from app.core.errors import (
+    PayloadTooLargeError,
+    is_database_unavailable,
+    unexpected_error_response,
+)
 from app.core.request_context import normalize_incoming_request_id, request_id_context
 from app.core.telemetry import Telemetry, normalized_method
 
@@ -23,6 +31,99 @@ Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 
 REQUEST_ID_HEADER = b"x-request-id"
+
+
+async def _record_operational_incident(
+    scope: Scope,
+    *,
+    request_id: str,
+    method: str,
+    route: str,
+    status_code: int,
+) -> None:
+    """Persist a redacted, correlated incident for an API server failure.
+
+    Expected 4xx responses never reach this function. Database outages are
+    omitted because the incident store is the same unavailable dependency.
+    Open incidents with the same code and module are coalesced to limit noise.
+    """
+    state = scope.get("state", {})
+    error_code = state.get("operational_error_code")
+    if not isinstance(error_code, str) or not error_code:
+        error_code = f"HTTP_{status_code}"
+    normalized_code = re.sub(r"[^A-Za-z0-9_.-]+", "_", error_code)[:80]
+    if not normalized_code or "DATABASE" in normalized_code.upper():
+        return
+
+    app = scope.get("app")
+    session_factory = getattr(getattr(app, "state", None), "session_factory", None)
+    if session_factory is None:
+        return
+
+    path_template = route
+    if path_template.startswith("/api/v1/"):
+        path_template = path_template[len("/api/v1/") :]
+    module = re.sub(r"[^A-Za-z0-9_.-]+", "_", path_template.split("/", 1)[0])[:80]
+    module = module or "api"
+    description = (
+        f"Respuesta HTTP {status_code} en {method} {route}. "
+        f"Solicitud {request_id}."
+    )[:4000]
+
+    try:
+        async with session_factory() as session:
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:key)::bigint)"),
+                {"key": f"safe-operational-incident:{normalized_code}:{module}"},
+            )
+            existing_id = await session.scalar(
+                text(
+                    "SELECT incidencia_id FROM public.incidencia "
+                    "WHERE codigo_error=:error_code AND modulo=:module "
+                    "AND estado IN ('ABIERTA','REVISADA') "
+                    "ORDER BY created_at DESC LIMIT 1 FOR UPDATE"
+                ),
+                {"error_code": normalized_code, "module": module},
+            )
+            if existing_id is not None:
+                await session.execute(
+                    text("UPDATE public.incidencia SET updated_at=clock_timestamp() "
+                         "WHERE incidencia_id=:id"),
+                    {"id": existing_id},
+                )
+            else:
+                log_id = await session.scalar(
+                    text(
+                        "INSERT INTO public.log_sistema (accion,modulo) "
+                        "VALUES ('OPERATIONAL_HTTP_ERROR',:module) RETURNING log_id"
+                    ),
+                    {"module": module},
+                )
+                await session.execute(
+                    text(
+                        "INSERT INTO public.incidencia "
+                        "(log_id,codigo,codigo_error,titulo,descripcion,modulo,estado) "
+                        "VALUES (:log_id,:code,:error_code,:title,:description,:module,'ABIERTA')"
+                    ),
+                    {
+                        "log_id": log_id,
+                        "code": f"SAFEOPS{uuid4().hex[:12].upper()}",
+                        "error_code": normalized_code,
+                        "title": f"Error HTTP {status_code} en {module}"[:180],
+                        "description": description,
+                        "module": module,
+                    },
+                )
+            await session.commit()
+    except Exception as exc:
+        # Incident recording must not replace the original error response.
+        logger.warning(
+            "No se pudo persistir la incidencia operativa",
+            extra={
+                "event": "operational_incident_persistence_failed",
+                "context": {"exception": type(exc).__name__, "status": status_code},
+            },
+        )
 
 
 class RequestBodyLimitMiddleware:
@@ -115,11 +216,27 @@ class RequestContextMiddleware:
                     if response_started:
                         status_code = 500
                         raise
+                    if not getattr(exc, "code", None):
+                        scope.setdefault("state", {})["operational_error_code"] = (
+                            "DATABASE_UNAVAILABLE"
+                            if is_database_unavailable(exc)
+                            else "INTERNAL_ERROR"
+                        )
                     response = unexpected_error_response(exc)
                     await response(scope, receive, send_with_request_id)
                 finally:
                     duration = time.perf_counter() - started
                     route = _route_template(scope, self.api_prefix)
+                    if status_code >= 500 and str(scope.get("path", "")).startswith(
+                        self.api_prefix + "/"
+                    ):
+                        await _record_operational_incident(
+                            scope,
+                            request_id=request_id,
+                            method=method,
+                            route=route,
+                            status_code=status_code,
+                        )
                     if not is_scrape:
                         self.telemetry.complete(
                             method, route, status_code, duration, request_id, span
