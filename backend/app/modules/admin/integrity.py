@@ -171,6 +171,14 @@ INVARIANTS: tuple[Invariant, ...] = (
         "AND (u.estado<>'ACTIVO' OR u.deleted_at IS NOT NULL)",
     ),
     Invariant(
+        "COLLABORATOR_ACTIVE_WITH_INACTIVE_OWNER",
+        "error",
+        "Colaborador activo cuyo propietario está inactivo o eliminado (D11).",
+        "SELECT c.colaborador_id::text AS id FROM public.colaborador c "
+        "JOIN public.usuario u ON u.usuario_id=c.usuario_id "
+        "WHERE c.estado='ACTIVO' AND (u.estado='INACTIVO' OR u.deleted_at IS NOT NULL)",
+    ),
+    Invariant(
         "COMPANY_ACTIVE_WITH_DISABLED_OWNER",
         "warning",
         "Empresa activa cuyo propietario no está activo.",

@@ -141,6 +141,14 @@ _RESOLVE = text(
 )
 _LOCK_TARGET_USER = text("SELECT estado FROM public.usuario WHERE usuario_id=:user_id FOR UPDATE")
 _INACTIVATE_USER = text("UPDATE public.usuario SET estado='INACTIVO' WHERE usuario_id=:user_id")
+_LOCK_COLLABORATOR_FOR_DELETION = text(
+    "SELECT colaborador_id,estado,estado_disponibilidad,visible_marketplace "
+    "FROM public.colaborador WHERE usuario_id=:user_id FOR UPDATE"
+)
+_INACTIVATE_COLLABORATOR = text(
+    "UPDATE public.colaborador SET estado='INACTIVO',estado_disponibilidad='NO_DISPONIBLE',"
+    "visible_marketplace=false,updated_at=clock_timestamp() WHERE colaborador_id=:id"
+)
 _REVOKE_SESSIONS = text(
     """
     UPDATE public.sesion_usuario
@@ -335,6 +343,33 @@ async def resolve_deletion_request(
                 after={"estado": "INACTIVO"},
                 actor_id=actor_id,
             )
+        collaborator = (
+            await session.execute(_LOCK_COLLABORATOR_FOR_DELETION, {"user_id": target_id})
+        ).mappings().one_or_none()
+        if collaborator is not None:
+            before_collaborator = {
+                "estado": collaborator["estado"],
+                "estado_disponibilidad": collaborator["estado_disponibilidad"],
+                "visible_marketplace": collaborator["visible_marketplace"],
+            }
+            after_collaborator = {
+                "estado": "INACTIVO",
+                "estado_disponibilidad": "NO_DISPONIBLE",
+                "visible_marketplace": False,
+            }
+            if before_collaborator != after_collaborator:
+                await session.execute(
+                    _INACTIVATE_COLLABORATOR, {"id": collaborator["colaborador_id"]}
+                )
+                await record_change(
+                    session,
+                    table="colaborador",
+                    record_id=collaborator["colaborador_id"],
+                    action="UPDATE",
+                    before=before_collaborator,
+                    after=after_collaborator,
+                    actor_id=actor_id,
+                )
         await session.execute(_REVOKE_SESSIONS, {"user_id": target_id})
     resolved = _view(
         (

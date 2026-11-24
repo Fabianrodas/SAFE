@@ -36,6 +36,23 @@ async def _cleanup(session: AsyncSession, *user_ids: UUID | None) -> None:
             ),
             {"ids": ids},
         )
+        application_ids = (
+            await session.execute(
+                text(
+                    "SELECT postulacion_id FROM public.colaborador "
+                    "WHERE usuario_id=ANY(:ids)"
+                ),
+                {"ids": ids},
+            )
+        ).scalars().all()
+        await session.execute(
+            text("DELETE FROM public.colaborador WHERE usuario_id=ANY(:ids)"), {"ids": ids}
+        )
+        if application_ids:
+            await session.execute(
+                text("DELETE FROM public.postulacion_profesional WHERE postulacion_id=ANY(:ids)"),
+                {"ids": application_ids},
+            )
         await session.commit()
     for user_id in ids:
         await cleanup_user(session, user_id)
@@ -54,6 +71,38 @@ async def _login(client, email: str) -> str:
 
 def _settings(url: str) -> Settings:
     return Settings(_env_file=None, database_url=url, cookie_secure_override=False)
+
+
+async def _create_active_collaborator_profile(
+    session: AsyncSession, user_id: UUID, email: str
+) -> UUID:
+    application_id = await session.scalar(
+        text(
+            "INSERT INTO public.postulacion_profesional "
+            "(nombres,apellidos,correo,telefono,area_especializacion,especialidad_principal,"
+            "descripcion_profesional,modalidad_atencion,acepta_validacion,acepta_terminos,"
+            "estado,reviewed_at) VALUES ('Eva','Prueba',:email,'+593999111222','Finanzas',"
+            "'Contabilidad','Perfil para prueba de eliminación.',"
+            "CAST('VIRTUAL' AS public.modalidad_atencion_enum),true,true,'APROBADA',now()) "
+            "RETURNING postulacion_id"
+        ),
+        {"email": email},
+    )
+    collaborator_id = await session.scalar(
+        text(
+            "INSERT INTO public.colaborador "
+            "(usuario_id,postulacion_id,area_especializacion,profesion,cv_url,"
+            "descripcion_profesional,modalidad_atencion,tarifa_referencial,"
+            "estado_disponibilidad,visible_marketplace,estado) "
+            "VALUES (:user,:application,'Finanzas','Consultora','private/cv-key',"
+            "'Perfil para prueba de eliminación.',"
+            "CAST('VIRTUAL' AS public.modalidad_atencion_enum),75,'DISPONIBLE',true,'ACTIVO') "
+            "RETURNING colaborador_id"
+        ),
+        {"user": user_id, "application": application_id},
+    )
+    await session.commit()
+    return collaborator_id
 
 
 async def _step_up(session: AsyncSession, admin_id: UUID) -> None:
@@ -252,8 +301,11 @@ async def test_concurrent_requests_create_a_single_pending_row(
 async def test_admin_lists_and_resolves_requests_with_step_up_without_deleting_data(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
-    attended_id, attended_email = await create_user(db_session, role_code="EMPRESA")
-    rejected_id, rejected_email = await create_user(db_session, role_code="COLABORADOR")
+    attended_id, attended_email = await create_user(db_session, role_code="COLABORADOR")
+    rejected_id, rejected_email = await create_user(db_session, role_code="EMPRESA")
+    collaborator_id = await _create_active_collaborator_profile(
+        db_session, attended_id, attended_email
+    )
     admin_id, admin_settings, credentials = await _admin_session(migrated_database, db_session)
     try:
         request_ids: dict[UUID, str] = {}
@@ -286,7 +338,7 @@ async def test_admin_lists_and_resolves_requests_with_step_up_without_deleting_d
             item = page["items"][0]
             assert item["id"] == request_ids[attended_id]
             assert item["usuario"]["correo"] == attended_email
-            assert item["usuario"]["rol"] == "EMPRESA"
+            assert item["usuario"]["rol"] == "COLABORADOR"
             assert item["estado"] == "PENDIENTE"
             assert "password_hash" not in str(page)
             assert (await admin.get(_ADMIN, params={"page_size": 101})).status_code == 422
@@ -369,6 +421,27 @@ async def test_admin_lists_and_resolves_requests_with_step_up_without_deleting_d
             {"id": attended_id},
         )
         assert open_sessions == 0
+        collaborator_state = (
+            await db_session.execute(
+                text(
+                    "SELECT estado,estado_disponibilidad,visible_marketplace "
+                    "FROM public.colaborador WHERE colaborador_id=:id"
+                ),
+                {"id": collaborator_id},
+            )
+        ).one()
+        assert collaborator_state == ("INACTIVO", "NO_DISPONIBLE", False)
+        collaborator_audit = (
+            await db_session.execute(
+                text(
+                    "SELECT accion,valores_anteriores->>'estado' AS previous_state,"
+                    "valores_nuevos->>'estado' AS next_state FROM public.auditoria_cambio "
+                    "WHERE tabla_afectada='colaborador' AND registro_id=:id"
+                ),
+                {"id": collaborator_id},
+            )
+        ).one()
+        assert collaborator_audit == ("UPDATE", "ACTIVO", "INACTIVO")
         resolution = (
             await db_session.execute(
                 text(

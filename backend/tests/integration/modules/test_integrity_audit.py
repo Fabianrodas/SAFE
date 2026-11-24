@@ -130,3 +130,23 @@ async def test_detects_request_lifecycle_violations(
         summary = summarize(findings)
         assert summary["invariants_checked"] == len(INVARIANTS)
         assert summary["errors"] >= 2
+
+
+@pytest.mark.asyncio
+async def test_detects_active_collaborator_owned_by_inactive_account(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    async with _prepared_paid_marketplace(migrated_database, db_session) as fixture:
+        collaborator_id = UUID(str(fixture["professional_id"]))
+        await db_session.execute(
+            text(
+                "UPDATE public.usuario SET estado='INACTIVO' WHERE usuario_id="
+                "(SELECT usuario_id FROM public.colaborador WHERE colaborador_id=:id)"
+            ),
+            {"id": collaborator_id},
+        )
+        await db_session.commit()
+
+        findings = _by_code(await _audit(db_session))
+
+        assert str(collaborator_id) in findings["COLLABORATOR_ACTIVE_WITH_INACTIVE_OWNER"]
