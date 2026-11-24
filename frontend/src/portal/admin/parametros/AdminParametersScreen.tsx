@@ -4,6 +4,7 @@ import {
   createAdminFinancialRecord,
   createAdminNormativeRecord,
   createAdminSimulationRecord,
+  getCompanyOnboardingCatalogs,
   getAdminFinancialCatalog,
   getAdminNormativeCatalog,
   getAdminSimulationCatalog,
@@ -17,6 +18,7 @@ import {
   type AdminNormativeCollection,
   type AdminSimulationCatalog,
   type AdminSimulationCollection,
+  type CompanyOnboardingCatalogs,
 } from '@/api/public'
 import { COLLECTION_TABLE_NAME, useAdminData } from '@/portal/admin/data/AdminDataContext'
 import { AdminDataTable, type AdminTableColumn } from '@/portal/admin/components/data/AdminDataTable'
@@ -117,6 +119,9 @@ export function AdminParametersScreen() {
   const [normativeCatalog, setNormativeCatalog] = useState<AdminNormativeCatalog | null>(null)
   const [financialCatalog, setFinancialCatalog] = useState<AdminFinancialCatalog | null>(null)
   const [simulationCatalog, setSimulationCatalog] = useState<AdminSimulationCatalog | null>(null)
+  const [companyCatalog, setCompanyCatalog] = useState<CompanyOnboardingCatalogs | null>(null)
+  const [companyCatalogLoading, setCompanyCatalogLoading] = useState(true)
+  const [companyCatalogError, setCompanyCatalogError] = useState('')
   const [taxLoading, setTaxLoading] = useState(true)
   const [taxError, setTaxError] = useState('')
   const [financialLoading, setFinancialLoading] = useState(true)
@@ -168,12 +173,32 @@ export function AdminParametersScreen() {
       setSimulationLoading(false)
     }
   }, [])
+  const reloadCompanyCatalog = useCallback(async () => {
+    setCompanyCatalogLoading(true)
+    setCompanyCatalogError('')
+    setCompanyCatalog(null)
+    try {
+      setCompanyCatalog(await getCompanyOnboardingCatalogs())
+    } catch (error) {
+      setCompanyCatalogError(errorMessage(error))
+    } finally {
+      setCompanyCatalogLoading(false)
+    }
+  }, [])
   useEffect(() => {
     let mounted = true
     getAdminNormativeCatalog()
       .then((catalog) => { if (mounted) setNormativeCatalog(catalog) })
       .catch((error: unknown) => { if (mounted) setTaxError(errorMessage(error)) })
       .finally(() => { if (mounted) setTaxLoading(false) })
+    return () => { mounted = false }
+  }, [])
+  useEffect(() => {
+    let mounted = true
+    getCompanyOnboardingCatalogs()
+      .then((catalog) => { if (mounted) setCompanyCatalog(catalog) })
+      .catch((error: unknown) => { if (mounted) setCompanyCatalogError(errorMessage(error)) })
+      .finally(() => { if (mounted) setCompanyCatalogLoading(false) })
     return () => { mounted = false }
   }, [])
   useEffect(() => {
@@ -227,12 +252,45 @@ export function AdminParametersScreen() {
     ],
   }), [areaId, financialCatalog, normativeCatalog, seedData, simulationCatalog])
   const schema = schemaById(entityByArea[area.id])
+  const relationshipData = useMemo<AdminData>(() => ({
+    ...data,
+    industryClusters: (financialCatalog?.clusters ?? []) as AdminData['industryClusters'],
+    economicActivities: (companyCatalog?.actividades_economicas ?? []).map((item) => ({
+      id: item.id,
+      codigo_ciiu: item.codigo,
+      nombre: item.nombre,
+      sector: item.sector,
+      categoria: item.categoria,
+      activo: true,
+    })) as AdminData['economicActivities'],
+    corporateStructures: (companyCatalog?.estructuras_societarias ?? []).map((item) => ({
+      id: item.id,
+      codigo: item.codigo,
+      nombre: item.nombre,
+      tipo_persona: item.tipo_persona,
+      activo: true,
+    })) as AdminData['corporateStructures'],
+    taxpayerTypes: (companyCatalog?.tipos_contribuyente ?? []).map((item) => ({
+      id: item.id,
+      codigo: item.codigo,
+      nombre: item.nombre,
+      tipo_persona: item.tipo_persona,
+      regimen_tributario: item.regimen_tributario,
+      activo: true,
+    })) as AdminData['taxpayerTypes'],
+  }), [companyCatalog, data, financialCatalog])
+  const dialogData = schema.id === 'obligationRules' ? relationshipData : data
+  const ruleReferenceCatalogLoading = schema.id === 'obligationRules'
+    && (companyCatalogLoading || financialLoading)
+  const ruleReferenceCatalogError = schema.id === 'obligationRules'
+    ? companyCatalogError || financialError
+    : ''
   const rows = useMemo(() => {
     const query = normalizeText(deferredSearch)
     const source = getParameterRows(data, schema.id)
     return query ? source.filter((row) => schema.searchKeys.some((key) => normalizeText(row[key]).includes(query))) : source
   }, [data, deferredSearch, schema])
-  const columns: AdminTableColumn<EntityRecord>[] = schema.columns.map((column) => ({ id: column.key, header: column.label, cell: (row) => displayCell(row, column, data) }))
+  const columns: AdminTableColumn<EntityRecord>[] = schema.columns.map((column) => ({ id: column.key, header: column.label, cell: (row) => displayCell(row, column, dialogData) }))
   const relevantTables = useMemo(
     () =>
       new Set(
@@ -348,7 +406,7 @@ export function AdminParametersScreen() {
           <div className="p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h2>{area.label}</h2><p>{area.description}</p></div>
-              <AdminButton variant="primary" onClick={() => setEditing(null)} disabled={catalogLoading || Boolean(catalogError)}>
+              <AdminButton variant="primary" onClick={() => setEditing(null)} disabled={catalogLoading || Boolean(catalogError) || ruleReferenceCatalogLoading || Boolean(ruleReferenceCatalogError)}>
                 <Plus aria-hidden="true" size={15} />Nuevo
               </AdminButton>
             </div>
@@ -361,6 +419,15 @@ export function AdminParametersScreen() {
                 <p>{catalogError}</p>
                 <AdminButton size="sm" onClick={() => void retryCatalog()}>
                   {area.id === 'indicators' ? 'Reintentar catálogo financiero' : area.id === 'simulator' ? 'Reintentar catálogo de simulación' : 'Reintentar'}
+                </AdminButton>
+              </div>
+            ) : null}
+            {ruleReferenceCatalogLoading ? <p role="status" className="mt-3">Cargando catálogos de referencia…</p> : null}
+            {ruleReferenceCatalogError ? (
+              <div className="mt-3" role="alert">
+                <p>{ruleReferenceCatalogError}</p>
+                <AdminButton size="sm" onClick={() => void Promise.all([reloadCompanyCatalog(), reloadFinancialCatalog()])}>
+                  Reintentar catálogos de referencia
                 </AdminButton>
               </div>
             ) : null}
@@ -412,7 +479,7 @@ export function AdminParametersScreen() {
         onClose={() => setEditing(undefined)}
         schema={schema}
         record={editing ?? null}
-        data={data}
+        data={dialogData}
         requiresStepUp={area.id === 'tax' || area.id === 'indicators' || area.id === 'simulator'}
         defaultValues={defaultValues}
         titleOverride={isVersionedEntity && editing ? `Nueva versión de ${schema.singular}` : undefined}

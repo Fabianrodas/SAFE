@@ -6,6 +6,7 @@ import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
 import {
   createAdminFinancialRecord,
   createAdminSimulationRecord,
+  getCompanyOnboardingCatalogs,
   getAdminFinancialCatalog,
   getAdminSimulationCatalog,
   updateAdminFinancialRecord,
@@ -22,6 +23,7 @@ vi.mock('@/api/public', async (importOriginal) => {
     ...original,
     createAdminFinancialRecord: vi.fn(),
     createAdminSimulationRecord: vi.fn(),
+    getCompanyOnboardingCatalogs: vi.fn(),
     getAdminFinancialCatalog: vi.fn(),
     getAdminSimulationCatalog: vi.fn(),
     updateAdminFinancialRecord: vi.fn(),
@@ -63,6 +65,21 @@ beforeEach(() => {
   vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
   vi.mocked(getAdminFinancialCatalog).mockResolvedValue(emptyFinancialCatalog)
   vi.mocked(getAdminSimulationCatalog).mockResolvedValue(emptySimulationCatalog)
+  vi.mocked(getCompanyOnboardingCatalogs).mockResolvedValue({
+    actividades_economicas: [{
+      id: '11111111-1111-4111-8111-111111111111', codigo: 'C1410',
+      nombre: 'Confección de prendas', sector: 'Manufactura', categoria: 'Textil',
+    }],
+    estructuras_societarias: [{
+      id: '22222222-2222-4222-8222-222222222222', codigo: 'SAS',
+      nombre: 'Sociedad por Acciones Simplificada', tipo_persona: 'JURIDICA',
+    }],
+    tipos_contribuyente: [{
+      id: '33333333-3333-4333-8333-333333333333', codigo: 'SOCIEDAD_GENERAL',
+      nombre: 'Sociedad régimen general', tipo_persona: 'JURIDICA', regimen_tributario: 'GENERAL',
+    }],
+    tipos_persona: [], regimenes_tributarios: [], provincias: [], opciones_booleanas: [],
+  })
 })
 
 function renderScreen() {
@@ -76,6 +93,33 @@ function renderScreen() {
 }
 
 describe('AdminParametersScreen', () => {
+  it('uses persisted company catalogs for obligation rule relationships', async () => {
+    vi.mocked(getAdminFinancialCatalog).mockResolvedValue({
+      ...emptyFinancialCatalog,
+      clusters: [{ id: '44444444-4444-4444-8444-444444444444', codigo: 'SERVICIOS', nombre: 'Servicios' }],
+    })
+    const user = userEvent.setup()
+    renderScreen()
+    await screen.findByText('No hay datos tributarios disponibles.')
+    await waitFor(() => expect(getCompanyOnboardingCatalogs).toHaveBeenCalled())
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Reglas de obligación')
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+
+    const dialog = screen.getByRole('dialog')
+    const taxpayer = within(dialog).getByLabelText('Tipo de contribuyente') as HTMLSelectElement
+    const structure = within(dialog).getByLabelText('Estructura societaria') as HTMLSelectElement
+    const activity = within(dialog).getByLabelText('Actividad económica') as HTMLSelectElement
+    const cluster = within(dialog).getByLabelText('Cluster') as HTMLSelectElement
+    expect(taxpayer.querySelector('option[value="33333333-3333-4333-8333-333333333333"]')).not.toBeNull()
+    expect(structure.querySelector('option[value="22222222-2222-4222-8222-222222222222"]')).not.toBeNull()
+    expect(activity.querySelector('option[value="11111111-1111-4111-8111-111111111111"]')).not.toBeNull()
+    expect(cluster.querySelector('option[value="44444444-4444-4444-8444-444444444444"]')).not.toBeNull()
+    expect(taxpayer.querySelector('option[value="tax-001"]')).toBeNull()
+    expect(structure.querySelector('option[value="str-sas"]')).toBeNull()
+    expect(activity.querySelector('option[value="act-001"]')).toBeNull()
+    expect(cluster.querySelector('option[value="clu-serv"]')).toBeNull()
+  })
+
   it('loads and creates a draft scenario through the database API with step-up', async () => {
     const existing = {
       id: 'scenario-db-1', codigo: 'SERVER_SCENARIO', nombre: 'Escenario persistido',
