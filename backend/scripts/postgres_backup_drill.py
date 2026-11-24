@@ -19,7 +19,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import psycopg
 from psycopg import sql
@@ -66,7 +66,7 @@ def _source_connection_parameters(url: URL) -> dict[str, Any]:
     }
 
 
-def _local_connection_parameters(*, host: Path, port: int, database: str) -> dict[str, Any]:
+def _local_connection_parameters(*, host: str | Path, port: int, database: str) -> dict[str, Any]:
     return {
         "dbname": database,
         "user": "postgres",
@@ -75,6 +75,34 @@ def _local_connection_parameters(*, host: Path, port: int, database: str) -> dic
         "sslmode": "disable",
         "connect_timeout": 5,
     }
+
+
+def _initdb_command(
+    *, executable: str, data_dir: Path, host_auth: Literal["reject", "trust"] = "reject"
+) -> list[str]:
+    """Initialize a portable temporary cluster independent of the caller's locale."""
+    return [
+        executable,
+        "--pgdata",
+        str(data_dir),
+        "--username=postgres",
+        "--auth-local=trust",
+        f"--auth-host={host_auth}",
+        "--no-sync",
+        "--locale=C",
+    ]
+
+
+@contextmanager
+def _temporary_restore_paths(backup_dir: Path) -> Iterator[tuple[Path, Path]]:
+    """Use sibling paths so Windows initdb can create its data directory directly."""
+    with (
+        tempfile.TemporaryDirectory(prefix="safe-prod12-restore-", dir=backup_dir) as data_root,
+        tempfile.TemporaryDirectory(prefix="safe-prod12-socket-", dir=backup_dir) as socket_root,
+    ):
+        data_dir = Path(data_root)
+        data_dir.rmdir()
+        yield data_dir, Path(socket_root)
 
 
 @contextmanager
@@ -130,14 +158,23 @@ def _postgres_environment(url: URL) -> dict[str, str]:
 
 
 def _start_postgres_command(
-    *, executable: str, data_dir: Path, socket_dir: Path, port: int, log_path: Path
+    *,
+    executable: str,
+    data_dir: Path,
+    socket_dir: Path,
+    port: int,
+    log_path: Path,
+    host: Literal["127.0.0.1"] | None = None,
 ) -> list[str]:
-    options = (
-        "-c listen_addresses='' "
-        f"-c unix_socket_directories='{socket_dir}' "
-        "-c unix_socket_permissions=0700 "
-        f"-p {port}"
-    )
+    if host is None:
+        options = (
+            "-c listen_addresses='' "
+            f"-c unix_socket_directories='{socket_dir}' "
+            "-c unix_socket_permissions=0700 "
+            f"-p {port}"
+        )
+    else:
+        options = f"-c listen_addresses='{host}' -p {port}"
     return [
         executable,
         "--pgdata",
@@ -189,28 +226,21 @@ def run_backup_drill(database_url: str, backup_dir: Path) -> dict[str, object]:
     manifest_path.write_text(f"{checksum}  {archive_path.name}\n", encoding="utf-8")
     os.chmod(manifest_path, 0o600)
 
-    with tempfile.TemporaryDirectory(prefix="safe-prod12-restore-") as temporary_dir:
-        root = Path(temporary_dir)
-        data_dir = root / "data"
-        socket_dir = root / "socket"
-        socket_dir.mkdir(mode=0o700)
+    with _temporary_restore_paths(backup_dir) as (data_dir, socket_dir):
+        tcp_host: Literal["127.0.0.1"] | None = "127.0.0.1" if os.name == "nt" else None
         _run(
-            [
-                tools["initdb"],
-                "--pgdata",
-                str(data_dir),
-                "--username=postgres",
-                "--auth-local=trust",
-                "--auth-host=reject",
-                "--no-sync",
-            ]
+            _initdb_command(
+                executable=tools["initdb"],
+                data_dir=data_dir,
+                host_auth="trust" if tcp_host is not None else "reject",
+            )
         )
 
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
 
-        server_log = root / "postgres.log"
+        server_log = socket_dir / "postgres.log"
         server_start_attempted = False
         try:
             server_start_attempted = True
@@ -221,13 +251,15 @@ def run_backup_drill(database_url: str, backup_dir: Path) -> dict[str, object]:
                     socket_dir=socket_dir,
                     port=port,
                     log_path=server_log,
+                    host=tcp_host,
                 )
             )
+            connection_host = tcp_host or str(socket_dir)
             restore_env = {
                 key: value for key, value in os.environ.items() if not key.startswith("PG")
             }
             restore_env.update(
-                {"PGHOST": str(socket_dir), "PGPORT": str(port), "PGUSER": "postgres"}
+                {"PGHOST": connection_host, "PGPORT": str(port), "PGUSER": "postgres"}
             )
             _run([tools["createdb"], "--maintenance-db=postgres", "safe_restore"], env=restore_env)
             _run(
@@ -242,7 +274,9 @@ def run_backup_drill(database_url: str, backup_dir: Path) -> dict[str, object]:
                 env=restore_env,
             )
             restored_counts = _database_counts(
-                _local_connection_parameters(host=socket_dir, port=port, database="safe_restore")
+                _local_connection_parameters(
+                    host=connection_host, port=port, database="safe_restore"
+                )
             )
         finally:
             if server_start_attempted:

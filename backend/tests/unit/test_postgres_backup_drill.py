@@ -5,9 +5,11 @@ from sqlalchemy.engine import make_url
 
 from scripts.postgres_backup_drill import (
     _clean_libpq_environment,
+    _initdb_command,
     _postgres_environment,
     _source_connection_parameters,
     _start_postgres_command,
+    _temporary_restore_paths,
     validate_source_url,
 )
 
@@ -63,6 +65,47 @@ def test_temporary_postgres_start_redirects_server_log(tmp_path) -> None:
     assert command[0] == "/usr/bin/pg_ctl"
     assert "--log" in command
     assert str(tmp_path / "postgres.log") in command
+
+
+def test_temporary_postgres_can_bind_only_loopback_for_windows(tmp_path) -> None:
+    command = _start_postgres_command(
+        executable="C:/PostgreSQL/bin/pg_ctl.exe",
+        data_dir=tmp_path / "data",
+        socket_dir=tmp_path / "socket",
+        port=54321,
+        log_path=tmp_path / "postgres.log",
+        host="127.0.0.1",
+    )
+
+    options = command[command.index("--options") + 1]
+    assert "listen_addresses='127.0.0.1'" in options
+    assert "unix_socket_directories" not in options
+
+
+def test_temporary_postgres_allows_auth_only_for_loopback_tcp(tmp_path) -> None:
+    command = _initdb_command(
+        executable="C:/PostgreSQL/bin/initdb.exe", data_dir=tmp_path / "data", host_auth="trust"
+    )
+
+    assert "--auth-host=trust" in command
+
+
+def test_temporary_postgres_init_uses_stable_locale(tmp_path) -> None:
+    command = _initdb_command(executable="/usr/bin/initdb", data_dir=tmp_path / "data")
+
+    assert command[0] == "/usr/bin/initdb"
+    assert "--locale=C" in command
+
+
+def test_restore_paths_are_sibling_directories_under_private_backup_dir(tmp_path) -> None:
+    with _temporary_restore_paths(tmp_path) as (data_dir, socket_dir):
+        assert data_dir.parent == tmp_path
+        assert not data_dir.exists()
+        assert socket_dir.parent == tmp_path
+        assert socket_dir.is_dir()
+
+    assert not data_dir.exists()
+    assert not socket_dir.exists()
 
 
 def test_source_count_connection_pins_loopback_despite_pg_environment(
