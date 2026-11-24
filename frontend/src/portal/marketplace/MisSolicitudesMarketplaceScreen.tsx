@@ -1,7 +1,17 @@
 import { ArrowLeft, CalendarClock, CircleAlert, Mail, MapPin, Phone, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ApiRequestError, createMarketplaceCompanyReview, getMarketplaceRequest, getMarketplaceRequests } from '@/api/public'
+import {
+  ApiRequestError,
+  createMarketplaceCheckoutIntent,
+  createMarketplaceCompanyReview,
+  getMarketplacePaymentStatus,
+  getMarketplaceRequest,
+  getMarketplaceRequests,
+  simulateMarketplacePaymentEvent,
+  type MarketplacePaymentEventType,
+  type MarketplacePaymentStatusResponse,
+} from '@/api/public'
 import type {
   MarketplaceCompanyRequestDto,
   MarketplaceRequestState,
@@ -124,15 +134,110 @@ function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
   )
 }
 
-function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
+function RequestDetail({ request, onPaymentUpdated }: {
+  request: MarketplaceCompanyRequestDto
+  onPaymentUpdated: () => void
+}) {
   const contactReleased = request.contacto_profesional !== null
-  const holdExpired =
-    request.estado === 'PENDIENTE_PAGO' && request.hold_expira_at !== null && !request.hold_vigente
+  const [paymentStatus, setPaymentStatus] = useState<MarketplacePaymentStatusResponse | null>(null)
+  const [paymentError, setPaymentError] = useState('')
+  const [paymentErrorCode, setPaymentErrorCode] = useState('')
+  const [paymentSuccess, setPaymentSuccess] = useState('')
+  const [paymentBusy, setPaymentBusy] = useState(false)
+  const paymentKeyRef = useRef(crypto.randomUUID())
+  const status = paymentStatus?.solicitud_estado ?? request.estado
+  const holdExpiresAt = paymentStatus?.hold_expira_at ?? request.hold_expira_at
+  const holdIsValid = paymentStatus?.hold_vigente ?? request.hold_vigente
+  const payment = paymentStatus?.pago ?? request.pago
+  const holdExpired = status === 'PENDIENTE_PAGO' && holdExpiresAt !== null && !holdIsValid
+  const canContinuePayment = status === 'PENDIENTE_PAGO' && holdIsValid
   const [rating, setRating] = useState('5')
   const [comment, setComment] = useState('')
   const [review, setReview] = useState(request.resena ?? null)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [reviewSending, setReviewSending] = useState(false)
+
+  const startPayment = async () => {
+    if (paymentBusy || !canContinuePayment) return
+    setPaymentBusy(true)
+    setPaymentError('')
+    setPaymentErrorCode('')
+    setPaymentSuccess('')
+    if (payment?.estado === 'RECHAZADO') paymentKeyRef.current = crypto.randomUUID()
+    try {
+      const current = await createMarketplaceCheckoutIntent(request.id, paymentKeyRef.current)
+      setPaymentStatus(current)
+      if (current.solicitud_estado === 'ENVIADA') {
+        setPaymentSuccess('Solicitud enviada al profesional.')
+        onPaymentUpdated()
+      }
+    } catch (error) {
+      const message = error instanceof ApiRequestError
+        ? error.message
+        : 'No pudimos iniciar el pago. Intenta nuevamente.'
+      const code = error instanceof ApiRequestError ? error.code : ''
+      try {
+        const current = await getMarketplacePaymentStatus(request.id)
+        setPaymentStatus(current)
+        if (current.pago?.estado === 'PENDIENTE' || current.solicitud_estado === 'ENVIADA') {
+          setPaymentError('')
+          setPaymentErrorCode('')
+          if (current.solicitud_estado === 'ENVIADA') onPaymentUpdated()
+        } else {
+          setPaymentError(message)
+          setPaymentErrorCode(code)
+          if (!current.hold_vigente) onPaymentUpdated()
+        }
+      } catch {
+        setPaymentError(message)
+        setPaymentErrorCode(code)
+      }
+    } finally {
+      setPaymentBusy(false)
+    }
+  }
+
+  const refreshPaymentStatus = async () => {
+    if (paymentBusy) return
+    setPaymentBusy(true)
+    setPaymentError('')
+    try {
+      const current = await getMarketplacePaymentStatus(request.id)
+      setPaymentStatus(current)
+      if (current.solicitud_estado === 'ENVIADA' || !current.hold_vigente) onPaymentUpdated()
+    } catch (error) {
+      setPaymentError(error instanceof ApiRequestError
+        ? error.message
+        : 'No pudimos actualizar el estado del pago.')
+    } finally {
+      setPaymentBusy(false)
+    }
+  }
+
+  const submitPaymentEvent = async (type: MarketplacePaymentEventType) => {
+    const paymentId = paymentStatus?.pago?.id
+    if (paymentBusy || !paymentId) return
+    setPaymentBusy(true)
+    setPaymentError('')
+    setPaymentErrorCode('')
+    try {
+      const current = await simulateMarketplacePaymentEvent(paymentId, type)
+      setPaymentStatus(current)
+      if (current.solicitud_estado === 'ENVIADA') {
+        setPaymentSuccess('Solicitud enviada al profesional.')
+        onPaymentUpdated()
+      } else if (current.pago?.estado === 'RECHAZADO') {
+        paymentKeyRef.current = crypto.randomUUID()
+        setPaymentError('El pago de prueba fue rechazado. La solicitud no se envió; puedes intentarlo de nuevo mientras siga vigente la retención.')
+      }
+    } catch (error) {
+      setPaymentError(error instanceof ApiRequestError
+        ? error.message
+        : 'No pudimos simular el resultado del pago. Intenta nuevamente.')
+    } finally {
+      setPaymentBusy(false)
+    }
+  }
 
   const submitReview = async () => {
     if (reviewSending) return
@@ -163,7 +268,7 @@ function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
               {request.profesional.nombres} {request.profesional.apellidos} · {request.profesional.profesion}
             </p>
           </div>
-          <StatusBadge state={request.estado} holdExpired={holdExpired} />
+          <StatusBadge state={status} holdExpired={holdExpired} />
         </div>
         {holdExpired && (
           <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950">
@@ -200,7 +305,7 @@ function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
         </dl>
       </Card>
 
-      {request.pago && (
+      {payment && (
         <Card as="section" aria-labelledby="request-payment-heading">
           <h2 id="request-payment-heading" className="text-sm font-semibold text-ink-900">
             Estado del pago
@@ -208,20 +313,81 @@ function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
           <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-xs text-ink-500">Resultado</dt>
-              <dd className="font-medium text-ink-900">{request.pago.estado}</dd>
+              <dd className="font-medium text-ink-900">{payment.estado}</dd>
             </div>
             <div>
               <dt className="text-xs text-ink-500">Total</dt>
-              <dd className="font-medium text-ink-900">{formatMoney(request.pago.monto)}</dd>
+              <dd className="font-medium text-ink-900">{formatMoney(payment.monto)}</dd>
             </div>
             <div>
               <dt className="text-xs text-ink-500">Comisión registrada</dt>
               <dd className="font-medium text-ink-900">
-                {formatMoney(request.pago.comision)} ({request.pago.comision_porcentaje}%)
+                {formatMoney(payment.comision)} ({payment.comision_porcentaje}%)
               </dd>
             </div>
           </dl>
         </Card>
+      )}
+
+      {canContinuePayment && (
+        <Card as="section" aria-labelledby="request-payment-continuation-heading" className="space-y-3">
+          <h2 id="request-payment-continuation-heading" className="text-sm font-semibold text-ink-900">
+            Completa el pago para enviar esta solicitud
+          </h2>
+          {holdExpiresAt && (
+            <p className="text-sm text-ink-600">
+              El horario se retiene hasta {formatAppointmentDate(holdExpiresAt, request.profesional.zona_horaria)}.
+            </p>
+          )}
+          {paymentSuccess && <p role="status" className="text-sm text-emerald-800">{paymentSuccess}</p>}
+          {paymentError && (
+            <div role="alert" className="space-y-2 text-sm text-red-700">
+              <p>{paymentError}</p>
+              {paymentErrorCode === 'PAYMENT_METHOD_REQUIRED' && (
+                <Link to="/app/plan/metodos-pago" className="font-semibold underline">
+                  Administrar métodos de pago
+                </Link>
+              )}
+            </div>
+          )}
+          {paymentStatus?.pago?.estado === 'PENDIENTE' && paymentStatus.simulacion_permitida && (
+            <div className="space-y-3">
+              <p className="rounded-lg border border-amber-brand/40 bg-amber-soft px-3 py-2 text-sm text-ink-700">
+                Modo de pruebas SAFE_MOCK. No se realiza un cobro real.
+              </p>
+              <p className="text-sm font-semibold text-ink-900">Total: {formatMoney(paymentStatus.pago.monto)}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" disabled={paymentBusy} onClick={() => void submitPaymentEvent('payment.failed')}>
+                  Simular pago rechazado (SAFE_MOCK)
+                </Button>
+                <Button type="button" disabled={paymentBusy} onClick={() => void submitPaymentEvent('payment.succeeded')}>
+                  {paymentBusy ? 'Procesando…' : 'Simular pago aprobado (SAFE_MOCK)'}
+                </Button>
+              </div>
+            </div>
+          )}
+          {paymentStatus?.pago?.estado === 'PENDIENTE' && !paymentStatus.simulacion_permitida && (
+            <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-ink-700">
+              <span>El pago está pendiente de confirmación.</span>
+              <Button type="button" variant="outline" disabled={paymentBusy} onClick={() => void refreshPaymentStatus()}>
+                {paymentBusy ? 'Actualizando…' : 'Actualizar estado'}
+              </Button>
+            </div>
+          )}
+          {paymentStatus?.solicitud_estado === 'ENVIADA' && !paymentSuccess && (
+            <p role="status" className="text-sm text-emerald-800">Solicitud enviada al profesional.</p>
+          )}
+          {paymentStatus?.pago?.estado === 'RECHAZADO' && (
+            <p role="status" className="text-sm text-red-700">El pago anterior fue rechazado. Puedes volver a intentarlo mientras la retención siga vigente.</p>
+          )}
+          <Button type="button" variant={payment ? 'outline' : 'default'} disabled={paymentBusy} onClick={() => void startPayment()}>
+            {paymentBusy ? 'Procesando…' : payment?.estado === 'RECHAZADO' ? 'Reintentar pago' : 'Continuar pago'}
+          </Button>
+        </Card>
+      )}
+
+      {paymentSuccess && !canContinuePayment && (
+        <Card role="status" className="text-sm text-emerald-800">{paymentSuccess}</Card>
       )}
 
       <Card as="section" aria-labelledby="request-appointment-heading">
@@ -304,7 +470,7 @@ function RequestDetail({ request }: { request: MarketplaceCompanyRequestDto }) {
         )}
       </Card>
 
-      {request.estado === 'FINALIZADA' && (
+      {status === 'FINALIZADA' && (
         <Card as="section" aria-labelledby="request-review-heading" className="space-y-3">
           <h2 id="request-review-heading" className="text-sm font-semibold text-ink-900">Reseña del servicio</h2>
           {review ? (
@@ -466,7 +632,7 @@ export function MisSolicitudesMarketplaceScreen() {
               </Button>
             </Card>
           ) : detail ? (
-            <RequestDetail key={detail.id} request={detail} />
+            <RequestDetail key={detail.id} request={detail} onPaymentUpdated={retryLoad} />
           ) : (
             <Card role="status">No encontramos esta solicitud.</Card>
           )}

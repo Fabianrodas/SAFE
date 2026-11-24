@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
-import type { MarketplaceCompanyRequestDto } from '@/api/public'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiRequestError, type MarketplaceCompanyRequestDto, type MarketplacePaymentStatusResponse } from '@/api/public'
 
-const { request } = vi.hoisted(() => ({ request: {
+const mocks = vi.hoisted(() => ({ request: {
   id: 'legacy-1',
   estado: 'ENVIADA',
   fecha_preferida: null,
@@ -23,18 +24,36 @@ const { request } = vi.hoisted(() => ({ request: {
   cita: null,
   contacto_profesional: null,
   resena: null,
-} as unknown as MarketplaceCompanyRequestDto }))
+} as unknown as MarketplaceCompanyRequestDto,
+createCheckout: vi.fn(),
+getPaymentStatus: vi.fn(),
+simulatePayment: vi.fn(),
+}))
+
+const { request } = mocks
 
 vi.mock('@/portal/PortalDataContext', () => ({
   usePortalData: () => ({ empresaActivaId: 'company-1', companyContextLoading: false, companyContextUnavailable: false }),
 }))
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
-  getMarketplaceRequests: vi.fn().mockResolvedValue({ items: [request], total: 1, page: 1, page_size: 10, total_pages: 1 }),
-  getMarketplaceRequest: vi.fn().mockResolvedValue(request),
+  createMarketplaceCheckoutIntent: mocks.createCheckout,
+  getMarketplacePaymentStatus: mocks.getPaymentStatus,
+  getMarketplaceRequests: vi.fn().mockResolvedValue({ items: [mocks.request], total: 1, page: 1, page_size: 10, total_pages: 1 }),
+  getMarketplaceRequest: vi.fn().mockResolvedValue(mocks.request),
+  simulateMarketplacePaymentEvent: mocks.simulatePayment,
 }))
 
 import { MisSolicitudesMarketplaceScreen } from './MisSolicitudesMarketplaceScreen'
+
+beforeEach(() => {
+  Object.assign(request, {
+    estado: 'ENVIADA', hold_expira_at: null, hold_vigente: false, pago: null,
+  })
+  mocks.createCheckout.mockReset()
+  mocks.getPaymentStatus.mockReset()
+  mocks.simulatePayment.mockReset()
+})
 
 function renderAt(path: string) {
   return render(
@@ -70,6 +89,8 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
 
     expect(await screen.findByText('Retención vencida')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/el horario volvió a estar disponible/i)
+    expect(screen.queryByRole('button', { name: 'Continuar pago' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reintentar pago' })).not.toBeInTheDocument()
   })
 
   it('labels an expired payment hold in the request list', async () => {
@@ -81,5 +102,90 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
     renderAt('/app/marketplace/solicitudes')
 
     expect(await screen.findByText('Retención vencida')).toBeInTheDocument()
+  })
+
+  it('retoma un pago pendiente y puede enviar la solicitud desde el seguimiento', async () => {
+    const user = userEvent.setup()
+    const pending: MarketplacePaymentStatusResponse = {
+      solicitud_id: 'legacy-1', solicitud_estado: 'PENDIENTE_PAGO',
+      hold_expira_at: '2099-11-08T10:10:00Z', hold_vigente: true, simulacion_permitida: true,
+      pago: {
+        id: 'payment-1', estado: 'PENDIENTE', monto: '45.00', moneda: 'USD',
+        comision_porcentaje: '0.00', comision: '0.00', neto_profesional: '45.00',
+        proveedor: 'SAFE_MOCK', fecha_intento: '2026-11-08T10:00:00Z',
+        fecha_confirmacion: null, contacto_liberado_at: null,
+      },
+    }
+    const sent: MarketplacePaymentStatusResponse = {
+      ...pending,
+      solicitud_estado: 'ENVIADA',
+      pago: { ...pending.pago!, estado: 'APROBADO', fecha_confirmacion: '2026-11-08T10:01:00Z' },
+    }
+    Object.assign(request, {
+      estado: 'PENDIENTE_PAGO', hold_expira_at: pending.hold_expira_at, hold_vigente: true,
+      pago: pending.pago,
+    })
+    mocks.createCheckout.mockRejectedValueOnce(new ApiRequestError(
+      'Ya hay un pago pendiente.', 'MARKETPLACE_PAYMENT_ALREADY_PENDING', 409,
+    ))
+    mocks.getPaymentStatus.mockResolvedValueOnce(pending)
+    mocks.simulatePayment.mockImplementationOnce(async () => {
+      Object.assign(request, { estado: 'ENVIADA', pago: sent.pago })
+      return sent
+    })
+    renderAt('/app/marketplace/solicitudes/legacy-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar pago' }))
+    expect(mocks.createCheckout).toHaveBeenCalledWith('legacy-1', expect.any(String))
+    expect(await screen.findByText('Modo de pruebas SAFE_MOCK. No se realiza un cobro real.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }))
+
+    expect(mocks.simulatePayment).toHaveBeenCalledWith('payment-1', 'payment.succeeded')
+    expect(await screen.findByText('Enviada al profesional')).toBeInTheDocument()
+  })
+
+  it('enlaza a métodos de pago cuando falta el método predeterminado', async () => {
+    const user = userEvent.setup()
+    Object.assign(request, {
+      estado: 'PENDIENTE_PAGO', hold_expira_at: '2099-11-08T10:10:00Z', hold_vigente: true, pago: null,
+    })
+    mocks.createCheckout.mockRejectedValueOnce(new ApiRequestError(
+      'Agrega un método de pago vigente y predeterminado.', 'PAYMENT_METHOD_REQUIRED', 409,
+    ))
+    mocks.getPaymentStatus.mockResolvedValueOnce({
+      solicitud_id: 'legacy-1', solicitud_estado: 'PENDIENTE_PAGO',
+      hold_expira_at: '2099-11-08T10:10:00Z', hold_vigente: true, simulacion_permitida: true, pago: null,
+    } satisfies MarketplacePaymentStatusResponse)
+    renderAt('/app/marketplace/solicitudes/legacy-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar pago' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agrega un método de pago vigente y predeterminado.')
+    expect(screen.getByRole('link', { name: 'Administrar métodos de pago' })).toHaveAttribute('href', '/app/plan/metodos-pago')
+  })
+
+  it('permite reintentar un pago rechazado mientras la retención siga vigente', async () => {
+    const user = userEvent.setup()
+    const pending: MarketplacePaymentStatusResponse = {
+      solicitud_id: 'legacy-1', solicitud_estado: 'PENDIENTE_PAGO',
+      hold_expira_at: '2099-11-08T10:10:00Z', hold_vigente: true, simulacion_permitida: true,
+      pago: {
+        id: 'payment-2', estado: 'PENDIENTE', monto: '45.00', moneda: 'USD',
+        comision_porcentaje: '0.00', comision: '0.00', neto_profesional: '45.00',
+        proveedor: 'SAFE_MOCK', fecha_intento: '2026-11-08T10:00:00Z',
+        fecha_confirmacion: null, contacto_liberado_at: null,
+      },
+    }
+    Object.assign(request, {
+      estado: 'PENDIENTE_PAGO', hold_expira_at: pending.hold_expira_at, hold_vigente: true,
+      pago: { ...pending.pago!, estado: 'RECHAZADO' },
+    })
+    mocks.createCheckout.mockResolvedValueOnce(pending)
+    renderAt('/app/marketplace/solicitudes/legacy-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Reintentar pago' }))
+
+    expect(mocks.createCheckout).toHaveBeenCalledWith('legacy-1', expect.any(String))
+    expect(await screen.findByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' })).toBeInTheDocument()
   })
 })
