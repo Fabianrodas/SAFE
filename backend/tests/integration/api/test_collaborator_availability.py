@@ -262,6 +262,59 @@ async def test_schedule_cannot_reference_another_collaborators_window(
 
 
 @pytest.mark.asyncio
+async def test_removing_last_schedule_while_available_hides_marketplace_profile(
+    own_profile: tuple[uuid.UUID, str, uuid.UUID, str],
+    db_session: AsyncSession,
+) -> None:
+    user_id, email, _, database_url = own_profile
+    settings = Settings(_env_file=None, database_url=database_url, cookie_secure_override=False)
+    async with api_client(settings) as client:
+        csrf = await _login(client, email)
+        service = await client.post(
+            "/api/v1/collaborators/me/services",
+            json={
+                "nombre": "Asesoría QA",
+                "duracion_estimada_minutos": 60,
+                "tarifa_referencial": "75.00",
+                "modalidad": "VIRTUAL",
+            },
+            headers={"X-CSRF-Token": csrf, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert service.status_code == 201, service.text
+        enabled = await _patch(
+            client,
+            {
+                "estado_disponibilidad": "DISPONIBLE",
+                "disponibilidad_version": 0,
+                "horarios_disponibilidad": [
+                    _window("09:00", "10:00", day=1, mode="VIRTUAL"),
+                ],
+            },
+        )
+        assert enabled.status_code == 200, enabled.text
+        assert enabled.json()["estado_disponibilidad"] == "DISPONIBLE"
+
+        cleared = await _patch(
+            client,
+            {"disponibilidad_version": 1, "horarios_disponibilidad": []},
+        )
+
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["estado_disponibilidad"] == "NO_DISPONIBLE"
+    states = (
+        await db_session.execute(
+            text(
+                "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
+                "WHERE usuario_id=:id"
+            ),
+            {"id": user_id},
+        )
+    ).mappings().one()
+    assert states["estado_disponibilidad"] == "NO_DISPONIBLE"
+    assert states["visible_marketplace"] is False
+
+
+@pytest.mark.asyncio
 async def test_database_exclusion_is_a_last_defense_for_direct_writes(
     own_profile: tuple[uuid.UUID, str, uuid.UUID, str], db_session: AsyncSession
 ) -> None:

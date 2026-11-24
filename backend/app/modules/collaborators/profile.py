@@ -382,6 +382,18 @@ async def update_own_collaborator_profile(
                 )
         collaborator_updates["visible_marketplace"] = requested_availability_state == "DISPONIBLE"
 
+    if (
+        availability_requested
+        and requested_availability_state != "DISPONIBLE"
+        and not proposed_windows
+        and (
+            current["estado_disponibilidad"] != "NO_DISPONIBLE"
+            or current["visible_marketplace"]
+        )
+    ):
+        collaborator_updates["estado_disponibilidad"] = "NO_DISPONIBLE"
+        collaborator_updates["visible_marketplace"] = False
+
     if user_updates:
         await session.execute(
             update(_USER_TABLE)
