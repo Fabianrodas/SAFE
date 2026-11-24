@@ -179,4 +179,12 @@ async def run_outbox_once(
             succeeded += 1
         else:
             failed += 1
+    if succeeded or failed:
+        logger.info(
+            "Procesamiento de outbox completado.",
+            extra={
+                "event": "outbox_batch_completed",
+                "context": {"succeeded": succeeded, "failed": failed},
+            },
+        )
     return succeeded, failed

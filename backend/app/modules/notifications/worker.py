@@ -150,6 +150,9 @@ async def run() -> None:
     adapter = build_email_adapter(settings)
     if adapter is None:
         raise RuntimeError("El worker necesita un transporte de correo (SAFE_EMAIL_BACKEND).")
+    logger.info(
+        "Worker de notificaciones iniciado.", extra={"event": "notifications_worker_started"}
+    )
 
     async def deliver(session: AsyncSession, event: OutboxEvent) -> None:
         await _deliver_notification_email(session, event, adapter)

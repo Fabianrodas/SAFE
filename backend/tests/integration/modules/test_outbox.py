@@ -1,5 +1,8 @@
 """Transactional outbox contract against disposable PostgreSQL."""
 
+import logging
+from uuid import uuid4
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -78,5 +81,34 @@ async def test_worker_retries_failed_handler_without_leaking_exception(db_sessio
     assert state.status == "PENDING"
     assert state.attempts == 1
     assert state.last_error_code == "HANDLER_FAILED"
+    await db_session.execute(text("DELETE FROM public.outbox_event WHERE id=:id"), {"id": event_id})
+    await db_session.commit()
+
+
+async def test_worker_logs_batch_counts_without_event_payload(db_session, caplog) -> None:
+    event_id = await enqueue_outbox_event(
+        db_session,
+        event_type="test.success",
+        idempotency_key=f"test:worker:success:{uuid4()}",
+        payload={"private": "do-not-log"},
+    )
+    await db_session.commit()
+    assert event_id is not None
+
+    async def succeed(session, event) -> None:
+        return None
+
+    caplog.set_level(logging.INFO, logger="app.modules.notifications.outbox")
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    succeeded, _failed = await run_outbox_once(factory, {"test.success": succeed})
+
+    assert succeeded >= 1
+    summary = next(
+        record
+        for record in caplog.records
+        if getattr(record, "event", None) == "outbox_batch_completed"
+    )
+    assert summary.context["succeeded"] >= 1
+    assert "do-not-log" not in summary.getMessage()
     await db_session.execute(text("DELETE FROM public.outbox_event WHERE id=:id"), {"id": event_id})
     await db_session.commit()
