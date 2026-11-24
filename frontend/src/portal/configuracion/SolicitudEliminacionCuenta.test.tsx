@@ -33,7 +33,9 @@ describe('SolicitudEliminacionCuenta', () => {
     vi.mocked(createAccountDeletionRequest).mockResolvedValue(pendiente)
     render(<SolicitudEliminacionCuenta />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar cuenta' }))
+    const abrirSolicitud = await screen.findByRole('button', { name: 'Eliminar cuenta' })
+    await waitFor(() => expect(abrirSolicitud).toBeEnabled())
+    fireEvent.click(abrirSolicitud)
     const enviar = screen.getByRole('button', { name: 'Enviar solicitud' })
     expect(enviar).toBeDisabled()
     expect(screen.getByText(/Tu cuenta seguirá activa/)).toBeInTheDocument()
