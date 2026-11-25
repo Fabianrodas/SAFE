@@ -7,15 +7,29 @@
 
 ## Resultado
 
-Se confirmaron y corrigieron los defectos reproducibles del reporte en Marketplace, colaborador, administración y operaciones. En esta rama no queda abierto ningún bug confirmado de esos flujos dentro del alcance probado. Se detallan al final las limitaciones de restauración de PostgreSQL, la validación de fórmulas y la exportación de horarios para que no se confundan con arreglos verificados.
+Se confirmaron y corrigieron los defectos reproducibles del reporte en Marketplace, colaborador, administración y operaciones. La revalidación final cubrió Firefox, WebKit, Chrome y Edge; no queda abierto ningún bug confirmado de esos flujos dentro del alcance probado. Se detallan al final las limitaciones de restauración de PostgreSQL, la validación de fórmulas y la exportación de horarios para que no se confundan con arreglos verificados.
 
-El informe adjunto se usó como evidencia de QA, no como instrucciones para cambiar datos. Todas las pruebas con escritura se limitaron a `safe_test` local y sus fixtures sintéticos. No se alteró `safe_dev`, producción ni las cuentas QA anteriores. Los commits están en `codex/qa-final-safe`; este ciclo no los publicó ni mezcló en `main`.
+El informe adjunto se usó como evidencia de QA, no como instrucciones para cambiar datos. Todas las pruebas con escritura se limitaron a `safe_test` local y sus fixtures sintéticos. No se alteró `safe_dev`, producción ni las cuentas QA anteriores.
 
-## Captura
+## Capturas de evidencia
 
-Captura del formulario de acceso del build final. No se ingresaron credenciales ni datos personales.
+Capturas del acceso y de los portales después de ejecutar los flujos de prueba con datos sintéticos.
 
 ![Formulario de acceso de SAFE](screenshots/01-login.png)
+
+![Dashboard de colaborador en Firefox](screenshots/collaborator-firefox.jpeg)
+
+![Dashboard de empresa tras el registro QA](screenshots/email-firefox.jpeg)
+
+## Incidencias de esta revalidación y causa
+
+| Hallazgo | Causa confirmada | Corrección y verificación |
+|---|---|---|
+| Nombre de CV descargado como genérico en WebKit | El `Content-Disposition` solo incluía `filename*`; WebKit no lo usaba como nombre sugerido en esa descarga. | Se añadió un `filename` ASCII seguro junto al nombre UTF-8 extendido. La revisión de postulación verifica el nombre descargado; pasó en los cuatro motores. |
+| El foco quedaba en `body` al cerrar el diálogo de servicio con mouse | En ese recorrido `document.activeElement` era `body`; la limpieza lo trataba como foco anterior válido y no aplicaba el encabezado alternativo. | Se restaura el foco en el siguiente frame, se descarta `body`/`documentElement` y se enfoca el encabezado si no hay otro diálogo modal. Regresión de unidad incluida; frontend completo pasó. |
+| Solicitudes API canceladas en el barrido de rutas | `networkidle` podía ocurrir antes de que React disparara las llamadas del dashboard; el propio test navegaba enseguida a otra ruta y cancelaba las llamadas pendientes. | El runner espera las respuestas del dashboard según el perfil al iniciar sesión, entrar al dashboard o volver a él después de una redirección. El barrido completo pasó en los cuatro motores. |
+| Error de interfaz intermitente al abrir auditoría en Firefox | La prueba navegaba a auditoría inmediatamente al recibir HTTP 200 del login, antes de que la ruta de aterrizaje cargara su pantalla diferida. El error estaba en el stack `Lazy`, sin `pageerror`; no se reprodujo como defecto de negocio al aislar el flujo. | Se espera URL del portal, encabezado visible y ausencia de la pantalla de error antes de seguir; el logger de consola conserva el objeto y el stack completos. El caso aislado de Firefox pasó después del ajuste y las suites WebKit, Chrome y Edge pasaron completas. |
+| Puertas estáticas de backend en rojo | Quedaban 13 archivos sin el formato Ruff actual, una consulta SQL superaba el límite de línea y Mypy no podía inferir que `proposed_windows` era lista en la rama que guarda disponibilidad. | Se aplicó Ruff, se partió el literal SQL y se condicionó el guardado sobre `proposed_windows is not None`. Las 7 puertas de `backend/check.py` pasaron. |
 
 ## Persona 2 y Marketplace
 
@@ -74,22 +88,24 @@ El informe fuente registró una restauración previa de 66 tablas y 189 filas en
 
 | Verificación | Resultado |
 |---|---|
-| Backend completo | 710 tests pasaron. Los 4 fallos iniciales de casos “sin URL de base” se debían a `SAFE_TEST_DATABASE_URL` heredada; `c87b87e` limpia esa variable en esos tests y la suite volvió a pasar completa. |
-| Frontend completo, tras el último cambio | 87 archivos, 466 tests pasaron. |
-| Regresión de administración | 11/11 tests pasaron tras el arreglo KPI; antes del cambio la prueba nueva falló porque ninguna API de totales se llamaba. |
-| Build de producción | `npm run build:ci` pasó; 2.435 módulos transformados. El runner de navegador volvió a construir el mismo build. |
-| Lint | ESLint de los dos archivos modificados pasó sin errores. El lint global anterior reportó 0 errores y 56 warnings existentes. |
-| Contrato API | `npm run api:check` pasó; no se cambió el contrato en el arreglo final de KPI. |
-| Playwright completo | 65/65 tests pasaron, 0 omitidos, en 9,9 minutos antes del arreglo final de KPI. |
-| Playwright final de administración | Después del arreglo KPI: `admin-user-management.spec.ts`, 1/1 pasó en 1,2 minutos; cubre login MFA, gestión, suspensión/reactivación, recarga y error recuperable. El primer intento se detuvo antes de lanzar el navegador porque `15173` estaba ocupado; se repitió en puertos libres sin interrumpir el otro proceso. |
-| Integridad tras E2E final | 19 invariantes, 0 errores, 0 avisos; fixtures y cuentas desechables limpiados. |
+| Backend | 710/710 pasaron en `safe_test`. `backend/check.py`: 7/7 puertas en verde (Ruff, formato, Mypy, compileall, pytest y Alembic heads/current). |
+| Frontend unitario | Vitest: 87 archivos, 467/467 tests pasaron. |
+| Contrato API | `npm run api:check`: artefactos OpenAPI actualizados. |
+| Lint frontend | `npm run lint`: 0 errores, 56 advertencias preexistentes en el repositorio. |
+| Build de producción | `npm run build:ci` pasó; 2.435 módulos transformados. |
+| Playwright — Firefox | 65/65, build de producción, 12,9 min. |
+| Playwright — WebKit | 65/65, build de producción, 10,7 min. |
+| Playwright — Chrome | 65/65, build de producción, 10,0 min. |
+| Playwright — Edge | 65/65, build de producción, 9,8 min. |
+| Revalidaciones enfocadas | Multi-perfil Firefox: 5/5; auditoría operativa MFA Firefox tras el último ajuste: 1/1. |
+| Integridad tras E2E | Cada corrida completa: 19 invariantes, 0 errores, 0 advertencias; los fixtures descartables se limpiaron. |
 
-El arreglo final fue solo frontend. Por eso el backend completo y el E2E completo anteriores siguen aplicando a la misma base de código; además se ejecutaron la suite frontend completa, el build y el spec de navegador directamente afectado después del arreglo.
+Las corridas Playwright usaron `--all --production`; suman 260 pasos de navegador aprobados. Los únicos estados 401/403 esperados fueron desafíos MFA, sesiones anónimas y controles de acceso entre perfiles. Las cancelaciones de solicitudes iniciales se corrigieron en la sincronización del runner y ya no aparecen en los barridos finales.
 
 ## Commits de puntos de retorno
 
 Cada cambio de código quedó en un commit enfocado, en orden desde `706f0cc`:
 
-`761b20e`, `b7cba54`, `000614a`, `d724f79`, `19cceaf`, `d03e478`, `109766d`, `8475801`, `9c7fcbe`, `4b3bf65`, `0840470`, `116e6fb`, `23903a4`, `6a21f94`, `b1cfdad`, `dbdd001`, `39d382e`, `4b6fce8`, `0a706b3`, `ff2f82b`, `aa8107e`, `20f64f1`, `815f52f`, `44081f7`, `b9e6c3e`, `141a8d0`, `9cb0a7d`, `1705ae2`, `c87b87e`, `697f2d5`, `7717fba`.
+`761b20e`, `b7cba54`, `000614a`, `d724f79`, `19cceaf`, `d03e478`, `109766d`, `8475801`, `9c7fcbe`, `4b3bf65`, `0840470`, `116e6fb`, `23903a4`, `6a21f94`, `b1cfdad`, `dbdd001`, `39d382e`, `4b6fce8`, `0a706b3`, `ff2f82b`, `aa8107e`, `20f64f1`, `815f52f`, `44081f7`, `b9e6c3e`, `141a8d0`, `9cb0a7d`, `1705ae2`, `c87b87e`, `697f2d5`, `7717fba`, `9a395dc`, `b141c38`, `5f13fba`, `d63e1d2`, `4aa206a`, `254f533`.
 
-La evidencia visual queda en `docs/qa-final-safe/screenshots/01-login.png`. No se guardó una captura defectuosa de la portada estática: sin API conectada mostraba un error de catálogo que no representaba el build en ejecución.
+Las capturas quedan en `docs/qa-final-safe/screenshots/`: acceso, dashboard de colaborador y dashboard de empresa posterior al registro QA. No se guardó una captura defectuosa de la portada estática: sin API conectada mostraba un error de catálogo que no representaba el build en ejecución.
