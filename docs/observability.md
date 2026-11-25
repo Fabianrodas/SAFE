@@ -1,7 +1,6 @@
-# Observabilidad operativa (PROD-06)
+# Observabilidad
 
-Los logs JSON existentes conservan redacción y `X-Request-ID`. `path` y `route`
-ahora contienen la plantilla registrada; rutas desconocidas usan `unmatched`.
+Los logs JSON conservan redacción y `X-Request-ID`. `path` y `route` contienen la plantilla registrada; rutas desconocidas usan `unmatched`.
 Los métodos HTTP fuera de la lista estándar usan `OTHER`. El stack de errores
 conserva archivo, línea y función, sin texto de excepción, líneas de código ni
 variables locales. No registrar cuerpos, cabeceras, cookies, query strings,
@@ -60,7 +59,7 @@ en el scraper como archivo secreto (ejemplo `prometheus.example.yml`), con acces
 mínimo. El endpoint exige autenticación también en local/test. En despliegue,
 además debe quedar restringido a la red de operaciones mediante firewall o
 reverse proxy; exponerlo solo sobre TLS. El hostname, certificado y topología
-finales siguen en PROD-15. El ejemplo HTTP solo corresponde a loopback local;
+finales deben definirse en la [guía de despliegue](operations/deployment.md). El ejemplo HTTP solo corresponde a loopback local;
 no acredita que exista infraestructura desplegada.
 
 ## Trazas OpenTelemetry / OTLP HTTP protobuf
@@ -116,24 +115,10 @@ promtool check config observability/prometheus.example.yml
 
 Para comprobar el config completo, monta antes los paths de `rule_files` y del
 archivo secreto del ejemplo; adapta targets/TLS al entorno. El ejemplo no
-configura Alertmanager ni receptor. La operación debe decidir propietario,
-SLO/umbrales, retención y acceso a logs/trazas, collector/backend y receptor de
-alertas, y verificar la entrega real antes de producción (D63). PROD-06 no crea
-CI ni añade una dependencia SaaS.
+configura Alertmanager ni receptor. Define el responsable, los umbrales, la retención y el acceso a logs/trazas, collector y receptor de alertas antes de producción. Esta configuración no instala un proveedor comercial ni un receptor de alertas.
 
-## QA manual pendiente
+## Referencias
 
-1. Iniciar con defaults: health funciona y `/metrics` devuelve 404.
-2. Habilitar métricas y token: comprobar 401 sin token y 200 con él; revisar
-   contadores tras dos requests a una misma ruta parametrizada con IDs distintos.
-3. Enviar ruta desconocida con query ficticia: comprobar `unmatched` y ausencia
-   de query/ID en métricas y access log; health debe continuar respondiendo.
-4. Con collector local, habilitar trazas y enviar un `X-Request-ID` UUID;
-   comprobar que request ID y trace/span IDs permiten correlacionar el log con
-   el span sin payloads/cabeceras. Detener el collector: health debe seguir 200.
-5. Confirmar el funcionamiento anterior de cuenta/roles y que la interfaz/copy
-   existente se conserva. La regresión automatizada no sustituye esta QA manual.
-
-Referencias primarias: [Prometheus client Python](https://prometheus.github.io/client_python/instrumenting/histogram/),
+[Prometheus client Python](https://prometheus.github.io/client_python/instrumenting/histogram/),
 [instrumentación OTel Python](https://opentelemetry.io/docs/languages/python/instrumentation/),
 [exporter OTLP](https://opentelemetry-python.readthedocs.io/en/latest/exporter/otlp/otlp.html).
