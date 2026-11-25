@@ -20,35 +20,70 @@ SAFE ofrece portales para empresas, colaboradores y administración. El frontend
 
 Requisitos: Python 3.13, PostgreSQL 17 o superior, Node.js 24 y npm.
 
-## Levantar localmente (Windows / PowerShell)
+## Inicio rápido local (Windows, macOS y Linux)
 
-1. Si todavía no existe `backend/.env`, copia [`backend/.env.example`](backend/.env.example):
+Después de la preparación inicial, inicia el frontend y el backend juntos desde la raíz del proyecto:
+
+```text
+python dev.py
+```
+
+En Windows también puedes usar `py -3.13 dev.py`; en macOS/Linux, `python3 dev.py`. El script abre una terminal para la API en <http://localhost:8000> y otra para Vite en <http://localhost:5173>, para que puedas ver los registros de cada servicio por separado. Pulsa `Ctrl+C` en la terminal correspondiente para detener ese servicio. En Linux, si no detecta un emulador gráfico compatible, ejecuta ambos servicios en la terminal actual; en ese modo, `Ctrl+C` detiene los dos.
+
+### Preparación inicial (una sola vez)
+
+1. Asegúrate de que PostgreSQL 17 o superior esté iniciado y que existan `safe_dev` y `safe_test`.
+2. Copia `backend/.env.example` a `backend/.env` y ajusta `SAFE_DATABASE_URL`, `SAFE_TEST_DATABASE_URL` y `SAFE_MFA_ENCRYPTION_KEY` para tu entorno local. En PowerShell:
 
    ```powershell
    if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
    ```
 
-   Configura `SAFE_DATABASE_URL` para `safe_dev` y `SAFE_TEST_DATABASE_URL` para `safe_test`. Ambas bases deben existir. La suite puede borrar y recrear todo el esquema de `safe_test`; nunca la apuntes a datos que quieras conservar.
+   En macOS/Linux:
 
-2. Desde la raíz, prepara y arranca la API:
-
-   ```powershell
-   Set-Location backend
-   python -m venv .venv
-   .venv\Scripts\python -m pip install -e ".[dev]"
-   .venv\Scripts\python -m alembic upgrade head
-   .venv\Scripts\python -m uvicorn app.main:app --host localhost --port 8000 --reload
+   ```sh
+   if [ ! -f backend/.env ]; then cp backend/.env.example backend/.env; fi
    ```
 
-3. En otra terminal iniciada en la raíz, arranca el frontend:
+3. Sigue la sección de preparación manual detallada más abajo para instalar las dependencias y aplicar las migraciones.
 
-   ```powershell
-   Set-Location frontend
-   npm ci
-   npm run dev
-   ```
+El script usa ese entorno virtual y las dependencias ya instaladas. No instala paquetes ni ejecuta migraciones al iniciar.
 
-Abre <http://localhost:5173>. Usa `localhost` en frontend y API para que las cookies de sesión y CSRF funcionen. La API local muestra OpenAPI en <http://localhost:8000/docs>. En Linux/macOS, el Python del entorno virtual está en `.venv/bin/python`.
+## Preparación manual detallada (Windows, macOS y Linux)
+
+PostgreSQL debe estar iniciado y las bases `safe_dev` y `safe_test` deben existir. La suite puede borrar y recrear todo el esquema de `safe_test`; nunca la apuntes a datos que quieras conservar. Copia [`backend/.env.example`](backend/.env.example) a `backend/.env` si todavía no existe y configura `SAFE_DATABASE_URL` para `safe_dev`, `SAFE_TEST_DATABASE_URL` para `safe_test` y un `SAFE_MFA_ENCRYPTION_KEY` local.
+
+### Windows (PowerShell)
+
+Desde la raíz del proyecto:
+
+```powershell
+Set-Location backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m alembic upgrade head
+Set-Location ..\frontend
+npm ci
+Set-Location ..
+python dev.py
+```
+
+### macOS y Linux (Terminal)
+
+Desde la raíz del proyecto. Usa Python 3.13 (`python3` si apunta a esa versión):
+
+```sh
+cd backend
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -e '.[dev]'
+.venv/bin/python -m alembic upgrade head
+cd ../frontend
+npm ci
+cd ..
+python3 dev.py
+```
+
+En Windows, macOS y Linux, `dev.py` abre terminales separadas para la API en <http://localhost:8000> y Vite en <http://localhost:5173>; usa `Ctrl+C` en cada terminal para detener su servicio. En Linux sin un emulador compatible, ambos aparecen en la terminal actual y `Ctrl+C` detiene los dos. Si prefieres iniciar solo el frontend, ejecuta `npm run dev` desde `frontend/`. Usa `localhost` en frontend y API para que funcionen las cookies de sesión y CSRF. La API local muestra OpenAPI en <http://localhost:8000/docs>.
 
 ## Desarrollo y pruebas
 
