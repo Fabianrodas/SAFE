@@ -70,6 +70,14 @@ DEMO_ACCOUNTS = (
         "+593 99 100 2002",
     ),
     DemoAccount(
+        "colaborador-vacio@safe.ec",
+        "ColaboradorSAFE2026!",
+        "COLABORADOR",
+        "Colaborador",
+        "Sin perfil",
+        "+593 99 100 2005",
+    ),
+    DemoAccount(
         "admin@safe.ec",
         "AdministradorSAFE2026!",
         "ADMIN",
@@ -331,25 +339,35 @@ async def reset_runtime_data(session: AsyncSession) -> None:
         raise RuntimeError(f"La limpieza no dejó vacías las tablas de operación: {not_empty}")
 
 
-async def insert_accounts(session: AsyncSession, settings: Settings) -> tuple[dict[str, UUID], str]:
+async def insert_accounts(
+    session: AsyncSession, settings: Settings
+) -> tuple[dict[str, UUID], str | None]:
+    ids = await demo_account_ids(session)
+    missing_accounts = [account for account in DEMO_ACCOUNTS if account.email not in ids]
+    if not missing_accounts:
+        return ids, None
+
     role_ids = dict(
         (await session.execute(text("SELECT codigo,rol_id FROM public.rol WHERE activo"))).all()
     )
-    for account in DEMO_ACCOUNTS:
+    for account in missing_accounts:
         if account.role not in role_ids:
             raise RuntimeError(f"No existe el rol requerido por el demo: {account.role}")
 
-    admin_secret = new_secret()
-    encryption_key = (
-        settings.mfa_encryption_key.get_secret_value() if settings.mfa_encryption_key else ""
+    admin_secret = (
+        new_secret() if any(account.role == "ADMIN" for account in missing_accounts) else None
     )
-    if len(encryption_key) < 32:
-        raise RuntimeError(
-            "SAFE_MFA_ENCRYPTION_KEY debe tener al menos 32 caracteres para el admin."
+    encryption_key = ""
+    if admin_secret:
+        encryption_key = (
+            settings.mfa_encryption_key.get_secret_value() if settings.mfa_encryption_key else ""
         )
+        if len(encryption_key) < 32:
+            raise RuntimeError(
+                "SAFE_MFA_ENCRYPTION_KEY debe tener al menos 32 caracteres para el admin."
+            )
 
-    ids: dict[str, UUID] = {}
-    for account in DEMO_ACCOUNTS:
+    for account in missing_accounts:
         user_id = stable_id(f"user:{account.email}")
         ids[account.email] = user_id
         is_admin = account.role == "ADMIN"
@@ -570,7 +588,11 @@ async def insert_pending_application(session: AsyncSession) -> None:
     )
 
 
-async def insert_legal_acceptances(session: AsyncSession, user_ids: dict[str, UUID]) -> None:
+async def insert_legal_acceptances(
+    session: AsyncSession,
+    user_ids: dict[str, UUID],
+    accounts: tuple[DemoAccount, ...] = DEMO_ACCOUNTS,
+) -> None:
     documents = (
         await session.execute(
             text(
@@ -581,7 +603,7 @@ async def insert_legal_acceptances(session: AsyncSession, user_ids: dict[str, UU
     ).all()
     if len(documents) < 2:
         raise RuntimeError("No se encontraron términos y política de privacidad publicados.")
-    for account in DEMO_ACCOUNTS:
+    for account in accounts:
         for document_id, version in documents:
             await session.execute(
                 text(
@@ -1301,19 +1323,26 @@ async def run_seed(target: str, reset_runtime: bool) -> str | None:
             expected = {account.email for account in DEMO_ACCOUNTS}
             if reset_runtime:
                 await reset_runtime_data(session)
-            elif existing:
-                if set(existing) == expected:
-                    print(
-                        "Las cuentas demo ya existen; no se modificó ninguna fila. "
-                        "Usa --reset-runtime para regenerarlas."
-                    )
-                    return None
-                raise SystemExit(
-                    "Hay cuentas demo parciales en la base. Revisa los datos y usa "
-                    "--reset-runtime solo si quieres reemplazar todos los datos "
-                    "de operación de safe_dev."
+                existing = {}
+            elif set(existing) == expected:
+                print(
+                    "Las cuentas demo ya existen; no se modificó ninguna fila. "
+                    "Usa --reset-runtime para regenerarlas."
                 )
-            admin_secret = await seed(session, settings)
+                return None
+
+            if existing:
+                missing_accounts = tuple(
+                    account for account in DEMO_ACCOUNTS if account.email not in existing
+                )
+                user_ids, admin_secret = await insert_accounts(session, settings)
+                await insert_legal_acceptances(session, user_ids, missing_accounts)
+                print(
+                    "Cuentas demo faltantes creadas sin modificar las existentes: "
+                    + ", ".join(account.email for account in missing_accounts)
+                )
+            else:
+                admin_secret = await seed(session, settings)
             counts = await table_row_counts(
                 session,
                 (
