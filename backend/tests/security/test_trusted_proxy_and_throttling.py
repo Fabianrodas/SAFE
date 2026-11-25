@@ -1,6 +1,6 @@
 """PROD-15 / D64: IP cliente tras el proxy de confianza y throttling global por IP."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpx
@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI, Request
 from pydantic import ValidationError
 
-from app.api.rate_limit import FixedWindowRateLimiter
+from app.api.rate_limit import FixedWindowRateLimiter, GlobalRateLimitMiddleware
 from app.core.config import Settings
 from app.main import create_app
 
@@ -30,8 +30,20 @@ PRODUCTION = {
 
 
 @asynccontextmanager
-async def client_from(peer: str, settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
+async def client_from(
+    peer: str,
+    settings: Settings,
+    *,
+    rate_limit_clock: Callable[[], float] | None = None,
+) -> AsyncIterator[httpx.AsyncClient]:
     app = create_app(settings)
+    if rate_limit_clock is not None:
+        limiter = next(
+            middleware
+            for middleware in app.user_middleware
+            if middleware.cls is GlobalRateLimitMiddleware
+        )
+        limiter.kwargs["clock"] = rate_limit_clock
 
     def add_probe(target: FastAPI) -> None:
         @target.get("/api/v1/_probe/ip")
@@ -85,7 +97,7 @@ async def test_trusted_proxy_uses_the_rightmost_untrusted_address() -> None:
 @pytest.mark.asyncio
 async def test_global_limit_returns_429_and_cannot_be_evaded_by_spoofing() -> None:
     settings = _local(global_rate_limit_per_minute=3)
-    async with client_from("203.0.113.9", settings) as client:
+    async with client_from("203.0.113.9", settings, rate_limit_clock=lambda: 1_000.0) as client:
         statuses = []
         for index in range(4):
             response = await client.get(

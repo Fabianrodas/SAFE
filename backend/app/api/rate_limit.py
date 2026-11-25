@@ -134,12 +134,15 @@ class GlobalRateLimitMiddleware:
         api_prefix: str,
         limit_per_minute: int,
         exempt_prefixes: Sequence[str] = (),
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.app = app
         self.api_prefix = api_prefix
         self.exempt_prefixes = tuple(exempt_prefixes)
         self.limiter = (
-            FixedWindowRateLimiter(limit=limit_per_minute) if limit_per_minute > 0 else None
+            FixedWindowRateLimiter(limit=limit_per_minute, clock=clock)
+            if limit_per_minute > 0
+            else None
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
