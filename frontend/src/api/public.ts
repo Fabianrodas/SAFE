@@ -1049,6 +1049,10 @@ export type PersistedFinancialIndicator = {
   version_formula: string
   formula: string
   magnitudes: { codigo: string; version: string; expresion: string }[]
+  /** Umbrales del semáforo del catálogo; null si el indicador no los tiene. */
+  umbral_bueno: string | null
+  umbral_regular: string | null
+  mejor_si_mayor: boolean | null
 }
 
 export type FinancialIndicatorComparison = {
@@ -1059,6 +1063,7 @@ export type FinancialIndicatorComparison = {
     factor: PersistedFinancialIndicator['factor']
     nombre: string
     unidad: PersistedFinancialIndicator['unidad']
+    mejor_si_mayor: boolean | null
     a: { valor: string | null; semaforo: PersistedFinancialIndicator['semaforo'] }
     b: { valor: string | null; semaforo: PersistedFinancialIndicator['semaforo'] }
     variacion: string | null
@@ -2308,6 +2313,29 @@ export async function updateAdminFinancialRecord(
       body: JSON.stringify(input),
     },
   )
+}
+
+export type AdminHealthMethodology =
+  paths['/api/v1/admin/financial-catalog/health-methodology']['get']['responses'][200]['content']['application/json']
+
+export function getAdminHealthMethodology(): Promise<AdminHealthMethodology> {
+  return request<AdminHealthMethodology>('/admin/financial-catalog/health-methodology')
+}
+
+export async function updateAdminHealthMethodology(input: {
+  validada: boolean
+  puntos_amarillo: number
+}): Promise<AdminHealthMethodology> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminHealthMethodology>('/admin/financial-catalog/health-methodology', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(input),
+  })
 }
 
 export async function createAdminNormativeRecord(

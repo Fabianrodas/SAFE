@@ -1,6 +1,6 @@
 """Contract for the evidence-only financial diagnostic read model."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -38,13 +38,42 @@ class DiagnosticEvidenceItem(BaseModel):
     formula: str
 
 
+class DiagnosticFactorScore(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    factor: str
+    score: Decimal
+    weight: Decimal
+
+
+class DiagnosticSemaphoreCounts(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    verde: int
+    amarillo: int
+    rojo: int
+    no_disponible: int
+
+
+class DiagnosticMethodology(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int
+    validated: bool
+    approved_at: datetime | None
+
+
 class CompanyDiagnosticResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     company_id: UUID
-    status: Literal["NO_FINANCIAL_DATA", "REGLAS_NO_VALIDADA"]
+    status: Literal["NO_FINANCIAL_DATA", "REGLAS_NO_VALIDADA", "CALCULADO"]
     financial_record: DiagnosticFinancialRecord | None
     score: Decimal | None
+    score_label: Literal["Saludable", "Estable", "En riesgo", "Crítico"] | None
+    factors: list[DiagnosticFactorScore]
+    semaphore_counts: DiagnosticSemaphoreCounts
+    methodology: DiagnosticMethodology
     coverage: DiagnosticCoverage
     strengths: list[str]
     risks: list[str]
@@ -90,6 +119,7 @@ class CompanyDashboardIndicator(BaseModel):
     name: str
     value: Decimal | None
     unit: str | None
+    better_if_higher: bool | None
     semaphore: Literal["VERDE", "AMARILLO", "ROJO", "NO_DISPONIBLE"] | None
     trend: Literal["up", "down"] | None
 

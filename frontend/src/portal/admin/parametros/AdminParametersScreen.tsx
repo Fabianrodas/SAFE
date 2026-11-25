@@ -35,6 +35,7 @@ import { normalizeText, uniqueValues } from '@/portal/admin/lib/filtering'
 import { displayValue, formatCompanySize, formatDate } from '@/portal/admin/lib/format'
 import type { AdminData, AuditRecord, EntityRecord } from '@/portal/admin/types'
 import { AdminParameterFormDialog } from './AdminParameterFormDialog'
+import { HealthMethodologyPanel } from './HealthMethodologyPanel'
 import { getCollectionKey, getParameterRows } from './parameterUtils'
 import { parameterGroups, type ColumnSchema, type ParameterEntityId, type ParameterEntitySchema } from './schemas'
 
@@ -434,6 +435,7 @@ export function AdminParametersScreen() {
                 <Plus aria-hidden="true" size={15} />Nuevo
               </AdminButton>
             </div>
+            {area.id === 'indicators' ? <HealthMethodologyPanel ensureStepUp={ensureAdminStepUp} /> : null}
             {area.id === 'tax' && normativeCatalog?.formulas_require_expert_review ? (
               <p role="note" className="mt-3 text-sm">Las fórmulas requieren revisión experta antes de producción. No se ejecutan ni se marcan como aprobadas desde este formulario.</p>
             ) : null}

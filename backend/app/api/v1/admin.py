@@ -47,6 +47,12 @@ from app.modules.admin.financial_catalog_schemas import (
     AdminFinancialIndicatorWrite,
     AdminFinancialMagnitudeWrite,
 )
+from app.modules.admin.health_methodology import (
+    AdminHealthMethodologyResponse,
+    AdminHealthMethodologyWrite,
+    get_health_methodology,
+    set_health_methodology,
+)
 from app.modules.admin.management import (
     list_managed_collaborators,
     list_managed_companies,
@@ -220,6 +226,35 @@ async def get_admin_financial_catalog(
     _access: AdminAccessRequired,
 ) -> dict[str, Any]:
     return await list_admin_financial_catalog(uow.session)
+
+
+@router.get(
+    "/financial-catalog/health-methodology",
+    response_model=AdminHealthMethodologyResponse,
+    summary="Consultar la metodología de salud financiera vigente",
+)
+async def get_admin_health_methodology(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> AdminHealthMethodologyResponse:
+    return await get_health_methodology(uow.session)
+
+
+@router.put(
+    "/financial-catalog/health-methodology",
+    response_model=AdminHealthMethodologyResponse,
+    summary="Validar o retirar la metodología de salud financiera",
+)
+async def put_admin_health_methodology(
+    payload: AdminHealthMethodologyWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> AdminHealthMethodologyResponse:
+    result = await set_health_methodology(uow.session, payload, actor_id=authenticated.user_id)
+    await uow.commit()
+    return result
 
 
 @router.post(

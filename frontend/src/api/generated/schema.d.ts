@@ -438,6 +438,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/financial-catalog/health-methodology": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar la metodología de salud financiera vigente */
+        get: operations["get_admin_health_methodology_api_v1_admin_financial_catalog_health_methodology_get"];
+        /** Validar o retirar la metodología de salud financiera */
+        put: operations["put_admin_health_methodology_api_v1_admin_financial_catalog_health_methodology_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/financial-catalog/indicators": {
         parameters: {
             query?: never;
@@ -2979,6 +2997,26 @@ export interface components {
              */
             version: string;
         };
+        /** AdminHealthMethodologyResponse */
+        AdminHealthMethodologyResponse: {
+            /** Aprobado En */
+            aprobado_en: string | null;
+            /** Aprobado Por Correo */
+            aprobado_por_correo: string | null;
+            /** Puntos Amarillo */
+            puntos_amarillo: string;
+            /** Validada */
+            validada: boolean;
+            /** Version */
+            version: number;
+        };
+        /** AdminHealthMethodologyWrite */
+        AdminHealthMethodologyWrite: {
+            /** Puntos Amarillo */
+            puntos_amarillo: number | string;
+            /** Validada */
+            validada: boolean;
+        };
         /** AdminManagedCollaborator */
         AdminManagedCollaborator: {
             /** Account Email Verified */
@@ -4163,6 +4201,8 @@ export interface components {
         };
         /** CompanyDashboardIndicator */
         CompanyDashboardIndicator: {
+            /** Better If Higher */
+            better_if_higher: boolean | null;
             /** Code */
             code: string;
             /** Name */
@@ -4283,7 +4323,10 @@ export interface components {
             disclaimer: string;
             /** Evidence */
             evidence: components["schemas"]["DiagnosticEvidenceItem"][];
+            /** Factors */
+            factors: components["schemas"]["DiagnosticFactorScore"][];
             financial_record: components["schemas"]["DiagnosticFinancialRecord"] | null;
+            methodology: components["schemas"]["DiagnosticMethodology"];
             /** Professional Review Required */
             professional_review_required: null;
             /**
@@ -4297,11 +4340,14 @@ export interface components {
             risks: string[];
             /** Score */
             score: string | null;
+            /** Score Label */
+            score_label: ("Saludable" | "Estable" | "En riesgo" | "Crítico") | null;
+            semaphore_counts: components["schemas"]["DiagnosticSemaphoreCounts"];
             /**
              * Status
              * @enum {string}
              */
-            status: "NO_FINANCIAL_DATA" | "REGLAS_NO_VALIDADA";
+            status: "NO_FINANCIAL_DATA" | "REGLAS_NO_VALIDADA" | "CALCULADO";
             /** Strengths */
             strengths: string[];
         };
@@ -4738,6 +4784,15 @@ export interface components {
             /** Valor */
             valor: string | null;
         };
+        /** DiagnosticFactorScore */
+        DiagnosticFactorScore: {
+            /** Factor */
+            factor: string;
+            /** Score */
+            score: string;
+            /** Weight */
+            weight: string;
+        };
         /** DiagnosticFinancialRecord */
         DiagnosticFinancialRecord: {
             /**
@@ -4752,6 +4807,26 @@ export interface components {
             periodo: string;
             /** Version */
             version: number;
+        };
+        /** DiagnosticMethodology */
+        DiagnosticMethodology: {
+            /** Approved At */
+            approved_at: string | null;
+            /** Validated */
+            validated: boolean;
+            /** Version */
+            version: number;
+        };
+        /** DiagnosticSemaphoreCounts */
+        DiagnosticSemaphoreCounts: {
+            /** Amarillo */
+            amarillo: number;
+            /** No Disponible */
+            no_disponible: number;
+            /** Rojo */
+            rojo: number;
+            /** Verde */
+            verde: number;
         };
         /** EconomicActivityOption */
         EconomicActivityOption: {
@@ -7229,6 +7304,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_health_methodology_api_v1_admin_financial_catalog_health_methodology_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminHealthMethodologyResponse"];
+                };
+            };
+        };
+    };
+    put_admin_health_methodology_api_v1_admin_financial_catalog_health_methodology_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminHealthMethodologyWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminHealthMethodologyResponse"];
                 };
             };
             /** @description Validation Error */
