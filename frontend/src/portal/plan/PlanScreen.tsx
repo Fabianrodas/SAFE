@@ -254,39 +254,30 @@ export function PlanScreen() {
                 </dd>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-4 px-6 py-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4">
               {metodoPredeterminado ? (
-                <div className="w-52 shrink-0">
-                  <TarjetaVisual metodo={metodoPredeterminado} />
+                <div className="w-40 shrink-0">
+                  <TarjetaVisual metodo={metodoPredeterminado} compacta />
                 </div>
               ) : (
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-ink-500" aria-hidden="true">
                   <CreditCard className="size-5" />
                 </span>
               )}
-              <div className="flex min-w-[10rem] flex-1 flex-col gap-2.5">
-                <div>
-                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">Método de pago</dt>
-                  <dd className="mt-0.5 text-[14px] font-semibold text-ink-900">
-                    {metodoPredeterminado
-                      ? `${metodoPredeterminado.marca} terminada en ${metodoPredeterminado.ultimosCuatro}`
-                      : 'Sin método de pago registrado'}
-                  </dd>
-                </div>
+              <div className="flex min-w-[9.5rem] flex-1 flex-col gap-1">
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">Método de pago</dt>
+                <dd className="text-[14px] font-semibold text-ink-900">
+                  {metodoPredeterminado
+                    ? `${metodoPredeterminado.marca} terminada en ${metodoPredeterminado.ultimosCuatro}`
+                    : 'Sin método de pago registrado'}
+                </dd>
                 <button
                   type="button"
                   onClick={() => navigate('/app/plan/metodos-pago')}
-                  className="flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 text-left transition-[background-color,transform] duration-[var(--dur-fast)] hover:bg-surface active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+                  className="mt-1 inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-card px-2.5 py-1.5 text-[12.5px] font-semibold text-navy-700 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-white"
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700" aria-hidden="true">
-                    <CreditCard className="size-4.5" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[13.5px] font-semibold text-ink-900">
-                      {metodoPredeterminado ? 'Actualizar tarjeta' : 'Agregar tarjeta'}
-                    </span>
-                    <span className="block text-[12px] text-ink-500">Métodos de pago guardados</span>
-                  </span>
+                  <CreditCard className="size-3.5" aria-hidden="true" />
+                  {metodoPredeterminado ? 'Actualizar tarjeta' : 'Agregar tarjeta'}
                 </button>
               </div>
             </div>

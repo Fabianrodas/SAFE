@@ -120,7 +120,7 @@ export function HistorialPagosScreen() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card as="section" aria-labelledby="proximo-pago" className="flex flex-wrap items-center gap-5 rounded-2xl p-5">
           {metodo ? (
-            <div className="w-52 shrink-0">
+            <div className="w-56 shrink-0">
               <TarjetaVisual metodo={metodo} />
             </div>
           ) : (
