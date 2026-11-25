@@ -11,7 +11,7 @@ const MARGEN = { arriba: 24, derecha: 8, abajo: 40, izquierda: 56 }
 const COLOR = { inicio: 'fill-series-1', suma: 'fill-series-1', resta: 'fill-series-2', total: 'fill-series-3' } as const
 
 /** Cascada: de dónde sale el total. Barras desde cero en los extremos, flotantes en los pasos. */
-export function WaterfallChart({ titulo, pasos, unidad }: WaterfallChartProps) {
+export function WaterfallChart({ titulo, pasos, unidad, ayudaTema, ayudaTexto }: WaterfallChartProps) {
   const reducir = useReducedMotion()
   const [activo, setActivo] = useState<string | null>(null)
   const tramos = tramosCascada(pasos)
@@ -39,7 +39,7 @@ export function WaterfallChart({ titulo, pasos, unidad }: WaterfallChartProps) {
   )
 
   return (
-    <ChartFrame titulo={titulo} alto={260} vacio={pasos.length < 2} resumen={resumen} tabla={tabla}>
+    <ChartFrame titulo={titulo} ayudaTema={ayudaTema} ayudaTexto={ayudaTexto} alto={260} vacio={pasos.length < 2} resumen={resumen} tabla={tabla}>
       {({ ancho, alto }) => {
         const anchoInterno = Math.max(0, ancho - MARGEN.izquierda - MARGEN.derecha)
         const altoInterno = alto - MARGEN.arriba - MARGEN.abajo

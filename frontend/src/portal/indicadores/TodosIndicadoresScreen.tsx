@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import {
   getCompanyFinancialIndicatorHistory,
   getCompanyFinancialIndicators,
@@ -18,6 +19,7 @@ import { SEMAFORO_META } from '@/portal/viz/charts/semaforo-meta'
 import { FACTOR_LABEL, numeroDe, umbralesDe, unidadViz } from './viz-model'
 import { MiniBullet } from './MiniBullet'
 import { Migas } from '@/portal/components/Migas'
+import { AYUDA_INDICADORES } from './ayudas-vistas'
 
 const SEMAFOROS: SemaforoIndicador[] = ['ROJO', 'AMARILLO', 'VERDE', 'NO_DISPONIBLE']
 const RANGO_SEMAFORO: Record<SemaforoIndicador, number> = { ROJO: 0, AMARILLO: 1, VERDE: 2, NO_DISPONIBLE: 3 }
@@ -202,7 +204,10 @@ export function TodosIndicadoresScreen() {
     <section className="flex flex-col gap-5">
       <div>
         <Migas etiqueta="Indicadores" actual="Todos los indicadores" to="/app/indicadores" />
-        <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Todos los indicadores</h1>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <h1 className="text-[28px] font-bold leading-tight">Todos los indicadores</h1>
+          <AyudaInfo tema="Todos los indicadores" texto={AYUDA_INDICADORES.todos} />
+        </div>
         <p className="mt-1.5 text-[14.5px] text-ink-700">Solo indicadores en fase MVP. {formatPeriodo(registro.periodo)}</p>
       </div>
 

@@ -12,6 +12,7 @@ import { Pagination } from '@/portal/components/Pagination'
 import { DesempenoFinanciero, KpiTile, RangeTabs, WaterfallChart, formatMesLargo } from '@/portal/viz'
 import { registroDesdeBorrador } from './wizard-steps'
 import { capitalTrabajo, deltaContra, pasosCascada, vigentesOrdenados } from './viz-model'
+import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 
 type Rango = '6' | '12' | 'todo'
 const RANGOS: { id: Rango; etiqueta: string }[] = [
@@ -166,6 +167,8 @@ export function FinancieroScreen() {
         <li>
           <KpiTile
             titulo="Ingresos del último periodo"
+            ayudaTema="Ingresos del último periodo"
+            ayudaTexto={AYUDA_FINANCIERO_VISTAS.ingresos}
             icon={TrendingUp}
             valor={ultimoVigente?.ingresosOperacionales ?? null}
             unidad="MONEDA"
@@ -178,6 +181,8 @@ export function FinancieroScreen() {
         <li>
           <KpiTile
             titulo="Utilidad neta del último periodo"
+            ayudaTema="Utilidad neta del último periodo"
+            ayudaTexto={AYUDA_FINANCIERO_VISTAS.utilidad}
             icon={Wallet}
             valor={ultimoVigente ? utilidadNeta(ultimoVigente) : null}
             unidad="MONEDA"
@@ -190,6 +195,8 @@ export function FinancieroScreen() {
         <li>
           <KpiTile
             titulo="Capital de trabajo"
+            ayudaTema="Capital de trabajo"
+            ayudaTexto={AYUDA_FINANCIERO_VISTAS.capitalTrabajo}
             icon={Landmark}
             valor={ultimoVigente ? capitalTrabajo(ultimoVigente) : null}
             unidad="MONEDA"
@@ -203,6 +210,8 @@ export function FinancieroScreen() {
 
       <DesempenoFinanciero
         titulo="Evolución financiera"
+        ayudaTema="Evolución financiera"
+        ayudaTexto={AYUDA_FINANCIERO_VISTAS.evolucion}
         descripcion={`${enRango.length} periodos vigentes`}
         serie={{
           periodos: enRango.map((r) => r.periodo),
@@ -216,6 +225,8 @@ export function FinancieroScreen() {
 
       <WaterfallChart
         titulo={ultimoVigente ? `De los ingresos a la utilidad · ${formatMesLargo(ultimoVigente.periodo)}` : 'De los ingresos a la utilidad'}
+        ayudaTema="De los ingresos a la utilidad"
+        ayudaTexto={AYUDA_FINANCIERO_VISTAS.cascada}
         pasos={ultimoVigente ? pasosCascada(ultimoVigente) : []}
         unidad="MONEDA"
       />

@@ -1,6 +1,8 @@
 import type { CompanyDiagnostic } from '@/api/public'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { aSemaforo, DataTable, formatValor, SemaforoBadge, type DataTableColumna } from '@/portal/viz'
 import { aNumero, aUnidad } from './modelo'
+import { AYUDA_DASHBOARD } from './ayudas-campos'
 
 type Fila = CompanyDiagnostic['evidence'][number]
 
@@ -46,7 +48,10 @@ export function EvidenciaDiagnostico({ diagnostico }: { diagnostico: CompanyDiag
   return (
     <section aria-labelledby="evidencia-titulo" className="overflow-hidden rounded-xl border border-line bg-card">
       <header className="flex flex-wrap items-baseline justify-between gap-2 px-5 pb-3 pt-5">
-        <h2 id="evidencia-titulo" className="text-[16px] font-semibold text-ink-900">Indicadores evaluados</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 id="evidencia-titulo" className="text-[16px] font-semibold text-ink-900">Indicadores evaluados</h2>
+          <AyudaInfo tema="Indicadores evaluados" texto={AYUDA_DASHBOARD.indicadoresEvaluados} />
+        </div>
         <p className="text-[13px] text-ink-500">
           {diagnostico.coverage.available_indicators} de {diagnostico.coverage.total_indicators} con valor guardado
         </p>

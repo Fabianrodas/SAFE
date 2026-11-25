@@ -274,6 +274,8 @@ function Plot({ ancho, puntos, margenPromedio }: { ancho: number; puntos: PuntoD
  */
 export function DesempenoFinanciero({
   titulo,
+  ayudaTema,
+  ayudaTexto,
   descripcion,
   serie,
   acciones,
@@ -281,6 +283,8 @@ export function DesempenoFinanciero({
   mensajeVacio = 'Confirma al menos dos periodos financieros para ver la evolución.',
 }: {
   titulo: string
+  ayudaTema?: string
+  ayudaTexto?: string
   descripcion?: string
   serie: SerieDesempeno
   acciones?: ReactNode
@@ -298,6 +302,8 @@ export function DesempenoFinanciero({
   return (
     <ChartFrame
       titulo={titulo}
+      ayudaTema={ayudaTema}
+      ayudaTexto={ayudaTexto}
       descripcion={descripcion}
       acciones={acciones}
       alto={ARRIBA + ALTO_MONTOS + ALTO_MARGEN + ABAJO * 2 + SEPARACION}

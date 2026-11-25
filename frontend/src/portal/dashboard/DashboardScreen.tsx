@@ -4,11 +4,13 @@ import { RotateCcw, TriangleAlert } from 'lucide-react'
 import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { DesempenoFinanciero, HealthHero, KpiTile, Reveal, SemaforoHeatmap, Skeleton, formatMesLargo } from '@/portal/viz'
 import { celdasSemaforo, kpisDashboard, obligacionesDashboard, saludFinanciera, tendenciaFinanciera } from './modelo'
 import { dashboardTour, diagnosticoTour } from './datos-tour'
 import { ObligacionesPanel } from './ObligacionesPanel'
 import { EvidenciaDiagnostico } from './EvidenciaDiagnostico'
+import { AYUDA_DASHBOARD } from './ayudas-campos'
 
 function Saludo({ nombre, empresa, periodo }: { nombre: string; empresa: string; periodo?: string | null }) {
   return (
@@ -74,7 +76,7 @@ function BloqueSalud({ diagnostico, cargando }: { diagnostico: CompanyDiagnostic
   const salud = useMemo(() => saludFinanciera(diagnostico), [diagnostico])
   return (
     <Reveal>
-      <HealthHero {...salud} cargando={cargando} />
+      <HealthHero {...salud} cargando={cargando} ayudaTema="Salud financiera" ayudaTexto={AYUDA_DASHBOARD.saludFinanciera} />
       {diagnostico && <p className="mt-2 px-1 text-[12px] text-ink-500">{diagnostico.disclaimer}</p>}
     </Reveal>
   )
@@ -103,7 +105,17 @@ function Contenido({
         {kpis.map((kpi, i) => (
           <Reveal key={kpi.titulo} orden={i} className="flex">
             <div className="flex w-full flex-col [&>*]:flex-1">
-              <KpiTile {...kpi} />
+              <KpiTile
+                {...kpi}
+                ayudaTema={kpi.titulo}
+                ayudaTexto={kpi.titulo === 'Ingresos del mes'
+                  ? AYUDA_DASHBOARD.ingresosMes
+                  : kpi.titulo === 'Utilidad neta'
+                    ? AYUDA_DASHBOARD.utilidadNeta
+                    : kpi.titulo === 'Capital de trabajo'
+                      ? AYUDA_DASHBOARD.capitalTrabajo
+                      : AYUDA_DASHBOARD.vencimiento}
+              />
             </div>
           </Reveal>
         ))}
@@ -112,6 +124,8 @@ function Contenido({
       <Reveal>
         <DesempenoFinanciero
           titulo="Desempeño financiero"
+          ayudaTema="Desempeño financiero"
+          ayudaTexto={AYUDA_DASHBOARD.desempeno}
           descripcion="Ingresos, gastos, utilidad y margen de cada periodo confirmado"
           serie={{
             periodos: tendencia.periodos,
@@ -130,7 +144,10 @@ function Contenido({
           <section aria-labelledby="semaforo-titulo" className="flex h-full flex-col gap-4 rounded-xl border border-line bg-card p-5">
             <header className="flex items-start justify-between gap-3">
               <div>
-                <h2 id="semaforo-titulo" className="text-[16px] font-semibold text-ink-900">Indicadores por factor</h2>
+                <div className="flex items-center gap-1.5">
+                  <h2 id="semaforo-titulo" className="text-[16px] font-semibold text-ink-900">Indicadores por factor</h2>
+                  <AyudaInfo tema="Indicadores por factor" texto={AYUDA_DASHBOARD.indicadoresPorFactor} />
+                </div>
                 <p className="mt-0.5 text-[13px] text-ink-500">Cada cuadro es un indicador; pasa el cursor o enfócalo para ver su valor.</p>
               </div>
               <button

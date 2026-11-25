@@ -49,6 +49,8 @@ export type EstadoCarga = {
 
 export type KpiTileProps = EstadoCarga & {
   titulo: string
+  ayudaTema?: string
+  ayudaTexto?: string
   valor: number | null
   unidad: UnidadValor
   icon?: LucideIcon
@@ -112,6 +114,8 @@ export type HealthHeroProps = EstadoCarga & {
   conteo: ConteoSemaforo
   factores?: { factor: Factor; puntaje: number | null }[]
   periodo?: PeriodoISO
+  ayudaTema?: string
+  ayudaTexto?: string
 }
 
 export type SemaforoCelda = {
@@ -211,6 +215,8 @@ export type WaterfallChartProps = {
   titulo: string
   pasos: WaterfallPaso[]
   unidad: UnidadValor
+  ayudaTema?: string
+  ayudaTexto?: string
 }
 
 export type DivergingBarsProps = {

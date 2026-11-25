@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import {
   getCompanyDiagnostic,
   getCompanyFinancialIndicators,
@@ -24,6 +25,7 @@ import { SeverityIcon } from '@/portal/components/SeverityIcon'
 import { Card } from '@/portal/components/Card'
 import { SaludFinancieraCard } from './SaludFinancieraCard'
 import { numeroDe, umbralesDe, unidadViz } from './viz-model'
+import { AYUDA_INDICADORES } from './ayudas-vistas'
 
 const ESPECIALIDAD_POR_FACTOR: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Contador',
@@ -316,7 +318,10 @@ export function IndicadoresScreen() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <h2 className="text-[18px] font-semibold">Indicadores principales</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-[18px] font-semibold">Indicadores principales</h2>
+          <AyudaInfo tema="Indicadores principales" texto={AYUDA_INDICADORES.principales} />
+        </div>
         <button type="button" onClick={() => navigate('/app/indicadores/todos')} className="min-h-10 text-[13px] font-semibold text-navy-600">
           Ver todos los indicadores
         </button>
@@ -340,7 +345,10 @@ export function IndicadoresScreen() {
 
       <section aria-labelledby="historico-titulo" className="flex flex-col gap-3">
         <div>
-          <h2 id="historico-titulo" className="text-[18px] font-semibold">Evolución de los indicadores principales</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 id="historico-titulo" className="text-[18px] font-semibold">Evolución de los indicadores principales</h2>
+            <AyudaInfo tema="Evolución de los indicadores" texto={AYUDA_INDICADORES.evolucion} />
+          </div>
           <p className="mt-0.5 text-[13px] text-ink-500">Cada gráfico usa su propia escala. Pasa el cursor o usa las flechas para ver cada periodo.</p>
         </div>
         {isReadOnlyTour ? (
@@ -363,7 +371,10 @@ export function IndicadoresScreen() {
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Alertas financieras</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-[16px] font-semibold">Alertas financieras</h2>
+            <AyudaInfo tema="Alertas financieras" texto={AYUDA_INDICADORES.alertas} />
+          </div>
           <p className="mt-0.5 text-[13px] text-ink-500">Indicadores fuera del rango saludable.</p>
           <ul className="mt-3 flex flex-col gap-2">
             {rojos.length === 0 ? (
@@ -376,7 +387,10 @@ export function IndicadoresScreen() {
           </ul>
         </Card>
         <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Recomendaciones</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-[16px] font-semibold">Recomendaciones</h2>
+            <AyudaInfo tema="Recomendaciones" texto={AYUDA_INDICADORES.recomendaciones} />
+          </div>
           <p className="mt-0.5 text-[13px] text-ink-500">Indicadores cerca del límite saludable.</p>
           <ul className="mt-3 flex flex-col gap-2">
             {amarillos.length === 0 ? (

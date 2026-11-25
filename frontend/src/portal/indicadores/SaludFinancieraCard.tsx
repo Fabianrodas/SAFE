@@ -1,8 +1,10 @@
 import { ShieldCheck } from 'lucide-react'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import type { CompanyDiagnostic } from '@/api/public'
 import { FactorBars, Skeleton, formatMesLargo } from '@/portal/viz'
 import { SEMAFORO_META } from '@/portal/viz/charts/semaforo-meta'
 import { factoresDesdeDiagnostico } from './viz-model'
+import { AYUDA_INDICADORES } from './ayudas-vistas'
 
 /**
  * Salud financiera leída de `/diagnostic`. Ninguna pantalla calcula el puntaje:
@@ -22,7 +24,10 @@ export function SaludFinancieraCard({
   return (
     <section aria-labelledby="salud-titulo" className="rounded-xl border border-line bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="salud-titulo" className="text-[16px] font-semibold text-ink-900">Salud financiera</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 id="salud-titulo" className="text-[16px] font-semibold text-ink-900">Salud financiera</h2>
+          <AyudaInfo tema="Salud financiera" texto={AYUDA_INDICADORES.salud} />
+        </div>
         {diagnostico?.financial_record && (
           <span className="text-[13px] text-ink-500">Último periodo vigente: {formatMesLargo(diagnostico.financial_record.periodo)}</span>
         )}

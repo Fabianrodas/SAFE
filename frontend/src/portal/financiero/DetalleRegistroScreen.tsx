@@ -22,6 +22,8 @@ import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { formatPeriodo, formatUSD } from './formato'
 import { registroDesdeBorrador } from './wizard-steps'
 import { Migas } from '@/portal/components/Migas'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 
 const FACTOR_LABEL: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Liquidez',
@@ -172,7 +174,10 @@ export function DetalleRegistroScreen() {
       </div>
 
       <Card as="section" padding="lg" aria-labelledby="composicion-titulo">
-        <h2 id="composicion-titulo" className="text-[16px] font-semibold">Composición del balance</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 id="composicion-titulo" className="text-[16px] font-semibold">Composición del balance</h2>
+          <AyudaInfo tema="Composición del balance" texto={AYUDA_FINANCIERO_VISTAS.composicionBalance} />
+        </div>
         <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <StackedBar100
             titulo="Activos"
@@ -210,7 +215,10 @@ export function DetalleRegistroScreen() {
       </div>
 
       <section aria-labelledby="calculados-titulo" className="overflow-hidden rounded-xl border border-line bg-card">
-        <h2 id="calculados-titulo" className="px-5 pb-3 pt-5 text-[16px] font-semibold">Indicadores calculados</h2>
+        <div className="flex items-center gap-1.5 px-5 pb-3 pt-5">
+          <h2 id="calculados-titulo" className="text-[16px] font-semibold">Indicadores calculados</h2>
+          <AyudaInfo tema="Indicadores calculados" texto={AYUDA_FINANCIERO_VISTAS.indicadoresCalculados} />
+        </div>
         <DataTable
           caption="Indicadores calculados"
           columnas={COLUMNAS_INDICADORES}

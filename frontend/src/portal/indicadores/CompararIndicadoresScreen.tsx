@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { useNavigate } from 'react-router-dom'
 import {
   getCompanyFinancialRecordComparison,
@@ -13,6 +14,7 @@ import { DataTable, DumbbellChart, formatDelta, formatValor, type DataTableColum
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { FACTORES, numeroDe, semaforoDe, unidadViz } from './viz-model'
 import { Migas } from '@/portal/components/Migas'
+import { AYUDA_INDICADORES } from './ayudas-vistas'
 
 type FilaComparacion = FinancialIndicatorComparison['indicadores'][number]
 
@@ -240,7 +242,10 @@ function ResultadoComparacion({
   return (
     <>
       <Card as="section" padding="lg" aria-labelledby="dumbbell-titulo">
-        <h2 id="dumbbell-titulo" className="text-[16px] font-semibold">Qué cambió entre los dos periodos</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 id="dumbbell-titulo" className="text-[16px] font-semibold">Qué cambió entre los dos periodos</h2>
+          <AyudaInfo tema="Comparar indicadores" texto={AYUDA_INDICADORES.comparar} />
+        </div>
         <p className="mt-1 text-[13px] text-ink-500">Variación de cada indicador respecto a {etiquetaA}, en una escala común. El color dice si el cambio es bueno para la empresa.</p>
         <div className="mt-4">
           <DumbbellChart

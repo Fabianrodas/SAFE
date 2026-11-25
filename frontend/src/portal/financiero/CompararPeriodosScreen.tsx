@@ -1,5 +1,6 @@
 import { Landmark, Receipt, TrendingUp, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { useNavigate } from 'react-router-dom'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { IndicadorCalculado, RegistroFinanciero } from '@/portal/types'
@@ -10,6 +11,7 @@ import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
 import { getMyFinancialRecords } from '@/api/public'
 import { DivergingBars } from '@/portal/viz'
 import { Migas } from '@/portal/components/Migas'
+import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 
 const INDICADORES_PRINCIPALES = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
@@ -181,7 +183,10 @@ export function CompararPeriodosScreen() {
       </div>
 
       <Card as="section" padding="lg">
-        <h2 className="text-[16px] font-semibold">Indicadores principales</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-[16px] font-semibold">Indicadores principales</h2>
+          <AyudaInfo tema="Comparar periodos" texto={AYUDA_FINANCIERO_VISTAS.compararPeriodos} />
+        </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-[13px]">
             <thead>
@@ -224,7 +229,10 @@ export function CompararPeriodosScreen() {
           <h2 className="text-[16px] font-semibold">{seccion.titulo}</h2>
           {!mismoRegistro && filasDivergentes.length > 0 && (
             <div className="mt-3">
-              <p className="mb-2 text-[13px] text-ink-500">Rubros que cambiaron de A a B, en dólares y de mayor a menor.</p>
+              <div className="mb-2 flex items-center gap-1.5">
+                <p className="text-[13px] text-ink-500">Rubros que cambiaron de A a B, en dólares y de mayor a menor.</p>
+                <AyudaInfo tema="Barras de variación" texto={AYUDA_FINANCIERO_VISTAS.compararPeriodos} />
+              </div>
               <DivergingBars titulo={`Variación de ${seccion.titulo.toLowerCase()}`} filas={filasDivergentes} unidad="MONEDA" />
             </div>
           )}

@@ -1,5 +1,6 @@
 // Dueño: Persona A. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
 import { Link } from 'react-router-dom'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { KpiTileProps } from '../types'
@@ -32,6 +33,8 @@ function DeltaChip({ delta, unidad }: Pick<Required<KpiTileProps>, 'delta' | 'un
 
 export function KpiTile({
   titulo,
+  ayudaTema,
+  ayudaTexto,
   valor,
   unidad,
   icon: Icono,
@@ -63,7 +66,10 @@ export function KpiTile({
               <Icono className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           )}
-          <h3 className="text-[13px] font-semibold leading-tight">{titulo}</h3>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h3 className="text-[13px] font-semibold leading-tight">{titulo}</h3>
+            {ayudaTema && ayudaTexto && <AyudaInfo tema={ayudaTema} texto={ayudaTexto} />}
+          </div>
         </div>
         {semaforo && <SemaforoBadge semaforo={semaforo} />}
       </div>

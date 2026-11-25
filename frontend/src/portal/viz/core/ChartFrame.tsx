@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { RotateCcw, Table2, LineChart } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { EstadoCarga } from '../types'
@@ -8,6 +9,8 @@ import { useElementSize } from './useElementSize'
 
 export type ChartFrameProps = EstadoCarga & {
   titulo: string
+  ayudaTema?: string
+  ayudaTexto?: string
   descripcion?: string
   /** Controles a la derecha del título (rango, vista). */
   acciones?: ReactNode
@@ -36,6 +39,8 @@ export type ChartFrameProps = EstadoCarga & {
  */
 export function ChartFrame({
   titulo,
+  ayudaTema,
+  ayudaTexto,
   descripcion,
   acciones,
   leyenda = [],
@@ -64,7 +69,10 @@ export function ChartFrame({
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={tituloId} className="text-[16px] font-semibold text-ink-900">{titulo}</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 id={tituloId} className="text-[16px] font-semibold text-ink-900">{titulo}</h2>
+            {ayudaTema && ayudaTexto && <AyudaInfo tema={ayudaTema} texto={ayudaTexto} />}
+          </div>
           {descripcion && <p className="mt-0.5 text-[13px] text-ink-500">{descripcion}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">

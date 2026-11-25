@@ -1,5 +1,6 @@
 // Dueño: Persona A. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
 import { motion } from 'motion/react'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { ShieldCheck } from 'lucide-react'
 import type { Factor, HealthHeroProps, Semaforo } from '../types'
 import { formatMesLargo } from '../format'
@@ -62,7 +63,7 @@ function BarraSemaforo({ conteo }: { conteo: HealthHeroProps['conteo'] }) {
  * Solo muestra un puntaje cuando el backend lo calculó con reglas validadas (H13):
  * nunca calcula ni estima uno por su cuenta.
  */
-export function HealthHero({ estado, puntaje, etiqueta, conteo, factores = [], periodo, cargando }: HealthHeroProps) {
+export function HealthHero({ estado, puntaje, etiqueta, conteo, factores = [], periodo, cargando, ayudaTema, ayudaTexto }: HealthHeroProps) {
   if (cargando) {
     return (
       <section role="status" aria-label="Cargando salud financiera" className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-6">
@@ -97,6 +98,7 @@ export function HealthHero({ estado, puntaje, etiqueta, conteo, factores = [], p
             <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink-500">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               <span id="salud-financiera-titulo">Salud financiera</span>
+              {ayudaTema && ayudaTexto && <AyudaInfo tema={ayudaTema} texto={ayudaTexto} />}
               {periodo && <span>· {formatMesLargo(periodo)}</span>}
             </p>
             {estado === 'SIN_DATOS' || total === 0 ? (
