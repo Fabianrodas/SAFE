@@ -1,4 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  ArrowUpDown,
+  ChevronDown,
+  ClipboardList,
+  Search,
+  SlidersHorizontal,
+  Users,
+  X,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { useNavigate } from 'react-router-dom'
 import type { ColaboradorMarketplace } from '@/portal/types'
 import {
@@ -13,7 +23,6 @@ import {
 } from './calculo'
 import { DestacadosCarousel } from './DestacadosCarousel'
 import { ProfesionalCard } from './ProfesionalCard'
-import { Card } from '@/portal/components/Card'
 
 const OPCIONES_ORDEN: { value: OrdenMarketplace; label: string }[] = [
   { value: 'RELEVANCIA', label: 'Relevancia' },
@@ -22,6 +31,53 @@ const OPCIONES_ORDEN: { value: OrdenMarketplace; label: string }[] = [
   { value: 'MENOR_PRECIO', label: 'Menor precio' },
   { value: 'MAYOR_EXPERIENCIA', label: 'Mayor experiencia' },
 ]
+
+const SELECT_PILL =
+  'field-sizing-content max-w-[12rem] cursor-pointer appearance-none truncate bg-transparent pr-5 text-[13px] font-semibold text-ink-900 focus:outline-none'
+
+/** Filtro compacto: etiqueta visible corta, nombre accesible completo, borde marcado si está activo. */
+function FiltroPill({
+  id,
+  etiqueta,
+  etiquetaCorta,
+  activo = false,
+  icono,
+  sinChevron = false,
+  children,
+}: {
+  id: string
+  etiqueta: string
+  etiquetaCorta?: string
+  activo?: boolean
+  icono?: ReactNode
+  sinChevron?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        'relative inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-card pl-3.5 pr-3 transition-colors focus-within:ring-2 focus-within:ring-navy-500/40',
+        activo ? 'border-navy-600 bg-navy-100/60 dark:bg-white/10' : 'border-line hover:border-ink-500',
+      )}
+    >
+      {icono && <span className="text-ink-500">{icono}</span>}
+      <label htmlFor={id} className="whitespace-nowrap text-[13px] text-ink-500">
+        {etiquetaCorta ? (
+          <>
+            <span aria-hidden="true">{etiquetaCorta}</span>
+            <span className="sr-only">{etiqueta}</span>
+          </>
+        ) : (
+          etiqueta
+        )}
+      </label>
+      {children}
+      {!sinChevron && (
+        <ChevronDown className="pointer-events-none absolute right-3 size-3.5 text-ink-500" aria-hidden="true" />
+      )}
+    </div>
+  )
+}
 
 function mapearProfesional(dto: MarketplaceProfessionalDto): ColaboradorMarketplace {
   return {
@@ -128,127 +184,148 @@ export function MarketplaceScreen() {
     filtros.modalidad !== '' ||
     filtros.orden !== 'RELEVANCIA'
 
+  const cantidadFiltros = [
+    filtros.especialidadId !== '',
+    filtros.calificacionMinima !== null,
+    filtros.modalidad !== '',
+    filtros.tarifaMaxima !== null,
+  ].filter(Boolean).length
+
   return (
-    <section className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-[28px] font-bold leading-tight">Marketplace de profesionales</h1>
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-3.5">
+        <div>
+          <h1 className="text-[28px] font-bold leading-tight">Marketplace de profesionales</h1>
+          <p className="mt-1.5 text-[14.5px] text-ink-700">
+            Contadores, abogados y asesores financieros verificados para acompañar a tu empresa.
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => navigate('/app/marketplace/solicitudes')}
-          className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-line bg-card px-3 text-sm font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-white"
         >
+          <ClipboardList className="size-4" aria-hidden="true" />
           Mis solicitudes
         </button>
-        <p className="mt-1.5 text-[14.5px] text-ink-700">
-          Contadores, abogados y asesores financieros verificados para acompañar a tu empresa.
-        </p>
-      </div>
+      </header>
 
-      <Card as="section" aria-labelledby="marketplace-filtros">
-        <h2 id="marketplace-filtros" className="sr-only">Buscar y filtrar profesionales</h2>
-        <label htmlFor="marketplace-busqueda" className="sr-only">
-          Buscar por nombre, especialidad o palabra clave
-        </label>
-        <input
-          id="marketplace-busqueda"
-          type="search"
-          value={filtros.busqueda}
-          onChange={(event) => actualizarFiltros({ busqueda: event.target.value })}
-          placeholder="Buscar por nombre, especialidad o palabra clave"
-          className="min-h-11.5 w-full rounded-xl border border-line bg-card px-3.5 text-[14px] text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-navy-500/40"
-        />
+      <div className="flex flex-col gap-3">
+        <div className="relative">
+          <h2 id="marketplace-filtros" className="sr-only">Buscar y filtrar profesionales</h2>
+          <label htmlFor="marketplace-busqueda" className="sr-only">
+            Buscar por nombre, especialidad o palabra clave
+          </label>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+          <input
+            id="marketplace-busqueda"
+            type="search"
+            value={filtros.busqueda}
+            onChange={(event) => actualizarFiltros({ busqueda: event.target.value })}
+            placeholder="Buscar por nombre, especialidad o palabra clave"
+            className="min-h-11 w-full rounded-lg border border-line bg-card pl-10.5 pr-3.5 text-[14px] text-ink-900 placeholder:text-ink-500 focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/25"
+          />
+        </div>
 
-        <div className="mt-3 grid grid-cols-1 items-end gap-3 md:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label htmlFor="marketplace-especialidad" className="mb-1.5 block text-[11.5px] font-semibold text-ink-500">
-              Especialidad
-            </label>
-            <select
-              id="marketplace-especialidad"
-              value={filtros.especialidadId}
-              onChange={(event) => actualizarFiltros({ especialidadId: event.target.value })}
-              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-navy-500/40"
-            >
-              <option value="">Todas</option>
-              {especialidades.map((especialidad) => (
-                <option key={especialidad.id} value={especialidad.id}>{especialidad.nombre}</option>
-              ))}
-            </select>
-          </div>
+      <div
+        role="group"
+        aria-label="Filtros"
+        className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0"
+      >
+        <span className="mr-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-700">
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
+          Filtrar
+        </span>
 
-          <div>
-            <label htmlFor="marketplace-calificacion" className="mb-1.5 block text-[11.5px] font-semibold text-ink-500">
-              Calificación mínima
-            </label>
-            <select
-              id="marketplace-calificacion"
-              value={filtros.calificacionMinima ?? ''}
-              onChange={(event) => actualizarFiltros({
-                calificacionMinima: event.target.value ? Number(event.target.value) : null,
-              })}
-              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-navy-500/40"
-            >
-              <option value="">Todas</option>
-              <option value="4.5">Desde 4.5</option>
-              <option value="4.8">Desde 4.8</option>
-            </select>
-          </div>
+        <FiltroPill id="marketplace-especialidad" etiqueta="Especialidad" activo={filtros.especialidadId !== ''}>
+          <select
+            id="marketplace-especialidad"
+            value={filtros.especialidadId}
+            onChange={(event) => actualizarFiltros({ especialidadId: event.target.value })}
+            className={SELECT_PILL}
+          >
+            <option value="">Todas</option>
+            {especialidades.map((especialidad) => (
+              <option key={especialidad.id} value={especialidad.id}>{especialidad.nombre}</option>
+            ))}
+          </select>
+        </FiltroPill>
 
-          <div>
-            <label htmlFor="marketplace-modalidad" className="mb-1.5 block text-[11.5px] font-semibold text-ink-500">
-              Modalidad
-            </label>
-            <select
-              id="marketplace-modalidad"
-              value={filtros.modalidad}
-              onChange={(event) => actualizarFiltros({
-                modalidad: event.target.value as FiltrosMarketplace['modalidad'],
-              })}
-              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-navy-500/40"
-            >
-              <option value="">Todas</option>
-              <option value="VIRTUAL">Virtual</option>
-              <option value="PRESENCIAL">Presencial</option>
-              <option value="AMBAS">Mixta</option>
-            </select>
-          </div>
+        <FiltroPill id="marketplace-calificacion" etiqueta="Calificación mínima" etiquetaCorta="Calificación" activo={filtros.calificacionMinima !== null}>
+          <select
+            id="marketplace-calificacion"
+            value={filtros.calificacionMinima ?? ''}
+            onChange={(event) => actualizarFiltros({
+              calificacionMinima: event.target.value ? Number(event.target.value) : null,
+            })}
+            className={SELECT_PILL}
+          >
+            <option value="">Todas</option>
+            <option value="4.5">Desde 4.5</option>
+            <option value="4.8">Desde 4.8</option>
+          </select>
+        </FiltroPill>
 
-          <div>
-            <label htmlFor="marketplace-tarifa-maxima" className="mb-1.5 block text-[11.5px] font-semibold text-ink-500">
-              Tarifa máxima por hora
-            </label>
-            <input
-              id="marketplace-tarifa-maxima"
-              type="number"
-              min="0"
-              max="1000000000"
-              step="0.01"
-              inputMode="decimal"
-              value={filtros.tarifaMaxima ?? ''}
-              onChange={(event) => {
-                const rawValue = event.currentTarget.value
-                const value = event.currentTarget.valueAsNumber
-                if (rawValue === '') {
-                  actualizarFiltros({ tarifaMaxima: null })
-                } else if (Number.isFinite(value) && value >= 0 && value <= 1_000_000_000) {
-                  actualizarFiltros({ tarifaMaxima: value })
-                }
-              }}
-              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-navy-500/40"
-            />
-          </div>
+        <FiltroPill id="marketplace-modalidad" etiqueta="Modalidad" activo={filtros.modalidad !== ''}>
+          <select
+            id="marketplace-modalidad"
+            value={filtros.modalidad}
+            onChange={(event) => actualizarFiltros({
+              modalidad: event.target.value as FiltrosMarketplace['modalidad'],
+            })}
+            className={SELECT_PILL}
+          >
+            <option value="">Todas</option>
+            <option value="VIRTUAL">Virtual</option>
+            <option value="PRESENCIAL">Presencial</option>
+            <option value="AMBAS">Mixta</option>
+          </select>
+        </FiltroPill>
 
-          <div>
-            <label htmlFor="marketplace-orden" className="mb-1.5 block text-[11.5px] font-semibold text-ink-500">
-              Ordenar por
-            </label>
+        <FiltroPill id="marketplace-tarifa-maxima" etiqueta="Tarifa máxima por hora" etiquetaCorta="Hasta $" activo={filtros.tarifaMaxima !== null} sinChevron>
+          <input
+            id="marketplace-tarifa-maxima"
+            type="number"
+            min="0"
+            max="1000000000"
+            step="0.01"
+            inputMode="decimal"
+            placeholder="—"
+            value={filtros.tarifaMaxima ?? ''}
+            onChange={(event) => {
+              const rawValue = event.currentTarget.value
+              const value = event.currentTarget.valueAsNumber
+              if (rawValue === '') {
+                actualizarFiltros({ tarifaMaxima: null })
+              } else if (Number.isFinite(value) && value >= 0 && value <= 1_000_000_000) {
+                actualizarFiltros({ tarifaMaxima: value })
+              }
+            }}
+            className="w-16 bg-transparent text-[13px] font-semibold text-ink-900 [appearance:textfield] placeholder:text-ink-500 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
+          />
+          <span className="text-[13px] text-ink-500" aria-hidden="true">/h</span>
+        </FiltroPill>
+
+        {(cantidadFiltros > 0 || filtrosActivos) && (
+          <button
+            type="button"
+            onClick={limpiarFiltros}
+            className="animate-safe-fade-in inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-navy-600 hover:bg-navy-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100 dark:hover:bg-white/10"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+            Limpiar filtros{cantidadFiltros > 0 ? ` (${cantidadFiltros})` : ''}
+          </button>
+        )}
+
+        <div className="sm:ml-auto">
+          <FiltroPill id="marketplace-orden" etiqueta="Ordenar por" icono={<ArrowUpDown className="size-3.5" aria-hidden="true" />}>
             <select
               id="marketplace-orden"
               value={filtros.orden}
               onChange={(event) =>
                 actualizarFiltros({ orden: event.target.value as OrdenMarketplace }, false)
               }
-              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-navy-500/40"
+              className={SELECT_PILL}
             >
               {OPCIONES_ORDEN.map((opcion) => (
                 <option key={opcion.value} value={opcion.value}>
@@ -256,18 +333,10 @@ export function MarketplaceScreen() {
                 </option>
               ))}
             </select>
-          </div>
+          </FiltroPill>
         </div>
-
-        <button
-          type="button"
-          onClick={limpiarFiltros}
-          disabled={!filtrosActivos}
-          className="mt-3 min-h-10 w-full rounded-lg px-2 text-[13px] font-semibold text-navy-600 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 sm:w-auto"
-        >
-          Limpiar filtros
-        </button>
-      </Card>
+      </div>
+      </div>
 
       <DestacadosCarousel
         profesionales={destacados}
@@ -276,19 +345,38 @@ export function MarketplaceScreen() {
       />
 
       <section aria-labelledby="marketplace-disponibles">
-        <div>
-          <h2 id="marketplace-disponibles" className="text-[18px] font-semibold text-ink-900">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-8 place-items-center rounded-lg bg-navy-100 text-navy-700" aria-hidden="true">
+            <Users className="size-4" />
+          </span>
+          <div>
+          <h2 id="marketplace-disponibles" className="text-[18px] font-semibold leading-tight text-ink-900">
             Profesionales disponibles
           </h2>
-          <p className="mt-1 text-[13px] text-ink-500" aria-live="polite">
+          <p className="text-[13px] text-ink-500" aria-live="polite">
             {cargando ? 'Buscando profesionales…' : errorCarga ? 'Resultados no disponibles' : total}{' '}
             {!cargando && !errorCarga && (total === 1 ? 'profesional encontrado' : 'profesionales encontrados')}
           </p>
+          </div>
         </div>
 
         {cargando ? (
-          <div role="status" className="mt-3.5 rounded-xl border border-line bg-card px-5 py-8 text-center text-[13px] text-ink-500">
-            Cargando profesionales disponibles…
+          <div role="status" className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <span className="sr-only">Cargando profesionales disponibles…</span>
+            {[0, 1, 2].map((n) => (
+              <div key={n} aria-hidden="true" className="flex h-[300px] flex-col gap-4 rounded-2xl border border-line bg-card p-5">
+                <div className="flex gap-3.5">
+                  <div className="size-14 animate-pulse rounded-2xl bg-surface" />
+                  <div className="flex flex-1 flex-col gap-2 pt-1">
+                    <div className="h-4 w-2/3 animate-pulse rounded bg-surface" />
+                    <div className="h-3 w-1/2 animate-pulse rounded bg-surface" />
+                  </div>
+                </div>
+                <div className="h-3 w-full animate-pulse rounded bg-surface" />
+                <div className="h-3 w-5/6 animate-pulse rounded bg-surface" />
+                <div className="mt-auto h-11 w-full animate-pulse rounded-lg bg-surface" />
+              </div>
+            ))}
           </div>
         ) : errorCarga ? (
           <div role="alert" aria-label="marketplace-load-error" className="mt-3.5 rounded-xl border border-danger/30 bg-danger-soft px-5 py-6 text-center">
@@ -305,8 +393,11 @@ export function MarketplaceScreen() {
         ) : total === 0 ? (
           <div
             role="status"
-            className="mt-3.5 rounded-xl border border-dashed border-line bg-card px-5 py-10 text-center"
+            className="mt-3.5 flex flex-col items-center rounded-2xl border border-dashed border-line bg-card px-5 py-12 text-center"
           >
+            <span className="mb-3 grid size-12 place-items-center rounded-full bg-navy-100 text-navy-700" aria-hidden="true">
+              <Search className="size-5" />
+            </span>
             <p className="text-[14px] font-semibold text-ink-900">
               {filtrosActivos
                 ? 'Ningún profesional coincide con tu búsqueda.'
@@ -328,7 +419,7 @@ export function MarketplaceScreen() {
             )}
           </div>
         ) : (
-          <div className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="stagger-children mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {profesionales.map((profesional) => (
               <ProfesionalCard
                 key={profesional.id}

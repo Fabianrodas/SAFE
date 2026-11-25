@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
 import type { ColaboradorMarketplace, EspecialidadProfesional } from '@/portal/types'
 import { ProfesionalCard } from './ProfesionalCard'
 
@@ -59,10 +59,18 @@ export function DestacadosCarousel({
   return (
     <section aria-labelledby={tituloId}>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <h2 id={tituloId} className="text-[18px] font-semibold text-ink-900">
-          Profesionales destacados
-        </h2>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-8 place-items-center rounded-lg bg-amber-brand/15 text-amber-deep" aria-hidden="true">
+            <Sparkles className="size-4" />
+          </span>
+          <div>
+            <h2 id={tituloId} className="text-[18px] font-semibold leading-tight text-ink-900">
+              Profesionales destacados
+            </h2>
+            <p className="text-[13px] text-ink-500">Los mejor valorados por otras empresas</p>
+          </div>
+        </div>
+        <div className={profesionales.length > cantidadVisible ? 'flex gap-2' : 'hidden'}>
           <button
             type="button"
             onClick={() => setIndice((actual) => Math.max(0, actual - 1))}
@@ -88,7 +96,7 @@ export function DestacadosCarousel({
         Mostrando profesionales {inicioHumano} a {finHumano} de {profesionales.length}
       </p>
 
-      <div className="mt-3 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+      <div key={indice} className="stagger-children mt-3.5 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
         {visibles.map((profesional) => (
           <ProfesionalCard
             key={profesional.id}
