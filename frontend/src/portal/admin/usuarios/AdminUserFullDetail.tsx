@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeft, ExternalLink, Star, Trash2 } from 'lucide-react'
+import { ExternalLink, Star, Trash2 } from 'lucide-react'
 import { useAdminData } from '@/portal/admin/data/AdminDataContext'
 import { esUrlAdminPermitida } from '@/portal/admin/lib/documentos'
 import { formatDate, formatMoney } from '@/portal/admin/lib/format'
@@ -9,6 +9,7 @@ import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
 import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
 import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
+import { Migas } from '@/portal/components/Migas'
 
 export type AdminUserFullDetailTarget = { kind: 'collaborator'; record: CollaboratorRecord } | { kind: 'user'; record: UserRecord }
 
@@ -40,15 +41,10 @@ export function AdminUserFullDetail({ target, onClose }: { target: AdminUserFull
 
   return (
     <>
+      <Migas etiqueta="Usuarios" actual={target.kind === 'collaborator' ? 'Detalle de colaborador' : 'Detalle de usuario'} onVolver={onClose} />
       <AdminPageHeader
         title={target.kind === 'collaborator' ? 'Detalle de colaborador' : 'Detalle de usuario'}
         description="Perfil no editable."
-        actions={
-          <button type="button" className="admin-button admin-button--secondary admin-button--md" onClick={onClose}>
-            <ArrowLeft aria-hidden="true" size={16} />
-            Volver
-          </button>
-        }
       />
       <AdminCard className="mt-3 p-5">
         <div className="flex flex-wrap items-center gap-4">

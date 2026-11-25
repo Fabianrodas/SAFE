@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { Crown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
@@ -8,9 +8,23 @@ import { setSubscriptionRenewal, type MySubscription } from '@/api/public'
 import { useMySubscription } from './useMySubscription'
 import { CancelarSuscripcionModal } from './CancelarSuscripcionModal'
 import { Card } from '@/portal/components/Card'
+import { Migas } from '@/portal/components/Migas'
 
 function fechaSuscripcion(value: string | null): string {
   return value ? formatFecha(value) : '—'
+}
+
+const ESTADO: Record<string, string> = {
+  ACTIVA: 'Activa',
+  PRUEBA: 'En periodo de prueba',
+  CANCELADA: 'Cancelada',
+  VENCIDA: 'Vencida',
+  PENDIENTE_PAGO: 'Pendiente de pago',
+  SUSPENDIDA: 'Suspendida',
+}
+
+function diasEntre(desde: string, hasta: string): number {
+  return Math.round((Date.parse(`${hasta.slice(0, 10)}T00:00:00Z`) - Date.parse(`${desde.slice(0, 10)}T00:00:00Z`)) / 86_400_000)
 }
 
 export function AdministrarSuscripcionScreen() {
@@ -43,67 +57,99 @@ export function AdministrarSuscripcionScreen() {
   const plan = subscription.plan
   const isCancelled = subscription.estado === 'CANCELADA' || subscription.estado === 'VENCIDA'
 
-  const campos: { label: string; valor: string }[] = [
-    { label: 'Plan', valor: plan.nombre },
-    { label: 'Código', valor: plan.codigo },
-    { label: 'Descripción', valor: `Suscripción mensual al ${plan.nombre} de SAFE.` },
-    { label: 'Precio', valor: formatUSD(Number(plan.precio_mensual)) },
-    { label: 'Moneda', valor: plan.moneda },
-    { label: 'Periodo de prueba', valor: subscription.estado === 'PRUEBA' ? `Hasta el ${fechaSuscripcion(subscription.fecha_fin)}` : 'No aplica' },
-    { label: 'Estado', valor: subscription.estado },
-    { label: 'Inicio', valor: formatFecha(subscription.fecha_inicio) },
-    { label: 'Fin del periodo', valor: fechaSuscripcion(subscription.fecha_fin) },
-    { label: 'Próxima renovación', valor: fechaSuscripcion(subscription.proxima_renovacion) },
-    { label: 'Renovación automática', valor: subscription.renovacion_automatica ? 'Activada' : 'Desactivada' },
-    { label: 'Cancelación', valor: subscription.fecha_cancelacion ? 'Solicitada' : 'Sin solicitudes' },
-  ]
+  const estadoTexto = ESTADO[subscription.estado] ?? 'Sin estado'
+  const fin = subscription.proxima_renovacion ?? subscription.fecha_fin
+  const totalDias = fin ? Math.max(1, diasEntre(subscription.fecha_inicio, fin)) : null
+  const transcurridos = totalDias ? Math.min(totalDias, Math.max(0, diasEntre(subscription.fecha_inicio, new Date().toISOString().slice(0, 10)))) : 0
+  const restantes = totalDias ? totalDias - transcurridos : null
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <div>
-        <button
-          type="button"
-          onClick={() => navigate('/app/plan')}
-          className="flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-navy-500 hover:text-navy-700"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Mi plan
-        </button>
+        <Migas etiqueta="Mi plan" actual="Administrar suscripción" to="/app/plan" />
         <h1 className="mt-1.5 text-2xl font-bold text-ink-900">Administrar suscripción</h1>
       </div>
 
-      <Card as="section" className="p-5">
-        <dl className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          {campos.map((c) => (
-            <div key={c.label}>
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">{c.label}</dt>
-              <dd className="mt-1 text-[13.5px] text-ink-900">{c.valor}</dd>
+      <Card as="section" className="flex flex-col gap-5 p-5 md:flex-row md:items-center">
+        <div className="flex flex-1 items-center gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-navy-100 text-navy-700">
+            <Crown className="h-7 w-7" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${isCancelled ? 'bg-surface text-ink-700' : 'bg-emerald-soft text-emerald-deep'}`}>{estadoTexto}</span>
+            <h2 className="mt-1 text-[22px] font-bold leading-tight text-ink-900">{plan.nombre}</h2>
+            <p className="num text-[14px] text-ink-700"><span className="text-[18px] font-semibold text-ink-900">{formatUSD(Number(plan.precio_mensual))}</span> / mes · {plan.moneda}</p>
+          </div>
+        </div>
+        {totalDias !== null && restantes !== null && (
+          <div className="flex-1 md:max-w-md">
+            <div className="flex items-baseline justify-between text-[13px]">
+              <span className="font-semibold text-ink-900">Ciclo actual</span>
+              <span className="text-ink-500">{isCancelled ? 'Acceso hasta' : 'Renueva el'} {fechaSuscripcion(fin)}</span>
             </div>
-          ))}
-        </dl>
-        <div className="mt-4.5 flex flex-wrap gap-2.5 border-t border-line-soft pt-4">
-          <Button onClick={() => navigate('/app/plan/cambiar')} disabled={isCancelled}>
-            Cambiar plan
-          </Button>
-          <Button variant="outline" onClick={() => void toggleRenewal()} disabled={saving || isCancelled}>
-            {subscription.renovacion_automatica ? 'Desactivar renovación automática' : 'Activar renovación automática'}
-          </Button>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface" role="meter" aria-label="Avance del ciclo de facturación" aria-valuemin={0} aria-valuemax={totalDias} aria-valuenow={transcurridos}>
+              <span className="block h-full rounded-full bg-navy-600" style={{ width: `${(transcurridos / totalDias) * 100}%` }} />
+            </div>
+            <p className="mt-1.5 text-[12px] text-ink-500">
+              {restantes === 0 ? 'El ciclo termina hoy' : `Quedan ${restantes} ${restantes === 1 ? 'día' : 'días'} · inició el ${formatFecha(subscription.fecha_inicio)}`}
+            </p>
+          </div>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card as="section" className="flex flex-col gap-4 p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-[16px] font-semibold text-ink-900">Renovación automática</h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-700">
+                {subscription.renovacion_automatica
+                  ? `Tu plan se renovará el ${fechaSuscripcion(subscription.proxima_renovacion)} con tu método de pago predeterminado.`
+                  : 'Tu plan no se renovará solo. Al terminar el ciclo perderás el acceso a los módulos del plan.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={subscription.renovacion_automatica}
+              aria-label={subscription.renovacion_automatica ? 'Desactivar renovación automática' : 'Activar renovación automática'}
+              onClick={() => void toggleRenewal()}
+              disabled={saving || isCancelled}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-[var(--dur-base)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${subscription.renovacion_automatica ? 'bg-navy-600' : 'bg-ink-500/40'}`}
+            >
+              <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform duration-[var(--dur-base)] ease-[var(--ease-out-strong)] ${subscription.renovacion_automatica ? 'translate-x-6' : 'translate-x-1'}`} />
+            </button>
+          </div>
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
+            <p className="text-[13px] text-ink-700">¿Necesitas más empresas o módulos?</p>
+            <Button onClick={() => navigate('/app/plan/cambiar')} disabled={isCancelled}>
+              Cambiar plan
+            </Button>
+          </div>
+          {actionError && <p role="alert" className="text-sm text-destructive">No se guardó el cambio. Intenta nuevamente.</p>}
+        </Card>
+
+        <Card as="section" className="flex flex-col gap-3 border-destructive/25 p-5">
+          <h2 className="text-[16px] font-semibold text-ink-900">Cancelar suscripción</h2>
+          {subscription.estado === 'CANCELADA' ? (
+            <p className="text-[13px] leading-relaxed text-ink-700">
+              Tu suscripción fue cancelada. Conservas el acceso hasta el {fechaSuscripcion(subscription.fecha_fin)}.
+            </p>
+          ) : (
+            <p className="text-[13px] leading-relaxed text-ink-700">
+              Si cancelas, mantienes el acceso hasta el final del ciclo actual y no se te volverá a cobrar. Tus datos se conservan.
+            </p>
+          )}
           <Button
             variant="outline"
-            className="border-destructive text-destructive hover:bg-danger-soft"
+            className="mt-auto w-fit border-destructive text-destructive hover:bg-danger-soft"
             onClick={() => setModalAbierto(true)}
             disabled={isCancelled || saving}
           >
             Cancelar suscripción
           </Button>
-        </div>
-        {actionError && <p role="alert" className="mt-3 text-sm text-destructive">No se guardó el cambio. Intenta nuevamente.</p>}
-        {subscription.estado === 'CANCELADA' && (
-          <p className="mt-3 text-[13px] text-ink-700">
-            Tu suscripción fue cancelada. Conservas el acceso hasta el {fechaSuscripcion(subscription.fecha_fin)}.
-          </p>
-        )}
-      </Card>
+        </Card>
+      </div>
 
       <CancelarSuscripcionModal
         abierto={modalAbierto}

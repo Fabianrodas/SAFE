@@ -60,6 +60,6 @@ describe('ObligacionesScreen', () => {
     const error = await screen.findByRole('alert')
     expect(error).toHaveTextContent('Servicio temporalmente no disponible.')
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('No había obligaciones nuevas para generar.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Tu calendario ya está al día')
   })
 })

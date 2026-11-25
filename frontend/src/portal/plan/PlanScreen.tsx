@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Calculator, CalendarDays, Check, CreditCard, Crown, FlaskConical, Receipt, ShieldCheck, Tag, Trophy } from 'lucide-react'
+import { Calculator, CalendarDays, Check, CreditCard, Crown, Receipt, ShieldCheck, Tag, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Accordion,
@@ -100,20 +100,19 @@ export function PlanScreen() {
   const registros = usoReal?.registros ?? (isReadOnlyTour ? registrosTour.length : 0)
   const vigentes = usoReal?.vigentes ?? (isReadOnlyTour ? registrosTour.filter((r) => r.estado === 'VIGENTE').length : 0)
   const obligaciones = obligacionesEmpresa[empresaActiva.id] ?? []
-  const cumplidas = obligaciones.filter((o) => o.fechaCumplimiento).length
 
   const stats = estadisticasDeUso({
     registrosFinancieros: registros,
     indicadoresCalculados: TOTAL_INDICADORES_MVP * vigentes,
-    simulacionesRealizadas: usoReal?.simulaciones ?? 0,
-    obligacionesCumplidas: cumplidas,
+    diagnosticosGenerados: vigentes,
+    vencimientosCalendarizados: obligaciones.length,
   })
 
   const STAT_ICON: Record<string, typeof Calculator> = {
     'Periodos financieros procesados': Receipt,
     'Indicadores calculados por SAFE': Calculator,
-    'Simulaciones ejecutadas': FlaskConical,
-    'Cumplimientos registrados': ShieldCheck,
+    'Diagnósticos generados': ShieldCheck,
+    'Vencimientos calendarizados': CalendarDays,
   }
 
   return (
@@ -216,9 +215,6 @@ export function PlanScreen() {
               <p className="text-[13.5px] font-semibold text-ink-900">{formatUSD(Number(subscription?.plan.precio_mensual ?? plan.precio))} / mes</p>
             </div>
           </div>
-          <Button onClick={() => navigate('/app/plan/suscripcion')} className="w-fit">
-            Administrar suscripción
-          </Button>
         </div>
       </section>
       {planChangeError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos deshacer el cambio de plan. Intenta nuevamente.</p>}
@@ -266,16 +262,30 @@ export function PlanScreen() {
             className="pointer-events-none absolute -bottom-6 -right-5 h-32 w-32 text-ink-300 opacity-15 sm:h-44 sm:w-44"
           />
         </Card>
-        <div className="flex flex-row gap-2.5 lg:w-56 lg:flex-col">
-          <Button variant="outline" onClick={() => navigate('/app/plan/metodos-pago')} className="flex-1 justify-start gap-2 lg:flex-none">
-            <CreditCard className="h-4 w-4" aria-hidden="true" />
-            Actualizar tarjeta
-          </Button>
-          <Button variant="outline" onClick={() => navigate('/app/plan/historial-pagos')} className="flex-1 justify-start gap-2 lg:flex-none">
-            <Receipt className="h-4 w-4" aria-hidden="true" />
-            Historial de pagos
-          </Button>
-        </div>
+        <nav aria-label="Acciones de la suscripción" className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:w-[22rem] lg:grid-cols-1">
+          {[
+            { to: '/app/plan/suscripcion', icon: Crown, titulo: 'Administrar suscripción', detalle: 'Cambia o cancela tu plan', principal: true },
+            { to: '/app/plan/metodos-pago', icon: CreditCard, titulo: 'Actualizar tarjeta', detalle: 'Métodos de pago guardados', principal: false },
+            { to: '/app/plan/historial-pagos', icon: Receipt, titulo: 'Historial de pagos', detalle: 'Cobros y comprobantes', principal: false },
+          ].map((a) => (
+            <button
+              key={a.to}
+              type="button"
+              onClick={() => navigate(a.to)}
+              className={`flex min-h-16 flex-1 items-center gap-3 rounded-xl border px-4 py-3 text-left transition-[background-color,transform] duration-[var(--dur-fast)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${
+                a.principal ? 'border-navy-600 bg-navy-600 text-white hover:bg-navy-700' : 'border-line bg-card text-ink-900 hover:bg-surface'
+              }`}
+            >
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${a.principal ? 'bg-white/15' : 'bg-navy-100 text-navy-700'}`}>
+                <a.icon className="h-4.5 w-4.5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[14px] font-semibold">{a.titulo}</span>
+                <span className={`block text-[12px] ${a.principal ? 'text-white/75' : 'text-ink-500'}`}>{a.detalle}</span>
+              </span>
+            </button>
+          ))}
+        </nav>
       </div>
 
       <Card as="section" padding="lg">

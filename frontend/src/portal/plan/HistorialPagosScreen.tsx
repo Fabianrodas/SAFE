@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, CreditCard } from 'lucide-react'
+import { ChevronDown, CreditCard } from 'lucide-react'
 import { getMyPayments, getMySubscription, type MySubscription } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
@@ -10,6 +10,7 @@ import { Badge } from '@/portal/components/Badge'
 import { planPorCodigo } from './catalogo'
 import { paginarPagos } from './calculo'
 import { formatExpiracion } from './formato'
+import { Migas } from '@/portal/components/Migas'
 
 export function HistorialPagosScreen() {
   const navigate = useNavigate()
@@ -55,14 +56,7 @@ export function HistorialPagosScreen() {
   return (
     <div className="space-y-5">
       <div>
-        <button
-          type="button"
-          onClick={() => navigate('/app/plan')}
-          className="flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-navy-500 hover:text-navy-700"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Mi plan
-        </button>
+        <Migas etiqueta="Mi plan" actual="Historial de pagos" to="/app/plan" />
         <h1 className="mt-1.5 text-2xl font-bold text-ink-900">Historial de pagos</h1>
       </div>
 
@@ -139,7 +133,7 @@ export function HistorialPagosScreen() {
                   <dl className="grid grid-cols-1 gap-2.5 px-4.5 pb-4 sm:grid-cols-3">
                     <div>
                       <dt className="text-[11px] font-semibold uppercase text-ink-500">Proveedor</dt>
-                      <dd className="text-[13px] text-ink-900">{pago.proveedor}</dd>
+                      <dd className="text-[13px] text-ink-900">{pago.proveedor === 'SAFE_MOCK' || pago.proveedor === 'Gateway mock SAFE' ? 'Pago de prueba (sin cobro real)' : pago.proveedor}</dd>
                     </div>
                     <div>
                       <dt className="text-[11px] font-semibold uppercase text-ink-500">Referencia</dt>

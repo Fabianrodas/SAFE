@@ -1,7 +1,7 @@
 /** Adaptadores de registros financieros a los props de `@/portal/viz` (Persona C). */
 import type { RegistroFinanciero } from '@/portal/types'
-import type { Delta, TrendSerie, WaterfallPaso } from '@/portal/viz'
-import { activoCorriente, gastosTotales, pasivoCorriente, utilidadNeta } from './calculo'
+import type { Delta, WaterfallPaso } from '@/portal/viz'
+import { activoCorriente, pasivoCorriente, utilidadNeta } from './calculo'
 
 /** Periodos vigentes, del más antiguo al más reciente (uno por mes). */
 export function vigentesOrdenados(registros: RegistroFinanciero[]): RegistroFinanciero[] {
@@ -22,14 +22,6 @@ export function pasosCascada(r: RegistroFinanciero): WaterfallPaso[] {
   for (const [id, etiqueta, valor] of restas) if (valor !== 0) pasos.push({ id, etiqueta, valor, tipo: 'resta' })
   pasos.push({ id: 'utilidad', etiqueta: 'Utilidad neta', valor: utilidadNeta(r), tipo: 'total' })
   return pasos
-}
-
-export function seriesTendencia(registros: RegistroFinanciero[]): TrendSerie[] {
-  return [
-    { id: 'ingresos', nombre: 'Ingresos', color: 'series-1', valores: registros.map((r) => r.ingresosOperacionales) },
-    { id: 'gastos', nombre: 'Gastos', color: 'series-2', valores: registros.map(gastosTotales) },
-    { id: 'utilidad', nombre: 'Utilidad neta', color: 'series-3', valores: registros.map(utilidadNeta) },
-  ]
 }
 
 export const capitalTrabajo = (r: RegistroFinanciero) => activoCorriente(r) - pasivoCorriente(r)

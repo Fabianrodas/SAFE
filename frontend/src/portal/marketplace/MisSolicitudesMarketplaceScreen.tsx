@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, CircleAlert, Mail, MapPin, Phone, RefreshCw } from 'lucide-react'
+import { CalendarClock, ChevronRight, CircleAlert, Mail, MapPin, Phone, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/portal/components/Card'
 import { Pagination } from '@/portal/components/Pagination'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { Migas } from '@/portal/components/Migas'
 
 type RequestFilter = 'TODAS' | MarketplaceRequestState
 
@@ -34,22 +35,39 @@ const STATE_LABEL: Record<MarketplaceRequestState, string> = {
 }
 
 const STATE_STYLE: Record<MarketplaceRequestState, string> = {
-  PENDIENTE_PAGO: 'bg-surface text-ink-700',
-  PAGADA: 'bg-blue-50 text-blue-800',
-  ENVIADA: 'bg-amber-50 text-amber-900',
-  ACEPTADA: 'bg-emerald-50 text-emerald-800',
-  RECHAZADA: 'bg-red-50 text-red-800',
-  CONTACTO_LIBERADO: 'bg-emerald-50 text-emerald-800',
-  FINALIZADA: 'bg-emerald-50 text-emerald-800',
+  PENDIENTE_PAGO: 'bg-amber-soft text-amber-deep',
+  PAGADA: 'bg-navy-100 text-navy-700',
+  ENVIADA: 'bg-navy-100 text-navy-700',
+  ACEPTADA: 'bg-emerald-soft text-emerald-deep',
+  RECHAZADA: 'bg-danger-soft text-destructive',
+  CONTACTO_LIBERADO: 'bg-emerald-soft text-emerald-deep',
+  FINALIZADA: 'bg-surface text-ink-700',
+}
+
+const STATE_ACCENT: Record<MarketplaceRequestState, string> = {
+  PENDIENTE_PAGO: 'bg-amber-brand',
+  PAGADA: 'bg-navy-500',
+  ENVIADA: 'bg-navy-500',
+  ACEPTADA: 'bg-emerald-brand',
+  RECHAZADA: 'bg-destructive',
+  CONTACTO_LIBERADO: 'bg-emerald-brand',
+  FINALIZADA: 'bg-ink-500',
 }
 
 const FILTERS: { value: RequestFilter; label: string }[] = [
-  { value: 'TODAS', label: 'Todos los estados' },
+  { value: 'TODAS', label: 'Todas' },
   ...Object.entries(STATE_LABEL).map(([value, label]) => ({
     value: value as MarketplaceRequestState,
     label,
   })),
 ]
+
+/** "PENDIENTE_PAGO" → "Pendiente pago": nunca mostrar códigos internos al usuario. */
+function legible(valor: string | null | undefined): string {
+  if (!valor) return '—'
+  const texto = valor.replace(/_/g, ' ').toLowerCase()
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
 
 function formatMoney(value: string | null): string {
   if (value === null) return 'Monto no disponible'
@@ -93,44 +111,52 @@ function StatusBadge({ state, holdExpired = false }: { state: MarketplaceRequest
   )
 }
 
+function iniciales(nombres: string, apellidos: string): string {
+  return `${nombres.trim().charAt(0)}${apellidos.trim().charAt(0)}`.toUpperCase()
+}
+
 function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
   const holdExpired =
     request.estado === 'PENDIENTE_PAGO' && request.hold_expira_at !== null && !request.hold_vigente
+  const enlace = `/app/marketplace/solicitudes/${encodeURIComponent(request.id)}`
   return (
-    <Card as="article" className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-ink-900">
-            {request.servicio.nombre ?? 'Servicio profesional'}
-          </h2>
-          <p className="mt-1 text-sm text-ink-600">
-            {request.profesional.nombres} {request.profesional.apellidos} · {request.profesional.profesion}
-          </p>
-        </div>
-        <StatusBadge state={request.estado} holdExpired={holdExpired} />
+    <article className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-4 pl-5 pr-4 md:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto]">
+      <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${STATE_ACCENT[request.estado]}`} />
+      <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-full bg-navy-100 text-[13px] font-bold text-navy-700">
+        {iniciales(request.profesional.nombres, request.profesional.apellidos)}
+      </span>
+      <div className="min-w-0">
+        <h2 className="truncate text-[15px] font-semibold text-ink-900">
+          {request.servicio.nombre ?? 'Servicio profesional'}
+        </h2>
+        <p className="truncate text-[13px] text-ink-500">
+          {request.profesional.nombres} {request.profesional.apellidos} · {request.profesional.profesion}
+        </p>
       </div>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-ink-500">Fecha solicitada</dt>
-          <dd className="font-medium text-ink-800">
-            {formatSlot(request.fecha_preferida, request.hora_preferida)}
-          </dd>
+      <dl className="col-span-2 grid grid-cols-2 gap-3 md:col-span-1 md:grid-cols-1 md:gap-0.5">
+        <div className="flex items-center gap-1.5 text-[13px] text-ink-700">
+          <dt className="sr-only">Fecha solicitada</dt>
+          <CalendarClock className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
+          <dd>{formatSlot(request.fecha_preferida, request.hora_preferida)}</dd>
         </div>
-        <div>
-          <dt className="text-xs text-ink-500">Cotización</dt>
-          <dd className="font-medium text-ink-800">{formatMoney(request.monto_cotizado)}</dd>
+        <div className="text-[12px] text-ink-500">
+          <dt className="sr-only">Creada</dt>
+          <dd>Creada {formatDate(request.created_at)}</dd>
         </div>
       </dl>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3">
-        <span className="text-xs text-ink-500">Creada {formatDate(request.created_at)}</span>
-        <Link
-          to={`/app/marketplace/solicitudes/${encodeURIComponent(request.id)}`}
-          className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
-        >
-          Ver seguimiento
-        </Link>
+      <div className="col-span-2 flex items-center justify-between gap-3 md:col-span-1 md:block">
+        <span className="sr-only">Cotización</span>
+        <p className="num text-[15px] font-semibold text-ink-900">{formatMoney(request.monto_cotizado)}</p>
+        <span className="md:mt-1 md:block"><StatusBadge state={request.estado} holdExpired={holdExpired} /></span>
       </div>
-    </Card>
+      <Link
+        to={enlace}
+        className="col-span-2 inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-line px-3.5 text-[13px] font-semibold text-navy-700 transition-[background-color,transform] duration-[var(--dur-fast)] hover:bg-surface active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 md:col-span-1"
+      >
+        Ver seguimiento
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </article>
   )
 }
 
@@ -313,7 +339,7 @@ function RequestDetail({ request, onPaymentUpdated }: {
           <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-xs text-ink-500">Resultado</dt>
-              <dd className="font-medium text-ink-900">{payment.estado}</dd>
+              <dd className="font-medium text-ink-900">{legible(payment.estado)}</dd>
             </div>
             <div>
               <dt className="text-xs text-ink-500">Total</dt>
@@ -353,15 +379,15 @@ function RequestDetail({ request, onPaymentUpdated }: {
           {paymentStatus?.pago?.estado === 'PENDIENTE' && paymentStatus.simulacion_permitida && (
             <div className="space-y-3">
               <p className="rounded-lg border border-amber-brand/40 bg-amber-soft px-3 py-2 text-sm text-ink-700">
-                Modo de pruebas SAFE_MOCK. No se realiza un cobro real.
+                Modo de prueba: no se realiza ningún cobro real.
               </p>
               <p className="text-sm font-semibold text-ink-900">Total: {formatMoney(paymentStatus.pago.monto)}</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" disabled={paymentBusy} onClick={() => void submitPaymentEvent('payment.failed')}>
-                  Simular pago rechazado (SAFE_MOCK)
+                  Simular pago rechazado
                 </Button>
                 <Button type="button" disabled={paymentBusy} onClick={() => void submitPaymentEvent('payment.succeeded')}>
-                  {paymentBusy ? 'Procesando…' : 'Simular pago aprobado (SAFE_MOCK)'}
+                  {paymentBusy ? 'Procesando…' : 'Simular pago aprobado'}
                 </Button>
               </div>
             </div>
@@ -406,7 +432,7 @@ function RequestDetail({ request, onPaymentUpdated }: {
             <div>
               <dt className="text-xs text-ink-500">Estado y modalidad</dt>
               <dd className="font-medium text-ink-900">
-                {request.cita.estado} · {request.cita.modalidad}
+                {legible(request.cita.estado)} · {legible(request.cita.modalidad)}
               </dd>
             </div>
             {request.cita.ubicacion && (
@@ -597,21 +623,17 @@ export function MisSolicitudesMarketplaceScreen() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5">
+    <div className="flex flex-col gap-5">
       {id ? (
         <>
-          <Button
-            type="button"
-            variant="ghost"
-            className="-ml-3 min-h-10"
-            onClick={() => {
+          <Migas
+            etiqueta="Mis solicitudes"
+            actual="Seguimiento"
+            onVolver={() => {
               setLoading(true)
               navigate('/app/marketplace/solicitudes')
             }}
-          >
-            <ArrowLeft aria-hidden="true" />
-            Volver a mis solicitudes
-          </Button>
+          />
           <header>
             <h1 className="text-[28px] font-bold leading-tight text-ink-900">Seguimiento de solicitud</h1>
             <p className="mt-1.5 text-sm text-ink-600">
@@ -639,31 +661,39 @@ export function MisSolicitudesMarketplaceScreen() {
         </>
       ) : (
         <>
-          <header className="flex flex-wrap items-end justify-between gap-3">
+          <header className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h1 className="text-[28px] font-bold leading-tight text-ink-900">Mis solicitudes</h1>
-              <p className="mt-1.5 text-sm text-ink-600">
+              <p className="mt-1.5 text-[14.5px] text-ink-700">
                 Sigue el estado de tus pagos, solicitudes y citas con profesionales.
               </p>
             </div>
-            <Button type="button" variant="outline" onClick={retryLoad} disabled={loading}>
-              <RefreshCw aria-hidden="true" /> Actualizar
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={retryLoad} disabled={loading}>
+                <RefreshCw aria-hidden="true" /> Actualizar
+              </Button>
+              <Button type="button" onClick={() => navigate('/app/marketplace')}>
+                <Search aria-hidden="true" /> Buscar profesionales
+              </Button>
+            </div>
           </header>
-          <div className="max-w-xs">
-            <label htmlFor="marketplace-request-state" className="mb-1.5 block text-xs font-semibold text-ink-600">
-              Filtrar por estado
-            </label>
-            <select
-              id="marketplace-request-state"
-              value={filter}
-              onChange={(event) => changeFilter(event.target.value as RequestFilter)}
-              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500/40"
-            >
-              {FILTERS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
+          <div role="group" aria-label="Filtrar por estado" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            {FILTERS.map((option) => {
+              const activo = filter === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={activo}
+                  onClick={() => changeFilter(option.value)}
+                  className={`inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-[13px] font-semibold transition-[background-color,color,transform] duration-[var(--dur-fast)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${
+                    activo ? 'border-navy-600 bg-navy-600 text-white' : 'border-line bg-card text-ink-700 hover:bg-surface'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              )
+            })}
           </div>
           {companyContextUnavailable ? (
             <Card role="alert">No pudimos confirmar la empresa activa. Recarga para intentarlo de nuevo.</Card>
@@ -686,12 +716,14 @@ export function MisSolicitudesMarketplaceScreen() {
             </Card>
           ) : (
             <>
-              <p className="text-xs text-ink-500" aria-live="polite">
-                {`Solicitudes encontradas: ${total}`}
-              </p>
-              <div className="space-y-3">
-                {requests.map((request) => <RequestCard key={request.id} request={request} />)}
-              </div>
+              <section aria-label="Solicitudes" className="overflow-hidden rounded-xl border border-line bg-card">
+                <p className="border-b border-line/70 bg-surface/60 px-5 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-ink-500" aria-live="polite">
+                  {total} {total === 1 ? 'solicitud' : 'solicitudes'}
+                </p>
+                <div className="divide-y divide-line/70">
+                  {requests.map((request) => <RequestCard key={request.id} request={request} />)}
+                </div>
+              </section>
               <Pagination
                 paginaActual={page}
                 totalPaginas={totalPages}

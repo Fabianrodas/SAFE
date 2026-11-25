@@ -162,7 +162,7 @@ describe('ReservaModal', () => {
       expect.any(String),
     )
 
-    await user.click(screen.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }))
+    await user.click(screen.getByRole('button', { name: 'Simular pago aprobado' }))
     expect(await screen.findByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(onCerrar).toHaveBeenCalledTimes(1)

@@ -7,6 +7,7 @@ import { formatPeriodo, formatUSD } from '@/portal/financiero/formato'
 import { obligacionPorCodigo } from './catalogo'
 import { diasHasta, estadoObligacion, hoyObligaciones } from './calculo'
 import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estilo'
+import { mensajeGeneracion } from './mensajes-generacion'
 import { construirCeldasMes, diasSemanaLabels } from './calendario'
 import { formatDias, formatFecha } from './formato'
 import { AlertBox } from '@/portal/components/AlertBox'
@@ -22,9 +23,11 @@ type ObligacionVista = {
   estado: EstadoObligacion
 }
 
+const PRIORIDAD: EstadoObligacion[] = ['VENCIDA', 'PROXIMA', 'PENDIENTE', 'CUMPLIDA', 'NO_APLICA']
+
 const ESTADO_PUNTO: Record<EstadoObligacion, string> = {
   CUMPLIDA: 'bg-navy-600',
-  PROXIMA: 'bg-amber-brand',
+  PROXIMA: 'bg-amber-deep',
   VENCIDA: 'bg-destructive',
   PENDIENTE: 'bg-ink-500',
   NO_APLICA: 'bg-ink-500/40',
@@ -50,7 +53,7 @@ export function ObligacionesScreen() {
   const esEmpresaPersistida = serverOwnedCompanyIds.has(empresaActiva.id)
   const [generando, setGenerando] = useState(false)
   const [errorGeneracion, setErrorGeneracion] = useState<string | null>(null)
-  const [resultadoGeneracion, setResultadoGeneracion] = useState<string | null>(null)
+  const [resultadoGeneracion, setResultadoGeneracion] = useState<{ resumen: string; detalles: string[] } | null>(null)
   const hoy = useMemo(() => hoyObligaciones(esEmpresaPersistida), [esEmpresaPersistida])
   useEffect(() => {
     if (esEmpresaPersistida) void refreshCompanyObligations(empresaActiva.id)
@@ -148,13 +151,7 @@ export function ObligacionesScreen() {
     setResultadoGeneracion(null)
     try {
       const resultado = await generateCompanyObligations(empresaActiva.id)
-      const resumen = resultado.created_count > 0
-        ? `Se generaron ${resultado.created_count} obligaciones; ${resultado.existing_count} ya existían.`
-        : resultado.skipped.length > 0
-          ? 'No se generaron obligaciones porque faltan reglas revisadas y vigentes.'
-          : 'No había obligaciones nuevas para generar.'
-      const razones = resultado.skipped.map((item) => `${item.codigo}: ${item.reason}`).join(' ')
-      setResultadoGeneracion(razones ? `${resumen} ${razones}` : resumen)
+      setResultadoGeneracion(mensajeGeneracion(resultado))
     } catch (error) {
       setErrorGeneracion(error instanceof Error ? error.message : 'No pudimos generar el calendario.')
     } finally {
@@ -198,7 +195,16 @@ export function ObligacionesScreen() {
               </button>
             </div>
           )}
-          {resultadoGeneracion && <p role="status" className="text-[13px] text-ink-700">{resultadoGeneracion}</p>}
+          {resultadoGeneracion && (
+            <div role="status" className="w-full rounded-lg border border-line bg-surface/70 px-4 py-3 text-[13px] text-ink-700">
+              <p className="font-semibold text-ink-900">{resultadoGeneracion.resumen}</p>
+              {resultadoGeneracion.detalles.length > 0 && (
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+                  {resultadoGeneracion.detalles.map((d) => <li key={d}>{d}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -299,6 +305,7 @@ export function ObligacionesScreen() {
                     const seleccionado = c.fecha === diaSeleccionado
                     const conItems = c.items.length > 0
                     const resumen = c.items.map((i) => `${i.titulo}, ${ESTADO_OBLIGACION_LABEL[i.estado]}`).join('; ')
+                    const estadoCelda = PRIORIDAD.find((e) => c.items.some((i) => i.estado === e))
                     return (
                       <button
                         key={c.fecha}
@@ -308,17 +315,16 @@ export function ObligacionesScreen() {
                         aria-pressed={conItems ? seleccionado : undefined}
                         aria-label={conItems ? `${formatFecha(c.fecha)}: ${resumen}` : formatFecha(c.fecha)}
                         title={conItems ? resumen : undefined}
-                        className={`flex min-h-14 flex-col items-start gap-1 rounded-lg border p-1.5 text-left transition-[background-color,border-color,transform] duration-[var(--dur-fast)] enabled:hover:border-navy-500 enabled:active:scale-[0.97] ${
-                          seleccionado ? 'border-navy-600 bg-navy-100' : esHoy ? 'border-navy-600' : 'border-line/70'
-                        } ${c.delMes ? 'bg-card' : 'bg-surface/60'}`}
+                        className={`flex min-h-14 flex-col items-start justify-between rounded-lg border p-1.5 text-left transition-[box-shadow,transform,filter] duration-[var(--dur-fast)] enabled:hover:brightness-110 enabled:active:scale-[0.97] ${
+                          conItems && estadoCelda
+                            ? `${ESTADO_PUNTO[estadoCelda]} border-transparent text-white`
+                            : `${c.delMes ? 'bg-card' : 'bg-surface/60'} ${esHoy ? 'border-navy-600' : 'border-line/70'}`
+                        } ${seleccionado ? 'ring-2 ring-navy-600 ring-offset-2 ring-offset-card' : ''} ${esHoy && conItems ? 'outline outline-2 outline-offset-1 outline-navy-600' : ''}`}
                       >
-                        <span className={`num text-[12px] ${esHoy ? 'font-bold text-navy-700' : c.delMes ? 'text-ink-700' : 'text-ink-500'}`}>{c.numero}</span>
+                        <span className={`num text-[13px] ${conItems ? 'font-bold text-white' : esHoy ? 'font-bold text-navy-700' : c.delMes ? 'text-ink-700' : 'text-ink-500'}`}>{c.numero}</span>
                         {conItems && (
-                          <span className="flex flex-wrap gap-1" aria-hidden="true">
-                            {c.items.slice(0, 4).map((i) => (
-                              <span key={i.obligacion.id} className={`h-2 w-2 rounded-full ${ESTADO_PUNTO[i.estado]}`} />
-                            ))}
-                            {c.items.length > 4 && <span className="text-[10px] font-semibold text-ink-500">+{c.items.length - 4}</span>}
+                          <span className="text-[11px] font-semibold leading-tight text-white/90">
+                            {c.items.length === 1 ? ESTADO_OBLIGACION_LABEL[c.items[0]!.estado] : `${c.items.length} obligaciones`}
                           </span>
                         )}
                       </button>

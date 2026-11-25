@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { getCompanyFinancialRecord } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
-import type { FactorIndicador, RegistroFinanciero } from '@/portal/types'
+import type { FactorIndicador, IndicadorCalculado, RegistroFinanciero } from '@/portal/types'
 import {
   activoCorriente,
   activoNoCorriente,
@@ -16,10 +16,12 @@ import {
   pasivoTotal,
   utilidadNeta,
 } from './calculo'
-import { StackedBar100 } from '@/portal/viz'
+import { DataTable, StackedBar100, type DataTableColumna } from '@/portal/viz'
+import { BloqueEstado } from './BloqueEstado'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { formatPeriodo, formatUSD } from './formato'
-import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
+import { registroDesdeBorrador } from './wizard-steps'
+import { Migas } from '@/portal/components/Migas'
 
 const FACTOR_LABEL: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Liquidez',
@@ -27,6 +29,13 @@ const FACTOR_LABEL: Record<FactorIndicador, string> = {
   GESTION: 'Gestión',
   RENTABILIDAD: 'Rentabilidad',
 }
+
+const COLUMNAS_INDICADORES: DataTableColumna<IndicadorCalculado>[] = [
+  { id: 'nombre', titulo: 'Indicador', valorOrden: (i) => i.nombre, render: (i) => <span className="font-medium text-ink-900">{i.nombre}</span> },
+  { id: 'factor', titulo: 'Factor', valorOrden: (i) => i.factor, render: (i) => <span className="text-ink-700">{FACTOR_LABEL[i.factor]}</span> },
+  { id: 'valor', titulo: 'Valor', alinear: 'fin', valorOrden: (i) => i.valor, render: (i) => <span className="num font-semibold text-ink-900">{i.valorFormateado}</span> },
+  { id: 'estado', titulo: 'Estado', alinear: 'fin', render: (i) => <SemaforoChip semaforo={i.semaforo} /> },
+]
 
 const RATIOS_DESTACADOS = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
@@ -39,6 +48,8 @@ const GRUPOS_BLOQUE: { titulo: string; pasos: (2 | 3 | 4 | 5 | 6 | 7 | 8 | 9)[] 
   { titulo: 'Flujo de efectivo', pasos: [8] },
   { titulo: 'Complementario', pasos: [9] },
 ]
+
+const ESTADO_REGISTRO: Record<string, string> = { BORRADOR: 'Borrador', VIGENTE: 'Vigente', REEMPLAZADO: 'Reemplazado' }
 
 export function DetalleRegistroScreen() {
   const navigate = useNavigate()
@@ -138,17 +149,11 @@ export function DetalleRegistroScreen() {
     <section className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3.5">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate('/app/financiero')}
-            className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500"
-          >
-            ← Estados financieros
-          </button>
+          <Migas etiqueta="Estados financieros" actual="Detalle del periodo" to="/app/financiero" />
           <h1 className="mt-1.5 text-[28px] font-bold leading-tight">{formatPeriodo(registro.periodo)}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-navy-100 px-2.5 py-1 text-[11.5px] font-semibold text-navy-700">
-              {registro.estado}
+              {ESTADO_REGISTRO[registro.estado]}
             </span>
             <span className="text-[13px] text-ink-500">v{registro.version} · solo lectura</span>
           </div>
@@ -198,49 +203,22 @@ export function DetalleRegistroScreen() {
         </dl>
       </Card>
 
-      {GRUPOS_BLOQUE.map((grupo) => (
-        <Card as="section" key={grupo.titulo} padding="lg">
-          <h2 className="text-[16px] font-semibold">{grupo.titulo}</h2>
-          <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {grupo.pasos.flatMap((paso) => PASOS_CAMPOS[paso]).map((campo) => (
-              <div key={campo.key} className="flex items-center justify-between gap-3 border-b border-line/70 pb-2">
-                <dt className="text-[12.5px] text-ink-500">{campo.label}</dt>
-                <dd className="num text-[13.5px] font-semibold">{formatUSD(registro[campo.key] as number)}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-      ))}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        {GRUPOS_BLOQUE.map((grupo) => (
+          <BloqueEstado key={grupo.titulo} titulo={grupo.titulo} pasos={grupo.pasos} registro={registro} total={['Activo', 'Pasivo', 'Patrimonio', 'Gastos'].includes(grupo.titulo)} />
+        ))}
+      </div>
 
-      <Card as="section" padding="lg">
-        <h2 className="text-[16px] font-semibold">Indicadores calculados</h2>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-[13px]">
-            <thead>
-              <tr className="text-left text-ink-500">
-                <th scope="col" className="px-2 py-2 text-[11px] font-semibold uppercase">Código</th>
-                <th scope="col" className="px-2 py-2 text-[11px] font-semibold uppercase">Indicador</th>
-                <th scope="col" className="px-2 py-2 text-[11px] font-semibold uppercase">Factor</th>
-                <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Valor</th>
-                <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Semáforo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {indicadores.map((i) => (
-                <tr key={i.codigo} className="border-t border-line/70">
-                  <td className="px-2 py-2 font-mono text-[11.5px] text-ink-500">{i.codigo}</td>
-                  <td className="px-2 py-2 font-medium">{i.nombre}</td>
-                  <td className="px-2 py-2 text-ink-700">{FACTOR_LABEL[i.factor]}</td>
-                  <td className="num px-2 py-2 text-right font-semibold">{i.valorFormateado}</td>
-                  <td className="px-2 py-2 text-right">
-                    <SemaforoChip semaforo={i.semaforo} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <section aria-labelledby="calculados-titulo" className="overflow-hidden rounded-xl border border-line bg-card">
+        <h2 id="calculados-titulo" className="px-5 pb-3 pt-5 text-[16px] font-semibold">Indicadores calculados</h2>
+        <DataTable
+          caption="Indicadores calculados"
+          columnas={COLUMNAS_INDICADORES}
+          filas={indicadores}
+          claveFila={(i) => i.codigo}
+          porPagina={10}
+        />
+      </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card as="section" padding="lg">
@@ -278,7 +256,7 @@ export function DetalleRegistroScreen() {
                   <div className="flex flex-wrap items-center gap-2">
                     <strong className="text-[13.5px]">v{v.version}</strong>
                     <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold text-ink-700">
-                      {v.estado}
+                      {ESTADO_REGISTRO[v.estado]}
                     </span>
                     <button
                       type="button"

@@ -296,8 +296,8 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
       response.url().includes('/exports/diagnostic') && response.request().method() === 'GET',
     )
     const exportDownloadPromise = page.waitForEvent('download')
-    await page.getByLabel('Tipo de datos').selectOption('diagnostic')
-    await page.getByRole('button', { name: 'Descargar JSON' }).click()
+    await page.getByRole('radio', { name: 'Diagnóstico' }).click()
+    await page.getByRole('button', { name: 'Descargar', exact: true }).click()
     const [exportResponse, exportDownload] = await Promise.all([
       exportResponsePromise,
       exportDownloadPromise,

@@ -194,6 +194,8 @@ export type DataTableProps<T> = {
   claveFila: (fila: T) => string
   ordenInicial?: { columna: string; direccion: 'asc' | 'desc' }
   vacio?: ReactNode
+  /** Si existe, la tabla se pagina con esta cantidad de filas por página. */
+  porPagina?: number
 }
 
 /* ── Persona C ──────────────────────────────────────────────────────────── */

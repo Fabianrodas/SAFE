@@ -9,6 +9,7 @@ import { formatPeriodo, formatUSD } from './formato'
 import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
 import { getMyFinancialRecords } from '@/api/public'
 import { DivergingBars } from '@/portal/viz'
+import { Migas } from '@/portal/components/Migas'
 
 const INDICADORES_PRINCIPALES = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
@@ -111,13 +112,7 @@ export function CompararPeriodosScreen() {
   return (
     <section className="flex flex-col gap-5">
       <div>
-        <button
-          type="button"
-          onClick={() => navigate('/app/financiero')}
-          className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500"
-        >
-          ← Estados financieros
-        </button>
+        <Migas etiqueta="Estados financieros" actual="Comparar periodos" to="/app/financiero" />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Comparar periodos</h1>
         <p className="mt-1.5 text-[14.5px] text-ink-700">
           {etiqueta(registroA)} frente a {etiqueta(registroB)} · solo registros vigentes

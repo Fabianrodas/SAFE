@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, EyeOff } from 'lucide-react'
+import { Building2, Eye, EyeOff, TriangleAlert, UserRound, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -62,7 +62,7 @@ function fromApiPreferences(value: UserPreferences): PreferenciaUsuario {
 export function ConfiguracionScreen() {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
-  const { preferencias, actualizarPreferencia, isReadOnlyTour } = usePortalData()
+  const { preferencias, actualizarPreferencia, isReadOnlyTour, empresaActiva } = usePortalData()
   const [tema, setTema] = useTemaPreferencia()
   const [apiPreferencias, setApiPreferencias] = useState<PreferenciaUsuario | null>(null)
   const [preferenciasError, setPreferenciasError] = useState('')
@@ -392,7 +392,7 @@ export function ConfiguracionScreen() {
                 <SelectItem value="oscuro">Oscuro</SelectItem>
               </SelectContent>
             </Select>
-            <p className="mt-1.5 text-[11.5px] text-ink-500">Frontend-only, se guarda en el navegador</p>
+            <p className="mt-1.5 text-[11.5px] text-ink-500">Se guarda en este navegador</p>
           </div>
           <div className="flex items-center gap-3">
             <div>
@@ -444,14 +444,59 @@ export function ConfiguracionScreen() {
         </Accordion>
       </section>
 
-      <section className="rounded-xl border border-line bg-surface p-4.5">
-        <h2 className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
-        <p className="mt-1.5 text-sm text-ink-600">Descarga datos disponibles de la empresa seleccionada como JSON.</p>
-        <CompanyDataExport />
-        <p className="mt-4 text-sm text-ink-600">Descarga como JSON los datos personales y de perfil de tu cuenta.</p>
-        <AccountDataExport deshabilitado={isReadOnlyTour} />
-        <SolicitudEliminacionCuenta deshabilitado={isReadOnlyTour} />
+      <section aria-labelledby="opciones-avanzadas" className="overflow-hidden rounded-xl border border-line bg-card">
+        <header className="border-b border-line-soft px-4.5 py-4">
+          <h2 id="opciones-avanzadas" className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
+          <p className="mt-0.5 text-[13px] text-ink-500">Descarga tus datos o solicita el cierre de tu cuenta.</p>
+        </header>
+        <div className="divide-y divide-line-soft">
+          <FilaAvanzada
+            icono={Building2}
+            titulo="Datos de la empresa"
+            descripcion={`Descarga la información de ${empresaActiva.nombre} en un archivo que puedes abrir o guardar.`}
+          >
+            <CompanyDataExport />
+          </FilaAvanzada>
+          <FilaAvanzada
+            icono={UserRound}
+            titulo="Mis datos personales"
+            descripcion="Descarga una copia de tu perfil y los datos de tu cuenta."
+          >
+            <AccountDataExport deshabilitado={isReadOnlyTour} />
+          </FilaAvanzada>
+          <FilaAvanzada
+            icono={TriangleAlert}
+            titulo="Eliminar cuenta"
+            descripcion="Envía una solicitud para cerrar tu cuenta. El equipo de SAFE la revisa antes de borrar tus datos."
+            peligro
+          >
+            <SolicitudEliminacionCuenta deshabilitado={isReadOnlyTour} />
+          </FilaAvanzada>
+        </div>
       </section>
     </section>
+  )
+}
+
+function FilaAvanzada({ icono: Icono, titulo, descripcion, peligro = false, children }: {
+  icono: LucideIcon
+  titulo: string
+  descripcion: string
+  peligro?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className={`grid grid-cols-1 gap-3 px-4.5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-center md:gap-6 ${peligro ? 'bg-danger-soft/40' : ''}`}>
+      <div className="flex items-start gap-3">
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${peligro ? 'bg-danger-soft text-destructive' : 'bg-navy-100 text-navy-700'}`}>
+          <Icono className="h-4.5 w-4.5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h3 className={`text-[14px] font-semibold ${peligro ? 'text-destructive' : 'text-ink-900'}`}>{titulo}</h3>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">{descripcion}</p>
+        </div>
+      </div>
+      <div className="md:justify-self-end">{children}</div>
+    </div>
   )
 }

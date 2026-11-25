@@ -4,12 +4,11 @@ import { RotateCcw, TriangleAlert } from 'lucide-react'
 import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { HealthHero, KpiTile, Reveal, SemaforoHeatmap, Skeleton, TrendChart, formatMesLargo } from '@/portal/viz'
+import { DesempenoFinanciero, HealthHero, KpiTile, Reveal, SemaforoHeatmap, Skeleton, formatMesLargo } from '@/portal/viz'
 import { celdasSemaforo, kpisDashboard, obligacionesDashboard, saludFinanciera, tendenciaFinanciera } from './modelo'
 import { dashboardTour, diagnosticoTour } from './datos-tour'
 import { ObligacionesPanel } from './ObligacionesPanel'
 import { EvidenciaDiagnostico } from './EvidenciaDiagnostico'
-import { VistaGrafico, type VistaTendencia } from './VistaGrafico'
 
 function Saludo({ nombre, empresa, periodo }: { nombre: string; empresa: string; periodo?: string | null }) {
   return (
@@ -93,7 +92,6 @@ function Contenido({
   hoy: Date
 }) {
   const navigate = useNavigate()
-  const [vista, setVista] = useState<VistaTendencia>('linea')
   const kpis = useMemo(() => kpisDashboard(dashboard, hoy), [dashboard, hoy])
   const tendencia = useMemo(() => tendenciaFinanciera(dashboard), [dashboard])
   const obligaciones = useMemo(() => obligacionesDashboard(dashboard, hoy), [dashboard, hoy])
@@ -112,18 +110,18 @@ function Contenido({
       </div>
 
       <Reveal>
-        <TrendChart
-          titulo="Ingresos, gastos y utilidad"
-          descripcion="Por mes, de los periodos financieros confirmados"
-          periodos={tendencia.periodos}
-          series={tendencia.series}
-          unidad="MONEDA"
-          forma={vista}
-          alto={280}
+        <DesempenoFinanciero
+          titulo="Desempeño financiero"
+          descripcion="Ingresos, gastos, utilidad y margen de cada periodo confirmado"
+          serie={{
+            periodos: tendencia.periodos,
+            ingresos: tendencia.series[0]!.valores,
+            gastos: tendencia.series[1]!.valores,
+            utilidad: tendencia.series[2]!.valores,
+          }}
           mensajeVacio={tendencia.periodos.length === 0
             ? 'Todavía no hay periodos financieros confirmados para mostrar.'
             : 'Confirma otro periodo financiero para ver la evolución.'}
-          acciones={tendencia.periodos.length >= 2 ? <VistaGrafico valor={vista} onCambio={setVista} /> : undefined}
         />
       </Reveal>
 

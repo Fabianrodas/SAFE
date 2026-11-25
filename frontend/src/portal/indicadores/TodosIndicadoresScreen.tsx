@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   getCompanyFinancialIndicatorHistory,
   getCompanyFinancialIndicators,
@@ -18,13 +17,13 @@ import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { SEMAFORO_META } from '@/portal/viz/charts/semaforo-meta'
 import { FACTOR_LABEL, numeroDe, umbralesDe, unidadViz } from './viz-model'
 import { MiniBullet } from './MiniBullet'
+import { Migas } from '@/portal/components/Migas'
 
 const SEMAFOROS: SemaforoIndicador[] = ['ROJO', 'AMARILLO', 'VERDE', 'NO_DISPONIBLE']
 const RANGO_SEMAFORO: Record<SemaforoIndicador, number> = { ROJO: 0, AMARILLO: 1, VERDE: 2, NO_DISPONIBLE: 3 }
 type Fila = IndicadorCalculado & { disponible: boolean }
 
 export function TodosIndicadoresScreen() {
-  const navigate = useNavigate()
   const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
   const [busqueda, setBusqueda] = useState('')
   const [factorFiltro, setFactorFiltro] = useState<'todos' | FactorIndicador>('todos')
@@ -134,10 +133,8 @@ export function TodosIndicadoresScreen() {
   if (!registro) {
     return (
       <section className="flex flex-col gap-4">
+        <Migas etiqueta="Indicadores" actual="Todos los indicadores" to="/app/indicadores" />
         <h1 className="text-[28px] font-bold leading-tight">Todos los indicadores</h1>
-        <button type="button" onClick={() => navigate('/app/indicadores')} className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500">
-          ← Indicadores
-        </button>
         {recordsApiError ? (
           <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             <span>No pudimos cargar los periodos guardados.</span>
@@ -204,9 +201,7 @@ export function TodosIndicadoresScreen() {
   return (
     <section className="flex flex-col gap-5">
       <div>
-        <button type="button" onClick={() => navigate('/app/indicadores')} className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500">
-          ← Indicadores
-        </button>
+        <Migas etiqueta="Indicadores" actual="Todos los indicadores" to="/app/indicadores" />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Todos los indicadores</h1>
         <p className="mt-1.5 text-[14.5px] text-ink-700">Solo indicadores en fase MVP. {formatPeriodo(registro.periodo)}</p>
       </div>

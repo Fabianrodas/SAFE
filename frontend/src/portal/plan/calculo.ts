@@ -20,14 +20,14 @@ export type EstadisticaUso = { titulo: string; valor: string }
 export function estadisticasDeUso(params: {
   registrosFinancieros: number
   indicadoresCalculados: number
-  simulacionesRealizadas: number
-  obligacionesCumplidas: number
+  diagnosticosGenerados: number
+  vencimientosCalendarizados: number
 }): EstadisticaUso[] {
   return [
     { titulo: 'Periodos financieros procesados', valor: String(params.registrosFinancieros) },
     { titulo: 'Indicadores calculados por SAFE', valor: String(params.indicadoresCalculados) },
-    { titulo: 'Simulaciones ejecutadas', valor: String(params.simulacionesRealizadas) },
-    { titulo: 'Cumplimientos registrados', valor: String(params.obligacionesCumplidas) },
+    { titulo: 'Diagnósticos generados', valor: String(params.diagnosticosGenerados) },
+    { titulo: 'Vencimientos calendarizados', valor: String(params.vencimientosCalendarizados) },
   ]
 }
 

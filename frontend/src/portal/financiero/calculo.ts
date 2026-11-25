@@ -4,7 +4,7 @@ import type {
   RegistroFinanciero,
   SemaforoIndicador,
 } from '@/portal/types'
-import { formatPorcentaje } from './formato'
+import { formatValor } from '@/portal/viz/format'
 import { evaluateFormula } from './formula'
 
 export const BALANCE_TOLERANCE_USD = 1
@@ -229,16 +229,7 @@ function calcularSemaforo(valor: number, def: DefinicionIndicador): SemaforoIndi
 }
 
 function formatearValor(unidad: IndicadorCalculado['unidad'], valor: number): string {
-  switch (unidad) {
-    case 'PORCENTAJE':
-      return formatPorcentaje(valor)
-    case 'DIAS':
-      return `${Math.round(valor)} días`
-    case 'VECES':
-      return `${valor.toFixed(2)}x`
-    case 'RATIO':
-      return valor.toFixed(2)
-  }
+  return formatValor(valor, unidad === 'RATIO' ? 'VECES' : unidad)
 }
 
 export function calcularIndicadores(r: RegistroFinanciero): IndicadorCalculado[] {

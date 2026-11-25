@@ -30,11 +30,15 @@ export function ResultadosSimulacion({
 
   return (
     <section className="flex flex-col gap-4">
-      <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
         {simulacion.results.map((r) => (
           <li key={r.id} className="flex flex-col gap-2">
-            <KpiTile titulo={r.nombre} valor={valorResultado(r.value, r.tipo_resultado)} unidad={unidadResultado(r.tipo_resultado)} subtitulo={meses > 0 ? `En ${meses} meses` : undefined} />
-            <p className="px-1 text-[13px] leading-relaxed text-ink-700">{r.explicacion}</p>
+            <KpiTile
+              titulo={r.nombre}
+              valor={valorResultado(r.value, r.tipo_resultado)}
+              unidad={unidadResultado(r.tipo_resultado)}
+              subtitulo={[meses > 0 ? `En ${meses} meses` : null, r.explicacion].filter(Boolean).join(' · ')}
+            />
           </li>
         ))}
       </ul>

@@ -34,7 +34,7 @@ vi.mock('@/api/public', async (importOriginal) => ({
 // KpiTile es de la Persona A: aquí solo importa qué recibe.
 vi.mock('@/portal/viz', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/portal/viz')>()),
-  KpiTile: ({ titulo, valor }: { titulo: string; valor: number | null }) => <p>{titulo}: {valor}</p>,
+  KpiTile: ({ titulo, valor, subtitulo }: { titulo: string; valor: number | null; subtitulo?: string }) => <div><p>{titulo}: {valor}</p><p>{subtitulo}</p></div>,
 }))
 
 import { SimuladorScreen } from './SimuladorScreen'

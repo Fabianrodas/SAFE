@@ -20,8 +20,6 @@ import { formatPeriodo } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { diagnosticoTour } from '@/portal/data/semilla-indicadores'
 import { BulletIndicator, SmallMultiples, formatValor } from '@/portal/viz'
-import { TriangleAlert } from 'lucide-react'
-import { AlertBox } from '@/portal/components/AlertBox'
 import { SeverityIcon } from '@/portal/components/SeverityIcon'
 import { Card } from '@/portal/components/Card'
 import { SaludFinancieraCard } from './SaludFinancieraCard'
@@ -363,55 +361,52 @@ export function IndicadoresScreen() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <Card as="section" padding="lg">
           <h2 className="text-[16px] font-semibold">Alertas financieras</h2>
-          <div className="mt-3 flex flex-col gap-2.5">
+          <p className="mt-0.5 text-[13px] text-ink-500">Indicadores fuera del rango saludable.</p>
+          <ul className="mt-3 flex flex-col gap-2">
             {rojos.length === 0 ? (
-              <p className="text-[13px] text-ink-500">Sin alertas para este periodo.</p>
+              <li className="text-[13px] text-ink-500">Sin alertas para este periodo.</li>
             ) : (
               rojos.map((i) => (
-                <AlertBox key={i.codigo} icon={TriangleAlert} tono="critico" cornerLabel="Riesgo">
-                  <p className="text-[13px] leading-snug">
-                    {i.nombre} está en {i.valorFormateado}, fuera del rango saludable.
-                  </p>
-                  <button type="button" onClick={irAMarketplace} className="mt-1.5 text-[12.5px] font-semibold text-navy-600">
-                    Buscar {ESPECIALIDAD_POR_FACTOR[i.factor]}
-                  </button>
-                </AlertBox>
+                <Fila key={i.codigo} nivel="alta" nombre={i.nombre} detalle={`en ${i.valorFormateado}: fuera del rango saludable.`} accion={`Buscar ${ESPECIALIDAD_POR_FACTOR[i.factor].toLowerCase()}`} onAccion={irAMarketplace} />
               ))
             )}
-          </div>
+          </ul>
         </Card>
         <Card as="section" padding="lg">
           <h2 className="text-[16px] font-semibold">Recomendaciones</h2>
-          <div className="mt-3 flex flex-col gap-2.5">
+          <p className="mt-0.5 text-[13px] text-ink-500">Indicadores cerca del límite saludable.</p>
+          <ul className="mt-3 flex flex-col gap-2">
             {amarillos.length === 0 ? (
-              <p className="text-[13px] text-ink-500">Sin recomendaciones para este periodo.</p>
+              <li className="text-[13px] text-ink-500">Sin recomendaciones para este periodo.</li>
             ) : (
               amarillos.map((i) => (
-                <div key={i.codigo} className="flex items-start gap-3 rounded-lg border border-line/70 bg-surface p-3">
-                  <SeverityIcon nivel="media" className="mt-0.5" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] leading-snug">
-                      {i.nombre} está en {i.valorFormateado} — cerca del límite saludable.
-                    </p>
-                    <div className="mt-2 flex items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={irAMarketplace}
-                        className="min-h-8.5 rounded-lg bg-navy-600 px-3 text-[12px] font-semibold text-white"
-                      >
-                        Buscar profesional
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <Fila key={i.codigo} nivel="media" nombre={i.nombre} detalle={`en ${i.valorFormateado}: cerca del límite.`} accion="Buscar profesional" onAccion={irAMarketplace} />
               ))
             )}
-          </div>
+          </ul>
         </Card>
       </div>
     </section>
+  )
+}
+
+function Fila({ nivel, nombre, detalle, accion, onAccion }: { nivel: 'alta' | 'media'; nombre: string; detalle: string; accion: string; onAccion: () => void }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-line/70 bg-surface/60 px-3 py-2.5">
+      <SeverityIcon nivel={nivel} />
+      <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink-900">
+        <span className="font-semibold">{nombre}</span> {detalle}
+      </p>
+      <button
+        type="button"
+        onClick={onAccion}
+        className="shrink-0 rounded-md px-2 py-1.5 text-[12.5px] font-semibold text-navy-600 transition-colors duration-[var(--dur-fast)] hover:bg-navy-100"
+      >
+        {accion}
+      </button>
+    </li>
   )
 }

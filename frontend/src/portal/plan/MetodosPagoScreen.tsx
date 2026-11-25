@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   createPaymentMethod,
@@ -10,12 +8,12 @@ import {
   updatePaymentMethodExpiration,
   type PaymentMethod,
 } from '@/api/public'
-import { Card } from '@/portal/components/Card'
-import { formatExpiracion } from './formato'
 import { MetodoPagoModal } from './MetodoPagoModal'
+import { Migas } from '@/portal/components/Migas'
+import { CircleCheck, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { TarjetaVisual } from './TarjetaVisual'
 
 export function MetodosPagoScreen() {
-  const navigate = useNavigate()
   const [modal, setModal] = useState<{ modo: 'agregar' } | { modo: 'editar'; metodo: PaymentMethod } | null>(
     null,
   )
@@ -81,14 +79,7 @@ export function MetodosPagoScreen() {
   return (
     <div className="space-y-5">
       <div>
-        <button
-          type="button"
-          onClick={() => navigate('/app/plan')}
-          className="flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-navy-500 hover:text-navy-700"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Mi plan
-        </button>
+        <Migas etiqueta="Mi plan" actual="Métodos de pago" to="/app/plan" />
         <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3.5">
           <h1 className="text-2xl font-bold text-ink-900">Métodos de pago</h1>
           <Button onClick={() => setModal({ modo: 'agregar' })}>Agregar método</Button>
@@ -99,45 +90,56 @@ export function MetodosPagoScreen() {
       {errorAccion && <p role="alert" className="text-[13px] font-semibold text-destructive">{errorAccion}</p>}
       {cargando && <p role="status" className="text-sm text-ink-500">Cargando métodos de pago…</p>}
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {metodosPago.map((m) => (
-          <Card key={m.id} className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <strong className="num text-[15px] font-bold text-ink-900">
-                {m.marca} ···· {m.ultimosCuatro}
-              </strong>
-              {m.predeterminado && (
-                <span className="rounded-full bg-emerald-soft px-2.5 py-0.5 text-[11px] font-semibold text-emerald-deep">
-                  Predeterminado
+          <li key={m.id} className={`flex flex-col gap-3 rounded-2xl border bg-card p-3 ${m.predeterminado ? 'border-navy-500 ring-1 ring-navy-500/30' : 'border-line'}`}>
+            <TarjetaVisual metodo={m} />
+            <div className="flex items-center justify-between gap-2 px-1">
+              <p className="text-[14px] font-semibold text-ink-900">
+                {m.marca} terminada en {m.ultimosCuatro}
+              </p>
+              {m.predeterminado ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-soft px-2.5 py-0.5 text-[12px] font-semibold text-emerald-deep">
+                  <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" /> Predeterminada
                 </span>
+              ) : (
+                <button type="button" onClick={() => void predeterminar(m.id)} className="rounded-md px-2 py-1 text-[12.5px] font-semibold text-navy-600 hover:bg-navy-100">
+                  Hacer predeterminado
+                </button>
               )}
             </div>
-            <p className="text-[12.5px] text-ink-700">
-              {m.tipo} · {formatExpiracion(m.mesExpiracion, m.anioExpiracion)} · {m.estado}
-            </p>
-            <p className="text-[11.5px] text-ink-500">
-              Gateway mock SAFE · el token del proveedor nunca se muestra
-            </p>
-            <div className="mt-1.5 flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setModal({ modo: 'editar', metodo: m })}>
-                Editar expiración
+            <div className="flex gap-2 border-t border-line/70 px-1 pt-3">
+              <Button variant="outline" size="sm" onClick={() => setModal({ modo: 'editar', metodo: m })}>
+                <Pencil aria-hidden="true" /> Editar expiración
               </Button>
-              {!m.predeterminado && (
-                <Button variant="outline" onClick={() => void predeterminar(m.id)}>
-                  Hacer predeterminado
-                </Button>
-              )}
               <Button
                 variant="outline"
-                className="border-destructive text-destructive hover:bg-danger-soft"
+                size="sm"
+                className="ml-auto border-destructive/40 text-destructive hover:bg-danger-soft"
                 onClick={() => void eliminar(m.id)}
               >
-                Eliminar
+                <Trash2 aria-hidden="true" /> Eliminar
               </Button>
             </div>
-          </Card>
+          </li>
         ))}
-      </div>
+        <li>
+          <button
+            type="button"
+            onClick={() => setModal({ modo: 'agregar' })}
+            className="grid aspect-[1.586] w-full place-items-center rounded-2xl border-2 border-dashed border-line bg-surface/40 text-ink-500 transition-colors duration-[var(--dur-fast)] hover:border-navy-500 hover:text-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+          >
+            <span className="flex flex-col items-center gap-2 text-[14px] font-semibold">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-[var(--shadow-card)]"><Plus className="h-5 w-5" aria-hidden="true" /></span>
+              Agregar tarjeta
+            </span>
+          </button>
+        </li>
+      </ul>
+      <p className="flex items-center gap-1.5 text-[12.5px] text-ink-500">
+        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+        Tus tarjetas se guardan de forma segura: SAFE nunca almacena ni muestra el número completo.
+      </p>
 
       {modal?.modo === 'agregar' && (
         <MetodoPagoModal modo="agregar" abierto onCerrar={() => setModal(null)} onAgregar={guardarNuevo} />

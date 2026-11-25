@@ -74,7 +74,7 @@ export function ProfesionalCard({
     <Card
       as="article"
       aria-labelledby={tituloId}
-      className="flex min-h-[330px] flex-col gap-2.5"
+      className="flex flex-col gap-2.5"
     >
       <div className="flex items-center gap-3">
         <span
@@ -125,18 +125,19 @@ export function ProfesionalCard({
         {profesional.descripcionProfesional}
       </p>
 
-      <p className="mt-auto text-[13.5px] font-bold text-ink-900">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+      <p className="text-[14px] font-bold text-ink-900">
         {formatTarifaHora(profesional.tarifaReferencial)}
-        <span className="ml-1.5 text-[11.5px] font-medium text-ink-500">
+        <span className="ml-1.5 text-[12px] font-medium text-ink-500">
           · {formatModalidad(profesional.modalidadAtencion)}
         </span>
       </p>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => onVerPerfil(profesional.id)}
-          className="min-h-11 rounded-lg border border-line bg-card px-3 text-[12.5px] font-semibold text-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+          className="min-h-10 rounded-lg border border-line bg-card px-3.5 text-[13px] font-semibold text-navy-700 transition-[background-color,transform] duration-[var(--dur-fast)] hover:bg-surface active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
         >
           Ver perfil
         </button>
@@ -152,6 +153,7 @@ export function ProfesionalCard({
             {puedeSolicitarContacto ? 'Solicitar contacto' : 'Sin servicios activos'}
           </button>
         )}
+      </div>
       </div>
       {onSolicitarContacto && !puedeSolicitarContacto && (
         <p className="text-[11.5px] text-ink-500">

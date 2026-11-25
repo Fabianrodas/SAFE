@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, Plus } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { updateAccount } from '@/api/public'
 import { Card } from '@/portal/components/Card'
+import { Migas } from '@/portal/components/Migas'
 
 export function EditarCuentaScreen() {
   const navigate = useNavigate()
@@ -62,14 +63,7 @@ export function EditarCuentaScreen() {
   return (
     <section className="flex flex-col gap-4.5 pb-4">
       <div>
-        <button
-          type="button"
-          onClick={handleCancelar}
-          className="flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-navy-500 hover:text-navy-700"
-        >
-          <ArrowLeft className="h-[15px] w-[15px]" aria-hidden="true" />
-          Configuración
-        </button>
+        <Migas etiqueta="Configuración" actual="Editar cuenta" onVolver={handleCancelar} />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Editar cuenta</h1>
       </div>
 

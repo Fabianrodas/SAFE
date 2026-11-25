@@ -94,7 +94,7 @@ export function EmpresaScreen() {
           <p className="mt-1 text-sm text-ink-700">{empresaActiva.general.razonSocial}</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             <span className="rounded-full bg-emerald-soft px-2.5 py-1 text-[11.5px] font-semibold text-emerald-deep">
-              {empresaActiva.estado}
+              {empresaActiva.estado.charAt(0) + empresaActiva.estado.slice(1).toLowerCase()}
             </span>
             <span className="rounded-full bg-navy-100 px-2.5 py-1 text-[11.5px] font-semibold text-navy-700">
               {plan?.nombre ?? empresaActiva.plan}

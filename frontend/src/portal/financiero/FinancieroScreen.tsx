@@ -9,9 +9,9 @@ import { formatPeriodo, formatUSD } from './formato'
 import { AlertBox } from '@/portal/components/AlertBox'
 import { Badge } from '@/portal/components/Badge'
 import { Pagination } from '@/portal/components/Pagination'
-import { KpiTile, RangeTabs, TrendChart, WaterfallChart, formatMesLargo } from '@/portal/viz'
+import { DesempenoFinanciero, KpiTile, RangeTabs, WaterfallChart, formatMesLargo } from '@/portal/viz'
 import { registroDesdeBorrador } from './wizard-steps'
-import { capitalTrabajo, deltaContra, pasosCascada, seriesTendencia, vigentesOrdenados } from './viz-model'
+import { capitalTrabajo, deltaContra, pasosCascada, vigentesOrdenados } from './viz-model'
 
 type Rango = '6' | '12' | 'todo'
 const RANGOS: { id: Rango; etiqueta: string }[] = [
@@ -25,6 +25,8 @@ const ESTADO_BADGE: Record<RegistroFinanciero['estado'], string> = {
   VIGENTE: 'bg-emerald-soft text-emerald-deep',
   REEMPLAZADO: 'bg-surface text-ink-700',
 }
+
+const ESTADO_REGISTRO: Record<string, string> = { BORRADOR: 'Borrador', VIGENTE: 'Vigente', REEMPLAZADO: 'Reemplazado' }
 
 export function FinancieroScreen() {
   const navigate = useNavigate()
@@ -90,7 +92,7 @@ export function FinancieroScreen() {
   }, [registros, filtroEstado, busqueda])
 
   const [pagina, setPagina] = useState(1)
-  const porPagina = 8
+  const porPagina = 5
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina))
   const paginaActual = Math.min(pagina, totalPaginas)
   const filtradosPagina = filtrados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina)
@@ -199,24 +201,24 @@ export function FinancieroScreen() {
         </li>
       </ul>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <WaterfallChart
-          titulo={ultimoVigente ? `De los ingresos a la utilidad · ${formatMesLargo(ultimoVigente.periodo)}` : 'De los ingresos a la utilidad'}
-          pasos={ultimoVigente ? pasosCascada(ultimoVigente) : []}
-          unidad="MONEDA"
-        />
-        <TrendChart
-          titulo="Evolución financiera"
-          descripcion={`${enRango.length} periodos vigentes`}
-          periodos={enRango.map((r) => r.periodo)}
-          series={seriesTendencia(enRango)}
-          unidad="MONEDA"
-          forma="linea"
-          cargando={cargandoRegistros}
-          mensajeVacio="Confirma al menos dos periodos para ver la evolución."
-          acciones={<RangeTabs etiqueta="Rango de periodos" opciones={RANGOS} valor={rango} onCambio={setRango} />}
-        />
-      </div>
+      <DesempenoFinanciero
+        titulo="Evolución financiera"
+        descripcion={`${enRango.length} periodos vigentes`}
+        serie={{
+          periodos: enRango.map((r) => r.periodo),
+          ingresos: enRango.map((r) => r.ingresosOperacionales),
+          gastos: enRango.map(gastosTotales),
+          utilidad: enRango.map(utilidadNeta),
+        }}
+        cargando={cargandoRegistros}
+        acciones={<RangeTabs etiqueta="Rango de periodos" opciones={RANGOS} valor={rango} onCambio={setRango} />}
+      />
+
+      <WaterfallChart
+        titulo={ultimoVigente ? `De los ingresos a la utilidad · ${formatMesLargo(ultimoVigente.periodo)}` : 'De los ingresos a la utilidad'}
+        pasos={ultimoVigente ? pasosCascada(ultimoVigente) : []}
+        unidad="MONEDA"
+      />
 
       <section className="overflow-hidden rounded-xl border border-line bg-card">
         <div className="flex flex-wrap items-center gap-3 border-b border-line/70 bg-surface p-3.5">
@@ -271,7 +273,7 @@ export function FinancieroScreen() {
                   <td className="num px-3.5 py-2.5 text-ink-700">v{r.version}</td>
                   <td className="px-3.5 py-2.5">
                     <Badge className={ESTADO_BADGE[r.estado]}>
-                      {r.estado}
+                      {ESTADO_REGISTRO[r.estado]}
                     </Badge>
                   </td>
                   <td className="num px-3.5 py-2.5 text-right">{formatUSD(r.ingresosOperacionales)}</td>

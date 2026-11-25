@@ -661,7 +661,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
 
               {estadoPago?.simulacion_permitida && pagoMarketplace?.estado === 'PENDIENTE' && (
                 <p className="mb-4 rounded-lg border border-amber-brand/40 bg-amber-soft px-3 py-2 text-sm text-ink-700">
-                  Modo de pruebas SAFE_MOCK. No se realiza un cobro real.
+                  Modo de prueba: no se realiza ningún cobro real.
                 </p>
               )}
               {errorEnvio && (
@@ -750,7 +750,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                     disabled={enviando || retencionVencida}
                     onClick={() => void simularResultadoPago('payment.failed')}
                   >
-                    Simular pago rechazado (SAFE_MOCK)
+                    Simular pago rechazado
                   </Button>
                   <Button
                     type="button"
@@ -758,7 +758,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                     disabled={enviando || retencionVencida}
                     onClick={() => void simularResultadoPago('payment.succeeded')}
                   >
-                    {enviando ? 'Procesando…' : 'Simular pago aprobado (SAFE_MOCK)'}
+                    {enviando ? 'Procesando…' : 'Simular pago aprobado'}
                   </Button>
                 </>
               )}

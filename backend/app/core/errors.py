@@ -9,6 +9,7 @@ Formato (`09_API_STANDARDS.md`):
 """
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from fastapi import FastAPI, Request, status
@@ -129,13 +130,60 @@ def _looks_like_a_code(detail: Any) -> bool:
     return isinstance(detail, str) and detail.isupper() and detail.replace("_", "").isalnum()
 
 
+_MENSAJE_VALIDACION: dict[str, str] = {
+    "missing": "Este campo es obligatorio.",
+    "string_too_short": "Es demasiado corto.",
+    "string_too_long": "Es demasiado largo.",
+    "too_short": "Faltan elementos.",
+    "too_long": "Tiene demasiados elementos.",
+    "greater_than": "Debe ser mayor que {gt}.",
+    "greater_than_equal": "Debe ser mayor o igual a {ge}.",
+    "less_than": "Debe ser menor que {lt}.",
+    "less_than_equal": "Debe ser menor o igual a {le}.",
+    "int_parsing": "Debe ser un número entero.",
+    "int_type": "Debe ser un número entero.",
+    "float_parsing": "Debe ser un número.",
+    "float_type": "Debe ser un número.",
+    "decimal_parsing": "Debe ser un número.",
+    "decimal_type": "Debe ser un número.",
+    "decimal_max_places": "Tiene demasiados decimales.",
+    "decimal_max_digits": "Tiene demasiados dígitos.",
+    "bool_parsing": "Debe ser verdadero o falso.",
+    "date_parsing": "No es una fecha válida.",
+    "date_from_datetime_parsing": "No es una fecha válida.",
+    "datetime_parsing": "No es una fecha y hora válida.",
+    "uuid_parsing": "El identificador no es válido.",
+    "string_pattern_mismatch": "El formato no es válido.",
+    "literal_error": "Selecciona una opción válida.",
+    "enum": "Selecciona una opción válida.",
+    "extra_forbidden": "Este campo no está permitido.",
+    "string_type": "Debe ser un texto.",
+    "json_invalid": "La información enviada no es válida.",
+}
+
+
+def _mensaje_validacion(error: Mapping[str, Any]) -> str:
+    """Mensaje en español para el usuario; nunca el texto técnico de Pydantic."""
+    tipo = str(error.get("type", ""))
+    if tipo == "value_error":
+        # Los validadores propios ya escriben en español; Pydantic solo antepone "Value error, ".
+        return str(error.get("msg", "")).removeprefix("Value error, ")
+    plantilla = _MENSAJE_VALIDACION.get(tipo)
+    if plantilla is None:
+        return "El valor no es válido."
+    try:
+        return plantilla.format(**(error.get("ctx") or {}))
+    except (KeyError, IndexError):
+        return plantilla
+
+
 def field_errors_from_validation(exc: RequestValidationError) -> FieldErrors:
     """Agrupa los errores de Pydantic por campo, sin el prefijo `body`/`query`."""
     grouped: FieldErrors = {}
     for error in exc.errors():
         parts = [str(part) for part in error["loc"] if part not in ("body", "query", "path")]
         field = ".".join(parts) if parts else "_"
-        grouped.setdefault(field, []).append(str(error.get("msg", "")))
+        grouped.setdefault(field, []).append(_mensaje_validacion(error))
     return grouped
 
 

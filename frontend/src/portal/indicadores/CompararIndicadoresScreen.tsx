@@ -12,6 +12,7 @@ import { Card } from '@/portal/components/Card'
 import { DataTable, DumbbellChart, formatDelta, formatValor, type DataTableColumna } from '@/portal/viz'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { FACTORES, numeroDe, semaforoDe, unidadViz } from './viz-model'
+import { Migas } from '@/portal/components/Migas'
 
 type FilaComparacion = FinancialIndicatorComparison['indicadores'][number]
 
@@ -127,9 +128,7 @@ export function CompararIndicadoresScreen() {
   return (
     <section className="flex flex-col gap-5">
       <div>
-        <button type="button" onClick={() => navigate('/app/indicadores')} className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500">
-          ← Indicadores
-        </button>
+        <Migas etiqueta="Indicadores" actual="Comparar indicadores" to="/app/indicadores" />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Comparar indicadores</h1>
         {comparison && (
           <p className="mt-1.5 text-[14.5px] text-ink-700">

@@ -344,8 +344,8 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   await page.getByRole('button', { name: 'Revisar solicitud' }).click()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
   await expect(page.getByRole('heading', { name: 'Confirma el pago de tu solicitud' })).toBeVisible()
-  await expect(page.getByText('Modo de pruebas SAFE_MOCK. No se realiza un cobro real.')).toBeVisible()
-  await page.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }).click()
+  await expect(page.getByText('Modo de prueba: no se realiza ningún cobro real.')).toBeVisible()
+  await page.getByRole('button', { name: 'Simular pago aprobado' }).click()
   await expect(page.getByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeVisible()
   expect(reservationAttempts).toHaveLength(1)
   expect(reservationAttempts[0]).toEqual({
@@ -459,7 +459,7 @@ test('recupera el slot después de un conflicto de reserva y permite reintentar'
   await page.getByRole('button', { name: 'Revisar solicitud' }).click()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
   await expect(page.getByRole('heading', { name: 'Confirma el pago de tu solicitud' })).toBeVisible()
-  await page.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }).click()
+  await page.getByRole('button', { name: 'Simular pago aprobado' }).click()
   await expect(page.getByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeVisible()
 
   expect(reservationAttempts).toBe(2)
@@ -592,7 +592,7 @@ test('rechaza el pago sin enviar la solicitud y permite un nuevo intento', async
   // Los tres botones del pago deben caber dentro del diálogo: antes desbordaban por
   // la izquierda y quedaban recortados (CI-3 lo detectó con las fuentes de Linux).
   const dialogo = page.getByRole('dialog')
-  const botonesPago = ['Cerrar por ahora', 'Simular pago rechazado (SAFE_MOCK)', 'Simular pago aprobado (SAFE_MOCK)']
+  const botonesPago = ['Cerrar por ahora', 'Simular pago rechazado', 'Simular pago aprobado']
   await expect(dialogo.getByRole('button', { name: botonesPago[2] })).toBeVisible()
   const cajaDialogo = (await dialogo.boundingBox())!
   for (const nombre of botonesPago) {
@@ -600,12 +600,12 @@ test('rechaza el pago sin enviar la solicitud y permite un nuevo intento', async
     expect(caja.x, nombre).toBeGreaterThanOrEqual(cajaDialogo.x)
     expect(caja.x + caja.width, nombre).toBeLessThanOrEqual(cajaDialogo.x + cajaDialogo.width)
   }
-  await page.getByRole('button', { name: 'Simular pago rechazado (SAFE_MOCK)' }).click()
+  await page.getByRole('button', { name: 'Simular pago rechazado' }).click()
   await expect(page.getByText('PAGO RECHAZADO')).toBeVisible()
   await expect(page.getByRole('alert').getByText(/La solicitud no se envió/)).toBeVisible()
   await page.getByRole('button', { name: 'Reintentar pago' }).click()
   await expect.poll(() => paymentAttempt).toBe(2)
-  await page.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }).click()
+  await page.getByRole('button', { name: 'Simular pago aprobado' }).click()
   await expect(page.getByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeVisible()
 
   expect(idempotencyKeys).toHaveLength(2)
@@ -629,8 +629,8 @@ test('filtra solicitudes rechazadas, muestra reembolso y protege contacto en el 
 
   await page.goto('/app/marketplace/solicitudes')
   await expect(page.getByRole('heading', { name: 'Mis solicitudes' })).toBeVisible()
-  await expect(page.getByText('Solicitudes encontradas: 1')).toBeVisible()
-  await page.getByLabel('Filtrar por estado').selectOption('RECHAZADA')
+  await expect(page.getByText('1 solicitud', { exact: true })).toBeVisible()
+  await page.getByRole('group', { name: 'Filtrar por estado' }).getByRole('button', { name: 'Rechazada' }).click()
   await page.getByRole('link', { name: 'Ver seguimiento' }).click()
   await expect(page).toHaveURL(/\/app\/marketplace\/solicitudes\/request-marketplace-1$/)
   // La ruta de detalle se carga en diferido: esperar su encabezado antes de leer
