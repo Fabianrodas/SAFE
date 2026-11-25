@@ -5,7 +5,23 @@ import { getCompanyFinancialRecord } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Badge } from '@/portal/components/Badge'
 import type { FactorIndicador, RegistroFinanciero, SemaforoIndicador } from '@/portal/types'
-import { activoTotal, balanceCuadrado, calcularDiagnostico, calcularIndicadores, patrimonio, pasivoTotal, utilidadNeta } from './calculo'
+import {
+  activoCorriente,
+  activoNoCorriente,
+  activoTotal,
+  balanceCuadrado,
+  calcularDiagnostico,
+  calcularIndicadores,
+  pasivoCorriente,
+  pasivoNoCorriente,
+  patrimonio,
+  pasivoTotal,
+  utilidadNeta,
+} from './calculo'
+import { StackedBar100 } from '@/portal/viz'
+import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 import { formatPeriodo, formatUSD } from './formato'
 import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
 
@@ -28,6 +44,9 @@ const ESTADO_BADGE: Record<RegistroFinanciero['estado'], string> = {
   VIGENTE: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
   REEMPLAZADO: 'bg-surface text-ink-700',
 }
+
+/** Los cuatro ratios que resumen el balance; los mismos que destaca la vista del equipo. */
+const RATIOS_DESTACADOS = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
 type Paso = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 type TabKey = 'balance' | 'resultados' | 'flujo' | 'indicadores' | 'diagnostico'
@@ -292,6 +311,43 @@ export function DetalleRegistroScreen() {
         <div className="pt-4">
           {tab === 'balance' && (
             <Panel id={panelId('balance')} labelledBy={tabId('balance')}>
+              <section aria-labelledby="composicion-titulo" className="mb-3.5 rounded-xl border border-line bg-card p-4">
+                <div className="flex items-center gap-1.5">
+                  <h3 id="composicion-titulo" className="text-[14px] font-semibold text-ink-900">Composición del balance</h3>
+                  <AyudaInfo tema="Composición del balance" texto={AYUDA_FINANCIERO_VISTAS.composicionBalance} />
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  <StackedBar100
+                    titulo="Activos"
+                    segmentos={[
+                      { id: 'corriente', etiqueta: 'Activo corriente', valor: activoCorriente(registro) },
+                      { id: 'no-corriente', etiqueta: 'Activo no corriente', valor: activoNoCorriente(registro) },
+                    ]}
+                  />
+                  <StackedBar100
+                    titulo="Cómo se financian"
+                    segmentos={[
+                      { id: 'pasivo-corriente', etiqueta: 'Pasivo corriente', valor: pasivoCorriente(registro) },
+                      { id: 'pasivo-no-corriente', etiqueta: 'Pasivo no corriente', valor: pasivoNoCorriente(registro) },
+                      { id: 'patrimonio', etiqueta: 'Patrimonio', valor: patrimonio(registro) },
+                    ]}
+                  />
+                </div>
+                <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3.5 lg:grid-cols-4">
+                  {RATIOS_DESTACADOS
+                    .map((codigo) => indicadores.find((i) => i.codigo === codigo))
+                    .filter((i) => i !== undefined)
+                    .map((i) => (
+                      <div key={i.codigo} className="flex flex-col gap-1">
+                        <dt className="text-[12px] text-ink-500">{i.nombre}</dt>
+                        <dd className="flex flex-wrap items-center gap-2">
+                          <span className="num font-display text-[20px] font-semibold text-ink-900">{i.valorFormateado}</span>
+                          <SemaforoChip semaforo={i.semaforo} />
+                        </dd>
+                      </div>
+                    ))}
+                </dl>
+              </section>
               <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
                 <Bloque titulo="Activo" pasos={[2]} registro={registro} total={{ label: 'Activo total', valor: activoTotal(registro) }} />
                 <Bloque titulo="Pasivo" pasos={[3]} registro={registro} total={{ label: 'Pasivo total', valor: pasivoTotal(registro) }} />
