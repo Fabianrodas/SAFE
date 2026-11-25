@@ -18,6 +18,8 @@ import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import type { RegistroFinanciero } from '@/portal/types'
 import { ResultadosSimulacion } from './ResultadosSimulacion'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SIMULADOR } from './ayudas-campos'
 import { ultimoRegistroVigente, valoresIniciales } from './sugerencias'
 
 const ESCENARIO_ICON: Record<string, typeof TrendingUp> = {
@@ -344,9 +346,12 @@ export function SimuladorScreen() {
                 <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
                   {escenario.variables.map((v) => (
                     <div key={v.codigo} className="min-w-0">
-                      <label htmlFor={`sim-${v.codigo}`} className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">
-                        {v.nombre}
-                      </label>
+                      <div className="mb-1.5 flex items-center gap-1.5">
+                        <label htmlFor={`sim-${v.codigo}`} className="block text-[12.5px] font-semibold text-ink-700">
+                          {v.nombre}
+                        </label>
+                        <AyudaInfo tema={v.nombre} texto={v.descripcion || AYUDA_SIMULADOR.variables[v.codigo] || AYUDA_SIMULADOR.variables.variableGenerica} />
+                      </div>
                       <div className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-line bg-card px-3">
                         <input
                           id={`sim-${v.codigo}`}

@@ -4,6 +4,8 @@ import type { CompanySimulation } from '@/api/public'
 import { Card } from '@/portal/components/Card'
 import { formatUSD } from '@/portal/financiero/formato'
 import { cn } from '@/lib/utils'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SIMULADOR } from './ayudas-campos'
 
 type Resultado = CompanySimulation['results'][number]
 
@@ -123,7 +125,10 @@ export function ResultadosSimulacion({
               )}
             />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
-              <p id="resultado-principal" className="text-sm font-semibold uppercase tracking-wide text-ink-700">{principal.nombre}</p>
+              <div className="flex items-center gap-1.5">
+                <p id="resultado-principal" className="text-sm font-semibold uppercase tracking-wide text-ink-700">{principal.nombre}</p>
+                <AyudaInfo tema={principal.nombre} texto={AYUDA_SIMULADOR.resultados[principal.codigo] || AYUDA_SIMULADOR.resultadoGenerico} />
+              </div>
               <span
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
@@ -216,6 +221,7 @@ export function ResultadosSimulacion({
                     )}
                   />
                   <p className="text-sm font-semibold text-ink-700">{r.nombre}</p>
+                  <AyudaInfo tema={r.nombre} texto={AYUDA_SIMULADOR.resultados[r.codigo] || AYUDA_SIMULADOR.resultadoGenerico} />
                 </div>
                 <p className="num text-[28px] font-bold leading-none tracking-tight text-ink-900">
                   {formatearValor(r.value, r.tipo_resultado)}

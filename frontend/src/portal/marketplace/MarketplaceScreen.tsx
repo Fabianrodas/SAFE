@@ -9,6 +9,8 @@ import {
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_MARKETPLACE } from './ayudas-campos'
 import { useNavigate } from 'react-router-dom'
 import type { ColaboradorMarketplace } from '@/portal/types'
 import {
@@ -265,6 +267,7 @@ export function MarketplaceScreen() {
             <option value="4.8">Desde 4.8</option>
           </select>
         </FiltroPill>
+        <AyudaInfo tema="Calificación" texto={AYUDA_MARKETPLACE.calificacion} />
 
         <FiltroPill id="marketplace-modalidad" etiqueta="Modalidad" activo={filtros.modalidad !== ''}>
           <select
@@ -281,6 +284,7 @@ export function MarketplaceScreen() {
             <option value="AMBAS">Mixta</option>
           </select>
         </FiltroPill>
+        <AyudaInfo tema="Modalidad de atención" texto={AYUDA_MARKETPLACE.modalidad} />
 
         <FiltroPill id="marketplace-tarifa-maxima" etiqueta="Tarifa máxima por hora" etiquetaCorta="Hasta $" activo={filtros.tarifaMaxima !== null} sinChevron>
           <input

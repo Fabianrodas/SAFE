@@ -382,9 +382,10 @@ export function IndicadoresScreen() {
             <p className="mt-0.5 text-[13px] text-ink-500">Fuera del rango saludable primero; después, los que están cerca del límite.</p>
           </div>
           {(rojos.length > 0 || amarillos.length > 0) && (
-            <div className="flex gap-1.5 text-[12px] font-semibold">
+            <div className="flex items-center gap-1.5 text-[12px] font-semibold">
               <span className="rounded-full bg-destructive/12 px-2.5 py-1 text-destructive">{rojos.length} en riesgo</span>
               <span className="rounded-full bg-amber-brand/15 px-2.5 py-1 text-amber-deep dark:text-amber-brand">{amarillos.length} para vigilar</span>
+              <AyudaInfo tema="Recomendaciones" texto={AYUDA_INDICADORES.recomendaciones} />
             </div>
           )}
         </div>

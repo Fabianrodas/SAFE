@@ -6,6 +6,8 @@ import { formatModalidad, formatResumenCalificacion } from './formato'
 import { formatUSD } from '@/portal/financiero/formato'
 import { Card } from '@/portal/components/Card'
 import { cn } from '@/lib/utils'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_MARKETPLACE } from './ayudas-campos'
 
 export type ProfesionalCardProps = {
   profesional: ColaboradorMarketplace
@@ -106,6 +108,7 @@ export function ProfesionalCard({
           <p className="mt-0.5 truncate text-[13px] text-ink-500">{especialidadPrincipal}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Calificacion profesional={profesional} />
+            <AyudaInfo tema="Calificación" texto={AYUDA_MARKETPLACE.calificacion} className="relative z-10" />
             <span className="text-[13px] font-semibold text-ink-900">
               {formatUSD(profesional.tarifaReferencial)}
               <span className="font-medium text-ink-500">/hora</span>
@@ -140,7 +143,10 @@ export function ProfesionalCard({
             <h3 id={tituloId} className="text-[16px] font-semibold leading-snug text-ink-900">
               {nombreCompleto}
             </h3>
-            <Calificacion profesional={profesional} />
+            <span className="flex shrink-0 items-center gap-1">
+              <Calificacion profesional={profesional} />
+              <AyudaInfo tema="Calificación" texto={AYUDA_MARKETPLACE.calificacion} className="relative z-10" />
+            </span>
           </div>
           <p className="mt-0.5 flex items-center gap-1 text-[13px] text-ink-700">
             <BadgeCheck className="size-4 shrink-0 text-emerald-deep dark:text-emerald-brand" aria-hidden="true" />
@@ -198,14 +204,20 @@ export function ProfesionalCard({
           <MonitorSmartphone className="size-4 shrink-0 text-ink-500" aria-hidden="true" />
           <div>
             <dt className="sr-only">Modalidad</dt>
-            <dd className="font-semibold text-ink-900">{formatModalidad(profesional.modalidadAtencion)}</dd>
+            <dd className="flex items-center gap-1 font-semibold text-ink-900">
+              {formatModalidad(profesional.modalidadAtencion)}
+              <AyudaInfo tema="Modalidad de atención" texto={AYUDA_MARKETPLACE.modalidad} className="relative z-10" />
+            </dd>
           </div>
         </div>
       </dl>
 
       <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-4">
         <p className="leading-none">
-          <span className="block text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">Desde</span>
+          <span className="flex items-center gap-1 text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">
+            Desde
+            <AyudaInfo tema="Tarifa referencial" texto={AYUDA_MARKETPLACE.tarifa} className="relative z-10" />
+          </span>
           <span className="num mt-1 block font-display text-[22px] font-bold text-ink-900">
             {formatUSD(profesional.tarifaReferencial)}
             <span className="ml-0.5 text-[13px] font-medium text-ink-500">/hora</span>

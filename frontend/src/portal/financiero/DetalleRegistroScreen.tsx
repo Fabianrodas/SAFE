@@ -379,6 +379,10 @@ export function DetalleRegistroScreen() {
           )}
           {tab === 'indicadores' && (
             <Panel id={panelId('indicadores')} labelledBy={tabId('indicadores')}>
+              <div className="mb-2 flex items-center gap-1.5 text-[13px] text-ink-500">
+                Calculados con los valores de este periodo
+                <AyudaInfo tema="Indicadores calculados" texto={AYUDA_FINANCIERO_VISTAS.indicadoresCalculados} />
+              </div>
               <div className="overflow-x-auto rounded-xl border border-line bg-card">
                 <table className="w-full min-w-[560px] border-collapse text-[13px]">
                   <thead>
