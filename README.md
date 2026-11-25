@@ -1,38 +1,49 @@
 # SAFE
 
-SAFE es una plataforma para la gestión financiera, tributaria y administrativa de empresas ecuatorianas.
+Plataforma web para gestión financiera y administrativa de empresas, con portales para empresas, colaboradores y administración. El frontend React/Vite consume una API FastAPI con PostgreSQL.
 
-## Estructura
+## Usuarios de desarrollo por persona
 
-```text
-frontend/  Aplicación web React/TypeScript/Vite
-backend/   Carpeta reservada para la implementación del backend
-SAFE-backend-production-roadmap/  Plan y estado persistente de ejecución
-docs/      Documentación del proyecto
-```
+| Persona | Cuenta disponible |
+|---|---|
+| 1 — Empresa | No hay cuenta demo fija en el repo. Crear una en `/signup` usando la base local `safe_dev`. |
+| 2 — Colaborador | `qa.persona2.safe@example.com` es la cuenta QA usada manualmente. Solo aparece en la base `safe_dev` donde se registró; su contraseña no se guarda aquí. Si no existe, iniciar una postulación en `/postulacion`. |
+| 3 — Administración | No hay cuenta admin fija en el repo. Usar una cuenta administradora provisionada en `safe_dev`; las pruebas de navegador generan usuarios temporales y los limpian al terminar. |
 
-## Frontend
+El repo no incluye una base de datos ni contraseñas de demo. Para el correo local, los enlaces de verificación y activación quedan en `backend/.email-sink/`.
 
-El frontend está disponible en `frontend/` y usa React 18, TypeScript, Vite 5, Tailwind CSS 4, React Router 6, Radix UI y Lucide React. Requiere Node.js 18 o superior.
+## Requisitos
 
-```bash
-cd frontend
-npm install
-npm run dev
-npm run build
-npm run preview
-```
+- Python 3.13
+- PostgreSQL 17 o superior
+- Node.js y npm
 
-Actualmente, las pantallas del frontend usan datos mock y sesión simulada para representar las necesidades de experiencia de usuario. No disponen de integraciones reales: no hay API, base de datos, correo, pagos ni almacenamiento de archivos operativo.
+## Levantar en local (Windows / PowerShell)
 
-## Backend
+1. Configura `backend/.env` copiando `backend/.env.example`. Crea las bases `safe_dev` y `safe_test` y configura sus URLs; la suite puede borrar el esquema de `safe_test`.
+2. En una terminal, prepara y levanta la API:
 
-El backend no está implementado. El directorio `backend/` queda vacío y reservado para el código que se incorporará progresivamente. Su arquitectura, fases y estado se documentan en `SAFE-backend-production-roadmap/`. El stack previsto es Python, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic y PostgreSQL.
+   ```powershell
+   cd backend
+   python -m venv .venv
+   .venv\Scripts\python -m pip install -e ".[dev]"
+   .venv\Scripts\python -m alembic upgrade head
+   .venv\Scripts\python -m uvicorn app.main:app --host localhost --port 8000 --reload
+   ```
 
-La arquitectura prevista es un **monolito modular**: una unidad de código y despliegue con fronteras explícitas entre módulos, sin adoptar microservicios prematuramente. Sus capas serán `Presentation/API → Application → Domain → Infrastructure`; las reglas, la persistencia, la seguridad y la autorización se implementarán en el backend cuando exista.
+3. En otra terminal, levanta la web:
 
-## Estado actual
+   ```powershell
+   cd frontend
+   npm ci
+   npm run dev
+   ```
 
-La aplicación frontend puede ejecutarse, construirse y previsualizarse localmente. No existe todavía una API, base de datos, correo, pagos, almacenamiento de archivos ni otra integración externa operativa; esas capacidades corresponden al backend planificado.
+Abre <http://localhost:5173>. La API y el frontend deben usar `localhost`; su documentación está en <http://localhost:8000/docs>. En local los pagos usan `SAFE_MOCK` y no realizan cargos reales.
 
-La migración sustituirá los mocks progresivamente, flujo por flujo, mediante una capa de datos del frontend y un cliente API generado cuando cada contrato tenga paridad. El objetivo es conservar y conectar las vistas existentes —incluidos sus estados de UX—, no rehacerlas.
+## Verificaciones
+
+- Backend: `cd backend; .venv\Scripts\python check.py --fast`
+- Frontend: `cd frontend; npm run test:run:ci` y `npm run lint`
+
+Más detalle: [guía del backend](backend/README.md) y [reporte de QA](docs/qa-final-safe/QA_FINAL_SAFE_VERIFIED.md).
