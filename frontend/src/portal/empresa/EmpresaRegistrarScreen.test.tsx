@@ -13,6 +13,7 @@ import { EmpresaRegistrarScreen } from './EmpresaRegistrarScreen'
 
 const portal = vi.hoisted(() => ({
   empresas: [] as unknown[],
+  preferencias: { modoGuiado: false },
   addEmpresa: vi.fn(),
   setEmpresaActiva: vi.fn(),
 }))
@@ -103,6 +104,7 @@ describe('EmpresaRegistrarScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     portal.empresas = []
+    portal.preferencias = { modoGuiado: false }
     // JSDOM omite estas APIs que Radix usa en un navegador real.
     Object.defineProperty(window, 'PointerEvent', { configurable: true, value: MouseEvent })
     Object.defineProperty(Element.prototype, 'hasPointerCapture', { configurable: true, value: () => false })
@@ -127,6 +129,21 @@ describe('EmpresaRegistrarScreen', () => {
     expect(screen.getByText('Selecciona la estructura societaria.')).toBeInTheDocument()
     expect(validateCompanyRuc).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { name: 'Datos generales' })).toBeInTheDocument()
+  })
+
+  it('muestra ayuda junto a los campos sin cambiar sus nombres accesibles cuando el modo guiado está activo', async () => {
+    portal.preferencias = { modoGuiado: true }
+    await montarConCatalogos()
+
+    expect(await screen.findByRole('button', { name: 'Ayuda: Razón social' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'RUC' })).toBeInTheDocument()
+  })
+
+  it('oculta las ayudas cuando el modo guiado está desactivado', async () => {
+    await montarConCatalogos()
+
+    expect(screen.queryByRole('button', { name: 'Ayuda: Razón social' })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Razón social' })).toBeInTheDocument()
   })
 
   it('no avanza cuando el backend rechaza el RUC', async () => {

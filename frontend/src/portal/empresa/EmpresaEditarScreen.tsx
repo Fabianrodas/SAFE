@@ -14,6 +14,8 @@ import {
   TIPO_CONTRIBUYENTE_OPTIONS,
 } from './empresa-form-options'
 import { Card } from '@/portal/components/Card'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_EMPRESA } from './ayudas-campos'
 
 export function EmpresaEditarScreen() {
   const navigate = useNavigate()
@@ -105,11 +107,11 @@ export function EmpresaEditarScreen() {
         <h2 className="text-[17px] font-semibold">Datos generales</h2>
         <div className="mt-3.5 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
           <div>
-            <Label htmlFor="edit-nombre-comercial">Nombre comercial</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-nombre-comercial">Nombre comercial</Label><AyudaInfo tema="Nombre comercial" texto={AYUDA_EMPRESA.nombreComercial} /></div>
             <Input id="edit-nombre-comercial" value={nombre} onChange={(e) => setNombre(e.target.value)} className="mt-1.5" />
           </div>
           <div>
-            <Label htmlFor="edit-razon-social">Razón social</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-razon-social">Razón social</Label><AyudaInfo tema="Razón social" texto={AYUDA_EMPRESA.razonSocial} /></div>
             <Input
               id="edit-razon-social"
               value={general.razonSocial}
@@ -118,7 +120,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="edit-tipo-contribuyente">Tipo de contribuyente</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-tipo-contribuyente">Tipo de contribuyente</Label><AyudaInfo tema="Tipo de contribuyente" texto={AYUDA_EMPRESA.tipoContribuyente} /></div>
             <Select
               value={general.tipoContribuyente}
               onValueChange={(v) => {
@@ -142,7 +144,7 @@ export function EmpresaEditarScreen() {
             </Select>
           </div>
           <div>
-            <Label htmlFor="edit-estructura-societaria">Estructura societaria</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-estructura-societaria">Estructura societaria</Label><AyudaInfo tema="Estructura societaria" texto={AYUDA_EMPRESA.estructuraSocietaria} /></div>
             <Select
               value={estructuraSocietariaId}
               onValueChange={(value) => {
@@ -167,7 +169,7 @@ export function EmpresaEditarScreen() {
             </Select>
           </div>
           <div>
-            <Label htmlFor="edit-fecha-constitucion">Fecha de constitución</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-fecha-constitucion">Fecha de constitución</Label><AyudaInfo tema="Fecha de constitución" texto={AYUDA_EMPRESA.fechaConstitucion} /></div>
             <Input
               id="edit-fecha-constitucion"
               value={general.fechaConstitucion}
@@ -179,7 +181,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="edit-num-empleados">Número de empleados</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-num-empleados">Número de empleados</Label><AyudaInfo tema="Número de empleados" texto={AYUDA_EMPRESA.numeroEmpleados} /></div>
             <Input
               id="edit-num-empleados"
               type="number"
@@ -193,7 +195,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="edit-correo">Correo</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-correo">Correo</Label><AyudaInfo tema="Correo" texto={AYUDA_EMPRESA.correo} /></div>
             <Input
               id="edit-correo"
               type="email"
@@ -203,7 +205,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="edit-telefono">Teléfono</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-telefono">Teléfono</Label><AyudaInfo tema="Teléfono" texto={AYUDA_EMPRESA.telefono} /></div>
             <Input
               id="edit-telefono"
               value={contacto.telefono}
@@ -212,7 +214,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="edit-sitio-web">Sitio web</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-sitio-web">Sitio web</Label><AyudaInfo tema="Sitio web" texto={AYUDA_EMPRESA.sitioWeb} /></div>
             <Input
               id="edit-sitio-web"
               value={contacto.sitioWeb}
@@ -221,7 +223,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="edit-rep-nombre">Representante legal</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-rep-nombre">Representante legal</Label><AyudaInfo tema="Representante legal" texto={AYUDA_EMPRESA.representanteLegal} /></div>
             <Input
               id="edit-rep-nombre"
               value={representante.nombre}
@@ -233,7 +235,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="edit-rep-cedula">Cédula del representante</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-rep-cedula">Cédula del representante</Label><AyudaInfo tema="Cédula del representante" texto={AYUDA_EMPRESA.cedulaRepresentante} /></div>
             <Input
               id="edit-rep-cedula"
               value={representante.cedula}
@@ -245,7 +247,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="edit-provincia">Provincia</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-provincia">Provincia</Label><AyudaInfo tema="Provincia" texto={AYUDA_EMPRESA.provincia} /></div>
             <Select value={ubicacion.provincia} onValueChange={(v) => setUbicacion((u) => ({ ...u, provincia: v }))}>
               <SelectTrigger id="edit-provincia" className="mt-1.5">
                 <SelectValue />
@@ -260,7 +262,7 @@ export function EmpresaEditarScreen() {
             </Select>
           </div>
           <div>
-            <Label htmlFor="edit-ciudad">Ciudad</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-ciudad">Ciudad</Label><AyudaInfo tema="Ciudad" texto={AYUDA_EMPRESA.ciudad} /></div>
             <Input
               id="edit-ciudad"
               value={ubicacion.ciudad}
@@ -269,7 +271,7 @@ export function EmpresaEditarScreen() {
             />
           </div>
           <div className="sm:col-span-2">
-            <Label htmlFor="edit-direccion">Dirección</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-direccion">Dirección</Label><AyudaInfo tema="Dirección" texto={AYUDA_EMPRESA.direccion} /></div>
             <Input
               id="edit-direccion"
               value={ubicacion.direccion}
@@ -295,7 +297,7 @@ export function EmpresaEditarScreen() {
         )}
         <div className="mt-3.5 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
           <div>
-            <Label htmlFor="edit-regimen">Régimen tributario</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-regimen">Régimen tributario</Label><AyudaInfo tema="Régimen tributario" texto={AYUDA_EMPRESA.regimenTributario} /></div>
             <Select value={fiscal.regimenTributario} onValueChange={(v) => updateFiscal({ regimenTributario: v })}>
               <SelectTrigger id="edit-regimen" className="mt-1.5">
                 <SelectValue />
@@ -310,7 +312,7 @@ export function EmpresaEditarScreen() {
             </Select>
           </div>
           <div>
-            <Label htmlFor="edit-actividad">Actividad económica</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="edit-actividad">Actividad económica</Label><AyudaInfo tema="Actividad económica" texto={AYUDA_EMPRESA.actividadEconomica} /></div>
             <Select value={fiscal.actividadEconomica} onValueChange={(v) => updateFiscal({ actividadEconomica: v })}>
               <SelectTrigger id="edit-actividad" className="mt-1.5">
                 <SelectValue />
@@ -327,7 +329,7 @@ export function EmpresaEditarScreen() {
         </div>
         <div className="mt-4.5 flex flex-wrap gap-6">
           <div>
-            <span className="mb-1.5 block text-sm font-medium text-ink-900">Obligado a llevar contabilidad</span>
+            <span className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-900">Obligado a llevar contabilidad <AyudaInfo tema="Obligado a llevar contabilidad" texto={AYUDA_EMPRESA.obligadoContabilidad} /></span>
             <div className="flex gap-2">
               {SI_NO_OPTIONS.map((o) => (
                 <button
@@ -347,7 +349,7 @@ export function EmpresaEditarScreen() {
             </div>
           </div>
           <div>
-            <span className="mb-1.5 block text-sm font-medium text-ink-900">Agente de retención</span>
+            <span className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-900">Agente de retención <AyudaInfo tema="Agente de retención" texto={AYUDA_EMPRESA.agenteRetencion} /></span>
             <div className="flex gap-2">
               {SI_NO_OPTIONS.map((o) => (
                 <button
@@ -373,7 +375,7 @@ export function EmpresaEditarScreen() {
         <h2 className="text-[15px] font-semibold text-ink-700">No editables</h2>
         <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div>
-            <dt className="font-mono text-[11.5px] text-ink-500">RUC</dt>
+            <dt className="flex items-center gap-1.5 font-mono text-[11.5px] text-ink-500">RUC <AyudaInfo tema="RUC" texto={AYUDA_EMPRESA.ruc} /></dt>
             <dd className="mt-1 text-[13.5px]">{empresaActiva.ruc}</dd>
           </div>
           <div>

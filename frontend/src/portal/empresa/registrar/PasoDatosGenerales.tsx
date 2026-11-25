@@ -3,7 +3,9 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { CompanyOnboardingCatalogs } from '@/api/public'
 import { FieldError } from '@/portal/components/FieldError'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import type { Empresa } from '@/portal/types'
+import { AYUDA_EMPRESA } from '../ayudas-campos'
 import type { FormDraft } from './wizard'
 
 export function PasoDatosGenerales({
@@ -32,7 +34,7 @@ export function PasoDatosGenerales({
   return (
     <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
       <div>
-        <Label htmlFor="reg-razon-social">Razón social</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-razon-social">Razón social</Label><AyudaInfo tema="Razón social" texto={AYUDA_EMPRESA.razonSocial} /></div>
         <Input
           id="reg-razon-social"
           value={draft.general.razonSocial}
@@ -42,7 +44,7 @@ export function PasoDatosGenerales({
         <FieldError message={errors.razonSocial} />
       </div>
       <div>
-        <Label htmlFor="reg-nombre-comercial">Nombre comercial</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-nombre-comercial">Nombre comercial</Label><AyudaInfo tema="Nombre comercial" texto={AYUDA_EMPRESA.nombreComercial} /></div>
         <Input
           id="reg-nombre-comercial"
           value={draft.nombre}
@@ -52,7 +54,7 @@ export function PasoDatosGenerales({
         <FieldError message={errors.nombre} />
       </div>
       <div>
-        <Label htmlFor="reg-ruc">RUC</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-ruc">RUC</Label><AyudaInfo tema="RUC" texto={AYUDA_EMPRESA.ruc} /></div>
         <Input
           id="reg-ruc"
           value={draft.ruc}
@@ -63,7 +65,7 @@ export function PasoDatosGenerales({
         {rucValidationMessage ? <p role="status" className="mt-1.5 text-xs text-emerald-deep">{rucValidationMessage}</p> : null}
       </div>
       <div>
-        <Label htmlFor="reg-tipo-contribuyente">Tipo de contribuyente</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-tipo-contribuyente">Tipo de contribuyente</Label><AyudaInfo tema="Tipo de contribuyente" texto={AYUDA_EMPRESA.tipoContribuyente} /></div>
         <Select
           value={draft.general.tipoContribuyente}
           onValueChange={(v) => onTipoContribuyenteChange(v as Empresa['general']['tipoContribuyente'])}
@@ -81,7 +83,7 @@ export function PasoDatosGenerales({
         </Select>
       </div>
       <div>
-        <Label htmlFor="reg-estructura">Estructura societaria</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-estructura">Estructura societaria</Label><AyudaInfo tema="Estructura societaria" texto={AYUDA_EMPRESA.estructuraSocietaria} /></div>
         <Select value={structureId} onValueChange={onStructureChange}>
           <SelectTrigger id="reg-estructura" className="mt-1.5">
             <SelectValue placeholder="Selecciona una opción" />
@@ -97,7 +99,7 @@ export function PasoDatosGenerales({
         <FieldError message={errors.estructura} />
       </div>
       <div>
-        <Label htmlFor="reg-fecha-constitucion">Fecha de constitución</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-fecha-constitucion">Fecha de constitución</Label><AyudaInfo tema="Fecha de constitución" texto={AYUDA_EMPRESA.fechaConstitucion} /></div>
         <Input
           id="reg-fecha-constitucion"
           type="date"
@@ -108,7 +110,7 @@ export function PasoDatosGenerales({
         <FieldError message={errors.fechaConstitucion} />
       </div>
       <div>
-        <Label htmlFor="reg-num-empleados">Número de empleados</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-num-empleados">Número de empleados</Label><AyudaInfo tema="Número de empleados" texto={AYUDA_EMPRESA.numeroEmpleados} /></div>
         <Input
           id="reg-num-empleados"
           type="number"

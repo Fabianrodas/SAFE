@@ -6,6 +6,8 @@ import type { Empresa } from '@/portal/types'
 import { ProgressRing, UsageMeter } from '@/portal/viz'
 import { usePlanCatalog } from '@/portal/plan/usePlanCatalog'
 import { limiteDe } from '@/portal/plan/uso-model'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_EMPRESA } from './ayudas-campos'
 
 type TabKey = 'general' | 'fiscal' | 'contacto' | 'ubicacion' | 'representante'
 
@@ -114,7 +116,7 @@ export function EmpresaScreen() {
         <Card as="section" padding="lg" aria-labelledby="perfil-completo" className="flex items-center gap-5">
           <ProgressRing valor={perfil.fraccion} etiqueta={`${Math.round(perfil.fraccion * 100)} %`} detalle="completo" tamano="md" tono="neutro" />
           <div className="min-w-0">
-            <h2 id="perfil-completo" className="text-[16px] font-semibold text-ink-900">Perfil de la empresa</h2>
+            <div className="flex items-center gap-1.5"><h2 id="perfil-completo" className="text-[16px] font-semibold text-ink-900">Perfil de la empresa</h2><AyudaInfo tema="Perfil de la empresa" texto={AYUDA_EMPRESA.completitud} /></div>
             <p className="mt-1 text-[13px] leading-relaxed text-ink-700">
               {perfil.pendientes.length === 0
                 ? 'Todos los datos están completos.'
@@ -129,7 +131,7 @@ export function EmpresaScreen() {
         </Card>
         <Card as="section" padding="lg" aria-labelledby="plan-resumen" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="plan-resumen" className="text-[16px] font-semibold text-ink-900">{plan?.nombre ?? empresaActiva.plan}</h2>
+          <div className="flex items-center gap-1.5"><h2 id="plan-resumen" className="text-[16px] font-semibold text-ink-900">{plan?.nombre ?? empresaActiva.plan}</h2><AyudaInfo tema="Uso del plan" texto={AYUDA_EMPRESA.planEmpresas} /></div>
             <button type="button" onClick={() => navigate('/app/plan')} className="min-h-9 text-[13px] font-semibold text-navy-600">
               Ver plan
             </button>
