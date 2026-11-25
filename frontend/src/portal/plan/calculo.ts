@@ -45,7 +45,7 @@ export type ExpiracionParseada = { mes: number | null; anio: number | null; erro
 export function parseExpiracion(expiracion: string): ExpiracionParseada {
   const match = EXPIRACION_REGEX.exec(expiracion.trim())
   if (!match) {
-    return { mes: null, anio: null, error: 'Ingresa una expiración válida (MM/AA).' }
+    return { mes: null, anio: null, error: 'Elige el mes y el año de expiración.' }
   }
 
   const mes = Number(match[1])

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Crown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import { setSubscriptionRenewal, type MySubscription } from '@/api/public'
@@ -108,17 +109,13 @@ export function AdministrarSuscripcionScreen() {
                   : 'Tu plan no se renovará solo. Al terminar el ciclo perderás el acceso a los módulos del plan.'}
               </p>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={subscription.renovacion_automatica}
-              aria-label={subscription.renovacion_automatica ? 'Desactivar renovación automática' : 'Activar renovación automática'}
-              onClick={() => void toggleRenewal()}
+            <Switch
+              checked={subscription.renovacion_automatica}
+              onCheckedChange={() => void toggleRenewal()}
+              label={subscription.renovacion_automatica ? 'Desactivar renovación automática' : 'Activar renovación automática'}
               disabled={saving || isCancelled}
-              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-[var(--dur-base)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${subscription.renovacion_automatica ? 'bg-navy-600' : 'bg-ink-500/40'}`}
-            >
-              <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform duration-[var(--dur-base)] ease-[var(--ease-out-strong)] ${subscription.renovacion_automatica ? 'translate-x-6' : 'translate-x-1'}`} />
-            </button>
+              className="mt-0.5"
+            />
           </div>
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
             <p className="text-[13px] text-ink-700">¿Necesitas más empresas o módulos?</p>

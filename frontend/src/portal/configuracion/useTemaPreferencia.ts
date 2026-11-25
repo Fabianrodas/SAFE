@@ -18,6 +18,8 @@ function aplicarTema(tema: TemaPreferencia) {
   document.getElementById(PORTAL_SHELL_ID)?.classList.toggle('dark', tema === 'oscuro')
 }
 
+const EVENTO = 'safe:tema'
+
 export function useTemaPreferencia() {
   const [tema, setTemaState] = useState<TemaPreferencia>(() => leerTemaGuardado())
 
@@ -25,9 +27,17 @@ export function useTemaPreferencia() {
     aplicarTema(tema)
   }, [tema])
 
+  // Varias instancias (botón de la barra superior, Configuración) comparten el mismo tema.
+  useEffect(() => {
+    const sincronizar = (e: Event) => setTemaState((e as CustomEvent<TemaPreferencia>).detail)
+    window.addEventListener(EVENTO, sincronizar)
+    return () => window.removeEventListener(EVENTO, sincronizar)
+  }, [])
+
   const setTema = (siguiente: TemaPreferencia) => {
     setTemaState(siguiente)
     localStorage.setItem(STORAGE_KEY, siguiente)
+    window.dispatchEvent(new CustomEvent<TemaPreferencia>(EVENTO, { detail: siguiente }))
   }
 
   return [tema, setTema] as const
