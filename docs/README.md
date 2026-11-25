@@ -1,126 +1,60 @@
-# SAFE — documentación del proyecto
+# SAFE — documentación actual del sistema
 
-Guía principal para desarrollo y operación. Mantén este archivo actualizado cuando cambien los flujos, la API o la configuración.
+Esta guía describe cómo está organizado SAFE y cómo se conectan sus perfiles y módulos. La puesta en marcha, las cuentas QA locales y los comandos de desarrollo están en el [README general](../README.md).
 
-## Usuarios de desarrollo por persona
+## Propósito
 
-| Persona | Cuenta disponible |
-|---|---|
-| 1 — Empresa | No hay usuario demo fijo en el repo. Crear una cuenta desde `/signup` en `safe_dev`. |
-| 2 — Colaborador | `qa.persona2.safe@example.com` fue la cuenta QA usada manualmente. Solo existe en la base `safe_dev` donde se registró; la contraseña no se versiona. Si no está en tu base, iniciar una postulación en `/postulacion`. |
-| 3 — Administración | No hay usuario admin demo fijo en el repo. Usa una cuenta administradora ya provisionada en `safe_dev`. Las pruebas de navegador crean usuarios temporales. |
+SAFE ayuda a empresas ecuatorianas a organizar información financiera y obligaciones, y permite buscar servicios de profesionales. Tiene tres perfiles de acceso: `EMPRESA`, `COLABORADOR` y `ADMIN`.
 
-El repo no incluye bases de datos ni contraseñas compartidas. Los pagos locales usan `SAFE_MOCK` y no realizan cargos.
+## Arquitectura
 
-## Proyecto y requisitos
+SAFE se despliega como una aplicación modular:
 
-SAFE ofrece portales para empresas, colaboradores y administración. El frontend usa React, TypeScript y Vite; el backend usa FastAPI, SQLAlchemy, Alembic y PostgreSQL. El backend organiza rutas en `backend/app/api/v1/` y reglas de negocio en `backend/app/modules/`.
+1. **Frontend:** React, TypeScript y Vite. Las rutas públicas están en `frontend/src/routes/public.tsx`; los portales están separados por perfil en `frontend/src/routes/empresa.tsx`, `colaborador.tsx` y `admin.tsx`.
+2. **API:** FastAPI, con rutas versionadas bajo `/api/v1`. Los controladores viven en `backend/app/api/v1/` y delegan reglas de negocio a `backend/app/modules/`.
+3. **Datos:** PostgreSQL y SQLAlchemy. Alembic mantiene el esquema; la unidad de trabajo agrupa los cambios, su auditoría y los eventos que correspondan.
+4. **Operación:** Docker Compose coordina Caddy, API, worker y migraciones. Los detalles y ejemplos de entorno están en `deploy/` y `observability/`.
 
-Requisitos: Python 3.13, PostgreSQL 17 o superior, Node.js 24 y npm.
+El frontend consume contratos OpenAPI generados desde la API. Los tipos están en `frontend/src/api/generated/`; `npm run api:check` comprueba que el contrato generado corresponda al backend.
 
-## Levantar localmente (Windows / PowerShell)
+## Perfiles y flujos
 
-1. Si todavía no existe `backend/.env`, copia [`backend/.env.example`](../backend/.env.example):
+### Empresa (`EMPRESA`)
 
-   ```powershell
-   if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
-   ```
+El registro público crea la cuenta y verifica el correo. Después, la persona registra una o más empresas. El portal incluye gestión financiera, indicadores, obligaciones, simulaciones, planes y búsqueda de profesionales. Las rutas del perfil están protegidas por rol.
 
-   Configura `SAFE_DATABASE_URL` para `safe_dev` y `SAFE_TEST_DATABASE_URL` para `safe_test`. Ambas bases deben existir. La suite puede borrar y recrear todo el esquema de `safe_test`; nunca la apuntes a datos que quieras conservar.
+### Colaborador (`COLABORADOR`)
 
-2. Desde la raíz, prepara y arranca la API:
+La persona envía su postulación pública desde `/postulacion`. Administración revisa y aprueba la postulación; el sistema emite un enlace de activación de un solo uso. Después de activar la cuenta, el colaborador configura perfil, especialidades, servicios, disponibilidad y preferencias. Puede atender solicitudes y recibir reseñas.
 
-   ```powershell
-   Set-Location backend
-   python -m venv .venv
-   .venv\Scripts\python -m pip install -e ".[dev]"
-   .venv\Scripts\python -m alembic upgrade head
-   .venv\Scripts\python -m uvicorn app.main:app --host localhost --port 8000 --reload
-   ```
+### Administración (`ADMIN`)
 
-3. En otra terminal iniciada en la raíz, arranca el frontend:
+El acceso de administración requiere MFA. El portal permite revisar postulaciones, administrar cuentas y empresas, planes, catálogos, tutoriales, parámetros y operaciones. Auditoría e incidencias de seguridad se consultan desde módulos administrativos dedicados.
 
-   ```powershell
-   Set-Location frontend
-   npm ci
-   npm run dev
-   ```
+## Módulos del backend
 
-Abre <http://localhost:5173>. Usa `localhost` en frontend y API para que las cookies de sesión y CSRF funcionen. La API local muestra OpenAPI en <http://localhost:8000/docs>. En Linux/macOS, el Python del entorno virtual está en `.venv/bin/python`.
+`backend/app/modules/` contiene los dominios `identity`, `companies`, `collaborators`, `professional_applications`, `finance`, `obligations`, `simulations`, `marketplace`, `billing`, `notifications`, `admin`, `exports`, `legal` y `tutorials`.
 
-## Desarrollo y pruebas
+Las rutas se agrupan en `backend/app/api/v1/` por área, como autenticación, empresas, colaboradores, postulaciones, pagos, suscripciones, finanzas, marketplace, administración y seguridad. Las reglas de autorización también se aplican en la API; ocultar una ruta en el frontend no sustituye la autorización del servidor.
 
-Desde `backend/`:
+## Datos e integraciones
 
-```powershell
-.venv\Scripts\python check.py --fast
-.venv\Scripts\python check.py
-```
+- **Identidad y sesión:** la API administra sesiones y protección CSRF. Las cuentas de administración deben completar MFA antes de usar el portal Admin.
+- **Correo:** en `local` y `test`, los mensajes se escriben en `backend/.email-sink/`. En despliegues se usa SMTP configurado por entorno. La outbox de PostgreSQL procesa notificaciones reintentables; los tokens de verificación y activación no se guardan en ella.
+- **Archivos:** los entornos locales pueden usar almacenamiento local. El Compose de despliegue configura almacenamiento S3 privado y ClamAV para inspección de archivos.
+- **Pagos:** `SAFE_MOCK` simula pagos en local. El Compose de producción fija `SAFE_PAYMENT_PROVIDER=NONE`; no hay cobros reales habilitados por esta configuración.
+- **Observabilidad:** métricas Prometheus y trazas OpenTelemetry son opt-in y permanecen deshabilitadas por defecto. Sus configuraciones de ejemplo están en `observability/`.
+- **Base de datos:** `safe_dev` se usa para desarrollo y `safe_test` para pruebas destructibles. El perfil Compose `bundled-db` sirve para despliegues pequeños; no configura archivado WAL ni recuperación PITR.
 
-`--fast` omite comprobaciones que requieren PostgreSQL. El modo completo usa `safe_test`. Para ejecutar una capa: `python -m pytest tests/unit -q`, `python -m pytest tests/contract -q` o `python -m pytest tests/integration -q`.
+## Mapa del repositorio
 
-Desde `frontend/`: `npm run test:run:ci`, `npm run lint` y `npm run api:check`. La suite automatizada está en `frontend/src/`, `frontend/e2e/` y `backend/tests/`.
+- `frontend/src/`: vistas, rutas, cliente API y lógica de presentación.
+- `frontend/e2e/`: flujos de navegador por perfil.
+- `backend/app/`: API, módulos de dominio, configuración y persistencia.
+- `backend/alembic/`: migraciones de esquema.
+- `backend/tests/`: pruebas unitarias, de contrato, integración, seguridad y navegador.
+- `deploy/`: Compose, Caddy y ejemplos de configuración.
+- `observability/`: reglas y configuración de Prometheus.
+- `scripts/`: verificaciones de seguridad y utilidades operativas.
 
-## Backend, transacciones y correo
-
-Cada caso de uso confirma su unidad de trabajo explícitamente. La auditoría comparte la transacción del cambio; los trabajos que necesitan reintentos usan outbox de PostgreSQL.
-
-En `local`/`test`, los correos se escriben en `backend/.email-sink/`; pueden contener enlaces activos y esa carpeta está excluida de Git. Los mensajes de verificación, recuperación y activación usan tokens de un solo uso y no se guardan en la outbox. En despliegues se requiere SMTP configurado.
-
-Para procesar trabajos localmente, desde `backend/` ejecuta en una terminal separada:
-
-```powershell
-.venv\Scripts\python -m app.modules.notifications.worker
-```
-
-La outbox es idempotente, recupera filas con lease vencido y reintenta errores. Los eventos que agotan sus intentos quedan como `DEAD`; revisa y corrige la causa antes de reencolarlos.
-
-## Base de datos y migraciones
-
-Alembic es la fuente de verdad del esquema. No cambies manualmente una base compartida o productiva. Prueba cada migración desde una base limpia y una revisión anterior representativa. Implementa `downgrade` solo cuando sea seguro; si puede perder datos, documenta la irreversibilidad y conserva una copia verificada.
-
-Desde `backend/`:
-
-```powershell
-.venv\Scripts\python -m alembic current
-.venv\Scripts\python -m alembic heads
-.venv\Scripts\python -m alembic upgrade head
-```
-
-## Despliegue y recuperación
-
-El [Compose de despliegue](../deploy/compose.yaml) ejecuta Caddy, API, worker y migración. Solo Caddy publica HTTP/HTTPS. PostgreSQL puede ser externo o local con el perfil `bundled-db`:
-
-```sh
-docker compose -f deploy/compose.yaml --env-file deploy/.env --profile bundled-db up -d --build
-```
-
-Copia `deploy/.env.example` a `deploy/.env`, completa los secretos y fija `SAFE_RELEASE`. Comprueba `https://<dominio>/api/v1/health/ready`. En producción OpenAPI está deshabilitado y `/metrics` devuelve 404. El límite global de solicitudes vive en memoria; mantén una réplica API hasta usar un contador compartido. El perfil `bundled-db` no configura WAL/PITR. SMTP, almacenamiento privado y ClamAV deben configurarse según las funciones habilitadas.
-
-Para rollback, conserva la imagen anterior y una copia previa a cada migración. No ejecutes el Compose completo con una imagen anterior sin revisar el esquema: su migración puede desconocer la revisión actual. Los downgrades destructivos requieren una copia verificada y una revisión explícita.
-
-## Copias de seguridad e integridad
-
-El repo no configura copias automáticas ni almacenamiento externo con retención. PITR requiere archivado WAL y una plataforma PostgreSQL compatible.
-
-El ejercicio local de backup solo acepta `safe_test` en loopback. Usa un rol local dedicado de lectura; nunca credenciales de `safe_dev`, staging o producción. Desde `backend/`:
-
-```powershell
-.venv\Scripts\python -m scripts.postgres_backup_drill --backup-dir "$env:LOCALAPPDATA\SAFE\backups"
-```
-
-El auditor de integridad es de solo lectura y no repara filas. Desde `backend/`, apunta `SAFE_DATABASE_URL` a la base que quieres revisar y ejecuta:
-
-```powershell
-.venv\Scripts\python -m scripts.integrity_audit
-```
-
-Si encuentra un error, investiga la causa y prepara una migración o herramienta específica, revisada y auditable.
-
-## Observabilidad
-
-Métricas y trazas están deshabilitadas por defecto. Para métricas configura `SAFE_METRICS_ENABLED=true` y un `SAFE_METRICS_TOKEN` secreto de al menos 32 caracteres; `/metrics` devuelve 404 si está deshabilitado y exige token al habilitarlo. Las series no deben incluir IDs, direcciones, query strings ni datos personales. El registro es por proceso: no uses varios workers o réplicas sin agregación multiproceso.
-
-Para trazas configura `SAFE_TRACING_ENABLED=true`, `SAFE_OTLP_TRACES_ENDPOINT` y, si hace falta, `SAFE_TRACING_SAMPLE_RATIO`. No hay destino externo predeterminado; staging/producción requiere HTTPS y un collector administrado. Prometheus usa [`observability/alerts.yml`](../observability/alerts.yml) y [`observability/prometheus.example.yml`](../observability/prometheus.example.yml). Desde la raíz puedes validarlos con `promtool check rules observability/alerts.yml` y `promtool check config observability/prometheus.example.yml`.
-
-Referencias: [cliente Prometheus para Python](https://prometheus.github.io/client_python/instrumenting/histogram/), [OpenTelemetry Python](https://opentelemetry.io/docs/languages/python/instrumentation/) y [exportador OTLP](https://opentelemetry-python.readthedocs.io/en/latest/exporter/otlp/otlp.html).
+Cuando cambie un flujo o integración, actualiza esta guía y la documentación de desarrollo del README general en el mismo cambio.
