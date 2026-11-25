@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Check, CircleCheck, Sparkles, TriangleAlert } from 'lucide-react'
 import {
   confirmCompanyFinancialRecord,
   getCompanyFinancialDraft,
   getMyFinancialInputSchema,
   saveCompanyFinancialDraft,
   type FinancialInputSchema,
+  getMyFinancialRecords,
 } from '@/api/public'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
 import { activoTotal, BALANCE_TOLERANCE_USD, balanceCuadrado, descuadreBalance, pasivoTotal, patrimonio, utilidadNeta } from './calculo'
-import { formatUSD } from './formato'
+import { formatPeriodo, formatUSD } from './formato'
 import {
   camposPorEsquema,
   crearRegistroVacio,
@@ -113,6 +115,8 @@ export function NuevaCargaScreen() {
   const [confirmationError, setConfirmationError] = useState('')
   const [confirmingDraft, setConfirmingDraft] = useState(false)
   const [pendingConfirmationId, setPendingConfirmationId] = useState<string | null>(null)
+  const [periodosGuardados, setPeriodosGuardados] = useState<string[] | null>(null)
+  const [borradorPendiente, setBorradorPendiente] = useState<RegistroFinanciero | null>(null)
 
   const registroLocal = id
     ? (registrosFinancieros[empresaActiva.id] ?? []).find((r) => r.id === id)
@@ -147,6 +151,23 @@ export function NuevaCargaScreen() {
         }
       })
   }, [empresaActiva.id, schemaRetry, companyContextLoading, companyContextUnavailable])
+
+  // Periodos ya guardados en el servidor: solo para sugerir el siguiente mes en una carga nueva.
+  useEffect(() => {
+    if (id || companyContextLoading || companyContextUnavailable) return
+    let vigente = true
+    getMyFinancialRecords()
+      .then((rows) => {
+        if (!vigente) return
+        const registros = rows.map(registroDesdeBorrador)
+        setPeriodosGuardados(registros.map((r) => r.periodo).sort())
+        setBorradorPendiente(
+          [...registros].filter((r) => r.estado === 'BORRADOR').sort((a, b) => b.periodo.localeCompare(a.periodo))[0] ?? null,
+        )
+      })
+      .catch(() => { /* sin sugerencia: el campo sigue disponible */ })
+    return () => { vigente = false }
+  }, [id, empresaActiva.id, companyContextLoading, companyContextUnavailable])
 
   useEffect(() => {
     if (!id || registroLocal || companyContextLoading || companyContextUnavailable) return
@@ -235,6 +256,18 @@ export function NuevaCargaScreen() {
       setSavingDraft(false)
     }
   }
+
+  // Periodo sugerido: el mes siguiente al último periodo guardado, sin pasar del mes actual.
+  // Si ya hay un borrador pendiente, se ofrece retomarlo en lugar de duplicar la carga.
+  const periodoSugerido = (() => {
+    if (!periodosGuardados || borradorPendiente) return null
+    const base = periodosGuardados[periodosGuardados.length - 1]
+    const d = base ? new Date(`${base.slice(0, 7)}-01T00:00:00`) : new Date()
+    d.setMonth(d.getMonth() + (base ? 1 : -1))
+    const hoy = new Date()
+    if (d.getFullYear() * 12 + d.getMonth() > hoy.getFullYear() * 12 + hoy.getMonth()) return null
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+  })()
 
   const descuadre = descuadreBalance(draft)
   const cuadrado = balanceCuadrado(draft)
@@ -338,49 +371,65 @@ export function NuevaCargaScreen() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-bold leading-tight">Nueva carga financiera</h1>
-          <p className="mt-1.5 text-[14.5px] text-ink-700">{empresaActiva.nombre} · diez pasos · moneda USD</p>
+          <p className="mt-1.5 text-[14.5px] text-ink-700">
+            {empresaActiva.nombre} · valores en USD{draft.periodo ? <> · <span className="font-semibold text-ink-900">{formatPeriodo(draft.periodo)}</span></> : null}
+          </p>
         </div>
         <span className="rounded-full bg-navy-100 px-3 py-1 text-[12.5px] font-bold text-navy-700">
-          Paso {step} de 10
+          Paso {step} de 10 · {PASOS[step - 1].label}
         </span>
       </div>
 
-      <ol className="flex items-center">
-        {PASOS.map((p, i) => (
-          <li key={p.n} className={`flex items-center ${i < PASOS.length - 1 ? 'flex-1' : ''}`}>
-            <button
-              type="button"
-              onClick={() => irAPaso(p.n)}
-              disabled={p.n > maxStepReached}
-              aria-current={p.n === step}
-              className={`grid h-8.5 w-8.5 shrink-0 place-items-center rounded-full border text-[13px] font-bold disabled:cursor-not-allowed ${
-                p.n === step
-                  ? 'border-navy-600 bg-navy-600 text-white ring-4 ring-navy-100'
-                  : p.n < step
-                    ? 'border-emerald-brand bg-emerald-soft text-emerald-deep'
-                    : 'border-line bg-card text-ink-500'
-              }`}
-              title={p.label}
-            >
-              {p.n}
-            </button>
-            {i < PASOS.length - 1 && (
+      <div className="h-1.5 overflow-hidden rounded-full bg-line sm:hidden" aria-hidden="true">
+        <div className="h-full rounded-full bg-navy-600 transition-[width] duration-300" style={{ width: `${(step / 10) * 100}%` }} />
+      </div>
+      <ol className="hidden items-start sm:flex" aria-label="Pasos de la carga">
+        {PASOS.map((p, i) => {
+          const hecho = p.n !== step && (p.n < step || p.n < maxStepReached)
+          return (
+            <li key={p.n} className={`relative flex flex-col items-center ${i < PASOS.length - 1 ? 'flex-1' : ''}`}>
+              {i < PASOS.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-1/2 top-[17px] h-0.5 w-full rounded-full ${p.n < step ? 'bg-emerald-brand' : 'bg-line'}`}
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => irAPaso(p.n)}
+                disabled={p.n > maxStepReached}
+                aria-current={p.n === step ? 'step' : undefined}
+                aria-label={`Paso ${p.n}: ${p.label}`}
+                className={`relative grid h-8.5 w-8.5 shrink-0 place-items-center rounded-full border text-[13px] font-bold transition-colors disabled:cursor-not-allowed ${
+                  p.n === step
+                    ? 'border-navy-600 bg-navy-600 text-white ring-4 ring-navy-100 dark:ring-navy-600/30'
+                    : hecho
+                      ? 'border-emerald-brand bg-emerald-brand text-white'
+                      : 'border-line bg-card text-ink-500'
+                }`}
+              >
+                {hecho ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : p.n}
+              </button>
               <span
                 aria-hidden="true"
-                className={`mx-1 h-0.5 flex-1 rounded-full ${p.n < step ? 'bg-emerald-brand' : 'bg-line'}`}
-              />
-            )}
-          </li>
-        ))}
+                className={`mt-1.5 hidden max-w-[6.5rem] text-center text-[11.5px] leading-tight lg:block ${
+                  p.n === step ? 'font-semibold text-ink-900' : 'text-ink-500'
+                }`}
+              >
+                {p.label}
+              </span>
+            </li>
+          )
+        })}
       </ol>
 
       {draftSaveError && (
-        <p role="alert" className="rounded-lg border border-danger-soft bg-danger-soft p-3 text-sm text-destructive">
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {draftSaveError}
         </p>
       )}
       {confirmationError && (
-        <p role="alert" className="rounded-lg border border-danger-soft bg-danger-soft p-3 text-sm text-destructive">
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {confirmationError}
         </p>
       )}
@@ -413,22 +462,51 @@ export function NuevaCargaScreen() {
                   {errores.periodo}
                 </p>
               )}
+              {!draft.periodo && periodoSugerido && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingConfirmationId(null)
+                    setErrores({})
+                    setDraft((d) => ({ ...d, periodo: periodoSugerido }))
+                  }}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-navy-500/30 bg-navy-500/10 px-3 py-1 text-[12.5px] font-semibold text-navy-700 transition-colors hover:bg-navy-500/15 dark:text-navy-100"
+                >
+                  <Sparkles className="size-3.5" aria-hidden="true" />
+                  Usar {formatPeriodo(periodoSugerido)}
+                </button>
+              )}
+              {!id && borradorPendiente && (
+                <p className="mt-2 text-[12.5px] text-ink-700">
+                  {formatPeriodo(borradorPendiente.periodo)} ya está en borrador.{' '}
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/app/financiero/${borradorPendiente.id}/editar`)}
+                    className="font-semibold text-navy-600 underline-offset-2 hover:underline dark:text-navy-100"
+                  >
+                    Retomar ese borrador
+                  </button>
+                </p>
+              )}
             </div>
             <div>
               <div className="flex items-center gap-1.5">
                 <Label htmlFor="nc-moneda">Moneda</Label>
                 <AyudaInfo tema="Moneda" texto={AYUDA_CAMPO.moneda!} />
               </div>
-              <Input id="nc-moneda" value="USD" readOnly className="mt-1.5 bg-surface text-ink-500" />
+              <Input id="nc-moneda" value="USD · dólar estadounidense" readOnly className="mt-1.5 bg-surface text-ink-500" />
+              <p className="mt-1.5 text-[11.5px] text-ink-500">Todos los montos se registran en dólares.</p>
             </div>
             <div className="sm:col-span-2">
               <div className="flex items-center gap-1.5">
                 <Label htmlFor="nc-observaciones">Observaciones</Label>
+                <span className="text-[12px] text-ink-500">(opcional)</span>
                 <AyudaInfo tema="Observaciones" texto={AYUDA_CAMPO.observaciones!} />
               </div>
               <Textarea
                 id="nc-observaciones"
                 rows={3}
+                placeholder="Ej.: incluye ventas de temporada o un ajuste contable del mes."
                 value={draft.observaciones}
                 onChange={(e) => {
                   setPendingConfirmationId(null)
@@ -471,7 +549,7 @@ export function NuevaCargaScreen() {
             </div>
             <p
               className={`rounded-lg p-3.5 text-[13px] font-semibold leading-relaxed ${
-                cuadrado ? 'bg-emerald-soft text-emerald-deep' : 'bg-danger-soft text-destructive'
+                cuadrado ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand' : 'bg-destructive/12 text-destructive'
               }`}
             >
               {cuadrado
@@ -481,19 +559,19 @@ export function NuevaCargaScreen() {
           </div>
         )}
 
-        <div className="mt-5 flex flex-wrap justify-end gap-2.5 border-t border-line/70 pt-4">
+        <div className="mt-5 flex flex-col-reverse gap-2.5 border-t border-line/70 pt-4 sm:flex-row sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={handleAtras}
-            className="min-h-11 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-ink-700"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink-700 transition-colors hover:bg-surface"
           >
-            Atrás
+            {step === 1 ? 'Cancelar' : <><ArrowLeft className="size-4" aria-hidden="true" />Atrás</>}
           </button>
           <button
             type="button"
             onClick={handleGuardarBorrador}
             disabled={savingDraft}
-            className="min-h-11 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700"
+            className="min-h-11 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700 transition-colors hover:bg-surface sm:ml-auto dark:text-white"
           >
             {savingDraft ? 'Guardando…' : 'Guardar borrador'}
           </button>
@@ -501,16 +579,18 @@ export function NuevaCargaScreen() {
             <button
               type="button"
               onClick={handleContinuar}
-              className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white transition-colors hover:bg-navy-700"
             >
               Continuar
+              <span className="hidden font-normal text-white/80 sm:inline" aria-hidden="true">· {PASOS[step].label}</span>
+              <ArrowRight className="size-4" aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
               onClick={handleFinalizar}
               disabled={!cuadrado || confirmingDraft}
-              className="min-h-11 rounded-lg bg-emerald-brand px-4.5 text-sm font-semibold text-white disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-emerald-brand px-4.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-deep disabled:opacity-50"
             >
               {confirmingDraft ? 'Confirmando…' : 'Finalizar carga'}
             </button>
@@ -519,7 +599,13 @@ export function NuevaCargaScreen() {
       </Card>
 
       <aside className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4.5 lg:sticky lg:top-4.5">
-        <h3 className="text-[13px] font-semibold text-ink-700">Resumen en vivo</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[13px] font-semibold text-ink-700">Resumen en vivo</h3>
+          <span className="text-[12px] text-ink-500">{Math.round(((step - 1) / 9) * 100)}% completado</span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+          <div className="h-full rounded-full bg-navy-600 transition-[width] duration-300" style={{ width: `${((step - 1) / 9) * 100}%` }} />
+        </div>
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2 rounded-lg bg-card p-3">
             <span className="text-[12px] text-ink-500">Activo total</span>
@@ -535,11 +621,17 @@ export function NuevaCargaScreen() {
           </div>
         </div>
         <p
-          className={`rounded-lg p-3 text-[12px] font-semibold leading-relaxed ${
-            cuadrado ? 'bg-emerald-soft text-emerald-deep' : 'bg-danger-soft text-destructive'
+          className={`flex items-start gap-2 rounded-lg p-3 text-[12.5px] font-semibold leading-relaxed ${
+            cuadrado ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand' : 'bg-destructive/12 text-destructive'
           }`}
         >
+          {cuadrado
+            ? <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            : <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}
           {cuadrado ? 'El balance cuadra hasta este punto.' : `Diferencia actual: ${formatUSD(Math.abs(descuadre))}`}
+        </p>
+        <p className="text-[12px] leading-relaxed text-ink-500">
+          Puedes guardar el borrador en cualquier paso y retomarlo después desde Estados financieros.
         </p>
       </aside>
       </div>
