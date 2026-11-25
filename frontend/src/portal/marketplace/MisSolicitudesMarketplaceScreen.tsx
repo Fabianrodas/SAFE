@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, CircleAlert, Mail, MapPin, Phone, RefreshCw } from 'lucide-react'
+import { ArrowLeft, CalendarClock, ChevronRight, CircleAlert, Inbox, Mail, MapPin, Phone, RefreshCw, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -33,23 +33,74 @@ const STATE_LABEL: Record<MarketplaceRequestState, string> = {
   FINALIZADA: 'Finalizada',
 }
 
+// Tonos de marca con transparencia: se leen igual en modo claro y oscuro.
 const STATE_STYLE: Record<MarketplaceRequestState, string> = {
-  PENDIENTE_PAGO: 'bg-surface text-ink-700',
-  PAGADA: 'bg-blue-50 text-blue-800',
-  ENVIADA: 'bg-amber-50 text-amber-900',
-  ACEPTADA: 'bg-emerald-50 text-emerald-800',
-  RECHAZADA: 'bg-red-50 text-red-800',
-  CONTACTO_LIBERADO: 'bg-emerald-50 text-emerald-800',
-  FINALIZADA: 'bg-emerald-50 text-emerald-800',
+  PENDIENTE_PAGO: 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand',
+  PAGADA: 'bg-navy-500/12 text-navy-600 dark:text-navy-100',
+  ENVIADA: 'bg-navy-500/12 text-navy-600 dark:text-navy-100',
+  ACEPTADA: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
+  RECHAZADA: 'bg-destructive/12 text-destructive',
+  CONTACTO_LIBERADO: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
+  FINALIZADA: 'bg-surface text-ink-700',
+}
+
+const STATE_DOT: Record<MarketplaceRequestState, string> = {
+  PENDIENTE_PAGO: 'bg-amber-brand',
+  PAGADA: 'bg-navy-500',
+  ENVIADA: 'bg-navy-500',
+  ACEPTADA: 'bg-emerald-brand',
+  RECHAZADA: 'bg-destructive',
+  CONTACTO_LIBERADO: 'bg-emerald-brand',
+  FINALIZADA: 'bg-ink-500',
 }
 
 const FILTERS: { value: RequestFilter; label: string }[] = [
-  { value: 'TODAS', label: 'Todos los estados' },
-  ...Object.entries(STATE_LABEL).map(([value, label]) => ({
-    value: value as MarketplaceRequestState,
-    label,
-  })),
+  { value: 'TODAS', label: 'Todas' },
+  { value: 'PENDIENTE_PAGO', label: 'Pendiente de pago' },
+  { value: 'PAGADA', label: 'Pago confirmado' },
+  { value: 'ENVIADA', label: 'Enviada' },
+  { value: 'ACEPTADA', label: 'Aceptada' },
+  { value: 'CONTACTO_LIBERADO', label: 'Contacto liberado' },
+  { value: 'FINALIZADA', label: 'Finalizada' },
+  { value: 'RECHAZADA', label: 'Rechazada' },
 ]
+
+/** Etapas del recorrido de una solicitud, en orden. */
+const FLOW_STEPS = ['Pago', 'Envío', 'Aceptación', 'Contacto', 'Finalizada'] as const
+
+const FLOW_INDEX: Record<Exclude<MarketplaceRequestState, 'RECHAZADA'>, number> = {
+  PENDIENTE_PAGO: 0,
+  PAGADA: 1,
+  ENVIADA: 1,
+  ACEPTADA: 2,
+  CONTACTO_LIBERADO: 3,
+  FINALIZADA: 5,
+}
+
+function nextStepHint(request: MarketplaceCompanyRequestDto, holdExpired: boolean): string {
+  switch (request.estado) {
+    case 'PENDIENTE_PAGO':
+      return holdExpired ? 'La reserva del horario venció' : 'Completa el pago para enviar la solicitud'
+    case 'PAGADA':
+      return 'Pago confirmado, enviando al profesional'
+    case 'ENVIADA':
+      return 'Esperando la respuesta del profesional'
+    case 'ACEPTADA':
+      return 'El profesional aceptó tu solicitud'
+    case 'CONTACTO_LIBERADO':
+      return 'Ya puedes contactar al profesional'
+    case 'FINALIZADA':
+      return request.resena ? 'Servicio finalizado y calificado' : 'Servicio finalizado: deja tu reseña'
+    case 'RECHAZADA':
+      return request.pago?.estado === 'REEMBOLSADO'
+        ? 'Rechazada por el profesional · pago reembolsado'
+        : 'Rechazada por el profesional'
+  }
+}
+
+function initials(nombres: string, apellidos: string): string {
+  return `${nombres.trim().charAt(0)}${apellidos.trim().charAt(0)}`.toUpperCase()
+}
 
 function formatMoney(value: string | null): string {
   if (value === null) return 'Monto no disponible'
@@ -85,49 +136,125 @@ function formatAppointmentDate(value: string, timeZone: string): string {
   }
 }
 
+/** Versión corta para las tarjetas del listado: "27 nov 2026 · 14:00". */
+function formatAppointmentShort(value: string, timeZone: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const parts = (zone?: string) => {
+    const opts = zone ? { timeZone: zone } : {}
+    return `${new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', ...opts }).format(date)} · ${new Intl.DateTimeFormat('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false, ...opts }).format(date)}`
+  }
+  try {
+    return parts(timeZone)
+  } catch {
+    return parts()
+  }
+}
+
 function StatusBadge({ state, holdExpired = false }: { state: MarketplaceRequestState; holdExpired?: boolean }) {
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${STATE_STYLE[state]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${STATE_STYLE[state]}`}>
+      <span aria-hidden="true" className={`size-1.5 rounded-full ${STATE_DOT[state]}`} />
       {holdExpired && state === 'PENDIENTE_PAGO' ? 'Retención vencida' : STATE_LABEL[state]}
     </span>
+  )
+}
+
+function FlowProgress({ request }: { request: MarketplaceCompanyRequestDto }) {
+  if (request.estado === 'RECHAZADA') return null
+  const current = FLOW_INDEX[request.estado]
+  const label = current >= FLOW_STEPS.length ? 'Completada' : `Etapa ${current + 1} de ${FLOW_STEPS.length}: ${FLOW_STEPS[current]}`
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex gap-1" role="img" aria-label={label}>
+        {FLOW_STEPS.map((step, index) => (
+          <span
+            key={step}
+            className={`h-1.5 flex-1 rounded-full ${
+              index < current
+                ? 'bg-emerald-brand'
+                : index === current
+                  ? 'bg-navy-500'
+                  : 'bg-line'
+            }`}
+          />
+        ))}
+      </div>
+      <span className="text-[11.5px] font-medium text-ink-500" aria-hidden="true">{label}</span>
+    </div>
   )
 }
 
 function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
   const holdExpired =
     request.estado === 'PENDIENTE_PAGO' && request.hold_expira_at !== null && !request.hold_vigente
+  const needsAction =
+    (request.estado === 'PENDIENTE_PAGO' && !holdExpired) ||
+    (request.estado === 'FINALIZADA' && !request.resena)
+  const when = request.cita
+    ? formatAppointmentShort(request.cita.fecha_inicio, request.profesional.zona_horaria)
+    : formatSlot(request.fecha_preferida, request.hora_preferida)
+
   return (
-    <Card as="article" className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-ink-900">
-            {request.servicio.nombre ?? 'Servicio profesional'}
-          </h2>
-          <p className="mt-1 text-sm text-ink-600">
-            {request.profesional.nombres} {request.profesional.apellidos} · {request.profesional.profesion}
+    <Card as="article" className="card-lift group relative overflow-hidden rounded-2xl p-0">
+      {needsAction && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-amber-brand" />}
+      <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:gap-6">
+        <div className="flex min-w-0 flex-1 items-start gap-3.5">
+          <span
+            aria-hidden="true"
+            className="grid size-11 shrink-0 place-items-center rounded-xl bg-navy-100 font-display text-[14px] font-bold text-navy-700"
+          >
+            {initials(request.profesional.nombres, request.profesional.apellidos)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h2 className="text-[16px] font-semibold text-ink-900">
+                {request.servicio.nombre ?? 'Servicio profesional'}
+              </h2>
+              <StatusBadge state={request.estado} holdExpired={holdExpired} />
+            </div>
+            <p className="mt-0.5 truncate text-[13.5px] text-ink-700">
+              {request.profesional.nombres} {request.profesional.apellidos} · {request.profesional.profesion}
+            </p>
+            <dl className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[13.5px]">
+              <div className="flex items-center gap-1.5">
+                <CalendarClock className="size-4 text-ink-500" aria-hidden="true" />
+                <dt className="sr-only">{request.cita ? 'Cita' : 'Fecha solicitada'}</dt>
+                <dd className="font-medium text-ink-900">{when}</dd>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Wallet className="size-4 text-ink-500" aria-hidden="true" />
+                <dt className="sr-only">Cotización</dt>
+                <dd className="num font-semibold text-ink-900">{formatMoney(request.monto_cotizado)}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 md:w-60 md:shrink-0">
+          <FlowProgress request={request} />
+          <p
+            className={`text-[13px] font-medium ${
+              request.estado === 'RECHAZADA'
+                ? 'text-destructive'
+                : needsAction
+                  ? 'text-amber-deep dark:text-amber-brand'
+                  : 'text-ink-700'
+            }`}
+          >
+            {nextStepHint(request, holdExpired)}
           </p>
         </div>
-        <StatusBadge state={request.estado} holdExpired={holdExpired} />
       </div>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-ink-500">Fecha solicitada</dt>
-          <dd className="font-medium text-ink-800">
-            {formatSlot(request.fecha_preferida, request.hora_preferida)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-500">Cotización</dt>
-          <dd className="font-medium text-ink-800">{formatMoney(request.monto_cotizado)}</dd>
-        </div>
-      </dl>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3">
-        <span className="text-xs text-ink-500">Creada {formatDate(request.created_at)}</span>
+
+      <div className="flex items-center justify-between gap-3 border-t border-line bg-surface/50 px-5 py-2.5">
+        <span className="text-[12.5px] text-ink-500">Creada {formatDate(request.created_at)}</span>
         <Link
           to={`/app/marketplace/solicitudes/${encodeURIComponent(request.id)}`}
-          className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+          className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[13.5px] font-semibold text-navy-700 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-white"
         >
           Ver seguimiento
+          <ChevronRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
       </div>
     </Card>
@@ -650,27 +777,49 @@ export function MisSolicitudesMarketplaceScreen() {
               <RefreshCw aria-hidden="true" /> Actualizar
             </Button>
           </header>
-          <div className="max-w-xs">
-            <label htmlFor="marketplace-request-state" className="mb-1.5 block text-xs font-semibold text-ink-600">
-              Filtrar por estado
-            </label>
-            <select
-              id="marketplace-request-state"
-              value={filter}
-              onChange={(event) => changeFilter(event.target.value as RequestFilter)}
-              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500/40"
-            >
-              {FILTERS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
+          <div
+            role="group"
+            aria-label="Filtrar por estado"
+            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0"
+          >
+            {FILTERS.map((option) => {
+              const active = filter === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => changeFilter(option.value)}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${
+                    active
+                      ? 'border-navy-600 bg-navy-600 text-white'
+                      : 'border-line bg-card text-ink-700 hover:border-ink-500'
+                  }`}
+                >
+                  {option.value !== 'TODAS' && (
+                    <span aria-hidden="true" className={`size-1.5 rounded-full ${active ? 'bg-white' : STATE_DOT[option.value]}`} />
+                  )}
+                  {option.label}
+                </button>
+              )
+            })}
           </div>
           {companyContextUnavailable ? (
             <Card role="alert">No pudimos confirmar la empresa activa. Recarga para intentarlo de nuevo.</Card>
           ) : waitingForCurrentView ? (
-            <p role="status" className="rounded-xl border border-line bg-card p-5 text-sm text-ink-600">
-              Cargando solicitudes…
-            </p>
+            <div role="status" className="flex flex-col gap-3">
+              <span className="sr-only">Cargando solicitudes…</span>
+              {[0, 1, 2].map((n) => (
+                <div key={n} aria-hidden="true" className="flex items-center gap-3.5 rounded-2xl border border-line bg-card p-5">
+                  <div className="size-11 animate-pulse rounded-xl bg-surface" />
+                  <div className="flex flex-1 flex-col gap-2">
+                    <div className="h-4 w-1/3 animate-pulse rounded bg-surface" />
+                    <div className="h-3 w-1/2 animate-pulse rounded bg-surface" />
+                  </div>
+                  <div className="hidden h-2 w-60 animate-pulse rounded-full bg-surface md:block" />
+                </div>
+              ))}
+            </div>
           ) : error ? (
             <Card role="alert" className="space-y-3">
               <p className="flex items-center gap-2"><CircleAlert aria-hidden="true" />{error}</p>
@@ -679,17 +828,30 @@ export function MisSolicitudesMarketplaceScreen() {
               </Button>
             </Card>
           ) : requests.length === 0 ? (
-            <Card role="status" className="text-sm text-ink-600">
-              {filter === 'TODAS'
-                ? 'Todavía no tienes solicitudes de servicios.'
-                : 'No hay solicitudes con ese estado.'}
-            </Card>
+            <div role="status" className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-card px-5 py-12 text-center">
+              <span className="mb-3 grid size-12 place-items-center rounded-full bg-navy-100 text-navy-700" aria-hidden="true">
+                <Inbox className="size-5" />
+              </span>
+              <p className="text-[14px] font-semibold text-ink-900">
+                {filter === 'TODAS'
+                  ? 'Todavía no tienes solicitudes de servicios.'
+                  : 'No hay solicitudes con ese estado.'}
+              </p>
+              {filter === 'TODAS' && (
+                <Link
+                  to="/app/marketplace"
+                  className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-navy-600 px-4 text-[13.5px] font-semibold text-white hover:bg-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+                >
+                  Explorar profesionales
+                </Link>
+              )}
+            </div>
           ) : (
             <>
-              <p className="text-xs text-ink-500" aria-live="polite">
+              <p className="text-[13px] text-ink-500" aria-live="polite">
                 {`Solicitudes encontradas: ${total}`}
               </p>
-              <div className="space-y-3">
+              <div className="stagger-children flex flex-col gap-3">
                 {requests.map((request) => <RequestCard key={request.id} request={request} />)}
               </div>
               <Pagination
