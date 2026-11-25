@@ -176,8 +176,17 @@ export function ServicioFormDialog({
       window.cancelAnimationFrame(frame)
       document.removeEventListener('keydown', manejarTeclado)
       document.body.style.overflow = overflowAnterior
-      if (focoAnterior?.isConnected && !focoAnterior.matches(':disabled')) focoAnterior.focus()
-      if (document.activeElement !== focoAnterior || focoAnterior?.matches(':disabled')) focoDeRespaldo?.focus()
+      window.requestAnimationFrame(() => {
+        if (document.querySelector('[aria-modal="true"]')) return
+        const previousFocusIsRestorable = Boolean(
+          focoAnterior?.isConnected
+          && focoAnterior !== document.body
+          && focoAnterior !== document.documentElement
+          && !focoAnterior.matches(':disabled'),
+        )
+        if (previousFocusIsRestorable) focoAnterior?.focus()
+        if (!previousFocusIsRestorable || document.activeElement !== focoAnterior) focoDeRespaldo?.focus()
+      })
     }
   }, [abierto, cerrar, focoAlternativo])
 

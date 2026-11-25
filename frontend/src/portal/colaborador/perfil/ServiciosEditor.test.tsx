@@ -137,7 +137,7 @@ describe('ServiciosEditor backend integration', () => {
     await user.click(edit)
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('heading', { name: 'Servicios' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Servicios' })).toHaveFocus())
   })
 
   it('reloads the persisted list when cancelling after an ambiguous creation failure', async () => {
@@ -169,7 +169,21 @@ describe('ServiciosEditor backend integration', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Agregar servicio' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Agregar servicio' })).toBeDisabled()
-    expect(screen.getByRole('heading', { name: 'Servicios' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Servicios' })).toHaveFocus())
+  })
+
+  it('restores focus to the editor heading when a mouse click leaves focus on the document body', async () => {
+    vi.mocked(getMyCollaboratorServices).mockResolvedValueOnce({ ...page, items: [], total: 0 })
+    mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Agregar servicio' })).toBeEnabled())
+    expect(document.activeElement).toBe(document.body)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar servicio' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Servicios' })).toHaveFocus())
   })
 
   it('reloads a lost creation when Escape arrives before the error has rendered', async () => {
