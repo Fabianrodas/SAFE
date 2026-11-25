@@ -22,5 +22,8 @@ export default defineConfig({
     // El CSS no aporta nada a las aserciones y multiplica el tiempo de arranque.
     css: false,
     restoreMocks: true,
+    // Los tests de fechas asumen la zona del usuario (Ecuador). Sin fijarla,
+    // pasan en las máquinas del equipo y fallan en el CI, que corre en UTC.
+    env: { TZ: 'America/Guayaquil' },
   },
 })

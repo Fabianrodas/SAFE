@@ -68,6 +68,13 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+
+  /* Series de datos del portal empresa: identidad fija, nunca colores de semáforo. */
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -132,6 +139,25 @@
   --chart-4: var(--safe-primary-700);
   --chart-5: var(--safe-danger);
 
+  /*
+   * Series validadas con dataviz/validate_palette.js (claro, superficie blanca):
+   * banda de luminosidad, croma, separación para daltonismo ΔE ≥ 22 y contraste ≥ 3:1.
+   * 1 = ingresos, 2 = gastos, 3 = utilidad. El verde, ámbar y rojo quedan solo para el semáforo.
+   */
+  --series-1: #2a6fc4;
+  --series-2: #eb6834;
+  --series-3: #6250d6;
+  --chart-grid: oklch(0.25 0.021 250 / 8%);
+  --chart-axis: oklch(0.25 0.021 250 / 22%);
+
+  /* Motion: un solo ritmo para todo el portal empresa. */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-chart: 600ms;
+  --stagger: 40ms;
+
   --sidebar: var(--safe-primary-700);
   --sidebar-foreground: oklch(0.97 0.006 245);
   --sidebar-primary: var(--safe-emerald-500);
@@ -166,6 +192,13 @@
   --gray-500: oklch(0.64 0.02 250);
   --gray-300: oklch(1 0 0 / 14%);
   --gray-100: oklch(0.3 0.032 252);
+
+  /* Series en oscuro: mismos tonos, validados contra la superficie de tarjeta oscura. */
+  --series-1: #3f7fd0;
+  --series-2: #d9693a;
+  --series-3: #7a6ae0;
+  --chart-grid: oklch(1 0 0 / 7%);
+  --chart-axis: oklch(1 0 0 / 22%);
 }
 
 @layer base {
@@ -429,4 +462,24 @@
 
 .animate-safe-accordion-up {
   animation: safe-accordion-up 200ms ease-out;
+}
+
+/* Skeleton de gráficos y tarjetas: brillo que recorre el bloque, sin mover el layout. */
+@keyframes safe-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.animate-safe-shimmer {
+  animation: safe-shimmer 1.4s var(--ease-in-out-strong) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-safe-shimmer {
+    animation: none;
+  }
 }
