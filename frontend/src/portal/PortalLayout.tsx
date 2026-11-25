@@ -5,6 +5,7 @@ import { Topbar } from './components/Topbar'
 import { PORTAL_SHELL_ID, useTemaPreferencia } from './configuracion/useTemaPreferencia'
 import { MobileNavigationDrawer } from './components/MobileNavigationDrawer'
 import { usePortalData } from './PortalDataContext'
+import { useSincronizarModoGuiado } from './useModoGuiado'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 export function PortalLayout() {
@@ -26,6 +27,7 @@ export function PortalLayout() {
   // Aplica el tema guardado apenas se monta el portal, sin depender de que el usuario
   // visite Configuración primero.
   useTemaPreferencia()
+  useSincronizarModoGuiado()
 
   return (
     <div id={PORTAL_SHELL_ID} className="flex min-h-screen bg-background text-ink-900" style={{ fontSize: 14 }}>
