@@ -24,6 +24,8 @@ import {
   type WizardStep,
 } from './wizard-steps'
 import { Card } from '@/portal/components/Card'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_CAMPO } from './ayudas-campos'
 
 function validarPaso(
   paso: WizardStep,
@@ -61,7 +63,10 @@ function CamposPaso({
     <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
       {campos.map((campo) => (
         <div key={campo.key}>
-          <Label htmlFor={`nc-${campo.key}`}>{campo.label}</Label>
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor={`nc-${campo.key}`}>{campo.label}</Label>
+            {AYUDA_CAMPO[campo.key] && <AyudaInfo tema={campo.label} texto={AYUDA_CAMPO[campo.key]!} />}
+          </div>
           <Input
             id={`nc-${campo.key}`}
             type="number"
@@ -389,7 +394,10 @@ export function NuevaCargaScreen() {
         {step === 1 && (
           <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
             <div>
-              <Label htmlFor="nc-periodo">Periodo</Label>
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="nc-periodo">Periodo</Label>
+                <AyudaInfo tema="Periodo" texto={AYUDA_CAMPO.periodo!} />
+              </div>
               <Input
                 id="nc-periodo"
                 type="month"
@@ -407,11 +415,17 @@ export function NuevaCargaScreen() {
               )}
             </div>
             <div>
-              <Label htmlFor="nc-moneda">Moneda</Label>
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="nc-moneda">Moneda</Label>
+                <AyudaInfo tema="Moneda" texto={AYUDA_CAMPO.moneda!} />
+              </div>
               <Input id="nc-moneda" value="USD" readOnly className="mt-1.5 bg-surface text-ink-500" />
             </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="nc-observaciones">Observaciones</Label>
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="nc-observaciones">Observaciones</Label>
+                <AyudaInfo tema="Observaciones" texto={AYUDA_CAMPO.observaciones!} />
+              </div>
               <Textarea
                 id="nc-observaciones"
                 rows={3}

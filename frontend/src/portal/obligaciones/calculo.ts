@@ -2,6 +2,13 @@ import type { EstadoObligacion, ObligacionEmpresa } from '@/portal/types'
 
 export const HOY_OBLIGACIONES = '2026-08-13'
 
+/** Fecha de referencia: hoy (local) para empresas reales; la fecha fija de la semilla en demostración. */
+export function hoyObligaciones(esEmpresaPersistida: boolean): string {
+  if (!esEmpresaPersistida) return HOY_OBLIGACIONES
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
 const DIA_POR_NOVENO_DIGITO: Record<number, number> = {
   1: 10, 2: 12, 3: 14, 4: 16, 5: 18, 6: 20, 7: 22, 8: 24, 9: 26, 0: 28,
 }

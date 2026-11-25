@@ -3,12 +3,15 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatPeriodo, formatUSD } from '@/portal/financiero/formato'
 import { obligacionPorCodigo } from './catalogo'
-import { diasHasta, estadoObligacion, HOY_OBLIGACIONES, novenoDigito } from './calculo'
+import { diasHasta, estadoObligacion, hoyObligaciones, novenoDigito } from './calculo'
 import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estilo'
 import { capitalizar, formatDias, formatFecha } from './formato'
 import { ConfigurarRecordatorioDialog } from './ConfigurarRecordatorioDialog'
 import { DesactivarRecordatorioDialog } from './DesactivarRecordatorioDialog'
-import { Card } from '@/portal/components/Card'
+import { ResumenObligacion } from './ResumenObligacion'
+import { Migas } from '@/portal/components/Migas'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_OBLIGACIONES } from './ayudas-campos'
 
 export function DetalleObligacionScreen() {
   const navigate = useNavigate()
@@ -84,10 +87,14 @@ export function DetalleObligacionScreen() {
 
   const catalogo = obligacionPorCodigo(obligacion.obligacionCodigo)
   const nombreBase = catalogo?.nombre ?? obligacion.obligacionCodigo
-  const tituloBase = obligacion.notas ? `${nombreBase} (${obligacion.notas})` : nombreBase
-  const titulo = `${tituloBase} — ${formatPeriodo(obligacion.periodo)}`
-  const estado = estadoObligacion(obligacion, HOY_OBLIGACIONES)
-  const dias = diasHasta(obligacion.fechaLimite, HOY_OBLIGACIONES)
+  const titulo = `${nombreBase} — ${formatPeriodo(obligacion.periodo)}`
+  const hoy = hoyObligaciones(esEmpresaPersistida)
+  const estado = estadoObligacion(obligacion, hoy)
+  const dias = diasHasta(obligacion.fechaLimite, hoy)
+  const historial = obligaciones
+    .filter((o) => o.obligacionCodigo === obligacion.obligacionCodigo && o.montoEstimado !== undefined)
+    .sort((a, b) => a.periodo.localeCompare(b.periodo))
+    .slice(-12)
   const puedeCumplir = estado !== 'CUMPLIDA' && estado !== 'NO_APLICA'
 
   const grupos = [
@@ -136,7 +143,6 @@ export function DetalleObligacionScreen() {
             ? `Sí · ${obligacion.diasAnticipacion ?? 7} días antes`
             : 'No',
         },
-        { label: 'Notas', valor: obligacion.notas ?? '—' },
       ],
     },
   ]
@@ -145,13 +151,7 @@ export function DetalleObligacionScreen() {
     <section className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3.5">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate('/app/obligaciones')}
-            className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500"
-          >
-            ← Obligaciones tributarias
-          </button>
+          <Migas etiqueta="Obligaciones tributarias" actual="Detalle de obligación" to="/app/obligaciones" />
           <h1 className="mt-1.5 text-[26px] font-bold leading-tight">{titulo}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
             <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${ESTADO_OBLIGACION_BADGE[estado]}`}>
@@ -197,19 +197,30 @@ export function DetalleObligacionScreen() {
         </p>
       )}
 
-      {grupos.map((g) => (
-        <Card as="section" key={g.titulo} padding="lg">
-          <h2 className="text-[16px] font-semibold">{g.titulo}</h2>
-          <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {g.items.map((i) => (
-              <div key={i.label} className="min-w-0">
-                <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">{i.label}</dt>
-                <dd className="mt-1 text-[13.5px] leading-snug">{i.valor}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-      ))}
+      {obligacion.notas && <p className="-mt-2 text-[13px] text-ink-500">{obligacion.notas}</p>}
+
+      <ResumenObligacion obligacion={obligacion} estado={estado} hoy={hoy} anterior={historial[historial.findIndex((o) => o.id === obligacion.id) - 1]} />
+
+      <section aria-label="Ficha de la obligación" className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-xl border border-line bg-card p-5 md:grid-cols-2 xl:grid-cols-4">
+        {grupos.map((g) => (
+          <div key={g.titulo} className="min-w-0">
+            <h2 className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">{g.titulo}</h2>
+            <dl className="mt-2 flex flex-col divide-y divide-line/60">
+              {g.items.map((i) => (
+                <div key={i.label} className="flex items-baseline justify-between gap-3 py-1.5">
+                  <dt className="flex items-center gap-1.5 text-[13px] text-ink-500">
+                    {i.label}
+                    {i.label.includes('Noveno dígito') && <AyudaInfo tema="Noveno dígito del RUC" texto={AYUDA_OBLIGACIONES.novenoDigito} />}
+                    {i.label === 'Base de cálculo' && <AyudaInfo tema="Base de cálculo" texto="Es el valor de referencia sobre el que se estima el monto de esta obligación." />}
+                    {i.label === 'Monto estimado' && <AyudaInfo tema="Monto estimado" texto={AYUDA_OBLIGACIONES.monto} />}
+                  </dt>
+                  <dd className="text-right text-[13px] font-semibold leading-snug text-ink-900">{i.valor}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </section>
 
       <ConfigurarRecordatorioDialog
         abierto={configurarAbierto}

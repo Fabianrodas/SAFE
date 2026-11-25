@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import { useAuth, type AuthUser } from '@/auth/AuthContext'
 import {
   type CollaboratorProfileDto,
@@ -35,6 +34,7 @@ import { InformacionProfesionalSeccion } from './editar/InformacionProfesionalSe
 import { CvSeccion } from './editar/CvSeccion'
 import { CredencialesSeccion } from './editar/CredencialesSeccion'
 import { BarraGuardado } from './editar/BarraGuardado'
+import { Migas } from '@/portal/components/Migas'
 
 export function EditarPerfilScreen() {
   const ownProfile = useOwnCollaboratorProfile()
@@ -304,14 +304,7 @@ function EditarPerfilForm({
   return (
     <section className="flex flex-col gap-4.5 pb-4">
       <div>
-        <button
-          type="button"
-          onClick={handleCancelar}
-          className="flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-navy-500 hover:text-navy-700"
-        >
-          <ArrowLeft className="h-[15px] w-[15px]" aria-hidden="true" />
-          Perfil
-        </button>
+        <Migas etiqueta="Perfil" actual="Editar perfil" onVolver={handleCancelar} />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Editar perfil profesional</h1>
       </div>
 

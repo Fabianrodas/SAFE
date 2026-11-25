@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getCompanyExport, type CompanyExportKind } from '@/api/public'
+import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { descargarArchivo } from './descargarArchivo'
@@ -41,32 +42,36 @@ export function CompanyDataExport() {
   }
 
   return (
-    <div className="mt-3.5 flex flex-wrap items-end gap-2.5">
-      <label className="flex min-w-48 flex-col gap-1 text-[12px] font-semibold text-ink-700">
-        <span>Tipo de datos</span>
-        <select
-          aria-label="Tipo de datos"
-          value={kind}
-          disabled={blocked}
-          onChange={(event) => setKind(event.target.value as CompanyExportKind)}
-          className="min-h-10 rounded-md border border-line bg-white px-3 text-sm font-normal text-ink-900 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+    <div className="flex flex-col gap-2 md:items-end">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="Tipo de datos" className="inline-flex rounded-lg bg-surface p-0.5">
           {EXPORT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={kind === option.value}
+              disabled={blocked}
+              onClick={() => setKind(option.value)}
+              className={`min-h-8 rounded-md px-3 text-[13px] font-medium transition-colors duration-[var(--dur-fast)] disabled:opacity-60 ${kind === option.value ? 'bg-card text-ink-900 shadow-[var(--shadow-card)]' : 'text-ink-500 hover:text-ink-900'}`}
+            >
+              {option.label}
+            </button>
           ))}
-        </select>
-      </label>
-      <Button variant="outline" onClick={() => void download()} disabled={blocked}>
-        {busy ? 'Preparando archivo…' : 'Descargar JSON'}
-      </Button>
+        </div>
+        <Button variant="outline" onClick={() => void download()} disabled={blocked}>
+          <Download aria-hidden="true" />
+          {busy ? 'Preparando archivo…' : 'Descargar'}
+        </Button>
+      </div>
       {companyContextUnavailable && !isReadOnlyTour && (
-        <p className="basis-full text-xs text-ink-500">Selecciona una empresa propia para exportar sus datos.</p>
+        <p className="text-xs text-ink-500">Selecciona una empresa propia para descargar sus datos.</p>
       )}
       {isReadOnlyTour && (
-        <p className="basis-full text-xs text-ink-500">Los datos de Tour son de referencia y no se exportan.</p>
+        <p className="text-xs text-ink-500">Los datos de demostración no se pueden descargar.</p>
       )}
       {feedback && (
-        <p className="basis-full text-xs text-ink-700" role={feedback.error ? 'alert' : 'status'}>
+        <p className="text-xs text-ink-700" role={feedback.error ? 'alert' : 'status'}>
           {feedback.message}
         </p>
       )}

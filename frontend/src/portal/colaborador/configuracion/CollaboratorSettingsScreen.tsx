@@ -299,7 +299,7 @@ export function CollaboratorSettingsScreen() {
                 <SelectItem value="oscuro">Oscuro</SelectItem>
               </SelectContent>
             </Select>
-            <p className="mt-1.5 text-[11.5px] text-ink-500">Frontend-only, se guarda en el navegador</p>
+            <p className="mt-1.5 text-[11.5px] text-ink-500">Se guarda en este navegador</p>
           </div>
           <div className="flex items-center gap-3">
             <div>
@@ -368,7 +368,7 @@ export function CollaboratorSettingsScreen() {
       <section className="rounded-xl border border-line bg-surface p-4.5">
         <h2 className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
         <p className="mt-2 text-sm text-ink-700">
-          Descarga como JSON los datos de tu cuenta y perfil profesional. También puedes solicitar la
+          Descarga en un archivo los datos de tu cuenta y perfil profesional. También puedes solicitar la
           eliminación de tu cuenta; el equipo SAFE revisará la solicitud.
         </p>
         <AccountDataExport />

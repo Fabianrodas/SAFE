@@ -138,6 +138,7 @@ async def compare_indicator_records(
                 "factor": current["factor"],
                 "nombre": current["nombre"],
                 "unidad": current["unidad"],
+                "mejor_si_mayor": current["mejor_si_mayor"],
                 "a": {
                     "valor": str(value_a) if value_a is not None else None,
                     "semaforo": previous["semaforo"],

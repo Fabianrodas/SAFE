@@ -3,6 +3,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { CompanyOnboardingCatalogs } from '@/api/public'
 import { FieldError } from '@/portal/components/FieldError'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_EMPRESA } from '../ayudas-campos'
 import type { FormDraft } from './wizard'
 
 export function PasoContacto({
@@ -23,7 +25,7 @@ export function PasoContacto({
   return (
     <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
       <div>
-        <Label htmlFor="reg-correo">Correo</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-correo">Correo</Label><AyudaInfo tema="Correo" texto={AYUDA_EMPRESA.correo} /></div>
         <Input
           id="reg-correo"
           type="email"
@@ -34,7 +36,7 @@ export function PasoContacto({
         <FieldError message={errors.correo} />
       </div>
       <div>
-        <Label htmlFor="reg-telefono">Teléfono</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-telefono">Teléfono</Label><AyudaInfo tema="Teléfono" texto={AYUDA_EMPRESA.telefono} /></div>
         <Input
           id="reg-telefono"
           value={draft.contacto.telefono}
@@ -44,7 +46,7 @@ export function PasoContacto({
         <FieldError message={errors.telefono} />
       </div>
       <div>
-        <Label htmlFor="reg-sitio-web">Sitio web (opcional)</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-sitio-web">Sitio web (opcional)</Label><AyudaInfo tema="Sitio web" texto={AYUDA_EMPRESA.sitioWeb} /></div>
         <Input
           id="reg-sitio-web"
           value={draft.contacto.sitioWeb}
@@ -53,7 +55,7 @@ export function PasoContacto({
         />
       </div>
       <div>
-        <Label htmlFor="reg-rep-nombre">Nombre del representante legal</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-rep-nombre">Nombre del representante legal</Label><AyudaInfo tema="Representante legal" texto={AYUDA_EMPRESA.representanteLegal} /></div>
         <Input
           id="reg-rep-nombre"
           value={draft.representante.nombre}
@@ -63,7 +65,7 @@ export function PasoContacto({
         <FieldError message={errors.representanteNombre} />
       </div>
       <div>
-        <Label htmlFor="reg-rep-cedula">Cédula del representante</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-rep-cedula">Cédula del representante</Label><AyudaInfo tema="Cédula del representante" texto={AYUDA_EMPRESA.cedulaRepresentante} /></div>
         <Input
           id="reg-rep-cedula"
           value={draft.representante.cedula}
@@ -73,7 +75,7 @@ export function PasoContacto({
         <FieldError message={errors.representanteCedula} />
       </div>
       <div>
-        <Label htmlFor="reg-provincia">Provincia</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-provincia">Provincia</Label><AyudaInfo tema="Provincia" texto={AYUDA_EMPRESA.provincia} /></div>
         <Select value={draft.ubicacion.provincia} onValueChange={(v) => onUbicacionChange({ provincia: v })}>
           <SelectTrigger id="reg-provincia" className="mt-1.5">
             <SelectValue placeholder="Selecciona una opción" />
@@ -89,7 +91,7 @@ export function PasoContacto({
         <FieldError message={errors.provincia} />
       </div>
       <div>
-        <Label htmlFor="reg-ciudad">Ciudad</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-ciudad">Ciudad</Label><AyudaInfo tema="Ciudad" texto={AYUDA_EMPRESA.ciudad} /></div>
         <Input
           id="reg-ciudad"
           value={draft.ubicacion.ciudad}
@@ -99,7 +101,7 @@ export function PasoContacto({
         <FieldError message={errors.ciudad} />
       </div>
       <div>
-        <Label htmlFor="reg-direccion">Dirección</Label>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-direccion">Dirección</Label><AyudaInfo tema="Dirección" texto={AYUDA_EMPRESA.direccion} /></div>
         <Input
           id="reg-direccion"
           value={draft.ubicacion.direccion}

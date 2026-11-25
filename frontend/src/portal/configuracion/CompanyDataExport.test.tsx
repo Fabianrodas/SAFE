@@ -49,8 +49,8 @@ describe('CompanyDataExport', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     render(<CompanyDataExport />)
 
-    fireEvent.change(screen.getByLabelText('Tipo de datos'), { target: { value: 'diagnostic' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Descargar JSON' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Diagnóstico' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar' }))
 
     await waitFor(() => expect(getCompanyExportMock).toHaveBeenCalledWith('company-1', 'diagnostic'))
     expect(click).toHaveBeenCalledOnce()
@@ -62,7 +62,7 @@ describe('CompanyDataExport', () => {
     const createObjectURL = URL.createObjectURL
     render(<CompanyDataExport />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Descargar JSON' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Intenta nuevamente.')
     expect(createObjectURL).not.toHaveBeenCalled()
@@ -77,8 +77,8 @@ describe('CompanyDataExport', () => {
     })
     render(<CompanyDataExport />)
 
-    expect(screen.getByRole('button', { name: 'Descargar JSON' })).toBeDisabled()
-    expect(screen.getByText(/datos de Tour son de referencia y no se exportan/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Descargar' })).toBeDisabled()
+    expect(screen.getByText(/datos de demostración no se pueden descargar/i)).toBeInTheDocument()
     expect(getCompanyExportMock).not.toHaveBeenCalled()
   })
 })

@@ -6,6 +6,8 @@ import type { PaymentMethod } from '@/api/public'
 import { parseExpiracion, validarNuevoMetodo } from './calculo'
 import { formatExpiracionCorta } from './formato'
 import { Dialog } from '@/components/ui/dialog'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_PLAN } from './ayudas-campos'
 
 type Props =
   | {
@@ -24,6 +26,16 @@ type Props =
       onEditar: (id: string, month: number, year: number) => Promise<void>
       onAgregar?: never
     }
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const ANIO_ACTUAL = new Date().getFullYear()
+const ANIOS = Array.from({ length: 16 }, (_, i) => ANIO_ACTUAL + i)
+const SELECT = 'min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink-900 focus:outline-none focus:ring-2 focus:ring-navy-500/40'
+
+/** Las listas guardan "MM/AA" para reutilizar la validación existente. */
+function componer(mes: string, anio: string): string {
+  return mes || anio ? `${mes}/${anio}` : ''
+}
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -47,6 +59,8 @@ export function MetodoPagoModal(props: Props) {
   const [guardando, setGuardando] = useState(false)
 
   if (!abierto) return null
+
+  const [mesSel = '', anioSel = ''] = expiracion.split('/')
 
   const guardar = async () => {
     setErrorServidor('')
@@ -100,7 +114,10 @@ export function MetodoPagoModal(props: Props) {
       <div className="mt-4 space-y-3.5">
         {modo === 'agregar' && (
           <div>
-            <Label htmlFor="mp-numero">Número de tarjeta</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="mp-numero">Número de tarjeta</Label>
+              <AyudaInfo tema="Número de tarjeta" texto={AYUDA_PLAN.tarjeta} />
+            </div>
             <Input
               id="mp-numero"
               inputMode="numeric"
@@ -113,20 +130,45 @@ export function MetodoPagoModal(props: Props) {
             <FieldError message={errores.numeroTarjeta} />
           </div>
         )}
-        <div>
-          <Label htmlFor="mp-expiracion">Expiración</Label>
-          <Input
-            id="mp-expiracion"
-            value={expiracion}
-            onChange={(e) => setExpiracion(e.target.value)}
-            placeholder="MM/AA"
-            className="mt-1.5"
-          />
+        <fieldset>
+          <legend className="flex items-center gap-1.5 text-sm font-medium text-ink-900">
+            Expiración
+            <AyudaInfo tema="Expiración" texto={AYUDA_PLAN.expiracion} />
+          </legend>
+          <div className="mt-1.5 grid grid-cols-2 gap-2.5">
+            <select
+              id="mp-expiracion-mes"
+              aria-label="Mes de expiración"
+              value={mesSel}
+              onChange={(e) => setExpiracion(componer(e.target.value, anioSel))}
+              className={SELECT}
+            >
+              <option value="">Mes</option>
+              {MESES.map((nombre, i) => (
+                <option key={nombre} value={String(i + 1).padStart(2, '0')}>{String(i + 1).padStart(2, '0')} · {nombre}</option>
+              ))}
+            </select>
+            <select
+              id="mp-expiracion-anio"
+              aria-label="Año de expiración"
+              value={anioSel}
+              onChange={(e) => setExpiracion(componer(mesSel, e.target.value))}
+              className={SELECT}
+            >
+              <option value="">Año</option>
+              {ANIOS.map((anio) => (
+                <option key={anio} value={String(anio).slice(-2)}>{anio}</option>
+              ))}
+            </select>
+          </div>
           <FieldError message={errores.expiracion} />
-        </div>
+        </fieldset>
         {modo === 'agregar' && (
           <div>
-            <Label htmlFor="mp-cvc">CVC</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="mp-cvc">CVC</Label>
+              <AyudaInfo tema="CVC" texto={AYUDA_PLAN.cvc} />
+            </div>
             <Input
               id="mp-cvc"
               type="password"

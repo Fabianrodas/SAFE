@@ -117,13 +117,11 @@ export function PlanScreen() {
   const registros = usoReal?.registros ?? (isReadOnlyTour ? registrosTour.length : 0)
   const vigentes = usoReal?.vigentes ?? (isReadOnlyTour ? registrosTour.filter((r) => r.estado === 'VIGENTE').length : 0)
   const obligaciones = obligacionesEmpresa[empresaActiva.id] ?? []
-  const cumplidas = obligaciones.filter((o) => o.fechaCumplimiento).length
-
   const stats = estadisticasDeUso({
     registrosFinancieros: registros,
     indicadoresCalculados: TOTAL_INDICADORES_MVP * vigentes,
-    simulacionesRealizadas: usoReal?.simulaciones ?? 0,
-    obligacionesCumplidas: cumplidas,
+    diagnosticosGenerados: vigentes,
+    vencimientosCalendarizados: obligaciones.length,
   })
 
   const limiteEmpresas = planConfigurado?.limiteEmpresas ?? null
@@ -137,8 +135,8 @@ export function PlanScreen() {
   const STAT_ICON: Record<string, typeof Calculator> = {
     'Periodos financieros procesados': Receipt,
     'Indicadores calculados por SAFE': Calculator,
-    'Simulaciones ejecutadas': FlaskConical,
-    'Cumplimientos registrados': ShieldCheck,
+    'Diagnósticos generados': FlaskConical,
+    'Vencimientos calendarizados': ShieldCheck,
   }
 
   return (

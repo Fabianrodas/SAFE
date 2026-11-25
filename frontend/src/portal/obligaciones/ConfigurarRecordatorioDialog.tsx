@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog } from '@/components/ui/dialog'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_OBLIGACIONES } from './ayudas-campos'
 
 const OPCIONES_ANTICIPACION = [1, 3, 5, 7, 15, 30]
 
@@ -62,7 +64,10 @@ export function ConfigurarRecordatorioDialog({
       </div>
 
       <div className="mt-4">
-        <Label htmlFor="recordatorio-dias-custom">O ingresa un número de días personalizado</Label>
+        <div className="flex items-center gap-1.5">
+          <Label htmlFor="recordatorio-dias-custom">O ingresa un número de días personalizado</Label>
+          <AyudaInfo tema="Días de anticipación" texto={AYUDA_OBLIGACIONES.recordatorio} />
+        </div>
         <Input
           id="recordatorio-dias-custom"
           type="number"

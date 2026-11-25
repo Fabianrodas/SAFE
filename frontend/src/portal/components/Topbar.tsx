@@ -8,6 +8,7 @@ import { CompanySwitcher } from './CompanySwitcher'
 import { NotificationsPanel } from './NotificationsPanel'
 import { MobileMenuButton } from './MobileNavigationDrawer'
 import { useAlertItems, useNotificationItems } from './useTopbarItems'
+import { BotonTema } from './BotonTema'
 
 type OpenPanel = 'alerts' | 'notifications' | 'account' | null
 
@@ -61,6 +62,7 @@ function PortalTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <BotonTema />
         {!esColaborador && (
           <div className="relative">
             <button

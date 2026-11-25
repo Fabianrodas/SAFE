@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getAccountExport } from '@/api/public'
+import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { descargarArchivo } from './descargarArchivo'
 
@@ -27,12 +28,13 @@ export function AccountDataExport({ deshabilitado = false }: { deshabilitado?: b
   }
 
   return (
-    <div className="mt-3.5">
+    <div className="flex flex-col gap-1.5 md:items-end">
       <Button variant="outline" disabled={busy || deshabilitado} onClick={() => void download()}>
+        <Download aria-hidden="true" />
         {busy ? 'Preparando…' : 'Exportar mis datos'}
       </Button>
       {feedback && (
-        <p role={feedback.error ? 'alert' : 'status'} className={`mt-1.5 text-sm ${feedback.error ? 'text-red-700' : 'text-ink-700'}`}>
+        <p role={feedback.error ? 'alert' : 'status'} className={`text-xs ${feedback.error ? 'text-red-700' : 'text-ink-700'}`}>
           {feedback.message}
         </p>
       )}

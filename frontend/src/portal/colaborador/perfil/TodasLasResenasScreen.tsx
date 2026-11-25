@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Star } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Star } from 'lucide-react'
 import { Card } from '@/portal/components/Card'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
 import { Pagination } from '@/portal/components/Pagination'
@@ -10,6 +9,7 @@ import type { ResenaColaborador } from '@/portal/types'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { useOwnCollaboratorReviews } from './use-own-collaborator-reviews'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
+import { Migas } from '@/portal/components/Migas'
 
 const POR_PAGINA = 6
 const NIVELES_ESTRELLAS = [5, 4, 3, 2, 1] as const
@@ -21,7 +21,6 @@ function distribucionEstrellas(resenas: ResenaColaborador[]): Record<1 | 2 | 3 |
 }
 
 export function TodasLasResenasScreen() {
-  const navigate = useNavigate()
   const ownProfile = useOwnCollaboratorProfile()
   const ownReviews = useOwnCollaboratorReviews(ownProfile.profile?.id ?? null)
   const [pagina, setPagina] = useState<number>(1)
@@ -60,13 +59,7 @@ export function TodasLasResenasScreen() {
   return (
     <section className="flex flex-col gap-4.5 pb-4">
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => navigate('/app/perfil')}
-          className="flex min-h-10 items-center gap-1.5 text-[13px] font-semibold text-navy-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver a mi perfil
-        </button>
+        <Migas etiqueta="Mi perfil" actual="Reseñas" to="/app/perfil" />
       </div>
 
       <div>

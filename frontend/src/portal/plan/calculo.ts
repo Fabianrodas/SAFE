@@ -20,14 +20,14 @@ export type EstadisticaUso = { titulo: string; valor: string }
 export function estadisticasDeUso(params: {
   registrosFinancieros: number
   indicadoresCalculados: number
-  simulacionesRealizadas: number
-  obligacionesCumplidas: number
+  diagnosticosGenerados: number
+  vencimientosCalendarizados: number
 }): EstadisticaUso[] {
   return [
     { titulo: 'Periodos financieros procesados', valor: String(params.registrosFinancieros) },
     { titulo: 'Indicadores calculados por SAFE', valor: String(params.indicadoresCalculados) },
-    { titulo: 'Simulaciones ejecutadas', valor: String(params.simulacionesRealizadas) },
-    { titulo: 'Cumplimientos registrados', valor: String(params.obligacionesCumplidas) },
+    { titulo: 'Diagnósticos generados', valor: String(params.diagnosticosGenerados) },
+    { titulo: 'Vencimientos calendarizados', valor: String(params.vencimientosCalendarizados) },
   ]
 }
 
@@ -45,7 +45,7 @@ export type ExpiracionParseada = { mes: number | null; anio: number | null; erro
 export function parseExpiracion(expiracion: string): ExpiracionParseada {
   const match = EXPIRACION_REGEX.exec(expiracion.trim())
   if (!match) {
-    return { mes: null, anio: null, error: 'Ingresa una expiración válida (MM/AA).' }
+    return { mes: null, anio: null, error: 'Elige el mes y el año de expiración.' }
   }
 
   const mes = Number(match[1])

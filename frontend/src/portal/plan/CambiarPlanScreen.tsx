@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, Minus } from 'lucide-react'
+import { Check, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
@@ -8,6 +7,7 @@ import { COMPARATIVA_PLANES } from './catalogo'
 import { CambiarPlanModal } from './CambiarPlanModal'
 import { usePlanCatalog, type PlanCatalogView } from './usePlanCatalog'
 import { useMySubscription } from './useMySubscription'
+import { Migas } from '@/portal/components/Migas'
 
 const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: string }[] = [
   { key: 'esencial', nombre: 'Esencial' },
@@ -16,7 +16,6 @@ const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: strin
 ]
 
 export function CambiarPlanScreen() {
-  const navigate = useNavigate()
   const { planActivoCodigo } = usePortalData()
   const { subscription } = useMySubscription()
   const { planes: planesVigentes, loading, error } = usePlanCatalog()
@@ -25,14 +24,7 @@ export function CambiarPlanScreen() {
   return (
     <div className="space-y-5">
       <div>
-        <button
-          type="button"
-          onClick={() => navigate('/app/plan')}
-          className="flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-navy-500 hover:text-navy-700"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Mi plan
-        </button>
+        <Migas etiqueta="Mi plan" actual="Cambiar plan" to="/app/plan" />
         <h1 className="mt-1.5 text-2xl font-bold text-ink-900">Cambiar plan</h1>
         <p className="mt-1 text-sm text-ink-700">El cambio se aplica en el siguiente ciclo de facturación.</p>
       </div>

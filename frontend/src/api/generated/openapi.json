@@ -1445,6 +1445,82 @@
         "title": "AdminFinancialMagnitudeWrite",
         "type": "object"
       },
+      "AdminHealthMethodologyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "aprobado_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprobado En"
+          },
+          "aprobado_por_correo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprobado Por Correo"
+          },
+          "puntos_amarillo": {
+            "title": "Puntos Amarillo",
+            "type": "string"
+          },
+          "validada": {
+            "title": "Validada",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "validada",
+          "puntos_amarillo",
+          "aprobado_por_correo",
+          "aprobado_en"
+        ],
+        "title": "AdminHealthMethodologyResponse",
+        "type": "object"
+      },
+      "AdminHealthMethodologyWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "puntos_amarillo": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Puntos Amarillo"
+          },
+          "validada": {
+            "title": "Validada",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "validada",
+          "puntos_amarillo"
+        ],
+        "title": "AdminHealthMethodologyWrite",
+        "type": "object"
+      },
       "AdminManagedCollaborator": {
         "properties": {
           "account_email_verified": {
@@ -5287,6 +5363,17 @@
       "CompanyDashboardIndicator": {
         "additionalProperties": false,
         "properties": {
+          "better_if_higher": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better If Higher"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -5355,6 +5442,7 @@
           "name",
           "value",
           "unit",
+          "better_if_higher",
           "semaphore",
           "trend"
         ],
@@ -5621,6 +5709,13 @@
             "title": "Evidence",
             "type": "array"
           },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticFactorScore"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
           "financial_record": {
             "anyOf": [
               {
@@ -5630,6 +5725,9 @@
                 "type": "null"
               }
             ]
+          },
+          "methodology": {
+            "$ref": "#/components/schemas/DiagnosticMethodology"
           },
           "professional_review_required": {
             "title": "Professional Review Required",
@@ -5665,10 +5763,31 @@
             ],
             "title": "Score"
           },
+          "score_label": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Saludable",
+                  "Estable",
+                  "En riesgo",
+                  "Crítico"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Label"
+          },
+          "semaphore_counts": {
+            "$ref": "#/components/schemas/DiagnosticSemaphoreCounts"
+          },
           "status": {
             "enum": [
               "NO_FINANCIAL_DATA",
-              "REGLAS_NO_VALIDADA"
+              "REGLAS_NO_VALIDADA",
+              "CALCULADO"
             ],
             "title": "Status",
             "type": "string"
@@ -5686,6 +5805,10 @@
           "status",
           "financial_record",
           "score",
+          "score_label",
+          "factors",
+          "semaphore_counts",
+          "methodology",
           "coverage",
           "strengths",
           "risks",
@@ -6935,6 +7058,30 @@
         "title": "DiagnosticEvidenceItem",
         "type": "object"
       },
+      "DiagnosticFactorScore": {
+        "additionalProperties": false,
+        "properties": {
+          "factor": {
+            "title": "Factor",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor",
+          "score",
+          "weight"
+        ],
+        "title": "DiagnosticFactorScore",
+        "type": "object"
+      },
       "DiagnosticFinancialRecord": {
         "additionalProperties": false,
         "properties": {
@@ -6959,6 +7106,67 @@
           "version"
         ],
         "title": "DiagnosticFinancialRecord",
+        "type": "object"
+      },
+      "DiagnosticMethodology": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "validated": {
+            "title": "Validated",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "validated",
+          "approved_at"
+        ],
+        "title": "DiagnosticMethodology",
+        "type": "object"
+      },
+      "DiagnosticSemaphoreCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "amarillo": {
+            "title": "Amarillo",
+            "type": "integer"
+          },
+          "no_disponible": {
+            "title": "No Disponible",
+            "type": "integer"
+          },
+          "rojo": {
+            "title": "Rojo",
+            "type": "integer"
+          },
+          "verde": {
+            "title": "Verde",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "verde",
+          "amarillo",
+          "rojo",
+          "no_disponible"
+        ],
+        "title": "DiagnosticSemaphoreCounts",
         "type": "object"
       },
       "EconomicActivityOption": {
@@ -12283,6 +12491,66 @@
           }
         },
         "summary": "Actualizar un concepto financiero",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/financial-catalog/health-methodology": {
+      "get": {
+        "operationId": "get_admin_health_methodology_api_v1_admin_financial_catalog_health_methodology_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminHealthMethodologyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar la metodología de salud financiera vigente",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "put_admin_health_methodology_api_v1_admin_financial_catalog_health_methodology_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHealthMethodologyWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminHealthMethodologyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validar o retirar la metodología de salud financiera",
         "tags": [
           "admin"
         ]

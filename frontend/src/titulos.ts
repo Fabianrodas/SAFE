@@ -40,6 +40,7 @@ const TITULOS_EXACTOS: Record<string, string> = {
   '/app/obligaciones': 'Obligaciones tributarias SAFE',
   '/app/simulador': 'Simulador SAFE',
   '/app/marketplace': 'Marketplace SAFE',
+  '/app/marketplace/solicitudes': 'Mis solicitudes SAFE',
   '/app/plan': 'Plan y suscripción SAFE',
   '/app/plan/suscripcion': 'Administrar suscripción SAFE',
   '/app/plan/cambiar': 'Cambiar plan SAFE',
@@ -55,6 +56,7 @@ const TITULOS_DINAMICOS: { patron: RegExp; titulo: string }[] = [
   { patron: /^\/app\/financiero\/[^/]+$/, titulo: 'Detalle financiero SAFE' },
   { patron: /^\/app\/obligaciones\/[^/]+$/, titulo: 'Detalle de obligación SAFE' },
   { patron: /^\/app\/simulador\/[^/]+$/, titulo: 'Resultado de simulación SAFE' },
+  { patron: /^\/app\/marketplace\/solicitudes\/[^/]+$/, titulo: 'Seguimiento de solicitud SAFE' },
   { patron: /^\/app\/marketplace\/[^/]+$/, titulo: 'Perfil de profesional SAFE' },
 ]
 

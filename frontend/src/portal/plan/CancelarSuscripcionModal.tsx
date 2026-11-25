@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cancelCurrentSubscription, type MySubscription } from '@/api/public'
 import { Dialog } from '@/components/ui/dialog'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_PLAN } from './ayudas-campos'
 
 export function CancelarSuscripcionModal({
   abierto,
@@ -42,9 +44,12 @@ export function CancelarSuscripcionModal({
         La cancelación detiene la renovación automática. Conservas el acceso hasta el final del periodo vigente.
       </p>
       <div className="mt-4">
-        <label htmlFor="cancelar-motivo" className="text-[13px] font-medium text-ink-700">
-          Motivo de la cancelación (opcional)
-        </label>
+        <div className="flex items-center gap-1.5">
+          <label htmlFor="cancelar-motivo" className="text-[13px] font-medium text-ink-700">
+            Motivo de la cancelación (opcional)
+          </label>
+          <AyudaInfo tema="Motivo de la cancelación" texto={AYUDA_PLAN.cancelar} />
+        </div>
         <Textarea
           id="cancelar-motivo"
           value={motivo}

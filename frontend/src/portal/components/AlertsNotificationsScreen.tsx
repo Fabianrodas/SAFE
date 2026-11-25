@@ -1,7 +1,6 @@
-import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import type { PanelItem } from './NotificationsPanel'
 import { TONE_DOT_CLASSES } from '@/portal/tone'
+import { Migas } from '@/portal/components/Migas'
 
 export function AlertsNotificationsScreen({
   titulo,
@@ -20,19 +19,11 @@ export function AlertsNotificationsScreen({
   error?: string | null
   onRetry?: () => void
 }) {
-  const navigate = useNavigate()
 
   return (
     <section className="flex flex-col gap-4.5">
       <div>
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-navy-500 hover:text-navy-700"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Volver
-        </button>
+        <Migas etiqueta="Volver" to={-1} />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">{titulo}</h1>
         <p className="mt-1.5 text-[14.5px] text-ink-700">{descripcion}</p>
       </div>

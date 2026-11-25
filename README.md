@@ -18,11 +18,12 @@ En macOS y Linux:
 backend/.venv/bin/python backend/scripts/seed_demo.py --target dev
 ```
 
-El seeder crea estas cuentas en la base local `safe_dev`:
+El seeder crea estas cuatro cuentas en la base local `safe_dev`. La cuenta `empresa-vacia@safe.ec` es una alternativa para probar el registro: solo crea el usuario y no crea ningún registro de empresa.
 
 | Persona | Correo | Contraseña |
 |---|---|---|
-| Empresa | `empresa@safe.ec` | `EmpresaSAFE2026!` |
+| Empresa con datos de muestra | `empresa@safe.ec` | `EmpresaSAFE2026!` |
+| Empresa vacía (sin empresa registrada) | `empresa-vacia@safe.ec` | `EmpresaSAFE2026!` |
 | Colaborador | `colaborador@safe.ec` | `ColaboradorSAFE2026!` |
 | Administrador | `admin@safe.ec` | `AdministradorSAFE2026!` |
 
@@ -34,7 +35,7 @@ Para reconstruir el conjunto demo desde cero, usa `--reset-runtime`:
 backend\.venv\Scripts\python.exe backend\scripts\seed_demo.py --target dev --reset-runtime
 ```
 
-Esta opción solo admite `safe_dev`: borra sus datos de operación (usuarios, sesiones, registros, solicitudes y contenido) y conserva los catálogos de referencia de las migraciones antes de volver a poblar las tres cuentas. En macOS/Linux, reemplaza el intérprete por `backend/.venv/bin/python` y separa las rutas con `/`.
+Esta opción solo admite `safe_dev`: borra sus datos de operación (usuarios, sesiones, registros, solicitudes y contenido) y conserva los catálogos de referencia de las migraciones antes de volver a poblar las cuatro cuentas. En macOS/Linux, reemplaza el intérprete por `backend/.venv/bin/python` y separa las rutas con `/`.
 
 Para probar el seeder en la base desechable usa `--target test`, que apunta exclusivamente a `safe_test`. La suite de backend puede reiniciar esa base y sus tablas.
 

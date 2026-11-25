@@ -2,6 +2,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { CompanyOnboardingCatalogs } from '@/api/public'
 import { FieldError } from '@/portal/components/FieldError'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_EMPRESA } from '../ayudas-campos'
 import { SI_NO_OPTIONS } from '../empresa-form-options'
 import type { FormDraft } from './wizard'
 
@@ -20,7 +22,7 @@ export function PasoDatosFiscales({
     <div className="mt-4 flex flex-col gap-4.5">
       <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-2">
         <div>
-          <Label htmlFor="reg-regimen">Régimen tributario</Label>
+          <div className="flex items-center gap-1.5"><Label htmlFor="reg-regimen">Régimen tributario</Label><AyudaInfo tema="Régimen tributario" texto={AYUDA_EMPRESA.regimenTributario} /></div>
           <Select value={fiscal.regimenTributario} onValueChange={(v) => onFiscalChange({ regimenTributario: v })}>
             <SelectTrigger id="reg-regimen" className="mt-1.5">
               <SelectValue placeholder="Selecciona una opción" />
@@ -36,7 +38,7 @@ export function PasoDatosFiscales({
           <FieldError message={errors.regimenTributario} />
         </div>
         <div>
-          <Label htmlFor="reg-actividad">Actividad económica</Label>
+          <div className="flex items-center gap-1.5"><Label htmlFor="reg-actividad">Actividad económica</Label><AyudaInfo tema="Actividad económica" texto={AYUDA_EMPRESA.actividadEconomica} /></div>
           <Select value={fiscal.actividadEconomica} onValueChange={(v) => onFiscalChange({ actividadEconomica: v })}>
             <SelectTrigger id="reg-actividad" className="mt-1.5">
               <SelectValue placeholder="Selecciona una opción" />
@@ -53,7 +55,7 @@ export function PasoDatosFiscales({
       </div>
       <div className="flex flex-wrap gap-6">
         <div>
-          <span className="mb-1.5 block text-sm font-medium text-ink-900">Obligado a llevar contabilidad</span>
+          <span className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-900">Obligado a llevar contabilidad <AyudaInfo tema="Obligado a llevar contabilidad" texto={AYUDA_EMPRESA.obligadoContabilidad} /></span>
           <div className="flex gap-2">
             {SI_NO_OPTIONS.map((o) => (
               <button
@@ -73,7 +75,7 @@ export function PasoDatosFiscales({
           </div>
         </div>
         <div>
-          <span className="mb-1.5 block text-sm font-medium text-ink-900">Agente de retención</span>
+          <span className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-900">Agente de retención <AyudaInfo tema="Agente de retención" texto={AYUDA_EMPRESA.agenteRetencion} /></span>
           <div className="flex gap-2">
             {SI_NO_OPTIONS.map((o) => (
               <button

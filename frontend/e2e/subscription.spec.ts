@@ -116,17 +116,17 @@ test('administra prueba, renovación y cancelación desde el backend', async ({ 
   })
 
   await page.goto('/app/plan/suscripcion')
-  await expect(page.getByText('PRUEBA', { exact: true })).toBeVisible()
-  await expect(page.getByText('Hasta el 5 oct 2026')).toBeVisible()
-  await page.getByRole('button', { name: 'Desactivar renovación automática' }).click()
-  await expect(page.getByText('Desactivada', { exact: true })).toBeVisible()
+  await expect(page.getByText('En periodo de prueba', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Renueva el 5 oct 2026|Acceso hasta 5 oct 2026/)).toBeVisible()
+  await page.getByRole('switch', { name: 'Desactivar renovación automática' }).click()
+  await expect(page.getByRole('switch', { name: 'Activar renovación automática' })).toHaveAttribute('aria-checked', 'false')
 
   await page.getByRole('button', { name: 'Cancelar suscripción' }).click()
   await page.getByLabel('Motivo de la cancelación (opcional)').fill('Cambio de planes')
   await page.getByRole('button', { name: 'Confirmar cancelación' }).click()
   await expect(page.getByRole('alert')).toContainText('No pudimos cancelar')
   await page.getByRole('button', { name: 'Confirmar cancelación' }).click()
-  await expect(page.getByText('CANCELADA', { exact: true })).toBeVisible()
+  await expect(page.getByText('Cancelada', { exact: true })).toBeVisible()
   expect(writes).toEqual([
     'PATCH /api/v1/me/subscription/renewal',
     'POST /api/v1/me/subscription/cancel',

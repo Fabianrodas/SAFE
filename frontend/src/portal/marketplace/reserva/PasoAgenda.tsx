@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { formatFechaDisponible, formatRangoHorario } from '../formato'
 import type { SlotReserva } from './tipos'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_MARKETPLACE } from '../ayudas-campos'
 
 export function PasoAgenda({
   tituloRef,
@@ -49,14 +51,17 @@ export function PasoAgenda({
 }) {
   return (
     <section aria-labelledby="reserva-paso-agenda">
-      <h3
-        ref={tituloRef}
-        id="reserva-paso-agenda"
-        tabIndex={-1}
-        className="text-base font-semibold text-ink-900 outline-none"
-      >
-        Elige fecha y hora preferidas
-      </h3>
+      <div className="flex items-center gap-1.5">
+        <h3
+          ref={tituloRef}
+          id="reserva-paso-agenda"
+          tabIndex={-1}
+          className="text-base font-semibold text-ink-900 outline-none"
+        >
+          Elige fecha y hora preferidas
+        </h3>
+        <AyudaInfo tema="Fecha y hora preferidas" texto={AYUDA_MARKETPLACE.agenda} />
+      </div>
       <p className="mt-1 text-sm text-ink-500">
         Horarios mostrados en {zonaHoraria}.
       </p>
@@ -67,7 +72,7 @@ export function PasoAgenda({
         className="mt-5 outline-none"
         aria-describedby={errorFecha ? 'reserva-error-fecha' : undefined}
       >
-        <p className="text-xs font-semibold text-ink-700">Fecha</p>
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-700">Fecha<AyudaInfo tema="Fecha preferida" texto={AYUDA_MARKETPLACE.agenda} /></p>
         {cargando ? (
           <p role="status" className="mt-2 text-sm text-ink-500">Consultando horarios disponibles...</p>
         ) : errorDisponibilidad ? (
@@ -114,7 +119,7 @@ export function PasoAgenda({
         className="mt-5 outline-none"
         aria-describedby={errorHora ? 'reserva-error-hora' : undefined}
       >
-        <p className="text-xs font-semibold text-ink-700">Hora</p>
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-700">Hora<AyudaInfo tema="Hora preferida" texto={AYUDA_MARKETPLACE.agenda} /></p>
         {cargando ? (
           <p role="status" className="mt-2 text-sm text-ink-500">Consultando horarios disponibles...</p>
         ) : errorDisponibilidad ? (
@@ -161,9 +166,12 @@ export function PasoAgenda({
       </div>
 
       <div className="mt-5">
-        <label htmlFor="reserva-descripcion" className="text-xs font-semibold text-ink-700">
-          Describe tu necesidad <span className="font-normal text-ink-500">(obligatorio)</span>
-        </label>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <label htmlFor="reserva-descripcion" className="text-xs font-semibold text-ink-700">
+            Describe tu necesidad <span className="font-normal text-ink-500">(obligatorio)</span>
+          </label>
+          <AyudaInfo tema="Describe tu necesidad" texto={AYUDA_MARKETPLACE.necesidad} />
+        </div>
         <Textarea
           ref={descripcionRef}
           id="reserva-descripcion"

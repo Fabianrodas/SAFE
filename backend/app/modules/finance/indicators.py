@@ -395,7 +395,7 @@ async def calculate_and_persist_indicators(
         .all()
     )
     if existing:
-        return [_result_response(row) for row in existing]
+        return await get_persisted_indicators(session, record_id)
 
     base = await _record_variables(session, record_id)
     magnitudes, indicators = await _catalog(session, cluster_id)
@@ -438,9 +438,18 @@ async def calculate_and_persist_indicators(
                 "version_formula": str(indicator["version_formula"]),
                 "formula": expression,
                 "magnitudes": derived_snapshot,
+                **_thresholds(indicator),
             }
         )
     return results
+
+
+def _thresholds(row: Mapping[Any, Any]) -> dict[str, object]:
+    return {
+        "umbral_bueno": row["umbral_bueno"],
+        "umbral_regular": row["umbral_regular"],
+        "mejor_si_mayor": row["mejor_si_mayor"],
+    }
 
 
 def _result_response(row: RowMapping) -> dict[str, object]:
@@ -456,6 +465,7 @@ def _result_response(row: RowMapping) -> dict[str, object]:
         "version_formula": str(row["version_formula"]),
         "formula": str(row["formula_snapshot"]),
         "magnitudes": row["magnitudes_snapshot"],
+        **_thresholds(row),
     }
 
 
@@ -468,7 +478,8 @@ async def get_persisted_indicators(
                 "SELECT result.resultado_indicador_id,result.registro_financiero_id,"
                 "indicator.codigo,indicator.factor::text AS factor,indicator.nombre,"
                 "indicator.unidad,result.valor,result.semaforo::text AS semaforo,"
-                "result.version_formula,result.formula_snapshot,result.magnitudes_snapshot "
+                "result.version_formula,result.formula_snapshot,result.magnitudes_snapshot,"
+                "indicator.umbral_bueno,indicator.umbral_regular,indicator.mejor_si_mayor "
                 "FROM public.resultado_indicador result "
                 "JOIN public.indicador indicator USING (indicador_id) "
                 "WHERE result.registro_financiero_id=:record_id "

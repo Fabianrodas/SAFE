@@ -1,11 +1,12 @@
 import { useId, useState, type FormEvent } from 'react'
-import { ArrowLeft, Save } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Save } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { updateAccount } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
+import { Migas } from '@/portal/components/Migas'
 
 export function AdminEditAccountScreen() {
   const navigate = useNavigate()
@@ -66,15 +67,10 @@ export function AdminEditAccountScreen() {
 
   return (
     <>
+      <Migas etiqueta="Configuración" actual="Mi cuenta" to="/app/configuracion" />
       <AdminPageHeader
         title="Mi cuenta"
         description="Actualiza tus datos de acceso como administrador."
-        actions={
-          <Link className="admin-button admin-button--secondary admin-button--md" to="/app/configuracion">
-            <ArrowLeft aria-hidden="true" size={16} />
-            Configuración
-          </Link>
-        }
       />
       <AdminCard className="mt-5 p-4">
         <form onSubmit={(event) => void save(event)}>

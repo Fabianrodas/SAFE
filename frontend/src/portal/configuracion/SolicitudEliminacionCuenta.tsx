@@ -74,7 +74,7 @@ export function SolicitudEliminacionCuenta({ deshabilitado = false }: { deshabil
   const pendiente = solicitud?.estado === 'PENDIENTE'
 
   return (
-    <div className="mt-3.5">
+    <div className="flex flex-col gap-2 md:items-end md:text-right">
       {cargando && <p className="text-sm text-ink-600">Consultando solicitud de eliminación…</p>}
       {!cargando && errorCarga && (
         <div role="alert" className="flex flex-wrap items-center gap-2.5 text-sm text-red-700">
@@ -106,7 +106,7 @@ export function SolicitudEliminacionCuenta({ deshabilitado = false }: { deshabil
           {errorAccion}
         </p>
       )}
-      <div className="mt-3.5 flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-2.5">
         {pendiente ? (
           <Button key="cancelar" variant="outline" disabled={deshabilitado || cancelando} onClick={() => void cancelar()}>
             {cancelando ? 'Cancelando…' : 'Cancelar solicitud'}
