@@ -6,11 +6,23 @@ const defaultChrome: Record<string, string> = {
   darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   linux: '/usr/bin/google-chrome',
 }
+const browserEngine = process.env.SAFE_PLAYWRIGHT_BROWSER ?? 'chromium'
+if (!['chromium', 'firefox', 'webkit'].includes(browserEngine)) {
+  throw new Error(`Unsupported SAFE_PLAYWRIGHT_BROWSER: ${browserEngine}`)
+}
 // PROD-14 / CI-3: sin Chrome del sistema (contenedores Linux), se usa el Chromium
-// de Playwright (`npx playwright install chromium`). Una ruta explícita manda siempre.
-const systemChrome = defaultChrome[process.platform]
-const browserPath = process.env.SAFE_PLAYWRIGHT_CHROME
-  ?? (systemChrome && existsSync(systemChrome) ? systemChrome : undefined)
+// de Playwright (`npx playwright install chromium`). `SAFE_PLAYWRIGHT_BROWSER`
+// permite ejecutar la misma suite también en Firefox y WebKit.
+const systemChrome = browserEngine === 'chromium' ? defaultChrome[process.platform] : undefined
+const browserPath = browserEngine === 'chromium'
+  ? process.env.SAFE_PLAYWRIGHT_CHROME
+    ?? (systemChrome && existsSync(systemChrome) ? systemChrome : undefined)
+  : undefined
+const browserDevice = browserEngine === 'firefox'
+  ? devices['Desktop Firefox']
+  : browserEngine === 'webkit'
+    ? devices['Desktop Safari']
+    : devices['Desktop Chrome']
 const backendPython = process.platform === 'win32'
   ? '..\\backend\\.venv\\Scripts\\python.exe'
   : '../backend/.venv/bin/python'
@@ -30,14 +42,16 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   use: {
-    ...devices['Desktop Chrome'],
+    ...browserDevice,
     baseURL: `http://localhost:${frontendPort}`,
     launchOptions: {
       executablePath: browserPath,
       // La suite no depende de internet: cualquier host salvo localhost falla al
       // instante (fuentes, fotos de relleno, mapas), así un tercero lento no puede
       // colgar `load`/`reload` ni volver intermitente un test (PROD-17).
-      args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
+      args: browserEngine === 'chromium'
+        ? ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost']
+        : [],
     },
     trace: 'retain-on-failure',
   },

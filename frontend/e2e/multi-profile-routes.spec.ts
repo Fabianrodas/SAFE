@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type ConsoleMessage, type Page } from '@playwright/test'
 
 // PROD-17: barrido de todas las rutas por perfil contra el backend real con
 // datos sembrados por backend/tests/e2e/run_collaborator_browser.py.
@@ -35,20 +35,115 @@ const ADMIN_ROUTES = [
   '/app/configuracion/cuenta', '/app/tutoriales',
 ]
 
-type Problems = { pageErrors: string[]; consoleErrors: string[]; serverErrors: string[] }
+type Problems = {
+  page: Page
+  pageErrors: string[]
+  consoleErrors: string[]
+  serverErrors: string[]
+  failedRequests: string[]
+  pendingConsoleDetails: Promise<void>[]
+}
+
+type DashboardProfile = 'company' | 'collaborator' | 'admin'
+
+function waitForDashboardResponses(page: Page, profile: DashboardProfile) {
+  const paths: Array<string | RegExp> = {
+    company: [
+      '/api/v1/notifications',
+      /\/api\/v1\/companies\/[^/]+\/diagnostic$/,
+      /\/api\/v1\/companies\/[^/]+\/dashboard$/,
+    ],
+    collaborator: [
+      '/api/v1/collaborators/me/notifications',
+      '/api/v1/collaborators/me/dashboard',
+      '/api/v1/collaborators/me/profile',
+    ],
+    admin: [
+      '/api/v1/admin/security-alerts',
+      '/api/v1/admin/applications',
+      '/api/v1/admin/dashboard-metrics',
+      '/api/v1/admin/management/companies',
+    ],
+  }[profile]
+
+  return paths.map((pathname) => page.waitForResponse((response) => {
+    const actualPath = new URL(response.url()).pathname
+    return (typeof pathname === 'string' ? actualPath === pathname : pathname.test(actualPath))
+      && response.request().method() === 'GET'
+  }))
+}
+
+async function expectDashboardResponses(responses: ReturnType<typeof waitForDashboardResponses>) {
+  const completed = await Promise.all(responses)
+  expect(completed.map((response) => response.status()), 'las consultas del dashboard deben completarse').toEqual(
+    completed.map(() => 200),
+  )
+}
+
+async function describeConsoleArguments(message: ConsoleMessage): Promise<string> {
+  const details = await Promise.all(message.args().map(async (argument) => {
+    try {
+      return await argument.evaluate((value: unknown) => {
+        if (value instanceof Error) return `${value.name}: ${value.message}\n${value.stack ?? ''}`
+        if (typeof value === 'string') return value
+        if (typeof value === 'object' && value !== null && 'message' in value) {
+          const error = value as { name?: string; message?: string }
+          return `${error.name ?? 'Error'}: ${error.message ?? ''}`
+        }
+        return ''
+      })
+    } catch {
+      return ''
+    }
+  }))
+  return details.filter(Boolean).join('\n')
+}
 
 // Hosts externos vistos durante el barrido (evidencia de dependencias de terceros).
 export const thirdPartyHosts = new Set<string>()
 
 async function watch(page: Page): Promise<Problems> {
-  const problems: Problems = { pageErrors: [], consoleErrors: [], serverErrors: [] }
+  const problems: Problems = {
+    page,
+    pageErrors: [],
+    consoleErrors: [],
+    serverErrors: [],
+    failedRequests: [],
+    pendingConsoleDetails: [],
+  }
+  await page.addInitScript(() => {
+    const key = '__safeQaConsoleErrors'
+    let errors: string[] = []
+    try {
+      const stored = sessionStorage.getItem(key)
+      if (stored) errors = JSON.parse(stored) as string[]
+    } catch { /* about:blank may have an opaque origin */ }
+    const target = window as typeof window & { __safeQaConsoleErrors?: string[] }
+    target.__safeQaConsoleErrors = errors
+    const originalError = console.error
+    console.error = (...args: Parameters<typeof console.error>) => {
+      const format = (value: unknown) => {
+        if (value instanceof Error) return `${value.name}: ${value.message}\n${value.stack ?? ''}`
+        if (typeof value === 'object' && value !== null && 'message' in value) {
+          const error = value as { name?: string; message?: unknown; stack?: unknown }
+          return `${error.name ?? 'Error'}: ${String(error.message ?? '')}\n${String(error.stack ?? '')}`
+        }
+        return typeof value === 'string' ? value : String(value)
+      }
+      target.__safeQaConsoleErrors?.push(args.map(format).join(' '))
+      try {
+        sessionStorage.setItem(key, JSON.stringify(target.__safeQaConsoleErrors))
+      } catch { /* diagnostics must not interfere with the application */ }
+      originalError(...args)
+    }
+  })
   // Terceros (fuentes, fotos de relleno, mapas) no deben decidir si la app carga:
   // se bloquean para que el barrido mida solo SAFE y se registran como evidencia.
   await page.route(/^https?:\/\/(?!localhost[:/])/, async (route) => {
     thirdPartyHosts.add(new URL(route.request().url()).host)
     await route.abort()
   })
-  page.on('pageerror', (error) => problems.pageErrors.push(`${page.url()} ${error.message}`))
+  page.on('pageerror', (error) => problems.pageErrors.push(`${page.url()} ${error.message}\n${error.stack ?? ''}`))
   page.on('console', (message) => {
     if (message.type() !== 'error') return
     const text = message.text()
@@ -56,42 +151,84 @@ async function watch(page: Page): Promise<Problems> {
     // como "Failed to load resource"; se validan aparte por código de estado.
     if (/Failed to load resource: the server responded with a status of 4\d\d/.test(text)) return
     if (text.includes('net::ERR_FAILED')) return
-    problems.consoleErrors.push(`${page.url()} ${text}`)
+    const url = page.url()
+    const pending = describeConsoleArguments(message).then((details) => {
+      problems.consoleErrors.push(`${url} ${text}${details ? `\n${details}` : ''}`)
+    })
+    problems.pendingConsoleDetails.push(pending)
   })
   page.on('response', (response) => {
     if (response.status() >= 500) {
       problems.serverErrors.push(`${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`)
     }
   })
+  page.on('requestfailed', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/v1/')) {
+      problems.failedRequests.push(`${request.method()} ${url.pathname}: ${request.failure()?.errorText ?? 'unknown'}`)
+    }
+  })
   return problems
 }
 
-function expectClean(problems: Problems) {
-  expect(problems.pageErrors, 'errores de página').toEqual([])
+async function expectClean(problems: Problems) {
+  await Promise.all(problems.pendingConsoleDetails)
+  const inPageErrors = await problems.page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem('__safeQaConsoleErrors') ?? '[]') as string[],
+  )
+  problems.consoleErrors.push(...inPageErrors.map((message) => `${problems.page.url()} ${message}`))
+  expect(problems.pageErrors, `errores de página; solicitudes fallidas: ${JSON.stringify(problems.failedRequests)}`).toEqual([])
   expect(problems.consoleErrors, 'errores de consola').toEqual([])
   expect(problems.serverErrors, 'respuestas 5xx').toEqual([])
+  expect(problems.failedRequests, 'solicitudes API interrumpidas').toEqual([])
 }
 
-async function visit(page: Page, route: string, landmark: 'main' | 'body') {
-  await page.goto(route, { waitUntil: 'networkidle' })
+async function waitForHomeCatalog(page: Page) {
+  await page.waitForLoadState('networkidle')
+  const plans = page.getByRole('heading', { name: 'Planes para cada etapa' })
+  await expect(plans.locator('xpath=../../..').locator('article').first()).toBeVisible()
+}
+
+async function visit(page: Page, route: string, landmark: 'main' | 'body', dashboardProfile?: DashboardProfile) {
+  const plansResponse = route === '/' ? page.waitForResponse((response) => (
+    new URL(response.url()).pathname === '/api/v1/public/plans' && response.request().method() === 'GET'
+  )) : null
+  const dashboardResponses = route === '/app/dashboard' && dashboardProfile
+    ? waitForDashboardResponses(page, dashboardProfile)
+    : null
+  await page.goto(route, { waitUntil: 'domcontentloaded' })
+  if (plansResponse) expect((await plansResponse).status(), 'el catálogo público de planes debe cargar').toBe(200)
+  if (dashboardResponses) await expectDashboardResponses(dashboardResponses)
   const expected = route.split('?')[0]
   expect(new URL(page.url()).pathname, `${route} no debe redirigir`).toBe(expected)
   const container = page.locator(landmark).first()
   await expect(container.locator('h1, h2').first(), `${route} sin encabezado visible`).toBeVisible()
-  await expect(page.getByText('Ocurrió un error inesperado')).toHaveCount(0)
+  if (route === '/') await waitForHomeCatalog(page)
+  else await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
 }
 
-async function expectRedirectedToDashboard(page: Page, route: string) {
-  await page.goto(route, { waitUntil: 'networkidle' })
-  expect(new URL(page.url()).pathname, `${route} debe estar bloqueada para este perfil`).toBe('/app/dashboard')
+async function expectRedirectedToDashboard(page: Page, route: string, profile: DashboardProfile) {
+  const dashboardResponses = waitForDashboardResponses(page, profile)
+  await page.goto(route, { waitUntil: 'domcontentloaded' })
+  await expect(page, `${route} debe estar bloqueada para este perfil`).toHaveURL(/\/app\/dashboard$/)
+  await expectDashboardResponses(dashboardResponses)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
 }
 
-async function login(page: Page, email: string, password: string) {
+async function login(page: Page, email: string, password: string, dashboardProfile: DashboardProfile) {
   await page.goto('/login')
   await page.getByLabel('Correo electrónico').fill(email)
   await page.locator('#login-password').fill(password)
+  const dashboardResponses = waitForDashboardResponses(page, dashboardProfile)
   await page.getByRole('button', { name: 'Ingresar' }).click()
   await page.waitForURL(/\/app\//)
+  await expectDashboardResponses(dashboardResponses)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
 }
 
 function base32Bytes(value: string): Buffer {
@@ -134,43 +271,52 @@ test.describe('PROD-17 barrido multi-perfil', () => {
   test('rutas públicas y rutas desconocidas', async ({ page }) => {
     const problems = await watch(page)
     for (const route of PUBLIC_ROUTES) await visit(page, route, 'body')
-    await page.goto('/no-existe', { waitUntil: 'networkidle' })
-    expect(new URL(page.url()).pathname).toBe('/')
-    await page.goto('/app/dashboard', { waitUntil: 'networkidle' })
-    expect(new URL(page.url()).pathname, 'el portal exige sesión').toBe('/login')
-    expectClean(problems)
+    const fallbackPlans = page.waitForResponse((response) => (
+      new URL(response.url()).pathname === '/api/v1/public/plans' && response.request().method() === 'GET'
+    ))
+    await page.goto('/no-existe', { waitUntil: 'domcontentloaded' })
+    await expect(page).toHaveURL(/\/$/)
+    expect((await fallbackPlans).status(), 'la ruta desconocida devuelve a la portada con planes cargados').toBe(200)
+    await waitForHomeCatalog(page)
+    await page.goto('/app/dashboard', { waitUntil: 'domcontentloaded' })
+    await expect(page, 'el portal exige sesión').toHaveURL(/\/login$/)
+    await expect(page.locator('#login-email')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await expectClean(problems)
   })
 
   test('Empresa recorre su portal y no accede a otros perfiles', async ({ page }) => {
     test.skip(!company.email || !company.password, 'run backend/tests/e2e/run_collaborator_browser.py')
     test.setTimeout(180_000)
     const problems = await watch(page)
-    await login(page, company.email!, company.password!)
-    for (const route of COMPANY_ROUTES) await visit(page, route, 'main')
+    await login(page, company.email!, company.password!, 'company')
+    for (const route of COMPANY_ROUTES) await visit(page, route, 'main', route === '/app/dashboard' ? 'company' : undefined)
     for (const route of ['/app/perfil', '/app/solicitudes', '/app/admin/usuarios', '/app/admin/parametros']) {
-      await expectRedirectedToDashboard(page, route)
+      await expectRedirectedToDashboard(page, route, 'company')
     }
     const adminApi = await page.request.get('/api/v1/admin/management/users')
     expect(adminApi.status()).toBe(403)
     const collaboratorApi = await page.request.get('/api/v1/collaborators/me/profile')
     expect([403, 404]).toContain(collaboratorApi.status())
-    await page.goto('/app/no-existe', { waitUntil: 'networkidle' })
-    expect(new URL(page.url()).pathname).toBe('/app/dashboard')
-    expectClean(problems)
+    await page.goto('/app/no-existe', { waitUntil: 'domcontentloaded' })
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await expect(page.locator('main h1, main h2').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await expectClean(problems)
   })
 
   test('Colaborador recorre su portal y no accede a otros perfiles', async ({ page }) => {
     test.skip(!collaborator.email || !collaborator.password, 'run backend/tests/e2e/run_collaborator_browser.py')
     test.setTimeout(120_000)
     const problems = await watch(page)
-    await login(page, collaborator.email!, collaborator.password!)
-    for (const route of COLLABORATOR_ROUTES) await visit(page, route, 'main')
+    await login(page, collaborator.email!, collaborator.password!, 'collaborator')
+    for (const route of COLLABORATOR_ROUTES) await visit(page, route, 'main', route === '/app/dashboard' ? 'collaborator' : undefined)
     for (const route of ['/app/financiero', '/app/empresa', '/app/plan', '/app/admin/usuarios']) {
-      await expectRedirectedToDashboard(page, route)
+      await expectRedirectedToDashboard(page, route, 'collaborator')
     }
     expect((await page.request.get('/api/v1/admin/management/users')).status()).toBe(403)
     expect((await page.request.get('/api/v1/me/financial-records')).status()).toBe(403)
-    expectClean(problems)
+    await expectClean(problems)
   })
 
   test('Admin con MFA recorre el panel y no accede a portales de cliente', async ({ page }) => {
@@ -184,14 +330,18 @@ test.describe('PROD-17 barrido multi-perfil', () => {
     await expect(page.locator('#login-mfa-code')).toBeVisible()
     const step = await nextStep(Math.floor(Date.now() / 30_000))
     await page.locator('#login-mfa-code').fill(totp(admin.secret!, step))
+    const dashboardResponses = waitForDashboardResponses(page, 'admin')
     await page.getByRole('button', { name: 'Ingresar' }).click()
     await page.waitForURL(/\/app\//)
-    for (const route of ADMIN_ROUTES) await visit(page, route, 'main')
+    await expectDashboardResponses(dashboardResponses)
+    await expect(page.locator('main h1, main h2').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
+    for (const route of ADMIN_ROUTES) await visit(page, route, 'main', route === '/app/dashboard' ? 'admin' : undefined)
     for (const route of ['/app/financiero', '/app/perfil', '/app/plan']) {
-      await expectRedirectedToDashboard(page, route)
+      await expectRedirectedToDashboard(page, route, 'admin')
     }
     expect((await page.request.get('/api/v1/me/financial-records')).status()).toBe(403)
-    expectClean(problems)
+    await expectClean(problems)
   })
 
   test('vista móvil de rutas clave sin desborde horizontal', async ({ page }) => {
@@ -207,11 +357,11 @@ test.describe('PROD-17 barrido multi-perfil', () => {
       await visit(page, route, 'body')
       await overflow(route)
     }
-    await login(page, company.email!, company.password!)
+    await login(page, company.email!, company.password!, 'company')
     for (const route of ['/app/dashboard', '/app/financiero', '/app/marketplace', '/app/configuracion']) {
-      await visit(page, route, 'main')
+      await visit(page, route, 'main', route === '/app/dashboard' ? 'company' : undefined)
       await overflow(route)
     }
-    expectClean(problems)
+    await expectClean(problems)
   })
 })

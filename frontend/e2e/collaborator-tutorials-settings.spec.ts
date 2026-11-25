@@ -55,9 +55,15 @@ test('collaborator tutorials and account preferences integrate with the backend'
   )
 
   const pageErrors: string[] = []
+  const failedApiRequests: string[] = []
   const tutorialStatuses: number[] = []
   let failFirstTutorialRead = true
-  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('pageerror', (error) => pageErrors.push(`${error.message}\n${error.stack ?? ''}`))
+  page.on('requestfailed', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/v1/')) {
+      failedApiRequests.push(`${request.method()} ${new URL(request.url()).pathname}: ${request.failure()?.errorText ?? 'unknown'}`)
+    }
+  })
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   page.on('response', (response) => {
     if (new URL(response.url()).pathname === '/api/v1/collaborators/me/tutorials') {
@@ -82,6 +88,8 @@ test('collaborator tutorials and account preferences integrate with the backend'
   const login = page.waitForResponse((response) => response.url().includes('/api/v1/auth/login'))
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await login).status()).toBe(200)
+  await expect(page).toHaveURL(/\/app(?:\/|$)/)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
 
   await page.goto('/app/tutoriales')
   await expect(page.getByRole('alert')).toContainText('No pudimos cargar los tutoriales')
@@ -181,8 +189,10 @@ test('collaborator tutorials and account preferences integrate with the backend'
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await verifiedLogin).status()).toBe(200)
   await expect(page).toHaveURL(/\/app(?:\/|$)/)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
 
   await page.goto('/app/configuracion')
+  await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible()
   await page.getByRole('button', { name: 'Desactivar 2FA' }).click()
   await page.locator('#collab-mfa-disable-code').fill(currentTotp(secret, 1))
   await page.locator('#collab-mfa-disable-password').fill(password!)
@@ -202,10 +212,12 @@ test('collaborator tutorials and account preferences integrate with the backend'
   expect((await loginWithoutMfa).status()).toBe(200)
   await expect(page.locator('#login-mfa-code')).toHaveCount(0)
   await expect(page).toHaveURL(/\/app(?:\/|$)/)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
 
   await page.goto('/app/configuracion')
+  await expect(page.getByRole('switch', { name: 'Modo guiado' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('switch', { name: 'Modo guiado' })).toHaveAttribute('aria-checked', String(initialMode))
   expect(tutorialStatuses).toEqual([503, 200])
-  expect(pageErrors).toEqual([])
+  expect(pageErrors, failedApiRequests.join('\n')).toEqual([])
 })

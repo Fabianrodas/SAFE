@@ -44,6 +44,9 @@ test('accept and reject persist through the API with recoverable errors and one 
   const login = page.waitForResponse((response) => response.url().includes('/api/v1/auth/login'))
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await login).status()).toBe(200)
+  await expect(page).toHaveURL(/\/app\//)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
 
   // Los turnos 09:00 y 10:00 del lunes necesitan disponibilidad. Antes la creaba de
   // forma implícita collaborator-availability.spec (que corre antes en la suite);
@@ -84,6 +87,7 @@ test('accept and reject persist through the API with recoverable errors and one 
   await expect(page.getByRole('dialog')).toContainText('La empresa ya puede ver tus datos de contacto')
   expect(acceptCalls).toBe(1)
   await page.getByRole('button', { name: 'Cerrar' }).click()
+  await page.waitForLoadState('networkidle')
 
   await page.goto(`/app/solicitudes/${acceptedRequestId}`)
   const releasedDetail = page.getByRole('dialog')
@@ -116,6 +120,7 @@ test('accept and reject persist through the API with recoverable errors and one 
   expect((await rejectResponse).status()).toBe(200)
   await expect(page.getByRole('dialog', { name: 'Rechazar solicitud' })).toHaveCount(0)
   expect(rejectCalls).toBe(2)
+  await page.waitForLoadState('networkidle')
 
   await page.goto(`/app/solicitudes/${rejectedRequestId}`)
   const rejectedDetail = page.getByRole('dialog')

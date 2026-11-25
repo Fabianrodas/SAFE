@@ -68,6 +68,8 @@ test('Admin revisa adjuntos privados, registra evidencia y aprueba con auditorí
   const verified = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login'))
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await verified).status()).toBe(200)
+  await expect(page).toHaveURL(/\/app\//)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
 
   await page.goto('/app/admin/usuarios?tab=applications')
   await expect(page.getByRole('heading', { name: 'Solicitudes profesionales' })).toBeVisible()

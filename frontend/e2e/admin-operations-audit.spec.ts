@@ -54,14 +54,32 @@ test('Admin operational audit resolves an incident and displays derived security
 
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
+  const pendingConsoleDetails: Promise<void>[] = []
   const operationStatuses: number[] = []
   const alertStatuses: number[] = []
   const resolveStatuses: number[] = []
   let failFirstOperationsRead = true
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  page.on('console', (message) => {
+  page.on('console', async (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
-      consoleErrors.push(message.text())
+      const pending = Promise.all(message.args().map(async (argument) => {
+        try {
+          return await argument.evaluate((value: unknown) => {
+            if (value instanceof Error) return `${value.name}: ${value.message}\n${value.stack ?? ''}`
+            if (typeof value === 'string') return value
+            if (typeof value === 'object' && value !== null && 'message' in value) {
+              const error = value as { name?: string; message?: string; stack?: string }
+              return `${error.name ?? 'Error'}: ${error.message ?? ''}\n${error.stack ?? ''}`
+            }
+            return ''
+          })
+        } catch {
+          return ''
+        }
+      })).then((details) => {
+        consoleErrors.push([message.text(), ...details.filter(Boolean)].join('\n'))
+      })
+      pendingConsoleDetails.push(pending)
     }
   })
   page.on('response', (response) => {
@@ -96,6 +114,9 @@ test('Admin operational audit resolves an incident and displays derived security
   const login = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login'))
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await login).status()).toBe(200)
+  await expect(page).toHaveURL(/\/app\//)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
 
   const initialOperations = page.waitForResponse(
     (response) => response.url().includes('/api/v1/admin/operations-audit')
@@ -153,6 +174,7 @@ test('Admin operational audit resolves an incident and displays derived security
   expect((await reloadedAlerts).status()).toBe(200)
   const reloadedAlertRow = page.getByRole('row').filter({ hasText: alertIp! })
   await expect(reloadedAlertRow).toContainText('3 intentos')
+  await Promise.all(pendingConsoleDetails)
   expect(operationStatuses).toEqual([503, 200, 200])
   expect(alertStatuses.every((status) => status === 200)).toBe(true)
   expect(resolveStatuses).toEqual([200])

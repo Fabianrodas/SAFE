@@ -40,11 +40,32 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
   const email = `qa-${randomUUID()}@example.org`
   const registrationRuc = process.env.SAFE_E2E_REGISTRATION_RUC ?? generateCompanyRuc()
   const consoleErrors: string[] = []
+  const pendingConsoleDetails: Promise<void>[] = []
   const pageErrors: string[] = []
   const verificationRequests: string[] = []
   const errorResponses: { url: string; status: number }[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() !== 'error') return
+    const url = page.url()
+    const pending = Promise.all(message.args().map(async (argument) => {
+      try {
+        return await argument.evaluate((value: unknown) => {
+          if (value instanceof Error) return `${value.name}: ${value.message}\n${value.stack ?? ''}`
+          if (typeof value === 'string') return value
+          if (typeof value === 'object' && value !== null && 'message' in value) {
+            const error = value as { name?: string; message?: string }
+            return `${error.name ?? 'Error'}: ${error.message ?? ''}`
+          }
+          return ''
+        })
+      } catch {
+        return ''
+      }
+    })).then((details) => {
+      const detail = details.filter(Boolean).join('\n')
+      consoleErrors.push(`${url} ${message.text()}${detail ? `\n${detail}` : ''}`)
+    })
+    pendingConsoleDetails.push(pending)
   })
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('request', (request) => {
@@ -53,6 +74,32 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
   page.on('response', (response) => {
     if (response.status() >= 400) {
       errorResponses.push({ url: response.url(), status: response.status() })
+    }
+  })
+  await page.addInitScript(() => {
+    const key = '__safeQaConsoleErrors'
+    let errors: string[] = []
+    try {
+      const stored = sessionStorage.getItem(key)
+      if (stored) errors = JSON.parse(stored) as string[]
+    } catch { /* about:blank may have an opaque origin */ }
+    const target = window as typeof window & { __safeQaConsoleErrors?: string[] }
+    target.__safeQaConsoleErrors = errors
+    const originalError = console.error
+    console.error = (...args: Parameters<typeof console.error>) => {
+      const format = (value: unknown) => {
+        if (value instanceof Error) return `${value.name}: ${value.message}\n${value.stack ?? ''}`
+        if (typeof value === 'object' && value !== null && 'message' in value) {
+          const error = value as { name?: string; message?: unknown; stack?: unknown }
+          return `${error.name ?? 'Error'}: ${String(error.message ?? '')}\n${String(error.stack ?? '')}`
+        }
+        return typeof value === 'string' ? value : String(value)
+      }
+      target.__safeQaConsoleErrors?.push(args.map(format).join(' '))
+      try {
+        sessionStorage.setItem(key, JSON.stringify(target.__safeQaConsoleErrors))
+      } catch { /* diagnostics must not interfere with the application */ }
+      originalError(...args)
     }
   })
   await page.route('https://fonts.googleapis.com/**', (route) =>
@@ -132,6 +179,7 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await expect(page).toHaveURL(/\/$/)
     await page.goto('/app/dashboard')
     await expect(page).toHaveURL(/\/login$/)
+    await expect(page.locator('#login-email')).toBeVisible()
 
     await page.goto('/recuperar')
     await page.locator('#recovery-email').fill(email)
@@ -165,6 +213,8 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await page.locator('#login-password').fill('AnotherSecurePassword456!')
     await page.getByRole('button', { name: 'Ingresar' }).click()
     await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
 
     const catalogRequests: string[] = []
     const rucValidationRequests: string[] = []
@@ -218,6 +268,8 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     expect(registeredCompany.id).toBeTruthy()
     expect(registeredCompany.representante.cedula).toBeUndefined()
     await expect(page).toHaveURL(/\/app\/empresa$/)
+    await expect(page.getByRole('heading', { name: 'QA Comercial' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
     await page.reload()
     await expect(page.getByRole('heading', { name: 'QA Comercial' })).toBeVisible()
     expect(catalogRequests.length).toBeGreaterThan(0)
@@ -279,7 +331,14 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await page.locator('#login-mfa-code').fill(totp(secret))
     await page.getByRole('button', { name: 'Ingresar' }).click()
     await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
 
+    await Promise.all(pendingConsoleDetails)
+    const inPageErrors = await page.evaluate(() =>
+      JSON.parse(sessionStorage.getItem('__safeQaConsoleErrors') ?? '[]') as string[],
+    )
+    consoleErrors.push(...inPageErrors.map((message) => `${page.url()} ${message}`))
     expect(pageErrors).toEqual([])
     expect(errorResponses).toContainEqual(expect.objectContaining({ status: 400 }))
     expect(errorResponses.some(({ url, status }) => url.includes('/auth/me') && status === 401)).toBe(true)

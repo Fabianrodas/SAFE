@@ -117,6 +117,8 @@ test('Admin settings persists personal changes and recovers from API errors', as
   const login = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login'))
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await login).status()).toBe(200)
+  await expect(page.locator('main h1, main h2').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
 
   const initialPreferences = page.waitForResponse((response) =>
     response.url().endsWith('/api/v1/account/preferences') && response.request().method() === 'GET',
@@ -180,19 +182,27 @@ test('Admin settings persists personal changes and recovers from API errors', as
   const originalName = await page.getByLabel('Nombres', { exact: true }).inputValue()
   const changedName = `${originalName} QA`
   await page.getByLabel('Nombres', { exact: true }).fill(changedName)
+  const settingsPreferencesAfterEdit = page.waitForResponse((response) =>
+    response.url().endsWith('/api/v1/account/preferences') && response.request().method() === 'GET',
+  )
   const accountPatch = page.waitForResponse((response) =>
     response.url().endsWith('/api/v1/account') && response.request().method() === 'PATCH',
   )
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
   expect((await accountPatch).status()).toBe(200)
+  expect((await settingsPreferencesAfterEdit).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Configuración', exact: true })).toBeVisible()
   await expect(page.getByText(changedName, { exact: true })).toBeVisible()
 
   const accountReload = page.waitForResponse((response) =>
     response.url().endsWith('/api/v1/auth/me') && response.request().method() === 'GET',
   )
+  const accountPreferencesReload = page.waitForResponse((response) =>
+    response.url().endsWith('/api/v1/account/preferences') && response.request().method() === 'GET',
+  )
   await page.reload()
   expect((await accountReload).status()).toBe(200)
+  expect((await accountPreferencesReload).status()).toBe(200)
   await expect(page.getByText(changedName, { exact: true })).toBeVisible()
   await expect(page.getByText(email!)).toBeVisible()
 
