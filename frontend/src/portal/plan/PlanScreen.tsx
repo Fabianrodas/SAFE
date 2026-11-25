@@ -20,6 +20,7 @@ import { formatExpiracion } from './formato'
 import { usePlanCatalog } from './usePlanCatalog'
 import { useUsoDelPlan } from './useUsoDelPlan'
 import { useMySubscription } from './useMySubscription'
+import { UsoYPagos } from './UsoYPagos'
 import {
   cancelScheduledSubscriptionPlan,
   createCheckoutIntent,
@@ -44,6 +45,7 @@ export function PlanScreen() {
   const {
     planActivoCodigo,
     empresaActiva,
+    empresas,
     registrosFinancieros,
     obligacionesEmpresa,
     isReadOnlyTour,
@@ -306,6 +308,13 @@ export function PlanScreen() {
           </div>
         </dl>
       </Card>
+
+      <UsoYPagos
+        limites={planConfigurado?.limits ?? null}
+        empresas={empresas.length}
+        simulacionesMes={usoReal?.simulacionesMes ?? null}
+        habilitado={!isReadOnlyTour}
+      />
 
       <section>
         <h2 className="text-lg font-semibold text-ink-900">Estadísticas de uso</h2>

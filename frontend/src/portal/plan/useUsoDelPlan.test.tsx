@@ -19,10 +19,16 @@ describe('useUsoDelPlan', () => {
 
   it('cuenta periodos y simulaciones reales de la empresa', async () => {
     vi.mocked(getMyFinancialRecords).mockResolvedValue([registro('VIGENTE'), registro('BORRADOR'), registro('VIGENTE')] as never)
-    vi.mocked(getCompanySimulations).mockResolvedValue({ items: [], total: 7, page: 1, page_size: 1 })
+    const esteMes = new Date().toISOString()
+    vi.mocked(getCompanySimulations).mockResolvedValue({
+      items: [{ created_at: esteMes }, { created_at: '2020-01-05T10:00:00Z' }] as never,
+      total: 7,
+      page: 1,
+      page_size: 50,
+    })
     const { result } = renderHook(() => useUsoDelPlan('company-1', true))
-    await waitFor(() => expect(result.current).toEqual({ registros: 3, vigentes: 2, simulaciones: 7 }))
-    expect(getCompanySimulations).toHaveBeenCalledWith('company-1', 1, 1)
+    await waitFor(() => expect(result.current).toEqual({ registros: 3, vigentes: 2, simulaciones: 7, simulacionesMes: 1 }))
+    expect(getCompanySimulations).toHaveBeenCalledWith('company-1', 1, 50)
   })
 
   it('un plan sin simulador cuenta cero simulaciones sin romper el resto', async () => {
@@ -31,7 +37,7 @@ describe('useUsoDelPlan', () => {
       () => Promise.reject(new ApiRequestError('Sin módulo', 'SIMULATION_MODULE_FORBIDDEN', 403)),
     )
     const { result } = renderHook(() => useUsoDelPlan('company-1', true))
-    await waitFor(() => expect(result.current).toEqual({ registros: 1, vigentes: 1, simulaciones: 0 }))
+    await waitFor(() => expect(result.current).toEqual({ registros: 1, vigentes: 1, simulaciones: 0, simulacionesMes: 0 }))
   })
 
   it('no consulta la API cuando está deshabilitado (Tour)', () => {

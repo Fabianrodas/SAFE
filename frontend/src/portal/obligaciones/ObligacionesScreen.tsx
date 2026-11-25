@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CalendarDays, List, TriangleAlert } from 'lucide-react'
+import { CalendarDays, Info, List, TriangleAlert } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { EstadoObligacion, ObligacionEmpresa } from '@/portal/types'
 import { formatPeriodo, formatUSD } from '@/portal/financiero/formato'
 import { obligacionPorCodigo } from './catalogo'
-import { diasHasta, estadoObligacion, HOY_OBLIGACIONES } from './calculo'
-import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL, ESTADO_OBLIGACION_SWATCH } from './estado-estilo'
+import { diasHasta, estadoObligacion, hoyObligaciones } from './calculo'
+import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estilo'
 import { construirCeldasMes, diasSemanaLabels } from './calendario'
 import { formatDias, formatFecha } from './formato'
 import { AlertBox } from '@/portal/components/AlertBox'
-import { SeverityIcon } from '@/portal/components/SeverityIcon'
 import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
+import { ObligacionesTimeline, ProgressRing } from '@/portal/viz'
+import { ContadorDias } from './ContadorDias'
 
 type ObligacionVista = {
   obligacion: ObligacionEmpresa
@@ -21,16 +22,19 @@ type ObligacionVista = {
   estado: EstadoObligacion
 }
 
+const ESTADO_PUNTO: Record<EstadoObligacion, string> = {
+  CUMPLIDA: 'bg-navy-600',
+  PROXIMA: 'bg-amber-brand',
+  VENCIDA: 'bg-destructive',
+  PENDIENTE: 'bg-ink-500',
+  NO_APLICA: 'bg-ink-500/40',
+}
+
 // Solo para la etiqueta del mes del calendario (mesLabel) — no se comparte con formatFecha en ./formato.
 const MESES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ]
-
-function fechaLocalISO(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
 
 export function ObligacionesScreen() {
   const navigate = useNavigate()
@@ -47,10 +51,7 @@ export function ObligacionesScreen() {
   const [generando, setGenerando] = useState(false)
   const [errorGeneracion, setErrorGeneracion] = useState<string | null>(null)
   const [resultadoGeneracion, setResultadoGeneracion] = useState<string | null>(null)
-  const hoy = useMemo(
-    () => esEmpresaPersistida ? fechaLocalISO() : HOY_OBLIGACIONES,
-    [esEmpresaPersistida],
-  )
+  const hoy = useMemo(() => hoyObligaciones(esEmpresaPersistida), [esEmpresaPersistida])
   useEffect(() => {
     if (esEmpresaPersistida) void refreshCompanyObligations(empresaActiva.id)
   }, [empresaActiva.id, esEmpresaPersistida, refreshCompanyObligations])
@@ -58,6 +59,7 @@ export function ObligacionesScreen() {
   const [filtroLista, setFiltroLista] = useState<'todas' | EstadoObligacion>('todas')
   const hoyDate = useMemo(() => new Date(`${hoy}T00:00:00`), [hoy])
   const [mesMostrado, setMesMostrado] = useState({ anio: hoyDate.getFullYear(), mes: hoyDate.getMonth() + 1 })
+  const [diaSeleccionado, setDiaSeleccionado] = useState<string | null>(null)
 
   const items: ObligacionVista[] = useMemo(() => {
     const lista = obligacionesEmpresa[empresaActiva.id] ?? []
@@ -67,7 +69,7 @@ export function ObligacionesScreen() {
         const nombreBase = catalogo?.nombre ?? o.obligacionCodigo
         return {
           obligacion: o,
-          titulo: o.notas ? `${nombreBase} (${o.notas})` : nombreBase,
+          titulo: nombreBase,
           formulario: catalogo?.formulario ?? '—',
           estado: estadoObligacion(o, hoy),
         }
@@ -82,6 +84,12 @@ export function ObligacionesScreen() {
   const cumplimientoPct = pasadas.length === 0 ? 100 : Math.round((cumplidasATiempo.length / pasadas.length) * 100)
   const montoVencido = vencidas.reduce((suma, i) => suma + (i.obligacion.montoEstimado ?? 0), 0)
   const proximaMasCercana = proximas[0]
+
+  const notas = [...new Set(items.map((i) => i.obligacion.notas).filter((n): n is string => Boolean(n)))]
+  const delMes = items.filter((i) => i.obligacion.fechaLimite.slice(0, 7) === hoy.slice(0, 7))
+  const cumplidasDelMes = delMes.filter((i) => i.estado === 'CUMPLIDA').length
+  const diasProxima = proximaMasCercana ? diasHasta(proximaMasCercana.obligacion.fechaLimite, hoy) : null
+  const itemsDia = diaSeleccionado ? items.filter((i) => i.obligacion.fechaLimite === diaSeleccionado) : []
 
   const kpis = [
     {
@@ -112,23 +120,12 @@ export function ObligacionesScreen() {
   }
 
   const listaFiltrada = filtroLista === 'todas' ? items : items.filter((i) => i.estado === filtroLista)
-  const prioridad = [...vencidas, ...proximas].slice(0, 3)
 
   const alertasVencidas = vencidas
     .map((i) => ({
       id: i.obligacion.id,
       etiqueta: 'Vencida',
       texto: `${i.titulo} venció hace ${formatDias(diasHasta(i.obligacion.fechaLimite, hoy))}.`,
-      estado: i.estado,
-    }))
-    .slice(0, 4)
-
-  const recomendacionesProximas = proximas
-    .filter((i) => diasHasta(i.obligacion.fechaLimite, hoy) <= 5)
-    .map((i) => ({
-      id: i.obligacion.id,
-      etiqueta: 'Próxima',
-      texto: `${i.titulo} vence en ${formatDias(diasHasta(i.obligacion.fechaLimite, hoy))}.`,
       estado: i.estado,
     }))
     .slice(0, 4)
@@ -205,14 +202,47 @@ export function ObligacionesScreen() {
         </div>
       )}
 
+      {notas.length > 0 && (
+        <p className="flex items-start gap-2 rounded-lg border border-line bg-surface p-3 text-[13px] leading-relaxed text-ink-700">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
+          <span>{notas.join(' ')}</span>
+        </p>
+      )}
+
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-        {kpis.map((k) => (
-          <Card key={k.titulo} className="flex min-h-[122px] flex-col gap-2">
-            <p className="text-[12.5px] font-semibold text-ink-500">{k.titulo}</p>
-            <p className="num mt-auto text-[26px] font-bold leading-none">{k.valor}</p>
-            <p className="text-[12px] leading-snug text-ink-500">{k.sub}</p>
-          </Card>
-        ))}
+        <Card className="flex min-h-[122px] items-center gap-4">
+          <ProgressRing
+            valor={delMes.length === 0 ? 0 : cumplidasDelMes / delMes.length}
+            etiqueta={`${cumplidasDelMes}/${delMes.length}`}
+            detalle="este mes"
+            tamano="md"
+            tono="neutro"
+          />
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-ink-500">{kpis[0].titulo}</p>
+            <p className="num text-[28px] font-semibold leading-tight text-ink-900">{kpis[0].valor}</p>
+            <p className="text-[12px] leading-snug text-ink-500">{kpis[0].sub}</p>
+          </div>
+        </Card>
+        <Card className="flex min-h-[122px] flex-col gap-1.5">
+          <p className="text-[13px] font-semibold text-ink-500">{kpis[1].titulo}</p>
+          <p className="num text-[28px] font-semibold leading-tight text-ink-900">{kpis[1].valor}</p>
+          {diasProxima !== null && proximaMasCercana ? (
+            <p className="text-[12px] leading-snug text-ink-700">
+              <span className="font-semibold text-amber-deep">
+                {diasProxima === 0 ? 'Hoy' : <>En <ContadorDias dias={diasProxima} /></>}
+              </span>{' '}
+              vence {proximaMasCercana.titulo}
+            </p>
+          ) : (
+            <p className="text-[12px] leading-snug text-ink-500">{kpis[1].sub}</p>
+          )}
+        </Card>
+        <Card className="flex min-h-[122px] flex-col gap-1.5">
+          <p className="text-[13px] font-semibold text-ink-500">{kpis[2].titulo}</p>
+          <p className={`num text-[28px] font-semibold leading-tight ${vencidas.length > 0 ? 'text-destructive' : 'text-ink-900'}`}>{kpis[2].valor}</p>
+          <p className="text-[12px] leading-snug text-ink-500">{kpis[2].sub}</p>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
@@ -266,38 +296,59 @@ export function ObligacionesScreen() {
                   ))}
                   {celdasConItems.map((c) => {
                     const esHoy = c.fecha === hoy
+                    const seleccionado = c.fecha === diaSeleccionado
+                    const conItems = c.items.length > 0
+                    const resumen = c.items.map((i) => `${i.titulo}, ${ESTADO_OBLIGACION_LABEL[i.estado]}`).join('; ')
                     return (
-                      <div
+                      <button
                         key={c.fecha}
-                        className={`flex min-h-16 flex-col gap-0.5 rounded-lg border p-1 ${
-                          esHoy ? 'border-navy-600 bg-navy-100' : 'border-line/70'
-                        } ${!esHoy && c.delMes ? 'bg-card' : ''} ${!esHoy && !c.delMes ? 'bg-surface/60' : ''}`}
+                        type="button"
+                        disabled={!conItems}
+                        onClick={() => setDiaSeleccionado(seleccionado ? null : c.fecha)}
+                        aria-pressed={conItems ? seleccionado : undefined}
+                        aria-label={conItems ? `${formatFecha(c.fecha)}: ${resumen}` : formatFecha(c.fecha)}
+                        title={conItems ? resumen : undefined}
+                        className={`flex min-h-14 flex-col items-start gap-1 rounded-lg border p-1.5 text-left transition-[background-color,border-color,transform] duration-[var(--dur-fast)] enabled:hover:border-navy-500 enabled:active:scale-[0.97] ${
+                          seleccionado ? 'border-navy-600 bg-navy-100' : esHoy ? 'border-navy-600' : 'border-line/70'
+                        } ${c.delMes ? 'bg-card' : 'bg-surface/60'}`}
                       >
-                        <span className={`text-[11px] ${esHoy ? 'font-bold text-navy-700' : 'text-ink-500'}`}>{c.numero}</span>
-                        {c.items.map((i) => (
-                          <button
-                            key={i.obligacion.id}
-                            type="button"
-                            onClick={() => irADetalle(i.obligacion.id)}
-                            title={`${i.titulo} · vence ${formatFecha(i.obligacion.fechaLimite)} · ${ESTADO_OBLIGACION_LABEL[i.estado]}`}
-                            aria-label={`${i.titulo}, vence ${formatFecha(i.obligacion.fechaLimite)}, ${ESTADO_OBLIGACION_LABEL[i.estado]}`}
-                            className={`truncate rounded px-1 py-0.5 text-left text-[10px] font-semibold ${ESTADO_OBLIGACION_BADGE[i.estado]}`}
-                          >
-                            {i.titulo}
-                          </button>
-                        ))}
-                      </div>
+                        <span className={`num text-[12px] ${esHoy ? 'font-bold text-navy-700' : c.delMes ? 'text-ink-700' : 'text-ink-500'}`}>{c.numero}</span>
+                        {conItems && (
+                          <span className="flex flex-wrap gap-1" aria-hidden="true">
+                            {c.items.slice(0, 4).map((i) => (
+                              <span key={i.obligacion.id} className={`h-2 w-2 rounded-full ${ESTADO_PUNTO[i.estado]}`} />
+                            ))}
+                            {c.items.length > 4 && <span className="text-[10px] font-semibold text-ink-500">+{c.items.length - 4}</span>}
+                          </span>
+                        )}
+                      </button>
                     )
                   })}
                 </div>
               </div>
+              {diaSeleccionado && itemsDia.length > 0 && (
+                <div className="mt-3 rounded-lg border border-line bg-surface/60 p-3">
+                  <p className="text-[13px] font-semibold text-ink-900">Vencen el {formatFecha(diaSeleccionado)}</p>
+                  <ul className="mt-2 flex flex-col gap-2">
+                    {itemsDia.map((i) => (
+                      <li key={i.obligacion.id} className="flex flex-wrap items-center gap-2.5">
+                        <span className="min-w-0 flex-1 text-[13px] leading-snug text-ink-900">{i.titulo}</span>
+                        <Badge className={ESTADO_OBLIGACION_BADGE[i.estado]}>{ESTADO_OBLIGACION_LABEL[i.estado]}</Badge>
+                        <button type="button" onClick={() => irADetalle(i.obligacion.id)} className="min-h-9 rounded-lg border border-line bg-card px-3 text-[12.5px] font-semibold text-navy-700">
+                          Ver detalle
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {items.length === 0 && (
                 <p className="mt-3 text-center text-[13px] text-ink-500">No existen obligaciones generadas</p>
               )}
-              <div className="mt-3 flex flex-wrap gap-3 text-[11.5px] text-ink-700">
+              <div className="mt-3 flex flex-wrap gap-3 text-[12px] text-ink-700">
                 {(['CUMPLIDA', 'PROXIMA', 'VENCIDA', 'PENDIENTE'] as EstadoObligacion[]).map((estado) => (
                   <span key={estado} className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm border ${ESTADO_OBLIGACION_SWATCH[estado]}`} />
+                    <span aria-hidden="true" className={`h-2 w-2 rounded-full ${ESTADO_PUNTO[estado]}`} />
                     {estado === 'PENDIENTE' ? 'Pendiente / No aplica' : ESTADO_OBLIGACION_LABEL[estado]}
                   </span>
                 ))}
@@ -363,29 +414,22 @@ export function ObligacionesScreen() {
         </Card>
 
         <div className="flex flex-1 flex-col gap-4">
-          <Card as="section" padding="lg" className="flex flex-1 flex-col">
-            <h2 className="text-[16px] font-semibold">Atención prioritaria</h2>
-            <div className="mt-3 flex flex-1 flex-col justify-center gap-2.5">
-              {prioridad.length === 0 ? (
-                <p className="text-[13px] text-ink-500">Sin obligaciones urgentes por ahora.</p>
-              ) : (
-                prioridad.map((i) => {
-                  const [bg, fg] = ESTADO_OBLIGACION_BADGE[i.estado].split(' ')
-                  return (
-                    <div key={i.obligacion.id} className={`flex flex-wrap items-center gap-2.5 rounded-lg p-3 ${bg}`}>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-semibold leading-snug">{i.titulo}</p>
-                        <p className={`mt-0.5 text-[12px] font-semibold ${fg}`}>
-                          {i.estado === 'VENCIDA' ? 'Venció' : 'Vence'} {formatFecha(i.obligacion.fechaLimite)}
-                        </p>
-                      </div>
-                      <button type="button" onClick={() => irADetalle(i.obligacion.id)} className="min-h-9.5 rounded-lg bg-navy-600 px-3 text-[12.5px] font-semibold text-white">
-                        Ver detalle
-                      </button>
-                    </div>
-                  )
-                })
-              )}
+          <Card as="section" padding="lg" aria-labelledby="proximos-titulo">
+            <h2 id="proximos-titulo" className="text-[16px] font-semibold">Próximos 30 días</h2>
+            <div className="mt-3">
+              <ObligacionesTimeline
+                hoy={hoy}
+                items={items
+                  .filter((i) => i.estado !== 'NO_APLICA')
+                  .map((i) => ({
+                    id: i.obligacion.id,
+                    nombre: i.titulo,
+                    vence: i.obligacion.fechaLimite,
+                    estado: i.estado as 'VENCIDA' | 'PROXIMA' | 'PENDIENTE' | 'CUMPLIDA',
+                    monto: i.obligacion.montoEstimado ?? null,
+                    href: `/app/obligaciones/${i.obligacion.id}`,
+                  }))}
+              />
             </div>
           </Card>
 
@@ -406,51 +450,21 @@ export function ObligacionesScreen() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      {alertasVencidas.length > 0 && (
         <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Alertas</h2>
-          <div className="mt-3 flex flex-col gap-2.5">
-            {alertasVencidas.length === 0 ? (
-              <p className="text-[13px] text-ink-500">Sin alertas: no tienes obligaciones vencidas.</p>
-            ) : (
-              alertasVencidas.map((a) => (
-                <AlertBox key={a.id} icon={TriangleAlert} tono="critico" cornerLabel={a.etiqueta}>
-                  <p className="text-[13px] leading-snug">{a.texto}</p>
-                  <button
-                    type="button"
-                    onClick={() => irADetalle(a.id)}
-                    className="mt-1.5 text-[12.5px] font-semibold text-navy-600"
-                  >
-                    Ver detalle
-                  </button>
-                </AlertBox>
-              ))
-            )}
+          <h2 className="text-[16px] font-semibold">Vencidas sin cumplir</h2>
+          <div className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+            {alertasVencidas.map((a) => (
+              <AlertBox key={a.id} icon={TriangleAlert} tono="critico" cornerLabel={a.etiqueta}>
+                <p className="text-[13px] leading-snug">{a.texto}</p>
+                <button type="button" onClick={() => irADetalle(a.id)} className="mt-1.5 text-[12.5px] font-semibold text-navy-600">
+                  Ver detalle
+                </button>
+              </AlertBox>
+            ))}
           </div>
         </Card>
-        <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Recomendaciones</h2>
-          <div className="mt-3 flex flex-col gap-2.5">
-            {recomendacionesProximas.length === 0 ? (
-              <p className="text-[13px] text-ink-500">Sin recomendaciones por ahora.</p>
-            ) : (
-              recomendacionesProximas.map((r) => (
-                <div key={r.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-line/70 bg-surface p-3">
-                  <SeverityIcon nivel="media" />
-                  <p className="min-w-0 text-[13px] leading-snug">{r.texto}</p>
-                  <button
-                    type="button"
-                    onClick={() => irADetalle(r.id)}
-                    className="min-h-8.5 rounded-lg bg-navy-600 px-3 text-[12px] font-semibold text-white"
-                  >
-                    Ver detalle
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
-      </div>
+      )}
     </section>
   )
 }

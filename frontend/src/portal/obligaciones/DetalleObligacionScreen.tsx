@@ -3,12 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatPeriodo, formatUSD } from '@/portal/financiero/formato'
 import { obligacionPorCodigo } from './catalogo'
-import { diasHasta, estadoObligacion, HOY_OBLIGACIONES, novenoDigito } from './calculo'
+import { diasHasta, estadoObligacion, hoyObligaciones, novenoDigito } from './calculo'
 import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estilo'
 import { capitalizar, formatDias, formatFecha } from './formato'
 import { ConfigurarRecordatorioDialog } from './ConfigurarRecordatorioDialog'
 import { DesactivarRecordatorioDialog } from './DesactivarRecordatorioDialog'
 import { Card } from '@/portal/components/Card'
+import { TrendChart } from '@/portal/viz'
+import { ContadorDias } from './ContadorDias'
 
 export function DetalleObligacionScreen() {
   const navigate = useNavigate()
@@ -84,10 +86,15 @@ export function DetalleObligacionScreen() {
 
   const catalogo = obligacionPorCodigo(obligacion.obligacionCodigo)
   const nombreBase = catalogo?.nombre ?? obligacion.obligacionCodigo
-  const tituloBase = obligacion.notas ? `${nombreBase} (${obligacion.notas})` : nombreBase
-  const titulo = `${tituloBase} — ${formatPeriodo(obligacion.periodo)}`
-  const estado = estadoObligacion(obligacion, HOY_OBLIGACIONES)
-  const dias = diasHasta(obligacion.fechaLimite, HOY_OBLIGACIONES)
+  const titulo = `${nombreBase} — ${formatPeriodo(obligacion.periodo)}`
+  const hoy = hoyObligaciones(esEmpresaPersistida)
+  const estado = estadoObligacion(obligacion, hoy)
+  const dias = diasHasta(obligacion.fechaLimite, hoy)
+  const historial = obligaciones
+    .filter((o) => o.obligacionCodigo === obligacion.obligacionCodigo && o.montoEstimado !== undefined)
+    .sort((a, b) => a.periodo.localeCompare(b.periodo))
+    .slice(-12)
+  const tonoCuenta = estado === 'VENCIDA' ? 'text-destructive' : estado === 'PROXIMA' ? 'text-amber-deep' : 'text-ink-900'
   const puedeCumplir = estado !== 'CUMPLIDA' && estado !== 'NO_APLICA'
 
   const grupos = [
@@ -196,6 +203,37 @@ export function DetalleObligacionScreen() {
           {confirmacionCumplimiento} SAFE no verifica la recepción ni aceptación de esta obligación por el SRI.
         </p>
       )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <Card as="section" padding="lg" aria-labelledby="cuenta-regresiva" className="flex flex-col justify-center gap-1">
+          <h2 id="cuenta-regresiva" className="text-[13px] font-semibold text-ink-500">
+            {estado === 'CUMPLIDA' ? 'Cumplida' : dias < 0 ? 'Vencida hace' : dias === 0 ? 'Vence' : 'Vence en'}
+          </h2>
+          <p className={`font-display text-[40px] font-semibold leading-none ${tonoCuenta}`}>
+            {estado === 'CUMPLIDA'
+              ? (obligacion.fechaCumplimiento ? formatFecha(obligacion.fechaCumplimiento) : '—')
+              : dias === 0 ? 'Hoy' : <ContadorDias dias={Math.abs(dias)} />}
+          </p>
+          <p className="mt-1 text-[13px] text-ink-700">Fecha límite: {formatFecha(obligacion.fechaLimite)}</p>
+          {obligacion.notas && <p className="mt-2 text-[12px] leading-relaxed text-ink-500">{obligacion.notas}</p>}
+        </Card>
+        {historial.length >= 2 ? (
+          <TrendChart
+            titulo="Monto estimado por periodo"
+            descripcion={`${catalogo?.formulario ?? nombreBase} · últimos ${historial.length} periodos`}
+            periodos={historial.map((o) => o.periodo)}
+            series={[{ id: 'monto', nombre: 'Monto estimado', color: 'series-2', valores: historial.map((o) => o.montoEstimado ?? null) }]}
+            unidad="MONEDA"
+            forma="barras"
+            alto={180}
+          />
+        ) : (
+          <Card as="section" padding="lg" className="flex flex-col justify-center">
+            <h2 className="text-[16px] font-semibold">Monto estimado por periodo</h2>
+            <p className="mt-1 text-[13px] text-ink-500">El historial aparece cuando esta obligación tenga montos en dos periodos o más.</p>
+          </Card>
+        )}
+      </div>
 
       {grupos.map((g) => (
         <Card as="section" key={g.titulo} padding="lg">

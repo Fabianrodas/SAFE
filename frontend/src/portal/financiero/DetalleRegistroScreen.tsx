@@ -2,19 +2,24 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCompanyFinancialRecord } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { Badge } from '@/portal/components/Badge'
 import { Card } from '@/portal/components/Card'
-import type { FactorIndicador, RegistroFinanciero, SemaforoIndicador } from '@/portal/types'
-import { activoTotal, calcularDiagnostico, calcularIndicadores, patrimonio, pasivoTotal, utilidadNeta } from './calculo'
+import type { FactorIndicador, RegistroFinanciero } from '@/portal/types'
+import {
+  activoCorriente,
+  activoNoCorriente,
+  activoTotal,
+  calcularDiagnostico,
+  calcularIndicadores,
+  pasivoCorriente,
+  pasivoNoCorriente,
+  patrimonio,
+  pasivoTotal,
+  utilidadNeta,
+} from './calculo'
+import { StackedBar100 } from '@/portal/viz'
+import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { formatPeriodo, formatUSD } from './formato'
 import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
-
-const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
-  VERDE: 'bg-emerald-soft text-emerald-deep',
-  AMARILLO: 'bg-amber-soft text-amber-deep',
-  ROJO: 'bg-danger-soft text-destructive',
-  NO_DISPONIBLE: 'bg-surface text-ink-500',
-}
 
 const FACTOR_LABEL: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Liquidez',
@@ -22,6 +27,8 @@ const FACTOR_LABEL: Record<FactorIndicador, string> = {
   GESTION: 'Gestión',
   RENTABILIDAD: 'Rentabilidad',
 }
+
+const RATIOS_DESTACADOS = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
 const GRUPOS_BLOQUE: { titulo: string; pasos: (2 | 3 | 4 | 5 | 6 | 7 | 8 | 9)[] }[] = [
   { titulo: 'Activo', pasos: [2] },
@@ -159,6 +166,38 @@ export function DetalleRegistroScreen() {
         </div>
       </div>
 
+      <Card as="section" padding="lg" aria-labelledby="composicion-titulo">
+        <h2 id="composicion-titulo" className="text-[16px] font-semibold">Composición del balance</h2>
+        <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <StackedBar100
+            titulo="Activos"
+            segmentos={[
+              { id: 'corriente', etiqueta: 'Activo corriente', valor: activoCorriente(registro) },
+              { id: 'no-corriente', etiqueta: 'Activo no corriente', valor: activoNoCorriente(registro) },
+            ]}
+          />
+          <StackedBar100
+            titulo="Cómo se financian"
+            segmentos={[
+              { id: 'pasivo-corriente', etiqueta: 'Pasivo corriente', valor: pasivoCorriente(registro) },
+              { id: 'pasivo-no-corriente', etiqueta: 'Pasivo no corriente', valor: pasivoNoCorriente(registro) },
+              { id: 'patrimonio', etiqueta: 'Patrimonio', valor: patrimonio(registro) },
+            ]}
+          />
+        </div>
+        <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-line/70 pt-4 lg:grid-cols-4">
+          {RATIOS_DESTACADOS.map((codigo) => indicadores.find((i) => i.codigo === codigo)).filter((i) => i !== undefined).map((i) => (
+            <div key={i.codigo} className="flex flex-col gap-1">
+              <dt className="text-[12px] text-ink-500">{i.nombre}</dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                <span className="num font-display text-[20px] font-semibold text-ink-900">{i.valorFormateado}</span>
+                <SemaforoChip semaforo={i.semaforo} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
       {GRUPOS_BLOQUE.map((grupo) => (
         <Card as="section" key={grupo.titulo} padding="lg">
           <h2 className="text-[16px] font-semibold">{grupo.titulo}</h2>
@@ -194,9 +233,7 @@ export function DetalleRegistroScreen() {
                   <td className="px-2 py-2 text-ink-700">{FACTOR_LABEL[i.factor]}</td>
                   <td className="num px-2 py-2 text-right font-semibold">{i.valorFormateado}</td>
                   <td className="px-2 py-2 text-right">
-                    <Badge size="xs" className={SEMAFORO_BADGE[i.semaforo]}>
-                      {i.semaforo}
-                    </Badge>
+                    <SemaforoChip semaforo={i.semaforo} />
                   </td>
                 </tr>
               ))}

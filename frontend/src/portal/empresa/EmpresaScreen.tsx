@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
 import type { Empresa } from '@/portal/types'
+import { ProgressRing, UsageMeter } from '@/portal/viz'
+import { usePlanCatalog } from '@/portal/plan/usePlanCatalog'
+import { limiteDe } from '@/portal/plan/uso-model'
 
 type TabKey = 'general' | 'fiscal' | 'contacto' | 'ubicacion' | 'representante'
 
@@ -52,12 +55,33 @@ function buildCampos(empresa: Empresa, tab: TabKey): { label: string; valor: str
   }
 }
 
+const SIN_DATO = new Set(['', '—', 'No registrado'])
+
+/** Fracción de campos del perfil con valor y las pestañas que tienen campos pendientes. */
+function completitud(empresa: Empresa): { fraccion: number; pendientes: string[] } {
+  let llenos = 0
+  let total = 0
+  const pendientes: string[] = []
+  for (const t of TABS) {
+    const campos = buildCampos(empresa, t.key)
+    const vacios = campos.filter((c) => SIN_DATO.has((c.valor ?? '').trim())).length
+    total += campos.length
+    llenos += campos.length - vacios
+    if (vacios > 0) pendientes.push(t.label)
+  }
+  return { fraccion: total ? llenos / total : 0, pendientes }
+}
+
 export function EmpresaScreen() {
-  const { empresaActiva } = usePortalData()
+  const { empresaActiva, empresas, planActivoCodigo } = usePortalData()
   const [tab, setTab] = useState<TabKey>('general')
   const navigate = useNavigate()
+  const { planes } = usePlanCatalog()
+  const plan = planes.find((p) => p.codigo === planActivoCodigo)
+  const limiteEmpresas = plan ? limiteDe(plan.limits.EMPRESAS) : undefined
 
   const campos = buildCampos(empresaActiva, tab)
+  const perfil = completitud(empresaActiva)
 
   return (
     <section className="flex flex-col gap-5">
@@ -73,18 +97,8 @@ export function EmpresaScreen() {
               {empresaActiva.estado}
             </span>
             <span className="rounded-full bg-navy-100 px-2.5 py-1 text-[11.5px] font-semibold text-navy-700">
-              {empresaActiva.plan}
+              {plan?.nombre ?? empresaActiva.plan}
             </span>
-            {empresaActiva.diagnostico && (
-              <span className="rounded-full bg-surface px-2.5 py-1 text-[11.5px] font-semibold text-ink-700">
-                Salud financiera: {empresaActiva.diagnostico}
-              </span>
-            )}
-            {empresaActiva.diagnosticoFecha && (
-              <span className="rounded-full bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink-500">
-                Último diagnóstico: {empresaActiva.diagnosticoFecha}
-              </span>
-            )}
           </div>
         </div>
         <button
@@ -94,6 +108,39 @@ export function EmpresaScreen() {
         >
           Editar empresa
         </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+        <Card as="section" padding="lg" aria-labelledby="perfil-completo" className="flex items-center gap-5">
+          <ProgressRing valor={perfil.fraccion} etiqueta={`${Math.round(perfil.fraccion * 100)} %`} detalle="completo" tamano="md" tono="neutro" />
+          <div className="min-w-0">
+            <h2 id="perfil-completo" className="text-[16px] font-semibold text-ink-900">Perfil de la empresa</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-ink-700">
+              {perfil.pendientes.length === 0
+                ? 'Todos los datos están completos.'
+                : `Faltan datos en: ${perfil.pendientes.join(', ')}.`}
+            </p>
+            {perfil.pendientes.length > 0 && (
+              <button type="button" onClick={() => navigate('/app/empresa/editar')} className="mt-2 min-h-9 text-[13px] font-semibold text-navy-600 underline">
+                Completar perfil
+              </button>
+            )}
+          </div>
+        </Card>
+        <Card as="section" padding="lg" aria-labelledby="plan-resumen" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="plan-resumen" className="text-[16px] font-semibold text-ink-900">{plan?.nombre ?? empresaActiva.plan}</h2>
+            <button type="button" onClick={() => navigate('/app/plan')} className="min-h-9 text-[13px] font-semibold text-navy-600">
+              Ver plan
+            </button>
+          </div>
+          {limiteEmpresas !== undefined ? (
+            <UsageMeter etiqueta="Empresas registradas" usado={empresas.length} limite={limiteEmpresas} />
+          ) : (
+            <p className="text-[13px] text-ink-500">{empresas.length} {empresas.length === 1 ? 'empresa registrada' : 'empresas registradas'}.</p>
+          )}
+          {plan && <p className="text-[12px] text-ink-500">{plan.simulaciones} · {plan.soporte}</p>}
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">

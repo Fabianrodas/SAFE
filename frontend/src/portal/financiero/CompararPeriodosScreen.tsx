@@ -6,7 +6,9 @@ import type { IndicadorCalculado, RegistroFinanciero } from '@/portal/types'
 import { activoTotal, calcularIndicadores, gastosTotales, utilidadNeta } from './calculo'
 import { Card } from '@/portal/components/Card'
 import { formatPeriodo, formatUSD } from './formato'
-import { PASOS_CAMPOS } from './wizard-steps'
+import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
+import { getMyFinancialRecords } from '@/api/public'
+import { DivergingBars } from '@/portal/viz'
 
 const INDICADORES_PRINCIPALES = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
@@ -40,20 +42,31 @@ function formatVariacionIndicador(dif: number, unidad: IndicadorCalculado['unida
 
 export function CompararPeriodosScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, registrosFinancieros } = usePortalData()
+  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
+  const [remotos, setRemotos] = useState<{ companyId: string; rows: RegistroFinanciero[] } | null>(null)
+  const [seleccion, setSeleccion] = useState<{ companyId: string; idA: string; idB: string } | null>(null)
 
-  const opciones = (registrosFinancieros[empresaActiva.id] ?? [])
+  useEffect(() => {
+    if (companyContextLoading || companyContextUnavailable) return
+    let cancelled = false
+    getMyFinancialRecords()
+      .then((rows) => { if (!cancelled) setRemotos({ companyId: empresaActiva.id, rows: rows.map(registroDesdeBorrador) }) })
+      .catch(() => { if (!cancelled) setRemotos(null) })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable])
+
+  const fuente = remotos?.companyId === empresaActiva.id ? remotos.rows : registrosFinancieros[empresaActiva.id] ?? []
+  const opciones = fuente
     .filter((r) => r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO')
     .sort((a, b) => b.periodo.localeCompare(a.periodo) || b.version - a.version)
 
-  const [idA, setIdA] = useState(opciones[1]?.id ?? opciones[0]?.id ?? '')
-  const [idB, setIdB] = useState(opciones[0]?.id ?? '')
-
-  useEffect(() => {
-    setIdA(opciones[1]?.id ?? opciones[0]?.id ?? '')
-    setIdB(opciones[0]?.id ?? '')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaActiva.id])
+  const valida = seleccion?.companyId === empresaActiva.id
+    && opciones.some((r) => r.id === seleccion.idA)
+    && opciones.some((r) => r.id === seleccion.idB)
+  const idA = valida ? seleccion.idA : opciones[1]?.id ?? opciones[0]?.id ?? ''
+  const idB = valida ? seleccion.idB : opciones[0]?.id ?? ''
+  const setIdA = (id: string) => setSeleccion({ companyId: empresaActiva.id, idA: id, idB })
+  const setIdB = (id: string) => setSeleccion({ companyId: empresaActiva.id, idA, idB: id })
 
   const registroA = opciones.find((r) => r.id === idA)
   const registroB = opciones.find((r) => r.id === idB)
@@ -198,10 +211,29 @@ export function CompararPeriodosScreen() {
         </div>
       </Card>
 
-      {SECCIONES_CONCEPTO.map((seccion) => (
+      {SECCIONES_CONCEPTO.map((seccion) => {
+        const campos = seccion.pasos.flatMap((paso) => PASOS_CAMPOS[paso].map((campo) => ({ campo, paso })))
+        const filasDivergentes = campos
+          .map(({ campo, paso }) => {
+            const a = registroA[campo.key] as number
+            const b = registroB[campo.key] as number
+            const dif = b - a
+            // Activo (2) e Ingreso (5): un aumento es favorable. Pasivo (3) y Gasto (7): un aumento no lo es.
+            const mejorSiMayor = paso === 2 || paso === 5
+            return { id: campo.key, etiqueta: campo.label, variacion: dif, favorable: dif === 0 ? null : mejorSiMayor ? dif > 0 : dif < 0, a, b }
+          })
+          .filter((f) => f.variacion !== 0)
+          .sort((x, y) => Math.abs(y.variacion) - Math.abs(x.variacion))
+        return (
         <Card as="section" key={seccion.titulo} padding="lg">
           <h2 className="text-[16px] font-semibold">{seccion.titulo}</h2>
-          <div className="mt-3 overflow-x-auto">
+          {!mismoRegistro && filasDivergentes.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-2 text-[13px] text-ink-500">Rubros que cambiaron de A a B, en dólares y de mayor a menor.</p>
+              <DivergingBars titulo={`Variación de ${seccion.titulo.toLowerCase()}`} filas={filasDivergentes} unidad="MONEDA" />
+            </div>
+          )}
+          <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[560px] border-collapse text-[13px]">
               <thead>
                 <tr className="text-left text-ink-500">
@@ -236,7 +268,8 @@ export function CompararPeriodosScreen() {
             </table>
           </div>
         </Card>
-      ))}
+        )
+      })}
     </section>
   )
 }

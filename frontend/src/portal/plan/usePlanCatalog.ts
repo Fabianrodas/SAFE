@@ -11,7 +11,12 @@ export type PlanView = {
   soporte: string
   beneficios: readonly string[]
 }
-export type PlanCatalogView = PlanView & { codigo: PublicPlan['codigo']; moduleCodes: string[] }
+export type PlanCatalogView = PlanView & {
+  codigo: PublicPlan['codigo']
+  moduleCodes: string[]
+  /** Límites numéricos del catálogo (>= 999 = ilimitado), para los medidores de uso. */
+  limits: Record<string, number>
+}
 
 let planCatalogRequest: Promise<PublicPlan[]> | null = null
 
@@ -61,6 +66,7 @@ export function planPublicoAVista(plan: PublicPlan): PlanCatalogView {
     soporte: support,
     codigo: plan.codigo,
     moduleCodes: plan.modules,
+    limits: plan.limits as Record<string, number>,
   }
 }
 

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import * as viz from './index'
+import { StubViz } from './core/StubViz'
 
 const COMPONENTES = [
   'KpiTile', 'Sparkline', 'TrendChart', 'ProgressRing', 'HealthHero', 'SemaforoHeatmap',
@@ -77,7 +78,7 @@ describe('ChartFrame', () => {
 
 describe('stubs', () => {
   it('reservan espacio y nombran a su dueño mientras no estén terminados', () => {
-    render(<viz.WaterfallChart titulo="Utilidad" pasos={[]} unidad="MONEDA" />)
-    expect(screen.getByRole('img', { name: 'WaterfallChart: en construcción' })).toHaveTextContent('Persona C')
+    render(<StubViz nombre="KpiTile" dueno="Persona A" alto={132} />)
+    expect(screen.getByRole('img', { name: 'KpiTile: en construcción' })).toHaveTextContent('Persona A')
   })
 })

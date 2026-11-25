@@ -4,14 +4,21 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Eye, Landmark, Lock, Search, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
-import { activoCorriente, balanceCuadrado, gastosTotales, pasivoCorriente, utilidadNeta } from './calculo'
-import { EvolucionFinancieraChart } from './EvolucionFinancieraChart'
+import { balanceCuadrado, gastosTotales, utilidadNeta } from './calculo'
 import { formatPeriodo, formatUSD } from './formato'
 import { AlertBox } from '@/portal/components/AlertBox'
 import { Badge } from '@/portal/components/Badge'
-import { Card } from '@/portal/components/Card'
 import { Pagination } from '@/portal/components/Pagination'
+import { KpiTile, RangeTabs, TrendChart, WaterfallChart, formatMesLargo } from '@/portal/viz'
 import { registroDesdeBorrador } from './wizard-steps'
+import { capitalTrabajo, deltaContra, pasosCascada, seriesTendencia, vigentesOrdenados } from './viz-model'
+
+type Rango = '6' | '12' | 'todo'
+const RANGOS: { id: Rango; etiqueta: string }[] = [
+  { id: '6', etiqueta: '6 meses' },
+  { id: '12', etiqueta: '12 meses' },
+  { id: 'todo', etiqueta: 'Todo' },
+]
 
 const ESTADO_BADGE: Record<RegistroFinanciero['estado'], string> = {
   BORRADOR: 'bg-amber-soft text-amber-deep',
@@ -34,6 +41,7 @@ export function FinancieroScreen() {
   const [reintentoBorradores, setReintentoBorradores] = useState(0)
   const [filtroEstado, setFiltroEstado] = useState<'todos' | RegistroFinanciero['estado']>('todos')
   const [busqueda, setBusqueda] = useState('')
+  const [rango, setRango] = useState<Rango>('12')
 
   useEffect(() => {
     if (companyContextLoading || companyContextUnavailable) return
@@ -67,9 +75,12 @@ export function FinancieroScreen() {
   const errorBorradores =
     errorEmpresaBorradores === empresaActiva.id && errorRevisionBorradores === reintentoBorradores
   const elegiblesComparar = registros.filter((r) => r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO')
-  const ultimoVigente = [...registros]
-    .filter((r) => r.estado === 'VIGENTE')
-    .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
+  const vigentes = vigentesOrdenados(registros)
+  const ultimoVigente = vigentes[vigentes.length - 1]
+  const anteriorVigente = vigentes[vigentes.length - 2]
+  const ultimos12 = vigentes.slice(-12)
+  const enRango = rango === 'todo' ? vigentes : vigentes.slice(-Number(rango))
+  const cargandoRegistros = empresaBorradoresApi !== empresaActiva.id && !errorEmpresaBorradores && registrosLocales.length === 0
 
   const filtrados = useMemo(() => {
     return [...registros]
@@ -139,40 +150,72 @@ export function FinancieroScreen() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-        <Card>
-          <div className="flex items-center gap-2.5 text-ink-500">
-            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700">
-              <TrendingUp className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
-            </span>
-            <p className="text-[12.5px] font-semibold text-ink-700">Ingresos del último periodo</p>
-          </div>
-          <p className="num mt-2 font-display text-2xl font-bold">
-            {ultimoVigente ? formatUSD(ultimoVigente.ingresosOperacionales) : '—'}
-          </p>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-2.5 text-ink-500">
-            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700">
-              <Wallet className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
-            </span>
-            <p className="text-[12.5px] font-semibold text-ink-700">Utilidad neta del último periodo</p>
-          </div>
-          <p className="num mt-2 font-display text-2xl font-bold">
-            {ultimoVigente ? formatUSD(utilidadNeta(ultimoVigente)) : '—'}
-          </p>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-2.5 text-ink-500">
-            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700">
-              <Landmark className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
-            </span>
-            <p className="text-[12.5px] font-semibold text-ink-700">Capital de trabajo</p>
-          </div>
-          <p className="num mt-2 font-display text-2xl font-bold">
-            {ultimoVigente ? formatUSD(activoCorriente(ultimoVigente) - pasivoCorriente(ultimoVigente)) : '—'}
-          </p>
-        </Card>
+      {alertas.length > 0 && (
+        <section aria-label="Alertas y validaciones" className="flex flex-col gap-2">
+          {alertas.map((a) => (
+            <AlertBox key={a} icon={TriangleAlert} tono="atencion">
+              <p className="text-[13px] leading-relaxed text-ink-900">{a}</p>
+            </AlertBox>
+          ))}
+        </section>
+      )}
+
+      <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <li>
+          <KpiTile
+            titulo="Ingresos del último periodo"
+            icon={TrendingUp}
+            valor={ultimoVigente?.ingresosOperacionales ?? null}
+            unidad="MONEDA"
+            subtitulo={ultimoVigente ? formatMesLargo(ultimoVigente.periodo) : 'Sin periodos vigentes'}
+            delta={ultimoVigente ? deltaContra(ultimoVigente.ingresosOperacionales, anteriorVigente?.ingresosOperacionales) : null}
+            serie={ultimos12.map((r) => r.ingresosOperacionales)}
+            cargando={cargandoRegistros}
+          />
+        </li>
+        <li>
+          <KpiTile
+            titulo="Utilidad neta del último periodo"
+            icon={Wallet}
+            valor={ultimoVigente ? utilidadNeta(ultimoVigente) : null}
+            unidad="MONEDA"
+            subtitulo={ultimoVigente ? formatMesLargo(ultimoVigente.periodo) : 'Sin periodos vigentes'}
+            delta={ultimoVigente ? deltaContra(utilidadNeta(ultimoVigente), anteriorVigente && utilidadNeta(anteriorVigente)) : null}
+            serie={ultimos12.map(utilidadNeta)}
+            cargando={cargandoRegistros}
+          />
+        </li>
+        <li>
+          <KpiTile
+            titulo="Capital de trabajo"
+            icon={Landmark}
+            valor={ultimoVigente ? capitalTrabajo(ultimoVigente) : null}
+            unidad="MONEDA"
+            subtitulo="Activo corriente menos pasivo corriente"
+            delta={ultimoVigente ? deltaContra(capitalTrabajo(ultimoVigente), anteriorVigente && capitalTrabajo(anteriorVigente)) : null}
+            serie={ultimos12.map(capitalTrabajo)}
+            cargando={cargandoRegistros}
+          />
+        </li>
+      </ul>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <WaterfallChart
+          titulo={ultimoVigente ? `De los ingresos a la utilidad · ${formatMesLargo(ultimoVigente.periodo)}` : 'De los ingresos a la utilidad'}
+          pasos={ultimoVigente ? pasosCascada(ultimoVigente) : []}
+          unidad="MONEDA"
+        />
+        <TrendChart
+          titulo="Evolución financiera"
+          descripcion={`${enRango.length} periodos vigentes`}
+          periodos={enRango.map((r) => r.periodo)}
+          series={seriesTendencia(enRango)}
+          unidad="MONEDA"
+          forma="linea"
+          cargando={cargandoRegistros}
+          mensajeVacio="Confirma al menos dos periodos para ver la evolución."
+          acciones={<RangeTabs etiqueta="Rango de periodos" opciones={RANGOS} valor={rango} onCambio={setRango} />}
+        />
       </div>
 
       <section className="overflow-hidden rounded-xl border border-line bg-card">
@@ -289,27 +332,6 @@ export function FinancieroScreen() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <EvolucionFinancieraChart registros={registros} />
-        <Card as="section" padding="lg">
-          <h2 className="text-[17px] font-semibold">Alertas, validaciones y recomendaciones</h2>
-          <div className="mt-3.5 flex flex-col gap-2.5">
-            {alertas.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-line p-3.5">
-                <p className="text-[13px] leading-relaxed text-ink-700">
-                  No hay alertas pendientes para {empresaActiva.nombre}.
-                </p>
-              </div>
-            ) : (
-              alertas.map((a) => (
-                <AlertBox key={a} icon={TriangleAlert} tono="atencion">
-                  <p className="text-[13px] leading-relaxed text-ink-900">{a}</p>
-                </AlertBox>
-              ))
-            )}
-          </div>
-        </Card>
-      </div>
     </section>
   )
 }
