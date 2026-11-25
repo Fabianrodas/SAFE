@@ -121,3 +121,8 @@ export function formatMesLargo(periodo: PeriodoISO): string {
   const fecha = fechaUTC(periodo)
   return fecha ? mesLargo.format(fecha) : periodo
 }
+
+/** Primera letra en mayúscula ("octubre de 2026" → "Octubre de 2026"); CSS `capitalize` afectaría cada palabra. */
+export function capitalizar(texto: string): string {
+  return texto.charAt(0).toLocaleUpperCase('es-EC') + texto.slice(1)
+}

@@ -1,5 +1,5 @@
 import type { UnidadValor } from '../types'
-import { formatMesLargo, formatValor } from '../format'
+import { capitalizar, formatMesLargo, formatValor } from '../format'
 
 /**
  * Tabla equivalente a un gráfico de series por periodo (dueña: Persona A).
@@ -30,7 +30,7 @@ export function ChartDataTable({
       <tbody>
         {periodos.map((periodo, i) => (
           <tr key={periodo} className="border-t border-line/70">
-            <th scope="row" className="py-2 pr-4 text-left font-medium capitalize text-ink-900">{formatMesLargo(periodo)}</th>
+            <th scope="row" className="py-2 pr-4 text-left font-medium text-ink-900">{capitalizar(formatMesLargo(periodo))}</th>
             {series.map((s) => (
               <td key={s.id} className="num py-2 pl-4 text-right text-ink-900">{formatValor(s.valores[i] ?? null, unidad)}</td>
             ))}

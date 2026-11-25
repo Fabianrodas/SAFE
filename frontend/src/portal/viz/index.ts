@@ -4,7 +4,7 @@
  * Dueña de este archivo: Persona A. Ver el reparto en el plan del rediseño.
  */
 export * from './types'
-export { formatDelta, formatEje, formatMesCorto, formatMesLargo, formatValor } from './format'
+export { capitalizar, formatDelta, formatEje, formatMesCorto, formatMesLargo, formatValor } from './format'
 
 // Núcleo (Persona A)
 export { ChartFrame, type ChartFrameProps } from './core/ChartFrame'
@@ -13,6 +13,10 @@ export { Legend, type LegendItem } from './core/Legend'
 export { ChartSkeleton, Skeleton } from './core/Skeleton'
 export { crearEscalas, dominioY, MARGEN_POR_DEFECTO, type EscalasGrafico, type FormaGrafico, type Margen } from './core/scales'
 export { useElementSize } from './core/useElementSize'
+export { AnimatedNumber, Reveal } from './core/motion'
+export { DURACION, EASE_OUT, useReducedMotion } from './core/motion-tokens'
+export { aSemaforo, SEMAFORO_META } from './core/semaforo'
+export { SemaforoBadge } from './charts/SemaforoBadge'
 
 // Persona A
 export { KpiTile } from './charts/KpiTile'
