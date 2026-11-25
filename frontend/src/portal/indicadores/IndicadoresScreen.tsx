@@ -186,7 +186,7 @@ export function IndicadoresScreen() {
         <div>
           <h1 className="text-[28px] font-bold leading-tight">Indicadores financieros</h1>
           {registrosApiError ? (
-            <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-brand/40 bg-amber-brand/10 p-3 text-sm text-ink-900">
               <span>No pudimos cargar los periodos financieros.</span>
               <button type="button" onClick={() => setRegistrosRetry((attempt) => attempt + 1)} className="font-semibold underline">
                 Reintentar
@@ -256,18 +256,21 @@ export function IndicadoresScreen() {
           <h1 className="text-[28px] font-bold leading-tight">Indicadores financieros</h1>
           <p className="mt-1.5 text-[14.5px] text-ink-700">Periodo analizado: {formatPeriodo(registro.periodo)}</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2.5">
-          <select
-            value={registro.id}
-            onChange={(e) => setPeriodoId(e.target.value)}
-            className="min-h-10 rounded-md border border-line bg-card px-2.5 text-[13px]"
-          >
-            {elegibles.map((r) => (
-              <option key={r.id} value={r.id}>
-                {formatPeriodo(r.periodo)} (v{r.version})
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card pl-3 pr-1 text-[13px] text-ink-500 focus-within:ring-2 focus-within:ring-navy-500/40">
+            Periodo
+            <select
+              value={registro.id}
+              onChange={(e) => setPeriodoId(e.target.value)}
+              className="min-h-10 cursor-pointer bg-transparent pr-1 text-[13.5px] font-semibold text-ink-900 focus:outline-none"
+            >
+              {elegibles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {formatPeriodo(r.periodo)} (v{r.version})
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={() => navigate('/app/indicadores/comparar')}
@@ -278,7 +281,7 @@ export function IndicadoresScreen() {
           <button
             type="button"
             onClick={() => navigate('/app/indicadores/principales')}
-            className="min-h-11 rounded-lg bg-navy-600 px-3.5 text-[13.5px] font-semibold text-white"
+            className="min-h-11 rounded-lg border border-line bg-card px-3.5 text-[13.5px] font-semibold text-ink-700 transition-colors hover:bg-surface"
           >
             Cambiar indicadores principales
           </button>
@@ -286,7 +289,7 @@ export function IndicadoresScreen() {
       </div>
 
       {(registrosApiError || historyApiError || comparisonApiError || indicadoresApiErrorRecordId === registro.id) && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-brand/40 bg-amber-brand/10 p-3 text-sm text-ink-900">
           <span>{registrosApiError
             ? 'No pudimos cargar los registros guardados. La vista local es provisional.'
             : historyApiError
@@ -369,40 +372,37 @@ export function IndicadoresScreen() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <Card as="section" padding="lg">
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-[16px] font-semibold">Alertas financieras</h2>
-            <AyudaInfo tema="Alertas financieras" texto={AYUDA_INDICADORES.alertas} />
+      <Card as="section" padding="lg" aria-labelledby="atender-titulo">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <h2 id="atender-titulo" className="text-[16px] font-semibold">Qué atender</h2>
+              <AyudaInfo tema="Alertas financieras" texto={AYUDA_INDICADORES.alertas} />
+            </div>
+            <p className="mt-0.5 text-[13px] text-ink-500">Fuera del rango saludable primero; después, los que están cerca del límite.</p>
           </div>
-          <p className="mt-0.5 text-[13px] text-ink-500">Indicadores fuera del rango saludable.</p>
-          <ul className="mt-3 flex flex-col gap-2">
-            {rojos.length === 0 ? (
-              <li className="text-[13px] text-ink-500">Sin alertas para este periodo.</li>
-            ) : (
-              rojos.map((i) => (
+          {(rojos.length > 0 || amarillos.length > 0) && (
+            <div className="flex gap-1.5 text-[12px] font-semibold">
+              <span className="rounded-full bg-destructive/12 px-2.5 py-1 text-destructive">{rojos.length} en riesgo</span>
+              <span className="rounded-full bg-amber-brand/15 px-2.5 py-1 text-amber-deep dark:text-amber-brand">{amarillos.length} para vigilar</span>
+            </div>
+          )}
+        </div>
+        <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2 lg:[&>li:last-child:nth-child(odd)]:col-span-2">
+          {rojos.length === 0 && amarillos.length === 0 ? (
+            <li className="text-[13px] text-ink-500 lg:col-span-2">Sin alertas ni recomendaciones para este periodo.</li>
+          ) : (
+            <>
+              {rojos.map((i) => (
                 <Fila key={i.codigo} nivel="alta" nombre={i.nombre} detalle={`en ${i.valorFormateado}: fuera del rango saludable.`} accion={`Buscar ${ESPECIALIDAD_POR_FACTOR[i.factor].toLowerCase()}`} onAccion={irAMarketplace} />
-              ))
-            )}
-          </ul>
-        </Card>
-        <Card as="section" padding="lg">
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-[16px] font-semibold">Recomendaciones</h2>
-            <AyudaInfo tema="Recomendaciones" texto={AYUDA_INDICADORES.recomendaciones} />
-          </div>
-          <p className="mt-0.5 text-[13px] text-ink-500">Indicadores cerca del límite saludable.</p>
-          <ul className="mt-3 flex flex-col gap-2">
-            {amarillos.length === 0 ? (
-              <li className="text-[13px] text-ink-500">Sin recomendaciones para este periodo.</li>
-            ) : (
-              amarillos.map((i) => (
+              ))}
+              {amarillos.map((i) => (
                 <Fila key={i.codigo} nivel="media" nombre={i.nombre} detalle={`en ${i.valorFormateado}: cerca del límite.`} accion="Buscar profesional" onAccion={irAMarketplace} />
-              ))
-            )}
-          </ul>
-        </Card>
-      </div>
+              ))}
+            </>
+          )}
+        </ul>
+      </Card>
     </section>
   )
 }

@@ -39,14 +39,14 @@ export function SaludFinancieraCard({
           <div className="flex flex-col gap-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} alto={14} />)}</div>
         </div>
       ) : error ? (
-        <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-brand/40 bg-amber-brand/10 p-3 text-sm text-ink-900">
           <span>No pudimos cargar el diagnóstico de salud financiera.</span>
           <button type="button" onClick={onReintentar} className="font-semibold underline">Reintentar</button>
         </div>
       ) : !diagnostico || diagnostico.status === 'NO_FINANCIAL_DATA' ? (
         <p className="mt-3 text-[14px] text-ink-500">Confirma un periodo financiero para ver la salud de la empresa.</p>
       ) : (
-        <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <div className="mt-4 grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
           {diagnostico.status === 'CALCULADO' && diagnostico.score !== null ? (
             <div className="flex flex-col gap-1">
               <span className="font-display text-[40px] font-semibold leading-none text-ink-900">{Math.round(Number(diagnostico.score))}</span>
@@ -57,16 +57,25 @@ export function SaludFinancieraCard({
               </span>
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
-              <p className="text-[16px] font-semibold text-ink-900">Puntaje pendiente de validación profesional</p>
-              <p className="text-[13px] leading-relaxed text-ink-700">
-                {(['verde', 'amarillo', 'rojo'] as const)
-                  .map((k) => `${diagnostico.semaphore_counts[k]} ${SEMAFORO_META[k.toUpperCase() as 'VERDE'].etiqueta.toLowerCase()}`)
-                  .join(' · ')}
-                {diagnostico.semaphore_counts.no_disponible > 0 && ` · ${diagnostico.semaphore_counts.no_disponible} sin dato`}
-              </p>
-              <p className="text-[12px] text-ink-500">
-                {diagnostico.coverage.available_indicators} de {diagnostico.coverage.total_indicators} indicadores con valor.
+            <div className="flex flex-col gap-3">
+              <ul className="grid grid-cols-3 gap-2" aria-label="Indicadores por estado">
+                {([
+                  ['verde', 'bg-emerald-brand'],
+                  ['amarillo', 'bg-amber-brand'],
+                  ['rojo', 'bg-destructive'],
+                ] as const).map(([k, punto]) => (
+                  <li key={k} className="flex flex-col gap-1 rounded-lg border border-line px-3 py-2.5">
+                    <span className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-500">
+                      <span aria-hidden="true" className={`size-2 rounded-full ${punto}`} />
+                      {SEMAFORO_META[k.toUpperCase() as 'VERDE'].etiqueta}
+                    </span>
+                    <span className="num font-display text-[26px] font-bold leading-none text-ink-900">{diagnostico.semaphore_counts[k]}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[12.5px] leading-relaxed text-ink-500">
+                Puntaje pendiente de validación profesional · {diagnostico.coverage.available_indicators} de {diagnostico.coverage.total_indicators} indicadores con valor
+                {diagnostico.semaphore_counts.no_disponible > 0 && ` · ${diagnostico.semaphore_counts.no_disponible} sin dato`}.
               </p>
             </div>
           )}
