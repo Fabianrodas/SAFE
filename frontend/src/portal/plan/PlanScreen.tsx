@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Calculator, CalendarDays, Check, CreditCard, Crown, FlaskConical, Receipt, ShieldCheck, Tag, Trophy } from 'lucide-react'
+import { ArrowUpRight, Building2, Calculator, CalendarDays, Check, CreditCard, Crown, FlaskConical, Headset, Receipt, ShieldCheck, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Accordion,
@@ -29,6 +29,24 @@ import {
 
 const TOTAL_INDICADORES_MVP = listarIndicadores().length
 
+/** Días que faltan hasta una fecha AAAA-MM-DD, contados en el calendario local. */
+function diasHasta(fecha: string): number | null {
+  const [anio, mes, dia] = fecha.slice(0, 10).split('-').map(Number)
+  if (!anio || !mes || !dia) return null
+  const hoy = new Date()
+  const inicioHoy = Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
+  return Math.round((Date.UTC(anio, mes - 1, dia) - inicioHoy) / 86_400_000)
+}
+
+function textoDias(dias: number): string {
+  if (dias === 0) return 'hoy'
+  if (dias === 1) return 'mañana'
+  if (dias > 1) return `en ${dias} días`
+  return `hace ${Math.abs(dias)} ${dias === -1 ? 'día' : 'días'}`
+}
+
+const ALERTA = 'rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive'
+
 export function PlanScreen() {
   const navigate = useNavigate()
   const [cancellingPlanChange, setCancellingPlanChange] = useState(false)
@@ -49,6 +67,7 @@ export function PlanScreen() {
     isReadOnlyTour,
     companyContextLoading,
     companyContextUnavailable,
+    empresas,
   } = usePortalData()
   const usoReal = useUsoDelPlan(
     empresaActiva.id,
@@ -107,6 +126,14 @@ export function PlanScreen() {
     obligacionesCumplidas: cumplidas,
   })
 
+  const limiteEmpresas = planConfigurado?.limiteEmpresas ?? null
+  const empresasUsadas = empresas.length
+  const renovacion = subscription?.proxima_renovacion ?? null
+  const diasRenovacion = renovacion ? diasHasta(renovacion) : null
+  const precioMensual = Number(subscription?.plan.precio_mensual ?? plan.precio)
+  const incluidos = modulos.filter((m) => m.incluido)
+  const noIncluidos = modulos.filter((m) => !m.incluido)
+
   const STAT_ICON: Record<string, typeof Calculator> = {
     'Periodos financieros procesados': Receipt,
     'Indicadores calculados por SAFE': Calculator,
@@ -117,23 +144,23 @@ export function PlanScreen() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-ink-900">Mi plan</h1>
-        <p className="mt-1.5 text-sm text-ink-700">
-          Tu suscripción es una función de cuenta: se administra igual con o sin empresas registradas.
+        <h1 className="text-[28px] font-bold leading-tight text-ink-900">Mi plan</h1>
+        <p className="mt-1.5 text-[14.5px] text-ink-700">
+          Revisa tu plan, tu próxima renovación y tus pagos.
         </p>
       </div>
-      {planesError && <p role="status" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos actualizar el catálogo de planes.</p>}
+      {planesError && <p role="status" className={ALERTA}>No pudimos actualizar el catálogo de planes.</p>}
       {planesCargando && <p role="status" className="text-sm text-ink-500">Cargando el catálogo vigente…</p>}
-      {subscriptionError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos cargar el estado de tu suscripción. <button type="button" className="underline" onClick={() => void reloadSubscription()}>Reintentar</button></p>}
-      {paymentMethodError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos cargar tu método de pago. <button type="button" className="underline" onClick={() => void getPaymentMethods().then((methods) => { setDefaultPaymentMethod(methods.find((method) => method.predeterminado) ?? null); setPaymentMethodError(false) }).catch(() => setPaymentMethodError(true))}>Reintentar</button></p>}
+      {subscriptionError && <p role="alert" className={ALERTA}>No pudimos cargar el estado de tu suscripción. <button type="button" className="underline" onClick={() => void reloadSubscription()}>Reintentar</button></p>}
+      {paymentMethodError && <p role="alert" className={ALERTA}>No pudimos cargar tu método de pago. <button type="button" className="underline" onClick={() => void getPaymentMethods().then((methods) => { setDefaultPaymentMethod(methods.find((method) => method.predeterminado) ?? null); setPaymentMethodError(false) }).catch(() => setPaymentMethodError(true))}>Reintentar</button></p>}
 
       {subscription?.estado === 'VENCIDA' && (
-        <section className="rounded-xl border border-amber-300 bg-amber-50 p-4" aria-label="Renovación de plan">
-          <h2 className="font-semibold text-amber-deep">Renueva tu plan</h2>
+        <section className="rounded-xl border border-amber-brand/40 bg-amber-brand/10 p-4" aria-label="Renovación de plan">
+          <h2 className="font-semibold text-amber-deep dark:text-amber-brand">Renueva tu plan</h2>
           <p className="mt-1 text-sm text-ink-700">
             El servidor calculará el importe vigente y activará el periodo cuando confirme el pago.
           </p>
-          {checkoutError && <p role="alert" className="mt-2 text-sm text-rose-800">{checkoutError}</p>}
+          {checkoutError && <p role="alert" className="mt-2 text-sm text-destructive">{checkoutError}</p>}
           {checkoutReference && <p role="status" className="mt-2 text-sm text-emerald-deep">Intento {checkoutReference} registrado como pendiente. La confirmación aparecerá en el historial.</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
@@ -172,56 +199,99 @@ export function PlanScreen() {
         </section>
       )}
 
-      <section className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5 sm:flex-row sm:items-stretch">
-        <div className="flex flex-1 items-start gap-3.5">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-navy-100 text-navy-700">
-            <Crown className="h-6.5 w-6.5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <Badge
-              size="xs"
-              className={`font-bold uppercase tracking-wide ${suscripcionCancelada ? 'bg-surface text-ink-500' : 'bg-emerald-soft text-emerald-deep'}`}
-            >
-              {suscripcionCancelada ? subscription?.estado : subscription?.estado ?? 'Sincronizando'}
-            </Badge>
-            <h2 className="mt-1.5 text-xl font-bold text-ink-900">{plan.nombre}</h2>
-            <p className="mt-1 text-[13px] text-ink-700">
-              {metodoPredeterminado
-                ? `${metodoPredeterminado.marca} ***${metodoPredeterminado.ultimosCuatro} | ${formatExpiracion(
-                    metodoPredeterminado.mesExpiracion,
-                    metodoPredeterminado.anioExpiracion,
-                  )}`
-                : 'Sin método de pago registrado'}
+      <Card as="section" aria-labelledby="plan-actual" className="overflow-hidden rounded-2xl p-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr]">
+          <div className="flex flex-col gap-4 p-6">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 place-items-center rounded-xl bg-navy-600 text-white">
+                <Crown className="size-5.5" aria-hidden="true" />
+              </span>
+              <div>
+                <Badge
+                  size="xs"
+                  className={`font-bold uppercase tracking-wide ${suscripcionCancelada ? 'bg-surface text-ink-500' : 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand'}`}
+                >
+                  {suscripcionCancelada ? subscription?.estado : subscription?.estado ?? 'Sincronizando'}
+                </Badge>
+                <h2 id="plan-actual" className="mt-1 text-xl font-bold leading-tight text-ink-900">{plan.nombre}</h2>
+              </div>
+            </div>
+            <p className="flex items-baseline gap-1.5">
+              <span className="num font-display text-[40px] font-bold leading-none tracking-tight text-ink-900">
+                {formatUSD(precioMensual)}
+              </span>
+              <span className="text-[15px] font-medium text-ink-500">/ mes</span>
             </p>
           </div>
+
+          <dl className="flex flex-col divide-y divide-line border-t border-line bg-surface/50 lg:border-l lg:border-t-0">
+            <div className="flex items-center gap-3 px-6 py-4">
+              <CalendarDays className="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">Próxima renovación</dt>
+                <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink-900">
+                  {renovacion ? formatFecha(renovacion) : '—'}
+                  {diasRenovacion !== null && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+                        diasRenovacion < 0
+                          ? 'bg-destructive/12 text-destructive'
+                          : diasRenovacion <= 7
+                            ? 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand'
+                            : 'bg-navy-500/12 text-navy-600 dark:text-navy-100'
+                      }`}
+                    >
+                      {textoDias(diasRenovacion)}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 px-6 py-4">
+              <CreditCard className="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <dt className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">Método de pago</dt>
+                <dd className="mt-0.5 text-[15px] font-semibold text-ink-900">
+                  {metodoPredeterminado ? (
+                    <>
+                      {metodoPredeterminado.marca} •••• {metodoPredeterminado.ultimosCuatro}
+                      <span className="ml-2 text-[13px] font-medium text-ink-500">
+                        Vence {formatExpiracion(metodoPredeterminado.mesExpiracion, metodoPredeterminado.anioExpiracion)}
+                      </span>
+                    </>
+                  ) : (
+                    'Sin método de pago registrado'
+                  )}
+                </dd>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/app/plan/metodos-pago')}
+                className="min-h-9 shrink-0 rounded-lg px-2.5 text-[13px] font-semibold text-navy-600 hover:bg-navy-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100 dark:hover:bg-white/10"
+              >
+                {metodoPredeterminado ? 'Actualizar tarjeta' : 'Agregar tarjeta'}
+              </button>
+            </div>
+          </dl>
         </div>
 
-        <div className="hidden w-px self-stretch bg-line-soft/70 sm:block" aria-hidden="true" />
-        <div className="h-px bg-line-soft/70 sm:hidden" aria-hidden="true" />
-
-        <div className="flex flex-1 flex-col justify-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <CalendarDays className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Próxima renovación</p>
-              <p className="text-[13.5px] font-semibold text-ink-900">{subscription?.proxima_renovacion ? formatFecha(subscription.proxima_renovacion) : '—'}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <Tag className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Precio</p>
-              <p className="text-[13.5px] font-semibold text-ink-900">{formatUSD(Number(subscription?.plan.precio_mensual ?? plan.precio))} / mes</p>
-            </div>
-          </div>
-          <Button onClick={() => navigate('/app/plan/suscripcion')} className="w-fit">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line px-6 py-4">
+          <Button onClick={() => navigate('/app/plan/suscripcion')} className="bg-navy-600 text-white hover:bg-navy-700">
             Administrar suscripción
           </Button>
+          <Button variant="outline" onClick={() => navigate('/app/plan/cambiar')}>
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+            Cambiar plan
+          </Button>
+          <Button variant="ghost" onClick={() => navigate('/app/plan/historial-pagos')} className="sm:ml-auto">
+            <Receipt className="size-4" aria-hidden="true" />
+            Historial de pagos
+          </Button>
         </div>
-      </section>
-      {planChangeError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">No pudimos deshacer el cambio de plan. Intenta nuevamente.</p>}
+      </Card>
+      {planChangeError && <p role="alert" className={ALERTA}>No pudimos deshacer el cambio de plan. Intenta nuevamente.</p>}
       {subscription?.proximo_plan && (
-        <div className="flex flex-col gap-3 rounded-lg border border-navy-200 bg-navy-50 p-3 text-sm text-navy-900 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-lg border border-navy-500/30 bg-navy-500/10 p-3 text-sm text-ink-900 sm:flex-row sm:items-center sm:justify-between">
           <p>
             Cambio a {subscription.proximo_plan.nombre} programado para el{' '}
             {subscription.cambio_plan_efectivo_en ? formatFecha(subscription.cambio_plan_efectivo_en) : 'siguiente ciclo'}.
@@ -248,63 +318,84 @@ export function PlanScreen() {
         </div>
       )}
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
-        <Card as="section" padding="lg" className="relative flex-1 overflow-hidden">
-          <h2 className="text-base font-semibold text-ink-900">Beneficios de tu plan</h2>
-          <ul className="mt-3 space-y-2">
-            {plan.beneficios.map((b) => (
-              <li key={b} className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-ink-700">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-brand" aria-hidden="true" />
-                {b}
-              </li>
-            ))}
-          </ul>
-          <Trophy
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-6 -right-5 h-32 w-32 text-ink-300 opacity-15 sm:h-44 sm:w-44"
-          />
-        </Card>
-        <div className="flex flex-row gap-2.5 lg:w-56 lg:flex-col">
-          <Button variant="outline" onClick={() => navigate('/app/plan/metodos-pago')} className="flex-1 justify-start gap-2 lg:flex-none">
-            <CreditCard className="h-4 w-4" aria-hidden="true" />
-            Actualizar tarjeta
-          </Button>
-          <Button variant="outline" onClick={() => navigate('/app/plan/historial-pagos')} className="flex-1 justify-start gap-2 lg:flex-none">
-            <Receipt className="h-4 w-4" aria-hidden="true" />
-            Historial de pagos
-          </Button>
-        </div>
-      </div>
-
-      <Card as="section" padding="lg">
-        <h2 className="text-base font-semibold text-ink-900">Módulos y límites</h2>
-        <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-          {modulos.map((m) => (
-            <div key={m.nombre} className="flex items-center justify-between gap-2.5">
-              <span className="text-[13px] text-ink-700">{m.nombre}</span>
-              <Badge
-                size="xs"
-                className={m.incluido ? 'bg-emerald-soft text-emerald-deep' : 'bg-surface text-ink-500'}
-              >
-                {m.incluido ? 'Incluido' : 'No incluido'}
-              </Badge>
+      <Card as="section" padding="lg" aria-labelledby="plan-incluye" className="rounded-2xl">
+        <h2 id="plan-incluye" className="text-lg font-semibold text-ink-900">Qué incluye tu plan</h2>
+        <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+          <div className="flex flex-col gap-5">
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
+              {plan.beneficios.map((b) => (
+                <li key={b} className="flex items-start gap-2.5 text-[14px] leading-snug text-ink-700">
+                  <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full bg-emerald-brand/15">
+                    <Check className="size-3 text-emerald-deep dark:text-emerald-brand" strokeWidth={3} aria-hidden="true" />
+                  </span>
+                  {b}
+                </li>
+              ))}
+            </ul>
+            <div>
+              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">Módulos</h3>
+              <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Módulos del plan">
+                {incluidos.map((m) => (
+                  <li key={m.nombre} className="inline-flex items-center gap-1 rounded-full bg-navy-100 px-2.5 py-1 text-[12.5px] font-semibold text-navy-700">
+                    <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+                    {m.nombre}
+                    <span className="sr-only">: incluido</span>
+                  </li>
+                ))}
+                {noIncluidos.map((m) => (
+                  <li key={m.nombre} className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-1 text-[12.5px] font-medium text-ink-500">
+                    <X className="size-3" aria-hidden="true" />
+                    {m.nombre}
+                    <span className="sr-only">: no incluido</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          ))}
+          </div>
+
+          <dl className="flex flex-col gap-4 rounded-xl bg-surface p-4">
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="flex items-center gap-2 text-[13.5px] text-ink-700">
+                  <Building2 className="size-4 text-ink-500" aria-hidden="true" />
+                  Empresas
+                </dt>
+                <dd className="num text-[14px] font-semibold text-ink-900">
+                  {limiteEmpresas ? `${empresasUsadas} de ${limiteEmpresas}` : plan.empresas}
+                </dd>
+              </div>
+              {limiteEmpresas ? (
+                <div
+                  className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"
+                  role="progressbar"
+                  aria-label="Empresas usadas"
+                  aria-valuemin={0}
+                  aria-valuemax={limiteEmpresas}
+                  aria-valuenow={Math.min(empresasUsadas, limiteEmpresas)}
+                >
+                  <div
+                    className={`h-full rounded-full ${empresasUsadas >= limiteEmpresas ? 'bg-amber-brand' : 'bg-navy-500'}`}
+                    style={{ width: `${Math.min(100, (empresasUsadas / limiteEmpresas) * 100)}%` }}
+                  />
+                </div>
+              ) : null}
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="flex items-center gap-2 text-[13.5px] text-ink-700">
+                <FlaskConical className="size-4 text-ink-500" aria-hidden="true" />
+                Simulaciones
+              </dt>
+              <dd className="text-right text-[14px] font-semibold text-ink-900">{plan.simulaciones}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="flex items-center gap-2 text-[13.5px] text-ink-700">
+                <Headset className="size-4 text-ink-500" aria-hidden="true" />
+                Soporte
+              </dt>
+              <dd className="text-right text-[14px] font-semibold text-ink-900">{plan.soporte}</dd>
+            </div>
+          </dl>
         </div>
-        <dl className="mt-3.5 grid grid-cols-1 gap-x-6 gap-y-2 border-t border-line-soft pt-3.5 sm:grid-cols-3">
-          <div className="flex justify-between gap-3 text-[13px]">
-            <dt className="text-ink-500">Empresas</dt>
-            <dd className="text-right font-semibold text-ink-900">{plan.empresas}</dd>
-          </div>
-          <div className="flex justify-between gap-3 text-[13px]">
-            <dt className="text-ink-500">Simulaciones</dt>
-            <dd className="text-right font-semibold text-ink-900">{plan.simulaciones}</dd>
-          </div>
-          <div className="flex justify-between gap-3 text-[13px]">
-            <dt className="text-ink-500">Soporte</dt>
-            <dd className="text-right font-semibold text-ink-900">{plan.soporte}</dd>
-          </div>
-        </dl>
       </Card>
 
       <section>
@@ -329,7 +420,7 @@ export function PlanScreen() {
       </section>
 
       <section className="overflow-hidden rounded-xl border border-line bg-card">
-        <h2 className="border-b border-line-soft px-4.5 py-4 text-base font-semibold text-ink-900">
+        <h2 className="border-b border-line px-4.5 py-4 text-base font-semibold text-ink-900">
           Preguntas frecuentes
         </h2>
         <Accordion type="single" collapsible className="px-4.5">
