@@ -16,7 +16,7 @@ import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
 import { PREGUNTAS_PLAN, planPorCodigo } from './catalogo'
 import { estadisticasDeUso } from './calculo'
-import { formatExpiracion } from './formato'
+import { TarjetaVisual } from './TarjetaVisual'
 import { usePlanCatalog } from './usePlanCatalog'
 import { useUsoDelPlan } from './useUsoDelPlan'
 import { useMySubscription } from './useMySubscription'
@@ -199,7 +199,7 @@ export function PlanScreen() {
 
       <Card as="section" aria-labelledby="plan-actual" className="overflow-hidden rounded-2xl p-0">
         <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr]">
-          <div className="flex flex-col gap-4 p-6">
+          <div className="flex flex-col justify-between gap-4 p-6">
             <div className="flex items-center gap-3">
               <span className="grid size-11 place-items-center rounded-xl bg-navy-600 text-white">
                 <Crown className="size-5.5" aria-hidden="true" />
@@ -220,6 +220,15 @@ export function PlanScreen() {
               </span>
               <span className="text-[15px] font-medium text-ink-500">/ mes</span>
             </p>
+            {!suscripcionCancelada && renovacion && (
+              <p className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-ink-700">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-deep dark:text-emerald-brand" aria-hidden="true" />
+                <span>
+                  Se renueva automáticamente el <span className="font-semibold text-ink-900">{formatFecha(renovacion)}</span>
+                  {metodoPredeterminado ? <> con {metodoPredeterminado.marca} terminada en {metodoPredeterminado.ultimosCuatro}</> : null}.
+                </span>
+              </p>
+            )}
           </div>
 
           <dl className="flex flex-col divide-y divide-line border-t border-line bg-surface/50 lg:border-l lg:border-t-0">
@@ -245,30 +254,41 @@ export function PlanScreen() {
                 </dd>
               </div>
             </div>
-            <div className="flex items-center gap-3 px-6 py-4">
-              <CreditCard className="size-5 shrink-0 text-ink-500" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <dt className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">Método de pago</dt>
-                <dd className="mt-0.5 text-[15px] font-semibold text-ink-900">
-                  {metodoPredeterminado ? (
-                    <>
-                      {metodoPredeterminado.marca} •••• {metodoPredeterminado.ultimosCuatro}
-                      <span className="ml-2 text-[13px] font-medium text-ink-500">
-                        Vence {formatExpiracion(metodoPredeterminado.mesExpiracion, metodoPredeterminado.anioExpiracion)}
-                      </span>
-                    </>
-                  ) : (
-                    'Sin método de pago registrado'
-                  )}
-                </dd>
+            <div className="flex flex-wrap items-center gap-4 px-6 py-4">
+              {metodoPredeterminado ? (
+                <div className="w-52 shrink-0">
+                  <TarjetaVisual metodo={metodoPredeterminado} />
+                </div>
+              ) : (
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-ink-500" aria-hidden="true">
+                  <CreditCard className="size-5" />
+                </span>
+              )}
+              <div className="flex min-w-[10rem] flex-1 flex-col gap-2.5">
+                <div>
+                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">Método de pago</dt>
+                  <dd className="mt-0.5 text-[14px] font-semibold text-ink-900">
+                    {metodoPredeterminado
+                      ? `${metodoPredeterminado.marca} terminada en ${metodoPredeterminado.ultimosCuatro}`
+                      : 'Sin método de pago registrado'}
+                  </dd>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/app/plan/metodos-pago')}
+                  className="flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 text-left transition-[background-color,transform] duration-[var(--dur-fast)] hover:bg-surface active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700" aria-hidden="true">
+                    <CreditCard className="size-4.5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13.5px] font-semibold text-ink-900">
+                      {metodoPredeterminado ? 'Actualizar tarjeta' : 'Agregar tarjeta'}
+                    </span>
+                    <span className="block text-[12px] text-ink-500">Métodos de pago guardados</span>
+                  </span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('/app/plan/metodos-pago')}
-                className="min-h-9 shrink-0 rounded-lg px-2.5 text-[13px] font-semibold text-navy-600 hover:bg-navy-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100 dark:hover:bg-white/10"
-              >
-                {metodoPredeterminado ? 'Actualizar tarjeta' : 'Agregar tarjeta'}
-              </button>
             </div>
           </dl>
         </div>
