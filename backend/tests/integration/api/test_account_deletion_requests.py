@@ -37,14 +37,17 @@ async def _cleanup(session: AsyncSession, *user_ids: UUID | None) -> None:
             {"ids": ids},
         )
         application_ids = (
-            await session.execute(
-                text(
-                    "SELECT postulacion_id FROM public.colaborador "
-                    "WHERE usuario_id=ANY(:ids)"
-                ),
-                {"ids": ids},
+            (
+                await session.execute(
+                    text(
+                        "SELECT postulacion_id FROM public.colaborador WHERE usuario_id=ANY(:ids)"
+                    ),
+                    {"ids": ids},
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         await session.execute(
             text("DELETE FROM public.colaborador WHERE usuario_id=ANY(:ids)"), {"ids": ids}
         )

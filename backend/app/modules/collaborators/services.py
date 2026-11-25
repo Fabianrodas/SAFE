@@ -193,8 +193,7 @@ async def update_own_service(
             {"collaborator_id": profile["id"]},
         )
         if not has_active_service and (
-            profile["estado_disponibilidad"] != "NO_DISPONIBLE"
-            or profile["visible_marketplace"]
+            profile["estado_disponibilidad"] != "NO_DISPONIBLE" or profile["visible_marketplace"]
         ):
             await session.execute(
                 text(

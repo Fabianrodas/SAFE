@@ -260,9 +260,7 @@ async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
 
         assert operations.status_code == 200, operations.text
         body = operations.json()
-        incident = next(
-            row for row in body["incidents"] if row["id"] == str(incident_id)
-        )
+        incident = next(row for row in body["incidents"] if row["id"] == str(incident_id))
         assert {row["id"] for row in body["incidents"]} >= {
             str(incident_id),
             str(unrelated_incident_id),

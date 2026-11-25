@@ -95,9 +95,9 @@ async def _unique_company_registration_ruc(session) -> str:
     weights = (4, 3, 2, 7, 6, 5, 4, 3, 2)
     for _ in range(100):
         prefix = f"179{uuid4().int % 1_000_000:06d}"
-        remainder = sum(
-            int(digit) * weight for digit, weight in zip(prefix, weights, strict=True)
-        ) % 11
+        remainder = (
+            sum(int(digit) * weight for digit, weight in zip(prefix, weights, strict=True)) % 11
+        )
         raw_check_digit = 11 - remainder
         check_digit = (
             0 if raw_check_digit == 11 else 1 if raw_check_digit == 10 else raw_check_digit
@@ -285,9 +285,7 @@ async def run(
     try:
         async with factory() as session:
             database = await session.scalar(text("SELECT current_database()"))
-            validate_browser_fixture_target(
-                str(database), settings.environment, database_url.host
-            )
+            validate_browser_fixture_target(str(database), settings.environment, database_url.host)
             user_id = application_id = admin_id = activation_application_id = None
             review_application_id = None
             management_admin_id = application_admin_id = tour_user_id = None

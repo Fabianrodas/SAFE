@@ -162,14 +162,18 @@ async def test_deactivating_last_service_turns_off_marketplace_availability(
     )
     assert deactivated.status_code == 200, deactivated.text
     states = (
-        await session.execute(
-            text(
-                "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
-                "WHERE colaborador_id=:id"
-            ),
-            {"id": collaborator_id},
+        (
+            await session.execute(
+                text(
+                    "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
+                    "WHERE colaborador_id=:id"
+                ),
+                {"id": collaborator_id},
+            )
         )
-    ).mappings().one()
+        .mappings()
+        .one()
+    )
     assert states["estado_disponibilidad"] == "NO_DISPONIBLE"
     assert states["visible_marketplace"] is False
     assert (
@@ -190,9 +194,7 @@ async def test_deactivating_one_of_multiple_services_preserves_availability(
 ) -> None:
     client, csrf, session, user_id = own_services
     first = await client.post(PATH, json=body(), headers=headers(csrf))
-    second = await client.post(
-        PATH, json=body(nombre="Seguimiento QA"), headers=headers(csrf)
-    )
+    second = await client.post(PATH, json=body(nombre="Seguimiento QA"), headers=headers(csrf))
     assert first.status_code == second.status_code == 201
     collaborator_id = await session.scalar(
         text("SELECT colaborador_id FROM public.colaborador WHERE usuario_id=:id"),
@@ -220,14 +222,18 @@ async def test_deactivating_one_of_multiple_services_preserves_availability(
     )
     assert deactivated.status_code == 200, deactivated.text
     states = (
-        await session.execute(
-            text(
-                "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
-                "WHERE colaborador_id=:id"
-            ),
-            {"id": collaborator_id},
+        (
+            await session.execute(
+                text(
+                    "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
+                    "WHERE colaborador_id=:id"
+                ),
+                {"id": collaborator_id},
+            )
         )
-    ).mappings().one()
+        .mappings()
+        .one()
+    )
     assert states["estado_disponibilidad"] == "DISPONIBLE"
     assert states["visible_marketplace"] is True
 

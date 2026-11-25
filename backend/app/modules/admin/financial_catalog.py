@@ -235,7 +235,8 @@ async def list_admin_financial_catalog(session: AsyncSession) -> dict[str, Any]:
         (
             await session.execute(
                 text(
-                    "SELECT audit.auditoria_cambio_id,audit.usuario_id,actor.correo AS usuario_correo,"
+                    "SELECT audit.auditoria_cambio_id,audit.usuario_id,"
+                    "actor.correo AS usuario_correo,"
                     "audit.tabla_afectada,audit.registro_id,audit.accion,audit.valores_anteriores,"
                     "audit.valores_nuevos,audit.created_at FROM public.auditoria_cambio AS audit "
                     "LEFT JOIN public.usuario AS actor ON actor.usuario_id=audit.usuario_id "

@@ -34,9 +34,7 @@ def main(email: str) -> None:
         raise SystemExit("Solo se permite limpiar correos qa-*@example.org")
     settings = Settings()
     database_url = make_url(settings.sync_database_url())
-    validate_cleanup_target(
-        database_url.database or "", settings.environment, database_url.host
-    )
+    validate_cleanup_target(database_url.database or "", settings.environment, database_url.host)
     engine = create_engine(database_url)
     try:
         with engine.begin() as connection:

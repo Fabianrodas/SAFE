@@ -344,8 +344,10 @@ async def resolve_deletion_request(
                 actor_id=actor_id,
             )
         collaborator = (
-            await session.execute(_LOCK_COLLABORATOR_FOR_DELETION, {"user_id": target_id})
-        ).mappings().one_or_none()
+            (await session.execute(_LOCK_COLLABORATOR_FOR_DELETION, {"user_id": target_id}))
+            .mappings()
+            .one_or_none()
+        )
         if collaborator is not None:
             before_collaborator = {
                 "estado": collaborator["estado"],

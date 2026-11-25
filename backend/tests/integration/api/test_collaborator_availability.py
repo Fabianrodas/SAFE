@@ -302,14 +302,18 @@ async def test_removing_last_schedule_while_available_hides_marketplace_profile(
     assert cleared.status_code == 200, cleared.text
     assert cleared.json()["estado_disponibilidad"] == "NO_DISPONIBLE"
     states = (
-        await db_session.execute(
-            text(
-                "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
-                "WHERE usuario_id=:id"
-            ),
-            {"id": user_id},
+        (
+            await db_session.execute(
+                text(
+                    "SELECT estado_disponibilidad,visible_marketplace FROM public.colaborador "
+                    "WHERE usuario_id=:id"
+                ),
+                {"id": user_id},
+            )
         )
-    ).mappings().one()
+        .mappings()
+        .one()
+    )
     assert states["estado_disponibilidad"] == "NO_DISPONIBLE"
     assert states["visible_marketplace"] is False
 

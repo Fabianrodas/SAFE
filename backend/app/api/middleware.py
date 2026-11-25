@@ -65,10 +65,9 @@ async def _record_operational_incident(
         path_template = path_template[len("/api/v1/") :]
     module = re.sub(r"[^A-Za-z0-9_.-]+", "_", path_template.split("/", 1)[0])[:80]
     module = module or "api"
-    description = (
-        f"Respuesta HTTP {status_code} en {method} {route}. "
-        f"Solicitud {request_id}."
-    )[:4000]
+    description = (f"Respuesta HTTP {status_code} en {method} {route}. Solicitud {request_id}.")[
+        :4000
+    ]
 
     try:
         async with session_factory() as session:
@@ -87,8 +86,10 @@ async def _record_operational_incident(
             )
             if existing_id is not None:
                 await session.execute(
-                    text("UPDATE public.incidencia SET updated_at=clock_timestamp() "
-                         "WHERE incidencia_id=:id"),
+                    text(
+                        "UPDATE public.incidencia SET updated_at=clock_timestamp() "
+                        "WHERE incidencia_id=:id"
+                    ),
                     {"id": existing_id},
                 )
             else:

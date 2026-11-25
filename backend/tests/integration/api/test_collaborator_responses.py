@@ -210,9 +210,7 @@ async def test_accept_revalidates_slot_and_atomically_releases_contact_and_creat
     assert request["cita"]["estado"] == "CONFIRMADA"
     assert request["cita"]["enlace_reunion"] == meeting_link
     assert request["cita"]["fecha_inicio"] < request["cita"]["fecha_fin"]
-    company_view = await fixture["company_client"].get(
-        f"/api/v1/marketplace/requests/{request_id}"
-    )
+    company_view = await fixture["company_client"].get(f"/api/v1/marketplace/requests/{request_id}")
     assert company_view.status_code == 200, company_view.text
     assert company_view.json()["cita"]["enlace_reunion"] == meeting_link
     persisted = (
@@ -236,7 +234,11 @@ async def test_accept_revalidates_slot_and_atomically_releases_contact_and_creat
 
 @pytest.mark.parametrize(
     "meeting_link",
-    ["http://meet.example/session", "javascript:alert(1)", "https://user:pass@meet.example/session"],
+    [
+        "http://meet.example/session",
+        "javascript:alert(1)",
+        "https://user:pass@meet.example/session",
+    ],
 )
 @pytest.mark.asyncio
 async def test_accept_rejects_non_https_meeting_links_without_changing_request(
@@ -268,10 +270,7 @@ async def test_accept_rejects_meeting_link_for_in_person_service(
 ) -> None:
     fixture = collaborator_responses
     await db_session.execute(
-        text(
-            "UPDATE public.servicio_profesional SET modalidad='PRESENCIAL' "
-            "WHERE servicio_id=:id"
-        ),
+        text("UPDATE public.servicio_profesional SET modalidad='PRESENCIAL' WHERE servicio_id=:id"),
         {"id": fixture["service_id"]},
     )
     await db_session.commit()
@@ -734,9 +733,7 @@ async def test_complete_requires_ended_appointment_and_unlocks_one_review(
     assert not_accepted.status_code == 409
     assert not_accepted.json()["error"]["code"] == "COLLABORATOR_REQUEST_NOT_COMPLETABLE"
 
-    accepted = await client.post(
-        f"{BASE_PATH}/{request_id}/accept", headers=_headers(fixture)
-    )
+    accepted = await client.post(f"{BASE_PATH}/{request_id}/accept", headers=_headers(fixture))
     assert accepted.status_code == 200, accepted.text
     future = await client.post(path, headers=_headers(fixture))
     assert future.status_code == 409
@@ -792,9 +789,7 @@ async def test_concurrent_completion_finalizes_exactly_once(
     fixture = collaborator_responses
     request_id = fixture["accepted_request"]
     client = fixture["client"]
-    accepted = await client.post(
-        f"{BASE_PATH}/{request_id}/accept", headers=_headers(fixture)
-    )
+    accepted = await client.post(f"{BASE_PATH}/{request_id}/accept", headers=_headers(fixture))
     assert accepted.status_code == 200, accepted.text
     await db_session.execute(
         text(
