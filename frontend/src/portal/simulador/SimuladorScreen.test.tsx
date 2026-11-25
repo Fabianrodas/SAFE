@@ -31,7 +31,12 @@ vi.mock('@/api/public', async (importOriginal) => ({
   getMyFinancialRecords: vi.fn(),
 }))
 
-import { formatUSD } from '@/portal/financiero/formato'
+// KpiTile es de la Persona A: aquí solo importa qué recibe.
+vi.mock('@/portal/viz', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/portal/viz')>()),
+  KpiTile: ({ titulo, valor }: { titulo: string; valor: number | null }) => <p>{titulo}: {valor}</p>,
+}))
+
 import { SimuladorScreen } from './SimuladorScreen'
 
 const ventas: SimulationScenarioDetail = {
@@ -117,8 +122,7 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     await waitFor(() => expect(runCompanySimulation).toHaveBeenCalledWith(
       'company-1', 'sc-ventas', { ingresosMensualesBase: 20000, incrementoPct: 5, pctCostoVariable: 40 },
     ))
-    const card = (await screen.findByText('Impacto neto en utilidad')).closest('div') as HTMLElement
-    expect(within(card.parentElement as HTMLElement).getByText(formatUSD(12345.5))).toBeInTheDocument()
+    expect(await screen.findByText('Impacto neto en utilidad: 12345.5')).toBeInTheDocument()
     expect(screen.getByText('Ingreso adicional menos costo total.')).toBeInTheDocument()
     expect(screen.getByText(/no sustituye asesoría profesional/)).toBeInTheDocument()
 

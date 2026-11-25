@@ -1,31 +1,27 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  getCompanyFinancialIndicatorHistory,
   getCompanyFinancialIndicators,
   getMyFinancialRecords,
   type FinancialDraftRecord,
+  type FinancialIndicatorHistoryRecord,
   type PersistedFinancialIndicator,
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
-import type { FactorIndicador, SemaforoIndicador } from '@/portal/types'
+import type { FactorIndicador, IndicadorCalculado, SemaforoIndicador } from '@/portal/types'
 import { calcularIndicadores } from '@/portal/financiero/calculo'
 import { formatPeriodo } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
-import { Badge } from '@/portal/components/Badge'
+import { DataTable, Sparkline, formatValor, type DataTableColumna } from '@/portal/viz'
+import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
+import { SEMAFORO_META } from '@/portal/viz/charts/semaforo-meta'
+import { FACTOR_LABEL, numeroDe, umbralesDe, unidadViz } from './viz-model'
+import { MiniBullet } from './MiniBullet'
 
-const FACTOR_LABEL: Record<FactorIndicador, string> = {
-  LIQUIDEZ: 'Liquidez',
-  SOLVENCIA: 'Solvencia',
-  GESTION: 'Gestión',
-  RENTABILIDAD: 'Rentabilidad',
-}
-
-const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
-  VERDE: 'bg-emerald-soft text-emerald-deep',
-  AMARILLO: 'bg-amber-soft text-amber-deep',
-  ROJO: 'bg-danger-soft text-destructive',
-  NO_DISPONIBLE: 'bg-surface text-ink-500',
-}
+const SEMAFOROS: SemaforoIndicador[] = ['ROJO', 'AMARILLO', 'VERDE', 'NO_DISPONIBLE']
+const RANGO_SEMAFORO: Record<SemaforoIndicador, number> = { ROJO: 0, AMARILLO: 1, VERDE: 2, NO_DISPONIBLE: 3 }
+type Fila = IndicadorCalculado & { disponible: boolean }
 
 export function TodosIndicadoresScreen() {
   const navigate = useNavigate()
@@ -42,6 +38,8 @@ export function TodosIndicadoresScreen() {
   } | null>(null)
   const [recordsApiError, setRecordsApiError] = useState(false)
   const [recordsRetry, setRecordsRetry] = useState(0)
+  const [historial, setHistorial] = useState<{ companyId: string; rows: FinancialIndicatorHistoryRecord[] } | null>(null)
+
 
   useEffect(() => {
     if (companyContextLoading || companyContextUnavailable) return
@@ -91,6 +89,16 @@ export function TodosIndicadoresScreen() {
     return () => { cancelled = true }
   }, [empresaActiva.id, currentRecordId, retry, companyContextLoading, companyContextUnavailable])
 
+  const hayRegistro = Boolean(currentRecordId)
+  useEffect(() => {
+    if (!hayRegistro || companyContextLoading || companyContextUnavailable) return
+    let cancelled = false
+    getCompanyFinancialIndicatorHistory(empresaActiva.id)
+      .then((rows) => { if (!cancelled) setHistorial({ companyId: empresaActiva.id, rows }) })
+      .catch(() => { if (!cancelled) setHistorial(null) })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, hayRegistro, companyContextLoading, companyContextUnavailable])
+
   // Memoize calcularIndicadores result on registro (MUST be unconditional, before early return)
   const indicadores = useMemo(() => {
     if (!registro) return []
@@ -101,15 +109,7 @@ export function TodosIndicadoresScreen() {
       if (!local) return []
       const unavailable = row.valor === null
       const value = unavailable ? 0 : Number(row.valor)
-      const formatted = unavailable
-        ? 'No disponible'
-        : row.unidad === 'PORCENTAJE'
-          ? `${(value * 100).toFixed(1)}%`
-          : row.unidad === 'DIAS'
-            ? `${Math.round(value)} días`
-            : row.unidad === 'VECES'
-              ? `${value.toFixed(2)}x`
-              : value.toFixed(2)
+      const formatted = unavailable ? 'No disponible' : formatValor(value, unidadViz(row.unidad))
       return [{
         ...local,
         nombre: row.nombre,
@@ -152,9 +152,54 @@ export function TodosIndicadoresScreen() {
 
   const indicadoresActuales = persistidos?.recordId === registro.id
 
-  const grupos = (['LIQUIDEZ', 'SOLVENCIA', 'GESTION', 'RENTABILIDAD'] as FactorIndicador[])
-    .map((factor) => ({ factor, items: filtrados.filter((i) => i.factor === factor) }))
-    .filter((g) => g.items.length > 0)
+  const filasHistorial = historial?.companyId === empresaActiva.id
+    ? [...historial.rows].filter((r) => r.estado === 'VIGENTE').sort((x, y) => x.periodo.localeCompare(y.periodo)).slice(-8)
+    : []
+  const serie = (codigo: string) => filasHistorial.map((r) => numeroDe(r.indicadores.find((x) => x.codigo === codigo)?.valor))
+  const filaGuardada = (codigo: string) => (persistidos?.recordId === registro.id ? persistidos.rows.find((r) => r.codigo === codigo) : undefined)
+
+  const columnas: DataTableColumna<Fila>[] = [
+    {
+      id: 'nombre',
+      titulo: 'Indicador',
+      valorOrden: (i) => i.nombre,
+      render: (i) => (
+        <span className="block min-w-[180px]">
+          <span className="block font-semibold text-ink-900">{i.nombre}</span>
+          <span className="text-[12px] text-ink-500">{FACTOR_LABEL[i.factor]}</span>
+        </span>
+      ),
+    },
+    {
+      id: 'valor',
+      titulo: 'Valor',
+      alinear: 'fin',
+      valorOrden: (i) => (i.disponible ? i.valor : null),
+      render: (i) => <span className="num whitespace-nowrap font-semibold text-ink-900">{i.disponible ? i.valorFormateado : '—'}</span>,
+    },
+    {
+      id: 'posicion',
+      titulo: 'Posición en el semáforo',
+      render: (i) => (
+        <MiniBullet
+          valor={i.disponible ? i.valor : null}
+          umbrales={umbralesDe(i.codigo, filaGuardada(i.codigo))}
+          etiqueta={`${i.nombre}: ${i.disponible ? i.valorFormateado : 'sin dato'}`}
+        />
+      ),
+    },
+    {
+      id: 'semaforo',
+      titulo: 'Estado',
+      valorOrden: (i) => RANGO_SEMAFORO[i.semaforo],
+      render: (i) => <SemaforoChip semaforo={i.semaforo} />,
+    },
+    {
+      id: 'tendencia',
+      titulo: 'Tendencia',
+      render: (i) => <div className="w-24"><Sparkline valores={serie(i.codigo)} ariaLabel={`Tendencia de ${i.nombre}`} /></div>,
+    },
+  ]
 
   return (
     <section className="flex flex-col gap-5">
@@ -202,66 +247,38 @@ export function TodosIndicadoresScreen() {
             <option value="RENTABILIDAD">Rentabilidad</option>
           </select>
         </div>
-        <div>
-          <label className="mb-1.5 block text-[11.5px] font-semibold text-ink-500">Semáforo</label>
-          <select
-            value={semaforoFiltro}
-            onChange={(e) => setSemaforoFiltro(e.target.value as typeof semaforoFiltro)}
-            className="min-h-10 rounded-md border border-line bg-card px-2.5 text-[13px]"
-          >
-            <option value="todos">Todos</option>
-            <option value="VERDE">Verde</option>
-            <option value="AMARILLO">Amarillo</option>
-            <option value="ROJO">Rojo</option>
-            <option value="NO_DISPONIBLE">No disponible</option>
-          </select>
-        </div>
       </div>
 
-      {grupos.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line py-10 text-center text-[13.5px] text-ink-500">
-          Ningún indicador coincide con los filtros.
-        </p>
-      ) : (
-        grupos.map((g) => (
-          <section key={g.factor} className="overflow-hidden rounded-xl border border-line bg-card">
-            <h2 className="border-b border-line/70 bg-surface px-4.5 py-3.5 text-[16px] font-semibold">{FACTOR_LABEL[g.factor]}</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-[13px]">
-                <thead>
-                  <tr className="text-left text-ink-500">
-                    <th scope="col" className="px-4.5 py-2.5 text-[11px] font-semibold uppercase">Indicador</th>
-                    <th scope="col" className="px-2 py-2.5 text-right text-[11px] font-semibold uppercase">Valor</th>
-                    <th scope="col" className="px-2 py-2.5 text-[11px] font-semibold uppercase">Unidad</th>
-                    <th scope="col" className="px-2 py-2.5 text-[11px] font-semibold uppercase">Semáforo</th>
-                    <th scope="col" className="px-4.5 py-2.5 text-right text-[11px] font-semibold uppercase">Historial</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {g.items.map((i) => {
-                    return (
-                      <tr key={i.codigo} className="border-t border-line/70">
-                        <td className="px-4.5 py-2.5">
-                          <span className="block font-semibold">{i.nombre}</span>
-                          <span className="font-mono text-[10.5px] text-ink-500">{i.codigo}</span>
-                        </td>
-                        <td className="num px-2 py-2.5 text-right font-semibold">{i.valorFormateado}</td>
-                        <td className="px-2 py-2.5 text-[12.5px] text-ink-700">{i.unidad}</td>
-                        <td className="px-2 py-2.5">
-                          <Badge size="xs" className={SEMAFORO_BADGE[i.semaforo]}>{i.semaforo}</Badge>
-                        </td>
-                        <td className="px-4.5 py-2.5 text-right">
-                          <button type="button" onClick={() => navigate('/app/indicadores/comparar')} className="font-semibold text-navy-600 underline">Comparar periodos</button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ))
-      )}
+      <div role="group" aria-label="Filtrar por semáforo" className="flex flex-wrap gap-2">
+        {(['todos', ...SEMAFOROS] as const).map((k) => {
+          const activo = semaforoFiltro === k
+          const total = k === 'todos' ? indicadores.length : indicadores.filter((i) => i.semaforo === k).length
+          return (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={activo}
+              onClick={() => setSemaforoFiltro(k)}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-[background-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-strong)] active:scale-[0.97] ${activo ? 'border-navy-600 bg-navy-600 text-white' : 'border-line bg-card text-ink-700 hover:bg-surface'}`}
+            >
+              {k !== 'todos' && <span aria-hidden="true" className={`h-2 w-2 rounded-full ${SEMAFORO_META[k].marca}`} />}
+              {k === 'todos' ? 'Todos' : SEMAFORO_META[k].etiqueta}
+              <span className={`num ${activo ? 'text-white/80' : 'text-ink-500'}`}>{total}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <section className="rounded-xl border border-line bg-card p-2 sm:p-3">
+        <DataTable
+          caption={`Indicadores de ${formatPeriodo(registro.periodo)}`}
+          columnas={columnas}
+          filas={filtrados.map((i) => ({ ...i, disponible: i.semaforo !== 'NO_DISPONIBLE' }))}
+          claveFila={(i) => i.codigo}
+          ordenInicial={{ columna: 'semaforo', direccion: 'asc' }}
+          vacio="Ningún indicador coincide con los filtros."
+        />
+      </section>
     </section>
   )
 }

@@ -2,7 +2,6 @@ import type {
   FactorIndicador,
   IndicadorCalculado,
   RegistroFinanciero,
-  SaludFinanciera,
   SemaforoIndicador,
 } from '@/portal/types'
 import { formatPorcentaje } from './formato'
@@ -285,44 +284,10 @@ export function calcularDiagnostico(r: RegistroFinanciero): string[] {
   return lineas
 }
 
-const PESO_FACTOR: Record<FactorIndicador, number> = {
-  LIQUIDEZ: 0.25,
-  SOLVENCIA: 0.25,
-  GESTION: 0.2,
-  RENTABILIDAD: 0.3,
-}
-
-function puntajeSemaforo(semaforo: SemaforoIndicador): number {
-  switch (semaforo) {
-    case 'VERDE':
-      return 100
-    case 'AMARILLO':
-      return 55
-    case 'ROJO':
-      return 15
-    case 'NO_DISPONIBLE':
-      return 0
-  }
-}
-
-export function calcularSaludFinanciera(r: RegistroFinanciero): SaludFinanciera {
-  return calcularSaludDesdeIndicadores(calcularIndicadores(r))
-}
-
-export function calcularSaludDesdeIndicadores(
-  indicadores: Pick<IndicadorCalculado, 'factor' | 'semaforo'>[],
-): SaludFinanciera {
-  const factores = (Object.keys(PESO_FACTOR) as FactorIndicador[]).map((factor) => {
-    const delFactor = indicadores.filter((i) => i.factor === factor)
-    const puntaje = delFactor.length === 0
-      ? 0
-      : delFactor.reduce((suma, i) => suma + puntajeSemaforo(i.semaforo), 0) / delFactor.length
-    return { factor, puntaje, peso: PESO_FACTOR[factor] }
-  })
-  const puntaje = factores.reduce((suma, f) => suma + f.puntaje * f.peso, 0)
-  const etiqueta: SaludFinanciera['etiqueta'] =
-    puntaje >= 80 ? 'Saludable' : puntaje >= 60 ? 'Estable' : puntaje >= 40 ? 'En riesgo' : 'Crítico'
-  return { puntaje, etiqueta, factores }
+/** Umbrales del catálogo local; solo para vistas sin datos guardados (modo Tour). */
+export function umbralesIndicador(codigo: string): { bueno: number; regular: number; mejorSiMayor: boolean } | null {
+  const def = CATALOGO_INDICADORES.find((d) => d.codigo === codigo)
+  return def ? { bueno: def.bueno, regular: def.regular, mejorSiMayor: def.mejorSiMayor } : null
 }
 
 export type DescripcionIndicador = Pick<IndicadorCalculado, 'codigo' | 'factor' | 'nombre' | 'unidad' | 'mejorSiMayor'>

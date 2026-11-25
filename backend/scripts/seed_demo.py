@@ -142,6 +142,7 @@ KEEP_TABLES = (
     "estructura_societaria",
     "indicador",
     "magnitud_derivada",
+    "metodologia_salud",
     "modulo",
     "obligacion",
     "permiso",

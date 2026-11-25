@@ -9,27 +9,11 @@ import {
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatPeriodo } from '@/portal/financiero/formato'
 import { Card } from '@/portal/components/Card'
-import { Badge } from '@/portal/components/Badge'
+import { DataTable, DumbbellChart, formatDelta, formatValor, type DataTableColumna } from '@/portal/viz'
+import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
+import { FACTORES, numeroDe, semaforoDe, unidadViz } from './viz-model'
 
-function formatValue(value: string | null, unit: string | null): string {
-  if (value === null) return 'No disponible'
-  const number = Number(value)
-  if (!Number.isFinite(number)) return 'No disponible'
-  if (unit === 'PORCENTAJE') return `${(number * 100).toFixed(1)}%`
-  if (unit === 'DIAS') return `${Math.round(number)} días`
-  if (unit === 'VECES') return `${number.toFixed(2)}x`
-  return number.toFixed(2)
-}
-
-function formatDifference(value: string | null, unit: string | null): string {
-  if (value === null) return 'No disponible'
-  const number = Number(value)
-  if (!Number.isFinite(number)) return 'No disponible'
-  const sign = number > 0 ? '+' : ''
-  if (unit === 'PORCENTAJE') return `${sign}${(number * 100).toFixed(1)} pp`
-  if (unit === 'DIAS') return `${sign}${Math.round(number)} días`
-  return `${sign}${number.toFixed(2)}`
-}
+type FilaComparacion = FinancialIndicatorComparison['indicadores'][number]
 
 function formatBenchmark(row: FinancialIndicatorComparison['indicadores'][number]): string {
   const benchmark = row.benchmark
@@ -197,52 +181,90 @@ export function CompararIndicadoresScreen() {
           Reintentar comparación
         </button>
       )}
-      {comparison && (
-        <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Indicadores guardados y referencia sectorial</h2>
-          <p className="mt-1 text-[12px] text-ink-500">El benchmark usa el cluster, tamaño y vigencia del periodo B. No extrapolamos valores fuera de P10–P90.</p>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[900px] border-collapse text-[13px]">
-              <thead>
-                <tr className="text-left text-ink-500">
-                  <th scope="col" className="px-2 py-2 text-[11px] font-semibold uppercase">Indicador</th>
-                  <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Periodo A</th>
-                  <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Periodo B</th>
-                  <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Variación</th>
-                  <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Cambio %</th>
-                  <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Semáforo B</th>
-                  <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Referencia sectorial B</th>
-                </tr>
-              </thead>
-              <tbody>
-                {comparison.indicadores.map((row) => {
-                  return (
-                    <tr key={row.codigo} className="border-t border-line/70">
-                      <td className="px-2 py-2">
-                        <span className="block font-medium">{row.nombre}</span>
-                        <span className="font-mono text-[10.5px] text-ink-500">{row.codigo}</span>
-                      </td>
-                      <td className="num px-2 py-2 text-right">{formatValue(row.a.valor, row.unidad)}</td>
-                      <td className="num px-2 py-2 text-right font-semibold">{formatValue(row.b.valor, row.unidad)}</td>
-                      <td className="num px-2 py-2 text-right">{formatDifference(row.variacion, row.unidad)}</td>
-                      <td className="num px-2 py-2 text-right">{row.variacion_porcentual === null ? 'No disponible' : `${(Number(row.variacion_porcentual) * 100).toFixed(1)}%`}</td>
-                      <td className="px-2 py-2 text-right">
-                        <Badge size="xs" className={row.b.semaforo === 'VERDE' ? 'bg-emerald-soft text-emerald-deep' : row.b.semaforo === 'AMARILLO' ? 'bg-amber-soft text-amber-deep' : row.b.semaforo === 'ROJO' ? 'bg-danger-soft text-destructive' : 'bg-surface text-ink-500'}>
-                          {row.b.semaforo ?? 'No disponible'}
-                        </Badge>
-                      </td>
-                      <td className="px-2 py-2 text-right text-ink-700">
-                        <span className="block">{formatBenchmark(row)}</span>
-                        {row.benchmark && <span className="block text-[10.5px] text-ink-500">{row.benchmark.fuente} · {formatPeriodo(row.benchmark.periodo_referencia)}</span>}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+      {comparison && <ResultadoComparacion comparison={comparison} etiquetaA={etiqueta(idA)} etiquetaB={etiqueta(idB)} />}
     </section>
+  )
+}
+
+function ResultadoComparacion({
+  comparison,
+  etiquetaA,
+  etiquetaB,
+}: {
+  comparison: FinancialIndicatorComparison
+  etiquetaA: string
+  etiquetaB: string
+}) {
+  const hayBenchmark = comparison.indicadores.some((row) => row.benchmark !== null)
+  const columnas: DataTableColumna<FilaComparacion>[] = [
+    {
+      id: 'indicador',
+      titulo: 'Indicador',
+      valorOrden: (row) => row.nombre,
+      render: (row) => <span className="font-medium text-ink-900">{row.nombre}</span>,
+    },
+    { id: 'a', titulo: 'Periodo A', alinear: 'fin', valorOrden: (row) => numeroDe(row.a.valor), render: (row) => <span className="num">{formatValor(numeroDe(row.a.valor), unidadViz(row.unidad))}</span> },
+    { id: 'b', titulo: 'Periodo B', alinear: 'fin', valorOrden: (row) => numeroDe(row.b.valor), render: (row) => <span className="num font-semibold">{formatValor(numeroDe(row.b.valor), unidadViz(row.unidad))}</span> },
+    {
+      id: 'variacion',
+      titulo: 'Variación',
+      alinear: 'fin',
+      valorOrden: (row) => numeroDe(row.variacion_porcentual),
+      render: (row) => {
+        const v = numeroDe(row.variacion)
+        const pct = numeroDe(row.variacion_porcentual)
+        if (v === null) return <span className="text-ink-500">—</span>
+        return (
+          <span className="num">
+            {formatDelta({ valor: v }, unidadViz(row.unidad))}
+            {pct !== null && <span className="ml-1 text-ink-500">({formatDelta({ valor: pct }, 'PORCENTAJE').replace('pp', '%')})</span>}
+          </span>
+        )
+      },
+    },
+    { id: 'semaforo', titulo: 'Semáforo B', render: (row) => <SemaforoChip semaforo={semaforoDe(row.b.valor, row.b.semaforo)} /> },
+  ]
+  if (hayBenchmark) {
+    columnas.push({
+      id: 'benchmark',
+      titulo: 'Referencia sectorial B',
+      alinear: 'fin',
+      render: (row) => (
+        <span className="text-ink-700">
+          <span className="block">{formatBenchmark(row)}</span>
+          {row.benchmark && <span className="block text-[11px] text-ink-500">{row.benchmark.fuente} · {formatPeriodo(row.benchmark.periodo_referencia)}</span>}
+        </span>
+      ),
+    })
+  }
+
+  return (
+    <>
+      <Card as="section" padding="lg" aria-labelledby="dumbbell-titulo">
+        <h2 id="dumbbell-titulo" className="text-[16px] font-semibold">Qué cambió entre los dos periodos</h2>
+        <p className="mt-1 text-[13px] text-ink-500">Variación de cada indicador respecto a {etiquetaA}, en una escala común. El color dice si el cambio es bueno para la empresa.</p>
+        <div className="mt-4">
+          <DumbbellChart
+            etiquetaA={etiquetaA}
+            etiquetaB={etiquetaB}
+            filas={FACTORES.flatMap((factor) => comparison.indicadores.filter((row) => row.factor === factor)).map((row) => ({
+              id: row.codigo,
+              nombre: row.nombre,
+              a: numeroDe(row.a.valor),
+              b: numeroDe(row.b.valor),
+              unidad: unidadViz(row.unidad),
+              mejorSiMayor: row.mejor_si_mayor,
+            }))}
+          />
+        </div>
+      </Card>
+      <Card as="section" padding="lg">
+        <h2 className="text-[16px] font-semibold">Detalle por indicador</h2>
+        {hayBenchmark && <p className="mt-1 text-[12px] text-ink-500">El benchmark usa el cluster, tamaño y vigencia del periodo B. No extrapolamos valores fuera de P10–P90.</p>}
+        <div className="mt-3">
+          <DataTable caption="Indicadores del periodo A y B" columnas={columnas} filas={comparison.indicadores} claveFila={(row) => row.codigo} />
+        </div>
+      </Card>
+    </>
   )
 }

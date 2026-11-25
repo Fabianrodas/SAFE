@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  getCompanyDiagnostic,
   getCompanyFinancialIndicators,
   getCompanyFinancialIndicatorHistory,
   getCompanyFinancialRecordComparison,
   getMyFinancialRecords,
+  type CompanyDiagnostic,
   type FinancialDraftRecord,
   type FinancialIndicatorComparison,
   type FinancialIndicatorHistoryRecord,
@@ -12,56 +14,24 @@ import {
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { useIndicadoresPrincipales } from './useIndicadoresPrincipales'
-import type { FactorIndicador, IndicadorCalculado } from '@/portal/types'
-import { calcularIndicadores, calcularSaludDesdeIndicadores, calcularSaludFinanciera } from '@/portal/financiero/calculo'
-import { formatPeriodo, formatPorcentaje } from '@/portal/financiero/formato'
+import type { FactorIndicador } from '@/portal/types'
+import { calcularIndicadores } from '@/portal/financiero/calculo'
+import { formatPeriodo } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
-import { DESCRIPCION_INDICADOR } from './descripciones'
-import { RentabilidadHistoricaChart } from './RentabilidadHistoricaChart'
-import { LiquidezHistoricaChart } from './LiquidezHistoricaChart'
-import { Droplet, Gauge, HelpCircle, ShieldCheck, TrendingUp, TriangleAlert } from 'lucide-react'
+import { diagnosticoTour } from '@/portal/data/semilla-indicadores'
+import { BulletIndicator, SmallMultiples, formatValor } from '@/portal/viz'
+import { TriangleAlert } from 'lucide-react'
 import { AlertBox } from '@/portal/components/AlertBox'
 import { SeverityIcon } from '@/portal/components/SeverityIcon'
 import { Card } from '@/portal/components/Card'
-
-const FACTOR_LABEL: Record<FactorIndicador, string> = {
-  LIQUIDEZ: 'Liquidez',
-  SOLVENCIA: 'Solvencia',
-  GESTION: 'Gestión',
-  RENTABILIDAD: 'Rentabilidad',
-}
-
-const FACTOR_ICON: Record<FactorIndicador, typeof TrendingUp> = {
-  LIQUIDEZ: Droplet,
-  SOLVENCIA: ShieldCheck,
-  GESTION: Gauge,
-  RENTABILIDAD: TrendingUp,
-}
-
+import { SaludFinancieraCard } from './SaludFinancieraCard'
+import { numeroDe, umbralesDe, unidadViz } from './viz-model'
 
 const ESPECIALIDAD_POR_FACTOR: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Contador',
   SOLVENCIA: 'Asesor financiero',
   GESTION: 'Contador',
   RENTABILIDAD: 'Asesor financiero',
-}
-
-function formatVariacion(dif: number, unidad: IndicadorCalculado['unidad']): string {
-  switch (unidad) {
-    case 'PORCENTAJE':
-      return `${dif >= 0 ? '+' : ''}${(dif * 100).toFixed(1)} pp`
-    case 'DIAS':
-      return `${dif >= 0 ? '+' : ''}${Math.round(dif)} días`
-    default:
-      return `${dif >= 0 ? '+' : ''}${dif.toFixed(2)}`
-  }
-}
-
-function colorPuntaje(puntaje: number): string {
-  if (puntaje >= 80) return 'bg-emerald-brand'
-  if (puntaje >= 60) return 'bg-navy-500'
-  if (puntaje >= 40) return 'bg-amber-brand'
-  return 'bg-destructive'
 }
 
 export function IndicadoresScreen() {
@@ -71,6 +41,7 @@ export function IndicadoresScreen() {
     registrosFinancieros,
     companyContextLoading,
     companyContextUnavailable,
+    isReadOnlyTour,
   } = usePortalData()
   const { codigos: codigosPrincipales } = useIndicadoresPrincipales()
 
@@ -175,9 +146,6 @@ export function IndicadoresScreen() {
   const comparisonKey = previousRecordId && selectedRecordId
     ? `${empresaActiva.id}:${previousRecordId}:${selectedRecordId}`
     : ''
-  const comparisonLoading = Boolean(
-    anterior && comparacionPersistida?.key !== comparisonKey && !comparisonApiError,
-  )
   useEffect(() => {
     if (!previousRecordId || !selectedRecordId || previousRecordId === selectedRecordId) return
     let cancelled = false
@@ -193,6 +161,24 @@ export function IndicadoresScreen() {
       })
     return () => { cancelled = true }
   }, [empresaActiva.id, previousRecordId, selectedRecordId, comparisonKey, comparisonRetry])
+
+  const [diagnostico, setDiagnostico] = useState<{ companyId: string; value: CompanyDiagnostic } | null>(null)
+  const [diagnosticoError, setDiagnosticoError] = useState(false)
+  const [diagnosticoRetry, setDiagnosticoRetry] = useState(0)
+  const hayRegistro = Boolean(selectedRecordId)
+  useEffect(() => {
+    if (isReadOnlyTour || !hayRegistro || companyContextLoading || companyContextUnavailable) return
+    let cancelled = false
+    getCompanyDiagnostic(empresaActiva.id)
+      .then((value) => {
+        if (!cancelled) {
+          setDiagnostico({ companyId: empresaActiva.id, value })
+          setDiagnosticoError(false)
+        }
+      })
+      .catch(() => { if (!cancelled) setDiagnosticoError(true) })
+    return () => { cancelled = true }
+  }, [empresaActiva.id, isReadOnlyTour, hayRegistro, companyContextLoading, companyContextUnavailable, diagnosticoRetry])
 
   if (!registro) {
     return (
@@ -230,15 +216,7 @@ export function IndicadoresScreen() {
         const local = indicadoresLocales.find((item) => item.codigo === row.codigo)
         if (!local) return []
         const valor = row.valor === null ? local.valor : Number(row.valor)
-        const valorFormateado = row.valor === null
-          ? 'No disponible'
-          : row.unidad === 'PORCENTAJE'
-            ? formatPorcentaje(valor)
-            : row.unidad === 'DIAS'
-              ? `${Math.round(valor)} días`
-              : row.unidad === 'VECES'
-                ? `${valor.toFixed(2)}x`
-                : valor.toFixed(2)
+        const valorFormateado = row.valor === null ? 'No disponible' : formatValor(valor, unidadViz(row.unidad))
         return [{
           ...local,
           valor,
@@ -254,31 +232,19 @@ export function IndicadoresScreen() {
     .map((codigo) => indicadores.find((i) => i.codigo === codigo))
     .filter((i): i is NonNullable<typeof i> => Boolean(i))
 
-  const variacionTexto = (codigo: string, mejorSiMayor: boolean, unidad: IndicadorCalculado['unidad'], unavailable = false) => {
-    if (unavailable) return { texto: 'No disponible', fg: 'text-ink-500' }
-    if (!anterior) return { texto: 'Sin periodo anterior', fg: 'text-ink-500' }
-    if (comparisonLoading) return { texto: 'Cargando variación histórica…', fg: 'text-ink-500' }
-    const comparison = comparacionPersistida?.key === comparisonKey
-      ? comparacionPersistida.value.indicadores.find((row) => row.codigo === codigo)
-      : undefined
-    if (!comparison || comparison.variacion === null) {
-      return { texto: 'No disponible', fg: 'text-ink-500' }
-    }
-    const dif = Number(comparison.variacion)
-    if (!Number.isFinite(dif)) return { texto: 'No disponible', fg: 'text-ink-500' }
-    const favorable = mejorSiMayor ? dif >= 0 : dif <= 0
-    return {
-      texto: `${formatVariacion(dif, unidad)} vs. periodo anterior`,
-      fg: favorable ? 'text-emerald-deep' : 'text-destructive',
-    }
+  const filaPersistida = (codigo: string) => persistedRows?.find((row) => row.codigo === codigo)
+  const comparacion = comparacionPersistida?.key === comparisonKey ? comparacionPersistida.value : null
+  const valorAnterior = (codigo: string): number | null => {
+    const fila = comparacion?.indicadores.find((row) => row.codigo === codigo)
+    return fila ? numeroDe(fila.a.valor) : null
   }
-
-  const salud = persistedRows
-    ? calcularSaludDesdeIndicadores(persistedRows.map((row) => ({
-        factor: row.factor,
-        semaforo: row.semaforo ?? 'NO_DISPONIBLE',
-      })))
-    : calcularSaludFinanciera(registro)
+  const diagnosticoVisible = isReadOnlyTour
+    ? diagnosticoTour(empresaActiva.id, registro.periodo, indicadores)
+    : diagnostico?.companyId === empresaActiva.id ? diagnostico.value : null
+  const historial = historyPersisted?.companyId === empresaActiva.id
+    ? [...historyPersisted.rows].filter((r) => r.estado === 'VIGENTE').sort((x, y) => x.periodo.localeCompare(y.periodo))
+    : []
+  const periodosHistorial = historial.map((r) => r.periodo)
   const rojos = indicadores.filter((i) => i.semaforo === 'ROJO')
   const amarillos = indicadores.filter((i) => i.semaforo === 'AMARILLO').slice(0, 3)
   const irAMarketplace = () => navigate('/app/marketplace')
@@ -319,13 +285,6 @@ export function IndicadoresScreen() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <h2 className="text-[18px] font-semibold">Indicadores principales</h2>
-        <button type="button" onClick={() => navigate('/app/indicadores/todos')} className="text-[13px] font-semibold text-navy-500">
-          Ver todos los indicadores
-        </button>
-      </div>
-
       {(registrosApiError || historyApiError || comparisonApiError || indicadoresApiErrorRecordId === registro.id) && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <span>{registrosApiError
@@ -351,69 +310,58 @@ export function IndicadoresScreen() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        {principales.map((i) => {
-          const unavailable = i.semaforo === 'NO_DISPONIBLE'
-          const variacion = variacionTexto(i.codigo, i.mejorSiMayor, i.unidad, unavailable)
-          const FactorIcon = FACTOR_ICON[i.factor]
-          const numeroColor =
-            unavailable ? 'text-ink-500' : i.semaforo === 'VERDE' ? 'text-emerald-deep' : i.semaforo === 'AMARILLO' ? 'text-amber-deep' : 'text-destructive'
-          return (
-            <Card key={i.codigo} padding="lg" className="flex min-h-[168px] flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <FactorIcon className="h-4.5 w-4.5 shrink-0 text-navy-600" aria-hidden="true" />
-                  <h3 className="truncate text-base font-semibold leading-tight">{i.nombre}</h3>
-                </div>
-                <button
-                  type="button"
-                  title={DESCRIPCION_INDICADOR[i.codigo]}
-                  aria-label={`Qué es ${i.nombre}`}
-                  className="shrink-0 text-ink-500"
-                >
-                  <HelpCircle className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <span className={`num font-display text-[32px] font-bold leading-none ${numeroColor}`}>
-                {i.valorFormateado}
-              </span>
-              <span className={`text-[13px] font-semibold text-ink-700`}>{variacion.texto}</span>
-              <button
-                type="button"
-                onClick={() => navigate('/app/indicadores/todos')}
-                className="mt-2 w-fit text-[13px] font-semibold text-navy-700 underline"
-              >
-                Ver más
-              </button>
-            </Card>
-          )
-        })}
+      <SaludFinancieraCard
+        diagnostico={diagnosticoVisible}
+        cargando={!isReadOnlyTour && diagnosticoVisible === null && !diagnosticoError}
+        error={!isReadOnlyTour && diagnosticoError}
+        onReintentar={() => setDiagnosticoRetry((attempt) => attempt + 1)}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <h2 className="text-[18px] font-semibold">Indicadores principales</h2>
+        <button type="button" onClick={() => navigate('/app/indicadores/todos')} className="min-h-10 text-[13px] font-semibold text-navy-600">
+          Ver todos los indicadores
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <RentabilidadHistoricaChart historial={historyPersisted?.companyId === empresaActiva.id ? historyPersisted.rows : []} />
-        <LiquidezHistoricaChart historial={historyPersisted?.companyId === empresaActiva.id ? historyPersisted.rows : []} />
-      </div>
+      <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        {principales.map((i) => (
+          <li key={i.codigo}>
+            <BulletIndicator
+              codigo={i.codigo}
+              nombre={i.nombre}
+              valor={i.semaforo === 'NO_DISPONIBLE' ? null : i.valor}
+              unidad={unidadViz(i.unidad)}
+              semaforo={i.semaforo}
+              umbrales={umbralesDe(i.codigo, filaPersistida(i.codigo))}
+              anterior={anterior ? valorAnterior(i.codigo) : null}
+            />
+          </li>
+        ))}
+      </ul>
 
-      <Card as="section" padding="lg">
-        <div className="flex flex-wrap items-baseline gap-3">
-          <h2 className="text-[16px] font-semibold">Salud financiera</h2>
-          <span className="num font-display text-[26px] font-bold">{Math.round(salud.puntaje)}</span>
-          <span className="text-[13px] text-ink-700">{salud.etiqueta}</span>
+      <section aria-labelledby="historico-titulo" className="flex flex-col gap-3">
+        <div>
+          <h2 id="historico-titulo" className="text-[18px] font-semibold">Evolución de los indicadores principales</h2>
+          <p className="mt-0.5 text-[13px] text-ink-500">Cada gráfico usa su propia escala. Pasa el cursor o usa las flechas para ver cada periodo.</p>
         </div>
-        <div className="mt-3.5 flex flex-col gap-2.5">
-          {salud.factores.map((f) => (
-            <div key={f.factor} className="flex items-center gap-3">
-              <span className="w-[100px] flex-none text-[12.5px] font-semibold">{FACTOR_LABEL[f.factor]}</span>
-              <span className="h-[9px] flex-1 overflow-hidden rounded-full bg-surface">
-                <span className={`block h-full rounded-full ${colorPuntaje(f.puntaje)}`} style={{ width: `${Math.round(f.puntaje)}%` }} />
-              </span>
-              <span className="num w-10 flex-none text-right text-[12.5px] font-semibold">{Math.round(f.puntaje)}</span>
-              <span className="w-11 flex-none text-right text-[11.5px] text-ink-500">{Math.round(f.peso * 100)}%</span>
-            </div>
-          ))}
-        </div>
-      </Card>
+        {isReadOnlyTour ? (
+          <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-[13px] text-ink-500">El historial guardado no está disponible en el modo demostración.</p>
+        ) : historyPersisted?.companyId !== empresaActiva.id && !historyApiError ? (
+          <p role="status" className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-[13px] text-ink-500">Cargando historial…</p>
+        ) : (
+          <SmallMultiples
+            columnas={principales.length >= 4 ? 4 : 3}
+            periodos={periodosHistorial}
+            items={principales.map((i) => ({
+              codigo: i.codigo,
+              nombre: i.nombre,
+              unidad: unidadViz(i.unidad),
+              valores: historial.map((r) => numeroDe(r.indicadores.find((x) => x.codigo === i.codigo)?.valor)),
+            }))}
+          />
+        )}
+      </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card as="section" padding="lg">
