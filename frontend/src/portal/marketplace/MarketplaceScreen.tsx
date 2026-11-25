@@ -1,10 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowUpDown,
+  CalendarCheck,
   ChevronDown,
   ClipboardList,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
+  Star,
   Users,
   X,
 } from 'lucide-react'
@@ -195,40 +198,61 @@ export function MarketplaceScreen() {
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3.5">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight">Marketplace de profesionales</h1>
-          <p className="mt-1.5 text-[14.5px] text-ink-700">
-            Contadores, abogados y asesores financieros verificados para acompañar a tu empresa.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate('/app/marketplace/solicitudes')}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-white"
-        >
-          <ClipboardList className="size-4" aria-hidden="true" />
-          Mis solicitudes
-        </button>
-      </header>
+      <header className="hero-gradient relative overflow-hidden rounded-2xl px-5 py-6 text-white shadow-[var(--shadow-float)] sm:px-8 sm:py-8">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-emerald-brand/25 blur-3xl" />
+        <span aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-navy-500/40 blur-3xl" />
 
-      <div className="flex flex-col gap-3">
-        <div className="relative">
+        <div className="relative flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-emerald-brand">Marketplace</p>
+            <h1 className="mt-1.5 text-[28px] font-bold leading-tight sm:text-[32px]">Marketplace de profesionales</h1>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-white/80">
+              Contadores, abogados y asesores financieros verificados para acompañar a tu empresa.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/app/marketplace/solicitudes')}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            <ClipboardList className="size-4" aria-hidden="true" />
+            Mis solicitudes
+          </button>
+        </div>
+
+        <div className="relative mt-6">
           <h2 id="marketplace-filtros" className="sr-only">Buscar y filtrar profesionales</h2>
           <label htmlFor="marketplace-busqueda" className="sr-only">
             Buscar por nombre, especialidad o palabra clave
           </label>
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink-500" aria-hidden="true" />
           <input
             id="marketplace-busqueda"
             type="search"
             value={filtros.busqueda}
             onChange={(event) => actualizarFiltros({ busqueda: event.target.value })}
             placeholder="Buscar por nombre, especialidad o palabra clave"
-            className="min-h-11 w-full rounded-lg border border-line bg-card pl-10.5 pr-3.5 text-[14px] text-ink-900 placeholder:text-ink-500 focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/25"
+            className="min-h-13 w-full rounded-xl border border-transparent bg-card pl-12 pr-4 text-[15px] text-ink-900 shadow-[var(--shadow-card)] placeholder:text-ink-500 focus:outline-none focus:ring-4 focus:ring-emerald-brand/40"
           />
         </div>
 
+        <ul className="relative mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-white/85">
+          <li className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="size-4 text-emerald-brand" aria-hidden="true" />
+            Perfiles verificados por SAFE
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <Star className="size-4 fill-amber-brand text-amber-brand" aria-hidden="true" />
+            Reseñas de empresas reales
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <CalendarCheck className="size-4 text-emerald-brand" aria-hidden="true" />
+            Agenda y pago en un solo lugar
+          </li>
+        </ul>
+      </header>
+
+      <div className="flex flex-col gap-3">
       <div
         role="group"
         aria-label="Filtros"
