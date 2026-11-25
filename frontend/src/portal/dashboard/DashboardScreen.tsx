@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { RotateCcw, TriangleAlert } from 'lucide-react'
+import { ArrowRight, FlaskConical, Plus, RotateCcw, TriangleAlert } from 'lucide-react'
 import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
@@ -12,16 +12,84 @@ import { ObligacionesPanel } from './ObligacionesPanel'
 import { EvidenciaDiagnostico } from './EvidenciaDiagnostico'
 import { AYUDA_DASHBOARD } from './ayudas-campos'
 
-function Saludo({ nombre, empresa, periodo }: { nombre: string; empresa: string; periodo?: string | null }) {
+function Saludo({
+  nombre,
+  empresa,
+  periodo,
+  acciones = false,
+}: {
+  nombre: string
+  empresa: string
+  periodo?: string | null
+  acciones?: boolean
+}) {
+  const navigate = useNavigate()
   return (
-    <header>
-      <h1 className="font-display text-[28px] font-bold leading-tight text-ink-900">Hola, {nombre}</h1>
-      <p className="mt-1 max-w-[62ch] text-[15px] leading-relaxed text-ink-700">
-        {periodo
-          ? <>Así está {empresa} al cierre de <span className="font-medium text-ink-900">{formatMesLargo(periodo)}</span>.</>
-          : <>Este es el estado financiero y tributario de {empresa} hoy.</>}
-      </p>
+    <header className="flex flex-wrap items-end justify-between gap-3.5">
+      <div>
+        <h1 className="font-display text-[28px] font-bold leading-tight text-ink-900">Hola, {nombre}</h1>
+        <p className="mt-1 max-w-[62ch] text-[15px] leading-relaxed text-ink-700">
+          {periodo
+            ? <>Así está {empresa} al cierre de <span className="font-medium text-ink-900">{formatMesLargo(periodo)}</span>.</>
+            : <>Este es el estado financiero y tributario de {empresa} hoy.</>}
+        </p>
+      </div>
+      {acciones && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/app/simulador')}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line bg-card px-3.5 text-[13.5px] font-semibold text-ink-700 transition-colors hover:bg-surface"
+          >
+            <FlaskConical className="size-4" aria-hidden="true" />
+            Simular escenario
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/app/financiero/nuevo')}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-navy-600 px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-navy-700"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Cargar periodo
+          </button>
+        </div>
+      )}
     </header>
+  )
+}
+
+/** Lo único que exige acción hoy: una obligación vencida. Aparece solo si existe. */
+function AvisoVencidas({ dashboard, hoy }: { dashboard: CompanyDashboard; hoy: Date }) {
+  const navigate = useNavigate()
+  const vencidas = obligacionesDashboard(dashboard, hoy).filter((o) => o.estado === 'VENCIDA')
+  if (vencidas.length === 0) return null
+  const primera = vencidas[0]!
+  const dias = Math.abs(primera.dias)
+  return (
+    <section
+      aria-label="Obligaciones vencidas"
+      className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3.5"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-destructive/15 text-destructive" aria-hidden="true">
+        <TriangleAlert className="size-4.5" />
+      </span>
+      <div className="min-w-0 flex-1 basis-[min(100%,16rem)]">
+        <p className="text-[14px] font-semibold text-ink-900">
+          {vencidas.length === 1 ? 'Tienes una obligación vencida' : `Tienes ${vencidas.length} obligaciones vencidas`}
+        </p>
+        <p className="text-[13px] text-ink-700">
+          {primera.nombre} venció hace {dias} {dias === 1 ? 'día' : 'días'} ({primera.vence}).
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => navigate('/app/obligaciones')}
+        className="inline-flex min-h-10 w-full items-center justify-center gap-1 rounded-lg bg-destructive px-3.5 text-[13px] font-semibold text-white hover:opacity-90 sm:w-auto"
+      >
+        Revisar obligaciones
+        <ArrowRight className="size-4" aria-hidden="true" />
+      </button>
+    </section>
   )
 }
 
@@ -60,7 +128,7 @@ function AvisoError({ titulo, texto, accion, onReintentar, nombreAccesible }: {
 /** Esqueleto con la forma final del dashboard: sin saltos de layout al llegar los datos (H9). */
 function DashboardCargando({ nombre }: { nombre: string }) {
   return (
-    <section role="status" aria-label="Cargando el resumen" className="flex flex-col gap-6">
+    <section data-motion="propio" role="status" aria-label="Cargando el resumen" className="flex flex-col gap-6">
       <Saludo nombre={nombre} empresa="tu empresa" />
       <HealthHero estado="SIN_DATOS" puntaje={null} conteo={{ VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0 }} cargando />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -245,8 +313,9 @@ export function DashboardScreen() {
 
   if (tour) {
     return (
-      <section className="flex flex-col gap-6">
+      <section data-motion="propio" className="flex flex-col gap-6">
         <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={tour.dashboard.financial.latest_period} />
+        <AvisoVencidas dashboard={tour.dashboard} hoy={hoy} />
         <BloqueSalud diagnostico={tour.diagnostico} cargando={false} />
         <Contenido dashboard={tour.dashboard} diagnostico={tour.diagnostico} diagnosticoCargando={false} hoy={hoy} />
       </section>
@@ -261,8 +330,9 @@ export function DashboardScreen() {
   if (!current && !failed) return <DashboardCargando nombre={firstName} />
 
   return (
-    <section className="flex flex-col gap-6">
-      <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={current?.financial.latest_period} />
+    <section data-motion="propio" className="flex flex-col gap-6">
+      <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={current?.financial.latest_period} acciones />
+      {!failed && current && <AvisoVencidas dashboard={current} hoy={hoy} />}
 
       {diagnosticFailed && (
         <AvisoError

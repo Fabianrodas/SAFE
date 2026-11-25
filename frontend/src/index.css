@@ -510,6 +510,11 @@
 .portal-page-enter > * > *:nth-child(5) { animation-delay: 160ms; }
 .portal-page-enter > * > *:nth-child(n + 6) { animation-delay: 200ms; }
 
+/* Las vistas que ya animan con su propio Reveal (motion) no reciben la cascada genérica. */
+.portal-page-enter > [data-motion='propio'] > * {
+  animation: none;
+}
+
 /* Cascada para grillas de tarjetas que aparecen juntas. */
 .stagger-children > * {
   animation: safe-rise 260ms var(--ease-out) backwards;
