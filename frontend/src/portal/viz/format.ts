@@ -79,10 +79,27 @@ export function formatEje(valor: number, unidad: UnidadValor): string {
   }
 }
 
-/** Cambio contra el periodo anterior: "+1,2 pp", "−0,03 veces", "+$600", "+4 días". */
+/** Valor del cambio redondeado a la precisión con la que se muestra. */
+function redondearDelta(valor: number, unidad: UnidadValor): number {
+  switch (unidad) {
+    case 'MONEDA':
+    case 'DIAS':
+      return Math.round(valor)
+    case 'PORCENTAJE':
+      return Math.round(valor * 1000) / 1000
+    case 'VECES':
+    case 'NUMERO':
+      return Math.round(valor * 100) / 100
+  }
+}
+
+/**
+ * Cambio contra el periodo anterior: "+1,2 pp", "−0,03 veces", "+$600", "+4 días".
+ * El signo sale del valor ya redondeado: un cambio que se muestra como cero no lleva signo.
+ */
 export function formatDelta(delta: Pick<Delta, 'valor'>, unidad: UnidadValor): string {
-  const { valor } = delta
-  if (!Number.isFinite(valor)) return SIN_DATO
+  if (!Number.isFinite(delta.valor)) return SIN_DATO
+  const valor = redondearDelta(delta.valor, unidad)
   const abs = Math.abs(valor)
   const s = signo(valor)
   switch (unidad) {
@@ -92,10 +109,8 @@ export function formatDelta(delta: Pick<Delta, 'valor'>, unidad: UnidadValor): s
       return `${s}${decimal1.format(abs * 100)} pp`
     case 'VECES':
       return `${s}${decimal2.format(abs)} veces`
-    case 'DIAS': {
-      const dias = Math.round(abs)
-      return `${s}${entero.format(dias)} ${dias === 1 ? 'día' : 'días'}`
-    }
+    case 'DIAS':
+      return `${s}${entero.format(abs)} ${abs === 1 ? 'día' : 'días'}`
     case 'NUMERO':
       return `${s}${numero.format(abs)}`
   }

@@ -155,18 +155,45 @@ export function celdasSemaforo(diagnostico: CompanyDiagnostic | null): SemaforoC
   })
 }
 
+const ETIQUETAS_PUNTAJE = ['Saludable', 'Estable', 'En riesgo', 'Crítico'] as const
+
+/**
+ * Salud financiera tal como la calcula el backend: conteo, etiqueta y factores vienen
+ * de `/diagnostic` (fuente única). Solo se cuenta la evidencia como respaldo si la
+ * respuesta no trae `semaphore_counts`.
+ */
 export function saludFinanciera(diagnostico: CompanyDiagnostic | null): HealthHeroProps {
   const conteo: ConteoSemaforo = { VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0 }
-  for (const celda of celdasSemaforo(diagnostico)) conteo[celda.semaforo] += 1
+  const delBackend = diagnostico?.semaphore_counts
+  if (delBackend) {
+    conteo.VERDE = delBackend.verde
+    conteo.AMARILLO = delBackend.amarillo
+    conteo.ROJO = delBackend.rojo
+    conteo.NO_DISPONIBLE = delBackend.no_disponible
+  } else {
+    for (const celda of celdasSemaforo(diagnostico)) conteo[celda.semaforo] += 1
+  }
+
   const puntaje = aNumero(diagnostico?.score)
   const estado: HealthHeroProps['estado'] = !diagnostico || diagnostico.status === 'NO_FINANCIAL_DATA'
     ? 'SIN_DATOS'
-    : diagnostico.status === 'REGLAS_NO_VALIDADA' || puntaje === null
-      ? 'REGLAS_NO_VALIDADA'
-      : 'CALCULADO'
+    : diagnostico.status === 'CALCULADO' && puntaje !== null
+      ? 'CALCULADO'
+      : 'REGLAS_NO_VALIDADA'
+  const calculado = estado === 'CALCULADO'
+
   return {
     estado,
-    puntaje: estado === 'CALCULADO' ? puntaje : null,
+    puntaje: calculado ? puntaje : null,
+    etiqueta: calculado && diagnostico?.score_label && (ETIQUETAS_PUNTAJE as readonly string[]).includes(diagnostico.score_label)
+      ? diagnostico.score_label
+      : undefined,
+    factores: calculado
+      ? (diagnostico?.factors ?? []).flatMap((f) => {
+          const factor = aFactor(f.factor)
+          return factor ? [{ factor, puntaje: aNumero(f.score) }] : []
+        })
+      : [],
     conteo,
     periodo: diagnostico?.financial_record?.periodo,
   }

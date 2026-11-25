@@ -119,9 +119,21 @@ describe('semáforo y salud', () => {
     expect(salud.conteo).toEqual({ VERDE: 1, AMARILLO: 1, ROJO: 1, NO_DISPONIBLE: 1 })
   })
 
-  it('muestra el puntaje solo cuando el backend lo calculó', () => {
-    const salud = saludFinanciera(diagnostico({ status: 'CALCULADO' as CompanyDiagnostic['status'], score: '89.4' }))
-    expect(salud).toMatchObject({ estado: 'CALCULADO', puntaje: 89.4 })
+  it('muestra el puntaje, la etiqueta y los factores solo cuando el backend lo calculó', () => {
+    const salud = saludFinanciera(diagnostico({
+      status: 'CALCULADO',
+      score: '89.40',
+      score_label: 'Saludable',
+      factors: [{ factor: 'LIQUIDEZ', score: '100.00', weight: '0.25' }, { factor: 'GESTION', score: '71.00', weight: '0.20' }],
+    }))
+    expect(salud).toMatchObject({ estado: 'CALCULADO', puntaje: 89.4, etiqueta: 'Saludable' })
+    expect(salud.factores).toEqual([{ factor: 'LIQUIDEZ', puntaje: 100 }, { factor: 'GESTION', puntaje: 71 }])
+  })
+
+  it('usa el conteo del semáforo que calcula el backend', () => {
+    const salud = saludFinanciera(diagnostico({ semaphore_counts: { verde: 17, amarillo: 5, rojo: 1, no_disponible: 0 } }))
+    expect(salud.conteo).toEqual({ VERDE: 17, AMARILLO: 5, ROJO: 1, NO_DISPONIBLE: 0 })
+    expect(salud.factores).toEqual([])
   })
 
   it('sin registro financiero queda en SIN_DATOS', () => {

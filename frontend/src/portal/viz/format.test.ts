@@ -52,6 +52,14 @@ describe('formatDelta', () => {
     expect(plano(formatDelta({ valor: 4 }, 'DIAS'))).toBe('+4 días')
     expect(plano(formatDelta({ valor: 0 }, 'NUMERO'))).toBe('0')
   })
+
+  it('no muestra signo cuando el cambio se redondea a cero', () => {
+    expect(plano(formatDelta({ valor: -0.4 }, 'DIAS'))).toBe('0 días')
+    expect(plano(formatDelta({ valor: -0.3 }, 'MONEDA'))).toBe('$0')
+    expect(plano(formatDelta({ valor: -0.00004 }, 'PORCENTAJE'))).toBe('0,0 pp')
+    expect(plano(formatDelta({ valor: -0.001 }, 'VECES'))).toBe('0,00 veces')
+    expect(plano(formatDelta({ valor: -0.6 }, 'DIAS'))).toBe('−1 día')
+  })
 })
 
 describe('meses', () => {
