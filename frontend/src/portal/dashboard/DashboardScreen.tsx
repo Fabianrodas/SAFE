@@ -237,7 +237,7 @@ function Contenido({
             )}
           </section>
         </Reveal>
-        <Reveal orden={1}>
+        <Reveal orden={1} className="h-full">
           <ObligacionesPanel obligaciones={obligaciones} />
         </Reveal>
       </div>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { CalendarClock, CircleCheck, Clock3, OctagonAlert } from 'lucide-react'
+import { ArrowRight, CalendarClock, CircleCheck, Clock3, OctagonAlert } from 'lucide-react'
 import { formatValor, Reveal } from '@/portal/viz'
 import type { ObligacionVista } from './modelo'
 
@@ -23,9 +23,16 @@ function plazo(dias: number): string {
 export function ObligacionesPanel({ obligaciones }: { obligaciones: ObligacionVista[] }) {
   const vencidas = obligaciones.filter((o) => o.estado === 'VENCIDA').length
   const proximas = obligaciones.filter((o) => o.estado === 'PROXIMA').length
+  const montoVencido = obligaciones
+    .filter((o) => o.estado === 'VENCIDA')
+    .reduce((suma, o) => suma + (o.monto ?? 0), 0)
+  const montoPorVencer = obligaciones
+    .filter((o) => o.estado !== 'VENCIDA' && o.estado !== 'CUMPLIDA')
+    .reduce((suma, o) => suma + (o.monto ?? 0), 0)
+  const total = montoVencido + montoPorVencer
 
   return (
-    <section aria-labelledby="obligaciones-dashboard-titulo" className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5">
+    <section aria-labelledby="obligaciones-dashboard-titulo" className="flex h-full flex-col gap-4 rounded-xl border border-line bg-card p-5">
       <header className="flex items-start justify-between gap-3">
         <div>
           <h2 id="obligaciones-dashboard-titulo" className="text-[16px] font-semibold text-ink-900">Obligaciones</h2>
@@ -70,6 +77,40 @@ export function ObligacionesPanel({ obligaciones }: { obligaciones: ObligacionVi
             )
           })}
         </ul>
+      )}
+
+      {obligaciones.length > 0 && (
+        <div className="mt-auto flex flex-col gap-3 rounded-lg bg-surface p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[13px] font-semibold text-ink-700">Total estimado por pagar</span>
+            <span className="num font-display text-[22px] font-bold text-ink-900">{formatValor(total, 'MONEDA')}</span>
+          </div>
+          {total > 0 && (
+            <div className="flex h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
+              <span className="h-full bg-destructive" style={{ width: `${(montoVencido / total) * 100}%` }} />
+              <span className="h-full bg-amber-brand" style={{ width: `${(montoPorVencer / total) * 100}%` }} />
+            </div>
+          )}
+          <dl className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[12.5px]">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-destructive" aria-hidden="true" />
+              <dt className="text-ink-700">Vencido</dt>
+              <dd className="num font-semibold text-ink-900">{formatValor(montoVencido, 'MONEDA')}</dd>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-amber-brand" aria-hidden="true" />
+              <dt className="text-ink-700">Por vencer</dt>
+              <dd className="num font-semibold text-ink-900">{formatValor(montoPorVencer, 'MONEDA')}</dd>
+            </div>
+          </dl>
+          <Link
+            to="/app/obligaciones"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-3.5 text-[13px] font-semibold text-navy-700 transition-colors hover:bg-background dark:text-white"
+          >
+            Abrir calendario de vencimientos
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
       )}
     </section>
   )
