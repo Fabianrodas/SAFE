@@ -1,4 +1,4 @@
-"""Create local, fictional data for the three SAFE demo personas.
+"""Create local, fictional data for SAFE demo personas and company accounts.
 
 Run from the repository root with ``python backend/scripts/seed_demo.py``.
 This script refuses every database except local ``safe_dev`` and ``safe_test``.
@@ -52,6 +52,14 @@ class DemoAccount:
 DEMO_ACCOUNTS = (
     DemoAccount(
         "empresa@safe.ec", "EmpresaSAFE2026!", "EMPRESA", "Camila", "Andrade", "+593 99 100 2001"
+    ),
+    DemoAccount(
+        "empresa-vacia@safe.ec",
+        "EmpresaSAFE2026!",
+        "EMPRESA",
+        "Empresa",
+        "Vacía",
+        "+593 99 100 2004",
     ),
     DemoAccount(
         "colaborador@safe.ec",
@@ -1339,7 +1347,7 @@ def main() -> None:
         "--reset-runtime",
         action="store_true",
         help=(
-            "Solo safe_dev: borra los datos de operación, conserva catálogos y los vuelve a crear."
+            "Solo safe_dev: borra los datos de operación, conserva catálogos y vuelve a crear las cuentas demo."
         ),
     )
     args = parser.parse_args()
