@@ -4,6 +4,8 @@ import type { ColaboradorMarketplace, EspecialidadProfesional } from '@/portal/t
 import { obtenerIniciales } from './calculo'
 import { formatModalidad, formatResumenCalificacion, formatTarifaHora } from './formato'
 import { Card } from '@/portal/components/Card'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_MARKETPLACE } from './ayudas-campos'
 
 export type ProfesionalCardProps = {
   profesional: ColaboradorMarketplace
@@ -54,6 +56,7 @@ export function ProfesionalCard({
             <span aria-hidden="true">
               {profesional.calificacionPromedio.toFixed(1)} ({profesional.cantidadResenas})
             </span>
+            <AyudaInfo tema="Calificación" texto={AYUDA_MARKETPLACE.calificacion} />
             <span aria-hidden="true">·</span>
             <span>{formatTarifaHora(profesional.tarifaReferencial)}</span>
           </p>
@@ -119,6 +122,7 @@ export function ProfesionalCard({
         <span>
           {resumenCalificacion}
         </span>
+        <AyudaInfo tema="Calificación" texto={AYUDA_MARKETPLACE.calificacion} />
       </p>
 
       <p className="line-clamp-3 text-[12.5px] leading-relaxed text-ink-700">
@@ -131,6 +135,8 @@ export function ProfesionalCard({
         <span className="ml-1.5 text-[12px] font-medium text-ink-500">
           · {formatModalidad(profesional.modalidadAtencion)}
         </span>
+        <AyudaInfo tema="Modalidad de atención" texto={AYUDA_MARKETPLACE.modalidad} />
+        <AyudaInfo tema="Tarifa referencial" texto={AYUDA_MARKETPLACE.tarifa} />
       </p>
 
       <div className="flex flex-wrap gap-2">

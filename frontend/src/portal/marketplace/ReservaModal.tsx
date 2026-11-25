@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react'
 import { Button } from '@/components/ui/button'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { usePortalData } from '@/portal/PortalDataContext'
 import {
   ApiRequestError,
@@ -41,6 +42,7 @@ import { PasoServicio } from './reserva/PasoServicio'
 import { PasoAgenda } from './reserva/PasoAgenda'
 import { PasoConfirmar } from './reserva/PasoConfirmar'
 import { ReservaExito } from './reserva/ReservaExito'
+import { AYUDA_MARKETPLACE } from './ayudas-campos'
 
 type ReservaModalProps = {
   abierto: boolean
@@ -517,14 +519,17 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
               })}
             </div>
             <div className="min-w-0 flex-1">
-              <h2
-                ref={dialogTitleRef}
-                id="reserva-modal-title"
-                tabIndex={-1}
-                className="text-lg font-semibold text-ink-900 outline-none"
-              >
-                Solicitud con {nombreCompleto(colaborador)}
-              </h2>
+              <div className="flex items-center gap-1.5">
+                <h2
+                  ref={dialogTitleRef}
+                  id="reserva-modal-title"
+                  tabIndex={-1}
+                  className="text-lg font-semibold text-ink-900 outline-none"
+                >
+                  Solicitud con {nombreCompleto(colaborador)}
+                </h2>
+                <AyudaInfo tema="Solicitud de contacto" texto={AYUDA_MARKETPLACE.confirmar} />
+              </div>
               <p id="reserva-modal-description" className="mt-1 text-xs leading-5 text-ink-500">
                 Elige un servicio y una fecha preferida. El profesional confirmará la disponibilidad después.
               </p>

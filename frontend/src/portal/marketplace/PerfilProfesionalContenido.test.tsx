@@ -1,6 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ColaboradorMarketplace } from '@/portal/types'
+
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
+
 import { PerfilProfesionalContenido } from './PerfilProfesionalContenido'
 import { ProfesionalCard } from './ProfesionalCard'
 

@@ -9,6 +9,8 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import { updateAccount } from '@/api/public'
 import { Card } from '@/portal/components/Card'
 import { Migas } from '@/portal/components/Migas'
+import { AyudaConfiguracionEmpresa } from './AyudaConfiguracionEmpresa'
+import { AYUDA_CONFIGURACION } from './ayudas-campos'
 
 export function EditarCuentaScreen() {
   const navigate = useNavigate()
@@ -70,7 +72,7 @@ export function EditarCuentaScreen() {
       <Card as="section" className="p-5">
         <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-3">
           <div>
-            <Label htmlFor="cuenta-nombres">Nombres</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-nombres">Nombres</Label><AyudaConfiguracionEmpresa tema="Nombres" texto={AYUDA_CONFIGURACION.nombres} /></div>
             <Input
               id="cuenta-nombres"
               value={nombres}
@@ -79,7 +81,7 @@ export function EditarCuentaScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="cuenta-apellidos">Apellidos</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-apellidos">Apellidos</Label><AyudaConfiguracionEmpresa tema="Apellidos" texto={AYUDA_CONFIGURACION.apellidos} /></div>
             <Input
               id="cuenta-apellidos"
               value={apellidos}
@@ -88,7 +90,7 @@ export function EditarCuentaScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="cuenta-correo">Correo electrónico</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-correo">Correo electrónico</Label><AyudaConfiguracionEmpresa tema="Correo electrónico" texto={AYUDA_CONFIGURACION.correo} /></div>
             <Input
               id="cuenta-correo"
               type="email"
@@ -100,7 +102,7 @@ export function EditarCuentaScreen() {
         </div>
         {correo.trim().toLowerCase() !== user.correo.toLowerCase() ? (
           <div className="mt-4 max-w-sm">
-            <Label htmlFor="cuenta-current-password">Contraseña actual para confirmar el cambio de correo</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-current-password">Contraseña actual para confirmar el cambio de correo</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
             <Input
               id="cuenta-current-password"
               type="password"

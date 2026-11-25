@@ -20,6 +20,7 @@ import {
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
+import { AyudaConfiguracionEmpresa } from './AyudaConfiguracionEmpresa'
 import type { FrecuenciaResumen } from '@/portal/types'
 import type { PreferenciaUsuario } from '@/portal/types'
 import { DOCUMENTOS_LEGALES } from './catalogo'
@@ -28,6 +29,7 @@ import { SolicitudEliminacionCuenta } from './SolicitudEliminacionCuenta'
 import { SuscripcionResumen } from './SuscripcionResumen'
 import { CompanyDataExport } from './CompanyDataExport'
 import { AccountDataExport } from './AccountDataExport'
+import { AYUDA_CONFIGURACION } from './ayudas-campos'
 
 const OPCIONES_RESUMEN: { valor: FrecuenciaResumen; etiqueta: string }[] = [
   { valor: 'NINGUNA', etiqueta: 'Ninguna' },
@@ -206,7 +208,7 @@ export function ConfiguracionScreen() {
         <div className="mt-3.5 border-b border-line-soft pb-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[13.5px] font-semibold text-ink-900">Autenticacion en dos pasos (2FA)</p>
+              <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink-900">Autenticacion en dos pasos (2FA)<AyudaConfiguracionEmpresa tema="Autenticación en dos pasos" texto={AYUDA_CONFIGURACION.autenticacion} /></p>
               <p className="mt-1 text-[12.5px] text-ink-500">
                 {user.mfaHabilitado ? 'Protegida con una aplicacion TOTP.' : 'Usa una aplicacion autenticadora para proteger el inicio de sesion.'}
               </p>
@@ -220,7 +222,7 @@ export function ConfiguracionScreen() {
           {!user.mfaHabilitado && !mfaSetupData ? (
             <div className="mt-3 flex max-w-md flex-wrap items-end gap-2">
               <div className="min-w-56 flex-1">
-                <Label htmlFor="mfa-current-password">Confirma tu contrasena actual</Label>
+                <div className="flex items-center gap-1.5"><Label htmlFor="mfa-current-password">Confirma tu contrasena actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
                 <Input id="mfa-current-password" type="password" autoComplete="current-password" value={mfaPassword} onChange={(event) => setMfaPassword(event.target.value)} />
               </div>
               <Button onClick={() => void iniciarMfa()} disabled={mfaBusy || !mfaPassword}>
@@ -233,7 +235,7 @@ export function ConfiguracionScreen() {
               <p className="text-sm font-semibold">Agrega SAFE a tu aplicacion autenticadora</p>
               <p className="mt-1 text-xs text-ink-700">Ingresa esta clave manualmente y confirma con el codigo de seis digitos.</p>
               <code className="mt-2 block break-all rounded bg-white p-2 text-sm">{mfaSetupData.secret}</code>
-              <Label className="mt-3 block" htmlFor="mfa-enable-code">Codigo de autenticacion</Label>
+              <div className="mt-3 flex items-center gap-1.5"><Label htmlFor="mfa-enable-code">Codigo de autenticacion</Label><AyudaConfiguracionEmpresa tema="Código de autenticación" texto={AYUDA_CONFIGURACION.codigoAutenticacion} /></div>
               <Input id="mfa-enable-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} />
               <div className="mt-3 flex gap-2">
                 <Button onClick={() => void confirmarMfa()} disabled={mfaBusy || mfaCode.length !== 6}>Activar y volver a iniciar sesion</Button>
@@ -243,9 +245,9 @@ export function ConfiguracionScreen() {
           ) : null}
           {user.mfaHabilitado && mfaMode === 'disable' ? (
             <div className="mt-3 max-w-md space-y-2 rounded-lg bg-surface p-3.5">
-              <Label htmlFor="mfa-disable-code">Codigo de autenticacion</Label>
+              <div className="flex items-center gap-1.5"><Label htmlFor="mfa-disable-code">Codigo de autenticacion</Label><AyudaConfiguracionEmpresa tema="Código de autenticación" texto={AYUDA_CONFIGURACION.codigoAutenticacion} /></div>
               <Input id="mfa-disable-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} />
-              <Label htmlFor="mfa-disable-password">Contrasena actual</Label>
+              <div className="flex items-center gap-1.5"><Label htmlFor="mfa-disable-password">Contrasena actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
               <Input id="mfa-disable-password" type="password" autoComplete="current-password" value={mfaPassword} onChange={(event) => setMfaPassword(event.target.value)} />
               <div className="flex gap-2">
                 <Button variant="destructive" onClick={() => void confirmarMfa()} disabled={mfaBusy || mfaCode.length !== 6 || !mfaPassword}>Desactivar y volver a iniciar sesion</Button>
@@ -259,7 +261,7 @@ export function ConfiguracionScreen() {
         <h3 className="mt-4 text-sm font-semibold text-ink-900">Cambiar contraseña</h3>
         <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <div>
-            <Label htmlFor="pwd-actual">Contraseña actual</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="pwd-actual">Contraseña actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
             <Input
               id="pwd-actual"
               type={pwdVisible ? 'text' : 'password'}
@@ -269,7 +271,7 @@ export function ConfiguracionScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="pwd-nueva">Contraseña nueva</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="pwd-nueva">Contraseña nueva</Label><AyudaConfiguracionEmpresa tema="Contraseña nueva" texto={AYUDA_CONFIGURACION.contrasenaNueva} /></div>
             <Input
               id="pwd-nueva"
               type={pwdVisible ? 'text' : 'password'}
@@ -279,7 +281,7 @@ export function ConfiguracionScreen() {
             />
           </div>
           <div>
-            <Label htmlFor="pwd-confirma">Confirma contraseña nueva</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="pwd-confirma">Confirma contraseña nueva</Label><AyudaConfiguracionEmpresa tema="Confirmar contraseña nueva" texto={AYUDA_CONFIGURACION.confirmarContrasena} /></div>
             <Input
               id="pwd-confirma"
               type={pwdVisible ? 'text' : 'password'}
@@ -357,7 +359,7 @@ export function ConfiguracionScreen() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[13.5px] text-ink-900">Resumen de actividad</p>
+              <p className="flex items-center gap-1.5 text-[13.5px] text-ink-900">Resumen de actividad<AyudaConfiguracionEmpresa tema="Frecuencia de resumen" texto={AYUDA_CONFIGURACION.frecuenciaResumen} /></p>
             </div>
             <Select
               value={savedPreferences.frecuenciaResumen}
@@ -382,7 +384,7 @@ export function ConfiguracionScreen() {
         <h2 className="text-[16px] font-semibold text-ink-900">Preferencias</h2>
         <div className="mt-3.5 flex flex-wrap items-end gap-5">
           <div>
-            <Label htmlFor="cfg-tema">Tema</Label>
+            <div className="flex items-center gap-1.5"><Label htmlFor="cfg-tema">Tema</Label><AyudaConfiguracionEmpresa tema="Tema" texto={AYUDA_CONFIGURACION.tema} /></div>
             <Select value={tema} onValueChange={(v) => setTema(v as 'claro' | 'oscuro')}>
               <SelectTrigger id="cfg-tema" className="mt-1.5 w-[140px]">
                 <SelectValue />
@@ -396,7 +398,7 @@ export function ConfiguracionScreen() {
           </div>
           <div className="flex items-center gap-3">
             <div>
-              <p className="text-[13.5px] font-semibold text-ink-900">Modo guiado</p>
+              <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink-900">Modo guiado<AyudaConfiguracionEmpresa tema="Modo guiado" texto={AYUDA_CONFIGURACION.modoGuiado} /></p>
               <p className="mt-1 text-[11px] text-ink-500">Muestra ayudas contextuales en cada módulo.</p>
             </div>
             <Switch

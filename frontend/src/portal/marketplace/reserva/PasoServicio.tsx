@@ -1,6 +1,8 @@
 import type { RefObject } from 'react'
 import type { ServicioProfesional } from '@/portal/types'
 import { formatMetaServicio } from '../formato'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_MARKETPLACE } from '../ayudas-campos'
 
 export function PasoServicio({
   tituloRef,
@@ -15,14 +17,17 @@ export function PasoServicio({
 }) {
   return (
     <section aria-labelledby="reserva-paso-servicio">
-      <h3
-        ref={tituloRef}
-        id="reserva-paso-servicio"
-        tabIndex={-1}
-        className="text-base font-semibold text-ink-900 outline-none"
-      >
-        Elige el servicio que necesitas
-      </h3>
+      <div className="flex items-center gap-1.5">
+        <h3
+          ref={tituloRef}
+          id="reserva-paso-servicio"
+          tabIndex={-1}
+          className="text-base font-semibold text-ink-900 outline-none"
+        >
+          Elige el servicio que necesitas
+        </h3>
+        <AyudaInfo tema="Elegir un servicio" texto={AYUDA_MARKETPLACE.servicio} />
+      </div>
       <p className="mt-1 text-sm text-ink-500">La tarifa es referencial y no se cobra en este flujo.</p>
 
       {servicios.length === 0 ? (

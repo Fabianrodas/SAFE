@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { getMyPayments, type PaymentHistoryRecord } from '@/api/public'
 import { Card } from '@/portal/components/Card'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { TrendChart, UsageMeter } from '@/portal/viz'
 import { limiteDe, pagosPorMes } from './uso-model'
+import { AYUDA_PLAN } from './ayudas-campos'
 
 /** Medidores de uso contra los límites del plan y pagos aprobados por mes. */
 export function UsoYPagos({
@@ -36,7 +38,10 @@ export function UsoYPagos({
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
       <Card as="section" padding="lg" aria-labelledby="uso-plan" className="flex flex-col gap-4">
-        <h2 id="uso-plan" className="text-base font-semibold text-ink-900">Uso del plan</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 id="uso-plan" className="text-base font-semibold text-ink-900">Uso del plan</h2>
+          <AyudaInfo tema="Uso del plan" texto={AYUDA_PLAN.uso} />
+        </div>
         {limiteEmpresas === undefined && limiteSimulaciones === undefined ? (
           <p className="text-[13px] text-ink-500">Los límites aparecen cuando el catálogo de planes está disponible.</p>
         ) : (

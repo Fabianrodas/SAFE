@@ -6,6 +6,8 @@ import type { PaymentMethod } from '@/api/public'
 import { parseExpiracion, validarNuevoMetodo } from './calculo'
 import { formatExpiracionCorta } from './formato'
 import { Dialog } from '@/components/ui/dialog'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_PLAN } from './ayudas-campos'
 
 type Props =
   | {
@@ -112,7 +114,10 @@ export function MetodoPagoModal(props: Props) {
       <div className="mt-4 space-y-3.5">
         {modo === 'agregar' && (
           <div>
-            <Label htmlFor="mp-numero">Número de tarjeta</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="mp-numero">Número de tarjeta</Label>
+              <AyudaInfo tema="Número de tarjeta" texto={AYUDA_PLAN.tarjeta} />
+            </div>
             <Input
               id="mp-numero"
               inputMode="numeric"
@@ -126,7 +131,10 @@ export function MetodoPagoModal(props: Props) {
           </div>
         )}
         <fieldset>
-          <legend className="text-sm font-medium text-ink-900">Expiración</legend>
+          <legend className="flex items-center gap-1.5 text-sm font-medium text-ink-900">
+            Expiración
+            <AyudaInfo tema="Expiración" texto={AYUDA_PLAN.expiracion} />
+          </legend>
           <div className="mt-1.5 grid grid-cols-2 gap-2.5">
             <select
               id="mp-expiracion-mes"
@@ -157,7 +165,10 @@ export function MetodoPagoModal(props: Props) {
         </fieldset>
         {modo === 'agregar' && (
           <div>
-            <Label htmlFor="mp-cvc">CVC</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="mp-cvc">CVC</Label>
+              <AyudaInfo tema="CVC" texto={AYUDA_PLAN.cvc} />
+            </div>
             <Input
               id="mp-cvc"
               type="password"

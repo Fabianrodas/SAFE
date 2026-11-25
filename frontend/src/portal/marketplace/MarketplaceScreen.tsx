@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, ClipboardList, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import type { ColaboradorMarketplace } from '@/portal/types'
 import {
   getMarketplaceProfessionals,
@@ -14,6 +15,7 @@ import {
 } from './calculo'
 import { DestacadosCarousel } from './DestacadosCarousel'
 import { ProfesionalCard } from './ProfesionalCard'
+import { AYUDA_MARKETPLACE } from './ayudas-campos'
 
 const OPCIONES_ORDEN: { value: OrdenMarketplace; label: string }[] = [
   { value: 'RELEVANCIA', label: 'Relevancia' },
@@ -195,6 +197,7 @@ export function MarketplaceScreen() {
               <option value="4.8">Desde 4.8</option>
             </select>
           </FiltroChip>
+          <AyudaInfo tema="Calificación" texto={AYUDA_MARKETPLACE.calificacion} />
           <FiltroChip id="marketplace-modalidad" etiqueta="Modalidad" activo={filtros.modalidad !== ''}>
             <select
               id="marketplace-modalidad"
@@ -211,6 +214,7 @@ export function MarketplaceScreen() {
               <option value="AMBAS">Mixta</option>
             </select>
           </FiltroChip>
+          <AyudaInfo tema="Modalidad de atención" texto={AYUDA_MARKETPLACE.modalidad} />
           <FiltroChip id="marketplace-tarifa-maxima" etiqueta="Tarifa hasta $" activo={filtros.tarifaMaxima !== null}>
             <input
               id="marketplace-tarifa-maxima"

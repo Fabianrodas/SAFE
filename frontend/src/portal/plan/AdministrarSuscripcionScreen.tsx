@@ -9,7 +9,9 @@ import { setSubscriptionRenewal, type MySubscription } from '@/api/public'
 import { useMySubscription } from './useMySubscription'
 import { CancelarSuscripcionModal } from './CancelarSuscripcionModal'
 import { Card } from '@/portal/components/Card'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { Migas } from '@/portal/components/Migas'
+import { AYUDA_PLAN } from './ayudas-campos'
 
 function fechaSuscripcion(value: string | null): string {
   return value ? formatFecha(value) : '—'
@@ -85,7 +87,7 @@ export function AdministrarSuscripcionScreen() {
         {totalDias !== null && restantes !== null && (
           <div className="flex-1 md:max-w-md">
             <div className="flex items-baseline justify-between text-[13px]">
-              <span className="font-semibold text-ink-900">Ciclo actual</span>
+              <span className="flex items-center gap-1.5 font-semibold text-ink-900">Ciclo actual<AyudaInfo tema="Ciclo actual" texto={AYUDA_PLAN.ciclo} /></span>
               <span className="text-ink-500">{isCancelled ? 'Acceso hasta' : 'Renueva el'} {fechaSuscripcion(fin)}</span>
             </div>
             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface" role="meter" aria-label="Avance del ciclo de facturación" aria-valuemin={0} aria-valuemax={totalDias} aria-valuenow={transcurridos}>
@@ -102,7 +104,10 @@ export function AdministrarSuscripcionScreen() {
         <Card as="section" className="flex flex-col gap-4 p-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-[16px] font-semibold text-ink-900">Renovación automática</h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-[16px] font-semibold text-ink-900">Renovación automática</h2>
+                <AyudaInfo tema="Renovación automática" texto={AYUDA_PLAN.renovacion} />
+              </div>
               <p className="mt-1 text-[13px] leading-relaxed text-ink-700">
                 {subscription.renovacion_automatica
                   ? `Tu plan se renovará el ${fechaSuscripcion(subscription.proxima_renovacion)} con tu método de pago predeterminado.`
