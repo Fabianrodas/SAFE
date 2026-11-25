@@ -16,6 +16,8 @@ export type PlanCatalogView = PlanView & {
   moduleCodes: string[]
   /** Máximo de empresas del plan según el servidor; null si no lo define. */
   limiteEmpresas: number | null
+  /** Límites numéricos del catálogo (>= 999 = ilimitado), para los medidores de uso. */
+  limits: Record<string, number>
 }
 
 let planCatalogRequest: Promise<PublicPlan[]> | null = null
@@ -67,6 +69,7 @@ export function planPublicoAVista(plan: PublicPlan): PlanCatalogView {
     codigo: plan.codigo,
     moduleCodes: plan.modules,
     limiteEmpresas: plan.limits.EMPRESAS ?? null,
+    limits: plan.limits as Record<string, number>,
   }
 }
 
