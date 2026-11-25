@@ -1,22 +1,48 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getMyFinancialRecords } from '@/api/public'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Eye, Landmark, Lock, Search, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
+import { ArrowRight, CircleCheck, Eye, GitCompareArrows, Landmark, Lock, Percent, Plus, Search, TrendingDown, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
 import { activoCorriente, balanceCuadrado, gastosTotales, pasivoCorriente, utilidadNeta } from './calculo'
 import { EvolucionFinancieraChart } from './EvolucionFinancieraChart'
 import { formatPeriodo, formatUSD } from './formato'
-import { AlertBox } from '@/portal/components/AlertBox'
 import { Badge } from '@/portal/components/Badge'
-import { Card } from '@/portal/components/Card'
 import { Pagination } from '@/portal/components/Pagination'
 import { registroDesdeBorrador } from './wizard-steps'
 
 const ESTADO_BADGE: Record<RegistroFinanciero['estado'], string> = {
-  BORRADOR: 'bg-amber-soft text-amber-deep',
-  VIGENTE: 'bg-emerald-soft text-emerald-deep',
+  BORRADOR: 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand',
+  VIGENTE: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
   REEMPLAZADO: 'bg-surface text-ink-700',
+}
+
+const FILTROS_ESTADO: { value: 'todos' | RegistroFinanciero['estado']; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'VIGENTE', label: 'Vigentes' },
+  { value: 'BORRADOR', label: 'Borradores' },
+  { value: 'REEMPLAZADO', label: 'Reemplazados' },
+]
+
+function variacion(actual: number, anterior: number | undefined): number | null {
+  if (anterior === undefined || anterior === 0 || !Number.isFinite(anterior)) return null
+  return ((actual - anterior) / Math.abs(anterior)) * 100
+}
+
+function Variacion({ valor }: { valor: number | null }) {
+  if (valor === null) return <span className="text-[12.5px] text-ink-500">Sin periodo anterior</span>
+  const sube = valor >= 0
+  const Icono = sube ? TrendingUp : TrendingDown
+  return (
+    <span
+      className={`inline-flex items-center gap-1 self-start rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+        sube ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand' : 'bg-destructive/12 text-destructive'
+      }`}
+    >
+      <Icono className="size-3" aria-hidden="true" />
+      {`${sube ? '+' : ''}${valor.toFixed(1)}% vs. mes anterior`}
+    </span>
+  )
 }
 
 export function FinancieroScreen() {
@@ -88,14 +114,46 @@ export function FinancieroScreen() {
     setPagina(1)
   }, [filtroEstado, busqueda])
 
-  const alertas: string[] = []
-  const borradores = registros.filter((r) => r.estado === 'BORRADOR')
-  if (borradores.length > 0) {
-    alertas.push(`Tienes ${borradores.length} carga(s) en borrador sin finalizar.`)
-  }
-  registros
-    .filter((r) => r.estado === 'VIGENTE' && !balanceCuadrado(r))
-    .forEach((r) => alertas.push(`El periodo ${formatPeriodo(r.periodo)} tiene un balance descuadrado.`))
+  const borradores = [...registros]
+    .filter((r) => r.estado === 'BORRADOR')
+    .sort((a, b) => b.periodo.localeCompare(a.periodo))
+  const descuadrados = registros.filter((r) => r.estado === 'VIGENTE' && !balanceCuadrado(r))
+  const vigentesOrdenados = [...registros]
+    .filter((r) => r.estado === 'VIGENTE')
+    .sort((a, b) => b.periodo.localeCompare(a.periodo))
+  const anterior = vigentesOrdenados[1]
+  const kpis = ultimoVigente
+    ? [
+        {
+          icono: TrendingUp,
+          titulo: 'Ingresos',
+          valor: formatUSD(ultimoVigente.ingresosOperacionales),
+          cambio: variacion(ultimoVigente.ingresosOperacionales, anterior?.ingresosOperacionales),
+        },
+        {
+          icono: Wallet,
+          titulo: 'Utilidad neta',
+          valor: formatUSD(utilidadNeta(ultimoVigente)),
+          cambio: variacion(utilidadNeta(ultimoVigente), anterior ? utilidadNeta(anterior) : undefined),
+        },
+        {
+          icono: Percent,
+          titulo: 'Margen neto',
+          valor: ultimoVigente.ingresosOperacionales > 0
+            ? `${((utilidadNeta(ultimoVigente) / ultimoVigente.ingresosOperacionales) * 100).toFixed(1)}%`
+            : '—',
+          cambio: undefined,
+          nota: 'Utilidad neta sobre ingresos',
+        },
+        {
+          icono: Landmark,
+          titulo: 'Capital de trabajo',
+          valor: formatUSD(activoCorriente(ultimoVigente) - pasivoCorriente(ultimoVigente)),
+          cambio: undefined,
+          nota: 'Activo corriente menos pasivo corriente',
+        },
+      ]
+    : []
 
   return (
     <section className="flex flex-col gap-5">
@@ -111,16 +169,19 @@ export function FinancieroScreen() {
             type="button"
             disabled={elegiblesComparar.length < 2}
             onClick={() => navigate('/app/financiero/comparar')}
-            className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-ink-700 disabled:opacity-50"
+            className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-ink-700 transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {elegiblesComparar.length < 2 && <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+            {elegiblesComparar.length < 2
+              ? <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              : <GitCompareArrows className="h-4 w-4" aria-hidden="true" />}
             Comparar periodos
           </button>
           <button
             type="button"
             onClick={() => navigate('/app/financiero/nuevo')}
-            className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white transition-colors hover:bg-navy-700"
           >
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Nueva carga financiera
           </button>
         </div>
@@ -139,45 +200,73 @@ export function FinancieroScreen() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-        <Card>
-          <div className="flex items-center gap-2.5 text-ink-500">
-            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700">
-              <TrendingUp className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
-            </span>
-            <p className="text-[12.5px] font-semibold text-ink-700">Ingresos del último periodo</p>
+      {borradores.length > 0 && (
+        <section
+          aria-label="Cargas en borrador"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-brand/40 bg-amber-brand/10 px-4 py-3.5"
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-brand/20 text-amber-deep dark:text-amber-brand" aria-hidden="true">
+            <TriangleAlert className="size-4.5" />
+          </span>
+          <div className="min-w-0 flex-1 basis-[min(100%,14rem)]">
+            <p className="text-[14px] font-semibold text-ink-900">
+              {borradores.length === 1
+                ? `${formatPeriodo(borradores[0]!.periodo)} está en borrador`
+                : `Tienes ${borradores.length} cargas en borrador sin finalizar`}
+            </p>
+            <p className="text-[13px] text-ink-700">
+              Finalízala para que cuente en tus indicadores y en el dashboard.
+            </p>
           </div>
-          <p className="num mt-2 font-display text-2xl font-bold">
-            {ultimoVigente ? formatUSD(ultimoVigente.ingresosOperacionales) : '—'}
-          </p>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-2.5 text-ink-500">
-            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700">
-              <Wallet className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
-            </span>
-            <p className="text-[12.5px] font-semibold text-ink-700">Utilidad neta del último periodo</p>
-          </div>
-          <p className="num mt-2 font-display text-2xl font-bold">
-            {ultimoVigente ? formatUSD(utilidadNeta(ultimoVigente)) : '—'}
-          </p>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-2.5 text-ink-500">
-            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-navy-100 text-navy-700">
-              <Landmark className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
-            </span>
-            <p className="text-[12.5px] font-semibold text-ink-700">Capital de trabajo</p>
-          </div>
-          <p className="num mt-2 font-display text-2xl font-bold">
-            {ultimoVigente ? formatUSD(activoCorriente(ultimoVigente) - pasivoCorriente(ultimoVigente)) : '—'}
-          </p>
-        </Card>
-      </div>
+          <button
+            type="button"
+            onClick={() => navigate(`/app/financiero/${borradores[0]!.id}/editar`)}
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-navy-600 px-3.5 text-[13px] font-semibold text-white hover:bg-navy-700 sm:w-auto"
+          >
+            Retomar borrador
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </button>
+        </section>
+      )}
 
-      <section className="overflow-hidden rounded-xl border border-line bg-card">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line/70 bg-surface p-3.5">
-          <div className="relative min-w-0 flex-1">
+      {descuadrados.length > 0 && (
+        <section
+          aria-label="Balances descuadrados"
+          className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3.5"
+        >
+          <TriangleAlert className="mt-0.5 size-4.5 shrink-0 text-destructive" aria-hidden="true" />
+          <p className="text-[13.5px] text-ink-900">
+            <span className="font-semibold">Balance descuadrado en: </span>
+            {descuadrados.map((r) => formatPeriodo(r.periodo)).join(', ')}. Revisa activos, pasivos y patrimonio.
+          </p>
+        </section>
+      )}
+
+      {ultimoVigente && (
+        <div>
+          <p className="mb-2.5 text-[13px] font-semibold text-ink-500">
+            Último periodo vigente · {formatPeriodo(ultimoVigente.periodo)}
+          </p>
+          <ul className="stagger-children grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+            {kpis.map(({ icono: Icono, titulo, valor, cambio, nota }) => (
+              <li key={titulo} className="flex flex-col gap-2 rounded-2xl border border-line bg-card p-4">
+                <span className="flex items-center gap-2 text-[13px] font-semibold text-ink-700">
+                  <span className="grid size-7 place-items-center rounded-lg bg-navy-100 text-navy-700" aria-hidden="true">
+                    <Icono className="size-4" />
+                  </span>
+                  {titulo}
+                </span>
+                <span className="num font-display text-[26px] font-bold leading-tight text-ink-900">{valor}</span>
+                {cambio !== undefined ? <Variacion valor={cambio} /> : <span className="text-[12.5px] text-ink-500">{nota}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <section aria-label="Periodos financieros" className="overflow-hidden rounded-2xl border border-line bg-card">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line p-3.5">
+          <div className="relative min-w-[12rem] flex-1">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500"
@@ -191,28 +280,34 @@ export function FinancieroScreen() {
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar periodo…"
-              className="min-h-10 w-full rounded-md border border-line bg-card py-2 pl-9 pr-2.5 text-[13px]"
+              className="min-h-10 w-full rounded-lg border border-line bg-card py-2 pl-9 pr-2.5 text-[13.5px] focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/25"
             />
           </div>
-          <select
-            aria-label="Estado"
-            value={filtroEstado}
-            onChange={(e) => setFiltroEstado(e.target.value as typeof filtroEstado)}
-            className="min-h-10 rounded-md border border-line bg-card px-2.5 text-[13px]"
-          >
-            <option value="todos">Todos los estados</option>
-            <option value="VIGENTE">Vigente</option>
-            <option value="BORRADOR">Borrador</option>
-            <option value="REEMPLAZADO">Reemplazado</option>
-          </select>
+          <div role="group" aria-label="Estado" className="flex flex-wrap gap-1.5">
+            {FILTROS_ESTADO.map((f) => {
+              const activo = filtroEstado === f.value
+              return (
+                <button
+                  key={f.value}
+                  type="button"
+                  aria-pressed={activo}
+                  onClick={() => setFiltroEstado(f.value)}
+                  className={`min-h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${
+                    activo ? 'border-navy-600 bg-navy-600 text-white' : 'border-line bg-card text-ink-700 hover:border-ink-500'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] border-collapse text-[13px]">
+          <table className="w-full min-w-[780px] border-collapse text-[13px]">
             <thead>
               <tr className="text-left text-ink-500">
                 <th scope="col" className="px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide">Periodo</th>
-                <th scope="col" className="px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide">Versión</th>
                 <th scope="col" className="px-3.5 py-2.5 text-[11px] font-semibold uppercase tracking-wide">Estado</th>
                 <th scope="col" className="px-3.5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide">Ingresos</th>
                 <th scope="col" className="px-3.5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide">Gastos</th>
@@ -223,9 +318,11 @@ export function FinancieroScreen() {
             </thead>
             <tbody>
               {filtradosPagina.map((r) => (
-                <tr key={r.id} className="border-t border-line/70">
-                  <td className="px-3.5 py-2.5 font-semibold whitespace-nowrap">{formatPeriodo(r.periodo)}</td>
-                  <td className="num px-3.5 py-2.5 text-ink-700">v{r.version}</td>
+                <tr key={r.id} className="border-t border-line transition-colors hover:bg-surface/60">
+                  <td className="px-3.5 py-3 whitespace-nowrap">
+                    <span className="font-semibold text-ink-900">{formatPeriodo(r.periodo)}</span>
+                    <span className="num ml-2 rounded bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-500">v{r.version}</span>
+                  </td>
                   <td className="px-3.5 py-2.5">
                     <Badge className={ESTADO_BADGE[r.estado]}>
                       {r.estado}
@@ -233,33 +330,39 @@ export function FinancieroScreen() {
                   </td>
                   <td className="num px-3.5 py-2.5 text-right">{formatUSD(r.ingresosOperacionales)}</td>
                   <td className="num px-3.5 py-2.5 text-right">{formatUSD(gastosTotales(r))}</td>
-                  <td className="num px-3.5 py-2.5 text-right font-semibold">{formatUSD(utilidadNeta(r))}</td>
+                  <td className={`num px-3.5 py-2.5 text-right font-semibold ${utilidadNeta(r) < 0 ? 'text-destructive' : 'text-ink-900'}`}>{formatUSD(utilidadNeta(r))}</td>
                   <td className="px-3.5 py-2.5 text-[12.5px] font-semibold">
                     {balanceCuadrado(r) ? (
-                      <span className="text-emerald-deep">✓ Cuadrado</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-deep dark:text-emerald-brand">
+                        <CircleCheck className="size-3.5" aria-hidden="true" />
+                        Cuadrado
+                      </span>
                     ) : (
-                      <span className="text-destructive">⚠ Descuadrado</span>
+                      <span className="inline-flex items-center gap-1 text-destructive">
+                        <TriangleAlert className="size-3.5" aria-hidden="true" />
+                        Descuadrado
+                      </span>
                     )}
                   </td>
                   <td className="px-3.5 py-2.5">
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-nowrap gap-1.5">
                       <button
                         type="button"
                         onClick={() => navigate(`/app/financiero/${r.id}`)}
                         aria-label={`Ver periodo ${formatPeriodo(r.periodo)}`}
-                        title="Ver"
-                        className="grid h-8.5 w-8.5 place-items-center rounded-md border border-line bg-card text-ink-700"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-card px-2.5 text-[12.5px] font-semibold text-ink-700 transition-colors hover:border-ink-500"
                       >
                         <Eye className="h-4 w-4" aria-hidden="true" />
+                        Ver
                       </button>
                       {r.estado === 'BORRADOR' && (
                         <button
                           type="button"
                           onClick={() => navigate(`/app/financiero/${r.id}/editar`)}
                           aria-label={`Continuar carga del periodo ${formatPeriodo(r.periodo)}`}
-                          title="Continuar"
-                          className="grid h-8.5 w-8.5 place-items-center rounded-md border border-navy-600 bg-navy-600 text-white"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-navy-600 px-2.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-navy-700"
                         >
+                          Continuar
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}
@@ -289,27 +392,7 @@ export function FinancieroScreen() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <EvolucionFinancieraChart registros={registros} />
-        <Card as="section" padding="lg">
-          <h2 className="text-[17px] font-semibold">Alertas, validaciones y recomendaciones</h2>
-          <div className="mt-3.5 flex flex-col gap-2.5">
-            {alertas.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-line p-3.5">
-                <p className="text-[13px] leading-relaxed text-ink-700">
-                  No hay alertas pendientes para {empresaActiva.nombre}.
-                </p>
-              </div>
-            ) : (
-              alertas.map((a) => (
-                <AlertBox key={a} icon={TriangleAlert} tono="atencion">
-                  <p className="text-[13px] leading-relaxed text-ink-900">{a}</p>
-                </AlertBox>
-              ))
-            )}
-          </div>
-        </Card>
-      </div>
+      <EvolucionFinancieraChart registros={registros} />
     </section>
   )
 }
