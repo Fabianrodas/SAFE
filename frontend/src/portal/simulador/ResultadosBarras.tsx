@@ -1,6 +1,8 @@
 import { motion, useReducedMotion } from 'motion/react'
 import type { CompanySimulation } from '@/api/public'
 import { formatValor } from '@/portal/viz'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SIMULADOR } from './ayudas-campos'
 
 /** Identidad fija de series: ingresos azul, gastos naranja, utilidad violeta. */
 const SERIE: Record<string, { color: string; orden: number }> = {
@@ -30,7 +32,10 @@ export function ResultadosBarras({ simulacion }: { simulacion: CompanySimulation
 
   return (
     <section aria-labelledby="balance-escenario" className="rounded-xl border border-line bg-card p-5">
-      <h2 id="balance-escenario" className="text-[16px] font-semibold text-ink-900">¿Compensa el escenario?</h2>
+      <div className="flex items-center gap-1.5">
+        <h2 id="balance-escenario" className="text-[16px] font-semibold text-ink-900">¿Compensa el escenario?</h2>
+        <AyudaInfo tema="¿Compensa el escenario?" texto={AYUDA_SIMULADOR.balance} />
+      </div>
       {neto && (
         <p className="mt-1 text-[13px] text-ink-700">
           {neto.valor >= 0

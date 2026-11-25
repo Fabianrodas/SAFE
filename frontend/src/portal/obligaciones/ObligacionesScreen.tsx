@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { CalendarDays, Info, List, TriangleAlert } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { EstadoObligacion, ObligacionEmpresa } from '@/portal/types'
@@ -15,6 +16,7 @@ import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
 import { ObligacionesTimeline, ProgressRing } from '@/portal/viz'
 import { ContadorDias } from './ContadorDias'
+import { AYUDA_OBLIGACIONES } from './ayudas-campos'
 
 type ObligacionVista = {
   obligacion: ObligacionEmpresa
@@ -163,9 +165,12 @@ export function ObligacionesScreen() {
     <section className="flex flex-col gap-5">
       <div>
         <h1 className="text-[28px] font-bold leading-tight">Obligaciones tributarias</h1>
-        <p className="mt-1.5 text-[14.5px] text-ink-700">
-          Calendario de vencimientos generado según tu tipo de contribuyente y el noveno dígito del RUC.
-        </p>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <p className="text-[14.5px] text-ink-700">
+            Calendario de vencimientos generado según tu tipo de contribuyente y el noveno dígito del RUC.
+          </p>
+          <AyudaInfo tema="Noveno dígito del RUC" texto={AYUDA_OBLIGACIONES.novenoDigito} />
+        </div>
       </div>
 
       {esEmpresaPersistida && (
@@ -225,13 +230,13 @@ export function ObligacionesScreen() {
             tono="neutro"
           />
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-ink-500">{kpis[0].titulo}</p>
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">{kpis[0].titulo}<AyudaInfo tema="Cumplimiento del mes" texto={AYUDA_OBLIGACIONES.cumplimiento} /></p>
             <p className="num text-[28px] font-semibold leading-tight text-ink-900">{kpis[0].valor}</p>
             <p className="text-[12px] leading-snug text-ink-500">{kpis[0].sub}</p>
           </div>
         </Card>
         <Card className="flex min-h-[122px] flex-col gap-1.5">
-          <p className="text-[13px] font-semibold text-ink-500">{kpis[1].titulo}</p>
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">{kpis[1].titulo}<AyudaInfo tema="Próximas a vencer" texto={AYUDA_OBLIGACIONES.proximas} /></p>
           <p className="num text-[28px] font-semibold leading-tight text-ink-900">{kpis[1].valor}</p>
           {diasProxima !== null && proximaMasCercana ? (
             <p className="text-[12px] leading-snug text-ink-700">
@@ -245,7 +250,7 @@ export function ObligacionesScreen() {
           )}
         </Card>
         <Card className="flex min-h-[122px] flex-col gap-1.5">
-          <p className="text-[13px] font-semibold text-ink-500">{kpis[2].titulo}</p>
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">{kpis[2].titulo}<AyudaInfo tema="Obligaciones vencidas" texto={AYUDA_OBLIGACIONES.vencidas} /></p>
           <p className={`num text-[28px] font-semibold leading-tight ${vencidas.length > 0 ? 'text-destructive' : 'text-ink-900'}`}>{kpis[2].valor}</p>
           <p className="text-[12px] leading-snug text-ink-500">{kpis[2].sub}</p>
         </Card>
@@ -254,7 +259,10 @@ export function ObligacionesScreen() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
         <Card as="section" padding="lg">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[17px] font-semibold">Calendario de vencimientos</h2>
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-[17px] font-semibold">Calendario de vencimientos</h2>
+              <AyudaInfo tema="Calendario de vencimientos" texto={AYUDA_OBLIGACIONES.calendario} />
+            </div>
             <div className="flex gap-1.5">
               <button
                 type="button"
@@ -421,7 +429,10 @@ export function ObligacionesScreen() {
 
         <div className="flex flex-1 flex-col gap-4">
           <Card as="section" padding="lg" aria-labelledby="proximos-titulo">
-            <h2 id="proximos-titulo" className="text-[16px] font-semibold">Próximos 30 días</h2>
+            <div className="flex items-center gap-1.5">
+              <h2 id="proximos-titulo" className="text-[16px] font-semibold">Próximos 30 días</h2>
+              <AyudaInfo tema="Próximos 30 días" texto={AYUDA_OBLIGACIONES.proximos30} />
+            </div>
             <div className="mt-3">
               <ObligacionesTimeline
                 hoy={hoy}

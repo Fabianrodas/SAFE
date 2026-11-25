@@ -2,6 +2,7 @@ import type { CompanySimulation } from '@/api/public'
 import { Card } from '@/portal/components/Card'
 import { KpiTile, formatValor, type UnidadValor } from '@/portal/viz'
 import { ResultadosBarras } from './ResultadosBarras'
+import { AYUDA_SIMULADOR } from './ayudas-campos'
 
 function unidadResultado(tipo: string): UnidadValor {
   if (tipo === 'MONEDA') return 'MONEDA'
@@ -35,6 +36,8 @@ export function ResultadosSimulacion({
           <li key={r.id} className="flex flex-col gap-2">
             <KpiTile
               titulo={r.nombre}
+              ayudaTema={r.nombre}
+              ayudaTexto={AYUDA_SIMULADOR.resultados[r.codigo] || AYUDA_SIMULADOR.resultadoGenerico}
               valor={valorResultado(r.value, r.tipo_resultado)}
               unidad={unidadResultado(r.tipo_resultado)}
               subtitulo={[meses > 0 ? `En ${meses} meses` : null, r.explicacion].filter(Boolean).join(' · ')}

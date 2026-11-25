@@ -4,6 +4,8 @@ import { formatValor } from '@/portal/viz'
 import { diasHasta } from './calculo'
 import { ContadorDias } from './ContadorDias'
 import { formatFecha } from './formato'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_OBLIGACIONES } from './ayudas-campos'
 
 const TONO: Record<EstadoObligacion, string> = {
   VENCIDA: 'text-destructive',
@@ -65,7 +67,7 @@ export function ResumenObligacion({
       </div>
 
       <div className="flex flex-col justify-center gap-3 border-t border-line/70 p-5 lg:border-r lg:border-t-0">
-        <p className="text-[13px] font-semibold text-ink-500">Dónde estás hoy</p>
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">Dónde estás hoy<AyudaInfo tema="Línea de tiempo" texto={AYUDA_OBLIGACIONES.lineaTiempo} /></p>
         <div className="relative mx-2 h-12" aria-hidden="true">
           <span className="absolute inset-x-0 top-5 h-1.5 rounded-full bg-surface" />
           <span className="absolute left-0 top-5 h-1.5 rounded-l-full bg-navy-500/60" style={{ width: `${pos(hoy < obligacion.fechaLimite ? hoy : obligacion.fechaLimite)}%` }} />
@@ -98,7 +100,7 @@ export function ResumenObligacion({
       </div>
 
       <div className="flex flex-col justify-center gap-2 border-t border-line/70 p-5 lg:border-t-0">
-        <p className="text-[13px] font-semibold text-ink-500">Monto estimado</p>
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">Monto estimado<AyudaInfo tema="Monto estimado" texto={AYUDA_OBLIGACIONES.monto} /></p>
         <p className="num font-display text-[28px] font-semibold leading-none text-ink-900">{formatValor(monto ?? null, 'MONEDA', { centavos: true })}</p>
         {tasa !== null && base !== undefined && (
           <>

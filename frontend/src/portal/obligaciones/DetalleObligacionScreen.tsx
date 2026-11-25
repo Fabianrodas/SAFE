@@ -10,6 +10,8 @@ import { ConfigurarRecordatorioDialog } from './ConfigurarRecordatorioDialog'
 import { DesactivarRecordatorioDialog } from './DesactivarRecordatorioDialog'
 import { ResumenObligacion } from './ResumenObligacion'
 import { Migas } from '@/portal/components/Migas'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_OBLIGACIONES } from './ayudas-campos'
 
 export function DetalleObligacionScreen() {
   const navigate = useNavigate()
@@ -206,7 +208,12 @@ export function DetalleObligacionScreen() {
             <dl className="mt-2 flex flex-col divide-y divide-line/60">
               {g.items.map((i) => (
                 <div key={i.label} className="flex items-baseline justify-between gap-3 py-1.5">
-                  <dt className="text-[13px] text-ink-500">{i.label}</dt>
+                  <dt className="flex items-center gap-1.5 text-[13px] text-ink-500">
+                    {i.label}
+                    {i.label.includes('Noveno dígito') && <AyudaInfo tema="Noveno dígito del RUC" texto={AYUDA_OBLIGACIONES.novenoDigito} />}
+                    {i.label === 'Base de cálculo' && <AyudaInfo tema="Base de cálculo" texto="Es el valor de referencia sobre el que se estima el monto de esta obligación." />}
+                    {i.label === 'Monto estimado' && <AyudaInfo tema="Monto estimado" texto={AYUDA_OBLIGACIONES.monto} />}
+                  </dt>
                   <dd className="text-right text-[13px] font-semibold leading-snug text-ink-900">{i.valor}</dd>
                 </div>
               ))}
