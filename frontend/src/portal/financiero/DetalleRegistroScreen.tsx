@@ -1,19 +1,82 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { ArrowLeft, CircleCheck, TriangleAlert } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCompanyFinancialRecord } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Badge } from '@/portal/components/Badge'
-import { Card } from '@/portal/components/Card'
 import type { FactorIndicador, RegistroFinanciero, SemaforoIndicador } from '@/portal/types'
-import { activoTotal, calcularDiagnostico, calcularIndicadores, patrimonio, pasivoTotal, utilidadNeta } from './calculo'
+import { activoTotal, balanceCuadrado, calcularDiagnostico, calcularIndicadores, patrimonio, pasivoTotal, utilidadNeta } from './calculo'
 import { formatPeriodo, formatUSD } from './formato'
 import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
 
 const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
-  VERDE: 'bg-emerald-soft text-emerald-deep',
-  AMARILLO: 'bg-amber-soft text-amber-deep',
-  ROJO: 'bg-danger-soft text-destructive',
+  VERDE: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
+  AMARILLO: 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand',
+  ROJO: 'bg-destructive/12 text-destructive',
   NO_DISPONIBLE: 'bg-surface text-ink-500',
+}
+
+const SEMAFORO_LABEL: Record<SemaforoIndicador, string> = {
+  VERDE: 'Saludable',
+  AMARILLO: 'Atención',
+  ROJO: 'En riesgo',
+  NO_DISPONIBLE: 'No disponible',
+}
+
+const ESTADO_BADGE: Record<RegistroFinanciero['estado'], string> = {
+  BORRADOR: 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand',
+  VIGENTE: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
+  REEMPLAZADO: 'bg-surface text-ink-700',
+}
+
+type Paso = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+type TabKey = 'balance' | 'resultados' | 'flujo' | 'indicadores' | 'diagnostico'
+
+/** Bloque de cuentas con su total opcional al pie. */
+function Bloque({
+  titulo,
+  pasos,
+  registro,
+  total,
+}: {
+  titulo: string
+  pasos: Paso[]
+  registro: RegistroFinanciero
+  total?: { label: string; valor: number }
+}) {
+  return (
+    <section className="flex flex-col rounded-xl border border-line bg-card">
+      <h3 className="border-b border-line px-4 py-2.5 text-[14px] font-semibold text-ink-900">{titulo}</h3>
+      <dl className="flex flex-1 flex-col px-4 py-1.5">
+        {pasos.flatMap((paso) => PASOS_CAMPOS[paso]).map((campo) => (
+          <div key={campo.key} className="flex items-baseline justify-between gap-3 py-1.5">
+            <dt className="text-[13px] text-ink-700">{campo.label}</dt>
+            <dd className={`num text-[13.5px] font-semibold ${(registro[campo.key] as number) < 0 ? 'text-destructive' : 'text-ink-900'}`}>
+              {formatUSD(registro[campo.key] as number)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {total && (
+        <div className="flex items-baseline justify-between gap-3 rounded-b-xl border-t border-line bg-surface/60 px-4 py-2.5">
+          <span className="text-[13px] font-semibold text-ink-900">{total.label}</span>
+          <span className={`num text-[15px] font-bold ${total.valor < 0 ? 'text-destructive' : 'text-ink-900'}`}>{formatUSD(total.valor)}</span>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function sumar(registro: RegistroFinanciero, pasos: Paso[]): number {
+  return pasos.flatMap((paso) => PASOS_CAMPOS[paso]).reduce((acc, campo) => acc + (Number(registro[campo.key]) || 0), 0)
+}
+
+function Panel({ id, labelledBy, children }: { id: string; labelledBy: string; children: ReactNode }) {
+  return (
+    <div role="tabpanel" id={id} aria-labelledby={labelledBy} className="animate-safe-step">
+      {children}
+    </div>
+  )
 }
 
 const FACTOR_LABEL: Record<FactorIndicador, string> = {
@@ -23,15 +86,6 @@ const FACTOR_LABEL: Record<FactorIndicador, string> = {
   RENTABILIDAD: 'Rentabilidad',
 }
 
-const GRUPOS_BLOQUE: { titulo: string; pasos: (2 | 3 | 4 | 5 | 6 | 7 | 8 | 9)[] }[] = [
-  { titulo: 'Activo', pasos: [2] },
-  { titulo: 'Pasivo', pasos: [3] },
-  { titulo: 'Patrimonio', pasos: [4] },
-  { titulo: 'Ingresos y costos', pasos: [5, 6] },
-  { titulo: 'Gastos', pasos: [7] },
-  { titulo: 'Flujo de efectivo', pasos: [8] },
-  { titulo: 'Complementario', pasos: [9] },
-]
 
 export function DetalleRegistroScreen() {
   const navigate = useNavigate()
@@ -44,6 +98,8 @@ export function DetalleRegistroScreen() {
   const [error, setError] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
   const registro = local ?? (remoto?.id === id ? remoto : undefined)
+  const [tab, setTab] = useState<TabKey>('balance')
+  const tabsId = useId()
 
   useEffect(() => {
     if (!id || companyContextLoading || companyContextUnavailable || local) return
@@ -127,6 +183,24 @@ export function DetalleRegistroScreen() {
     .filter((r) => r.periodo === registro.periodo && r.id !== registro.id)
     .sort((a, b) => b.version - a.version)
 
+  const cuadrado = balanceCuadrado(registro)
+  const resumen = [
+    { label: 'Activo total', valor: activoTotal(registro) },
+    { label: 'Pasivo total', valor: pasivoTotal(registro) },
+    { label: 'Patrimonio', valor: patrimonio(registro) },
+    { label: 'Utilidad neta', valor: utilidadNeta(registro) },
+  ]
+  const enRiesgo = indicadores.filter((i) => i.semaforo === 'ROJO').length
+  const TABS: { key: TabKey; label: string }[] = [
+    { key: 'balance', label: 'Balance general' },
+    { key: 'resultados', label: 'Resultados' },
+    { key: 'flujo', label: 'Flujo y complementario' },
+    { key: 'indicadores', label: `Indicadores (${indicadores.length})` },
+    { key: 'diagnostico', label: 'Diagnóstico y versiones' },
+  ]
+  const tabId = (key: TabKey) => `${tabsId}-tab-${key}`
+  const panelId = (key: TabKey) => `${tabsId}-panel-${key}`
+
   return (
     <section className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3.5">
@@ -134,131 +208,198 @@ export function DetalleRegistroScreen() {
           <button
             type="button"
             onClick={() => navigate('/app/financiero')}
-            className="flex items-center gap-1.5 text-[13px] font-semibold text-navy-500"
+            className="inline-flex items-center gap-1.5 rounded text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
           >
-            ← Estados financieros
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Estados financieros
           </button>
           <h1 className="mt-1.5 text-[28px] font-bold leading-tight">{formatPeriodo(registro.periodo)}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-navy-100 px-2.5 py-1 text-[11.5px] font-semibold text-navy-700">
+            <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${ESTADO_BADGE[registro.estado]}`}>
               {registro.estado}
             </span>
             <span className="text-[13px] text-ink-500">v{registro.version} · solo lectura</span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${
+                cuadrado ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand' : 'bg-destructive/12 text-destructive'
+              }`}
+            >
+              {cuadrado ? <CircleCheck className="size-3.5" aria-hidden="true" /> : <TriangleAlert className="size-3.5" aria-hidden="true" />}
+              {cuadrado ? 'Balance cuadrado' : 'Balance descuadrado'}
+            </span>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2.5">
-          {registro.estado === 'BORRADOR' && (
-            <button
-              type="button"
-              onClick={() => navigate(`/app/financiero/${registro.id}/editar`)}
-              className="min-h-11 rounded-lg bg-navy-600 px-4 text-[13.5px] font-semibold text-white"
-            >
-              Continuar carga
-            </button>
-          )}
-        </div>
+        {registro.estado === 'BORRADOR' && (
+          <button
+            type="button"
+            onClick={() => navigate(`/app/financiero/${registro.id}/editar`)}
+            className="min-h-11 rounded-lg bg-navy-600 px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-navy-700"
+          >
+            Continuar carga
+          </button>
+        )}
       </div>
 
-      {GRUPOS_BLOQUE.map((grupo) => (
-        <Card as="section" key={grupo.titulo} padding="lg">
-          <h2 className="text-[16px] font-semibold">{grupo.titulo}</h2>
-          <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {grupo.pasos.flatMap((paso) => PASOS_CAMPOS[paso]).map((campo) => (
-              <div key={campo.key} className="flex items-center justify-between gap-3 border-b border-line/70 pb-2">
-                <dt className="text-[12.5px] text-ink-500">{campo.label}</dt>
-                <dd className="num text-[13.5px] font-semibold">{formatUSD(registro[campo.key] as number)}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-      ))}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {resumen.map((item) => (
+          <div key={item.label} className="rounded-2xl border border-line bg-card px-4 py-3.5">
+            <dt className="text-[12.5px] font-semibold text-ink-500">{item.label}</dt>
+            <dd className={`num mt-1 font-display text-[22px] font-bold leading-tight ${item.valor < 0 ? 'text-destructive' : 'text-ink-900'}`}>
+              {formatUSD(item.valor)}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
-      <Card as="section" padding="lg">
-        <h2 className="text-[16px] font-semibold">Indicadores calculados</h2>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-[13px]">
-            <thead>
-              <tr className="text-left text-ink-500">
-                <th scope="col" className="px-2 py-2 text-[11px] font-semibold uppercase">Código</th>
-                <th scope="col" className="px-2 py-2 text-[11px] font-semibold uppercase">Indicador</th>
-                <th scope="col" className="px-2 py-2 text-[11px] font-semibold uppercase">Factor</th>
-                <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Valor</th>
-                <th scope="col" className="px-2 py-2 text-right text-[11px] font-semibold uppercase">Semáforo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {indicadores.map((i) => (
-                <tr key={i.codigo} className="border-t border-line/70">
-                  <td className="px-2 py-2 font-mono text-[11.5px] text-ink-500">{i.codigo}</td>
-                  <td className="px-2 py-2 font-medium">{i.nombre}</td>
-                  <td className="px-2 py-2 text-ink-700">{FACTOR_LABEL[i.factor]}</td>
-                  <td className="num px-2 py-2 text-right font-semibold">{i.valorFormateado}</td>
-                  <td className="px-2 py-2 text-right">
-                    <Badge size="xs" className={SEMAFORO_BADGE[i.semaforo]}>
-                      {i.semaforo}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div>
+        <div
+          role="tablist"
+          aria-label="Secciones del registro"
+          className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
+        >
+          {TABS.map((t) => {
+            const activo = tab === t.key
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                id={tabId(t.key)}
+                aria-selected={activo}
+                aria-controls={panelId(t.key)}
+                tabIndex={activo ? 0 : -1}
+                onClick={() => setTab(t.key)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+                  const i = TABS.findIndex((x) => x.key === tab)
+                  const next = TABS[(i + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]!
+                  setTab(next.key)
+                  document.getElementById(tabId(next.key))?.focus()
+                }}
+                className={`relative -mb-px shrink-0 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${
+                  activo ? 'border-navy-600 text-ink-900 dark:border-navy-100' : 'border-transparent text-ink-500 hover:text-ink-900'
+                }`}
+              >
+                {t.label}
+                {t.key === 'indicadores' && enRiesgo > 0 && (
+                  <span className="ml-1.5 rounded-full bg-destructive/12 px-1.5 py-0.5 text-[11px] text-destructive">{enRiesgo} en riesgo</span>
+                )}
+              </button>
+            )
+          })}
         </div>
-      </Card>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Diagnóstico</h2>
-          <ul className="mt-3 flex flex-col gap-2">
-            {diagnostico.map((linea) => (
-              <li key={linea} className="text-[13.5px] leading-relaxed text-ink-700">
-                {linea}
-              </li>
-            ))}
-          </ul>
-          <dl className="mt-4 grid grid-cols-1 gap-2 border-t border-line/70 pt-3 sm:grid-cols-3">
-            <div>
-              <dt className="text-[11.5px] text-ink-500">Activo total</dt>
-              <dd className="num text-[13.5px] font-semibold">{formatUSD(activoTotal(registro))}</dd>
-            </div>
-            <div>
-              <dt className="text-[11.5px] text-ink-500">Pasivo + patrimonio</dt>
-              <dd className="num text-[13.5px] font-semibold">{formatUSD(pasivoTotal(registro) + patrimonio(registro))}</dd>
-            </div>
-            <div>
-              <dt className="text-[11.5px] text-ink-500">Utilidad neta</dt>
-              <dd className="num text-[13.5px] font-semibold">{formatUSD(utilidadNeta(registro))}</dd>
-            </div>
-          </dl>
-        </Card>
-        <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Historial de versiones</h2>
-          {otrasVersiones.length === 0 ? (
-            <p className="mt-3 text-[13px] text-ink-500">No hay otras versiones para este periodo.</p>
-          ) : (
-            <ol className="mt-3 flex flex-col gap-2.5">
-              {otrasVersiones.map((v) => (
-                <li key={v.id} className="rounded-lg border border-line/70 bg-surface p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-[13.5px]">v{v.version}</strong>
-                    <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold text-ink-700">
-                      {v.estado}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/app/financiero/${v.id}`)}
-                      className="ml-auto text-[12.5px] font-semibold text-navy-500"
-                    >
-                      Ver
-                    </button>
-                  </div>
-                  {v.observaciones && (
-                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-700">{v.observaciones}</p>
-                  )}
-                </li>
-              ))}
-            </ol>
+        <div className="pt-4">
+          {tab === 'balance' && (
+            <Panel id={panelId('balance')} labelledBy={tabId('balance')}>
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+                <Bloque titulo="Activo" pasos={[2]} registro={registro} total={{ label: 'Activo total', valor: activoTotal(registro) }} />
+                <Bloque titulo="Pasivo" pasos={[3]} registro={registro} total={{ label: 'Pasivo total', valor: pasivoTotal(registro) }} />
+                <Bloque titulo="Patrimonio" pasos={[4]} registro={registro} total={{ label: 'Patrimonio total', valor: patrimonio(registro) }} />
+              </div>
+            </Panel>
           )}
-        </Card>
+          {tab === 'resultados' && (
+            <Panel id={panelId('resultados')} labelledBy={tabId('resultados')}>
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+                <Bloque titulo="Ingresos y costos" pasos={[5, 6]} registro={registro} />
+                <Bloque titulo="Gastos" pasos={[7]} registro={registro} total={{ label: 'Gastos totales', valor: sumar(registro, [7]) }} />
+                <section className="flex flex-col justify-center gap-1 rounded-xl border border-line bg-surface/60 px-4 py-4">
+                  <span className="text-[13px] font-semibold text-ink-500">Utilidad neta del periodo</span>
+                  <span className={`num font-display text-[28px] font-bold ${utilidadNeta(registro) < 0 ? 'text-destructive' : 'text-ink-900'}`}>
+                    {formatUSD(utilidadNeta(registro))}
+                  </span>
+                </section>
+              </div>
+            </Panel>
+          )}
+          {tab === 'flujo' && (
+            <Panel id={panelId('flujo')} labelledBy={tabId('flujo')}>
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+                <Bloque titulo="Flujo de efectivo" pasos={[8]} registro={registro} total={{ label: 'Flujo neto', valor: sumar(registro, [8]) }} />
+                <Bloque titulo="Complementario" pasos={[9]} registro={registro} />
+              </div>
+            </Panel>
+          )}
+          {tab === 'indicadores' && (
+            <Panel id={panelId('indicadores')} labelledBy={tabId('indicadores')}>
+              <div className="overflow-x-auto rounded-xl border border-line bg-card">
+                <table className="w-full min-w-[560px] border-collapse text-[13px]">
+                  <thead>
+                    <tr className="text-left text-ink-500">
+                      <th scope="col" className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide">Indicador</th>
+                      <th scope="col" className="px-2 py-2.5 text-[11px] font-semibold uppercase tracking-wide">Factor</th>
+                      <th scope="col" className="px-2 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide">Valor</th>
+                      <th scope="col" className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wide">Semáforo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {indicadores.map((i) => (
+                      <tr key={i.codigo} className="border-t border-line">
+                        <td className="px-4 py-2">
+                          <span className="font-medium text-ink-900">{i.nombre}</span>
+                          <span className="ml-2 font-mono text-[11px] text-ink-500">{i.codigo}</span>
+                        </td>
+                        <td className="px-2 py-2 text-ink-700">{FACTOR_LABEL[i.factor]}</td>
+                        <td className="num px-2 py-2 text-right font-semibold">{i.valorFormateado}</td>
+                        <td className="px-4 py-2 text-right">
+                          <Badge size="xs" className={SEMAFORO_BADGE[i.semaforo]}>
+                            {SEMAFORO_LABEL[i.semaforo]}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+          {tab === 'diagnostico' && (
+            <Panel id={panelId('diagnostico')} labelledBy={tabId('diagnostico')}>
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+                <section className="rounded-xl border border-line bg-card p-4">
+                  <h3 className="text-[14px] font-semibold">Diagnóstico</h3>
+                  <ul className="mt-2.5 flex flex-col gap-2">
+                    {diagnostico.map((linea) => (
+                      <li key={linea} className="text-[13.5px] leading-relaxed text-ink-700">{linea}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 border-t border-line pt-3 text-[13px] text-ink-700">
+                    Pasivo + patrimonio:{' '}
+                    <span className="num font-semibold text-ink-900">{formatUSD(pasivoTotal(registro) + patrimonio(registro))}</span>
+                  </p>
+                </section>
+                <section className="rounded-xl border border-line bg-card p-4">
+                  <h3 className="text-[14px] font-semibold">Historial de versiones</h3>
+                  {otrasVersiones.length === 0 ? (
+                    <p className="mt-2.5 text-[13px] text-ink-500">No hay otras versiones para este periodo.</p>
+                  ) : (
+                    <ol className="mt-2.5 flex flex-col gap-2">
+                      {otrasVersiones.map((v) => (
+                        <li key={v.id} className="rounded-lg border border-line bg-surface p-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <strong className="text-[13.5px]">v{v.version}</strong>
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ESTADO_BADGE[v.estado]}`}>{v.estado}</span>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/app/financiero/${v.id}`)}
+                              className="ml-auto text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
+                            >
+                              Ver
+                            </button>
+                          </div>
+                          {v.observaciones && (
+                            <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-700">{v.observaciones}</p>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              </div>
+            </Panel>
+          )}
+        </div>
       </div>
     </section>
   )
