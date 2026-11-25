@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
-import { CalendarDays, Info, List, TriangleAlert } from 'lucide-react'
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Info, List, RefreshCw, TriangleAlert } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { EstadoObligacion, ObligacionEmpresa } from '@/portal/types'
 import { formatPeriodo, formatUSD } from '@/portal/financiero/formato'
@@ -11,7 +11,6 @@ import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estil
 import { mensajeGeneracion } from './mensajes-generacion'
 import { construirCeldasMes, diasSemanaLabels } from './calendario'
 import { formatDias, formatFecha } from './formato'
-import { AlertBox } from '@/portal/components/AlertBox'
 import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
 import { ObligacionesTimeline, ProgressRing } from '@/portal/viz'
@@ -63,7 +62,10 @@ export function ObligacionesScreen() {
   const [vista, setVista] = useState<'calendario' | 'lista'>('calendario')
   const [filtroLista, setFiltroLista] = useState<'todas' | EstadoObligacion>('todas')
   const hoyDate = useMemo(() => new Date(`${hoy}T00:00:00`), [hoy])
-  const [mesMostrado, setMesMostrado] = useState({ anio: hoyDate.getFullYear(), mes: hoyDate.getMonth() + 1 })
+  // El mes visible sigue a "hoy" hasta que la persona navega: si se fijara al montar, quedaría en el
+  // mes de la fecha de demostración usada mientras se confirma que la empresa está guardada.
+  const [mesElegido, setMesElegido] = useState<{ anio: number; mes: number } | null>(null)
+  const mesMostrado = mesElegido ?? { anio: hoyDate.getFullYear(), mes: hoyDate.getMonth() + 1 }
   const [diaSeleccionado, setDiaSeleccionado] = useState<string | null>(null)
 
   const items: ObligacionVista[] = useMemo(() => {
@@ -143,9 +145,9 @@ export function ObligacionesScreen() {
   const mesLabel = `${MESES[mesMostrado.mes - 1].charAt(0).toUpperCase()}${MESES[mesMostrado.mes - 1].slice(1)} ${mesMostrado.anio}`
 
   const mesAnterior = () =>
-    setMesMostrado((m) => (m.mes === 1 ? { anio: m.anio - 1, mes: 12 } : { anio: m.anio, mes: m.mes - 1 }))
+    setMesElegido(mesMostrado.mes === 1 ? { anio: mesMostrado.anio - 1, mes: 12 } : { anio: mesMostrado.anio, mes: mesMostrado.mes - 1 })
   const mesSiguiente = () =>
-    setMesMostrado((m) => (m.mes === 12 ? { anio: m.anio + 1, mes: 1 } : { anio: m.anio, mes: m.mes + 1 }))
+    setMesElegido(mesMostrado.mes === 12 ? { anio: mesMostrado.anio + 1, mes: 1 } : { anio: mesMostrado.anio, mes: mesMostrado.mes + 1 })
 
   const generarCalendario = async () => {
     setGenerando(true)
@@ -163,29 +165,34 @@ export function ObligacionesScreen() {
 
   return (
     <section className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-[28px] font-bold leading-tight">Obligaciones tributarias</h1>
-        <div className="mt-1.5 flex items-center gap-1.5">
-          <p className="text-[14.5px] text-ink-700">
-            Calendario de vencimientos generado según tu tipo de contribuyente y el noveno dígito del RUC.
-          </p>
-          <AyudaInfo tema="Noveno dígito del RUC" texto={AYUDA_OBLIGACIONES.novenoDigito} />
+      <div className="flex flex-wrap items-end justify-between gap-3.5">
+        <div>
+          <h1 className="text-[28px] font-bold leading-tight">Obligaciones tributarias</h1>
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <p className="text-[14.5px] text-ink-700">
+              Calendario de vencimientos generado según tu tipo de contribuyente y el noveno dígito del RUC.
+            </p>
+            <AyudaInfo tema="Noveno dígito del RUC" texto={AYUDA_OBLIGACIONES.novenoDigito} />
+          </div>
         </div>
-      </div>
-
-      {esEmpresaPersistida && (
-        <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+        {esEmpresaPersistida && (
           <button
             type="button"
             onClick={() => void generarCalendario()}
             disabled={generando || obligationsLoading}
-            className="min-h-10 rounded-lg bg-navy-600 px-4 text-[13px] font-semibold text-white disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card px-4 text-[13.5px] font-semibold text-ink-700 transition-colors hover:bg-surface disabled:opacity-60"
           >
+            <RefreshCw className={`size-4 ${generando ? 'animate-spin' : ''}`} aria-hidden="true" />
             {generando ? 'Generando…' : 'Generar calendario'}
           </button>
+        )}
+      </div>
+
+      {esEmpresaPersistida && (obligationsLoading || obligationsError || errorGeneracion || resultadoGeneracion) && (
+        <div className="flex flex-wrap items-center gap-3" aria-live="polite">
           {obligationsLoading && <span className="text-[13px] text-ink-500">Cargando obligaciones…</span>}
           {obligationsError && (
-            <div role="alert" className="flex items-center gap-2 text-[13px] text-red-700">
+            <div role="alert" className="flex items-center gap-2 text-[13px] text-destructive">
               <span>{obligationsError}</span>
               <button type="button" onClick={() => void refreshCompanyObligations(empresaActiva.id)} className="font-semibold underline">
                 Reintentar
@@ -193,7 +200,7 @@ export function ObligacionesScreen() {
             </div>
           )}
           {errorGeneracion && (
-            <div role="alert" className="flex items-center gap-2 text-[13px] text-red-700">
+            <div role="alert" className="flex items-center gap-2 text-[13px] text-destructive">
               <span>{errorGeneracion}</span>
               <button type="button" onClick={() => void generarCalendario()} disabled={generando} className="font-semibold underline">
                 Reintentar
@@ -218,6 +225,42 @@ export function ObligacionesScreen() {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
           <span>{notas.join(' ')}</span>
         </p>
+      )}
+
+      {alertasVencidas.length > 0 && (
+        <section
+          aria-label="Vencidas sin cumplir"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3.5"
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-destructive/15 text-destructive" aria-hidden="true">
+            <TriangleAlert className="size-4.5" />
+          </span>
+          <div className="min-w-0 flex-1 basis-[min(100%,16rem)]">
+            <p className="text-[14px] font-semibold text-ink-900">
+              {alertasVencidas.length === 1 ? 'Tienes una obligación vencida' : `Tienes ${alertasVencidas.length} obligaciones vencidas`}
+            </p>
+            <p className="text-[13px] text-ink-700">{alertasVencidas[0]!.texto}</p>
+          </div>
+          <div className="flex w-full gap-2 sm:w-auto">
+            {alertasVencidas.length > 1 && (
+              <button
+                type="button"
+                onClick={() => cambiarAListaFiltrada('VENCIDA')}
+                className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg border border-destructive/30 bg-card px-3.5 text-[13px] font-semibold text-destructive sm:flex-none"
+              >
+                Ver todas
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => irADetalle(alertasVencidas[0]!.id)}
+              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-lg bg-destructive px-3.5 text-[13px] font-semibold text-white hover:opacity-90 sm:flex-none"
+            >
+              Ver detalle
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
       )}
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
@@ -248,11 +291,31 @@ export function ObligacionesScreen() {
           ) : (
             <p className="text-[12px] leading-snug text-ink-500">{kpis[1].sub}</p>
           )}
+          {proximas.length > 0 && (
+            <button
+              type="button"
+              onClick={() => cambiarAListaFiltrada('PROXIMA')}
+              className="mt-auto inline-flex w-fit items-center gap-1 pt-1 text-[12.5px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
+            >
+              Ver próximas
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </Card>
         <Card className="flex min-h-[122px] flex-col gap-1.5">
           <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">{kpis[2].titulo}<AyudaInfo tema="Obligaciones vencidas" texto={AYUDA_OBLIGACIONES.vencidas} /></p>
           <p className={`num text-[28px] font-semibold leading-tight ${vencidas.length > 0 ? 'text-destructive' : 'text-ink-900'}`}>{kpis[2].valor}</p>
           <p className="text-[12px] leading-snug text-ink-500">{kpis[2].sub}</p>
+          {vencidas.length > 0 && (
+            <button
+              type="button"
+              onClick={() => cambiarAListaFiltrada('VENCIDA')}
+              className="mt-auto inline-flex w-fit items-center gap-1 pt-1 text-[12.5px] font-semibold text-destructive hover:underline"
+            >
+              Ver vencidas
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </Card>
       </div>
 
@@ -293,12 +356,12 @@ export function ObligacionesScreen() {
           {vista === 'calendario' ? (
             <div className="mt-3.5">
               <div className="flex items-center justify-between gap-2.5">
-                <button type="button" onClick={mesAnterior} aria-label="Mes anterior" className="grid h-9.5 w-9.5 place-items-center rounded-lg border border-line bg-card text-ink-700">
-                  ←
+                <button type="button" onClick={mesAnterior} aria-label="Mes anterior" className="grid h-9.5 w-9.5 place-items-center rounded-lg border border-line bg-card text-ink-700 hover:bg-surface">
+                  <ChevronLeft className="size-4" aria-hidden="true" />
                 </button>
                 <strong className="text-[14.5px]">{mesLabel}</strong>
-                <button type="button" onClick={mesSiguiente} aria-label="Mes siguiente" className="grid h-9.5 w-9.5 place-items-center rounded-lg border border-line bg-card text-ink-700">
-                  →
+                <button type="button" onClick={mesSiguiente} aria-label="Mes siguiente" className="grid h-9.5 w-9.5 place-items-center rounded-lg border border-line bg-card text-ink-700 hover:bg-surface">
+                  <ChevronRight className="size-4" aria-hidden="true" />
                 </button>
               </div>
               <div className="mt-3 overflow-x-auto">
@@ -453,13 +516,13 @@ export function ObligacionesScreen() {
           <Card as="section" padding="lg" className="flex flex-1 flex-col">
             <h2 className="text-[16px] font-semibold">Acciones rápidas</h2>
             <div className="mt-3 flex flex-col gap-2">
-              <button type="button" onClick={() => cambiarAListaFiltrada('CUMPLIDA')} className="min-h-11 rounded-lg border border-line bg-card px-3.5 text-left text-[13.5px] font-semibold text-ink-900">
+              <button type="button" onClick={() => cambiarAListaFiltrada('CUMPLIDA')} className="min-h-11 rounded-lg border border-line bg-card px-3.5 text-left text-[13.5px] font-semibold text-ink-900 transition-colors hover:bg-surface">
                 Ver historial de cumplidas
               </button>
-              <button type="button" onClick={() => cambiarAListaFiltrada('VENCIDA')} className="min-h-11 rounded-lg border border-line bg-card px-3.5 text-left text-[13.5px] font-semibold text-ink-900">
+              <button type="button" onClick={() => cambiarAListaFiltrada('VENCIDA')} className="min-h-11 rounded-lg border border-line bg-card px-3.5 text-left text-[13.5px] font-semibold text-ink-900 transition-colors hover:bg-surface">
                 Ver vencidas
               </button>
-              <button type="button" onClick={irAMarketplace} className="min-h-11 rounded-lg border border-line bg-card px-3.5 text-left text-[13.5px] font-semibold text-ink-900">
+              <button type="button" onClick={irAMarketplace} className="min-h-11 rounded-lg border border-line bg-card px-3.5 text-left text-[13.5px] font-semibold text-ink-900 transition-colors hover:bg-surface">
                 Buscar asesor tributario
               </button>
             </div>
@@ -467,21 +530,6 @@ export function ObligacionesScreen() {
         </div>
       </div>
 
-      {alertasVencidas.length > 0 && (
-        <Card as="section" padding="lg">
-          <h2 className="text-[16px] font-semibold">Vencidas sin cumplir</h2>
-          <div className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-            {alertasVencidas.map((a) => (
-              <AlertBox key={a.id} icon={TriangleAlert} tono="critico" cornerLabel={a.etiqueta}>
-                <p className="text-[13px] leading-snug">{a.texto}</p>
-                <button type="button" onClick={() => irADetalle(a.id)} className="mt-1.5 text-[12.5px] font-semibold text-navy-600">
-                  Ver detalle
-                </button>
-              </AlertBox>
-            ))}
-          </div>
-        </Card>
-      )}
     </section>
   )
 }
