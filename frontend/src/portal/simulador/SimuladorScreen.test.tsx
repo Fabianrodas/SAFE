@@ -117,8 +117,8 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     await waitFor(() => expect(runCompanySimulation).toHaveBeenCalledWith(
       'company-1', 'sc-ventas', { ingresosMensualesBase: 20000, incrementoPct: 5, pctCostoVariable: 40 },
     ))
-    const card = (await screen.findByText('Impacto neto en utilidad')).closest('div') as HTMLElement
-    expect(within(card.parentElement as HTMLElement).getByText(formatUSD(12345.5))).toBeInTheDocument()
+    const card = await screen.findByRole('article', { name: 'Impacto neto en utilidad' })
+    expect(within(card).getByText(formatUSD(12345.5))).toBeInTheDocument()
     expect(screen.getByText('Ingreso adicional menos costo total.')).toBeInTheDocument()
     expect(screen.getByText(/no sustituye asesoría profesional/)).toBeInTheDocument()
 
