@@ -1,205 +1,166 @@
-import { useEffect, useState } from 'react'
-import { CalendarClock, ShieldCheck, TriangleAlert, TrendingUp, Wallet } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { RotateCcw, TriangleAlert } from 'lucide-react'
 import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
-import { AlertBox } from '@/portal/components/AlertBox'
-import { KpiCard } from '@/portal/components/KpiCard'
-import type { ChartSeriesPoint, Indicador, Kpi, Obligacion } from '@/portal/types'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { chartSeries as tourChart, indicadores as tourIndicators, kpis as tourKpis, obligaciones as tourObligations } from '@/portal/data/semilla-portal'
-import { formatPeriodo } from '@/portal/financiero/formato'
-import { FinancialChart } from './FinancialChart'
-import { IndicatorsTable } from './IndicatorsTable'
-import { ObligationsTable } from './ObligationsTable'
-import { Card } from '@/portal/components/Card'
+import { HealthHero, KpiTile, Reveal, SemaforoHeatmap, Skeleton, TrendChart, formatMesLargo } from '@/portal/viz'
+import { celdasSemaforo, kpisDashboard, obligacionesDashboard, saludFinanciera, tendenciaFinanciera } from './modelo'
+import { dashboardTour, diagnosticoTour } from './datos-tour'
+import { ObligacionesPanel } from './ObligacionesPanel'
+import { EvidenciaDiagnostico } from './EvidenciaDiagnostico'
+import { VistaGrafico, type VistaTendencia } from './VistaGrafico'
 
-function formatAmount(value: string | null): string {
-  if (value === null) return 'Sin datos'
-  const [integer, decimal = ''] = value.split('.')
-  const grouped = new Intl.NumberFormat('es-EC').format(BigInt(integer))
-  const cents = /[1-9]/.test(decimal) ? `,${decimal.padEnd(2, '0')}` : ''
-  return `$${grouped}${cents}`
+function Saludo({ nombre, empresa, periodo }: { nombre: string; empresa: string; periodo?: string | null }) {
+  return (
+    <header>
+      <h1 className="font-display text-[28px] font-bold leading-tight text-ink-900">Hola, {nombre}</h1>
+      <p className="mt-1 max-w-[62ch] text-[15px] leading-relaxed text-ink-700">
+        {periodo
+          ? <>Así está {empresa} al cierre de <span className="font-medium text-ink-900">{formatMesLargo(periodo)}</span>.</>
+          : <>Este es el estado financiero y tributario de {empresa} hoy.</>}
+      </p>
+    </header>
+  )
 }
 
-function formatDate(value: string): string {
-  const [year, month, day] = value.split('-').map(Number)
-  return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString('es-EC', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-  })
-}
-
-function trendData(snapshot: CompanyDashboard): ChartSeriesPoint[] {
-  return snapshot.financial.trend.map((point) => ({
-    label: formatPeriodo(point.period).slice(0, 3),
-    ingresos: Number(point.income) / 1000,
-    gastos: Number(point.expenses) / 1000,
-    utilidad: Number(point.net_income) / 1000,
-  }))
-}
-
-function dashboardIndicators(snapshot: CompanyDashboard): Indicador[] {
-  return snapshot.indicators.map((item) => {
-    const value = item.value === null ? null : Number(item.value)
-    const isPercent = item.unit === 'PORCENTAJE'
-    const semaphore = item.semaphore
-    const tone = semaphore === 'VERDE'
-      ? 'positivo'
-      : semaphore === 'AMARILLO'
-        ? 'atencion'
-        : semaphore === 'ROJO'
-          ? 'critico'
-          : 'neutro'
-    return {
-      id: item.code,
-      nombre: item.name,
-      valor: value === null || !Number.isFinite(value)
-        ? '—'
-        : isPercent
-          ? `${(value * 100).toFixed(1)}`
-          : value.toFixed(2),
-      unidad: isPercent ? '%' : item.unit === 'RATIO' ? 'veces' : item.unit ?? '',
-      tendencia: item.trend ?? undefined,
-      estado: semaphore === 'VERDE'
-        ? 'Saludable'
-        : semaphore === 'AMARILLO'
-          ? 'Atención'
-          : semaphore === 'ROJO'
-            ? 'En riesgo'
-            : 'No disponible',
-      tono: tone,
-    }
-  })
-}
-
-function dashboardObligations(snapshot: CompanyDashboard): Obligacion[] {
-  return snapshot.obligations.items.map((item) => ({
-    id: item.id,
-    nombre: item.name,
-    periodo: formatPeriodo(item.period),
-    vence: formatDate(item.due_date),
-    monto: item.estimated_amount === null ? '—' : formatAmount(item.estimated_amount),
-    estado: item.status === 'VENCIDA'
-      ? 'Vencida'
-      : item.status === 'PROXIMA'
-        ? 'Próxima'
-        : 'Pendiente',
-    tono: item.status === 'VENCIDA' ? 'critico' : item.status === 'PROXIMA' ? 'atencion' : 'neutro',
-  }))
-}
-
-function dashboardKpis(snapshot: CompanyDashboard): Kpi[] {
-  const latestPeriod = snapshot.financial.latest_period
-  const percentChange = snapshot.kpis.income_change_percent
-  const overdue = snapshot.obligations.items.some((item) => item.status === 'VENCIDA')
-  const nextObligation = snapshot.kpis.next_obligation
-  const nextDue = nextObligation ? formatDate(nextObligation.due_date) : null
-  const dueInDays = nextObligation
-    ? Math.ceil((Date.parse(`${nextObligation.due_date}T00:00:00Z`) - Date.now()) / 86_400_000)
-    : null
-
-  return [
-    {
-      id: 'ingresos',
-      titulo: 'Ingresos del periodo',
-      valor: formatAmount(snapshot.kpis.monthly_income),
-      sub: latestPeriod ? formatPeriodo(latestPeriod) : 'Sin registro financiero confirmado',
-      icon: Wallet,
-      badge: percentChange === null
-        ? undefined
-        : { texto: `${Number(percentChange) > 0 ? '+' : ''}${percentChange}%`, tono: Number(percentChange) >= 0 ? 'positivo' : 'critico' },
-    },
-    {
-      id: 'obligaciones',
-      titulo: 'Obligaciones próximas',
-      valor: String(snapshot.obligations.upcoming_count),
-      sub: snapshot.obligations.upcoming_count === 0 ? 'Sin vencimientos próximos' : 'Vencen en los próximos 30 días',
-      icon: ShieldCheck,
-      badge: overdue ? { texto: 'Vencida', tono: 'critico' } : undefined,
-    },
-    {
-      id: 'capital',
-      titulo: 'Capital de trabajo',
-      valor: formatAmount(snapshot.kpis.working_capital),
-      sub: 'Activo corriente menos pasivo corriente',
-      icon: TrendingUp,
-    },
-    {
-      id: 'vencimiento',
-      titulo: 'Próximo vencimiento',
-      valor: nextDue ?? 'Sin fecha',
-      sub: nextObligation?.name ?? 'No hay obligaciones próximas registradas',
-      icon: CalendarClock,
-      badge: dueInDays === null
-        ? undefined
-        : { texto: dueInDays < 0 ? `Vencida hace ${Math.abs(dueInDays)} días` : `${dueInDays} días`, tono: dueInDays < 0 ? 'critico' : 'atencion' },
-    },
-  ]
-}
-
-function DiagnosticCard({
-  diagnostic,
-  loading,
-  failed,
-  onRetry,
-}: {
-  diagnostic: CompanyDiagnostic | null
-  loading: boolean
-  failed: boolean
-  onRetry: () => void
+function AvisoError({ titulo, texto, accion, onReintentar, nombreAccesible }: {
+  titulo: string
+  texto: string
+  accion: string
+  onReintentar: () => void
+  nombreAccesible?: string
 }) {
   return (
-    <Card as="section" aria-labelledby="diagnostico-evidencia-titulo" className="flex flex-col gap-3.5">
-      <div>
-        <h2 id="diagnostico-evidencia-titulo" className="text-[16px] font-semibold">Diagnóstico basado en evidencia</h2>
-        <p className="mt-1 text-[12.5px] text-ink-500">Resultados guardados del último periodo confirmado.</p>
-      </div>
-      {loading && <p role="status" className="text-sm text-ink-700">Cargando cobertura diagnóstica…</p>}
-      {failed && (
-        <div role="alert" aria-label="diagnostic-load-error" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          <span>No pudimos cargar la evidencia diagnóstica.</span>
-          <button type="button" onClick={onRetry} className="font-semibold underline">Reintentar diagnóstico</button>
+    <div
+      role="alert"
+      aria-label={nombreAccesible}
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-brand/40 bg-amber-soft px-4 py-3 text-amber-deep"
+    >
+      <div className="flex items-start gap-2.5">
+        <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+        <div>
+          <h2 className="text-[14px] font-semibold text-ink-900">{titulo}</h2>
+          <p className="text-[13px] text-ink-700">{texto}</p>
         </div>
-      )}
-      {!loading && !failed && diagnostic?.status === 'NO_FINANCIAL_DATA' && (
-        <p className="text-sm text-ink-700">Confirma un registro financiero para ver la cobertura diagnóstica.</p>
-      )}
-      {!loading && !failed && diagnostic?.status === 'REGLAS_NO_VALIDADA' && (
-        <>
-          <div className="rounded-lg bg-surface p-3.5">
-            <p className="text-sm font-semibold text-ink-900">
-              {diagnostic.coverage.percentage === null
-                ? 'Sin indicadores disponibles'
-                : `${Number(diagnostic.coverage.percentage).toFixed(2)}% de indicadores con valor disponible`}
-            </p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-700">
-              {diagnostic.coverage.available_indicators} de {diagnostic.coverage.total_indicators} indicadores tienen un valor guardado.
-            </p>
-          </div>
-          <p className="text-sm font-semibold text-ink-900">No se generó un puntaje de salud</p>
-          <p className="text-[12.5px] leading-relaxed text-ink-700">
-            Las reglas de evaluación y los pesos requieren validación. Las fortalezas, riesgos y recomendaciones profesionales no se estiman hasta entonces.
-          </p>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-ink-700">
-            <span>Indicadores favorables: {diagnostic.strengths.length}</span>
-            <span>Indicadores en riesgo: {diagnostic.risks.length}</span>
-            <span>Revisión profesional: no configurada</span>
-          </div>
-          <ul aria-label="Evidencia financiera" className="divide-y divide-line rounded-lg border border-line">
-            {diagnostic.evidence.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12px]">
-                <span className="font-semibold text-ink-900">{item.codigo}</span>
-                <span className="text-ink-700">{item.nombre}</span>
-                <span className="ml-auto text-ink-500">
-                  {item.valor === null ? 'No disponible' : `${item.valor} · ${item.semaforo ?? 'Sin umbral'}`}
-                </span>
-                <span className="w-full text-[11px] text-ink-500">Fórmula v{item.formula_version}: {item.formula}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {diagnostic && <p className="text-[11.5px] leading-relaxed text-ink-500">{diagnostic.disclaimer}</p>}
-    </Card>
+      </div>
+      <button
+        type="button"
+        onClick={onReintentar}
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-card px-3.5 text-[13px] font-semibold text-ink-900 transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out-strong)] active:scale-[0.97]"
+      >
+        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+        {accion}
+      </button>
+    </div>
+  )
+}
+
+/** Esqueleto con la forma final del dashboard: sin saltos de layout al llegar los datos (H9). */
+function DashboardCargando({ nombre }: { nombre: string }) {
+  return (
+    <section role="status" aria-label="Cargando el resumen" className="flex flex-col gap-6">
+      <Saludo nombre={nombre} empresa="tu empresa" />
+      <HealthHero estado="SIN_DATOS" puntaje={null} conteo={{ VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0 }} cargando />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <KpiTile key={i} titulo="indicador" valor={null} unidad="MONEDA" cargando />)}
+      </div>
+      <div className="rounded-xl border border-line bg-card p-5"><Skeleton alto={300} /></div>
+    </section>
+  )
+}
+
+/** Salud financiera: depende solo de `/diagnostic`, así sigue visible aunque falle `/dashboard`. */
+function BloqueSalud({ diagnostico, cargando }: { diagnostico: CompanyDiagnostic | null; cargando: boolean }) {
+  const salud = useMemo(() => saludFinanciera(diagnostico), [diagnostico])
+  return (
+    <Reveal>
+      <HealthHero {...salud} cargando={cargando} />
+      {diagnostico && <p className="mt-2 px-1 text-[12px] text-ink-500">{diagnostico.disclaimer}</p>}
+    </Reveal>
+  )
+}
+
+function Contenido({
+  dashboard,
+  diagnostico,
+  diagnosticoCargando,
+  hoy,
+}: {
+  dashboard: CompanyDashboard
+  diagnostico: CompanyDiagnostic | null
+  diagnosticoCargando: boolean
+  hoy: Date
+}) {
+  const navigate = useNavigate()
+  const [vista, setVista] = useState<VistaTendencia>('linea')
+  const kpis = useMemo(() => kpisDashboard(dashboard, hoy), [dashboard, hoy])
+  const tendencia = useMemo(() => tendenciaFinanciera(dashboard), [dashboard])
+  const obligaciones = useMemo(() => obligacionesDashboard(dashboard, hoy), [dashboard, hoy])
+  const celdas = useMemo(() => celdasSemaforo(diagnostico), [diagnostico])
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map((kpi, i) => (
+          <Reveal key={kpi.titulo} orden={i} className="flex">
+            <div className="flex w-full flex-col [&>*]:flex-1">
+              <KpiTile {...kpi} />
+            </div>
+          </Reveal>
+        ))}
+      </div>
+
+      <Reveal>
+        <TrendChart
+          titulo="Ingresos, gastos y utilidad"
+          descripcion="Por mes, de los periodos financieros confirmados"
+          periodos={tendencia.periodos}
+          series={tendencia.series}
+          unidad="MONEDA"
+          forma={vista}
+          alto={280}
+          mensajeVacio={tendencia.periodos.length === 0
+            ? 'Todavía no hay periodos financieros confirmados para mostrar.'
+            : 'Confirma otro periodo financiero para ver la evolución.'}
+          acciones={tendencia.periodos.length >= 2 ? <VistaGrafico valor={vista} onCambio={setVista} /> : undefined}
+        />
+      </Reveal>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+        <Reveal>
+          <section aria-labelledby="semaforo-titulo" className="flex h-full flex-col gap-4 rounded-xl border border-line bg-card p-5">
+            <header className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="semaforo-titulo" className="text-[16px] font-semibold text-ink-900">Indicadores por factor</h2>
+                <p className="mt-0.5 text-[13px] text-ink-500">Cada cuadro es un indicador; pasa el cursor o enfócalo para ver su valor.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/app/indicadores')}
+                className="rounded-md px-1 text-[13px] font-semibold text-navy-500 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Ver todos
+              </button>
+            </header>
+            {diagnosticoCargando ? (
+              <Skeleton alto={180} />
+            ) : celdas.length === 0 ? (
+              <p role="status" className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-[14px] text-ink-500">
+                No hay indicadores guardados para mostrar.
+              </p>
+            ) : (
+              <SemaforoHeatmap celdas={celdas} onSeleccionar={() => navigate('/app/indicadores/todos')} />
+            )}
+          </section>
+        </Reveal>
+        <Reveal orden={1}>
+          <ObligacionesPanel obligaciones={obligaciones} />
+        </Reveal>
+      </div>
+
+      {diagnostico && <EvidenciaDiagnostico diagnostico={diagnostico} />}
+    </>
   )
 }
 
@@ -217,6 +178,7 @@ export function DashboardScreen() {
   const [diagnosticSnapshot, setDiagnosticSnapshot] = useState<{ companyId: string; value: CompanyDiagnostic } | null>(null)
   const [diagnosticErrorCompanyId, setDiagnosticErrorCompanyId] = useState<string | null>(null)
   const [diagnosticRetryCount, setDiagnosticRetryCount] = useState(0)
+  const [hoy] = useState(() => new Date())
   const firstName = user?.nombres.split(' ')[0] ?? ''
 
   useEffect(() => {
@@ -251,6 +213,8 @@ export function DashboardScreen() {
     return () => { cancelled = true }
   }, [empresaActiva.id, isReadOnlyTour, companyContextLoading, companyContextUnavailable, diagnosticRetryCount])
 
+  const tour = useMemo(() => (isReadOnlyTour ? { dashboard: dashboardTour(hoy), diagnostico: diagnosticoTour(hoy) } : null), [isReadOnlyTour, hoy])
+
   if (companyContextUnavailable || companyContextLoading) {
     return (
       <section role="status" className="rounded-xl border border-line bg-card p-6">
@@ -264,23 +228,12 @@ export function DashboardScreen() {
     )
   }
 
-  if (isReadOnlyTour) {
+  if (tour) {
     return (
-      <section className="flex flex-col gap-5">
-        <div>
-          <h1 className="font-display text-[28px] font-bold leading-tight text-ink-900">Hola, {firstName}</h1>
-          <p className="mt-1.5 max-w-[62ch] text-[14.5px] leading-relaxed text-ink-700">
-            Este es el estado financiero y tributario de {empresaActiva.nombre} hoy.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-          {tourKpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
-        </div>
-        <FinancialChart data={tourChart} />
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <IndicatorsTable indicadores={tourIndicators} />
-          <ObligationsTable obligaciones={tourObligations} />
-        </div>
+      <section className="flex flex-col gap-6">
+        <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={tour.dashboard.financial.latest_period} />
+        <BloqueSalud diagnostico={tour.diagnostico} cargando={false} />
+        <Contenido dashboard={tour.dashboard} diagnostico={tour.diagnostico} diagnosticoCargando={false} hoy={hoy} />
       </section>
     )
   }
@@ -289,75 +242,47 @@ export function DashboardScreen() {
   const currentDiagnostic = diagnosticSnapshot?.companyId === empresaActiva.id ? diagnosticSnapshot.value : null
   const diagnosticFailed = diagnosticErrorCompanyId === empresaActiva.id
   const failed = errorCompanyId === empresaActiva.id
-  if (!current && !failed) {
-    return (
-      <section role="status" className="flex flex-col gap-4">
-        <h1 className="font-display text-[28px] font-bold leading-tight text-ink-900">Hola, {firstName}</h1>
-        <p className="rounded-xl border border-line bg-card p-6 text-sm text-ink-700">Cargando el resumen de {empresaActiva.nombre}…</p>
-      </section>
-    )
-  }
 
-  const kpis = current ? dashboardKpis(current) : []
-  const chart = current ? trendData(current) : []
-  const indicators = current ? dashboardIndicators(current) : []
-  const obligations = current ? dashboardObligations(current) : []
+  if (!current && !failed) return <DashboardCargando nombre={firstName} />
 
   return (
-    <section className="flex flex-col gap-5">
-      <div>
-        <h1 className="font-display text-[28px] font-bold leading-tight text-ink-900">Hola, {firstName}</h1>
-        <p className="mt-1.5 max-w-[62ch] text-[14.5px] leading-relaxed text-ink-700">
-          Este es el estado financiero y tributario de {empresaActiva.nombre} hoy.
-        </p>
-      </div>
+    <section className="flex flex-col gap-6">
+      <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={current?.financial.latest_period} />
 
-      <DiagnosticCard
-        diagnostic={currentDiagnostic}
-        loading={!currentDiagnostic && !diagnosticFailed}
-        failed={diagnosticFailed}
-        onRetry={() => {
-          setDiagnosticErrorCompanyId(null)
-          setDiagnosticRetryCount((attempt) => attempt + 1)
-        }}
-      />
-
-      {failed && (
-        <div role="alert">
-          <AlertBox icon={TriangleAlert} tono="atencion">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">No pudimos cargar el dashboard</h2>
-                <span>Comprueba tu conexión e intenta cargar los datos de nuevo.</span>
-              </div>
-              <button
-                type="button"
-                className="font-semibold underline"
-                onClick={() => {
-                  setErrorCompanyId(null)
-                  setRetryCount((attempt) => attempt + 1)
-                }}
-              >
-                Reintentar
-              </button>
-            </div>
-          </AlertBox>
-        </div>
+      {diagnosticFailed && (
+        <AvisoError
+          nombreAccesible="diagnostic-load-error"
+          titulo="No pudimos cargar la evidencia diagnóstica"
+          texto="El resto del resumen sigue disponible."
+          accion="Reintentar diagnóstico"
+          onReintentar={() => {
+            setDiagnosticErrorCompanyId(null)
+            setDiagnosticRetryCount((attempt) => attempt + 1)
+          }}
+        />
       )}
 
+      {failed && (
+        <AvisoError
+          titulo="No pudimos cargar el dashboard"
+          texto="Comprueba tu conexión e intenta cargar los datos de nuevo."
+          accion="Reintentar"
+          onReintentar={() => {
+            setErrorCompanyId(null)
+            setRetryCount((attempt) => attempt + 1)
+          }}
+        />
+      )}
+
+      {!diagnosticFailed && <BloqueSalud diagnostico={currentDiagnostic} cargando={!currentDiagnostic} />}
+
       {!failed && current && (
-        <>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-            {kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
-          </div>
-
-          <FinancialChart data={chart} />
-
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <IndicatorsTable indicadores={indicators} />
-            <ObligationsTable obligaciones={obligations} />
-          </div>
-        </>
+        <Contenido
+          dashboard={current}
+          diagnostico={currentDiagnostic}
+          diagnosticoCargando={!currentDiagnostic && !diagnosticFailed}
+          hoy={hoy}
+        />
       )}
     </section>
   )
