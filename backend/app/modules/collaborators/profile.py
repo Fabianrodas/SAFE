@@ -386,10 +386,7 @@ async def update_own_collaborator_profile(
         availability_requested
         and requested_availability_state != "DISPONIBLE"
         and not proposed_windows
-        and (
-            current["estado_disponibilidad"] != "NO_DISPONIBLE"
-            or current["visible_marketplace"]
-        )
+        and (current["estado_disponibilidad"] != "NO_DISPONIBLE" or current["visible_marketplace"])
     ):
         collaborator_updates["estado_disponibilidad"] = "NO_DISPONIBLE"
         collaborator_updates["visible_marketplace"] = False
@@ -436,7 +433,7 @@ async def update_own_collaborator_profile(
             after={key: _audit_value(value) for key, value in collaborator_updates.items()},
         )
 
-    if availability_changed and requested_windows is not None:
+    if availability_changed and proposed_windows is not None:
         await _replace_schedule(
             session,
             collaborator_id=current["id"],
