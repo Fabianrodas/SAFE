@@ -1,4 +1,5 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { Indicador } from '@/portal/types'
 import { TONE_BADGE_CLASSES } from '@/portal/tone'
 import { Badge } from '@/portal/components/Badge'
@@ -8,7 +9,7 @@ export function IndicatorsTable({ indicadores }: { indicadores: Indicador[] }) {
     <section className="overflow-x-auto rounded-xl border border-line bg-card">
       <div className="flex items-center justify-between gap-2.5 border-b border-line/70 px-4.5 py-3.5">
         <h2 className="text-[17px] font-semibold">Indicadores clave</h2>
-        <span className="text-[12.5px] font-semibold text-navy-500">Ver todos</span>
+        <Link to="/app/indicadores" className="rounded text-[13px] font-semibold text-navy-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100">Ver todos</Link>
       </div>
       <table className="w-full min-w-[430px] border-collapse text-[13px]">
         <thead>

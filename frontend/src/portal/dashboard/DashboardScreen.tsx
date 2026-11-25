@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { CalendarClock, ShieldCheck, TriangleAlert, TrendingUp, Wallet } from 'lucide-react'
+import { CalendarClock, ChevronDown, ChevronRight, ShieldCheck, TriangleAlert, TrendingUp, Wallet } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { AlertBox } from '@/portal/components/AlertBox'
@@ -56,8 +57,10 @@ function dashboardIndicators(snapshot: CompanyDashboard): Indicador[] {
         ? '—'
         : isPercent
           ? `${(value * 100).toFixed(1)}`
-          : value.toFixed(2),
-      unidad: isPercent ? '%' : item.unit === 'RATIO' ? 'veces' : item.unit ?? '',
+          : item.unit === 'DIAS'
+            ? String(Math.round(value))
+            : value.toFixed(2),
+      unidad: isPercent ? '%' : item.unit === 'RATIO' ? 'veces' : item.unit === 'DIAS' ? 'días' : item.unit ?? '',
       tendencia: item.trend ?? undefined,
       estado: semaphore === 'VERDE'
         ? 'Saludable'
@@ -136,6 +139,22 @@ function dashboardKpis(snapshot: CompanyDashboard): Kpi[] {
   ]
 }
 
+const SEMAFORO_DOT: Record<string, string> = {
+  VERDE: 'bg-emerald-brand',
+  AMARILLO: 'bg-amber-brand',
+  ROJO: 'bg-destructive',
+}
+
+function formatEvidenceValue(valor: string | null, unidad: string | null): string {
+  if (valor === null) return 'No disponible'
+  const n = Number(valor)
+  if (!Number.isFinite(n)) return valor
+  if (unidad === 'PORCENTAJE') return `${(n * 100).toFixed(1)}%`
+  if (unidad === 'DIAS') return `${Math.round(n)} días`
+  if (unidad === 'RATIO') return `${n.toFixed(2)} veces`
+  return n.toFixed(2)
+}
+
 function DiagnosticCard({
   diagnostic,
   loading,
@@ -147,15 +166,19 @@ function DiagnosticCard({
   failed: boolean
   onRetry: () => void
 }) {
+  const evidence = diagnostic?.evidence ?? []
+  const conteo = (color: string) => evidence.filter((item) => item.semaforo === color).length
+  const cobertura = diagnostic?.coverage.percentage == null ? null : Number(diagnostic.coverage.percentage)
+
   return (
-    <Card as="section" aria-labelledby="diagnostico-evidencia-titulo" className="flex flex-col gap-3.5">
+    <Card as="section" aria-labelledby="diagnostico-evidencia-titulo" className="flex flex-col gap-4 rounded-2xl p-5">
       <div>
-        <h2 id="diagnostico-evidencia-titulo" className="text-[16px] font-semibold">Diagnóstico basado en evidencia</h2>
-        <p className="mt-1 text-[12.5px] text-ink-500">Resultados guardados del último periodo confirmado.</p>
+        <h2 id="diagnostico-evidencia-titulo" className="text-[17px] font-semibold">Diagnóstico basado en evidencia</h2>
+        <p className="mt-0.5 text-[13px] text-ink-500">Resultados guardados del último periodo confirmado.</p>
       </div>
       {loading && <p role="status" className="text-sm text-ink-700">Cargando cobertura diagnóstica…</p>}
       {failed && (
-        <div role="alert" aria-label="diagnostic-load-error" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        <div role="alert" aria-label="diagnostic-load-error" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-brand/40 bg-amber-brand/10 p-3 text-sm text-ink-900">
           <span>No pudimos cargar la evidencia diagnóstica.</span>
           <button type="button" onClick={onRetry} className="font-semibold underline">Reintentar diagnóstico</button>
         </div>
@@ -165,41 +188,103 @@ function DiagnosticCard({
       )}
       {!loading && !failed && diagnostic?.status === 'REGLAS_NO_VALIDADA' && (
         <>
-          <div className="rounded-lg bg-surface p-3.5">
-            <p className="text-sm font-semibold text-ink-900">
-              {diagnostic.coverage.percentage === null
-                ? 'Sin indicadores disponibles'
-                : `${Number(diagnostic.coverage.percentage).toFixed(2)}% de indicadores con valor disponible`}
-            </p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-700">
-              {diagnostic.coverage.available_indicators} de {diagnostic.coverage.total_indicators} indicadores tienen un valor guardado.
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[1.2fr_1fr]">
+            <div className="rounded-xl bg-surface p-4">
+              <p className="text-sm font-semibold text-ink-900">
+                {cobertura === null
+                  ? 'Sin indicadores disponibles'
+                  : `${cobertura.toFixed(2)}% de indicadores con valor disponible`}
+              </p>
+              {cobertura !== null && (
+                <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+                  <div className="h-full rounded-full bg-navy-500" style={{ width: `${Math.min(100, cobertura)}%` }} />
+                </div>
+              )}
+              <p className="mt-2 text-[12.5px] text-ink-700">
+                {diagnostic.coverage.available_indicators} de {diagnostic.coverage.total_indicators} indicadores tienen un valor guardado.
+              </p>
+            </div>
+            <ul aria-label="Resumen por semáforo" className="grid grid-cols-3 gap-2">
+              {([
+                ['VERDE', 'Saludables'],
+                ['AMARILLO', 'Atención'],
+                ['ROJO', 'En riesgo'],
+              ] as const).map(([color, etiqueta]) => (
+                <li key={color} className="flex flex-col justify-center rounded-xl border border-line p-3">
+                  <span className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-500">
+                    <span aria-hidden="true" className={`size-2 rounded-full ${SEMAFORO_DOT[color]}`} />
+                    {etiqueta}
+                  </span>
+                  <span className="num mt-1 font-display text-2xl font-bold text-ink-900">{conteo(color)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="text-[13px] leading-relaxed text-ink-700">
+            <p className="font-semibold text-ink-900">No se generó un puntaje de salud</p>
+            <p className="mt-0.5">
+              Las reglas de evaluación y los pesos requieren validación. Las fortalezas, riesgos y recomendaciones profesionales no se estiman hasta entonces.
             </p>
           </div>
-          <p className="text-sm font-semibold text-ink-900">No se generó un puntaje de salud</p>
-          <p className="text-[12.5px] leading-relaxed text-ink-700">
-            Las reglas de evaluación y los pesos requieren validación. Las fortalezas, riesgos y recomendaciones profesionales no se estiman hasta entonces.
-          </p>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-ink-700">
-            <span>Indicadores favorables: {diagnostic.strengths.length}</span>
-            <span>Indicadores en riesgo: {diagnostic.risks.length}</span>
-            <span>Revisión profesional: no configurada</span>
-          </div>
-          <ul aria-label="Evidencia financiera" className="divide-y divide-line rounded-lg border border-line">
-            {diagnostic.evidence.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12px]">
-                <span className="font-semibold text-ink-900">{item.codigo}</span>
-                <span className="text-ink-700">{item.nombre}</span>
-                <span className="ml-auto text-ink-500">
-                  {item.valor === null ? 'No disponible' : `${item.valor} · ${item.semaforo ?? 'Sin umbral'}`}
-                </span>
-                <span className="w-full text-[11px] text-ink-500">Fórmula v{item.formula_version}: {item.formula}</span>
-              </li>
-            ))}
-          </ul>
+
+          {evidence.length > 0 && (
+            <details className="group rounded-xl border border-line">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-[13.5px] font-semibold text-ink-900 [&::-webkit-details-marker]:hidden">
+                Ver evidencia técnica ({evidence.length} indicadores)
+                <ChevronDown className="size-4 text-ink-500 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <ul aria-label="Evidencia financiera" className="divide-y divide-line border-t border-line">
+                {evidence.map((item) => (
+                  <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 text-[13px]">
+                    <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${item.semaforo ? SEMAFORO_DOT[item.semaforo] ?? 'bg-ink-500' : 'bg-line'}`} />
+                    <span className="font-medium text-ink-900">{item.nombre}</span>
+                    <span className="num ml-auto font-semibold text-ink-900">{formatEvidenceValue(item.valor, item.unidad)}</span>
+                    <span className="w-full pl-5 text-[11.5px] text-ink-500">
+                      {item.codigo} · Fórmula v{item.formula_version}: {item.formula}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </>
       )}
-      {diagnostic && <p className="text-[11.5px] leading-relaxed text-ink-500">{diagnostic.disclaimer}</p>}
+      {diagnostic && <p className="text-[12px] leading-relaxed text-ink-500">{diagnostic.disclaimer}</p>}
     </Card>
+  )
+}
+
+function diasDeAtraso(dueDate: string): number {
+  return Math.max(1, Math.floor((Date.now() - Date.parse(`${dueDate}T00:00:00Z`)) / 86_400_000))
+}
+
+function OverdueBanner({ snapshot }: { snapshot: CompanyDashboard }) {
+  const vencidas = snapshot.obligations.items.filter((item) => item.status === 'VENCIDA')
+  if (vencidas.length === 0) return null
+  const primera = [...vencidas].sort((a, b) => a.due_date.localeCompare(b.due_date))[0]!
+  const dias = diasDeAtraso(primera.due_date)
+  return (
+    <section aria-label="Obligaciones vencidas" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-destructive/15 text-destructive" aria-hidden="true">
+        <TriangleAlert className="size-4.5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-semibold text-ink-900">
+          {vencidas.length === 1 ? 'Tienes una obligación vencida' : `Tienes ${vencidas.length} obligaciones vencidas`}
+        </p>
+        <p className="text-[13px] text-ink-700">
+          {primera.name} venció hace {dias} {dias === 1 ? 'día' : 'días'} ({formatDate(primera.due_date)}).
+        </p>
+      </div>
+      <Link
+        to="/app/obligaciones"
+        className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-destructive px-3.5 text-[13px] font-semibold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
+      >
+        Revisar obligaciones
+        <ChevronRight className="size-4" aria-hidden="true" />
+      </Link>
+    </section>
   )
 }
 
@@ -312,15 +397,7 @@ export function DashboardScreen() {
         </p>
       </div>
 
-      <DiagnosticCard
-        diagnostic={currentDiagnostic}
-        loading={!currentDiagnostic && !diagnosticFailed}
-        failed={diagnosticFailed}
-        onRetry={() => {
-          setDiagnosticErrorCompanyId(null)
-          setDiagnosticRetryCount((attempt) => attempt + 1)
-        }}
-      />
+      {!failed && current && <OverdueBanner snapshot={current} />}
 
       {failed && (
         <div role="alert">
@@ -347,7 +424,7 @@ export function DashboardScreen() {
 
       {!failed && current && (
         <>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger-children grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
             {kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
           </div>
 
@@ -359,6 +436,16 @@ export function DashboardScreen() {
           </div>
         </>
       )}
+
+      <DiagnosticCard
+        diagnostic={currentDiagnostic}
+        loading={!currentDiagnostic && !diagnosticFailed}
+        failed={diagnosticFailed}
+        onRetry={() => {
+          setDiagnosticErrorCompanyId(null)
+          setDiagnosticRetryCount((attempt) => attempt + 1)
+        }}
+      />
     </section>
   )
 }

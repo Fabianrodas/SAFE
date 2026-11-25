@@ -143,6 +143,7 @@ test('carga el agregado persistido, recupera errores y refresca al cambiar de em
   await expect(page.getByText('$120.000', { exact: true })).toBeVisible()
   await expect(page.getByText('Capital de trabajo')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'IVA mensual' })).toBeVisible()
+  await page.getByText(/Ver evidencia técnica/).click()
   await expect(page.getByRole('list', { name: 'Evidencia financiera' }).getByText('Margen neto', { exact: true })).toBeVisible()
   await expect(page.getByText('15.0', { exact: true })).toBeVisible()
 
