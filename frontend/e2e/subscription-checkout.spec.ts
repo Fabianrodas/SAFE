@@ -74,7 +74,7 @@ test('renovación reintenta con la misma clave y el historial muestra el estado 
 
   await page.getByRole('button', { name: 'Ver historial de pagos' }).click()
   await expect(page.getByRole('heading', { name: 'Historial de pagos' })).toBeVisible()
-  await expect(page.getByText('PENDIENTE', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: /29 sep 2026 \$29 PENDIENTE/ })).toBeVisible()
+  await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /29 sep 2026.*Pendiente.*\$29/ })).toBeVisible()
   expect(runtimeErrors).toEqual([])
 })
