@@ -141,11 +141,6 @@
       "bytes": 2455
     },
     {
-      "path": "README_COPY_INSTRUCTIONS.md",
-      "sha256": "612b8eea867432a98795e3865c94d207b82b4dcb7630954b3f60ab7e69edef9b",
-      "bytes": 601
-    },
-    {
       "path": "STATUS_BOARD.md",
       "sha256": "5d0d44fcceb065df7607a419dc804aba594225b561eb8f03e9ceb413891f2164",
       "bytes": 2799
