@@ -992,13 +992,18 @@ async def download_admin_application_file(
             "PROFESSIONAL_APPLICATION_FILE_UNAVAILABLE",
             "El archivo no está disponible; vuelve a intentarlo más tarde.",
         ) from exc
+    fallback_filename = file.nombre.encode("ascii", "replace").decode("ascii")
+    fallback_filename = fallback_filename.replace("\\", "_").replace('"', "_")
     return Response(
         content=content,
         media_type=file.content_type,
         headers={
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(file.nombre, safe='')}",
+            "Content-Disposition": (
+                f'attachment; filename="{fallback_filename}"; '
+                f"filename*=UTF-8''{quote(file.nombre, safe='')}"
+            ),
         },
     )
 

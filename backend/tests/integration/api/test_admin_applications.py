@@ -242,7 +242,9 @@ async def test_admin_application_file_download_is_private_bounded_and_scoped_to_
         assert downloaded.status_code == 200, downloaded.text
         assert downloaded.content == _PRIVATE_PDF
         assert downloaded.headers["content-type"].startswith("application/pdf")
-        assert downloaded.headers["content-disposition"].startswith("attachment;")
+        assert downloaded.headers["content-disposition"] == (
+            "attachment; filename=\"cv.pdf\"; filename*=UTF-8''cv.pdf"
+        )
         assert downloaded.headers["cache-control"] == "private, no-store"
         assert downloaded.headers["x-content-type-options"] == "nosniff"
         assert storage_key not in downloaded.text
