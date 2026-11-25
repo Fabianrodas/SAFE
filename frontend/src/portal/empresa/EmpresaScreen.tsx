@@ -1,9 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Building2,
-  CalendarDays,
   Check,
   Copy,
   Globe,
@@ -12,9 +11,8 @@ import {
   MapPin,
   Pencil,
   Phone,
-  Scale,
+  Store,
   UserRound,
-  Users,
 } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
@@ -25,39 +23,41 @@ import { limiteDe } from '@/portal/plan/uso-model'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_EMPRESA } from './ayudas-campos'
 
-type Grupo = 'general' | 'fiscal' | 'contacto' | 'ubicacion' | 'representante'
+type TabKey = 'general' | 'fiscal' | 'contacto' | 'ubicacion' | 'representante'
 
-const GRUPOS: { key: Grupo; label: string }[] = [
-  { key: 'general', label: 'General' },
-  { key: 'fiscal', label: 'Fiscal' },
-  { key: 'contacto', label: 'Contacto' },
-  { key: 'ubicacion', label: 'Ubicación' },
-  { key: 'representante', label: 'Representante' },
+const TABS: { key: TabKey; label: string; icono: typeof Building2 }[] = [
+  { key: 'general', label: 'General', icono: Building2 },
+  { key: 'fiscal', label: 'Fiscal', icono: Landmark },
+  { key: 'contacto', label: 'Contacto', icono: Mail },
+  { key: 'ubicacion', label: 'Ubicación', icono: MapPin },
+  { key: 'representante', label: 'Representante', icono: UserRound },
 ]
 
-function buildCampos(empresa: Empresa, grupo: Grupo): { label: string; valor: string }[] {
-  switch (grupo) {
+type TipoCampo = 'texto' | 'fecha' | 'sino' | 'correo' | 'telefono' | 'web' | 'numero'
+
+function buildCampos(empresa: Empresa, tab: TabKey): { label: string; valor: string; tipo?: TipoCampo }[] {
+  switch (tab) {
     case 'general':
       return [
         { label: 'Razón social', valor: empresa.general.razonSocial },
         { label: 'Nombre comercial', valor: empresa.nombre },
-        { label: 'RUC', valor: empresa.ruc },
+        { label: 'RUC', valor: empresa.ruc, tipo: 'numero' },
         { label: 'Tipo de contribuyente', valor: empresa.general.tipoContribuyente },
-        { label: 'Fecha de constitución', valor: empresa.general.fechaConstitucion },
-        { label: 'Número de empleados', valor: empresa.general.numeroEmpleados },
+        { label: 'Fecha de constitución', valor: empresa.general.fechaConstitucion, tipo: 'fecha' },
+        { label: 'Número de empleados', valor: empresa.general.numeroEmpleados, tipo: 'numero' },
       ]
     case 'fiscal':
       return [
         { label: 'Régimen tributario', valor: empresa.fiscal.regimenTributario },
         { label: 'Actividad económica', valor: empresa.fiscal.actividadEconomica },
-        { label: 'Obligado a llevar contabilidad', valor: empresa.fiscal.obligadoContabilidad },
-        { label: 'Agente de retención', valor: empresa.fiscal.agenteRetencion },
+        { label: 'Obligado a llevar contabilidad', valor: empresa.fiscal.obligadoContabilidad, tipo: 'sino' },
+        { label: 'Agente de retención', valor: empresa.fiscal.agenteRetencion, tipo: 'sino' },
       ]
     case 'contacto':
       return [
-        { label: 'Correo', valor: empresa.contacto.correo },
-        { label: 'Teléfono', valor: empresa.contacto.telefono },
-        { label: 'Sitio web', valor: empresa.contacto.sitioWeb || 'No registrado' },
+        { label: 'Correo', valor: empresa.contacto.correo, tipo: 'correo' },
+        { label: 'Teléfono', valor: empresa.contacto.telefono, tipo: 'telefono' },
+        { label: 'Sitio web', valor: empresa.contacto.sitioWeb || 'No registrado', tipo: 'web' },
       ]
     case 'ubicacion':
       return [
@@ -68,50 +68,45 @@ function buildCampos(empresa: Empresa, grupo: Grupo): { label: string; valor: st
     case 'representante':
       return [
         { label: 'Nombre', valor: empresa.representante.nombre },
-        { label: 'Cédula', valor: empresa.representante.cedula },
+        { label: 'Cédula', valor: empresa.representante.cedula, tipo: 'numero' },
       ]
   }
 }
 
 const SIN_DATO = new Set(['', '—', 'No registrado'])
+const vacio = (valor: string | undefined) => SIN_DATO.has((valor ?? '').trim())
 
-/** Fracción de campos del perfil con valor y los campos concretos que faltan. */
-function completitud(empresa: Empresa): { fraccion: number; faltantes: string[] } {
+/** Fracción de campos del perfil con valor, los campos que faltan y en qué pestaña están. */
+function completitud(empresa: Empresa): { fraccion: number; faltantes: string[]; tabsPendientes: Set<TabKey> } {
   let llenos = 0
   let total = 0
   const faltantes: string[] = []
-  for (const g of GRUPOS) {
-    for (const c of buildCampos(empresa, g.key)) {
+  const tabsPendientes = new Set<TabKey>()
+  for (const t of TABS) {
+    for (const c of buildCampos(empresa, t.key)) {
       total += 1
-      if (SIN_DATO.has((c.valor ?? '').trim())) faltantes.push(c.label.toLowerCase())
-      else llenos += 1
+      if (vacio(c.valor)) {
+        faltantes.push(c.label.toLowerCase())
+        tabsPendientes.add(t.key)
+      } else {
+        llenos += 1
+      }
     }
   }
-  return { fraccion: total ? llenos / total : 0, faltantes }
+  return { fraccion: total ? llenos / total : 0, faltantes, tabsPendientes }
 }
 
-/** "2019-05-14" → "14 may 2019"; cualquier otro formato se muestra tal cual. */
-function formatFechaLarga(valor: string): string {
+/** "2019-05-14" → "14 may 2019 · hace 7 años"; cualquier otro formato se muestra tal cual. */
+function formatFecha(valor: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor)
-  if (!match) return valor || 'No registrada'
-  const fecha = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
-  return fecha.toLocaleDateString('es-EC', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-}
-
-function aniosDesde(valor: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor)
-  if (!match) return null
+  if (!match) return valor
+  const [anio, mes, dia] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const texto = new Date(Date.UTC(anio, mes - 1, dia))
+    .toLocaleDateString('es-EC', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
   const hoy = new Date()
-  let anios = hoy.getFullYear() - Number(match[1])
-  const cumplio = hoy.getMonth() + 1 > Number(match[2]) || (hoy.getMonth() + 1 === Number(match[2]) && hoy.getDate() >= Number(match[3]))
-  if (!cumplio) anios -= 1
-  return anios >= 0 ? anios : null
-}
-
-function textoAntiguedad(anios: number | null): string {
-  if (anios === null) return '—'
-  if (anios === 0) return 'Menos de 1 año'
-  return `${anios} ${anios === 1 ? 'año' : 'años'}`
+  let anios = hoy.getFullYear() - anio
+  if (hoy.getMonth() + 1 < mes || (hoy.getMonth() + 1 === mes && hoy.getDate() < dia)) anios -= 1
+  return anios > 0 ? `${texto} · hace ${anios} ${anios === 1 ? 'año' : 'años'}` : texto
 }
 
 function SiNo({ valor }: { valor: string }) {
@@ -123,52 +118,59 @@ function SiNo({ valor }: { valor: string }) {
       }`}
     >
       {si && <Check className="size-3" strokeWidth={3} aria-hidden="true" />}
-      {valor || 'No registrado'}
+      {valor}
     </span>
   )
 }
 
-function Seccion({ titulo, icono: Icono, children }: { titulo: string; icono: typeof Building2; children: ReactNode }) {
-  return (
-    <Card as="section" className="h-full rounded-2xl p-5">
-      <h2 className="flex items-center gap-2.5 text-[16px] font-semibold text-ink-900">
-        <span className="grid size-8 place-items-center rounded-lg bg-navy-100 text-navy-700" aria-hidden="true">
-          <Icono className="size-4" />
-        </span>
-        {titulo}
-      </h2>
-      <dl className="mt-4 flex flex-col divide-y divide-line">{children}</dl>
-    </Card>
-  )
-}
+const ENLACE = 'inline-flex items-center gap-1.5 text-navy-600 underline-offset-2 hover:underline dark:text-navy-100'
 
-function Campo({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-      <dt className="shrink-0 text-[13px] text-ink-500">{label}</dt>
-      <dd className="min-w-0 break-words text-[14px] font-medium text-ink-900 sm:text-right">{children}</dd>
-    </div>
-  )
+function ValorCampo({ valor, tipo = 'texto', onCompletar }: { valor: string; tipo?: TipoCampo; onCompletar: () => void }): ReactNode {
+  if (vacio(valor)) {
+    return (
+      <button type="button" onClick={onCompletar} className="inline-flex items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100">
+        Agregar dato
+        <ArrowRight className="size-3.5" aria-hidden="true" />
+      </button>
+    )
+  }
+  switch (tipo) {
+    case 'fecha':
+      return formatFecha(valor)
+    case 'sino':
+      return <SiNo valor={valor} />
+    case 'numero':
+      return <span className="num">{valor}</span>
+    case 'correo':
+      return <a href={`mailto:${valor}`} className={ENLACE}><Mail className="size-3.5" aria-hidden="true" />{valor}</a>
+    case 'telefono':
+      return <a href={`tel:${valor.replace(/\s+/g, '')}`} className={ENLACE}><Phone className="size-3.5" aria-hidden="true" />{valor}</a>
+    case 'web': {
+      const url = /^https?:\/\//i.test(valor) ? valor : `https://${valor}`
+      return <a href={url} target="_blank" rel="noreferrer noopener" className={ENLACE}><Globe className="size-3.5" aria-hidden="true" />{valor}</a>
+    }
+    default:
+      return valor
+  }
 }
-
-const ENLACE = 'text-navy-600 underline-offset-2 hover:underline dark:text-navy-100'
 
 export function EmpresaScreen() {
-  const { empresaActiva: empresa, empresas, planActivoCodigo } = usePortalData()
+  const { empresaActiva, empresas, planActivoCodigo } = usePortalData()
+  const [tab, setTab] = useState<TabKey>('general')
+  const [rucCopiado, setRucCopiado] = useState(false)
   const navigate = useNavigate()
+  const tabsId = useId()
   const { planes } = usePlanCatalog()
   const plan = planes.find((p) => p.codigo === planActivoCodigo)
   const limiteEmpresas = plan ? limiteDe(plan.limits.EMPRESAS) : undefined
-  const [rucCopiado, setRucCopiado] = useState(false)
 
-  const perfil = completitud(empresa)
-  const anios = aniosDesde(empresa.general.fechaConstitucion)
-  const sitio = empresa.contacto.sitioWeb?.trim()
-  const sitioUrl = sitio ? (/^https?:\/\//i.test(sitio) ? sitio : `https://${sitio}`) : null
+  const campos = buildCampos(empresaActiva, tab)
+  const perfil = completitud(empresaActiva)
+  const irAEditar = () => navigate('/app/empresa/editar')
 
   const copiarRuc = async () => {
     try {
-      await navigator.clipboard.writeText(empresa.ruc)
+      await navigator.clipboard.writeText(empresaActiva.ruc)
       setRucCopiado(true)
       window.setTimeout(() => setRucCopiado(false), 1800)
     } catch {
@@ -176,49 +178,64 @@ export function EmpresaScreen() {
     }
   }
 
-  const datosRapidos = [
-    { icono: Scale, label: 'Tipo de contribuyente', valor: empresa.general.tipoContribuyente || '—' },
-    { icono: Landmark, label: 'Régimen tributario', valor: empresa.fiscal.regimenTributario || '—' },
-    { icono: Users, label: 'Empleados', valor: empresa.general.numeroEmpleados || '—' },
-    { icono: CalendarDays, label: 'Antigüedad', valor: textoAntiguedad(anios) },
+  const resumen = [
+    {
+      icono: Landmark,
+      titulo: 'Régimen tributario',
+      valor: empresaActiva.fiscal.regimenTributario,
+      detalle: <>Obligado a contabilidad <SiNo valor={empresaActiva.fiscal.obligadoContabilidad} /></>,
+    },
+    {
+      icono: Store,
+      titulo: 'Actividad económica',
+      valor: empresaActiva.fiscal.actividadEconomica,
+      detalle: <>Agente de retención <SiNo valor={empresaActiva.fiscal.agenteRetencion} /></>,
+    },
+    {
+      icono: UserRound,
+      titulo: 'Representante legal',
+      valor: empresaActiva.representante.nombre,
+      detalle: <>Cédula <span className="num font-medium text-ink-700">{empresaActiva.representante.cedula}</span></>,
+    },
   ]
 
   return (
     <section className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-4.5 rounded-xl border border-line bg-card p-5">
-        <span className="grid h-19 w-19 shrink-0 place-items-center rounded-2xl bg-navy-600 font-display text-2xl font-bold text-white">
-          {empresa.iniciales}
+        <span className="grid h-19 w-19 shrink-0 place-items-center rounded-2xl bg-navy-600 font-display text-2xl font-bold text-white shadow-[var(--shadow-card)]">
+          {empresaActiva.iniciales}
         </span>
         <div className="min-w-0 flex-1 basis-[min(100%,16rem)]">
-          <h1 className="text-2xl font-bold leading-tight">{empresa.nombre}</h1>
-          <p className="mt-1 text-sm text-ink-700">{empresa.general.razonSocial}</p>
+          <h1 className="text-2xl font-bold leading-tight">{empresaActiva.nombre}</h1>
+          <p className="mt-1 text-sm text-ink-700">{empresaActiva.general.razonSocial}</p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-brand/15 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-deep dark:text-emerald-brand">
-              <span className="size-1.5 rounded-full bg-emerald-brand" aria-hidden="true" />
-              {empresa.estado.charAt(0) + empresa.estado.slice(1).toLowerCase()}
+              <span className="relative flex size-1.5" aria-hidden="true">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-brand opacity-60 motion-reduce:hidden" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-emerald-brand" />
+              </span>
+              {empresaActiva.estado.charAt(0) + empresaActiva.estado.slice(1).toLowerCase()}
             </span>
             <span className="rounded-full bg-navy-100 px-2.5 py-1 text-[11.5px] font-semibold text-navy-700">
-              {plan?.nombre ?? empresa.plan}
+              {plan?.nombre ?? empresaActiva.plan}
             </span>
             <button
               type="button"
               onClick={() => void copiarRuc()}
-              aria-label={rucCopiado ? 'RUC copiado' : `Copiar RUC ${empresa.ruc}`}
+              aria-label={rucCopiado ? 'RUC copiado' : `Copiar RUC ${empresaActiva.ruc}`}
               className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-[11.5px] font-semibold text-ink-700 transition-colors hover:border-ink-500"
             >
-              <span className="num">RUC {empresa.ruc}</span>
-              {rucCopiado ? (
-                <Check className="size-3.5 text-emerald-deep dark:text-emerald-brand" aria-hidden="true" />
-              ) : (
-                <Copy className="size-3.5 text-ink-500" aria-hidden="true" />
-              )}
+              <span className="num">RUC {empresaActiva.ruc}</span>
+              {rucCopiado
+                ? <Check className="size-3.5 text-emerald-deep dark:text-emerald-brand" aria-hidden="true" />
+                : <Copy className="size-3.5 text-ink-500" aria-hidden="true" />}
             </button>
           </div>
           <span className="sr-only" aria-live="polite">{rucCopiado ? 'RUC copiado al portapapeles' : ''}</span>
         </div>
         <button
           type="button"
-          onClick={() => navigate('/app/empresa/editar')}
+          onClick={irAEditar}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700 transition-colors hover:bg-surface sm:w-auto dark:text-white"
         >
           <Pencil className="size-4" aria-hidden="true" />
@@ -230,21 +247,14 @@ export function EmpresaScreen() {
         <Card as="section" padding="lg" aria-labelledby="perfil-completo" className="flex items-center gap-5">
           <ProgressRing valor={perfil.fraccion} etiqueta={`${Math.round(perfil.fraccion * 100)} %`} detalle="completo" tamano="md" tono="neutro" />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 id="perfil-completo" className="text-[16px] font-semibold text-ink-900">Perfil de la empresa</h2>
-              <AyudaInfo tema="Perfil de la empresa" texto={AYUDA_EMPRESA.completitud} />
-            </div>
+            <div className="flex items-center gap-1.5"><h2 id="perfil-completo" className="text-[16px] font-semibold text-ink-900">Perfil de la empresa</h2><AyudaInfo tema="Perfil de la empresa" texto={AYUDA_EMPRESA.completitud} /></div>
             <p className="mt-1 text-[13px] leading-relaxed text-ink-700">
               {perfil.faltantes.length === 0
                 ? 'Todos los datos están completos.'
                 : `Falta${perfil.faltantes.length === 1 ? '' : 'n'}: ${perfil.faltantes.join(', ')}.`}
             </p>
             {perfil.faltantes.length > 0 && (
-              <button
-                type="button"
-                onClick={() => navigate('/app/empresa/editar')}
-                className="mt-2 inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
-              >
+              <button type="button" onClick={irAEditar} className="mt-2 inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100">
                 Completar perfil
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </button>
@@ -253,15 +263,8 @@ export function EmpresaScreen() {
         </Card>
         <Card as="section" padding="lg" aria-labelledby="plan-resumen" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <h2 id="plan-resumen" className="text-[16px] font-semibold text-ink-900">{plan?.nombre ?? empresa.plan}</h2>
-              <AyudaInfo tema="Uso del plan" texto={AYUDA_EMPRESA.planEmpresas} />
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/app/plan')}
-              className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
-            >
+            <div className="flex items-center gap-1.5"><h2 id="plan-resumen" className="text-[16px] font-semibold text-ink-900">{plan?.nombre ?? empresaActiva.plan}</h2><AyudaInfo tema="Uso del plan" texto={AYUDA_EMPRESA.planEmpresas} /></div>
+            <button type="button" onClick={() => navigate('/app/plan')} className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100">
               Ver plan
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </button>
@@ -275,79 +278,77 @@ export function EmpresaScreen() {
         </Card>
       </div>
 
-      <ul className="stagger-children grid grid-cols-2 gap-3.5 lg:grid-cols-4" aria-label="Datos clave">
-        {datosRapidos.map(({ icono: Icono, label, valor }) => (
-          <li key={label} className="flex flex-col gap-2 rounded-xl border border-line bg-card p-4">
-            <span className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-500">
-              <Icono className="size-4" aria-hidden="true" />
-              {label}
-            </span>
-            <span className="text-[16px] font-semibold leading-snug text-ink-900">{valor}</span>
-          </li>
+      <div className="stagger-children grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        {resumen.map(({ icono: Icono, titulo, valor, detalle }) => (
+          <Card key={titulo} className="flex flex-col gap-2">
+            <p className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-500">
+              <span className="grid size-7 place-items-center rounded-lg bg-navy-100 text-navy-700" aria-hidden="true">
+                <Icono className="size-4" />
+              </span>
+              {titulo}
+            </p>
+            <p className="text-[15px] font-semibold leading-snug text-ink-900">{valor}</p>
+            <p className="mt-auto flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-500">{detalle}</p>
+          </Card>
         ))}
-      </ul>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Seccion titulo="Información general" icono={Building2}>
-          <Campo label="Razón social">{empresa.general.razonSocial}</Campo>
-          <Campo label="Nombre comercial">{empresa.nombre}</Campo>
-          <Campo label="RUC"><span className="num">{empresa.ruc}</span></Campo>
-          <Campo label="Fecha de constitución">{formatFechaLarga(empresa.general.fechaConstitucion)}</Campo>
-        </Seccion>
-
-        <Seccion titulo="Información tributaria" icono={Landmark}>
-          <Campo label="Régimen tributario">{empresa.fiscal.regimenTributario}</Campo>
-          <Campo label="Actividad económica">{empresa.fiscal.actividadEconomica}</Campo>
-          <Campo label="Obligado a llevar contabilidad"><SiNo valor={empresa.fiscal.obligadoContabilidad} /></Campo>
-          <Campo label="Agente de retención"><SiNo valor={empresa.fiscal.agenteRetencion} /></Campo>
-        </Seccion>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Seccion titulo="Contacto" icono={Mail}>
-          <Campo label="Correo">
-            {empresa.contacto.correo ? (
-              <a href={`mailto:${empresa.contacto.correo}`} className={ENLACE}>{empresa.contacto.correo}</a>
-            ) : 'No registrado'}
-          </Campo>
-          <Campo label="Teléfono">
-            {empresa.contacto.telefono ? (
-              <a href={`tel:${empresa.contacto.telefono.replace(/\s+/g, '')}`} className={`inline-flex items-center gap-1.5 ${ENLACE}`}>
-                <Phone className="size-3.5" aria-hidden="true" />
-                {empresa.contacto.telefono}
-              </a>
-            ) : 'No registrado'}
-          </Campo>
-          <Campo label="Sitio web">
-            {sitioUrl ? (
-              <a href={sitioUrl} target="_blank" rel="noreferrer noopener" className={`inline-flex items-center gap-1.5 ${ENLACE}`}>
-                <Globe className="size-3.5" aria-hidden="true" />
-                {sitio}
-              </a>
-            ) : (
+      <section className="overflow-hidden rounded-xl border border-line bg-card">
+        <div
+          role="tablist"
+          aria-label="Datos de la empresa"
+          className="flex gap-1 overflow-x-auto border-b border-line px-3 [scrollbar-width:none]"
+        >
+          {TABS.map((t, i) => {
+            const activo = tab === t.key
+            const pendiente = perfil.tabsPendientes.has(t.key)
+            const Icono = t.icono
+            return (
               <button
+                key={t.key}
                 type="button"
-                onClick={() => navigate('/app/empresa/editar')}
-                className="text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
+                role="tab"
+                id={`${tabsId}-${t.key}`}
+                aria-selected={activo}
+                aria-controls={`${tabsId}-panel`}
+                tabIndex={activo ? 0 : -1}
+                onClick={() => setTab(t.key)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+                  const siguiente = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]!
+                  setTab(siguiente.key)
+                  document.getElementById(`${tabsId}-${siguiente.key}`)?.focus()
+                }}
+                className={`relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-3 text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${
+                  activo ? 'border-navy-600 text-ink-900 dark:border-navy-100' : 'border-transparent text-ink-500 hover:text-ink-900'
+                }`}
               >
-                Agregar sitio web
+                <Icono className={`size-4 transition-colors ${activo ? 'text-navy-600 dark:text-navy-100' : ''}`} aria-hidden="true" />
+                {t.label}
+                {pendiente && (
+                  <span className="size-1.5 rounded-full bg-amber-brand" aria-label="tiene datos pendientes" />
+                )}
               </button>
-            )}
-          </Campo>
-        </Seccion>
-
-        <Seccion titulo="Ubicación" icono={MapPin}>
-          <Campo label="Dirección">{empresa.ubicacion.direccion}</Campo>
-          <Campo label="Ciudad">{empresa.ubicacion.ciudad}</Campo>
-          <Campo label="Provincia">{empresa.ubicacion.provincia}</Campo>
-        </Seccion>
-        <div className="md:col-span-2 xl:col-span-1">
-          <Seccion titulo="Representante legal" icono={UserRound}>
-            <Campo label="Nombre">{empresa.representante.nombre}</Campo>
-            <Campo label="Cédula"><span className="num">{empresa.representante.cedula}</span></Campo>
-          </Seccion>
+            )
+          })}
         </div>
-      </div>
+        <dl
+          key={tab}
+          role="tabpanel"
+          id={`${tabsId}-panel`}
+          aria-labelledby={`${tabsId}-${tab}`}
+          className="animate-safe-step grid grid-cols-1 gap-x-6 gap-y-2 p-4 sm:grid-cols-2"
+        >
+          {campos.map((c) => (
+            <div key={c.label} className="min-w-0 rounded-lg border border-transparent px-3 py-2.5 transition-colors hover:border-line hover:bg-surface/60">
+              <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">{c.label}</dt>
+              <dd className="mt-1.5 break-words text-[14.5px] font-medium leading-relaxed text-ink-900">
+                <ValorCampo valor={c.valor} tipo={c.tipo} onCompletar={irAEditar} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </section>
   )
 }
