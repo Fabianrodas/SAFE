@@ -91,15 +91,27 @@ export function ResultadosSimulacion({
   const meses = mesesSimulados(simulacion.inputs)
   const valorAnimado = useConteo(valorPrincipal)
 
+  // Lectura en palabras cuando no hay ingreso con qué comparar (p. ej. contratar personal).
+  const ingreso = Number(simulacion.results.find((r) => r.codigo === 'INGRESO_ADICIONAL')?.value)
+  const costo = Number(simulacion.results.find((r) => r.codigo === 'COSTO_TOTAL')?.value)
+  const lectura = !Number.isFinite(valorPrincipal)
+    ? null
+    : Number.isFinite(costo) && (!Number.isFinite(ingreso) || ingreso <= 0)
+      ? `No hay ingreso adicional proyectado: el costo del periodo (${formatUSD(costo)}) reduce la utilidad en esa misma cantidad.`
+      : negativo
+        ? `El costo del periodo supera al ingreso adicional en ${formatUSD(Math.abs(valorPrincipal))}.`
+        : `El escenario deja ${formatUSD(valorPrincipal)} adicionales en la utilidad del periodo.`
+
   return (
     <section className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:items-stretch">
         {principal && (
           <Card
             as="article"
             aria-labelledby="resultado-principal"
             className={cn(
-              'relative flex flex-col gap-5 overflow-hidden p-6 sm:p-7 lg:col-span-3',
+              'relative flex flex-col gap-4 overflow-hidden p-6',
+              meses ? 'lg:col-span-3' : 'lg:col-span-5',
               negativo ? 'border-destructive/30' : 'border-emerald-brand/35',
             )}
           >
@@ -110,7 +122,7 @@ export function ResultadosSimulacion({
                 negativo ? 'from-destructive/10' : 'from-emerald-brand/12',
               )}
             />
-            <div className="relative flex items-center justify-between gap-3">
+            <div className="relative flex flex-wrap items-center justify-between gap-3">
               <p id="resultado-principal" className="text-sm font-semibold uppercase tracking-wide text-ink-700">{principal.nombre}</p>
               <span
                 className={cn(
@@ -125,21 +137,23 @@ export function ResultadosSimulacion({
               </span>
             </div>
 
-            <p
-              className={cn(
-                'num relative text-[44px] font-bold leading-none tracking-tight sm:text-[56px]',
-                negativo ? 'text-destructive' : 'text-emerald-deep dark:text-emerald-brand',
-              )}
-            >
-              {formatearValor(valorAnimado, principal.tipo_resultado)}
-            </p>
-            {meses && (
-              <p className="relative -mt-2 text-sm text-ink-700">
-                Proyectado a {meses} {meses === 1 ? 'mes' : 'meses'}
+            <div className="relative flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p
+                className={cn(
+                  'num text-[44px] font-bold leading-none tracking-tight sm:text-[52px]',
+                  negativo ? 'text-destructive' : 'text-emerald-deep dark:text-emerald-brand',
+                )}
+              >
+                {formatearValor(valorAnimado, principal.tipo_resultado)}
               </p>
-            )}
+              {meses && (
+                <span className="text-sm text-ink-700">
+                  en {meses} {meses === 1 ? 'mes' : 'meses'}
+                </span>
+              )}
+            </div>
 
-            {proporcion && (
+            {proporcion ? (
               <div className="relative mt-auto flex flex-col gap-2.5">
                 <div
                   className="flex h-3 w-full overflow-hidden rounded-full bg-emerald-brand/70"
@@ -159,46 +173,58 @@ export function ResultadosSimulacion({
                   </span>
                 </div>
               </div>
-            )}
+            ) : lectura ? (
+              <p className="relative mt-auto rounded-lg bg-card/70 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-ink-700">
+                {lectura}
+              </p>
+            ) : null}
           </Card>
         )}
 
-        <div className={cn('stagger-children grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1', principal ? 'lg:col-span-2' : 'lg:col-span-5')}>
-          {meses && (
-            <Card className="relative flex flex-col gap-3 overflow-hidden border-navy-600 bg-navy-600 p-5 text-white sm:col-span-2 lg:col-span-1">
-              <div className="flex items-center gap-2 text-white/80">
-                <CalendarRange className="size-4" aria-hidden />
-                <p className="text-sm font-semibold">Periodo simulado</p>
-              </div>
-              <p className="flex items-baseline gap-2 leading-none">
-                <span className="num font-display text-[48px] font-bold tracking-tight">{meses}</span>
-                <span className="text-xl font-semibold text-white/85">{meses === 1 ? 'mes' : 'meses'}</span>
-              </p>
-              <p className="text-[13px] text-white/75">Todos los montos cubren este periodo.</p>
-            </Card>
+        {meses && (
+          <Card className={cn('relative flex flex-col justify-center gap-3 overflow-hidden border-navy-600 bg-navy-600 p-6 text-white', principal ? 'lg:col-span-2' : 'lg:col-span-5')}>
+            <div className="flex items-center gap-2 text-white/80">
+              <CalendarRange className="size-4" aria-hidden />
+              <p className="text-sm font-semibold">Periodo simulado</p>
+            </div>
+            <p className="flex items-baseline gap-2 leading-none">
+              <span className="num font-display text-[48px] font-bold tracking-tight">{meses}</span>
+              <span className="text-xl font-semibold text-white/85">{meses === 1 ? 'mes' : 'meses'}</span>
+            </p>
+            <p className="text-[13px] text-white/75">Todos los montos cubren este periodo.</p>
+          </Card>
+        )}
+      </div>
+
+      {secundarios.length > 0 && (
+        <div
+          className={cn(
+            'stagger-children grid grid-cols-1 gap-4 sm:grid-cols-2',
+            secundarios.length >= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2',
           )}
+        >
           {secundarios.map((r) => {
             const esCosto = r.codigo === 'COSTO_TOTAL'
             return (
-              <Card key={r.id} className="flex flex-col justify-between gap-3 p-5">
+              <Card key={r.id} className="flex flex-col gap-2.5 p-5">
                 <div className="flex items-center gap-2">
                   <span
                     aria-hidden
                     className={cn(
-                      'size-2.5 rounded-full',
+                      'size-2.5 shrink-0 rounded-full',
                       esCosto ? 'bg-amber-brand' : r.codigo === 'INGRESO_ADICIONAL' ? 'bg-emerald-brand' : 'bg-navy-500',
                     )}
                   />
                   <p className="text-sm font-semibold text-ink-700">{r.nombre}</p>
                 </div>
-                <p className="num text-[32px] font-bold leading-none tracking-tight text-ink-900">
+                <p className="num text-[28px] font-bold leading-none tracking-tight text-ink-900">
                   {formatearValor(r.value, r.tipo_resultado)}
                 </p>
               </Card>
             )
           })}
         </div>
-      </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <Card as="section" padding="lg" className="lg:col-span-3">
