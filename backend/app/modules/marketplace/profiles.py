@@ -143,6 +143,31 @@ async def _public_profile_row(
     return row
 
 
+async def _is_own_active_collaborator_profile(
+    session: AsyncSession,
+    user_id: UUID,
+    professional_id: UUID,
+) -> bool:
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS ("
+                "SELECT 1 FROM public.usuario account "
+                "JOIN public.rol role ON role.rol_id=account.rol_id "
+                "JOIN public.colaborador collaborator "
+                "ON collaborator.usuario_id=account.usuario_id "
+                "JOIN public.postulacion_profesional application "
+                "ON application.postulacion_id=collaborator.postulacion_id "
+                "WHERE account.usuario_id=:user_id AND role.codigo='COLABORADOR' "
+                "AND role.activo AND account.estado='ACTIVO' AND account.deleted_at IS NULL "
+                "AND account.correo_verificado AND collaborator.colaborador_id=:professional_id "
+                "AND collaborator.estado='ACTIVO' AND application.estado='APROBADA')"
+            ),
+            {"user_id": user_id, "professional_id": professional_id},
+        )
+    )
+
+
 async def get_marketplace_public_profile(
     session: AsyncSession,
     user_id: UUID,
@@ -209,7 +234,8 @@ async def list_marketplace_reviews(
     page: int,
     page_size: int,
 ) -> MarketplaceReviewsResponse:
-    await _public_profile_row(session, user_id, professional_id)
+    if not await _is_own_active_collaborator_profile(session, user_id, professional_id):
+        await _public_profile_row(session, user_id, professional_id)
     params: dict[str, object] = {"professional_id": professional_id, "rating": rating}
     total = int(
         await session.scalar(

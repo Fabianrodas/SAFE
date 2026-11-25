@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { ArrowLeft, Star } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
 import { Pagination } from '@/portal/components/Pagination'
-import { RESENAS_COLABORADORES } from '@/portal/marketplace/catalogo'
 import { calcularCalificacionPromedio } from '@/portal/colaborador/calculo'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import type { ResenaColaborador } from '@/portal/types'
+import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
+import { useOwnCollaboratorReviews } from './use-own-collaborator-reviews'
+import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 
 const POR_PAGINA = 6
 const NIVELES_ESTRELLAS = [5, 4, 3, 2, 1] as const
@@ -21,13 +22,25 @@ function distribucionEstrellas(resenas: ResenaColaborador[]): Record<1 | 2 | 3 |
 
 export function TodasLasResenasScreen() {
   const navigate = useNavigate()
-  const { colaboradorPerfil } = usePortalData()
+  const ownProfile = useOwnCollaboratorProfile()
+  const ownReviews = useOwnCollaboratorReviews(ownProfile.profile?.id ?? null)
   const [pagina, setPagina] = useState<number>(1)
   const [filtro, setFiltro] = useState<0 | 1 | 2 | 3 | 4 | 5>(0)
 
-  const resenasPublicadas = RESENAS_COLABORADORES.filter(
-    (r) => r.colaboradorId === colaboradorPerfil.id && r.estado === 'PUBLICADA',
-  )
+  if (
+    ownProfile.isLoading || ownProfile.error || !ownProfile.profile ||
+    ownReviews.isLoading || ownReviews.error
+  ) {
+    return (
+      <OwnCollaboratorProfileState
+        loading={ownProfile.isLoading || ownReviews.isLoading}
+        error={ownProfile.error ?? ownReviews.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
+        onRetry={() => { ownProfile.reload(); ownReviews.reload() }}
+      />
+    )
+  }
+
+  const resenasPublicadas = ownReviews.reviews.filter((r) => r.estado === 'PUBLICADA')
   const { promedio, cantidad } = calcularCalificacionPromedio(resenasPublicadas)
   const distribucion = distribucionEstrellas(resenasPublicadas)
 

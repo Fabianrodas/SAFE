@@ -5,6 +5,7 @@ import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import {
   getCurrentUser,
+  getMarketplaceProfessionalReviews,
   getMyCollaboratorProfile,
   getMyCollaboratorServices,
   updateMyCollaboratorProfile,
@@ -14,6 +15,7 @@ import { AuthProvider } from '@/auth/AuthContext'
 import { PortalDataProvider } from '@/portal/PortalDataContext'
 import { EditarPerfilScreen } from './EditarPerfilScreen'
 import { PerfilColaboradorScreen } from './PerfilColaboradorScreen'
+import { TodasLasResenasScreen } from './TodasLasResenasScreen'
 import { VistaPreviaPerfilScreen } from './VistaPreviaPerfilScreen'
 
 vi.mock('@/api/public', async (importOriginal) => {
@@ -21,6 +23,7 @@ vi.mock('@/api/public', async (importOriginal) => {
   return {
     ...actual,
     getCurrentUser: vi.fn(),
+    getMarketplaceProfessionalReviews: vi.fn(),
     getMyCollaboratorProfile: vi.fn(),
     getMyCollaboratorServices: vi.fn(),
     updateMyCollaboratorProfile: vi.fn(),
@@ -100,6 +103,12 @@ describe('EditarPerfilScreen', () => {
     })
     vi.mocked(getMyCollaboratorProfile).mockResolvedValue(perfil)
     vi.mocked(getMyCollaboratorServices).mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100 })
+    vi.mocked(getMarketplaceProfessionalReviews).mockResolvedValue({
+      items: [{
+        id: 'review-api-1', autor_empresa: 'Café Sierra Norte', calificacion: 5,
+        comentario: 'Reseña cargada desde la API', fecha: '2026-11-23',
+      }], total: 1, page: 1, page_size: 24, total_pages: 1,
+    })
     vi.mocked(updateMyCollaboratorProfile).mockImplementation(async (patch) => ({
       ...perfil, ...patch, especialidades: perfil.especialidades,
       horarios_disponibilidad: perfil.horarios_disponibilidad,
@@ -338,6 +347,7 @@ describe('EditarPerfilScreen', () => {
 
     expect(await screen.findByRole('heading', { name: 'Perfil Ada Lovelace' })).toBeInTheDocument()
     expect(screen.getAllByText('Contadora').length).toBeGreaterThan(0)
+    expect(screen.getByText('Reseña cargada desde la API')).toBeInTheDocument()
     expect(screen.queryByText('María Fernanda Luna')).not.toBeInTheDocument()
     expect(getMyCollaboratorProfile).toHaveBeenCalledOnce()
   })
@@ -363,6 +373,22 @@ describe('EditarPerfilScreen', () => {
     expect(screen.queryByText('PRIVATE-LIC-123')).not.toBeInTheDocument()
     expect(screen.queryByText('PRIVATE-ISSUER')).not.toBeInTheDocument()
     expect(screen.queryByText('Número de licencia')).not.toBeInTheDocument()
+    expect(screen.getByText('Reseña cargada desde la API')).toBeInTheDocument()
+  })
+
+  it('muestra reseñas de la API en el listado completo del colaborador', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/perfil/resenas']}>
+        <AuthProvider>
+          <PortalDataProvider>
+            <TodasLasResenasScreen />
+          </PortalDataProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Reseña cargada desde la API')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Calificación 5.0 de 5, 1 reseñas' })).toBeInTheDocument()
   })
 
   it('blocks removal of the last primary and recovers by choosing the remaining specialty', async () => {

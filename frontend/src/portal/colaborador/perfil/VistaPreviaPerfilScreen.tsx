@@ -1,32 +1,33 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { RESENAS_COLABORADORES } from '@/portal/marketplace/catalogo'
 import { PerfilProfesionalContenido } from '@/portal/marketplace/PerfilProfesionalContenido'
 import { mapOwnCollaboratorProfile, mapOwnSchedule } from './profile-mapping'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 import { useOwnCollaboratorServices } from './use-own-collaborator-services'
 import { isReservableService, mapOwnService } from './service-mapping'
+import { useOwnCollaboratorReviews } from './use-own-collaborator-reviews'
 
 export function VistaPreviaPerfilScreen() {
   const navigate = useNavigate()
   const ownProfile = useOwnCollaboratorProfile()
   const ownServices = useOwnCollaboratorServices(true, 1, true)
-  const resenas = RESENAS_COLABORADORES.filter(
-    (r) => r.estado === 'PUBLICADA',
-  )
+  const ownReviews = useOwnCollaboratorReviews(ownProfile.profile?.id ?? null)
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])
 
-  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile || ownServices.isLoading || ownServices.error) {
+  if (
+    ownProfile.isLoading || ownProfile.error || !ownProfile.profile ||
+    ownServices.isLoading || ownServices.error || ownReviews.isLoading || ownReviews.error
+  ) {
     return (
       <OwnCollaboratorProfileState
-        loading={ownProfile.isLoading || ownServices.isLoading}
-        error={ownProfile.error ?? ownServices.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
-        onRetry={() => { ownProfile.reload(); ownServices.reload() }}
+        loading={ownProfile.isLoading || ownServices.isLoading || ownReviews.isLoading}
+        error={ownProfile.error ?? ownServices.error ?? ownReviews.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
+        onRetry={() => { ownProfile.reload(); ownServices.reload(); ownReviews.reload() }}
       />
     )
   }
@@ -34,7 +35,6 @@ export function VistaPreviaPerfilScreen() {
   const colaboradorPerfil = mapOwnCollaboratorProfile(ownProfile.profile)
   const serviciosPropios = ownServices.services.filter(isReservableService).map(mapOwnService)
   const horariosPropios = ownProfile.profile.horarios_disponibilidad.map(mapOwnSchedule)
-  const resenasPropias = resenas.filter((review) => review.colaboradorId === colaboradorPerfil.id)
 
   return (
     <section className="flex flex-col gap-4.5">
@@ -54,7 +54,7 @@ export function VistaPreviaPerfilScreen() {
         }))}
         servicios={serviciosPropios}
         horarios={horariosPropios}
-        resenas={resenasPropias}
+        resenas={ownReviews.reviews}
         modo="vista-previa"
       />
     </section>

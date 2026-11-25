@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
 import { Button } from '@/components/ui/button'
-import { RESENAS_COLABORADORES, especialidadProfesionalPorId } from '@/portal/marketplace/catalogo'
+import { especialidadProfesionalPorId } from '@/portal/marketplace/catalogo'
 import { agruparDisponibilidadPorDia, calcularCalificacionPromedio, inicialesDeNombre } from '@/portal/colaborador/calculo'
 import { formatDuracion, formatModalidad, formatTarifaHora } from '@/portal/marketplace/formato'
 import { formatEstadoDisponibilidad, formatModalidadEtiqueta, formatPrecioServicio } from '@/portal/colaborador/formato'
@@ -16,6 +16,7 @@ import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 import { useOwnCollaboratorServices } from './use-own-collaborator-services'
 import { mapOwnService } from './service-mapping'
 import { esUrlDocumentoPermitida } from '@/portal/marketplace/documentos'
+import { useOwnCollaboratorReviews } from './use-own-collaborator-reviews'
 
 type Campo = { label: string; valor: ReactNode }
 
@@ -37,12 +38,16 @@ export function PerfilColaboradorScreen() {
   const { user } = useAuth()
   const ownProfile = useOwnCollaboratorProfile()
   const ownServices = useOwnCollaboratorServices(true, 1, true)
-  if (ownProfile.isLoading || ownProfile.error || !ownProfile.profile || ownServices.isLoading || ownServices.error) {
+  const ownReviews = useOwnCollaboratorReviews(ownProfile.profile?.id ?? null)
+  if (
+    ownProfile.isLoading || ownProfile.error || !ownProfile.profile ||
+    ownServices.isLoading || ownServices.error || ownReviews.isLoading || ownReviews.error
+  ) {
     return (
       <OwnCollaboratorProfileState
-        loading={ownProfile.isLoading || ownServices.isLoading}
-        error={ownProfile.error ?? ownServices.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
-        onRetry={() => { ownProfile.reload(); ownServices.reload() }}
+        loading={ownProfile.isLoading || ownServices.isLoading || ownReviews.isLoading}
+        error={ownProfile.error ?? ownServices.error ?? ownReviews.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
+        onRetry={() => { ownProfile.reload(); ownServices.reload(); ownReviews.reload() }}
       />
     )
   }
@@ -53,7 +58,7 @@ export function PerfilColaboradorScreen() {
   const horariosPropios = ownProfile.profile.horarios_disponibilidad.map(mapOwnSchedule)
 
   const especialidadPrincipal = colaboradorPerfil.especialidades.find((item) => item.esPrincipal)
-  const resenas = RESENAS_COLABORADORES.filter((r) => r.colaboradorId === colaboradorPerfil.id)
+  const resenas = ownReviews.reviews
   const { promedio, cantidad } = calcularCalificacionPromedio(resenas)
 
   const otrasEspecialidades = colaboradorPerfil.especialidades

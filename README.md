@@ -4,15 +4,39 @@ La documentación del sistema y sus módulos está en [docs/README.md](docs/READ
 
 Guía principal para desarrollo y operación. Mantén este archivo actualizado cuando cambien los flujos, la API o la configuración.
 
-## Usuarios de desarrollo por persona
+## Cuentas demo locales
 
-| Persona | Cuenta disponible |
-|---|---|
-| 1 — Empresa | No hay usuario demo fijo en el repo. Crear una cuenta desde `/signup` en `safe_dev`. |
-| 2 — Colaborador | `qa.persona2.safe@example.com` fue la cuenta QA usada manualmente. Solo existe en la base `safe_dev` donde se registró; la contraseña no se versiona. Si no está en tu base, iniciar una postulación en `/postulacion`. |
-| 3 — Administración | No hay usuario admin demo fijo en el repo. Usa una cuenta administradora ya provisionada en `safe_dev`. Las pruebas de navegador crean usuarios temporales. |
+Desde la raíz del repo, con las dependencias instaladas en `backend/.venv`, ejecuta el seeder:
 
-El repo no incluye bases de datos ni contraseñas compartidas. Los pagos locales usan `SAFE_MOCK` y no realizan cargos.
+```powershell
+backend\.venv\Scripts\python.exe backend\scripts\seed_demo.py --target dev
+```
+
+En macOS y Linux:
+
+```sh
+backend/.venv/bin/python backend/scripts/seed_demo.py --target dev
+```
+
+El seeder crea estas cuentas en la base local `safe_dev`:
+
+| Persona | Correo | Contraseña |
+|---|---|---|
+| Empresa | `empresa@safe.ec` | `EmpresaSAFE2026!` |
+| Colaborador | `colaborador@safe.ec` | `ColaboradorSAFE2026!` |
+| Administrador | `admin@safe.ec` | `AdministradorSAFE2026!` |
+
+Al crear las cuentas, imprime la URI para configurar MFA del administrador en una app autenticadora. Los datos son ficticios; el método de pago usa `SAFE_MOCK` y no realiza cargos. Las obligaciones y normas de muestra no son fechas ni reglas oficiales.
+
+Para reconstruir el conjunto demo desde cero, usa `--reset-runtime`:
+
+```text
+backend\.venv\Scripts\python.exe backend\scripts\seed_demo.py --target dev --reset-runtime
+```
+
+Esta opción solo admite `safe_dev`: borra sus datos de operación (usuarios, sesiones, registros, solicitudes y contenido) y conserva los catálogos de referencia de las migraciones antes de volver a poblar las tres cuentas. En macOS/Linux, reemplaza el intérprete por `backend/.venv/bin/python` y separa las rutas con `/`.
+
+Para probar el seeder en la base desechable usa `--target test`, que apunta exclusivamente a `safe_test`. La suite de backend puede reiniciar esa base y sus tablas.
 
 ## Proyecto y requisitos
 
