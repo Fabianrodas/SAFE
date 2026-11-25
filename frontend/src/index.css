@@ -84,6 +84,8 @@
 :root {
   --radius: 0.75rem;
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Marca */
   --safe-primary-900: oklch(0.28 0.076 253.5);
@@ -429,4 +431,117 @@
 
 .animate-safe-accordion-up {
   animation: safe-accordion-up 200ms ease-out;
+}
+
+/*
+ * Movimiento del portal. Regla: solo transform y opacity, por debajo de 300 ms
+ * salvo momentos raros (resultado de una simulación). Nada en la navegación lateral.
+ */
+
+@keyframes safe-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes safe-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes safe-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Entrada de página: los bloques de la vista (hijos de su raíz) suben en cascada corta (máx. 200 ms de retraso). */
+.portal-page-enter > * > * {
+  animation: safe-rise 260ms var(--ease-out) backwards;
+}
+.portal-page-enter > * > *:nth-child(2) { animation-delay: 40ms; }
+.portal-page-enter > * > *:nth-child(3) { animation-delay: 80ms; }
+.portal-page-enter > * > *:nth-child(4) { animation-delay: 120ms; }
+.portal-page-enter > * > *:nth-child(5) { animation-delay: 160ms; }
+.portal-page-enter > * > *:nth-child(n + 6) { animation-delay: 200ms; }
+
+/* Cascada para grillas de tarjetas que aparecen juntas. */
+.stagger-children > * {
+  animation: safe-rise 260ms var(--ease-out) backwards;
+}
+.stagger-children > *:nth-child(2) { animation-delay: 45ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 90ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 135ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 180ms; }
+.stagger-children > *:nth-child(n + 6) { animation-delay: 225ms; }
+
+.animate-safe-step {
+  animation: safe-rise 240ms var(--ease-out) backwards;
+}
+
+.animate-safe-drawer-in {
+  animation: safe-drawer-in 300ms var(--ease-drawer) both;
+}
+
+.animate-safe-bar-grow {
+  transform-origin: left;
+  animation: safe-bar-grow 700ms var(--ease-out) 150ms both;
+}
+
+/* Tarjetas clicables: se elevan apenas, solo con puntero fino. */
+@media (hover: hover) and (pointer: fine) {
+  .card-lift {
+    transition:
+      transform 200ms var(--ease-out),
+      box-shadow 200ms var(--ease-out),
+      border-color 200ms var(--ease-out),
+      scale 160ms var(--ease-out);
+  }
+  .card-lift:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-float);
+  }
+}
+
+@layer base {
+  /* Respuesta al presionar cualquier botón del portal. Las utilidades de Tailwind siguen ganando. */
+  #portal-shell :is(button, [role='button']):not(:disabled) {
+    transition: scale 160ms var(--ease-out);
+  }
+  #portal-shell :is(button, [role='button']):not(:disabled):active {
+    scale: 0.97;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-page-enter > * > *,
+  .stagger-children > *,
+  .animate-safe-step {
+    animation-name: safe-fade-in;
+    animation-delay: 0ms;
+  }
+  .animate-safe-drawer-in {
+    animation: safe-fade-in 200ms ease-out both;
+  }
+  .animate-safe-bar-grow {
+    animation: none;
+  }
+  .card-lift:hover:not(:disabled) {
+    transform: none;
+  }
+  #portal-shell :is(button, [role='button']):not(:disabled):active {
+    scale: 1;
+  }
 }

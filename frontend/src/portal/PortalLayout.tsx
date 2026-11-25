@@ -67,7 +67,7 @@ export function PortalLayout() {
           </aside>
         )}
         <main ref={mainRef} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto flex max-w-[1600px] flex-col gap-5">
+          <div key={location.pathname} className="portal-page-enter mx-auto flex max-w-[1600px] flex-col gap-5">
             <Outlet />
           </div>
         </main>

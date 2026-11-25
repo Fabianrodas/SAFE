@@ -63,8 +63,8 @@ export function MobileNavigationDrawer({ open, onClose }: { open: boolean; onClo
   const navItems = navItemsParaRol(user.role)
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
-      <div className="absolute inset-0 bg-navy-900/45" aria-hidden="true" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex h-full w-[min(20rem,calc(100vw-2rem))] flex-col overflow-hidden bg-navy-900 text-white shadow-2xl">
+      <div className="animate-safe-fade-in absolute inset-0 bg-navy-900/45" aria-hidden="true" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="animate-safe-drawer-in relative flex h-full w-[min(20rem,calc(100vw-2rem))] flex-col overflow-hidden bg-navy-900 text-white shadow-2xl">
         <div className="flex min-h-14 items-center justify-between border-b border-white/10 px-4">
           <h2 id={titleId} data-drawer-title tabIndex={-1} className="flex items-center gap-2 outline-none"><img src={safeLogoLight} alt="SAFE" className="h-7 w-auto" /><span className="sr-only">Navegación principal</span></h2>
           <button type="button" onClick={onClose} aria-label="Cerrar menú" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10"><X className="h-5 w-5" aria-hidden="true" /></button>

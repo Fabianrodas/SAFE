@@ -287,7 +287,7 @@ export function SimuladorScreen() {
                         type="button"
                         disabled={cargandoEscenario}
                         onClick={() => void seleccionar(e)}
-                        className="flex flex-col items-center gap-3 rounded-xl border border-line bg-card p-5 text-center hover:border-navy-600 disabled:cursor-wait"
+                        className="flex flex-col items-center gap-3 card-lift rounded-xl border border-line bg-card p-5 text-center hover:border-navy-600 disabled:cursor-wait"
                       >
                         <span className="self-end text-[10.5px] font-bold uppercase tracking-wide text-ink-500">{e.categoria}</span>
                         <span className="grid h-14 w-14 place-items-center rounded-full bg-navy-100 text-navy-700">

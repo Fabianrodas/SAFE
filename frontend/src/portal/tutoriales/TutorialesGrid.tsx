@@ -81,13 +81,13 @@ export function TutorialesGrid({
           No encontramos tutoriales con esos filtros.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="stagger-children grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {visibles.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setVideoAbierto(t)}
-              className="flex flex-col overflow-hidden rounded-xl border border-line bg-card text-left text-ink-900 transition-shadow hover:shadow-[var(--shadow-card)]"
+              className="flex flex-col overflow-hidden rounded-xl border border-line bg-card card-lift text-left text-ink-900"
             >
               <span className="relative block aspect-video w-full bg-surface">
                 {t.url_miniatura ? <img src={t.url_miniatura} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
