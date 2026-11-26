@@ -1,4 +1,24 @@
-import { ArrowLeft, ArrowRight, CalendarCheck, CalendarClock, ChevronRight, CircleAlert, Inbox, Mail, MapPin, Phone, RefreshCw, Search, Wallet } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarCheck,
+  CalendarClock,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  Inbox,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Search,
+  Star,
+  UserRound,
+  Video,
+  Wallet,
+  XCircle,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -135,6 +155,40 @@ function formatAppointmentDate(value: string, timeZone: string): string {
     return new Intl.DateTimeFormat('es-EC', { dateStyle: 'full', timeStyle: 'short' }).format(date)
   }
 }
+
+const PAGO_ESTADO: Record<NonNullable<MarketplaceCompanyRequestDto['pago']>['estado'], string> = {
+  PENDIENTE: 'Pendiente',
+  APROBADO: 'Aprobado',
+  RECHAZADO: 'Rechazado',
+  REEMBOLSADO: 'Reembolsado',
+}
+
+const CITA_ESTADO: Record<NonNullable<MarketplaceCompanyRequestDto['cita']>['estado'], string> = {
+  PROGRAMADA: 'Programada',
+  CONFIRMADA: 'Confirmada',
+  COMPLETADA: 'Completada',
+  CANCELADA: 'Cancelada',
+}
+
+const MODALIDAD: Record<NonNullable<MarketplaceCompanyRequestDto['cita']>['modalidad'], string> = {
+  VIRTUAL: 'Virtual',
+  PRESENCIAL: 'Presencial',
+  AMBAS: 'Mixta',
+}
+
+function datePart(value: string, timeZone: string, options: Intl.DateTimeFormatOptions): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  try {
+    return new Intl.DateTimeFormat('es-EC', { ...options, timeZone }).format(date)
+  } catch {
+    return new Intl.DateTimeFormat('es-EC', options).format(date)
+  }
+}
+
+const formatMonthShort = (value: string, timeZone: string) =>
+  datePart(value, timeZone, { month: 'short' }).replace('.', '')
+const formatDayNumber = (value: string, timeZone: string) => datePart(value, timeZone, { day: 'numeric' })
 
 /** Versión corta para las tarjetas del listado: "27 nov 2026 · 14:00". */
 function formatAppointmentShort(value: string, timeZone: string): string {
@@ -461,93 +515,127 @@ function RequestDetail({ request, onPaymentUpdated }: {
       setReviewSending(false)
     }
   }
+  const flowIndex = status === 'RECHAZADA' ? -1 : FLOW_INDEX[status]
+  const requestForHint = { ...request, estado: status, resena: review }
+  const needsAction = needsCompanyAction(requestForHint)
+  const cita = request.cita
+
   return (
-    <div className="space-y-4">
-      <Card as="section" className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Solicitud Marketplace</p>
-            <h2 className="mt-1 text-xl font-bold text-ink-900">
-              {request.servicio.nombre ?? 'Servicio profesional'}
-            </h2>
-            <p className="mt-1 text-sm text-ink-600">
+    <div className="flex flex-col gap-4">
+      <Card as="section" className="overflow-hidden p-0" aria-labelledby="request-summary-heading">
+        <div className="flex flex-wrap items-start gap-4 p-5 sm:flex-nowrap sm:p-6">
+          <span
+            aria-hidden="true"
+            className={`grid size-14 shrink-0 place-items-center rounded-2xl bg-linear-to-br font-display text-[17px] font-bold text-white shadow-[var(--shadow-card)] ${avatarTone(request.profesional.id)}`}
+          >
+            {initials(request.profesional.nombres, request.profesional.apellidos)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 id="request-summary-heading" className="text-[22px] font-bold leading-tight text-ink-900">
+                {request.servicio.nombre ?? 'Servicio profesional'}
+              </h2>
+              <StatusBadge state={status} holdExpired={holdExpired} />
+            </div>
+            <p className="mt-1 text-[14px] text-ink-700">
               {request.profesional.nombres} {request.profesional.apellidos} · {request.profesional.profesion}
             </p>
+            <p className="mt-1 text-[12.5px] text-ink-500">Creada {formatDate(request.created_at)}</p>
           </div>
-          <StatusBadge state={status} holdExpired={holdExpired} />
-        </div>
-        {holdExpired && (
-          <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950">
-            La retención venció. El horario volvió a estar disponible y esta solicitud ya no puede pagarse. Vuelve al Marketplace y elige otro horario para enviar una nueva solicitud.
+          <p className="w-full leading-none sm:w-auto sm:text-right">
+            <span className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">Cotización</span>
+            <span className="num mt-1.5 block font-display text-[28px] font-bold text-ink-900">
+              {formatMoney(request.monto_cotizado)}
+            </span>
           </p>
-        )}
-        <dl className="grid gap-4 border-t border-line/70 pt-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Fecha preferida</dt>
-            <dd className="mt-1 text-sm font-medium text-ink-900">
-              {formatSlot(request.fecha_preferida, request.hora_preferida)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Cotización guardada</dt>
-            <dd className="mt-1 text-sm font-medium text-ink-900">
-              {formatMoney(request.monto_cotizado)} {request.moneda}
-            </dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Descripción</dt>
-            <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-ink-800">
-              {request.descripcion}
-            </dd>
-          </div>
-          {request.motivo_rechazo && (
-            <div className="sm:col-span-2">
-              <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Motivo de rechazo</dt>
-              <dd role="status" className="mt-1 rounded-lg bg-red-50 p-3 text-sm text-red-900">
-                {request.motivo_rechazo}
-              </dd>
+        </div>
+
+        <div className="border-t border-line bg-surface/50 px-5 py-4 sm:px-6">
+          {status === 'RECHAZADA' ? (
+            <div className="flex items-start gap-3">
+              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-destructive/12 text-destructive">
+                <XCircle className="size-4.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold text-ink-900">{nextStepHint(requestForHint, holdExpired)}</p>
+                {request.motivo_rechazo && (
+                  <p className="mt-1 text-[13.5px] text-ink-700">
+                    <span className="font-semibold">Motivo:</span> {request.motivo_rechazo}
+                  </p>
+                )}
+              </div>
             </div>
+          ) : (
+            <>
+              <ol className="grid grid-cols-5 gap-1.5" aria-label="Progreso de la solicitud">
+                {FLOW_STEPS.map((step, index) => {
+                  const done = index < flowIndex
+                  const current = index === flowIndex
+                  return (
+                    <li key={step} className="flex min-w-0 flex-col gap-2" aria-current={current ? 'step' : undefined}>
+                      <span
+                        className={`h-1.5 rounded-full ${done ? 'bg-emerald-brand' : current ? 'bg-navy-500' : 'bg-line'}`}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={`hidden items-center gap-1 truncate text-[12px] font-semibold sm:flex ${
+                          done ? 'text-emerald-deep dark:text-emerald-brand' : current ? 'text-ink-900' : 'text-ink-500'
+                        }`}
+                      >
+                        {done && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                        <span className="truncate">{step}</span>
+                        <span className="sr-only">{done ? ' (completada)' : current ? ' (en curso)' : ' (pendiente)'}</span>
+                      </span>
+                    </li>
+                  )
+                })}
+              </ol>
+              <p className="mt-2 text-[12px] font-semibold text-ink-700 sm:hidden" aria-hidden="true">
+                {flowIndex >= FLOW_STEPS.length
+                  ? 'Recorrido completado'
+                  : `Etapa ${flowIndex + 1} de ${FLOW_STEPS.length}: ${FLOW_STEPS[flowIndex]}`}
+              </p>
+              <p
+                className={`mt-3 flex items-center gap-2 text-[13.5px] font-medium ${
+                  needsAction ? 'text-amber-deep dark:text-amber-brand' : 'text-ink-700'
+                }`}
+              >
+                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="font-semibold text-ink-900">Siguiente paso:</span> {nextStepHint(requestForHint, holdExpired)}
+                </span>
+              </p>
+            </>
           )}
-        </dl>
+        </div>
       </Card>
 
-      {payment && (
-        <Card as="section" aria-labelledby="request-payment-heading">
-          <h2 id="request-payment-heading" className="text-sm font-semibold text-ink-900">
-            Estado del pago
-          </h2>
-          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-xs text-ink-500">Resultado</dt>
-              <dd className="font-medium text-ink-900">{payment.estado}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-ink-500">Total</dt>
-              <dd className="font-medium text-ink-900">{formatMoney(payment.monto)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-ink-500">Comisión registrada</dt>
-              <dd className="font-medium text-ink-900">
-                {formatMoney(payment.comision)} ({payment.comision_porcentaje}%)
-              </dd>
-            </div>
-          </dl>
-        </Card>
+      {holdExpired && (
+        <p role="status" className="rounded-xl border border-amber-brand/40 bg-amber-brand/10 p-4 text-sm leading-6 text-ink-900">
+          La retención venció. El horario volvió a estar disponible y esta solicitud ya no puede pagarse. Vuelve al Marketplace y elige otro horario para enviar una nueva solicitud.
+        </p>
       )}
 
       {canContinuePayment && (
-        <Card as="section" aria-labelledby="request-payment-continuation-heading" className="space-y-3">
-          <h2 id="request-payment-continuation-heading" className="text-sm font-semibold text-ink-900">
-            Completa el pago para enviar esta solicitud
-          </h2>
-          {holdExpiresAt && (
-            <p className="text-sm text-ink-600">
-              El horario se retiene hasta {formatAppointmentDate(holdExpiresAt, request.profesional.zona_horaria)}.
-            </p>
-          )}
-          {paymentSuccess && <p role="status" className="text-sm text-emerald-800">{paymentSuccess}</p>}
+        <Card as="section" aria-labelledby="request-payment-continuation-heading" className="space-y-3 border-amber-brand/40">
+          <div className="flex items-start gap-3">
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-brand/15 text-amber-deep dark:text-amber-brand">
+              <Wallet className="size-4.5" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="request-payment-continuation-heading" className="text-[15px] font-semibold text-ink-900">
+                Completa el pago para enviar esta solicitud
+              </h2>
+              {holdExpiresAt && (
+                <p className="mt-0.5 text-sm text-ink-600">
+                  El horario se retiene hasta {formatAppointmentDate(holdExpiresAt, request.profesional.zona_horaria)}.
+                </p>
+              )}
+            </div>
+          </div>
+          {paymentSuccess && <p role="status" className="text-sm text-emerald-deep dark:text-emerald-brand">{paymentSuccess}</p>}
           {paymentError && (
-            <div role="alert" className="space-y-2 text-sm text-red-700">
+            <div role="alert" className="space-y-2 text-sm text-destructive">
               <p>{paymentError}</p>
               {paymentErrorCode === 'PAYMENT_METHOD_REQUIRED' && (
                 <Link to="/app/plan/metodos-pago" className="font-semibold underline">
@@ -581,10 +669,10 @@ function RequestDetail({ request, onPaymentUpdated }: {
             </div>
           )}
           {paymentStatus?.solicitud_estado === 'ENVIADA' && !paymentSuccess && (
-            <p role="status" className="text-sm text-emerald-800">Solicitud enviada al profesional.</p>
+            <p role="status" className="text-sm text-emerald-deep dark:text-emerald-brand">Solicitud enviada al profesional.</p>
           )}
           {paymentStatus?.pago?.estado === 'RECHAZADO' && (
-            <p role="status" className="text-sm text-red-700">El pago anterior fue rechazado. Puedes volver a intentarlo mientras la retención siga vigente.</p>
+            <p role="status" className="text-sm text-destructive">El pago anterior fue rechazado. Puedes volver a intentarlo mientras la retención siga vigente.</p>
           )}
           <Button type="button" variant={payment ? 'outline' : 'default'} disabled={paymentBusy} onClick={() => void startPayment()}>
             {paymentBusy ? 'Procesando…' : payment?.estado === 'RECHAZADO' ? 'Reintentar pago' : 'Continuar pago'}
@@ -593,106 +681,183 @@ function RequestDetail({ request, onPaymentUpdated }: {
       )}
 
       {paymentSuccess && !canContinuePayment && (
-        <Card role="status" className="text-sm text-emerald-800">{paymentSuccess}</Card>
+        <Card role="status" className="text-sm text-emerald-deep dark:text-emerald-brand">{paymentSuccess}</Card>
       )}
 
-      <Card as="section" aria-labelledby="request-appointment-heading">
-        <h2 id="request-appointment-heading" className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-          <CalendarClock className="h-4 w-4" aria-hidden="true" />
-          Cita
-        </h2>
-        {request.cita ? (
-          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-ink-500">Inicio</dt>
-              <dd className="font-medium text-ink-900">
-                {formatAppointmentDate(request.cita.fecha_inicio, request.profesional.zona_horaria)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-ink-500">Estado y modalidad</dt>
-              <dd className="font-medium text-ink-900">
-                {request.cita.estado} · {request.cita.modalidad}
-              </dd>
-            </div>
-            {request.cita.ubicacion && (
-              <div className="flex items-start gap-2 sm:col-span-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
-                <div>
-                  <dt className="text-xs text-ink-500">Ubicación</dt>
-                  <dd className="font-medium text-ink-900">{request.cita.ubicacion}</dd>
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card as="section" className="overflow-hidden p-0 lg:col-span-2" aria-labelledby="request-appointment-heading">
+          <div className="p-5">
+            <h2 id="request-appointment-heading" className="flex items-center gap-2 text-[15px] font-semibold text-ink-900">
+              <CalendarClock className="size-4.5 text-navy-600 dark:text-navy-100" aria-hidden="true" />
+              Cita
+            </h2>
+            {cita ? (
+              <div className="mt-3 flex flex-col gap-3">
+                <div className="flex items-center gap-3.5">
+                  <span aria-hidden="true" className="flex w-14 shrink-0 flex-col items-center overflow-hidden rounded-xl border border-line bg-card text-center">
+                    <span className="w-full bg-navy-600 py-0.5 text-[10.5px] font-bold uppercase text-white">
+                      {formatMonthShort(cita.fecha_inicio, request.profesional.zona_horaria)}
+                    </span>
+                    <span className="num py-1 font-display text-[22px] font-bold leading-none text-ink-900">
+                      {formatDayNumber(cita.fecha_inicio, request.profesional.zona_horaria)}
+                    </span>
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-semibold text-ink-900 first-letter:uppercase">
+                      {formatAppointmentDate(cita.fecha_inicio, request.profesional.zona_horaria)}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap gap-1.5 text-[12px] font-semibold">
+                      <span className="rounded-full bg-emerald-brand/15 px-2 py-0.5 text-emerald-deep dark:text-emerald-brand">
+                        {CITA_ESTADO[cita.estado]}
+                      </span>
+                      <span className="rounded-full bg-surface px-2 py-0.5 text-ink-700">{MODALIDAD[cita.modalidad]}</span>
+                    </p>
+                  </div>
                 </div>
+                {cita.ubicacion && (
+                  <p className="flex items-start gap-2 text-[13.5px] text-ink-900">
+                    <MapPin className="mt-0.5 size-4 shrink-0 text-ink-500" aria-hidden="true" />
+                    {cita.ubicacion}
+                  </p>
+                )}
+                {cita.enlace_reunion?.startsWith('https://') && (
+                  <a
+                    href={cita.enlace_reunion}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg bg-navy-600 px-3.5 text-[13px] font-semibold text-white hover:bg-navy-700"
+                  >
+                    <Video className="size-4" aria-hidden="true" />
+                    Abrir enlace de reunión
+                  </a>
+                )}
               </div>
+            ) : (
+              <p className="mt-2 text-[13.5px] leading-6 text-ink-600">
+                La cita aparecerá aquí cuando el profesional acepte la solicitud.
+              </p>
             )}
-            {request.cita.enlace_reunion?.startsWith('https://') && (
-              <div className="sm:col-span-2">
-                <a
-                  href={request.cita.enlace_reunion}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold text-navy-700 underline"
-                >
-                  Abrir enlace de reunión
-                </a>
-              </div>
-            )}
-          </dl>
-        ) : (
-          <p className="mt-2 text-sm leading-6 text-ink-600">
-            La cita aparecerá aquí cuando el profesional acepte la solicitud.
-          </p>
-        )}
-      </Card>
+          </div>
 
-      <Card as="section" aria-labelledby="request-contact-heading">
-        <h2 id="request-contact-heading" className="text-sm font-semibold text-ink-900">
-          Contacto del profesional
-        </h2>
-        {contactReleased && request.contacto_profesional ? (
-          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-            <div className="flex items-start gap-2">
-              <Mail className="mt-0.5 h-4 w-4 text-ink-500" aria-hidden="true" />
-              <div>
-                <dt className="text-xs text-ink-500">Correo</dt>
-                <dd className="font-medium text-ink-900">
-                  {request.contacto_profesional.correo ?? 'No disponible'}
-                </dd>
-              </div>
+          <section aria-labelledby="request-contact-heading" className="border-t border-line p-5">
+            <h2 id="request-contact-heading" className="flex items-center gap-2 text-[15px] font-semibold text-ink-900">
+              {contactReleased ? (
+                <UserRound className="size-4.5 text-navy-600 dark:text-navy-100" aria-hidden="true" />
+              ) : (
+                <Lock className="size-4.5 text-ink-500" aria-hidden="true" />
+              )}
+              Contacto del profesional
+            </h2>
+            {contactReleased && request.contacto_profesional ? (
+              <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                <div className="flex items-start gap-2">
+                  <Mail className="mt-0.5 h-4 w-4 text-ink-500" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <dt className="text-xs text-ink-500">Correo</dt>
+                    <dd className="break-words font-medium text-ink-900">
+                      {request.contacto_profesional.correo ? (
+                        <a href={`mailto:${request.contacto_profesional.correo}`} className="hover:underline">
+                          {request.contacto_profesional.correo}
+                        </a>
+                      ) : 'No disponible'}
+                    </dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <Phone className="mt-0.5 h-4 w-4 text-ink-500" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <dt className="text-xs text-ink-500">Teléfono</dt>
+                    <dd className="font-medium text-ink-900">
+                      {request.contacto_profesional.telefono ? (
+                        <a href={`tel:${request.contacto_profesional.telefono.replace(/\s+/g, '')}`} className="hover:underline">
+                          {request.contacto_profesional.telefono}
+                        </a>
+                      ) : 'No disponible'}
+                    </dd>
+                  </div>
+                </div>
+              </dl>
+            ) : (
+              <p className="mt-2 text-[13.5px] leading-6 text-ink-600">
+                El contacto se habilitará cuando el profesional acepte y se confirme la cita.
+              </p>
+            )}
+          </section>
+        </Card>
+
+        <Card as="section" className="sm:p-5" aria-labelledby="request-details-heading">
+          <h2 id="request-details-heading" className="text-[15px] font-semibold text-ink-900">Detalles</h2>
+          <dl className="mt-3 flex flex-col divide-y divide-line text-[13.5px]">
+            <div className="flex items-baseline justify-between gap-3 pb-2.5">
+              <dt className="text-ink-500">Fecha preferida</dt>
+              <dd className="text-right font-semibold text-ink-900">
+                {formatSlot(request.fecha_preferida, request.hora_preferida)}
+              </dd>
             </div>
-            <div className="flex items-start gap-2">
-              <Phone className="mt-0.5 h-4 w-4 text-ink-500" aria-hidden="true" />
-              <div>
-                <dt className="text-xs text-ink-500">Teléfono</dt>
-                <dd className="font-medium text-ink-900">
-                  {request.contacto_profesional.telefono ?? 'No disponible'}
-                </dd>
-              </div>
+            {payment && (
+              <>
+                <div className="flex items-baseline justify-between gap-3 py-2.5">
+                  <dt className="text-ink-500">Pago</dt>
+                  <dd className="font-semibold text-ink-900">{PAGO_ESTADO[payment.estado]}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 py-2.5">
+                  <dt className="text-ink-500">Total pagado</dt>
+                  <dd className="num font-semibold text-ink-900">{formatMoney(payment.monto)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 py-2.5">
+                  <dt className="text-ink-500">Comisión SAFE</dt>
+                  <dd className="num text-right text-ink-900">
+                    {formatMoney(payment.comision)} ({payment.comision_porcentaje}%)
+                  </dd>
+                </div>
+              </>
+            )}
+            <div className="pt-2.5">
+              <dt className="text-ink-500">Tu descripción</dt>
+              <dd className="mt-1 whitespace-pre-wrap leading-6 text-ink-900">{request.descripcion}</dd>
             </div>
           </dl>
-        ) : (
-          <p className="mt-2 text-sm leading-6 text-ink-600">
-            El contacto se habilitará cuando el profesional acepte y se confirme la cita.
-          </p>
-        )}
-      </Card>
+        </Card>
+      </div>
 
       {status === 'FINALIZADA' && (
-        <Card as="section" aria-labelledby="request-review-heading" className="space-y-3">
-          <h2 id="request-review-heading" className="text-sm font-semibold text-ink-900">Reseña del servicio</h2>
+        <Card as="section" aria-labelledby="request-review-heading" className="space-y-3 sm:p-5">
+          <h2 id="request-review-heading" className="flex items-center gap-2 text-[15px] font-semibold text-ink-900">
+            <Star className="size-4.5 fill-amber-brand text-amber-brand" aria-hidden="true" />
+            Reseña del servicio
+          </h2>
           {review ? (
             <div role="status" className="space-y-1 text-sm text-ink-700">
-              <p>Tu reseña: {review.calificacion}/5 · {review.estado === 'PUBLICADA' ? 'Publicada' : 'Oculta'}</p>
+              <p className="flex items-center gap-2">
+                <StarRow value={review.calificacion} />
+                <span>{review.estado === 'PUBLICADA' ? 'Publicada' : 'Oculta'}</span>
+                <span className="sr-only">Tu reseña: {review.calificacion}/5</span>
+              </p>
               {review.comentario && <p className="whitespace-pre-wrap">{review.comentario}</p>}
             </div>
-          ) : request.cita?.estado === 'COMPLETADA' ? (
+          ) : cita?.estado === 'COMPLETADA' ? (
             <div className="space-y-3">
-              <label className="block text-sm text-ink-700" htmlFor="marketplace-review-rating">Calificación</label>
-              <select id="marketplace-review-rating" value={rating} onChange={(event) => setRating(event.target.value)} className="min-h-10 rounded-lg border border-line px-3">
-                {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value}/5</option>)}
-              </select>
+              <div role="radiogroup" aria-label="Calificación" className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={Number(rating) === value}
+                    aria-label={`${value} de 5`}
+                    onClick={() => setRating(String(value))}
+                    className="grid size-10 place-items-center rounded-lg transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-brand/50"
+                  >
+                    <Star
+                      className={`size-7 ${value <= Number(rating) ? 'fill-amber-brand text-amber-brand' : 'text-line'}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
+              </div>
               <label className="block text-sm text-ink-700" htmlFor="marketplace-review-comment">Comentario (opcional)</label>
-              <textarea id="marketplace-review-comment" value={comment} maxLength={2000} onChange={(event) => setComment(event.target.value)} className="min-h-24 w-full rounded-lg border border-line p-3" />
-              {reviewError && <p role="alert" className="text-sm text-red-700">{reviewError}</p>}
+              <textarea id="marketplace-review-comment" value={comment} maxLength={2000} onChange={(event) => setComment(event.target.value)} className="min-h-24 w-full rounded-lg border border-line bg-card p-3 text-sm text-ink-900" />
+              {reviewError && <p role="alert" className="text-sm text-destructive">{reviewError}</p>}
               <Button type="button" onClick={submitReview} disabled={reviewSending}>
                 {reviewSending ? 'Guardando…' : 'Publicar reseña'}
               </Button>
@@ -703,6 +868,16 @@ function RequestDetail({ request, onPaymentUpdated }: {
         </Card>
       )}
     </div>
+  )
+}
+
+function StarRow({ value }: { value: number }) {
+  return (
+    <span className="flex" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star key={n} className={`size-4 ${n <= value ? 'fill-amber-brand text-amber-brand' : 'text-line'}`} />
+      ))}
+    </span>
   )
 }
 
