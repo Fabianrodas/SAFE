@@ -22,9 +22,21 @@ vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }))
 vi.mock('@/portal/colaborador/perfil/use-own-collaborator-profile', () => ({
   useOwnCollaboratorProfile: () => mocks.profile,
 }))
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
 vi.mock('./use-own-collaborator-dashboard', () => ({
   useOwnCollaboratorDashboard: () => mocks.dashboard,
 }))
+
+// Los KpiTile animan sus números al entrar en pantalla; jsdom no trae IntersectionObserver.
+class ObservadorFalso {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() { return [] }
+}
+vi.stubGlobal('IntersectionObserver', ObservadorFalso)
 
 function renderDashboard() {
   return render(<MemoryRouter><CollaboratorDashboardScreen /></MemoryRouter>)
@@ -67,8 +79,10 @@ describe('collaborator dashboard backend integration', () => {
     expect(screen.getByText('Citas este mes')).toBeInTheDocument()
     expect(screen.getByText('Servicio desde el servidor')).toBeInTheDocument()
     expect(screen.getByText('Empresa desde el servidor')).toBeInTheDocument()
-    expect(screen.getByText('4.6 / 5')).toBeInTheDocument()
+    expect(screen.getByText('de 5 · 5 reseñas')).toBeInTheDocument()
     expect(screen.getByText('2', { selector: 'td' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Servicios completados' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Tienes 2 solicitudes esperando tu respuesta.')).toBeInTheDocument()
     expect(screen.queryByText('No tienes solicitudes nuevas.')).not.toBeInTheDocument()
   })
 
