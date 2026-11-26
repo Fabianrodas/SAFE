@@ -21,6 +21,14 @@ async def ensure_initial_trial(session: AsyncSession, user_id: UUID) -> None:
     )
     if role != "EMPRESA":
         return
+    if await session.scalar(
+        text(
+            "SELECT true FROM public.onboarding_empresa "
+            "WHERE usuario_id=:user_id AND pago_simulado_en IS NOT NULL"
+        ),
+        {"user_id": user_id},
+    ):
+        return
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
         {"key": f"subscription:{user_id}"},

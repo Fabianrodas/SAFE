@@ -30,6 +30,10 @@ _INSERT_USER = text(
     RETURNING usuario_id
     """
 )
+_INSERT_COMPANY_ONBOARDING = text(
+    "INSERT INTO public.onboarding_empresa (usuario_id,estado) "
+    "VALUES (:user_id,'PENDIENTE_TOUR')"
+)
 _INSERT_LEGAL_ACCEPTANCE = text(
     """
     INSERT INTO public.aceptacion_legal
@@ -123,6 +127,7 @@ async def register_company_user(
         },
     )
     user_id = result.scalar_one()
+    await session.execute(_INSERT_COMPANY_ONBOARDING, {"user_id": user_id})
 
     verification_token = secrets.token_urlsafe(32)
     await session.execute(

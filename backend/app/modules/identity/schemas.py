@@ -1,5 +1,6 @@
 """Schemas de entrada/salida para identidad."""
 
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -56,6 +57,24 @@ class SessionUserResponse(BaseModel):
     profile_state: str
     active_company_id: UUID | None
     collaborator_id: UUID | None
+    onboarding_state: Literal[
+        "PENDIENTE_TOUR", "PENDIENTE_PLAN", "PENDIENTE_EMPRESA", "COMPLETADO"
+    ] = "COMPLETADO"
+    onboarding_plan_code: Literal["ESENCIAL", "CRECIMIENTO", "CORPORATIVO"] | None = None
+
+
+class CompanyOnboardingResponse(BaseModel):
+    estado: Literal["PENDIENTE_TOUR", "PENDIENTE_PLAN", "PENDIENTE_EMPRESA", "COMPLETADO"]
+    plan_codigo: Literal["ESENCIAL", "CRECIMIENTO", "CORPORATIVO"] | None
+    pago_simulado: bool
+    tour_completado_en: datetime | None
+    empresa_id: UUID | None
+
+
+class CompanyOnboardingCheckoutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plan_code: Literal["ESENCIAL", "CRECIMIENTO", "CORPORATIVO"]
 
 
 class LoginResponse(BaseModel):

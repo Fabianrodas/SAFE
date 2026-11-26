@@ -84,6 +84,8 @@ _USER_VIEW = text(
            u.telefono, u.pais, u.ciudad, u.mfa_habilitado, r.codigo AS role,
            coalesce(c.colaborador_id, NULL) AS collaborator_id,
            coalesce(c.estado, 'PERFIL_PENDIENTE') AS collaborator_state,
+           onboarding.estado AS onboarding_state,
+           onboarding.plan_codigo AS onboarding_plan_code,
            e.empresa_id, e.estado AS company_state,
            CASE WHEN active_company.empresa_id IS NULL THEN NULL
                 ELSE active.empresa_activa_id END AS active_company_id
@@ -101,6 +103,7 @@ _USER_VIEW = text(
     LEFT JOIN public.empresa AS active_company
       ON active_company.empresa_id=active.empresa_activa_id
      AND active_company.usuario_id=u.usuario_id AND active_company.estado='ACTIVA'
+    LEFT JOIN public.onboarding_empresa AS onboarding ON onboarding.usuario_id=u.usuario_id
     WHERE u.usuario_id=:user_id AND u.estado='ACTIVO' AND u.deleted_at IS NULL
     """
 )
@@ -184,6 +187,10 @@ async def _load_user(
         profile_state=profile_state,
         active_company_id=row["active_company_id"],
         collaborator_id=row["collaborator_id"],
+        onboarding_state=(
+            (row["onboarding_state"] or "COMPLETADO") if role == "EMPRESA" else "COMPLETADO"
+        ),
+        onboarding_plan_code=row["onboarding_plan_code"] if role == "EMPRESA" else None,
     )
 
 
@@ -203,7 +210,12 @@ async def login(
     if not row["correo_verificado"]:
         raise ForbiddenError("EMAIL_NOT_VERIFIED", "Verifica tu correo antes de iniciar sesión.")
     if row["role"] == "EMPRESA":
-        await ensure_initial_trial(session, row["usuario_id"])
+        onboarding_state = await session.scalar(
+            text("SELECT estado FROM public.onboarding_empresa WHERE usuario_id=:user_id"),
+            {"user_id": row["usuario_id"]},
+        )
+        if onboarding_state in (None, "COMPLETADO"):
+            await ensure_initial_trial(session, row["usuario_id"])
     if row["mfa_habilitado"]:
         if payload.mfa_code is None:
             raise ForbiddenError("MFA_CODE_REQUIRED", "Ingresa el código de autenticación.")

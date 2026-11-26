@@ -21,6 +21,10 @@ from app.modules.companies.schemas import (
     CompanyRegistrationRequest,
     CompanyRegistrationResponse,
 )
+from app.modules.identity.company_onboarding import (
+    ensure_company_registration_allowed,
+    mark_company_registered,
+)
 
 _INSERT_COMPANY = text(
     """
@@ -229,6 +233,7 @@ async def register_company(
         raise ForbiddenError(
             "COMPANY_ROLE_REQUIRED", "Solo una cuenta Empresa puede registrar una empresa."
         )
+    await ensure_company_registration_allowed(session, user_id)
     # Serialize quota checks per owner so concurrent requests cannot exceed
     # the plan's company limit.
     await session.execute(
@@ -321,6 +326,7 @@ async def register_company(
             ),
             {"company_id": company["empresa_id"], "session_id": session_id, "user_id": user_id},
         )
+        await mark_company_registered(session, user_id, company["empresa_id"])
         # El número de cédula y cualquier dato del representante se omiten de la auditoría.
         await record_change(
             session,
