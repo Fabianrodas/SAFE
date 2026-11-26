@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Bell,
@@ -55,6 +55,8 @@ import { CompanyDataExport } from './CompanyDataExport'
 import { AccountDataExport } from './AccountDataExport'
 import { AYUDA_CONFIGURACION } from './ayudas-campos'
 import { EncabezadoSeccion } from '@/portal/components/EncabezadoSeccion'
+import { FilaAvanzada } from '@/portal/components/FilaAvanzada'
+import { IndiceSecciones, type SeccionIndice } from '@/portal/components/IndiceSecciones'
 
 const OPCIONES_RESUMEN: { valor: FrecuenciaResumen; etiqueta: string }[] = [
   { valor: 'NINGUNA', etiqueta: 'Ninguna' },
@@ -246,7 +248,7 @@ export function ConfiguracionScreen() {
       {mensajeTour && <p role="status" className="text-sm text-ink-700">{mensajeTour}</p>}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
-        <IndiceSecciones />
+        <IndiceSecciones secciones={SECCIONES} etiqueta="Secciones de configuración" />
 
         <div className="flex min-w-0 flex-col gap-4.5">
           <Card as="section" padding="lg" id="cfg-cuenta" aria-labelledby="cfg-cuenta-titulo" className="scroll-mt-24">
@@ -585,7 +587,7 @@ export function ConfiguracionScreen() {
   )
 }
 
-const SECCIONES: { id: string; etiqueta: string; icono: LucideIcon }[] = [
+const SECCIONES: SeccionIndice[] = [
   { id: 'cfg-cuenta', etiqueta: 'Cuenta', icono: UserRound },
   { id: 'cfg-seguridad', etiqueta: 'Seguridad', icono: Lock },
   { id: 'cfg-notificaciones', etiqueta: 'Notificaciones', icono: Bell },
@@ -594,83 +596,3 @@ const SECCIONES: { id: string; etiqueta: string; icono: LucideIcon }[] = [
   { id: 'cfg-privacidad', etiqueta: 'Privacidad y legal', icono: FileText },
   { id: 'cfg-datos', etiqueta: 'Tus datos', icono: Database },
 ]
-
-/** Índice de secciones: lateral y fijo en escritorio, en fila desplazable en móvil. Marca la sección visible. */
-function IndiceSecciones() {
-  const [activa, setActiva] = useState(SECCIONES[0]!.id)
-
-  useEffect(() => {
-    // La sección activa es la última cuyo borde superior ya pasó la franja superior de la pantalla.
-    const calcular = () => {
-      let actual = SECCIONES[0]!.id
-      for (const { id } of SECCIONES) {
-        const elemento = document.getElementById(id)
-        if (elemento && elemento.getBoundingClientRect().top <= 160) actual = id
-      }
-      // Al llegar al final, las últimas secciones no alcanzan la franja superior: marca la última.
-      const primera = document.getElementById(SECCIONES[0]!.id)?.getBoundingClientRect()
-      const ultima = document.getElementById(SECCIONES[SECCIONES.length - 1]!.id)?.getBoundingClientRect()
-      if (primera && ultima && primera.top < 0 && ultima.bottom <= window.innerHeight + 2) {
-        actual = SECCIONES[SECCIONES.length - 1]!.id
-      }
-      setActiva(actual)
-    }
-    calcular()
-    window.addEventListener('scroll', calcular, { capture: true, passive: true })
-    return () => window.removeEventListener('scroll', calcular, { capture: true })
-  }, [])
-
-  return (
-    <nav aria-label="Secciones de configuración" className="lg:sticky lg:top-24">
-      <ul className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
-        {SECCIONES.map(({ id, etiqueta, icono: Icono }) => {
-          const actual = activa === id
-          return (
-            <li key={id} className="shrink-0">
-              <a
-                href={`#${id}`}
-                aria-current={actual ? 'location' : undefined}
-                onClick={(evento) => {
-                  evento.preventDefault()
-                  setActiva(id)
-                  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }}
-                className={`flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 lg:rounded-lg lg:border-transparent lg:px-3 ${
-                  actual
-                    ? 'border-navy-600 bg-navy-600 text-white lg:bg-navy-500/10 lg:text-navy-700 dark:lg:text-white'
-                    : 'border-line bg-card text-ink-700 hover:text-ink-900 lg:bg-transparent lg:hover:bg-surface'
-                }`}
-              >
-                <Icono className="size-4 shrink-0" aria-hidden="true" />
-                {etiqueta}
-              </a>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
-  )
-}
-
-function FilaAvanzada({ icono: Icono, titulo, descripcion, peligro = false, children }: {
-  icono: LucideIcon
-  titulo: string
-  descripcion: string
-  peligro?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div className={`grid grid-cols-1 gap-3 px-4.5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-center md:gap-6 ${peligro ? 'bg-danger-soft/40' : ''}`}>
-      <div className="flex items-start gap-3">
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${peligro ? 'bg-danger-soft text-destructive' : 'bg-navy-100 text-navy-700'}`}>
-          <Icono className="h-4.5 w-4.5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h3 className={`text-[14px] font-semibold ${peligro ? 'text-destructive' : 'text-ink-900'}`}>{titulo}</h3>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">{descripcion}</p>
-        </div>
-      </div>
-      <div className="md:justify-self-end">{children}</div>
-    </div>
-  )
-}

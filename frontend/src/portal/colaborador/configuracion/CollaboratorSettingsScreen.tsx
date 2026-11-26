@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BadgeCheck,
@@ -47,6 +47,7 @@ import { useOwnCollaboratorNotificationPreferences } from './use-own-collaborato
 import { SolicitudEliminacionCuenta } from '@/portal/configuracion/SolicitudEliminacionCuenta'
 import { AccountDataExport } from '@/portal/configuracion/AccountDataExport'
 import { EncabezadoSeccion } from '@/portal/components/EncabezadoSeccion'
+import { FilaAvanzada } from '@/portal/components/FilaAvanzada'
 
 const FILAS_NOTIFICACION: { categoria: CollaboratorNotificationCategory; label: string; detalle: string; icono: LucideIcon }[] = [
   { categoria: 'NEW_REQUEST', label: 'Nuevas solicitudes de citas', detalle: 'Cuando una empresa paga y te envía una solicitud.', icono: Inbox },
@@ -472,27 +473,3 @@ const SECCIONES_CONFIG: SeccionIndice[] = [
   { id: 'cc-privacidad', etiqueta: 'Privacidad y legal', icono: FileText },
   { id: 'cc-datos', etiqueta: 'Tus datos', icono: Database },
 ]
-
-/** Fila de opción avanzada: mismo patrón que Configuración de empresa. */
-function FilaAvanzada({ icono: Icono, titulo, descripcion, peligro = false, children }: {
-  icono: LucideIcon
-  titulo: string
-  descripcion: string
-  peligro?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div className={`grid grid-cols-1 gap-3 px-4.5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-center md:gap-6 ${peligro ? 'bg-destructive/5' : ''}`}>
-      <div className="flex items-start gap-3">
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${peligro ? 'bg-destructive/12 text-destructive' : 'bg-navy-500/10 text-navy-600 dark:text-navy-100'}`}>
-          <Icono className="h-4.5 w-4.5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h3 className={`text-[14px] font-semibold ${peligro ? 'text-destructive' : 'text-ink-900'}`}>{titulo}</h3>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">{descripcion}</p>
-        </div>
-      </div>
-      <div className="md:justify-self-end">{children}</div>
-    </div>
-  )
-}
