@@ -1,7 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 
-export type AdminButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'
+export type AdminButtonVariant = 'primary' | 'secondary' | 'ghost' | 'ghost-danger' | 'danger' | 'success'
 export type AdminButtonSize = 'sm' | 'md' | 'icon'
 
 export interface AdminButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

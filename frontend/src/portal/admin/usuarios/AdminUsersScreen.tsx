@@ -1,7 +1,9 @@
 import { useDeferredValue, useEffect, useState } from 'react'
-import { Building2, Download, Eye, RefreshCcw, UsersRound } from 'lucide-react'
+import { Building2, ClipboardCheck, Download, Eye, RefreshCcw, UserX, UsersRound } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import {
+  getAdminApplications,
+  getAdminDeletionRequests,
   getAdminManagedCollaborators,
   getAdminManagedCompanies,
   getAdminManagedUsers,
@@ -15,6 +17,7 @@ import {
 import { ApiRequestError } from '@/api/public'
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { formatCompanySize, formatDate } from '@/portal/admin/lib/format'
+import { etiqueta } from '@/portal/admin/lib/etiquetas'
 import { AdminDataTable, type AdminTableColumn } from '@/portal/admin/components/data/AdminDataTable'
 import { AdminFilterBar } from '@/portal/admin/components/data/AdminFilterBar'
 import { AdminSelectFilter } from '@/portal/admin/components/data/AdminSelectFilter'
@@ -27,6 +30,7 @@ import { AdminTabs } from '@/portal/admin/components/ui/AdminTabs'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
 import { AdminApplicationsPanel } from './AdminApplicationsPanel'
 import { AdminDeletionRequestsPanel } from './AdminDeletionRequestsPanel'
+import { AYUDA_USUARIOS } from './ayudas-campos'
 
 type UserTab = 'companies' | 'collaborators' | 'applications' | 'deletions' | 'tour'
 type ManagedPage = AdminManagementPage<AdminManagedCompany | AdminManagedCollaborator | AdminManagedUser>
@@ -63,6 +67,27 @@ function DetailRow({ label, value }: { label: string; value: string | number | n
   return <div className="detail-row"><dt>{label}</dt><dd>{value || '—'}</dd></div>
 }
 
+function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="drawer-section"><h3>{title}</h3><dl className="detail-list">{children}</dl></section>
+}
+
+/** Cabecera del detalle: iniciales, dato secundario y estados, para leer el registro de un vistazo. */
+function DetailHeader({ name, subtitle, badges }: { name: string; subtitle: string; badges: { label: string; status: string }[] }) {
+  const iniciales = name.trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase()
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-[1.125rem] pb-4">
+      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-navy-600 text-[14px] font-bold text-white">{iniciales}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-semibold text-ink-900">{name}</p>
+        <p className="truncate text-[13px] text-ink-700">{subtitle}</p>
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-2">
+        {badges.map((badge) => <span key={badge.label} className="flex items-center gap-1.5 text-[12px] text-ink-700">{badge.label}<AdminStatusBadge status={badge.status} /></span>)}
+      </div>
+    </div>
+  )
+}
+
 export function AdminUsersScreen() {
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
@@ -81,6 +106,8 @@ export function AdminUsersScreen() {
   const [companyTotal, setCompanyTotal] = useState<number | null>(null)
   const [collaboratorTotal, setCollaboratorTotal] = useState<number | null>(null)
   const [userPage, setUserPage] = useState<AdminManagementPage<AdminManagedUser> | null>(null)
+  const [pendingApplications, setPendingApplications] = useState<number | null>(null)
+  const [pendingDeletions, setPendingDeletions] = useState<number | null>(null)
   const [detail, setDetail] = useState<DetailTarget>(null)
   const [pendingStateChange, setPendingStateChange] = useState<PendingStateChange>(null)
   const [totpCode, setTotpCode] = useState('')
@@ -144,6 +171,20 @@ export function AdminUsersScreen() {
         .then((result) => { if (current) setCollaboratorTotal(result.total) })
         .catch(() => undefined)
     }
+    // Lo que espera una decisión: postulaciones (pendientes y en revisión) y cierres de cuenta.
+    const totalDe = (result: PromiseSettledResult<{ total?: number } | undefined>) =>
+      result.status === 'fulfilled' && typeof result.value?.total === 'number' ? result.value.total : null
+    void Promise.allSettled([
+      Promise.resolve().then(() => getAdminApplications({ page: 1, pageSize: 1, state: 'PENDIENTE' })),
+      Promise.resolve().then(() => getAdminApplications({ page: 1, pageSize: 1, state: 'EN_REVISION' })),
+      Promise.resolve().then(() => getAdminDeletionRequests({ page: 1, pageSize: 1, state: 'PENDIENTE' })),
+    ]).then(([pendientes, enRevision, eliminaciones]) => {
+      if (!current) return
+      const nuevas = totalDe(pendientes)
+      const revision = totalDe(enRevision)
+      setPendingApplications(nuevas === null && revision === null ? null : (nuevas ?? 0) + (revision ?? 0))
+      setPendingDeletions(totalDe(eliminaciones))
+    })
     return () => { current = false }
   }, [tab, reloadNonce])
 
@@ -155,16 +196,16 @@ export function AdminUsersScreen() {
     setPage(1)
   }
   const companyColumns: AdminTableColumn<AdminManagedCompany>[] = [
-    { id: 'company', header: 'Empresa', cell: (row) => <div><strong>{row.nombre_comercial}</strong><small>{row.ruc}</small></div> },
+    { id: 'company', header: 'Empresa', sortValue: (row) => row.nombre_comercial, cell: (row) => <div><strong>{row.nombre_comercial}</strong><small>{row.ruc}</small></div> },
     { id: 'owner', header: 'Responsable', cell: (row) => <div><span>{row.owner_nombres} {row.owner_apellidos}</span><small>{row.owner_correo}</small></div> },
     { id: 'plan', header: 'Plan', cell: (row) => <div><span>{row.plan}</span>{row.next_plan && row.next_plan_effective_at ? <small>Cambio programado a {row.next_plan} · {formatDate(row.next_plan_effective_at)}</small> : null}</div> },
     { id: 'subscription', header: 'Suscripción', cell: (row) => <AdminStatusBadge status={row.subscription_state} /> },
     { id: 'owner-state', header: 'Estado de la cuenta', cell: (row) => <AdminStatusBadge status={row.owner_estado} /> },
     { id: 'state', header: 'Estado de la empresa', cell: (row) => <AdminStatusBadge status={row.estado} /> },
-    { id: 'created', header: 'Registro', cell: (row) => formatDate(row.created_at) },
+    { id: 'created', header: 'Registro', sortValue: (row) => row.created_at, cell: (row) => formatDate(row.created_at) },
   ]
   const collaboratorColumns: AdminTableColumn<AdminManagedCollaborator>[] = [
-    { id: 'professional', header: 'Profesional', cell: (row) => <div><strong>{row.nombres} {row.apellidos}</strong><small>{row.profesion}</small></div> },
+    { id: 'professional', header: 'Profesional', sortValue: (row) => `${row.nombres} ${row.apellidos}`, cell: (row) => <div><strong>{row.nombres} {row.apellidos}</strong><small>{row.profesion}</small></div> },
     { id: 'email', header: 'Correo', cell: (row) => row.correo },
     { id: 'specialty', header: 'Especialidad', cell: (row) => {
       const primarySpecialty = row.specialties[0]
@@ -173,15 +214,15 @@ export function AdminUsersScreen() {
     } },
     { id: 'state', header: 'Cuenta', cell: (row) => <AdminStatusBadge status={row.account_state} /> },
     { id: 'profile', header: 'Perfil', cell: (row) => <AdminStatusBadge status={row.estado} /> },
-    { id: 'created', header: 'Registro', cell: (row) => formatDate(row.created_at) },
+    { id: 'created', header: 'Registro', sortValue: (row) => row.created_at, cell: (row) => formatDate(row.created_at) },
   ]
   const userColumns: AdminTableColumn<AdminManagedUser>[] = [
-    { id: 'user', header: 'Usuario', cell: (row) => <div><strong>{row.nombres} {row.apellidos}</strong><small>{row.ciudad ?? '—'}, {row.pais ?? '—'}</small></div> },
+    { id: 'user', header: 'Usuario', sortValue: (row) => `${row.nombres} ${row.apellidos}`, cell: (row) => <div><strong>{row.nombres} {row.apellidos}</strong><small>{row.ciudad ?? '—'}, {row.pais ?? '—'}</small></div> },
     { id: 'email', header: 'Correo', cell: (row) => row.correo },
-    { id: 'verified', header: 'Correo verificado', cell: (row) => row.correo_verificado ? 'Sí' : 'Pendiente' },
+    { id: 'verified', header: 'Correo verificado', cell: (row) => <AdminStatusBadge status={row.correo_verificado ? 'Verificado' : 'Pendiente'} tone={row.correo_verificado ? 'success' : 'warning'} /> },
     { id: 'state', header: 'Estado', cell: (row) => <AdminStatusBadge status={row.estado} /> },
-    { id: 'created', header: 'Registro', cell: (row) => formatDate(row.created_at) },
-    { id: 'access', header: 'Último acceso', cell: (row) => formatDate(row.ultimo_acceso, true) },
+    { id: 'created', header: 'Registro', sortValue: (row) => row.created_at, cell: (row) => formatDate(row.created_at) },
+    { id: 'access', header: 'Último acceso', sortValue: (row) => row.ultimo_acceso ?? null, cell: (row) => formatDate(row.ultimo_acceso, true) },
   ]
 
   const rowsForExport = tab === 'companies'
@@ -251,13 +292,16 @@ export function AdminUsersScreen() {
 
   const pageInfo: ManagedPage | null = tab === 'companies' ? companyPage : tab === 'collaborators' ? collaboratorPage : userPage
   const kpis = [
-    { title: 'Empresas', value: companyTotal ?? '—', note: 'cuentas empresariales', icon: Building2 },
-    { title: 'Colaboradores', value: collaboratorTotal ?? '—', note: 'perfiles profesionales', icon: UsersRound },
+    { title: 'Empresas', value: companyTotal ?? '—', note: 'Cuentas empresariales registradas', icon: Building2, ayuda: AYUDA_USUARIOS.empresas },
+    { title: 'Colaboradores', value: collaboratorTotal ?? '—', note: 'Perfiles profesionales aprobados', icon: UsersRound, ayuda: AYUDA_USUARIOS.colaboradores },
+    { title: 'Postulaciones por revisar', value: pendingApplications ?? '—', note: 'Pendientes y en revisión', icon: ClipboardCheck, ayuda: AYUDA_USUARIOS.postulaciones, href: '/app/admin/usuarios?tab=applications' },
+    { title: 'Eliminaciones pendientes', value: pendingDeletions ?? '—', note: 'Solicitudes de cierre de cuenta', icon: UserX, ayuda: AYUDA_USUARIOS.eliminaciones, href: '/app/admin/usuarios?tab=deletions' },
   ]
+  const filtered = search.trim() !== '' || status !== 'Todos'
 
   return <>
     <AdminPageHeader title="Usuarios" description="Consulta cuentas, empresas, colaboradores y solicitudes." />
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{kpis.map((item) => <AdminKpiCard key={item.title} item={item} />)}</div>
+    <div className="admin-kpi-grid">{kpis.map((item) => <AdminKpiCard key={item.title} item={item} />)}</div>
     <AdminCard className="mt-5">
       <AdminTabs ariaLabel="Tipos de usuario" value={tab} onChange={selectTab} items={[
         { value: 'companies', label: 'Empresas', count: companyPage?.total },
@@ -268,19 +312,19 @@ export function AdminUsersScreen() {
       ]}>
         <div className="p-4">
           {tab === 'companies' ? <>
-            <div className="flex flex-wrap items-center justify-between gap-3"><h2>Empresas</h2><p className="text-sm text-ink-600">Las acciones de suspensión y reactivación afectan a la cuenta responsable y requieren MFA.</p></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-[15px] font-semibold text-ink-900">Empresas</h2><p className="text-[13px] text-ink-700">Las acciones de suspensión y reactivación afectan a la cuenta responsable y piden tu código de verificación.</p></div>
             {filterBar(['Todos', 'ACTIVA', 'INCOMPLETA', 'SUSPENDIDA', 'INACTIVA'])}
-            {loading ? <p role="status">Cargando empresas…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={companyPage?.items ?? []} columns={companyColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Empresas administradas" itemLabel="empresas en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver empresa ${row.nombre_comercial}`} onClick={() => setDetail({ kind: 'company', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.owner_estado) ? <AdminButton size="sm" variant={row.owner_estado === 'ACTIVO' ? 'danger' : 'success'} onClick={() => openStateConfirmation({ id: row.usuario_id, nombres: row.owner_nombres, apellidos: row.owner_apellidos, estado: row.owner_estado })}>{row.owner_estado === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
+            {loading ? <p role="status">Cargando empresas…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={companyPage?.items ?? []} columns={companyColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Empresas administradas" filtered={filtered} itemLabel="empresas en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver empresa ${row.nombre_comercial}`} title="Ver detalle" onClick={() => setDetail({ kind: 'company', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.owner_estado) ? <AdminButton size="sm" variant={row.owner_estado === 'ACTIVO' ? 'ghost-danger' : 'success'} onClick={() => openStateConfirmation({ id: row.usuario_id, nombres: row.owner_nombres, apellidos: row.owner_apellidos, estado: row.owner_estado })}>{row.owner_estado === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
           </> : null}
           {tab === 'collaborators' ? <>
-            <div className="flex flex-wrap items-center justify-between gap-3"><h2>Colaboradores</h2><p className="text-sm text-ink-600">El estado de cuenta requiere verificación TOTP.</p></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-[15px] font-semibold text-ink-900">Colaboradores</h2><p className="text-[13px] text-ink-700">Cambiar el estado de una cuenta pide tu código de verificación.</p></div>
             {filterBar(['Todos', 'ACTIVO', 'SUSPENDIDO', 'INACTIVO', 'BLOQUEADO'])}
-            {loading ? <p role="status">Cargando colaboradores…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={collaboratorPage?.items ?? []} columns={collaboratorColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Colaboradores administrados" itemLabel="colaboradores en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver colaborador ${row.nombres} ${row.apellidos}`} onClick={() => setDetail({ kind: 'collaborator', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.account_state) ? <AdminButton size="sm" variant={row.account_state === 'ACTIVO' ? 'danger' : 'success'} onClick={() => openStateConfirmation({ id: row.usuario_id, nombres: row.nombres, apellidos: row.apellidos, estado: row.account_state, isCollaborator: true, activeAppointments: row.active_appointments })}>{row.account_state === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
+            {loading ? <p role="status">Cargando colaboradores…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={collaboratorPage?.items ?? []} columns={collaboratorColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Colaboradores administrados" filtered={filtered} itemLabel="colaboradores en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver colaborador ${row.nombres} ${row.apellidos}`} title="Ver detalle" onClick={() => setDetail({ kind: 'collaborator', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.account_state) ? <AdminButton size="sm" variant={row.account_state === 'ACTIVO' ? 'ghost-danger' : 'success'} onClick={() => openStateConfirmation({ id: row.usuario_id, nombres: row.nombres, apellidos: row.apellidos, estado: row.account_state, isCollaborator: true, activeAppointments: row.active_appointments })}>{row.account_state === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
           </> : null}
           {tab === 'tour' ? <>
-            <h2>Usuarios sin empresa</h2>
+            <h2 className="text-[15px] font-semibold text-ink-900">Usuarios sin empresa</h2>
             {filterBar(['Todos', 'ACTIVO', 'SUSPENDIDO', 'INACTIVO', 'BLOQUEADO'])}
-            {loading ? <p role="status">Cargando usuarios…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={userPage?.items ?? []} columns={userColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Usuarios sin empresa" itemLabel="usuarios en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver usuario ${row.nombres} ${row.apellidos}`} onClick={() => setDetail({ kind: 'user', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.estado) ? <AdminButton size="sm" variant={row.estado === 'ACTIVO' ? 'danger' : 'success'} onClick={() => openStateConfirmation(row)}>{row.estado === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
+            {loading ? <p role="status">Cargando usuarios…</p> : requestError ? <div role="alert"><p>{requestError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable rows={userPage?.items ?? []} columns={userColumns} pageSize={pageSize} rowKey={(row) => row.id} caption="Usuarios sin empresa" filtered={filtered} itemLabel="usuarios en esta página" renderActions={(row) => <><AdminButton size="icon" variant="ghost" aria-label={`Ver usuario ${row.nombres} ${row.apellidos}`} title="Ver detalle" onClick={() => setDetail({ kind: 'user', record: row })}><Eye aria-hidden="true" size={16} /></AdminButton>{accountStateAction(row.estado) ? <AdminButton size="sm" variant={row.estado === 'ACTIVO' ? 'ghost-danger' : 'success'} onClick={() => openStateConfirmation(row)}>{row.estado === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta'}</AdminButton> : null}</>} />}
           </> : null}
           {tab === 'applications' ? <>
             <AdminApplicationsPanel />
@@ -291,10 +335,29 @@ export function AdminUsersScreen() {
       </AdminTabs>
     </AdminCard>
 
-    <AdminDialog open={Boolean(detail)} title={detail ? detail.kind === 'company' ? detail.record.nombre_comercial : `${detail.record.nombres} ${detail.record.apellidos}` : ''} description="Datos cargados desde el backend." onClose={() => setDetail(null)}>
-      {detail?.kind === 'company' ? <dl className="detail-list"><DetailRow label="Razón social" value={detail.record.razon_social} /><DetailRow label="RUC" value={detail.record.ruc} /><DetailRow label="Responsable" value={`${detail.record.owner_nombres} ${detail.record.owner_apellidos}`} /><DetailRow label="Correo responsable" value={detail.record.owner_correo} /><DetailRow label="Estado de la cuenta responsable" value={detail.record.owner_estado} /><DetailRow label="Correo empresarial" value={detail.record.correo_empresarial} /><DetailRow label="Teléfono" value={detail.record.telefono_empresarial} /><DetailRow label="Dirección" value={[detail.record.direccion, detail.record.ciudad, detail.record.provincia].filter(Boolean).join(', ')} /><DetailRow label="Actividad económica" value={detail.record.actividad_economica} /><DetailRow label="Estructura societaria" value={detail.record.estructura_societaria} /><DetailRow label="Tamaño de empresa" value={formatCompanySize(detail.record.tamano_empresa)} /><DetailRow label="Estado de la empresa" value={detail.record.estado} /><DetailRow label="Plan" value={detail.record.plan} /><DetailRow label="Suscripción" value={detail.record.subscription_state} /><DetailRow label="Registro" value={formatDate(detail.record.created_at)} /></dl> : null}
-      {detail?.kind === 'collaborator' ? <dl className="detail-list"><DetailRow label="Correo" value={detail.record.correo} /><DetailRow label="Profesión" value={detail.record.profesion} /><DetailRow label="Área" value={detail.record.area_especializacion} /><DetailRow label="Especialidades" value={detail.record.specialties.join(', ')} /><DetailRow label="Trabajo actual" value={detail.record.trabajo_actual} /><DetailRow label="Ubicación" value={[detail.record.ciudad_atencion, detail.record.pais_atencion].filter(Boolean).join(', ')} /><DetailRow label="Modalidad" value={detail.record.modalidad_atencion} /><DetailRow label="Experiencia" value={detail.record.anios_experiencia == null ? null : `${detail.record.anios_experiencia} años`} /><DetailRow label="Disponibilidad" value={detail.record.estado_disponibilidad} /><DetailRow label="Marketplace" value={detail.record.visible_marketplace ? 'Visible' : 'Oculto'} /><DetailRow label="Cuenta" value={detail.record.account_state} /><DetailRow label="Perfil" value={detail.record.estado} /><DetailRow label="Registro" value={formatDate(detail.record.created_at)} /></dl> : null}
-      {detail?.kind === 'user' ? <dl className="detail-list"><DetailRow label="Correo" value={detail.record.correo} /><DetailRow label="Rol" value={detail.record.role} /><DetailRow label="Teléfono" value={detail.record.telefono} /><DetailRow label="Ubicación" value={[detail.record.ciudad, detail.record.pais].filter(Boolean).join(', ')} /><DetailRow label="Correo verificado" value={detail.record.correo_verificado ? 'Sí' : 'No'} /><DetailRow label="MFA" value={detail.record.mfa_habilitado ? 'Activo' : 'Inactivo'} /><DetailRow label="Estado" value={detail.record.estado} /><DetailRow label="Registro" value={formatDate(detail.record.created_at)} /><DetailRow label="Último acceso" value={formatDate(detail.record.ultimo_acceso, true)} /></dl> : null}
+    <AdminDialog
+      open={Boolean(detail)}
+      title={detail ? detail.kind === 'company' ? detail.record.nombre_comercial : `${detail.record.nombres} ${detail.record.apellidos}` : ''}
+      description={detail?.kind === 'company' ? `RUC ${detail.record.ruc}` : detail ? detail.record.correo : undefined}
+      onClose={() => setDetail(null)}
+    >
+      <div className="-mx-[1.125rem] -mt-[1.125rem] pt-4">
+        {detail?.kind === 'company' ? <>
+          <DetailHeader name={detail.record.razon_social || detail.record.nombre_comercial} subtitle={`${detail.record.plan} · ${detail.record.ciudad ?? 'Sin ciudad'}`} badges={[{ label: 'Empresa', status: detail.record.estado }, { label: 'Suscripción', status: detail.record.subscription_state }]} />
+          <DetailSection title="Responsable"><DetailRow label="Nombre" value={`${detail.record.owner_nombres} ${detail.record.owner_apellidos}`} /><DetailRow label="Correo" value={detail.record.owner_correo} /><DetailRow label="Estado de la cuenta" value={etiqueta(detail.record.owner_estado)} /></DetailSection>
+          <DetailSection title="Empresa"><DetailRow label="Correo empresarial" value={detail.record.correo_empresarial} /><DetailRow label="Teléfono" value={detail.record.telefono_empresarial} /><DetailRow label="Dirección" value={[detail.record.direccion, detail.record.ciudad, detail.record.provincia].filter(Boolean).join(', ')} /><DetailRow label="Actividad económica" value={detail.record.actividad_economica} /><DetailRow label="Estructura societaria" value={detail.record.estructura_societaria} /><DetailRow label="Tamaño de empresa" value={formatCompanySize(detail.record.tamano_empresa)} /></DetailSection>
+          <DetailSection title="Plan"><DetailRow label="Plan" value={detail.record.plan} /><DetailRow label="Suscripción" value={etiqueta(detail.record.subscription_state)} /><DetailRow label="Registro" value={formatDate(detail.record.created_at)} /></DetailSection>
+        </> : null}
+        {detail?.kind === 'collaborator' ? <>
+          <DetailHeader name={`${detail.record.nombres} ${detail.record.apellidos}`} subtitle={detail.record.profesion} badges={[{ label: 'Cuenta', status: detail.record.account_state }, { label: 'Perfil', status: detail.record.estado }]} />
+          <DetailSection title="Perfil profesional"><DetailRow label="Área" value={detail.record.area_especializacion} /><DetailRow label="Especialidades" value={detail.record.specialties.join(', ')} /><DetailRow label="Trabajo actual" value={detail.record.trabajo_actual} /><DetailRow label="Experiencia" value={detail.record.anios_experiencia == null ? null : `${detail.record.anios_experiencia} años`} /></DetailSection>
+          <DetailSection title="Atención"><DetailRow label="Ubicación" value={[detail.record.ciudad_atencion, detail.record.pais_atencion].filter(Boolean).join(', ')} /><DetailRow label="Modalidad" value={etiqueta(detail.record.modalidad_atencion)} /><DetailRow label="Disponibilidad" value={etiqueta(detail.record.estado_disponibilidad)} /><DetailRow label="Marketplace" value={detail.record.visible_marketplace ? 'Visible' : 'Oculto'} /><DetailRow label="Registro" value={formatDate(detail.record.created_at)} /></DetailSection>
+        </> : null}
+        {detail?.kind === 'user' ? <>
+          <DetailHeader name={`${detail.record.nombres} ${detail.record.apellidos}`} subtitle={etiqueta(detail.record.role)} badges={[{ label: 'Cuenta', status: detail.record.estado }]} />
+          <DetailSection title="Cuenta"><DetailRow label="Teléfono" value={detail.record.telefono} /><DetailRow label="Ubicación" value={[detail.record.ciudad, detail.record.pais].filter(Boolean).join(', ')} /><DetailRow label="Correo verificado" value={detail.record.correo_verificado ? 'Sí' : 'No'} /><DetailRow label="Verificación en dos pasos" value={detail.record.mfa_habilitado ? 'Activa' : 'Inactiva'} /><DetailRow label="Registro" value={formatDate(detail.record.created_at)} /><DetailRow label="Último acceso" value={formatDate(detail.record.ultimo_acceso, true)} /></DetailSection>
+        </> : null}
+      </div>
     </AdminDialog>
 
     <AdminDialog
@@ -306,7 +369,7 @@ export function AdminUsersScreen() {
     >
       <form id="admin-user-state-form" onSubmit={(event) => { void submitStateChange(event) }}>
         {pendingStateChange?.isCollaborator && pendingStateChange.nextState === 'SUSPENDIDO' ? (
-          <p role="note" className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p role="note" className="mb-3 rounded-lg border border-amber-brand/40 bg-amber-soft p-3 text-[13px] text-ink-900">
             {pendingStateChange.activeAppointments === 0
               ? 'El colaborador no tiene citas vigentes.'
               : `El colaborador tiene ${pendingStateChange.activeAppointments} ${pendingStateChange.activeAppointments === 1 ? 'cita vigente' : 'citas vigentes'}.`}{' '}
@@ -314,7 +377,7 @@ export function AdminUsersScreen() {
           </p>
         ) : null}
         <label className="form-field"><span>Código de autenticación</span><input autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 8))} /></label>
-        <p className="text-sm text-ink-600">Se requiere el código de tu aplicación MFA y permiso de administrador vigente.</p>
+        <p className="mt-2 text-[13px] text-ink-700">Escribe el código de 6 dígitos de tu aplicación de autenticación.</p>
         {stateError ? <p role="alert">{stateError}</p> : null}
       </form>
     </AdminDialog>

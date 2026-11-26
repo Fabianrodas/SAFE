@@ -7,6 +7,10 @@ import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
 import type { AdminManagedCollaborator, AdminManagedCompany } from '@/api/public'
 import { AdminUsersScreen } from './AdminUsersScreen'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
+
 const api = vi.hoisted(() => ({
   companies: vi.fn(),
   collaborators: vi.fn(),
@@ -178,7 +182,7 @@ describe('AdminUsersScreen', () => {
     await waitFor(() => expect(api.stepUp).toHaveBeenCalledWith('123456'))
     await waitFor(() => expect(api.updateState).toHaveBeenCalledWith('user-1', 'SUSPENDIDO'))
     await waitFor(() => expect(api.collaborators).toHaveBeenCalledTimes(3))
-    expect(await screen.findAllByText('SUSPENDIDO')).not.toHaveLength(0)
+    expect(await screen.findAllByText('Suspendido')).not.toHaveLength(0)
   })
 
   it('explains that suspension leaves existing appointments unchanged when none are pending', async () => {
@@ -245,7 +249,8 @@ describe('AdminUsersScreen', () => {
       estado: 'APROBADA', evidencia_revision: 'Registro público consultado; nombre y vigencia coinciden.',
     }))
     expect(await screen.findByRole('status')).toHaveTextContent(/enlace de activación se envió/i)
-    expect(api.applications).toHaveBeenCalledTimes(2)
+    // Las llamadas con pageSize 1 son los conteos de las tarjetas; el panel recarga su lista una vez.
+    expect(api.applications.mock.calls.filter(([query]) => query?.pageSize !== 1)).toHaveLength(2)
   })
 
   it('keeps the review open and does not send a decision if step-up fails', async () => {
