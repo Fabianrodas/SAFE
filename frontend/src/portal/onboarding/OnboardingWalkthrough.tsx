@@ -45,6 +45,7 @@ export function OnboardingWalkthrough() {
       navigate('/app/onboarding/plan', { replace: true })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No pudimos guardar el avance. Intenta nuevamente.')
+    } finally {
       setBusy(false)
     }
   }

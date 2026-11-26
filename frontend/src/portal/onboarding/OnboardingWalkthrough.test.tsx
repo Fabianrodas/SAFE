@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { AuthUser } from '@/auth/AuthContext'
 import { completeCompanyTour } from '@/api/public'
 
@@ -18,11 +18,17 @@ function Location() {
   return <p data-testid="location">{location.pathname}{location.search}</p>
 }
 
+function RepetirRecorrido() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate('/app/dashboard?tour=1&walkthrough=1&step=0')}>Repetir recorrido</button>
+}
+
 function montar(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Location />
       <Routes><Route path="/app/*" element={<p>SAFE</p>} /></Routes>
+      <RepetirRecorrido />
       <OnboardingWalkthrough />
     </MemoryRouter>,
   )
@@ -53,5 +59,23 @@ describe('OnboardingWalkthrough', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Omitir' }))
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/dashboard?tour=1&browse=1'))
     expect(completeCompanyTour).not.toHaveBeenCalled()
+  })
+
+  it('permite avanzar al repetir el tour después de finalizar el primero', async () => {
+    auth.user = user('PENDIENTE_TOUR')
+    auth.updateUser.mockImplementation((patch: Partial<AuthUser>) => {
+      if (auth.user) auth.user = { ...auth.user, ...patch }
+    })
+    montar('/app/marketplace?walkthrough=first&step=6')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir un plan' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/onboarding/plan'))
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir recorrido' }))
+
+    const siguiente = await screen.findByRole('button', { name: 'Siguiente' })
+    expect(siguiente).toBeEnabled()
+    fireEvent.click(siguiente)
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/empresa?walkthrough=1&tour=1&step=1'))
+    expect(screen.getByRole('heading', { name: 'La información de tu empresa' })).toBeInTheDocument()
   })
 })

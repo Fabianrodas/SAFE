@@ -14,18 +14,27 @@ function leerTemaGuardado(): TemaPreferencia {
   return guardado === 'oscuro' ? 'oscuro' : 'claro'
 }
 
+function leerTemaInicial(primeraVisitaTourKey?: string): TemaPreferencia {
+  if (primeraVisitaTourKey && localStorage.getItem(primeraVisitaTourKey) !== '1') return 'claro'
+  return leerTemaGuardado()
+}
+
 function aplicarTema(tema: TemaPreferencia) {
   document.getElementById(PORTAL_SHELL_ID)?.classList.toggle('dark', tema === 'oscuro')
 }
 
 const EVENTO = 'safe:tema'
 
-export function useTemaPreferencia() {
-  const [tema, setTemaState] = useState<TemaPreferencia>(() => leerTemaGuardado())
+export function useTemaPreferencia(primeraVisitaTourKey?: string) {
+  const [tema, setTemaState] = useState<TemaPreferencia>(() => leerTemaInicial(primeraVisitaTourKey))
 
   useEffect(() => {
     aplicarTema(tema)
-  }, [tema])
+    if (primeraVisitaTourKey && localStorage.getItem(primeraVisitaTourKey) !== '1') {
+      localStorage.setItem(STORAGE_KEY, tema)
+      localStorage.setItem(primeraVisitaTourKey, '1')
+    }
+  }, [primeraVisitaTourKey, tema])
 
   // Varias instancias (botón de la barra superior, Configuración) comparten el mismo tema.
   useEffect(() => {

@@ -21,6 +21,9 @@ export function PortalLayout() {
   const isTourSimulator = location.pathname === '/app/simulador'
   const isOnboardingPlan = location.pathname === '/app/onboarding/plan'
   const onboardingState = user?.role === 'EMPRESA' ? user.onboardingState ?? 'COMPLETADO' : 'COMPLETADO'
+  const primeraVisitaTourKey = user?.role === 'EMPRESA' && onboardingState === 'PENDIENTE_TOUR'
+    ? `safe.portal.tour-inicial.${encodeURIComponent(user.userId ?? user.correo)}`
+    : undefined
   const isOnboarding = onboardingState !== 'COMPLETADO'
   const mainRef = useRef<HTMLElement>(null)
   const readOnlyMain =
@@ -34,7 +37,7 @@ export function PortalLayout() {
   }, [readOnlyMain])
   // Aplica el tema guardado apenas se monta el portal, sin depender de que el usuario
   // visite Configuración primero.
-  useTemaPreferencia()
+  useTemaPreferencia(primeraVisitaTourKey)
   useSincronizarModoGuiado()
 
   return (
