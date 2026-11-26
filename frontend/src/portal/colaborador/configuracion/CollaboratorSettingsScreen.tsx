@@ -289,7 +289,12 @@ export function CollaboratorSettingsScreen() {
             {notificationPreferences.isLoading && (
               <p role="status" className="mt-3.5 text-[13px] text-ink-500">Cargando tus preferencias…</p>
             )}
-            {notificationPreferences.error && (
+            {notificationPreferences.sinPerfil && (
+              <p role="note" className="mt-3.5 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink-700">
+                Podrás elegir tus avisos cuando SAFE apruebe tu postulación y tu perfil profesional esté activo.
+              </p>
+            )}
+            {notificationPreferences.error && !notificationPreferences.sinPerfil && (
               <div role="alert" className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/8 px-3.5 py-2.5">
                 <span className="text-[13px] font-medium text-ink-900">{notificationPreferences.error}</span>
                 <Button variant="outline" onClick={notificationPreferences.reload}>Reintentar</Button>

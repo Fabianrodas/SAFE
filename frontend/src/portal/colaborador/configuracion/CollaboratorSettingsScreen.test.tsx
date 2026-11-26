@@ -13,6 +13,7 @@ import {
   type CollaboratorNotificationPreferences,
 } from '@/api/public'
 import { CollaboratorSettingsScreen } from './CollaboratorSettingsScreen'
+import { ApiRequestError } from '@/api/client'
 
 const mocks = vi.hoisted(() => ({
   user: {
@@ -260,4 +261,10 @@ describe('collaborator notification settings', () => {
     expect(mocks.logout).not.toHaveBeenCalled()
   })
 
+  it('sin perfil muestra una nota en Notificaciones en lugar de un error', async () => {
+    vi.mocked(getCollaboratorNotificationPreferences).mockRejectedValue(new ApiRequestError('El perfil de colaborador no está disponible para esta cuenta.', 'COLLABORATOR_PROFILE_UNAVAILABLE', 403))
+    renderSettings()
+    expect(await screen.findByRole('note')).toHaveTextContent('Podrás elegir tus avisos cuando SAFE apruebe tu postulación')
+    expect(screen.queryByText('El perfil de colaborador no está disponible para esta cuenta.')).not.toBeInTheDocument()
+  })
 })

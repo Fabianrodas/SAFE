@@ -6,11 +6,13 @@ import {
   type CollaboratorNotificationPreference,
 } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
+import { esSinPerfil } from '@/portal/colaborador/sin-perfil'
 
 type LoadedPreferences = {
   key: string
   preferences: CollaboratorNotificationPreference[]
   error: string | null
+  sinPerfil?: boolean
 }
 
 function errorMessage(cause: unknown): string {
@@ -33,7 +35,7 @@ export function useOwnCollaboratorNotificationPreferences() {
         if (active) setLoaded({ key, preferences: response.items, error: null })
       })
       .catch((cause: unknown) => {
-        if (active) setLoaded({ key, preferences: [], error: errorMessage(cause) })
+        if (active) setLoaded({ key, preferences: [], error: errorMessage(cause), sinPerfil: esSinPerfil(cause) })
       })
     return () => { active = false }
   }, [key])
@@ -72,6 +74,7 @@ export function useOwnCollaboratorNotificationPreferences() {
     isLoading: user === null || (key !== null && current === null),
     savingCategory,
     error: current?.error ?? null,
+    sinPerfil: current?.sinPerfil ?? false,
     reload,
     update,
   }
