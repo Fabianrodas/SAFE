@@ -39,10 +39,26 @@ const kpis = [
 
 const chartBars = [42, 55, 38, 64, 72, 88]
 
-const obligaciones = [
-  { nombre: 'IVA · octubre 2026', estado: 'Pendiente', tono: 'warning' as const },
-  { nombre: 'Retenciones · octubre 2026', estado: 'Al día', tono: 'positive' as const },
-]
+/** Mes anterior al actual ("octubre 2026"): las declaraciones del mockup siempre se ven vigentes. */
+function periodoAnterior(hoy: Date) {
+  const mes = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)
+  return new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric' }).format(mes).replace(' de ', ' ')
+}
+
+function obligacionesDe(hoy: Date) {
+  const periodo = periodoAnterior(hoy)
+  return [
+    { nombre: `IVA · ${periodo}`, estado: 'Pendiente', tono: 'warning' as const },
+    { nombre: `Retenciones · ${periodo}`, estado: 'Al día', tono: 'positive' as const },
+  ]
+}
+
+const mesesCortos = (hoy: Date) =>
+  Array.from({ length: 6 }, (_, i) =>
+    new Intl.DateTimeFormat('es-EC', { month: 'short' })
+      .format(new Date(hoy.getFullYear(), hoy.getMonth() - 5 + i, 1))
+      .replace('.', ''),
+  )
 
 function formatKpiValue(format: (typeof kpis)[number]['format'], value: number) {
   if (format === 'currency') {
@@ -87,6 +103,10 @@ function KpiTile({ kpi, inView, delay }: { kpi: (typeof kpis)[number]; inView: b
 
 export function DashboardPreviewCard({ inView, className }: { inView: boolean; className?: string }) {
   const capital = useCountUp(186420, inView, 1100)
+  const hoy = new Date()
+  const fechaHoy = new Intl.DateTimeFormat('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }).format(hoy)
+  const obligaciones = obligacionesDe(hoy)
+  const meses = mesesCortos(hoy)
 
   return (
     <div className={cn('surface-card overflow-hidden text-left', className)}>
@@ -99,7 +119,7 @@ export function DashboardPreviewCard({ inView, className }: { inView: boolean; c
         </span>
       </div>
 
-      <div className="p-6 sm:p-8">
+      <div className="p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-navy-100 text-sm font-semibold text-navy-700">
@@ -107,7 +127,7 @@ export function DashboardPreviewCard({ inView, className }: { inView: boolean; c
             </span>
             <div>
               <p className="text-sm font-semibold text-ink-900">Hola, María</p>
-              <p className="text-xs text-ink-500">Comercial Andina S.A. · hoy, 4 de agosto de 2026</p>
+              <p className="text-xs text-ink-500">Comercial Andina S.A. · hoy, {fechaHoy}</p>
             </div>
           </div>
           <span className="rounded-full bg-navy-100 px-3 py-1 text-xs font-medium text-navy-700">
@@ -120,7 +140,7 @@ export function DashboardPreviewCard({ inView, className }: { inView: boolean; c
             Capital bajo control
           </p>
           <div className="mt-2 flex flex-wrap items-baseline gap-3">
-            <span className="num font-display text-4xl font-bold text-ink-900 sm:text-5xl">
+            <span className="num font-display text-5xl font-bold text-ink-900">
               ${Math.round(capital).toLocaleString('es-EC')}
             </span>
             <span className="rounded-full bg-emerald-soft px-2.5 py-1 text-xs font-semibold text-emerald-deep">
@@ -130,24 +150,42 @@ export function DashboardPreviewCard({ inView, className }: { inView: boolean; c
           </div>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-4 gap-4">
           {kpis.map((kpi, i) => (
             <KpiTile key={kpi.label} kpi={kpi} inView={inView} delay={900 + i * 120} />
           ))}
         </div>
 
         <div className="mt-6 rounded-xl border border-line bg-surface p-4">
-          <p className="text-xs font-medium text-ink-500">Ingresos — últimos 6 meses</p>
-          <div className="mt-4 flex h-28 items-end gap-2">
-            {chartBars.map((h, i) => (
-              <span
-                key={i}
-                className="flex-1 rounded-t bg-navy-500/80 transition-[height] duration-700 ease-out"
-                style={{
-                  height: inView ? `${h}%` : '0%',
-                  transitionDelay: `${300 + i * 70}ms`,
-                }}
-              />
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-ink-500">Ingresos de los últimos 6 meses</p>
+            <span className="text-xs font-semibold text-emerald-deep">+12% este mes</span>
+          </div>
+          <div className="relative mt-4 h-28">
+            <div aria-hidden="true" className="absolute inset-0 flex flex-col justify-between">
+              {[0, 1, 2].map((n) => <span key={n} className="border-t border-dashed border-line" />)}
+            </div>
+            <div className="relative flex h-full items-end gap-3">
+              {chartBars.map((h, i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    'flex-1 rounded-t-md transition-[height] duration-700 ease-out',
+                    i === chartBars.length - 1 ? 'bg-navy-500' : 'bg-navy-500/45',
+                  )}
+                  style={{
+                    height: inView ? `${h}%` : '8%',
+                    transitionDelay: `${300 + i * 70}ms`,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="mt-2 flex gap-3">
+            {meses.map((m, i) => (
+              <span key={m + i} className={cn('flex-1 text-center text-[11px] capitalize', i === meses.length - 1 ? 'font-semibold text-ink-900' : 'text-ink-500')}>
+                {m}
+              </span>
             ))}
           </div>
         </div>
