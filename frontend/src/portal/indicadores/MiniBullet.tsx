@@ -14,7 +14,7 @@ export function MiniBullet({ valor, umbrales, etiqueta }: { valor: number | null
         ))}
       </div>
       {valor !== null && (
-        <span className="absolute top-1/2 h-4 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-navy-900 ring-2 ring-card" style={{ left: `${pct(valor)}%` }} />
+        <span className="absolute top-1/2 h-4 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-navy-900 ring-2 ring-card dark:bg-ink-900" style={{ left: `${pct(valor)}%` }} />
       )}
     </div>
   )

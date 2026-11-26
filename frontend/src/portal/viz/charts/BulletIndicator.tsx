@@ -68,7 +68,7 @@ export function BulletIndicator({ codigo, nombre, valor, unidad, semaforo, umbra
           )}
           {hayValor && (
             <motion.span
-              className="absolute left-0 top-1/2 h-2 -translate-y-1/2 rounded-r-[4px] bg-navy-900"
+              className="absolute left-0 top-1/2 h-2 -translate-y-1/2 rounded-r-[4px] bg-navy-900 dark:bg-ink-900"
               style={{ width: `${pct(valor)}%`, originX: 0 }}
               initial={reducir ? false : { scaleX: 0 }}
               animate={{ scaleX: 1 }}

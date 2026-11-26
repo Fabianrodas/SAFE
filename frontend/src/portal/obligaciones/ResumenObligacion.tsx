@@ -78,7 +78,7 @@ export function ResumenObligacion({
             const Icono = h.icon
             return (
               <span key={h.id} className="absolute top-2.5 -translate-x-1/2" style={{ left: `${pos(h.fecha)}%` }}>
-                <span className="grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-ink-700 text-white">
+                <span className="grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-ink-700 text-card">
                   <Icono className="h-3 w-3" />
                 </span>
               </span>

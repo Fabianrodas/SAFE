@@ -28,7 +28,8 @@ const PRIORIDAD: EstadoObligacion[] = ['VENCIDA', 'PROXIMA', 'PENDIENTE', 'CUMPL
 
 const ESTADO_PUNTO: Record<EstadoObligacion, string> = {
   CUMPLIDA: 'bg-navy-600',
-  PROXIMA: 'bg-amber-deep',
+  // Ámbar más oscuro que amber-deep: la celda lleva texto blanco y debe llegar a 4.5:1.
+  PROXIMA: 'bg-[oklch(0.5_0.105_70)]',
   VENCIDA: 'bg-destructive',
   PENDIENTE: 'bg-ink-500',
   NO_APLICA: 'bg-ink-500/40',
@@ -394,7 +395,7 @@ export function ObligacionesScreen() {
                       >
                         <span className={`num text-[13px] ${conItems ? 'font-bold text-white' : esHoy ? 'font-bold text-navy-700' : c.delMes ? 'text-ink-700' : 'text-ink-500'}`}>{c.numero}</span>
                         {conItems && (
-                          <span className="text-[11px] font-semibold leading-tight text-white/90">
+                          <span className="text-[11px] font-semibold leading-tight text-white">
                             {c.items.length === 1 ? ESTADO_OBLIGACION_LABEL[c.items[0]!.estado] : `${c.items.length} obligaciones`}
                           </span>
                         )}

@@ -188,10 +188,18 @@
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 16%);
 
-  /* Escala neutra que usa el portal: ink, line, surface. La marca (navy, emerald, amber) no invierte. */
+  /*
+   * Escala neutra que usa el portal: ink, line, surface. La marca (navy, emerald, amber) conserva
+   * sus tonos sólidos; los fondos suaves se oscurecen y los textos de marca se aclaran abajo.
+   */
   --gray-900: oklch(0.97 0.006 245);
   --gray-700: oklch(0.82 0.015 250);
-  --gray-500: oklch(0.64 0.02 250);
+  --gray-500: oklch(0.72 0.018 250);
+
+  /* Fondos suaves del semáforo: en oscuro son tintes oscuros, no pasteles brillantes. */
+  --safe-emerald-100: oklch(0.31 0.05 165);
+  --safe-amber-100: oklch(0.32 0.05 80);
+  --safe-danger-soft: oklch(0.31 0.06 22);
   --gray-300: oklch(1 0 0 / 14%);
   --gray-100: oklch(0.3 0.032 252);
 
@@ -619,3 +627,29 @@
     animation: none;
   }
 }
+
+/*
+ * Modo oscuro: colores de marca usados como texto o como fondo suave.
+ * En claro, navy-600/700, emerald-deep, amber-deep y destructive son textos oscuros; sobre la
+ * tarjeta oscura caían por debajo de 2:1. Aquí se aclaran (texto >= 4.5:1 sobre card y surface) y
+ * los fondos navy-100 pasan a un tinte oscuro. Los fondos sólidos (bg-navy-600 con texto blanco)
+ * no cambian. Va fuera de las capas para ganar a las utilidades.
+ */
+/* Los botones y chips blancos (banda azul del Marketplace) conservan su texto navy. */
+.dark :is(.text-navy-500, .text-navy-600, .text-navy-700):not(.bg-white) { color: oklch(0.82 0.075 245); }
+.dark :is(.hover\:text-navy-600, .hover\:text-navy-700):hover { color: oklch(0.9 0.05 245); }
+.dark :is(.text-emerald-deep, .text-emerald-brand) { color: oklch(0.82 0.12 165); }
+.dark :is(.text-amber-deep, .text-amber-brand) { color: oklch(0.86 0.11 85); }
+.dark .text-destructive { color: oklch(0.78 0.13 22); }
+.dark .fill-navy-600 { fill: oklch(0.82 0.075 245); }
+.dark .stroke-navy-600 { stroke: oklch(0.72 0.1 248); }
+.dark .fill-amber-deep { fill: oklch(0.86 0.11 85); }
+
+.dark .bg-navy-100 { background-color: oklch(0.33 0.06 252); }
+/* Variantes con opacidad (bg-navy-100/40, /60…), sin tocar las de hover. */
+.dark :is([class^='bg-navy-100/'], [class*=' bg-navy-100/']) { background-color: oklch(0.33 0.06 252 / 0.7); }
+.dark .ring-navy-100 { --tw-ring-color: oklch(0.4 0.06 252); }
+
+/* Bordes de botones contorneados en navy: visibles sobre la tarjeta oscura. */
+.dark :is(.border-navy-600, .border-navy-700) { border-color: oklch(0.62 0.09 248); }
+.dark .border-navy-500\/30 { border-color: oklch(0.62 0.09 248 / 0.45); }
