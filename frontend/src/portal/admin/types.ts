@@ -337,4 +337,11 @@ export interface KpiDefinition {
   note: string
   icon: LucideIcon
   tone?: Tone
+  /** Texto de la (i) del modo guiado. */
+  ayuda?: string
+  /** Si existe, la tarjeta completa navega a esta ruta. */
+  href?: string
+  /** Últimos valores mensuales, del más antiguo al más reciente. */
+  serie?: number[]
+  delta?: { valor: number; favorable: boolean | null } | null
 }

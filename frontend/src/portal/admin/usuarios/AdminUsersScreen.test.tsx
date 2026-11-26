@@ -116,8 +116,10 @@ describe('AdminUsersScreen', () => {
       expect(api.companies).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 1 }))
       expect(api.collaborators).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 1 }))
     })
-    expect([...document.querySelectorAll('.admin-kpi-card__value')].map((value) => value.textContent))
-      .toEqual(['1', '1'])
+    for (const titulo of ['Empresas', 'Colaboradores']) {
+      const tarjeta = screen.getByRole('heading', { level: 3, name: titulo }).closest('article')
+      await waitFor(() => expect(tarjeta).toHaveTextContent(new RegExp(`${titulo}1`)))
+    }
   })
 
   it('shows scheduled plan changes and separates company state from account state', async () => {
