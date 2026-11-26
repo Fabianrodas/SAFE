@@ -8,7 +8,7 @@ export type SeccionIndice = { id: string; etiqueta: string; icono: LucideIcon }
  * Mismo patrón que `IndiceSecciones` de Configuración (empresa); cuando la Persona A lo
  * extraiga a `portal/components/`, este archivo puede reemplazarse por ese componente.
  */
-export function IndiceEdicion({ secciones }: { secciones: SeccionIndice[] }) {
+export function IndiceEdicion({ secciones, etiqueta = 'Secciones del perfil' }: { secciones: SeccionIndice[]; etiqueta?: string }) {
   const [activa, setActiva] = useState(secciones[0]?.id ?? '')
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export function IndiceEdicion({ secciones }: { secciones: SeccionIndice[] }) {
   }, [secciones])
 
   return (
-    <nav aria-label="Secciones del perfil" className="lg:sticky lg:top-24">
+    <nav aria-label={etiqueta} className="lg:sticky lg:top-24">
       <ul className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
         {secciones.map(({ id, etiqueta, icono: Icono }) => {
           const actual = activa === id

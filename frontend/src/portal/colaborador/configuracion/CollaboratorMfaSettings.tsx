@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { disableMfa, enableMfa, setupMfa, type MfaSetupResponse } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { MfaEnrollmentQr } from '@/components/MfaEnrollmentQr'
+import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -45,15 +46,27 @@ export function CollaboratorMfaSettings({ enabled, allowDisable = true }: { enab
 
   return (
     <>
-      <div className="mt-3.5 border-b border-line-soft pb-3.5">
+      <div className="mt-4 rounded-xl border border-line p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[13.5px] font-semibold text-ink-900">Autenticación en dos pasos (2FA)</p>
-            <p className="mt-1 text-[12.5px] text-ink-500">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              aria-hidden="true"
+              className={`grid size-9 shrink-0 place-items-center rounded-full ${
+                enabled
+                  ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand'
+                  : 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand'
+              }`}
+            >
+              {enabled ? <ShieldCheck className="size-4.5" /> : <ShieldAlert className="size-4.5" />}
+            </span>
+            <div className="min-w-0">
+            <p className="text-[14px] font-semibold text-ink-900">Autenticación en dos pasos (2FA)</p>
+            <p className="mt-0.5 text-[12.5px] text-ink-500">
               {enabled
                 ? 'Protegida con una aplicación TOTP.'
                 : 'Usa una aplicación autenticadora para proteger el inicio de sesión.'}
             </p>
+            </div>
           </div>
           {enabled && allowDisable && mode !== 'disable' ? (
             <Button variant="outline" onClick={() => { setMode('disable'); setError(''); setCode(''); setPassword('') }}>
@@ -63,10 +76,11 @@ export function CollaboratorMfaSettings({ enabled, allowDisable = true }: { enab
         </div>
 
         {!enabled && !setupData ? (
-          <div className="mt-3 flex max-w-md flex-wrap items-end gap-2">
+          <div className="mt-3.5 flex max-w-lg flex-wrap items-end gap-2">
             <div className="min-w-56 flex-1">
               <Label htmlFor="collab-mfa-current-password">Confirma tu contraseña actual</Label>
               <Input
+                className="mt-1.5"
                 id="collab-mfa-current-password"
                 type="password"
                 autoComplete="current-password"
