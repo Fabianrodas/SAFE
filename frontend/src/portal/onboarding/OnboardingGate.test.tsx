@@ -51,6 +51,18 @@ describe('flujo de incorporación de Empresa', () => {
     ]))
   })
 
+  it('recuerda el Tour en la sesión: navegar sin ?tour=1 ya no saca al plan', async () => {
+    const primera = montar('/app/dashboard?tour=1&browse=1')
+    await waitFor(() => expect(sessionStorage.getItem('safe.portal.tour-exploracion')).toContain('"explorando":true'))
+    primera.unmount()
+    montar('/app/indicadores')
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/app/indicadores')
+    expect(screen.getByText('Pantalla permitida')).toBeInTheDocument()
+    expect(navItemsParaUsuario(auth.user!, '', true)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Indicadores' }),
+    ]))
+  })
+
   it('limita el menú al registro cuando el plan ya está elegido', () => {
     auth.user = usuario('PENDIENTE_EMPRESA')
     expect(navItemsParaUsuario(auth.user, '')).toEqual([

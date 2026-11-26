@@ -53,12 +53,24 @@ describe('OnboardingWalkthrough', () => {
     expect(auth.updateUser).toHaveBeenCalledWith({ onboardingState: 'PENDIENTE_PLAN' })
   })
 
-  it('permite omitir un tour repetido sin cambiar el avance de compra', async () => {
+  it('minimiza la tarjeta sin salir del módulo y la reabre con un clic', async () => {
     auth.user = user('PENDIENTE_PLAN')
     montar('/app/indicadores?tour=1&walkthrough=1&step=3')
-    fireEvent.click(screen.getByRole('button', { name: 'Omitir' }))
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/dashboard?tour=1&browse=1'))
+    expect(screen.getByRole('heading', { name: 'Indicadores financieros' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver la pantalla' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/app/indicadores?tour=1&walkthrough=1&step=3')
+    expect(screen.queryByRole('heading', { name: 'Indicadores financieros' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Recorrido · Indicadores financieros/ }))
+    expect(screen.getByRole('heading', { name: 'Indicadores financieros' })).toBeInTheDocument()
     expect(completeCompanyTour).not.toHaveBeenCalled()
+  })
+
+  it('salta directo a cualquier módulo desde la barra del recorrido', async () => {
+    auth.user = user('PENDIENTE_PLAN')
+    montar('/app/dashboard?tour=1&walkthrough=1')
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Prueba escenarios' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/simulador'))
+    expect(screen.getByRole('heading', { name: 'Prueba escenarios' })).toBeInTheDocument()
   })
 
   it('permite avanzar al repetir el tour después de finalizar el primero', async () => {
@@ -75,7 +87,7 @@ describe('OnboardingWalkthrough', () => {
     const siguiente = await screen.findByRole('button', { name: 'Siguiente' })
     expect(siguiente).toBeEnabled()
     fireEvent.click(siguiente)
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/empresa?walkthrough=1&tour=1&step=1'))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/empresa'))
     expect(screen.getByRole('heading', { name: 'La información de tu empresa' })).toBeInTheDocument()
   })
 })

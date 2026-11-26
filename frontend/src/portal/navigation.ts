@@ -8,14 +8,14 @@ export function assertNever(value: never): never {
   throw new Error(`Rol no soportado: ${String(value)}`)
 }
 
-export function navItemsParaUsuario(user: AuthUser, search: string): NavItem[] {
+export function navItemsParaUsuario(user: AuthUser, search: string, explorando = false): NavItem[] {
   if (user.role !== 'EMPRESA') return navItemsParaRol(user.role)
   const state = user.onboardingState ?? 'COMPLETADO'
   if (state === 'PENDIENTE_EMPRESA') {
     return [{ key: 'registrar-empresa', label: 'Registra tu empresa', path: '/app/empresa/registrar', icon: Building2 }]
   }
   if (state === 'PENDIENTE_PLAN') {
-    const tour = new URLSearchParams(search).get('tour') === '1'
+    const tour = explorando || new URLSearchParams(search).get('tour') === '1'
     if (!tour) {
       return [
         { key: 'plan-ideal', label: 'Escoge tu plan ideal', path: '/app/onboarding/plan', icon: CreditCard },
