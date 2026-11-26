@@ -157,8 +157,8 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Continuar pago' }))
     expect(mocks.createCheckout).toHaveBeenCalledWith('legacy-1', expect.any(String))
-    expect(await screen.findByText('Modo de pruebas SAFE_MOCK. No se realiza un cobro real.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' }))
+    expect(await screen.findByText('Modo de prueba: no se realiza ningún cobro real.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Simular pago aprobado' }))
 
     expect(mocks.simulatePayment).toHaveBeenCalledWith('payment-1', 'payment.succeeded')
     expect(await screen.findByText('Enviada al profesional')).toBeInTheDocument()
@@ -206,6 +206,6 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
     await user.click(await screen.findByRole('button', { name: 'Reintentar pago' }))
 
     expect(mocks.createCheckout).toHaveBeenCalledWith('legacy-1', expect.any(String))
-    expect(await screen.findByRole('button', { name: 'Simular pago aprobado (SAFE_MOCK)' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Simular pago aprobado' })).toBeInTheDocument()
   })
 })

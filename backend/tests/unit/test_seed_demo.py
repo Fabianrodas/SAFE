@@ -1,6 +1,7 @@
 """Safety and account contract tests for the local demo seeder."""
 
 import asyncio
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -58,13 +59,78 @@ def test_demo_credentials_match_requested_accounts() -> None:
         ("empresa@safe.ec", "EmpresaSAFE2026!", "EMPRESA"),
         ("empresa-vacia@safe.ec", "EmpresaSAFE2026!", "EMPRESA"),
         ("colaborador@safe.ec", "ColaboradorSAFE2026!", "COLABORADOR"),
+        ("colaborador-vacio@safe.ec", "ColaboradorSAFE2026!", "COLABORADOR"),
         ("admin@safe.ec", "AdministradorSAFE2026!", "ADMIN"),
     ]
+
+
+class FakeResult:
+    def __init__(self, rows=(), value=None):
+        self.rows = rows
+        self.value = value
+
+    def all(self):
+        return self.rows
+
+    def scalar_one_or_none(self):
+        return self.value
+
+
+class AccountInsertSession:
+    def __init__(self, existing_ids):
+        self.existing_ids = existing_ids
+        self.inserted_accounts = []
+
+    async def execute(self, statement, params=None):
+        sql = str(statement)
+        if "SELECT lower(correo),usuario_id" in sql:
+            return FakeResult(list(self.existing_ids.items()))
+        if "SELECT codigo,rol_id FROM public.rol" in sql:
+            return FakeResult([(role, uuid4()) for role in ("EMPRESA", "COLABORADOR", "ADMIN")])
+        if "INSERT INTO public.usuario" in sql:
+            self.inserted_accounts.append(params)
+            return FakeResult(value=params["id"])
+        raise AssertionError(f"Consulta inesperada: {sql}")
+
+
+def test_insert_accounts_creates_only_accounts_missing_from_a_partial_seed() -> None:
+    empty_account_emails = {"empresa-vacia@safe.ec", "colaborador-vacio@safe.ec"}
+    existing_ids = {
+        account.email: uuid4()
+        for account in DEMO_ACCOUNTS
+        if account.email not in empty_account_emails
+    }
+    session = AccountInsertSession(existing_ids)
+
+    account_ids, admin_secret = asyncio.run(
+        seed_demo.insert_accounts(session, SimpleNamespace(mfa_encryption_key=None))
+    )
+
+    assert [row["email"] for row in session.inserted_accounts] == [
+        account.email for account in DEMO_ACCOUNTS if account.email in empty_account_emails
+    ]
+    assert account_ids["colaborador@safe.ec"] == existing_ids["colaborador@safe.ec"]
+    assert empty_account_emails.issubset(account_ids)
+    assert admin_secret is None
+
+
+def test_insert_accounts_does_not_recreate_any_existing_demo_account() -> None:
+    existing_ids = {account.email: uuid4() for account in DEMO_ACCOUNTS}
+    session = AccountInsertSession(existing_ids)
+
+    account_ids, admin_secret = asyncio.run(
+        seed_demo.insert_accounts(session, SimpleNamespace(mfa_encryption_key=None))
+    )
+
+    assert session.inserted_accounts == []
+    assert account_ids == existing_ids
+    assert admin_secret is None
 
 
 def test_seed_creates_a_company_only_for_the_populated_company_account(monkeypatch) -> None:
     user_ids = {account.email: uuid4() for account in DEMO_ACCOUNTS}
     created_company_users = []
+    created_collaborator_users = []
 
     async def fake_insert_accounts(_session, _settings):
         return user_ids, "demo-admin-secret"
@@ -74,6 +140,7 @@ def test_seed_creates_a_company_only_for_the_populated_company_account(monkeypat
         return uuid4()
 
     async def fake_insert_collaborator(_session, _user_id):
+        created_collaborator_users.append(_user_id)
         return uuid4()
 
     async def fake_insert_billing(_session, _user_id):
@@ -98,3 +165,5 @@ def test_seed_creates_a_company_only_for_the_populated_company_account(monkeypat
     assert asyncio.run(seed_demo.seed(None, None)) == "demo-admin-secret"
     assert created_company_users == [user_ids["empresa@safe.ec"]]
     assert user_ids["empresa-vacia@safe.ec"] not in created_company_users
+    assert created_collaborator_users == [user_ids["colaborador@safe.ec"]]
+    assert user_ids["colaborador-vacio@safe.ec"] not in created_collaborator_users

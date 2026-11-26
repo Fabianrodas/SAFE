@@ -647,15 +647,15 @@ function RequestDetail({ request, onPaymentUpdated }: {
           {paymentStatus?.pago?.estado === 'PENDIENTE' && paymentStatus.simulacion_permitida && (
             <div className="space-y-3">
               <p className="rounded-lg border border-amber-brand/40 bg-amber-soft px-3 py-2 text-sm text-ink-700">
-                Modo de pruebas SAFE_MOCK. No se realiza un cobro real.
+                Modo de prueba: no se realiza ningún cobro real.
               </p>
               <p className="text-sm font-semibold text-ink-900">Total: {formatMoney(paymentStatus.pago.monto)}</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" disabled={paymentBusy} onClick={() => void submitPaymentEvent('payment.failed')}>
-                  Simular pago rechazado (SAFE_MOCK)
+                  Simular pago rechazado
                 </Button>
                 <Button type="button" disabled={paymentBusy} onClick={() => void submitPaymentEvent('payment.succeeded')}>
-                  {paymentBusy ? 'Procesando…' : 'Simular pago aprobado (SAFE_MOCK)'}
+                  {paymentBusy ? 'Procesando…' : 'Simular pago aprobado'}
                 </Button>
               </div>
             </div>
