@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { useAdminSecurityAlerts } from '@/portal/admin/security/AdminSecurityAlertsContext'
 import { AccountMenu } from '@/portal/components/AccountMenu'
+import { BotonTema } from '@/portal/components/BotonTema'
 import { NotificationsPanel, type PanelItem } from '@/portal/components/NotificationsPanel'
 import { MobileMenuButton } from '@/portal/components/MobileNavigationDrawer'
 import { formatDate } from '@/portal/admin/lib/format'
@@ -40,11 +41,20 @@ export function AdminTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   return (
     <header className="sticky top-0 z-20 flex min-h-[60px] items-center gap-1 border-b border-line bg-card px-2 sm:gap-3 sm:px-4">
       <MobileMenuButton onOpen={onOpenMenu} />
-      <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-900 sm:flex-none">
-        Administración SAFE
-      </span>
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-none">
+        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-500/12 text-navy-600 dark:text-navy-100">
+          <ShieldCheck className="h-[18px] w-[18px]" strokeWidth={1.8} />
+        </span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate text-[14px] font-semibold text-ink-900">Administración</span>
+          <span className="truncate text-[12px] text-ink-700">
+            {user?.mfaHabilitado ? 'Acceso protegido con 2FA' : 'Activa 2FA para administrar'}
+          </span>
+        </span>
+      </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <BotonTema />
         <div className="relative">
           <button
             type="button"
