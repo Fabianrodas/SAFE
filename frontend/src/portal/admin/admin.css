@@ -28,6 +28,13 @@
   --admin-danger-text: oklch(0.5 0.19 22);
   --admin-radius: var(--radius);
   --admin-shadow: var(--shadow-card);
+  /*
+   * Tokens compartidos del portal ajustados solo dentro del admin (KpiTile, RangeTabs, chips):
+   * texto secundario y semáforo a >= 4.5:1. Empresa y Colaborador no se tocan desde aquí.
+   */
+  --gray-500: oklch(0.5 0.026 250);
+  --safe-emerald-600: oklch(0.45 0.1 165);
+  --safe-amber-600: oklch(0.47 0.1 70);
   color: var(--admin-gray-700);
 }
 
@@ -182,6 +189,12 @@
   --admin-warning-text: oklch(0.86 0.11 85);
   --admin-danger-bg: oklch(0.3 0.06 22);
   --admin-danger-text: oklch(0.82 0.1 22);
+  --gray-500: oklch(0.72 0.02 250);
+  --safe-emerald-100: oklch(0.3 0.05 165);
+  --safe-emerald-600: oklch(0.84 0.11 165);
+  --safe-amber-100: oklch(0.3 0.05 80);
+  --safe-amber-600: oklch(0.86 0.11 85);
+  --safe-danger-soft: oklch(0.3 0.06 22);
 }
 
 @media (max-width: 1024px) {

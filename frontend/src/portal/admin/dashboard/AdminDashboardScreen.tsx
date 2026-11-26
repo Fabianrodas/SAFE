@@ -6,13 +6,10 @@ import { getAdminDashboardMetrics, type AdminDashboardMetrics } from '@/api/publ
 import { KpiTile } from '@/portal/viz'
 import { AdminPlatformChart } from './AdminPlatformChart'
 import { AdminRecentActivity } from './AdminRecentActivity'
+import { AYUDA_DASHBOARD_ADMIN } from './ayudas-campos'
+import { PendientesRevision } from './PendientesRevision'
 
-const AYUDA = {
-  usuarios: 'Personas con cuenta activa en SAFE: empresas, colaboradores y administradores.',
-  empresas: 'Empresas registradas con RUC dentro de la plataforma.',
-  suscripciones: 'Empresas con un plan pagado o en periodo de prueba vigente.',
-  profesionales: 'Colaboradores cuya postulación fue aprobada y pueden aparecer en el Marketplace.',
-}
+const AYUDA = AYUDA_DASHBOARD_ADMIN
 
 /** Variación del último mes frente al anterior en una serie mensual. */
 function deltaMensual(serie: number[]): { valor: number; favorable: boolean } | null {
@@ -133,6 +130,6 @@ export function AdminDashboardScreen() {
     {status === 'loading' && (
       <div aria-hidden="true" className="admin-card mt-5 h-72 animate-pulse bg-surface" />
     )}
-    <AdminRecentActivity />
+    <AdminRecentActivity extra={<PendientesRevision />} />
   </>
 }

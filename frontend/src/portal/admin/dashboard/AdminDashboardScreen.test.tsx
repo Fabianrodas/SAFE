@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
 import { getAdminApplications, getAdminDashboardMetrics, getAdminManagedCompanies } from '@/api/public'
 import { AdminDashboardScreen } from './AdminDashboardScreen'
+import { mesesVisibles } from './resumen'
 
 vi.mock('@/portal/PortalDataContext', () => ({
   usePortalData: () => ({ preferencias: { modoGuiado: false } }),
@@ -13,6 +14,11 @@ vi.mock('@/api/public', () => ({
   getAdminDashboardMetrics: vi.fn(),
   getAdminManagedCompanies: vi.fn().mockResolvedValue({ items: [] }),
   getAdminApplications: vi.fn().mockResolvedValue({ items: [] }),
+  getAdminDeletionRequests: vi.fn().mockResolvedValue({ items: [], total: 1 }),
+  getAdminOperationsAudit: vi.fn().mockResolvedValue({ incidents: [{ estado: 'ABIERTA' }, { estado: 'RESUELTA' }], logs: [], audits: [] }),
+}))
+vi.mock('@/portal/admin/security/AdminSecurityAlertsContext', () => ({
+  useAdminSecurityAlerts: () => ({ alerts: [], error: null, isLoading: false, reload: vi.fn() }),
 }))
 
 const metrics = {
@@ -48,7 +54,7 @@ describe('AdminDashboardScreen aggregate metrics', () => {
   beforeEach(() => {
     vi.mocked(getAdminDashboardMetrics).mockReset()
     vi.mocked(getAdminManagedCompanies).mockResolvedValue({ items: [] } as never)
-    vi.mocked(getAdminApplications).mockResolvedValue({ items: [] } as never)
+    vi.mocked(getAdminApplications).mockResolvedValue({ items: [], total: 0 } as never)
   })
   afterEach(() => vi.restoreAllMocks())
 
@@ -61,15 +67,14 @@ describe('AdminDashboardScreen aggregate metrics', () => {
     resolveMetrics(metrics)
 
     expect(await screen.findByText('7')).toBeVisible()
-    expect(screen.getByText('4')).toBeVisible()
-    expect(screen.getByText('2')).toBeVisible()
-    expect(screen.getByText('3')).toBeVisible()
+    const tarjeta = (titulo: string) => screen.getByRole('heading', { name: titulo }).closest('a, article')
+    expect(tarjeta('Empresas registradas')).toHaveTextContent('Empresas registradas4')
+    expect(tarjeta('Suscripciones vigentes')).toHaveTextContent('Suscripciones vigentes2')
+    expect(tarjeta('Profesionales validados')).toHaveTextContent('Profesionales validados3')
     expect(screen.queryByText('1,248')).not.toBeInTheDocument()
     expect(screen.queryByText('+12% vs. mes anterior')).not.toBeInTheDocument()
-    expect(screen.getByText('ago 2025')).toBeVisible()
-    expect(screen.getByText('jul 2026')).toBeVisible()
-    expect(screen.getAllByLabelText('0 registros')).toHaveLength(11)
-    expect(screen.getAllByLabelText('0 suscripciones')).toHaveLength(11)
+    expect(screen.getByRole('region', { name: 'Resumen de la plataforma' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: '6 meses' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('renders zero totals and zero values for every month', async () => {
@@ -80,9 +85,7 @@ describe('AdminDashboardScreen aggregate metrics', () => {
     renderScreen()
 
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
-    expect(screen.getAllByText('0')).toHaveLength(4)
-    expect(screen.getAllByLabelText('0 registros')).toHaveLength(12)
-    expect(screen.getAllByLabelText('0 suscripciones')).toHaveLength(12)
+    expect(screen.getByRole('heading', { name: 'Usuarios activos' }).closest('a')).toHaveTextContent('Usuarios activos0')
   })
 
   it('shows a recoverable error and retries the metrics request', async () => {
@@ -96,5 +99,29 @@ describe('AdminDashboardScreen aggregate metrics', () => {
     await user.click(screen.getByRole('button', { name: /reintentar/i }))
     expect(await screen.findByText('7')).toBeVisible()
     expect(getAdminDashboardMetrics).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Pendientes de revisar', () => {
+  it('cuenta lo que espera una decisión y enlaza a cada lista', async () => {
+    vi.mocked(getAdminDashboardMetrics).mockResolvedValue(metrics)
+    vi.mocked(getAdminManagedCompanies).mockResolvedValue({ items: [] } as never)
+    vi.mocked(getAdminApplications).mockResolvedValue({ items: [], total: 2 } as never)
+    renderScreen()
+
+    expect(await screen.findByLabelText('4 pendientes')).toBeVisible()
+    expect(screen.getByRole('link', { name: /Postulaciones por revisar/ })).toHaveAttribute('href', '/app/admin/usuarios?tab=applications')
+    expect(screen.getByRole('link', { name: /Incidencias abiertas/ })).toHaveTextContent('1')
+  })
+})
+
+describe('mesesVisibles', () => {
+  it('quita los meses vacíos del inicio y deja al menos dos', () => {
+    const mes = (month: string, registrations = 0) => ({ month, registrations, subscriptions: 0 })
+    const datos = [mes('2026-01'), mes('2026-02'), mes('2026-03', 4), mes('2026-04')]
+    expect(mesesVisibles(datos, 12).map((m) => m.month)).toEqual(['2026-03', '2026-04'])
+    expect(mesesVisibles(datos, 3).map((m) => m.month)).toEqual(['2026-03', '2026-04'])
+    expect(mesesVisibles(datos.map((m) => ({ ...m, registrations: 0 })), 12)).toHaveLength(2)
+    expect(mesesVisibles([mes('2026-01', 1), mes('2026-02')], 12)).toHaveLength(2)
   })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight, Building2, ClipboardCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -8,29 +8,16 @@ import {
   type AdminManagedCompany,
 } from '@/api/public'
 import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
-import { getAdminStatusTone } from '@/portal/admin/lib/status-tone'
+import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { formatDate } from '@/portal/admin/lib/format'
-import { etiqueta } from '@/portal/admin/lib/etiquetas'
 
 type ListState<T> = {
   status: 'loading' | 'success' | 'error'
   items: T[]
 }
 
-const TONO_PILL: Record<ReturnType<typeof getAdminStatusTone>, string> = {
-  success: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
-  warning: 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand',
-  danger: 'bg-destructive/12 text-destructive',
-  info: 'bg-navy-500/12 text-navy-600 dark:text-navy-100',
-  neutral: 'bg-surface text-ink-700',
-}
-
 function EstadoPill({ estado }: { estado: string }) {
-  return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TONO_PILL[getAdminStatusTone(estado)]}`}>
-      {etiqueta(estado)}
-    </span>
-  )
+  return <AdminStatusBadge status={estado} />
 }
 
 function Avatar({ texto, tono }: { texto: string; tono: string }) {
@@ -45,7 +32,8 @@ function Avatar({ texto, tono }: { texto: string; tono: string }) {
 const companyLoad: ListState<AdminManagedCompany> = { status: 'loading', items: [] }
 const applicationLoad: ListState<AdminApplicationListItem> = { status: 'loading', items: [] }
 
-export function AdminRecentActivity() {
+/** `extra` ocupa la tercera columna (en el dashboard, la cola de pendientes). */
+export function AdminRecentActivity({ extra }: { extra?: ReactNode } = {}) {
   const [companies, setCompanies] = useState(companyLoad)
   const [applications, setApplications] = useState(applicationLoad)
   const [companyAttempt, setCompanyAttempt] = useState(0)
@@ -77,7 +65,7 @@ export function AdminRecentActivity() {
         <h2 className="text-[16px] font-semibold text-ink-900">Actividad reciente</h2>
         <p className="mt-0.5 text-[13px] text-ink-500">Lo último que llegó a la plataforma y conviene revisar.</p>
       </div>
-      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className={`mt-3 grid grid-cols-1 gap-4 ${extra ? 'md:grid-cols-2 xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
         <AdminCard className="flex flex-col p-4 sm:p-5" role="region" aria-labelledby="recent-companies-title">
           <div className="flex items-center gap-2">
             <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink-900" id="recent-companies-title"><Building2 className="size-4 text-ink-500" aria-hidden="true" />Empresas recientes</h3>
@@ -139,6 +127,7 @@ export function AdminRecentActivity() {
             Ver todas las postulaciones <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </AdminCard>
+        {extra}
       </div>
     </section>
   )
