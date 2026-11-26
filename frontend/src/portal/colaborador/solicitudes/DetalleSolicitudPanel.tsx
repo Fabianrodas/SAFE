@@ -1,28 +1,118 @@
 import { useAppointmentCompletion } from './use-appointment-completion'
-import { useState } from 'react'
-import { ShieldCheck, X } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import {
+  Ban,
+  Briefcase,
+  CalendarClock,
+  Check,
+  FileText,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  UserRoundCheck,
+  Video,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { completeMyCollaboratorRequest } from '@/api/public'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatDuracion, formatModalidad } from '@/portal/marketplace/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
-import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
-import { Badge } from '@/portal/components/Badge'
-import { TONE_BADGE_CLASSES } from '@/portal/tone'
 import { useOverlay } from '@/components/ui/overlay/useOverlay'
-import { ESTADO_LABEL, ESTADO_TONO } from './estado'
+import { ESTADO_LABEL, ESTADO_PILL, ESTADO_PUNTO, ESTADO_TONO, inicialesEmpresa, tonoAvatar } from './estado'
 import { useOwnCollaboratorRequest } from './use-own-collaborator-requests'
 import type { CollaboratorRequest } from './request-mapping'
 
 const FALLBACK_CONTACTO = 'Contacto disponible — SAFE liberó los datos de esta empresa.'
 
-function Fila({ label, valor, multilinea = false }: { label: string; valor: string; multilinea?: boolean }) {
+/** Fila etiqueta–valor en línea, para los datos cortos de cada bloque. */
+function Dato({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="px-4 py-3">
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">{label}</dt>
-      <dd className={`mt-0.5 text-sm text-ink-900 ${multilinea ? 'whitespace-pre-wrap leading-6' : ''}`}>{valor}</dd>
+    <div className="flex items-baseline justify-between gap-3 py-2">
+      <dt className="text-[13px] text-ink-500">{label}</dt>
+      <dd className="text-right text-[13.5px] font-semibold text-ink-900">{children}</dd>
     </div>
   )
+}
+
+function Bloque({ id, titulo, icono: Icono, children, tono = 'neutro' }: {
+  id: string
+  titulo: string
+  icono: LucideIcon
+  children: ReactNode
+  tono?: 'neutro' | 'positivo' | 'critico'
+}) {
+  const estilo = tono === 'positivo'
+    ? 'border-emerald-brand/35 bg-emerald-brand/6'
+    : tono === 'critico'
+      ? 'border-destructive/35 bg-destructive/6'
+      : 'border-line bg-card'
+  return (
+    <section aria-labelledby={id} className={`rounded-xl border p-4 ${estilo}`}>
+      <h3 id={id} className="flex items-center gap-2 text-[14px] font-semibold text-ink-900">
+        <Icono className="size-4 text-ink-500" aria-hidden="true" />
+        {titulo}
+      </h3>
+      <div className="mt-2">{children}</div>
+    </section>
+  )
+}
+
+/** Recorrido desde el lado del colaborador. */
+const PASOS = ['Recibida', 'Respondida', 'Cita', 'Completada'] as const
+
+function pasoActual(estado: CollaboratorRequest['estado']): number {
+  switch (estado) {
+    case 'ENVIADA':
+      return 0
+    case 'ACEPTADA':
+      return 1
+    case 'CONTACTO_LIBERADO':
+      return 2
+    case 'FINALIZADA':
+      return 4
+    default:
+      return 0
+  }
+}
+
+function Recorrido({ estado }: { estado: CollaboratorRequest['estado'] }) {
+  if (estado === 'RECHAZADA') return null
+  const actual = pasoActual(estado)
+  return (
+    <ol aria-label="Progreso de la solicitud" className="grid grid-cols-4 gap-1.5">
+      {PASOS.map((paso, i) => {
+        const hecho = i < actual
+        const enCurso = i === actual
+        return (
+          <li key={paso} aria-current={enCurso ? 'step' : undefined} className="flex min-w-0 flex-col gap-1.5">
+            <span aria-hidden="true" className={`h-1.5 rounded-full ${hecho ? 'bg-emerald-brand' : enCurso ? 'bg-navy-500' : 'bg-line'}`} />
+            <span className={`flex items-center gap-0.5 truncate text-[10.5px] font-semibold sm:gap-1 sm:text-[11.5px] ${hecho ? 'text-emerald-deep dark:text-emerald-brand' : enCurso ? 'text-ink-900' : 'text-ink-500'}`}>
+              {hecho && <Check className="size-3 shrink-0" aria-hidden="true" />}
+              <span className="truncate">{paso}</span>
+              <span className="sr-only">{hecho ? ' (completado)' : enCurso ? ' (en curso)' : ' (pendiente)'}</span>
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function formatCitaLarga(iso: string): string {
+  const fecha = new Date(iso)
+  if (Number.isNaN(fecha.getTime())) return iso
+  return new Intl.DateTimeFormat('es-EC', {
+    timeZone: 'America/Guayaquil',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(fecha)
 }
 
 function isSafeMeetingUrl(value: string | null): value is string {
@@ -69,6 +159,8 @@ export function DetalleSolicitudPanel({
   const citaTerminada = useAppointmentCompletion(
     solicitud?.cita?.estado === 'CONFIRMADA' ? solicitud.cita.fechaFin : null,
   )
+  // Cita, contacto o rechazo llenan la columna derecha; sin ellos, el servicio pasa ahí para equilibrar.
+  const hayDatosLaterales = Boolean(solicitud?.cita) || contacto != null || solicitud?.estado === 'RECHAZADA'
   const puedeFinalizar = solicitud?.estado === 'CONTACTO_LIBERADO' && citaTerminada
 
   const finalizarServicio = async () => {
@@ -99,227 +191,249 @@ export function DetalleSolicitudPanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby="detalle-solicitud-titulo"
-        className="animate-safe-pop-in relative flex max-h-[88vh] w-full max-w-[600px] flex-col overflow-hidden rounded-2xl border border-line/70 bg-card shadow-[var(--shadow-float)]"
+        className="animate-safe-pop-in relative flex max-h-[90vh] w-full max-w-[880px] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-float)]"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-line/70 px-4 py-4 sm:px-6">
-          <h2
-            ref={dialogTitleRef}
-            id="detalle-solicitud-titulo"
-            tabIndex={-1}
-            className="text-lg font-semibold text-ink-900 outline-none"
-          >
-            {solicitud ? `Solicitud de ${solicitud.empresa.nombre}` : 'Detalle de solicitud'}
-          </h2>
-          <button
-            type="button"
-            onClick={onCerrar}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink-500 transition-colors hover:bg-surface hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
-            aria-label="Cerrar detalle de solicitud"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+        <header className="flex flex-col gap-4 border-b border-line px-4 py-4 sm:px-6">
+          <div className="flex items-start gap-3.5">
+            {solicitud && (
+              <span
+                aria-hidden="true"
+                className={`grid size-11 shrink-0 place-items-center rounded-xl bg-linear-to-br font-display text-[14px] font-bold text-white ${tonoAvatar(solicitud.empresa.nombre)}`}
+              >
+                {inicialesEmpresa(solicitud.empresa.nombre)}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <h2
+                ref={dialogTitleRef}
+                id="detalle-solicitud-titulo"
+                tabIndex={-1}
+                className="text-[18px] font-bold leading-tight text-ink-900 outline-none"
+              >
+                {solicitud ? `Solicitud de ${solicitud.empresa.nombre}` : 'Detalle de solicitud'}
+              </h2>
+              {solicitud && (
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-700">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${ESTADO_PILL[ESTADO_TONO[solicitud.estado]]}`}>
+                    <span aria-hidden="true" className={`size-1.5 rounded-full ${ESTADO_PUNTO[ESTADO_TONO[solicitud.estado]]}`} />
+                    {ESTADO_LABEL[solicitud.estado]}
+                  </span>
+                  <span>Enviada el {formatFecha(solicitud.createdAt.slice(0, 10))}</span>
+                  {solicitud.fechaRespuesta && (
+                    <span>· Respondida el {formatFecha(solicitud.fechaRespuesta.slice(0, 10))}</span>
+                  )}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onCerrar}
+              className="grid size-10 shrink-0 place-items-center rounded-lg text-ink-500 transition-colors hover:bg-surface hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+              aria-label="Cerrar detalle de solicitud"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          {solicitud && <Recorrido estado={solicitud.estado} />}
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-surface/40 px-4 py-5 sm:px-6">
           {detail.isLoading ? (
             <p role="status" className="p-6 text-center text-[13px] text-ink-500">
               Cargando detalle de la solicitud…
             </p>
           ) : detail.error ? (
             <div role="alert" className="flex flex-col items-center gap-3 p-6 text-center">
-              <p className="text-[13px] text-ink-500">{detail.error}</p>
+              <p className="text-[13px] text-ink-700">{detail.error}</p>
               <Button type="button" variant="outline" size="lg" onClick={detail.reload}>
                 Reintentar
               </Button>
             </div>
           ) : !solicitud ? (
-            <div role="alert" className="p-6 text-center text-[13px] text-ink-500">
+            <div role="alert" className="p-6 text-center text-[13px] text-ink-700">
               No encontramos esa solicitud, o no te pertenece.
             </div>
           ) : (
-            <div className="space-y-5">
-              <section aria-labelledby="detalle-empresa-titulo">
-                <h3
-                  id="detalle-empresa-titulo"
-                  className="text-[11px] font-semibold uppercase tracking-wide text-ink-500"
-                >
-                  Empresa solicitante
-                </h3>
-                <div className="mt-2 rounded-xl border border-line/70 bg-surface/50 p-4">
-                  <CompanyIdentity nombre={solicitud.empresa.nombre} />
-                </div>
-              </section>
-
-              <section aria-labelledby="detalle-datos-titulo">
-                <h3
-                  id="detalle-datos-titulo"
-                  className="text-[11px] font-semibold uppercase tracking-wide text-ink-500"
-                >
-                  Solicitud
-                </h3>
-                <dl className="mt-2 divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
-                  <Fila label="Servicio solicitado" valor={solicitud.servicio.nombre ?? 'Servicio no encontrado'} />
-                  <Fila label="Descripción de la solicitud" valor={solicitud.descripcion} multilinea />
-                  <Fila label="Fecha enviada" valor={formatFecha(solicitud.createdAt.slice(0, 10))} />
-                  <Fila label="Fecha preferida" valor={formatFecha(solicitud.fechaPreferida)} />
-                  <Fila label="Hora preferida" valor={solicitud.horaPreferida} />
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Estado</dt>
-                    <dd>
-                      <Badge className={TONE_BADGE_CLASSES[ESTADO_TONO[solicitud.estado]]}>
-                        {ESTADO_LABEL[solicitud.estado]}
-                      </Badge>
-                    </dd>
-                  </div>
-                  {solicitud.fechaRespuesta && (
-                    <Fila label="Fecha de respuesta" valor={formatFecha(solicitud.fechaRespuesta.slice(0, 10))} />
-                  )}
-                  {solicitud.estado === 'RECHAZADA' && solicitud.motivoRechazo && (
-                    <Fila label="Motivo de rechazo" valor={solicitud.motivoRechazo} multilinea />
-                  )}
-                  {solicitud.contactoLiberadoAt && (
-                    <Fila
-                      label="Fecha de liberación del contacto"
-                      valor={formatFecha(solicitud.contactoLiberadoAt.slice(0, 10))}
-                    />
-                  )}
-                </dl>
-              </section>
-
-              {solicitud.servicio.nombre && (
-                <section aria-labelledby="detalle-servicio-titulo">
-                  <h3
-                    id="detalle-servicio-titulo"
-                    className="text-[11px] font-semibold uppercase tracking-wide text-ink-500"
-                  >
-                    Servicio
-                  </h3>
-                  <dl className="mt-2 divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
-                    <Fila label="Nombre" valor={solicitud.servicio.nombre} />
-                    <Fila label="Descripción" valor={solicitud.servicio.descripcion ?? ''} multilinea />
-                    <Fila
-                      label="Duración estimada"
-                      valor={
-                        solicitud.servicio.duracion_estimada_minutos === null
-                          ? '—'
-                          : formatDuracion(solicitud.servicio.duracion_estimada_minutos)
-                      }
-                    />
-                    <Fila
-                      label="Modalidad"
-                      valor={formatModalidad(solicitud.servicio.modalidad)}
-                    />
-                    <div className="flex items-center justify-between gap-3 px-4 py-3">
-                      <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">
-                        Monto cotizado
-                      </dt>
-                      <dd className="num text-sm font-semibold text-ink-900">
-                        {formatUSD(Number(solicitud.montoCotizado))}
-                      </dd>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-4 [&>*:last-child]:flex-1">
+                <section aria-labelledby="detalle-datos-titulo" className="rounded-xl border border-line bg-card p-4">
+                  <h3 id="detalle-datos-titulo" className="sr-only">Solicitud</h3>
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-500">Servicio solicitado</p>
+                  <p className="mt-1 break-words text-[17px] font-bold leading-snug text-ink-900">
+                    {solicitud.servicio.nombre ?? 'Servicio no encontrado'}
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <div className="rounded-lg bg-surface p-3">
+                      <p className="text-[12px] text-ink-500">Fecha pedida</p>
+                      <p className="num mt-0.5 text-[15px] font-bold text-ink-900">{formatFecha(solicitud.fechaPreferida)}</p>
+                      <p className="num text-[13px] font-semibold text-ink-700">{solicitud.horaPreferida}</p>
                     </div>
-                    <Fila label="Moneda" valor="USD" />
-                  </dl>
+                    <div className="rounded-lg bg-surface p-3">
+                      <p className="text-[12px] text-ink-500">Monto cotizado</p>
+                      <p className="num mt-0.5 text-[15px] font-bold text-ink-900">{formatUSD(Number(solicitud.montoCotizado))}</p>
+                      <p className="text-[13px] font-semibold text-ink-700">USD</p>
+                    </div>
+                  </div>
                   {solicitud.estado === 'ENVIADA' && (
-                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-soft px-3 py-1.5 text-xs font-medium text-emerald-deep">
+                    <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand/12 px-3 py-1.5 text-[12.5px] font-semibold text-emerald-deep dark:text-emerald-brand">
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       Pago verificado por SAFE
                     </p>
                   )}
                 </section>
-              )}
 
-              {solicitud.cita && (
-                <section aria-labelledby="detalle-cita-titulo">
-                  <h3
-                    id="detalle-cita-titulo"
-                    className="text-[11px] font-semibold uppercase tracking-wide text-ink-500"
-                  >
-                    Cita confirmada
-                  </h3>
-                  <dl className="mt-2 divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
-                    <Fila label="Fecha de la cita" valor={formatFecha(solicitud.fechaPreferida)} />
-                    <Fila label="Hora de la cita" valor={solicitud.horaPreferida} />
-                    <Fila label="Modalidad de la cita" valor={formatModalidad(solicitud.cita.modalidad)} />
-                    <Fila
-                      label="Estado de la cita"
-                      valor={solicitud.cita.estado === 'CONFIRMADA' ? 'Confirmada' : solicitud.cita.estado}
-                    />
+                {solicitud.servicio.nombre && hayDatosLaterales && (
+                  <Bloque id="detalle-servicio-titulo" titulo="Tu servicio" icono={Briefcase}>
+                    {solicitud.servicio.descripcion && (
+                      <p className="mb-1 text-[13px] leading-6 text-ink-700">{solicitud.servicio.descripcion}</p>
+                    )}
+                    <dl className="divide-y divide-line">
+                      <Dato label="Duración estimada">
+                        {solicitud.servicio.duracion_estimada_minutos === null
+                          ? '—'
+                          : formatDuracion(solicitud.servicio.duracion_estimada_minutos)}
+                      </Dato>
+                      <Dato label="Modalidad">{formatModalidad(solicitud.servicio.modalidad)}</Dato>
+                    </dl>
+                  </Bloque>
+                )}
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-4 [&>*:last-child]:flex-1">
+                {solicitud.estado === 'RECHAZADA' && (
+                  <Bloque id="detalle-rechazo-titulo" titulo="Rechazaste esta solicitud" icono={Ban} tono="critico">
+                    {solicitud.motivoRechazo ? (
+                      <dl>
+                        <dt className="text-[12px] text-ink-500">Motivo de rechazo</dt>
+                        <dd className="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-6 text-ink-900">{solicitud.motivoRechazo}</dd>
+                      </dl>
+                    ) : (
+                      <p className="text-[13.5px] text-ink-700">Sin motivo registrado.</p>
+                    )}
+                  </Bloque>
+                )}
+
+                {solicitud.cita && (
+                  <Bloque id="detalle-cita-titulo" titulo="Cita confirmada" icono={CalendarClock} tono="positivo">
+                    <p className="text-[15px] font-bold text-ink-900 first-letter:uppercase">{formatCitaLarga(solicitud.cita.fechaInicio)}</p>
+                    <p className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] font-semibold">
+                      <span className="rounded-full bg-emerald-brand/15 px-2 py-0.5 text-emerald-deep dark:text-emerald-brand">
+                        {solicitud.cita.estado === 'CONFIRMADA' ? 'Confirmada' : ESTADO_CITA[solicitud.cita.estado]}
+                      </span>
+                      <span className="rounded-full bg-surface px-2 py-0.5 text-ink-700">{formatModalidad(solicitud.cita.modalidad)}</span>
+                    </p>
                     {solicitud.cita.ubicacion && (
-                      <Fila label="Ubicación" valor={solicitud.cita.ubicacion} multilinea />
+                      <p className="mt-2 flex items-start gap-1.5 text-[13.5px] text-ink-900">
+                        <MapPin className="mt-0.5 size-4 shrink-0 text-ink-500" aria-hidden="true" />
+                        <span className="whitespace-pre-wrap">{solicitud.cita.ubicacion}</span>
+                      </p>
                     )}
                     {isSafeMeetingUrl(solicitud.cita.enlaceReunion) && (
-                      <div className="px-4 py-3">
-                        <a
-                          className="text-sm font-semibold text-navy-700 underline underline-offset-2"
-                          href={solicitud.cita.enlaceReunion}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Abrir enlace de reunión
-                        </a>
+                      <a
+                        className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-navy-600 px-3.5 text-[13px] font-semibold text-white hover:bg-navy-700"
+                        href={solicitud.cita.enlaceReunion}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Video className="size-4" aria-hidden="true" />
+                        Abrir enlace de reunión
+                      </a>
+                    )}
+                    {puedeFinalizar && (
+                      <div className="mt-3 border-t border-emerald-brand/25 pt-3">
+                        {confirmarFinalizacion ? (
+                          <div className="space-y-3">
+                            <p className="text-[13.5px] leading-6 text-ink-700">
+                              Confirma que el servicio se realizó. La empresa podrá dejar una reseña después de esta acción.
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <Button type="button" disabled={finalizando} onClick={finalizarServicio}>
+                                {finalizando ? 'Guardando…' : 'Confirmar finalización'}
+                              </Button>
+                              <Button type="button" variant="outline" disabled={finalizando} onClick={() => setConfirmarFinalizacion(false)}>
+                                Cancelar
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <Button type="button" variant="outline" onClick={() => setConfirmarFinalizacion(true)}>
+                            <Check aria-hidden="true" />
+                            Marcar servicio como completado
+                          </Button>
+                        )}
+                        {errorFinalizacion && <p role="alert" className="mt-2 text-sm text-destructive">{errorFinalizacion}</p>}
                       </div>
                     )}
-                  </dl>
-                  {puedeFinalizar && (
-                    <div className="mt-3 rounded-xl border border-line/70 bg-surface/50 p-4">
-                      {confirmarFinalizacion ? (
-                        <div className="space-y-3">
-                          <p className="text-sm leading-6 text-ink-700">
-                            Confirma que el servicio se realizó. La empresa podrá dejar una reseña después de esta acción.
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            <Button type="button" size="lg" disabled={finalizando} onClick={finalizarServicio}>
-                              {finalizando ? 'Guardando…' : 'Confirmar finalización'}
-                            </Button>
-                            <Button type="button" variant="outline" size="lg" disabled={finalizando} onClick={() => setConfirmarFinalizacion(false)}>
-                              Cancelar
-                            </Button>
+                  </Bloque>
+                )}
+
+                {mostrarContacto && (
+                  <Bloque id="detalle-contacto-titulo" titulo="Contacto liberado" icono={UserRoundCheck}>
+                    {sinDatosContacto ? (
+                      <p className="text-[13.5px] leading-6 text-ink-900">{FALLBACK_CONTACTO}</p>
+                    ) : (
+                      <dl className="flex flex-col gap-2">
+                        <div className="flex items-start gap-2">
+                          <Mail className="mt-0.5 size-4 shrink-0 text-ink-500" aria-hidden="true" />
+                          <div className="min-w-0">
+                            <dt className="text-[12px] text-ink-500">Correo empresarial</dt>
+                            <dd className="break-all text-[13.5px] font-semibold text-ink-900">
+                              {correoEmpresa ? <a href={`mailto:${correoEmpresa}`} className="hover:underline">{correoEmpresa}</a> : FALLBACK_CONTACTO}
+                            </dd>
                           </div>
                         </div>
-                      ) : (
-                        <Button type="button" variant="outline" size="lg" onClick={() => setConfirmarFinalizacion(true)}>
-                          Marcar servicio como completado
-                        </Button>
-                      )}
-                      {errorFinalizacion && <p role="alert" className="mt-2 text-sm text-red-700">{errorFinalizacion}</p>}
-                    </div>
-                  )}
-                </section>
-              )}
+                        <div className="flex items-start gap-2">
+                          <Phone className="mt-0.5 size-4 shrink-0 text-ink-500" aria-hidden="true" />
+                          <div className="min-w-0">
+                            <dt className="text-[12px] text-ink-500">Teléfono empresarial</dt>
+                            <dd className="text-[13.5px] font-semibold text-ink-900">
+                              {telefonoEmpresa ? <a href={`tel:${telefonoEmpresa.replace(/\s+/g, '')}`} className="hover:underline">{telefonoEmpresa}</a> : FALLBACK_CONTACTO}
+                            </dd>
+                          </div>
+                        </div>
+                      </dl>
+                    )}
+                    {solicitud.contactoLiberadoAt && (
+                      <p className="mt-2 text-[12px] text-ink-500">Liberado el {formatFecha(solicitud.contactoLiberadoAt.slice(0, 10))}</p>
+                    )}
+                  </Bloque>
+                )}
 
-              {mostrarContacto && (
-                <section aria-labelledby="detalle-contacto-titulo">
-                  <h3
-                    id="detalle-contacto-titulo"
-                    className="text-[11px] font-semibold uppercase tracking-wide text-ink-500"
-                  >
-                    Contacto liberado
-                  </h3>
-                  {sinDatosContacto ? (
-                    <p className="mt-2 rounded-xl border border-line/70 bg-surface/50 px-4 py-3 text-sm leading-6 text-ink-900">
-                      {FALLBACK_CONTACTO}
-                    </p>
-                  ) : (
-                    <dl className="mt-2 divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
-                      <Fila label="Correo empresarial" valor={correoEmpresa || FALLBACK_CONTACTO} />
-                      <Fila label="Teléfono empresarial" valor={telefonoEmpresa || FALLBACK_CONTACTO} />
+                <Bloque id="detalle-descripcion-titulo" titulo="Lo que necesita la empresa" icono={FileText}>
+                  <p className="whitespace-pre-wrap text-[13.5px] leading-6 text-ink-900">{solicitud.descripcion}</p>
+                </Bloque>
+                {solicitud.servicio.nombre && !hayDatosLaterales && (
+                  <Bloque id="detalle-servicio-titulo" titulo="Tu servicio" icono={Briefcase}>
+                    {solicitud.servicio.descripcion && (
+                      <p className="mb-1 text-[13px] leading-6 text-ink-700">{solicitud.servicio.descripcion}</p>
+                    )}
+                    <dl className="divide-y divide-line">
+                      <Dato label="Duración estimada">
+                        {solicitud.servicio.duracion_estimada_minutos === null
+                          ? '—'
+                          : formatDuracion(solicitud.servicio.duracion_estimada_minutos)}
+                      </Dato>
+                      <Dato label="Modalidad">{formatModalidad(solicitud.servicio.modalidad)}</Dato>
                     </dl>
-                  )}
-                </section>
-              )}
+                  </Bloque>
+                )}
+              </div>
             </div>
           )}
         </div>
 
         {mostrarAcciones && (
-          <footer className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-line/70 bg-card px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
+          <footer className="flex flex-col-reverse gap-2 border-t border-line bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-6">
+            <p className="mr-auto hidden text-[12.5px] text-ink-500 sm:block">Al aceptar, la empresa podrá ver tus datos de contacto.</p>
             {onRechazar && (
-              <Button type="button" variant="destructive" size="lg" onClick={() => onRechazar?.(solicitud!)}>
+              <Button type="button" variant="destructive" onClick={() => onRechazar?.(solicitud!)}>
+                <X aria-hidden="true" />
                 Rechazar solicitud
               </Button>
             )}
             {onAceptar && (
-              <Button type="button" size="lg" onClick={() => onAceptar?.(solicitud!)}>
+              <Button type="button" onClick={() => onAceptar?.(solicitud!)}>
+                <Check aria-hidden="true" />
                 Aceptar solicitud
               </Button>
             )}
@@ -328,4 +442,11 @@ export function DetalleSolicitudPanel({
       </div>
     </div>
   )
+}
+
+const ESTADO_CITA: Record<NonNullable<CollaboratorRequest['cita']>['estado'], string> = {
+  PROGRAMADA: 'Programada',
+  CONFIRMADA: 'Confirmada',
+  COMPLETADA: 'Completada',
+  CANCELADA: 'Cancelada',
 }
