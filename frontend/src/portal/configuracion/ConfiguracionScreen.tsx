@@ -1,6 +1,30 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Building2, Eye, EyeOff, TriangleAlert, UserRound, type LucideIcon } from 'lucide-react'
+import {
+  Bell,
+  Building2,
+  CalendarClock,
+  CreditCard,
+  Database,
+  Eye,
+  EyeOff,
+  FileText,
+  KeyRound,
+  Lightbulb,
+  Lock,
+  Mail,
+  MessagesSquare,
+  Moon,
+  Newspaper,
+  PencilLine,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+  TriangleAlert,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -158,16 +182,26 @@ export function ConfiguracionScreen() {
   const handleCambiarPwd = async () => {
     setPasswordError('')
     if (!pwd.actual || !pwd.nueva || pwd.nueva !== pwd.confirma || pwd.nueva.length < 12) {
-      setPasswordError('Revisa los campos de contrasena.')
+      setPasswordError('Revisa los campos de contraseña.')
       return
     }
     try {
       await changePassword(pwd.actual, pwd.nueva)
       await logout({ redirectTo: '/login?password_changed=1' })
     } catch (error) {
-      setPasswordError(error instanceof Error ? error.message : 'No pudimos cambiar la contrasena.')
+      setPasswordError(error instanceof Error ? error.message : 'No pudimos cambiar la contraseña.')
     }
   }
+
+
+  const filasNotificacion: { key: 'notificacionesInternas' | 'notificacionesCorreo' | 'recordatoriosTributarios' | 'notificacionesContacto' | 'notificacionesSuscripcion'; titulo: string; detalle: string; icono: LucideIcon }[] = [
+    { key: 'notificacionesInternas', titulo: 'Notificaciones internas', detalle: 'Avisos en la campana dentro de SAFE.', icono: Bell },
+    { key: 'notificacionesCorreo', titulo: 'Notificaciones por correo', detalle: `Copias de los avisos importantes en ${user.correo}.`, icono: Mail },
+    { key: 'recordatoriosTributarios', titulo: 'Alertas tributarias', detalle: 'Vencimientos de obligaciones con el SRI.', icono: CalendarClock },
+    { key: 'notificacionesContacto', titulo: 'Solicitudes y contacto', detalle: 'Respuestas de profesionales del Marketplace.', icono: MessagesSquare },
+    { key: 'notificacionesSuscripcion', titulo: 'Suscripción y pagos', detalle: 'Renovaciones, cobros y cambios de plan.', icono: CreditCard },
+  ]
+  const iniciales = `${user.nombres.trim().charAt(0)}${user.apellidos.trim().charAt(0)}`.toUpperCase()
 
   return (
     <section className="flex flex-col gap-4.5 pb-4">
@@ -178,305 +212,424 @@ export function ConfiguracionScreen() {
         </p>
       </div>
 
-      <Card as="section" padding="lg">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[16px] font-semibold text-ink-900">Cuenta</h2>
-          <Button variant="outline" onClick={() => navigate('/app/configuracion/cuenta')}>
-            Editar cuenta
-          </Button>
-        </div>
-        <dl className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          <div>
-            <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">Nombres</dt>
-            <dd className="mt-1 break-words text-[13.5px] text-ink-900">{user.nombres}</dd>
-          </div>
-          <div>
-            <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">Apellidos</dt>
-            <dd className="mt-1 break-words text-[13.5px] text-ink-900">{user.apellidos}</dd>
-          </div>
-          <div>
-            <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">
-              Correo electrónico
-            </dt>
-            <dd className="mt-1 break-all text-[13.5px] text-ink-900">{user.correo}</dd>
-          </div>
-        </dl>
-      </Card>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
+        <IndiceSecciones />
 
-      <Card as="section" padding="lg">
-        <h2 className="text-[16px] font-semibold text-ink-900">Seguridad</h2>
-        <div className="mt-3.5 border-b border-line-soft pb-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink-900">Autenticacion en dos pasos (2FA)<AyudaConfiguracionEmpresa tema="Autenticación en dos pasos" texto={AYUDA_CONFIGURACION.autenticacion} /></p>
-              <p className="mt-1 text-[12.5px] text-ink-500">
-                {user.mfaHabilitado ? 'Protegida con una aplicacion TOTP.' : 'Usa una aplicacion autenticadora para proteger el inicio de sesion.'}
-              </p>
-            </div>
-            {user.mfaHabilitado ? (
-              <Button variant="outline" onClick={() => { setMfaMode('disable'); setMfaError('') }}>
-                Desactivar 2FA
-              </Button>
-            ) : null}
-          </div>
-          {!user.mfaHabilitado && !mfaSetupData ? (
-            <div className="mt-3 flex max-w-md flex-wrap items-end gap-2">
-              <div className="min-w-56 flex-1">
-                <div className="flex items-center gap-1.5"><Label htmlFor="mfa-current-password">Confirma tu contrasena actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
-                <Input id="mfa-current-password" type="password" autoComplete="current-password" value={mfaPassword} onChange={(event) => setMfaPassword(event.target.value)} />
-              </div>
-              <Button onClick={() => void iniciarMfa()} disabled={mfaBusy || !mfaPassword}>
-                {mfaBusy ? 'Preparando…' : 'Configurar 2FA'}
-              </Button>
-            </div>
-          ) : null}
-          {mfaSetupData ? (
-            <div className="mt-3 max-w-xl rounded-lg bg-surface p-3.5">
-              <p className="text-sm font-semibold">Agrega SAFE a tu aplicacion autenticadora</p>
-              <p className="mt-1 text-xs text-ink-700">Ingresa esta clave manualmente y confirma con el codigo de seis digitos.</p>
-              <code className="mt-2 block break-all rounded bg-white p-2 text-sm">{mfaSetupData.secret}</code>
-              <div className="mt-3 flex items-center gap-1.5"><Label htmlFor="mfa-enable-code">Codigo de autenticacion</Label><AyudaConfiguracionEmpresa tema="Código de autenticación" texto={AYUDA_CONFIGURACION.codigoAutenticacion} /></div>
-              <Input id="mfa-enable-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} />
-              <div className="mt-3 flex gap-2">
-                <Button onClick={() => void confirmarMfa()} disabled={mfaBusy || mfaCode.length !== 6}>Activar y volver a iniciar sesion</Button>
-                <Button variant="outline" onClick={() => { setMfaSetupData(null); setMfaMode(null); setMfaCode('') }}>Cancelar</Button>
-              </div>
-            </div>
-          ) : null}
-          {user.mfaHabilitado && mfaMode === 'disable' ? (
-            <div className="mt-3 max-w-md space-y-2 rounded-lg bg-surface p-3.5">
-              <div className="flex items-center gap-1.5"><Label htmlFor="mfa-disable-code">Codigo de autenticacion</Label><AyudaConfiguracionEmpresa tema="Código de autenticación" texto={AYUDA_CONFIGURACION.codigoAutenticacion} /></div>
-              <Input id="mfa-disable-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} />
-              <div className="flex items-center gap-1.5"><Label htmlFor="mfa-disable-password">Contrasena actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
-              <Input id="mfa-disable-password" type="password" autoComplete="current-password" value={mfaPassword} onChange={(event) => setMfaPassword(event.target.value)} />
-              <div className="flex gap-2">
-                <Button variant="destructive" onClick={() => void confirmarMfa()} disabled={mfaBusy || mfaCode.length !== 6 || !mfaPassword}>Desactivar y volver a iniciar sesion</Button>
-                <Button variant="outline" onClick={() => { setMfaMode(null); setMfaCode(''); setMfaPassword('') }}>Cancelar</Button>
-              </div>
-            </div>
-          ) : null}
-          {mfaError ? <p role="alert" className="mt-2 text-sm text-red-700">{mfaError}</p> : null}
-        </div>
-
-        <h3 className="mt-4 text-sm font-semibold text-ink-900">Cambiar contraseña</h3>
-        <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          <div>
-            <div className="flex items-center gap-1.5"><Label htmlFor="pwd-actual">Contraseña actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
-            <Input
-              id="pwd-actual"
-              type={pwdVisible ? 'text' : 'password'}
-              value={pwd.actual}
-              onChange={(e) => setPwd((p) => ({ ...p, actual: e.target.value }))}
-              className="mt-1.5"
-            />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5"><Label htmlFor="pwd-nueva">Contraseña nueva</Label><AyudaConfiguracionEmpresa tema="Contraseña nueva" texto={AYUDA_CONFIGURACION.contrasenaNueva} /></div>
-            <Input
-              id="pwd-nueva"
-              type={pwdVisible ? 'text' : 'password'}
-              value={pwd.nueva}
-              onChange={(e) => setPwd((p) => ({ ...p, nueva: e.target.value }))}
-              className="mt-1.5"
-            />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5"><Label htmlFor="pwd-confirma">Confirma contraseña nueva</Label><AyudaConfiguracionEmpresa tema="Confirmar contraseña nueva" texto={AYUDA_CONFIGURACION.confirmarContrasena} /></div>
-            <Input
-              id="pwd-confirma"
-              type={pwdVisible ? 'text' : 'password'}
-              value={pwd.confirma}
-              onChange={(e) => setPwd((p) => ({ ...p, confirma: e.target.value }))}
-              className="mt-1.5"
-            />
-          </div>
-        </div>
-        {errorPwd && (
-          <p role="alert" className="mt-2.5 text-[12.5px] font-semibold text-destructive">
-            {errorPwd}
-          </p>
-        )}
-        {passwordError ? <p role="alert" className="mt-2.5 text-sm text-red-700">{passwordError}</p> : null}
-        <div className="mt-3.5 flex flex-wrap gap-2.5">
-          <Button onClick={() => void handleCambiarPwd()}>Cambiar contraseña</Button>
-          <Button variant="outline" type="button" onClick={() => setPwdVisible((v) => !v)}>
-            {pwdVisible ? (
-              <>
-                <EyeOff className="mr-1.5 h-4 w-4" aria-hidden="true" /> Ocultar contraseñas
-              </>
-            ) : (
-              <>
-                <Eye className="mr-1.5 h-4 w-4" aria-hidden="true" /> Mostrar contraseñas
-              </>
-            )}
-          </Button>
-        </div>
-      </Card>
-
-      <Card as="section" padding="lg">
-        <h2 className="text-[16px] font-semibold text-ink-900">Notificaciones</h2>
-        {preferenciasError ? <p role="alert" className="mt-2 text-sm text-red-700">{preferenciasError}</p> : null}
-        <div className="mt-3.5 flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-3.5">
-            <p className="text-[13.5px] font-semibold text-ink-900">Notificaciones internas</p>
-            <Switch
-              checked={savedPreferences.notificacionesInternas}
-              onCheckedChange={() => guardarPreferencia('notificacionesInternas', !savedPreferences.notificacionesInternas)}
-              label="Notificaciones internas"
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-3.5">
-            <p className="text-[13.5px] font-semibold text-ink-900">Notificaciones por correo</p>
-            <Switch
-              checked={savedPreferences.notificacionesCorreo}
-              onCheckedChange={() => guardarPreferencia('notificacionesCorreo', !savedPreferences.notificacionesCorreo)}
-              label="Notificaciones por correo"
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-3.5">
-            <p className="text-[13.5px] text-ink-900">Alertas tributarias</p>
-            <Switch
-              checked={savedPreferences.recordatoriosTributarios}
-              onCheckedChange={() => guardarPreferencia('recordatoriosTributarios', !savedPreferences.recordatoriosTributarios)}
-              label="Alertas tributarias"
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-3.5">
-            <p className="text-[13.5px] text-ink-900">Solicitudes y contacto</p>
-            <Switch
-              checked={savedPreferences.notificacionesContacto}
-              onCheckedChange={() => guardarPreferencia('notificacionesContacto', !savedPreferences.notificacionesContacto)}
-              label="Solicitudes y contacto"
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-3.5">
-            <p className="text-[13.5px] text-ink-900">Suscripción y pagos</p>
-            <Switch
-              checked={savedPreferences.notificacionesSuscripcion}
-              onCheckedChange={() => guardarPreferencia('notificacionesSuscripcion', !savedPreferences.notificacionesSuscripcion)}
-              label="Suscripción y pagos"
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="flex items-center gap-1.5 text-[13.5px] text-ink-900">Resumen de actividad<AyudaConfiguracionEmpresa tema="Frecuencia de resumen" texto={AYUDA_CONFIGURACION.frecuenciaResumen} /></p>
-            </div>
-            <Select
-              value={savedPreferences.frecuenciaResumen}
-              onValueChange={(v) => guardarPreferencia('frecuenciaResumen', v as FrecuenciaResumen)}
-            >
-              <SelectTrigger className="w-[160px]" aria-label="Frecuencia de resumen">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {OPCIONES_RESUMEN.map((o) => (
-                  <SelectItem key={o.valor} value={o.valor}>
-                    {o.etiqueta}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </Card>
-
-      <Card as="section" padding="lg">
-        <h2 className="text-[16px] font-semibold text-ink-900">Preferencias</h2>
-        <div className="mt-3.5 flex flex-wrap items-end gap-5">
-          <div>
-            <div className="flex items-center gap-1.5"><Label htmlFor="cfg-tema">Tema</Label><AyudaConfiguracionEmpresa tema="Tema" texto={AYUDA_CONFIGURACION.tema} /></div>
-            <Select value={tema} onValueChange={(v) => setTema(v as 'claro' | 'oscuro')}>
-              <SelectTrigger id="cfg-tema" className="mt-1.5 w-[140px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="claro">Claro</SelectItem>
-                <SelectItem value="oscuro">Oscuro</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="mt-1.5 text-[11.5px] text-ink-500">Se guarda en este navegador</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <div>
-              <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink-900">Modo guiado<AyudaConfiguracionEmpresa tema="Modo guiado" texto={AYUDA_CONFIGURACION.modoGuiado} /></p>
-              <p className="mt-1 text-[11px] text-ink-500">Muestra ayudas contextuales en cada módulo.</p>
-            </div>
-            <Switch
-              checked={savedPreferences.modoGuiado}
-              onCheckedChange={() => guardarPreferencia('modoGuiado', !savedPreferences.modoGuiado)}
-              label="Modo guiado"
-            />
-          </div>
-        </div>
-      </Card>
-
-      <SuscripcionResumen modoTour={isReadOnlyTour} />
-
-      <section className="overflow-hidden rounded-xl border border-line bg-card">
-        <h2 className="border-b border-line-soft px-4.5 py-4 text-[16px] font-semibold text-ink-900">
-          Privacidad y legal
-        </h2>
-        <Accordion
-          type="single"
-          collapsible
-          className="px-4.5"
-          value={documentoAbierto ?? undefined}
-          onValueChange={(v) => setDocumentoAbierto(v || null)}
-        >
-          {DOCUMENTOS_LEGALES.map((doc) => (
-            <AccordionItem key={doc.id} value={doc.id}>
-              <AccordionTrigger className="text-left text-sm font-medium text-ink-900">
-                {doc.titulo}
-              </AccordionTrigger>
-              <AccordionContent className="text-sm text-ink-700">
-                <p>{doc.descripcion}</p>
-                {doc.href && (
-                  <a
-                    href={doc.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 inline-block font-semibold text-navy-600 hover:underline"
+        <div className="flex min-w-0 flex-col gap-4.5">
+          <Card as="section" padding="lg" id="cfg-cuenta" aria-labelledby="cfg-cuenta-titulo" className="scroll-mt-24">
+            <div className="flex flex-wrap items-center gap-4">
+              <span
+                aria-hidden="true"
+                className="grid size-14 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-navy-500 to-navy-700 font-display text-[18px] font-bold text-white shadow-[var(--shadow-card)]"
+              >
+                {iniciales}
+              </span>
+              <div className="min-w-[12rem] flex-1">
+                <h2 id="cfg-cuenta-titulo" className="sr-only">Cuenta</h2>
+                <p className="text-[18px] font-bold leading-tight text-ink-900">
+                  {user.nombres} {user.apellidos}
+                </p>
+                <p className="mt-0.5 break-all text-[13.5px] text-ink-700">{user.correo}</p>
+                <p className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] font-semibold">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-navy-500/10 px-2 py-0.5 text-navy-600 dark:text-navy-100">
+                    <Building2 className="size-3.5" aria-hidden="true" />
+                    {empresaActiva.nombre}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
+                      user.mfaHabilitado
+                        ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand'
+                        : 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand'
+                    }`}
                   >
-                    Ver documento completo →
-                  </a>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-      </section>
+                    {user.mfaHabilitado ? <ShieldCheck className="size-3.5" aria-hidden="true" /> : <ShieldAlert className="size-3.5" aria-hidden="true" />}
+                    {user.mfaHabilitado ? '2FA activa' : 'Sin 2FA'}
+                  </span>
+                </p>
+              </div>
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => navigate('/app/configuracion/cuenta')}>
+                <PencilLine aria-hidden="true" /> Editar cuenta
+              </Button>
+            </div>
+            <dl className="sr-only">
+              <dt>Nombres</dt>
+              <dd>{user.nombres}</dd>
+              <dt>Apellidos</dt>
+              <dd>{user.apellidos}</dd>
+              <dt>Correo electrónico</dt>
+              <dd>{user.correo}</dd>
+            </dl>
+          </Card>
 
-      <section aria-labelledby="opciones-avanzadas" className="overflow-hidden rounded-xl border border-line bg-card">
-        <header className="border-b border-line-soft px-4.5 py-4">
-          <h2 id="opciones-avanzadas" className="text-[16px] font-semibold text-ink-900">Opciones avanzadas</h2>
-          <p className="mt-0.5 text-[13px] text-ink-500">Descarga tus datos o solicita el cierre de tu cuenta.</p>
-        </header>
-        <div className="divide-y divide-line-soft">
-          <FilaAvanzada
-            icono={Building2}
-            titulo="Datos de la empresa"
-            descripcion={`Descarga la información de ${empresaActiva.nombre} en un archivo que puedes abrir o guardar.`}
-          >
-            <CompanyDataExport />
-          </FilaAvanzada>
-          <FilaAvanzada
-            icono={UserRound}
-            titulo="Mis datos personales"
-            descripcion="Descarga una copia de tu perfil y los datos de tu cuenta."
-          >
-            <AccountDataExport deshabilitado={isReadOnlyTour} />
-          </FilaAvanzada>
-          <FilaAvanzada
-            icono={TriangleAlert}
-            titulo="Eliminar cuenta"
-            descripcion="Envía una solicitud para cerrar tu cuenta. El equipo de SAFE la revisa antes de borrar tus datos."
-            peligro
-          >
-            <SolicitudEliminacionCuenta deshabilitado={isReadOnlyTour} />
-          </FilaAvanzada>
+          <Card as="section" padding="lg" id="cfg-seguridad" aria-labelledby="cfg-seguridad-titulo" className="scroll-mt-24">
+            <EncabezadoSeccion id="cfg-seguridad-titulo" icono={Lock} titulo="Seguridad" detalle="Protege el acceso a tu cuenta." />
+            <div className="mt-4 rounded-xl border border-line p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={`grid size-9 shrink-0 place-items-center rounded-full ${
+                      user.mfaHabilitado
+                        ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand'
+                        : 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand'
+                    }`}
+                  >
+                    {user.mfaHabilitado ? <ShieldCheck className="size-4.5" /> : <ShieldAlert className="size-4.5" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-[14px] font-semibold text-ink-900">
+                      Autenticación en dos pasos (2FA)
+                      <AyudaConfiguracionEmpresa tema="Autenticación en dos pasos" texto={AYUDA_CONFIGURACION.autenticacion} />
+                    </p>
+                    <p className="mt-0.5 text-[12.5px] text-ink-500">
+                      {user.mfaHabilitado ? 'Protegida con una aplicación TOTP.' : 'Usa una aplicación autenticadora para proteger el inicio de sesión.'}
+                    </p>
+                  </div>
+                </div>
+                {user.mfaHabilitado ? (
+                  <Button variant="outline" onClick={() => { setMfaMode('disable'); setMfaError('') }}>
+                    Desactivar 2FA
+                  </Button>
+                ) : null}
+              </div>
+              {!user.mfaHabilitado && !mfaSetupData ? (
+                <div className="mt-3.5 flex max-w-lg flex-wrap items-end gap-2">
+                  <div className="min-w-56 flex-1">
+                    <div className="flex items-center gap-1.5"><Label htmlFor="mfa-current-password">Confirma tu contraseña actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
+                    <Input id="mfa-current-password" type="password" autoComplete="current-password" value={mfaPassword} onChange={(event) => setMfaPassword(event.target.value)} className="mt-1.5" />
+                  </div>
+                  <Button onClick={() => void iniciarMfa()} disabled={mfaBusy || !mfaPassword}>
+                    {mfaBusy ? 'Preparando…' : 'Configurar 2FA'}
+                  </Button>
+                </div>
+              ) : null}
+              {mfaSetupData ? (
+                <div className="mt-3.5 max-w-xl rounded-lg bg-surface p-3.5">
+                  <p className="text-sm font-semibold text-ink-900">Agrega SAFE a tu aplicación autenticadora</p>
+                  <p className="mt-1 text-xs text-ink-700">Ingresa esta clave manualmente y confirma con el código de seis dígitos.</p>
+                  <code className="mt-2 block break-all rounded bg-card p-2 text-sm text-ink-900">{mfaSetupData.secret}</code>
+                  <div className="mt-3 flex items-center gap-1.5"><Label htmlFor="mfa-enable-code">Código de autenticación</Label><AyudaConfiguracionEmpresa tema="Código de autenticación" texto={AYUDA_CONFIGURACION.codigoAutenticacion} /></div>
+                  <Input id="mfa-enable-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} className="mt-1.5" />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button onClick={() => void confirmarMfa()} disabled={mfaBusy || mfaCode.length !== 6}>Activar y volver a iniciar sesión</Button>
+                    <Button variant="outline" onClick={() => { setMfaSetupData(null); setMfaMode(null); setMfaCode('') }}>Cancelar</Button>
+                  </div>
+                </div>
+              ) : null}
+              {user.mfaHabilitado && mfaMode === 'disable' ? (
+                <div className="mt-3.5 max-w-md space-y-2 rounded-lg bg-surface p-3.5">
+                  <div className="flex items-center gap-1.5"><Label htmlFor="mfa-disable-code">Código de autenticación</Label><AyudaConfiguracionEmpresa tema="Código de autenticación" texto={AYUDA_CONFIGURACION.codigoAutenticacion} /></div>
+                  <Input id="mfa-disable-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} />
+                  <div className="flex items-center gap-1.5"><Label htmlFor="mfa-disable-password">Contraseña actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
+                  <Input id="mfa-disable-password" type="password" autoComplete="current-password" value={mfaPassword} onChange={(event) => setMfaPassword(event.target.value)} />
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="destructive" onClick={() => void confirmarMfa()} disabled={mfaBusy || mfaCode.length !== 6 || !mfaPassword}>Desactivar y volver a iniciar sesión</Button>
+                    <Button variant="outline" onClick={() => { setMfaMode(null); setMfaCode(''); setMfaPassword('') }}>Cancelar</Button>
+                  </div>
+                </div>
+              ) : null}
+              {mfaError ? <p role="alert" className="mt-2 text-sm text-destructive">{mfaError}</p> : null}
+            </div>
+
+            <div className="mt-4 rounded-xl border border-line p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-[14px] font-semibold text-ink-900">
+                  <KeyRound className="size-4 text-ink-500" aria-hidden="true" />
+                  Cambiar contraseña
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPwdVisible((v) => !v)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100"
+                >
+                  {pwdVisible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                  {pwdVisible ? 'Ocultar contraseñas' : 'Mostrar contraseñas'}
+                </button>
+              </div>
+              <p className="mt-1 text-[12.5px] text-ink-500">Al menos 12 caracteres. Después de cambiarla volverás a iniciar sesión.</p>
+              <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                <div>
+                  <div className="flex items-center gap-1.5"><Label htmlFor="pwd-actual">Contraseña actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
+                  <Input id="pwd-actual" type={pwdVisible ? 'text' : 'password'} autoComplete="current-password" value={pwd.actual} onChange={(e) => setPwd((p) => ({ ...p, actual: e.target.value }))} className="mt-1.5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5"><Label htmlFor="pwd-nueva">Contraseña nueva</Label><AyudaConfiguracionEmpresa tema="Contraseña nueva" texto={AYUDA_CONFIGURACION.contrasenaNueva} /></div>
+                  <Input id="pwd-nueva" type={pwdVisible ? 'text' : 'password'} autoComplete="new-password" value={pwd.nueva} onChange={(e) => setPwd((p) => ({ ...p, nueva: e.target.value }))} className="mt-1.5" />
+                  {pwd.nueva && (
+                    <p className={`mt-1 text-[11.5px] font-semibold ${pwd.nueva.length >= 12 ? 'text-emerald-deep dark:text-emerald-brand' : 'text-ink-500'}`}>
+                      {pwd.nueva.length >= 12 ? '✓ Longitud suficiente' : `${12 - pwd.nueva.length} caracteres más`}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5"><Label htmlFor="pwd-confirma">Confirma contraseña nueva</Label><AyudaConfiguracionEmpresa tema="Confirmar contraseña nueva" texto={AYUDA_CONFIGURACION.confirmarContrasena} /></div>
+                  <Input id="pwd-confirma" type={pwdVisible ? 'text' : 'password'} autoComplete="new-password" value={pwd.confirma} onChange={(e) => setPwd((p) => ({ ...p, confirma: e.target.value }))} className="mt-1.5" />
+                  {pwd.confirma && (
+                    <p className={`mt-1 text-[11.5px] font-semibold ${pwd.confirma === pwd.nueva ? 'text-emerald-deep dark:text-emerald-brand' : 'text-destructive'}`}>
+                      {pwd.confirma === pwd.nueva ? '✓ Coinciden' : 'No coinciden'}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {errorPwd && (
+                <p role="alert" className="mt-2.5 text-[12.5px] font-semibold text-destructive">
+                  {errorPwd}
+                </p>
+              )}
+              {passwordError ? <p role="alert" className="mt-2.5 text-sm text-destructive">{passwordError}</p> : null}
+              <Button className="mt-3.5" onClick={() => void handleCambiarPwd()}>Cambiar contraseña</Button>
+            </div>
+          </Card>
+
+          <Card as="section" padding="lg" id="cfg-notificaciones" aria-labelledby="cfg-notificaciones-titulo" className="scroll-mt-24">
+            <EncabezadoSeccion id="cfg-notificaciones-titulo" icono={Bell} titulo="Notificaciones" detalle="Elige qué avisos recibes y por dónde." />
+            {preferenciasError ? <p role="alert" className="mt-2 text-sm text-destructive">{preferenciasError}</p> : null}
+            <ul className="mt-3 flex flex-col divide-y divide-line">
+              {filasNotificacion.map(({ key, titulo, detalle, icono: Icono }) => (
+                <li key={key} className="flex items-center gap-3 py-3">
+                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-ink-700">
+                    <Icono className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-semibold text-ink-900">{titulo}</p>
+                    <p className="text-[12.5px] text-ink-500">{detalle}</p>
+                  </div>
+                  <Switch
+                    checked={savedPreferences[key]}
+                    onCheckedChange={() => guardarPreferencia(key, !savedPreferences[key])}
+                    label={titulo}
+                  />
+                </li>
+              ))}
+              <li className="flex flex-wrap items-center gap-3 py-3">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-ink-700">
+                  <Newspaper className="size-4" />
+                </span>
+                <div className="min-w-[11rem] flex-1">
+                  <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink-900">Resumen de actividad<AyudaConfiguracionEmpresa tema="Frecuencia de resumen" texto={AYUDA_CONFIGURACION.frecuenciaResumen} /></p>
+                  <p className="text-[12.5px] text-ink-500">Un correo con lo más importante de tu empresa.</p>
+                </div>
+                <Select
+                  value={savedPreferences.frecuenciaResumen}
+                  onValueChange={(v) => guardarPreferencia('frecuenciaResumen', v as FrecuenciaResumen)}
+                >
+                  <SelectTrigger className="ml-11 w-[calc(100%-2.75rem)] sm:ml-0 sm:w-[150px]" aria-label="Frecuencia de resumen">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OPCIONES_RESUMEN.map((o) => (
+                      <SelectItem key={o.valor} value={o.valor}>
+                        {o.etiqueta}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </li>
+            </ul>
+          </Card>
+
+          <Card as="section" padding="lg" id="cfg-preferencias" aria-labelledby="cfg-preferencias-titulo" className="scroll-mt-24">
+            <EncabezadoSeccion id="cfg-preferencias-titulo" icono={SlidersHorizontal} titulo="Preferencias" detalle="Cómo se ve y se comporta SAFE para ti." />
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="rounded-xl border border-line p-4">
+                <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink-900" id="cfg-tema-label">
+                  Tema<AyudaConfiguracionEmpresa tema="Tema" texto={AYUDA_CONFIGURACION.tema} />
+                </p>
+                <div role="radiogroup" aria-labelledby="cfg-tema-label" className="mt-2.5 grid grid-cols-2 gap-2">
+                  {([
+                    { valor: 'claro', etiqueta: 'Claro', icono: Sun },
+                    { valor: 'oscuro', etiqueta: 'Oscuro', icono: Moon },
+                  ] as const).map(({ valor, etiqueta, icono: Icono }) => {
+                    const activo = tema === valor
+                    return (
+                      <button
+                        key={valor}
+                        type="button"
+                        role="radio"
+                        aria-checked={activo}
+                        onClick={() => setTema(valor)}
+                        className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 ${
+                          activo
+                            ? 'border-navy-600 bg-navy-600 text-white'
+                            : 'border-line bg-card text-ink-700 hover:border-ink-500'
+                        }`}
+                      >
+                        <Icono className="size-4" aria-hidden="true" />
+                        {etiqueta}
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="mt-2 text-[11.5px] text-ink-500">Se guarda en este navegador.</p>
+              </div>
+              <div className="flex items-start gap-3 rounded-xl border border-line p-4">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand">
+                  <Lightbulb className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink-900">Modo guiado<AyudaConfiguracionEmpresa tema="Modo guiado" texto={AYUDA_CONFIGURACION.modoGuiado} /></p>
+                  <p className="mt-0.5 text-[12.5px] text-ink-500">Muestra ayudas (i) junto a cada dato para entender qué significa.</p>
+                </div>
+                <Switch
+                  checked={savedPreferences.modoGuiado}
+                  onCheckedChange={() => guardarPreferencia('modoGuiado', !savedPreferences.modoGuiado)}
+                  label="Modo guiado"
+                />
+              </div>
+            </div>
+          </Card>
+
+          <div id="cfg-suscripcion" className="scroll-mt-24">
+            <SuscripcionResumen modoTour={isReadOnlyTour} />
+          </div>
+
+          <section id="cfg-privacidad" aria-labelledby="cfg-privacidad-titulo" className="scroll-mt-24 overflow-hidden rounded-xl border border-line bg-card">
+            <div className="border-b border-line px-4.5 py-4">
+              <EncabezadoSeccion id="cfg-privacidad-titulo" icono={FileText} titulo="Privacidad y legal" detalle="Los documentos que rigen el uso de SAFE." />
+            </div>
+            <Accordion
+              type="single"
+              collapsible
+              className="px-4.5"
+              value={documentoAbierto ?? undefined}
+              onValueChange={(v) => setDocumentoAbierto(v || null)}
+            >
+              {DOCUMENTOS_LEGALES.map((doc) => (
+                <AccordionItem key={doc.id} value={doc.id}>
+                  <AccordionTrigger className="text-left text-sm font-medium text-ink-900">
+                    {doc.titulo}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-sm text-ink-700">
+                    <p>{doc.descripcion}</p>
+                    {doc.href && (
+                      <a
+                        href={doc.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 inline-block font-semibold text-navy-600 hover:underline dark:text-navy-100"
+                      >
+                        Ver documento completo →
+                      </a>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </section>
+
+          <section id="cfg-datos" aria-labelledby="opciones-avanzadas" className="scroll-mt-24 overflow-hidden rounded-xl border border-line bg-card">
+            <header className="border-b border-line px-4.5 py-4">
+              <EncabezadoSeccion id="opciones-avanzadas" icono={Database} titulo="Opciones avanzadas" detalle="Descarga tus datos o solicita el cierre de tu cuenta." />
+            </header>
+            <div className="divide-y divide-line">
+              <FilaAvanzada
+                icono={Building2}
+                titulo="Datos de la empresa"
+                descripcion={`Descarga la información de ${empresaActiva.nombre} en un archivo que puedes abrir o guardar.`}
+              >
+                <CompanyDataExport />
+              </FilaAvanzada>
+              <FilaAvanzada
+                icono={UserRound}
+                titulo="Mis datos personales"
+                descripcion="Descarga una copia de tu perfil y los datos de tu cuenta."
+              >
+                <AccountDataExport deshabilitado={isReadOnlyTour} />
+              </FilaAvanzada>
+              <FilaAvanzada
+                icono={TriangleAlert}
+                titulo="Eliminar cuenta"
+                descripcion="Envía una solicitud para cerrar tu cuenta. El equipo de SAFE la revisa antes de borrar tus datos."
+                peligro
+              >
+                <SolicitudEliminacionCuenta deshabilitado={isReadOnlyTour} />
+              </FilaAvanzada>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </section>
+  )
+}
+
+const SECCIONES: { id: string; etiqueta: string; icono: LucideIcon }[] = [
+  { id: 'cfg-cuenta', etiqueta: 'Cuenta', icono: UserRound },
+  { id: 'cfg-seguridad', etiqueta: 'Seguridad', icono: Lock },
+  { id: 'cfg-notificaciones', etiqueta: 'Notificaciones', icono: Bell },
+  { id: 'cfg-preferencias', etiqueta: 'Preferencias', icono: SlidersHorizontal },
+  { id: 'cfg-suscripcion', etiqueta: 'Suscripción', icono: CreditCard },
+  { id: 'cfg-privacidad', etiqueta: 'Privacidad y legal', icono: FileText },
+  { id: 'cfg-datos', etiqueta: 'Tus datos', icono: Database },
+]
+
+/** Índice de secciones: lateral y fijo en escritorio, en fila desplazable en móvil. Marca la sección visible. */
+function IndiceSecciones() {
+  const [activa, setActiva] = useState(SECCIONES[0]!.id)
+
+  useEffect(() => {
+    // La sección activa es la última cuyo borde superior ya pasó la franja superior de la pantalla.
+    const calcular = () => {
+      let actual = SECCIONES[0]!.id
+      for (const { id } of SECCIONES) {
+        const elemento = document.getElementById(id)
+        if (elemento && elemento.getBoundingClientRect().top <= 160) actual = id
+      }
+      // Al llegar al final, las últimas secciones no alcanzan la franja superior: marca la última.
+      const primera = document.getElementById(SECCIONES[0]!.id)?.getBoundingClientRect()
+      const ultima = document.getElementById(SECCIONES[SECCIONES.length - 1]!.id)?.getBoundingClientRect()
+      if (primera && ultima && primera.top < 0 && ultima.bottom <= window.innerHeight + 2) {
+        actual = SECCIONES[SECCIONES.length - 1]!.id
+      }
+      setActiva(actual)
+    }
+    calcular()
+    window.addEventListener('scroll', calcular, { capture: true, passive: true })
+    return () => window.removeEventListener('scroll', calcular, { capture: true })
+  }, [])
+
+  return (
+    <nav aria-label="Secciones de configuración" className="lg:sticky lg:top-24">
+      <ul className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
+        {SECCIONES.map(({ id, etiqueta, icono: Icono }) => {
+          const actual = activa === id
+          return (
+            <li key={id} className="shrink-0">
+              <a
+                href={`#${id}`}
+                aria-current={actual ? 'location' : undefined}
+                onClick={(evento) => {
+                  evento.preventDefault()
+                  setActiva(id)
+                  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }}
+                className={`flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 lg:rounded-lg lg:border-transparent lg:px-3 ${
+                  actual
+                    ? 'border-navy-600 bg-navy-600 text-white lg:bg-navy-500/10 lg:text-navy-700 dark:lg:text-white'
+                    : 'border-line bg-card text-ink-700 hover:text-ink-900 lg:bg-transparent lg:hover:bg-surface'
+                }`}
+              >
+                <Icono className="size-4 shrink-0" aria-hidden="true" />
+                {etiqueta}
+              </a>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
+function EncabezadoSeccion({ id, icono: Icono, titulo, detalle }: { id: string; icono: LucideIcon; titulo: string; detalle: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 dark:text-navy-100">
+        <Icono className="size-4.5" />
+      </span>
+      <div className="min-w-0">
+        <h2 id={id} className="text-[16px] font-semibold text-ink-900">{titulo}</h2>
+        <p className="mt-0.5 text-[13px] text-ink-500">{detalle}</p>
+      </div>
+    </div>
   )
 }
 
