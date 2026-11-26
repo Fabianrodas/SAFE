@@ -23,7 +23,7 @@ export function SolicitudPendienteCard({
 }) {
   const monto = montoLegible(solicitud.montoCotizado)
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-line bg-card">
+    <article className="relative overflow-hidden rounded-xl border border-line bg-surface/40">
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-amber-brand" />
       <div className="flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex items-start gap-3.5">

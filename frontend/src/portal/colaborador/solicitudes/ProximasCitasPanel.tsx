@@ -1,5 +1,6 @@
-import { CalendarDays, Link as LinkIcon, MapPin } from 'lucide-react'
+import { CalendarDays, Link as LinkIcon, MapPin, Settings2 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { formatModalidadEtiqueta } from '@/portal/colaborador/formato'
 import type { CollaboratorRequest } from './request-mapping'
 
@@ -53,7 +54,7 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
     .slice(0, 3)
 
   return (
-    <section aria-labelledby="proximas-citas-titulo" className="rounded-xl border border-line bg-card p-4 sm:p-5">
+    <section aria-labelledby="proximas-citas-titulo" className="flex h-full flex-col rounded-xl border border-line bg-card p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <CalendarDays aria-hidden="true" className="h-5 w-5 text-ink-500" />
@@ -132,6 +133,15 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
           })}
         </ol>
       )}
+      <div className="mt-auto pt-4">
+        <Link
+          to="/app/perfil/editar?seccion=disponibilidad"
+          className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line text-[13px] font-semibold text-ink-700 transition-colors hover:bg-surface"
+        >
+          <Settings2 className="size-4" aria-hidden="true" />
+          Ajustar disponibilidad
+        </Link>
+      </div>
     </section>
   )
 }
