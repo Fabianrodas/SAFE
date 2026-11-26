@@ -46,8 +46,8 @@ export function PortalLayout() {
           <aside
             role="status"
             className={`mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm sm:mx-6 lg:mx-8 ${
-              isReadOnlyTour && !isCompanyRegistration
-                ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-brand/30 dark:bg-card dark:text-ink-700'
+              isReadOnlyTour || isOnboarding
+                ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-brand/25 dark:bg-card dark:text-ink-900'
                 : 'border-amber-300 bg-amber-50 text-amber-950'
             }`}
           >

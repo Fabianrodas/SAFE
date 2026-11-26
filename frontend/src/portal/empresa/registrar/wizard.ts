@@ -45,6 +45,9 @@ export function validateStep3(draft: FormDraft) {
   if (!draft.contacto.telefono.trim()) errors.telefono = 'El teléfono es obligatorio.'
   if (!draft.representante.nombre.trim()) errors.representanteNombre = 'El nombre del representante es obligatorio.'
   if (!draft.representante.cedula.trim()) errors.representanteCedula = 'La cédula del representante es obligatoria.'
+  else if (!/^\d{10}$/.test(draft.representante.cedula.trim())) {
+    errors.representanteCedula = 'Ingresa los 10 dígitos de la cédula, sin espacios ni guiones.'
+  }
   if (!draft.ubicacion.provincia) errors.provincia = 'Selecciona una provincia.'
   if (!draft.ubicacion.ciudad.trim()) errors.ciudad = 'La ciudad es obligatoria.'
   if (!draft.ubicacion.direccion.trim()) errors.direccion = 'La dirección es obligatoria.'

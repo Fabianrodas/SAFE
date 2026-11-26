@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AlertCircle, X } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { Empresa } from '@/portal/types'
 import { useAuth } from '@/auth/AuthContext'
 import {
+  ApiRequestError,
   getCompanyOnboardingCatalogs,
   registerCompany,
   validateCompanyRuc,
@@ -25,6 +27,57 @@ import { PasoDatosGenerales } from './registrar/PasoDatosGenerales'
 import { PasoDatosFiscales } from './registrar/PasoDatosFiscales'
 import { PasoContacto } from './registrar/PasoContacto'
 import { PasoRevision } from './registrar/PasoRevision'
+
+const SERVER_FIELD_MAP: Record<string, { key: string; label: string; step: WizardStep }> = {
+  ruc: { key: 'ruc', label: 'RUC', step: 1 },
+  razon_social: { key: 'razonSocial', label: 'Razón social', step: 1 },
+  nombre_comercial: { key: 'nombre', label: 'Nombre comercial', step: 1 },
+  tipo_persona: { key: 'tipoContribuyente', label: 'Tipo de contribuyente', step: 1 },
+  estructura_societaria_id: { key: 'estructura', label: 'Estructura societaria', step: 1 },
+  fecha_constitucion: { key: 'fechaConstitucion', label: 'Fecha de constitución', step: 1 },
+  numero_empleados: { key: 'numeroEmpleados', label: 'Número de empleados', step: 1 },
+  regimen_tributario: { key: 'regimenTributario', label: 'Régimen tributario', step: 2 },
+  actividad_economica_id: { key: 'actividadEconomica', label: 'Actividad económica', step: 2 },
+  lleva_contabilidad: { key: 'obligadoContabilidad', label: 'Obligado a llevar contabilidad', step: 2 },
+  agente_retencion: { key: 'agenteRetencion', label: 'Agente de retención', step: 2 },
+  correo_empresarial: { key: 'correo', label: 'Correo', step: 3 },
+  telefono_empresarial: { key: 'telefono', label: 'Teléfono', step: 3 },
+  sitio_web: { key: 'sitioWeb', label: 'Sitio web', step: 3 },
+  'representante.nombre': { key: 'representanteNombre', label: 'Nombre del representante legal', step: 3 },
+  'representante.cedula': { key: 'representanteCedula', label: 'La cédula del representante', step: 3 },
+  provincia: { key: 'provincia', label: 'Provincia', step: 3 },
+  ciudad: { key: 'ciudad', label: 'Ciudad', step: 3 },
+  direccion: { key: 'direccion', label: 'Dirección', step: 3 },
+}
+
+const CEDULA_HELP = 'Ingresa los 10 dígitos de la cédula, sin espacios ni guiones.'
+
+function pasoDeErrores(errors: Record<string, string>): WizardStep {
+  const keys = Object.keys(errors)
+  if (keys.some((key) => ['razonSocial', 'nombre', 'ruc', 'fechaConstitucion', 'numeroEmpleados', 'estructura'].includes(key))) return 1
+  if (keys.some((key) => ['regimenTributario', 'actividadEconomica'].includes(key))) return 2
+  if (keys.length > 0) return 3
+  return 4
+}
+
+function erroresDeServidor(error: ApiRequestError) {
+  const errors: Record<string, string> = {}
+  const details: string[] = []
+  let firstStep: WizardStep | undefined
+  for (const [field, messages] of Object.entries(error.fieldErrors)) {
+    const mapped = SERVER_FIELD_MAP[field]
+    if (!mapped || !messages.length) continue
+    const detail = field === 'representante.cedula'
+      ? CEDULA_HELP
+      : messages[0] === 'El formato no es válido.'
+        ? 'Revisa el formato ingresado.'
+        : messages[0]
+    errors[mapped.key] = detail
+    firstStep ??= mapped.step
+    details.push(`${mapped.label}: ${detail}`)
+  }
+  return { errors, step: firstStep, message: details[0] ?? error.message }
+}
 
 export function EmpresaRegistrarScreen() {
   const navigate = useNavigate()
@@ -72,6 +125,7 @@ export function EmpresaRegistrarScreen() {
     setDraft((d) => ({ ...d, ubicacion: { ...d.ubicacion, ...patch } }))
 
   const handleNext = async () => {
+    setSubmitError('')
     if (!catalogs) {
       setCatalogError('Los catálogos son necesarios para continuar. Vuelve a intentar cargarlos.')
       return
@@ -104,6 +158,7 @@ export function EmpresaRegistrarScreen() {
   }
 
   const handleBack = () => {
+    setSubmitError('')
     if (step === 1) {
       navigate(empresas.length > 0 ? '/app/empresa' : '/app/dashboard')
       return
@@ -120,7 +175,7 @@ export function EmpresaRegistrarScreen() {
     }
     if (Object.keys(allErrors).length > 0) {
       setErrors(allErrors)
-      setStep(1)
+      setStep(pasoDeErrores(allErrors))
       return
     }
     if (!catalogs || submitting) return
@@ -187,7 +242,14 @@ export function EmpresaRegistrarScreen() {
       updateUser({ onboardingState: 'COMPLETADO', activeCompanyId: id })
       navigate('/app/dashboard')
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'No pudimos registrar la empresa. Intenta nuevamente.')
+      if (error instanceof ApiRequestError && Object.keys(error.fieldErrors).length > 0) {
+        const result = erroresDeServidor(error)
+        setErrors(result.errors)
+        if (result.step) setStep(result.step)
+        setSubmitError(result.message)
+      } else {
+        setSubmitError(error instanceof Error ? error.message : 'No pudimos registrar la empresa. Intenta nuevamente.')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -278,8 +340,26 @@ export function EmpresaRegistrarScreen() {
             </button>
           )}
         </div>
-        {submitError ? <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{submitError}</p> : null}
       </Card>
+      {submitError ? (
+        <div
+          data-testid="registro-empresa-toast"
+          role="alert"
+          aria-live="assertive"
+          className="fixed right-4 top-20 z-[110] flex w-[min(440px,calc(100vw-2rem))] items-start gap-3 rounded-xl border border-red-300 bg-white p-4 text-sm text-red-900 shadow-xl dark:border-red-400/30 dark:bg-card dark:text-ink-900"
+        >
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+          <p className="min-w-0 flex-1 font-semibold">{submitError}</p>
+          <button
+            type="button"
+            aria-label="Cerrar aviso"
+            onClick={() => setSubmitError('')}
+            className="rounded p-1 text-ink-600 hover:bg-surface"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
     </section>
   )
 }

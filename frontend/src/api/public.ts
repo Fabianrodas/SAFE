@@ -1222,12 +1222,13 @@ async function getCompanyOpenApiResponse<T>(
     const { data, error, response } = await read()
     if (!response.ok || error !== undefined) {
       const envelope = typeof error === 'object' && error !== null
-        ? (error as { error?: { message?: string; code?: string } }).error
+        ? (error as { error?: { message?: string; code?: string; field_errors?: Record<string, string[]> } }).error
         : undefined
       throw new ApiRequestError(
         envelope?.message ?? 'No pudimos completar la solicitud. Revisa los datos e intenta nuevamente.',
         envelope?.code ?? 'REQUEST_FAILED',
         response.status,
+        envelope?.field_errors,
       )
     }
     return data as T

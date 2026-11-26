@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import {
+  ApiRequestError,
   getCompanyOnboardingCatalogs,
   registerCompany,
   validateCompanyRuc,
@@ -67,11 +68,11 @@ async function completarPaso2(user: Usuario) {
   await user.click(screen.getAllByRole('button', { name: 'Sí' })[0])
 }
 
-async function completarPaso3(user: Usuario) {
+async function completarPaso3(user: Usuario, cedula = '1712345678') {
   await user.type(screen.getByLabelText('Correo'), 'info@andes.ec')
   await user.type(screen.getByLabelText('Teléfono'), '022345678')
   await user.type(screen.getByLabelText('Nombre del representante legal'), 'Ana Andrade')
-  await user.type(screen.getByLabelText('Cédula del representante'), '1712345678')
+  await user.type(screen.getByLabelText('Cédula del representante'), cedula)
   await elegir(user, 'Provincia', 'Pichincha')
   await user.type(screen.getByLabelText('Ciudad'), 'Quito')
   await user.type(screen.getByLabelText('Dirección'), 'Av. Amazonas 123')
@@ -159,6 +160,21 @@ describe('EmpresaRegistrarScreen', () => {
     expect(screen.getByRole('heading', { name: 'Datos generales' })).toBeInTheDocument()
   })
 
+  it('explica junto al campo si la cédula tiene menos de diez dígitos', async () => {
+    const user = await montarConCatalogos()
+    await completarPaso1(user)
+    await siguiente(user, 'Datos fiscales')
+    await completarPaso2(user)
+    await siguiente(user, 'Contacto y representante')
+    await completarPaso3(user, '123456789')
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(await screen.findByText('Ingresa los 10 dígitos de la cédula, sin espacios ni guiones.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Contacto y representante' })).toBeInTheDocument()
+    expect(registerCompany).not.toHaveBeenCalled()
+  }, 15_000)
+
   it('cambiar el tipo de contribuyente borra la estructura societaria elegida', async () => {
     const user = await montarConCatalogos()
     await completarPaso1(user)
@@ -228,6 +244,35 @@ describe('EmpresaRegistrarScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
     expect(await screen.findByRole('heading', { name: 'pantalla dashboard' })).toBeInTheDocument()
     expect(registerCompany).toHaveBeenCalledTimes(2)
+  }, 15_000)
+
+  it('muestra como toast el error específico y vuelve al campo rechazado por el servidor', async () => {
+    vi.mocked(registerCompany).mockRejectedValueOnce(new ApiRequestError(
+      'Revisa los datos enviados.',
+      'VALIDATION_ERROR',
+      422,
+      { 'representante.cedula': ['El formato no es válido.'] },
+    ))
+    const user = await montarConCatalogos()
+    await completarPaso1(user)
+    await siguiente(user, 'Datos fiscales')
+    await completarPaso2(user)
+    await siguiente(user, 'Contacto y representante')
+    await completarPaso3(user)
+    await siguiente(user, 'Revisión')
+
+    await user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
+
+    expect(await screen.findByRole('heading', { name: 'Contacto y representante' })).toBeInTheDocument()
+    expect(await screen.findByText('Ingresa los 10 dígitos de la cédula, sin espacios ni guiones.')).toBeInTheDocument()
+    const toast = screen.getByTestId('registro-empresa-toast')
+    expect(toast).toHaveAttribute('role', 'alert')
+    expect(toast).toHaveClass('fixed')
+    expect(toast).toHaveTextContent('La cédula del representante')
+    expect(screen.queryByText('Revisa los datos enviados.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cerrar aviso' })).toBeInTheDocument()
+    expect(registerCompany).toHaveBeenCalledTimes(1)
+    expect(portal.addEmpresa).not.toHaveBeenCalled()
   }, 15_000)
 
   it('Atrás en el paso 2 vuelve al paso 1 conservando los datos', async () => {
