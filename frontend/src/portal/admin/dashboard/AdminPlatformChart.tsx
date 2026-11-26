@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import type { AdminDashboardMetrics } from '@/api/public'
-import { RangeTabs, TrendChart } from '@/portal/viz'
+import { formatMesLargo, formatValor, RangeTabs, TrendChart } from '@/portal/viz'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { AYUDA_DASHBOARD_ADMIN } from './ayudas-campos'
-import { mesesVisibles } from './resumen'
+import { acumular, lecturaResumen, mesesVisibles } from './resumen'
 
 type Rango = '3' | '6' | '12'
 
@@ -13,31 +15,73 @@ const RANGOS: { id: Rango; etiqueta: string }[] = [
   { id: '12', etiqueta: '12 meses' },
 ]
 
-/** Registros y suscripciones por mes, con el mismo gráfico de barras de Empresa. */
+function Lectura({ titulo, valor, detalle }: { titulo: string; valor: string; detalle: React.ReactNode }) {
+  return (
+    <div className="py-3.5 first:pt-0 last:pb-0">
+      <dt className="text-[12.5px] font-semibold text-ink-700">{titulo}</dt>
+      <dd className="mt-1">
+        <span className="num block text-[24px] font-semibold leading-none text-ink-900">{valor}</span>
+        <span className="mt-1.5 block text-[12.5px] leading-snug text-ink-500">{detalle}</span>
+      </dd>
+    </div>
+  )
+}
+
+/**
+ * Crecimiento de la plataforma: curva acumulada de cuentas y suscripciones (cuánto creció y
+ * desde cuándo) y, al lado, las lecturas que la explican: este mes, conversión y mejor mes.
+ */
 export function AdminPlatformChart({ monthly }: { monthly: AdminDashboardMetrics['monthly'] }) {
-  const [rango, setRango] = useState<Rango>('6')
+  const [rango, setRango] = useState<Rango>('12')
   const meses = mesesVisibles(monthly, Number(rango))
+  const lectura = lecturaResumen(meses)
+  const Flecha = lectura.deltaRegistros === null || lectura.deltaRegistros === 0 ? Minus : lectura.deltaRegistros > 0 ? ArrowUpRight : ArrowDownRight
 
   return (
-    <div className="mt-5">
+    <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(16rem,1fr)]">
       <TrendChart
-        titulo="Resumen de la plataforma"
-        descripcion="Cuentas nuevas y suscripciones iniciadas por mes."
+        titulo="Crecimiento de la plataforma"
+        descripcion="Cuentas nuevas y suscripciones acumuladas en el periodo."
         periodos={meses.map((m) => m.month)}
         series={[
-          { id: 'registros', nombre: 'Registros', color: 'series-1', valores: meses.map((m) => m.registrations) },
-          { id: 'suscripciones', nombre: 'Suscripciones', color: 'series-2', valores: meses.map((m) => m.subscriptions) },
+          { id: 'registros', nombre: 'Cuentas', color: 'series-1', valores: acumular(meses.map((m) => m.registrations)) },
+          { id: 'suscripciones', nombre: 'Suscripciones', color: 'series-2', valores: acumular(meses.map((m) => m.subscriptions)) },
         ]}
         unidad="NUMERO"
-        forma="barras"
-        alto={220}
+        forma="area"
+        alto={240}
         acciones={
           <div className="flex items-center gap-2">
-            <AyudaInfo tema="Resumen de la plataforma" texto={AYUDA_DASHBOARD_ADMIN.resumen} />
+            <AyudaInfo tema="Crecimiento de la plataforma" texto={AYUDA_DASHBOARD_ADMIN.resumen} />
             <RangeTabs etiqueta="Rango del resumen" opciones={RANGOS} valor={rango} onCambio={setRango} />
           </div>
         }
       />
+      <AdminCard className="flex flex-col p-5" role="region" aria-labelledby="lecturas-resumen-titulo">
+        <h3 id="lecturas-resumen-titulo" className="text-[15px] font-semibold text-ink-900">Qué dice el periodo</h3>
+        <dl className="mt-3 divide-y divide-line">
+          <Lectura
+            titulo="Cuentas nuevas este mes"
+            valor={formatValor(lectura.registrosMes, 'NUMERO')}
+            detalle={lectura.deltaRegistros === null ? 'Sin mes anterior para comparar' : (
+              <span className="inline-flex items-center gap-1">
+                <Flecha className="size-3.5" aria-hidden="true" />
+                {lectura.deltaRegistros === 0 ? 'Igual que el mes anterior' : `${lectura.deltaRegistros > 0 ? '+' : '−'}${Math.abs(lectura.deltaRegistros)} frente al mes anterior`}
+              </span>
+            )}
+          />
+          <Lectura
+            titulo="Conversión a suscripción"
+            valor={lectura.conversion === null ? '—' : formatValor(lectura.conversion, 'PORCENTAJE')}
+            detalle={`${lectura.suscripcionesPeriodo} ${lectura.suscripcionesPeriodo === 1 ? 'suscripción' : 'suscripciones'} por ${lectura.registrosPeriodo} ${lectura.registrosPeriodo === 1 ? 'cuenta nueva' : 'cuentas nuevas'}`}
+          />
+          <Lectura
+            titulo="Mes con más cuentas nuevas"
+            valor={lectura.mejorMes ? formatValor(lectura.mejorMes.registrations, 'NUMERO') : '—'}
+            detalle={lectura.mejorMes ? formatMesLargo(lectura.mejorMes.month) : 'Aún no hay registros en el periodo'}
+          />
+        </dl>
+      </AdminCard>
     </div>
   )
 }

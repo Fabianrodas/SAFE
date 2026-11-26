@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
 import { getAdminApplications, getAdminDashboardMetrics, getAdminManagedCompanies } from '@/api/public'
 import { AdminDashboardScreen } from './AdminDashboardScreen'
-import { mesesVisibles } from './resumen'
+import { acumular, lecturaResumen, mesesVisibles } from './resumen'
 
 vi.mock('@/portal/PortalDataContext', () => ({
   usePortalData: () => ({ preferencias: { modoGuiado: false } }),
@@ -73,8 +73,8 @@ describe('AdminDashboardScreen aggregate metrics', () => {
     expect(tarjeta('Profesionales validados')).toHaveTextContent('Profesionales validados3')
     expect(screen.queryByText('1,248')).not.toBeInTheDocument()
     expect(screen.queryByText('+12% vs. mes anterior')).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Resumen de la plataforma' })).toBeVisible()
-    expect(screen.getByRole('radio', { name: '6 meses' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('region', { name: 'Crecimiento de la plataforma' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: '12 meses' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('renders zero totals and zero values for every month', async () => {
@@ -115,12 +115,26 @@ describe('Pendientes de revisar', () => {
   })
 })
 
+describe('lecturas del resumen', () => {
+  it('acumula y resume el periodo', () => {
+    expect(acumular([1, 0, 3])).toEqual([1, 1, 4])
+    const meses = [
+      { month: '2026-09', registrations: 0, subscriptions: 0 },
+      { month: '2026-10', registrations: 1, subscriptions: 0 },
+      { month: '2026-11', registrations: 4, subscriptions: 2 },
+    ]
+    expect(lecturaResumen(meses)).toMatchObject({ registrosMes: 4, deltaRegistros: 3, conversion: 0.4, mejorMes: meses[2] })
+    expect(lecturaResumen([meses[0]]).conversion).toBeNull()
+  })
+})
+
 describe('mesesVisibles', () => {
   it('quita los meses vacíos del inicio y deja al menos dos', () => {
     const mes = (month: string, registrations = 0) => ({ month, registrations, subscriptions: 0 })
     const datos = [mes('2026-01'), mes('2026-02'), mes('2026-03', 4), mes('2026-04')]
-    expect(mesesVisibles(datos, 12).map((m) => m.month)).toEqual(['2026-03', '2026-04'])
-    expect(mesesVisibles(datos, 3).map((m) => m.month)).toEqual(['2026-03', '2026-04'])
+    // Un mes en cero antes del primer movimiento, para que la curva acumulada arranque en cero.
+    expect(mesesVisibles(datos, 12).map((m) => m.month)).toEqual(['2026-02', '2026-03', '2026-04'])
+    expect(mesesVisibles(datos, 3).map((m) => m.month)).toEqual(['2026-02', '2026-03', '2026-04'])
     expect(mesesVisibles(datos.map((m) => ({ ...m, registrations: 0 })), 12)).toHaveLength(2)
     expect(mesesVisibles([mes('2026-01', 1), mes('2026-02')], 12)).toHaveLength(2)
   })
