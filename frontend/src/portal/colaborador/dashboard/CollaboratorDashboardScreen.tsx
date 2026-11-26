@@ -2,6 +2,7 @@ import { ArrowRight, CalendarCheck, CalendarDays, CheckCircle2, Eye, Inbox, Mess
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { Card } from '@/portal/components/Card'
+import { EstadoInicialColaborador } from '@/portal/components/EstadoInicialColaborador'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { KpiTile } from '@/portal/viz'
 import { agruparDisponibilidadPorDia } from '@/portal/colaborador/calculo'
@@ -69,6 +70,22 @@ export function CollaboratorDashboardScreen() {
   const diasConAtencion = disponibilidad.filter((d) => d.bloques.length > 0).length
   const cargando = ownDashboard.isLoading
   const pendientes = summary?.solicitudes_pendientes ?? 0
+
+  if (ownDashboard.sinPerfil || ownProfile.sinPerfil) {
+    return (
+      <section className="flex flex-col gap-5">
+        <header>
+          <h1 className="font-display text-[28px] font-bold leading-tight text-ink-900">
+            Hola, {user?.nombres.split(' ')[0]}
+          </h1>
+          <p className="mt-1 max-w-[62ch] text-[15px] leading-relaxed text-ink-700">
+            Te damos la bienvenida a SAFE. Así empiezas a recibir solicitudes de empresas.
+          </p>
+        </header>
+        <EstadoInicialColaborador />
+      </section>
+    )
+  }
 
   return (
     <section className="flex flex-col gap-5">

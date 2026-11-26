@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getMyCollaboratorDashboard, type CollaboratorDashboard } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
+import { esSinPerfil } from '@/portal/colaborador/sin-perfil'
 
 export function useOwnCollaboratorDashboard() {
   const { user } = useAuth()
@@ -11,6 +12,7 @@ export function useOwnCollaboratorDashboard() {
     key: string
     dashboard: CollaboratorDashboard | null
     error: string | null
+    sinPerfil?: boolean
   } | null>(null)
 
   useEffect(() => {
@@ -26,6 +28,7 @@ export function useOwnCollaboratorDashboard() {
             key,
             dashboard: null,
             error: cause instanceof Error ? cause.message : 'No se pudo cargar el dashboard.',
+            sinPerfil: esSinPerfil(cause),
           })
         }
       })
@@ -38,6 +41,7 @@ export function useOwnCollaboratorDashboard() {
     dashboard: matchingLoad?.dashboard ?? null,
     isLoading: user === null || (key !== null && matchingLoad === null),
     error: matchingLoad?.error ?? null,
+    sinPerfil: matchingLoad?.sinPerfil ?? false,
     reload,
   }
 }

@@ -6,6 +6,7 @@ import {
   type CollaboratorProfilePatch,
 } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
+import { esSinPerfil } from '@/portal/colaborador/sin-perfil'
 
 export function useOwnCollaboratorProfile() {
   const { user, updateUser } = useAuth()
@@ -16,6 +17,7 @@ export function useOwnCollaboratorProfile() {
     key: string
     profile: CollaboratorProfileDto | null
     error: string | null
+    sinPerfil?: boolean
   } | null>(null)
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function useOwnCollaboratorProfile() {
           const error = cause instanceof Error
             ? cause.message
             : 'No se pudo cargar tu perfil. Intenta nuevamente.'
-          setLoaded({ key: requestKey, profile: null, error })
+          setLoaded({ key: requestKey, profile: null, error, sinPerfil: esSinPerfil(cause) })
         }
       })
     return () => {
@@ -63,6 +65,7 @@ export function useOwnCollaboratorProfile() {
     profile: matchingLoad?.profile ?? null,
     isLoading: user === null || (requestKey !== null && matchingLoad === null),
     error: matchingLoad?.error ?? null,
+    sinPerfil: matchingLoad?.sinPerfil ?? false,
     reload,
     save,
   }

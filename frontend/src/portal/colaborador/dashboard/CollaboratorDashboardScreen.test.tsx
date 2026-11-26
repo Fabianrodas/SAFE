@@ -9,12 +9,14 @@ const mocks = vi.hoisted(() => ({
     profile: { horarios_disponibilidad: [], zona_horaria: 'America/Guayaquil' },
     isLoading: false,
     error: null as string | null,
+    sinPerfil: false,
     reload: vi.fn(),
   },
   dashboard: {
     dashboard: null as Record<string, unknown> | null,
     isLoading: false,
     error: null as string | null,
+    sinPerfil: false,
     reload: vi.fn(),
   },
 }))
@@ -45,6 +47,7 @@ function renderDashboard() {
 describe('collaborator dashboard backend integration', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.profile.profile = { horarios_disponibilidad: [], zona_horaria: 'America/Guayaquil' }
     mocks.profile.isLoading = false
     mocks.profile.error = null
     mocks.dashboard.dashboard = {
@@ -70,6 +73,8 @@ describe('collaborator dashboard backend integration', () => {
     }
     mocks.dashboard.isLoading = false
     mocks.dashboard.error = null
+    mocks.profile.sinPerfil = false
+    mocks.dashboard.sinPerfil = false
   })
 
   it('renders the server-owned KPIs, recent request and performance metrics', () => {
@@ -110,5 +115,21 @@ describe('collaborator dashboard backend integration', () => {
     expect(screen.queryByText('Empresa desde el servidor')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(mocks.dashboard.reload).toHaveBeenCalledOnce()
+  })
+  it('sin perfil muestra la guía de postulación en lugar de KPIs y errores', () => {
+    mocks.dashboard.dashboard = null
+    mocks.dashboard.error = 'El perfil de colaborador no está disponible para esta cuenta.'
+    mocks.dashboard.sinPerfil = true
+    mocks.profile.profile = null as never
+    mocks.profile.error = 'El perfil de colaborador no está disponible para esta cuenta.'
+    mocks.profile.sinPerfil = true
+    renderDashboard()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Ana' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tu perfil profesional aún no está activo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a mi postulación' })).toHaveAttribute('href', '/postulacion')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Administrar disponibilidad' })).not.toBeInTheDocument()
   })
 })
