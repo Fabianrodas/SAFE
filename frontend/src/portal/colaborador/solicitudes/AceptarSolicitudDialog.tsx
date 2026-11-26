@@ -7,6 +7,8 @@ import { formatFecha } from '@/portal/obligaciones/formato'
 import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
 import { useOverlay } from '@/components/ui/overlay/useOverlay'
 import type { CollaboratorRequest } from './request-mapping'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SOLICITUDES } from './ayudas-campos'
 
 function Campo({ label, valor }: { label: string; valor: string }) {
   return (
@@ -136,9 +138,12 @@ export function AceptarSolicitudDialog({
               </div>
               {servicio.modalidad === 'VIRTUAL' && (
                 <div className="space-y-1.5">
-                  <label htmlFor="accept-meeting-link" className="block text-sm font-medium text-ink-800">
-                    Enlace de reunión (opcional)
-                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor="accept-meeting-link" className="block text-sm font-medium text-ink-800">
+                      Enlace de reunión (opcional)
+                    </label>
+                    <AyudaInfo tema="Enlace de reunión" texto={AYUDA_SOLICITUDES.enlaceReunion} />
+                  </div>
                   <input
                     id="accept-meeting-link"
                     type="url"

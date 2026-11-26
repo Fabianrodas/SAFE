@@ -24,6 +24,8 @@ import { useOverlay } from '@/components/ui/overlay/useOverlay'
 import { ESTADO_LABEL, ESTADO_PILL, ESTADO_PUNTO, ESTADO_TONO, inicialesEmpresa, tonoAvatar } from './estado'
 import { useOwnCollaboratorRequest } from './use-own-collaborator-requests'
 import type { CollaboratorRequest } from './request-mapping'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SOLICITUDES } from './ayudas-campos'
 
 const FALLBACK_CONTACTO = 'Contacto disponible — SAFE liberó los datos de esta empresa.'
 
@@ -234,7 +236,12 @@ export function DetalleSolicitudPanel({
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
-          {solicitud && <Recorrido estado={solicitud.estado} />}
+          {solicitud && solicitud.estado !== 'RECHAZADA' && (
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1"><Recorrido estado={solicitud.estado} /></div>
+              <AyudaInfo tema="Recorrido de la solicitud" texto={AYUDA_SOLICITUDES.recorrido} />
+            </div>
+          )}
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-surface/40 px-4 py-5 sm:px-6">
@@ -269,7 +276,7 @@ export function DetalleSolicitudPanel({
                       <p className="num text-[13px] font-semibold text-ink-700">{solicitud.horaPreferida}</p>
                     </div>
                     <div className="rounded-lg bg-surface p-3">
-                      <p className="text-[12px] text-ink-500">Monto cotizado</p>
+                      <p className="flex items-center gap-1 text-[12px] text-ink-500">Monto cotizado<AyudaInfo tema="Monto cotizado" texto={AYUDA_SOLICITUDES.monto} /></p>
                       <p className="num mt-0.5 text-[15px] font-bold text-ink-900">{formatUSD(Number(solicitud.montoCotizado))}</p>
                       <p className="text-[13px] font-semibold text-ink-700">USD</p>
                     </div>
@@ -278,6 +285,7 @@ export function DetalleSolicitudPanel({
                     <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand/12 px-3 py-1.5 text-[12.5px] font-semibold text-emerald-deep dark:text-emerald-brand">
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       Pago verificado por SAFE
+                      <AyudaInfo tema="Pago verificado" texto={AYUDA_SOLICITUDES.pagoVerificado} />
                     </p>
                   )}
                 </section>
@@ -356,10 +364,13 @@ export function DetalleSolicitudPanel({
                             </div>
                           </div>
                         ) : (
-                          <Button type="button" variant="outline" onClick={() => setConfirmarFinalizacion(true)}>
-                            <Check aria-hidden="true" />
-                            Marcar servicio como completado
-                          </Button>
+                          <div className="flex items-center gap-1.5">
+                            <Button type="button" variant="outline" onClick={() => setConfirmarFinalizacion(true)}>
+                              <Check aria-hidden="true" />
+                              Marcar servicio como completado
+                            </Button>
+                            <AyudaInfo tema="Completar servicio" texto={AYUDA_SOLICITUDES.completar} />
+                          </div>
                         )}
                         {errorFinalizacion && <p role="alert" className="mt-2 text-sm text-destructive">{errorFinalizacion}</p>}
                       </div>

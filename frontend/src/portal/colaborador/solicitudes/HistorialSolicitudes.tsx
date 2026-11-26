@@ -5,6 +5,8 @@ import { buscarSolicitudesPorEmpresa } from '@/portal/colaborador/calculo'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import type { CollaboratorRequest } from './request-mapping'
 import { ESTADO_LABEL, ESTADO_PILL, ESTADO_PUNTO, ESTADO_TONO } from './estado'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SOLICITUDES } from './ayudas-campos'
 
 const POR_PAGINA = 5
 
@@ -76,8 +78,9 @@ export function HistorialSolicitudes({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="historial-solicitudes-titulo" className="text-[18px] font-semibold text-ink-900">
+          <h2 id="historial-solicitudes-titulo" className="flex items-center gap-1.5 text-[18px] font-semibold text-ink-900">
             Historial de solicitudes
+            <AyudaInfo tema="Estados de las solicitudes" texto={AYUDA_SOLICITUDES.filtros} />
           </h2>
           <p className="mt-0.5 text-[12.5px] text-ink-500">
             {filtradas.length} {filtradas.length === 1 ? 'resultado' : 'resultados'}

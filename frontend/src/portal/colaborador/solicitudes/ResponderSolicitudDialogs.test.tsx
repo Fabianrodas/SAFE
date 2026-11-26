@@ -5,6 +5,9 @@ import { AceptarSolicitudDialog } from './AceptarSolicitudDialog'
 import { RechazarSolicitudDialog } from './RechazarSolicitudDialog'
 import { mapCollaboratorRequest } from './request-mapping'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
 vi.mock('@/api/public', () => ({
   acceptMyCollaboratorRequest: vi.fn(),
   rejectMyCollaboratorRequest: vi.fn(),

@@ -4,6 +4,8 @@ import { Pagination } from '@/portal/components/Pagination'
 import { buscarSolicitudesPorEmpresa } from '@/portal/colaborador/calculo'
 import type { CollaboratorRequest } from './request-mapping'
 import { SolicitudPendienteCard } from './SolicitudPendienteCard'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SOLICITUDES } from './ayudas-campos'
 
 const POR_PAGINA = 3
 
@@ -59,6 +61,7 @@ export function SolicitudesPendientesPanel({
             >
               {filtradas.length}
             </span>
+            <AyudaInfo tema="Solicitudes pendientes" texto={AYUDA_SOLICITUDES.pendientes} />
           </h2>
           <p className="mt-0.5 text-[12.5px] text-ink-500">
             {pendientes.length === 0 ? 'Estás al día.' : 'Responder rápido mejora tu tiempo de respuesta.'}

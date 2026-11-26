@@ -5,6 +5,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { rejectMyCollaboratorRequest } from '@/api/public'
 import { useOverlay } from '@/components/ui/overlay/useOverlay'
 import type { CollaboratorRequest } from './request-mapping'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SOLICITUDES } from './ayudas-campos'
 
 const MOTIVO_MIN = 10
 const MOTIVO_MAX = 500
@@ -97,9 +99,12 @@ export function RechazarSolicitudDialog({
               ella.
             </p>
             <div>
-              <label htmlFor="rechazar-motivo" className="text-xs font-semibold text-ink-700">
-                Motivo de rechazo <span className="font-normal text-ink-500">(obligatorio)</span>
-              </label>
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="rechazar-motivo" className="text-xs font-semibold text-ink-700">
+                  Motivo de rechazo <span className="font-normal text-ink-500">(obligatorio)</span>
+                </label>
+                <AyudaInfo tema="Motivo de rechazo" texto={AYUDA_SOLICITUDES.motivoRechazo} />
+              </div>
               <Textarea
                 id="rechazar-motivo"
                 value={motivo}

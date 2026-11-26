@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatModalidadEtiqueta } from '@/portal/colaborador/formato'
 import type { CollaboratorRequest } from './request-mapping'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_SOLICITUDES } from './ayudas-campos'
 
 const ZONA_HORARIA = 'America/Guayaquil'
 
@@ -61,6 +63,7 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
           <h2 id="proximas-citas-titulo" className="text-[18px] font-semibold text-ink-900">
             Próximas citas
           </h2>
+          <AyudaInfo tema="Próximas citas" texto={AYUDA_SOLICITUDES.proximasCitas} />
         </div>
         <span
           aria-label={`${proximasCitas.length} citas próximas`}
