@@ -368,7 +368,7 @@ export function MarketplaceScreen() {
           <button
             type="button"
             onClick={limpiarFiltros}
-            className="animate-safe-fade-in inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-navy-600 hover:bg-navy-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100 dark:hover:bg-white/10"
+            className="animate-safe-fade-in inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-navy-600 hover:bg-navy-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:hover:bg-white/10"
           >
             <X className="size-3.5" aria-hidden="true" />
             Limpiar filtros{cantidadFiltros > 0 ? ` (${cantidadFiltros})` : ''}

@@ -42,7 +42,7 @@ export function AdminTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
     <header className="sticky top-0 z-20 flex min-h-[60px] items-center gap-1 border-b border-line bg-card px-2 sm:gap-3 sm:px-4">
       <MobileMenuButton onOpen={onOpenMenu} />
       <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-none">
-        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-500/12 text-navy-600 dark:text-navy-100">
+        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-500/12 text-navy-600">
           <ShieldCheck className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </span>
         <span className="flex min-w-0 flex-col leading-tight">

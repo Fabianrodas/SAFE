@@ -53,7 +53,7 @@ export function VistaPreviaPerfilScreen() {
         role="note"
         className="flex flex-wrap items-center gap-3 rounded-2xl border border-navy-500/25 bg-navy-500/8 px-4 py-3"
       >
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-navy-500/15 text-navy-600 dark:text-navy-100">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-navy-500/15 text-navy-600">
           <Eye className="size-4.5" />
         </span>
         <p className="min-w-[14rem] flex-1 text-[13.5px] text-ink-700">

@@ -251,7 +251,7 @@ export function PerfilColaboradorScreen() {
         <dl className="grid grid-cols-2 gap-px bg-line md:grid-cols-3">
           {datosClave.map(({ label, valor, icono: Icono }) => (
             <div key={label} className="flex min-w-0 items-start gap-2.5 bg-card p-3.5 sm:p-4">
-              <span aria-hidden="true" className="hidden size-8 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 sm:grid dark:text-navy-100">
+              <span aria-hidden="true" className="hidden size-8 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 sm:grid">
                 <Icono className="size-4" />
               </span>
               <div className="min-w-0">
@@ -290,7 +290,7 @@ export function PerfilColaboradorScreen() {
                   const IconoServicio = ICONO_SERVICIO[iconosServicio[servicio.id] ?? 'accounting']
                   return (
                     <li key={servicio.id} className="flex min-w-0 items-start gap-3.5 py-3.5 last:pb-0">
-                      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 dark:text-navy-100">
+                      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600">
                         <IconoServicio className="size-5" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -360,7 +360,7 @@ export function PerfilColaboradorScreen() {
                     >
                       <Circle className="size-3.5 shrink-0 text-amber-brand" aria-hidden="true" />
                       <span className="flex-1">{paso.etiqueta}</span>
-                      <span className="text-[12px] font-semibold text-navy-700 dark:text-navy-100">Agregar</span>
+                      <span className="text-[12px] font-semibold text-navy-700">Agregar</span>
                     </Link>
                   </li>
                 ))}
@@ -375,7 +375,7 @@ export function PerfilColaboradorScreen() {
               accion={
                 <Link
                   to="/app/perfil/editar?seccion=disponibilidad"
-                  className="inline-flex min-h-9 items-center rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface dark:text-navy-100"
+                  className="inline-flex min-h-9 items-center rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface"
                 >
                   Ajustar
                 </Link>
@@ -416,7 +416,7 @@ export function PerfilColaboradorScreen() {
               accion={
                 <Link
                   to="/app/perfil/resenas"
-                  className="inline-flex min-h-9 items-center rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface dark:text-navy-100"
+                  className="inline-flex min-h-9 items-center rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface"
                 >
                   Ver todas
                 </Link>

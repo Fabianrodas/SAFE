@@ -470,7 +470,7 @@ export function NuevaCargaScreen() {
                     setErrores({})
                     setDraft((d) => ({ ...d, periodo: periodoSugerido }))
                   }}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-navy-500/30 bg-navy-500/10 px-3 py-1 text-[12.5px] font-semibold text-navy-700 transition-colors hover:bg-navy-500/15 dark:text-navy-100"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-navy-500/30 bg-navy-500/10 px-3 py-1 text-[12.5px] font-semibold text-navy-700 transition-colors hover:bg-navy-500/15"
                 >
                   <Sparkles className="size-3.5" aria-hidden="true" />
                   Usar {formatPeriodo(periodoSugerido)}
@@ -482,7 +482,7 @@ export function NuevaCargaScreen() {
                   <button
                     type="button"
                     onClick={() => navigate(`/app/financiero/${borradorPendiente.id}/editar`)}
-                    className="font-semibold text-navy-600 underline-offset-2 hover:underline dark:text-navy-100"
+                    className="font-semibold text-navy-600 underline-offset-2 hover:underline"
                   >
                     Retomar ese borrador
                   </button>

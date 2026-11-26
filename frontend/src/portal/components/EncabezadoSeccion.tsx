@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react'
 export function EncabezadoSeccion({ id, icono: Icono, titulo, detalle }: { id: string; icono: LucideIcon; titulo: string; detalle: string }) {
   return (
     <div className="flex items-start gap-3">
-      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 dark:text-navy-100">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600">
         <Icono className="size-4.5" />
       </span>
       <div className="min-w-0">

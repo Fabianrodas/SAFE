@@ -266,7 +266,7 @@ export function ConfiguracionScreen() {
                 </p>
                 <p className="mt-0.5 break-all text-[13.5px] text-ink-700">{user.correo}</p>
                 <p className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] font-semibold">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-navy-500/10 px-2 py-0.5 text-navy-600 dark:text-navy-100">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-navy-500/10 px-2 py-0.5 text-navy-600">
                     <Building2 className="size-3.5" aria-hidden="true" />
                     {empresaActiva.nombre}
                   </span>
@@ -375,7 +375,7 @@ export function ConfiguracionScreen() {
                 <button
                   type="button"
                   onClick={() => setPwdVisible((v) => !v)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
                 >
                   {pwdVisible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
                   {pwdVisible ? 'Ocultar contraseñas' : 'Mostrar contraseñas'}
@@ -541,7 +541,7 @@ export function ConfiguracionScreen() {
                         href={doc.href}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-2 inline-block font-semibold text-navy-600 hover:underline dark:text-navy-100"
+                        className="mt-2 inline-block font-semibold text-navy-600 hover:underline"
                       >
                         Ver documento completo →
                       </a>

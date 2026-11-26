@@ -123,12 +123,12 @@ function SiNo({ valor }: { valor: string }) {
   )
 }
 
-const ENLACE = 'inline-flex items-center gap-1.5 text-navy-600 underline-offset-2 hover:underline dark:text-navy-100'
+const ENLACE = 'inline-flex items-center gap-1.5 text-navy-600 underline-offset-2 hover:underline'
 
 function ValorCampo({ valor, tipo = 'texto', onCompletar }: { valor: string; tipo?: TipoCampo; onCompletar: () => void }): ReactNode {
   if (vacio(valor)) {
     return (
-      <button type="button" onClick={onCompletar} className="inline-flex items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100">
+      <button type="button" onClick={onCompletar} className="inline-flex items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline">
         Agregar dato
         <ArrowRight className="size-3.5" aria-hidden="true" />
       </button>
@@ -254,7 +254,7 @@ export function EmpresaScreen() {
                 : `Falta${perfil.faltantes.length === 1 ? '' : 'n'}: ${perfil.faltantes.join(', ')}.`}
             </p>
             {perfil.faltantes.length > 0 && (
-              <button type="button" onClick={irAEditar} className="mt-2 inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100">
+              <button type="button" onClick={irAEditar} className="mt-2 inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline">
                 Completar perfil
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </button>
@@ -264,7 +264,7 @@ export function EmpresaScreen() {
         <Card as="section" padding="lg" aria-labelledby="plan-resumen" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className="flex items-center gap-1.5"><h2 id="plan-resumen" className="text-[16px] font-semibold text-ink-900">{plan?.nombre ?? empresaActiva.plan}</h2><AyudaInfo tema="Uso del plan" texto={AYUDA_EMPRESA.planEmpresas} /></div>
-            <button type="button" onClick={() => navigate('/app/plan')} className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100">
+            <button type="button" onClick={() => navigate('/app/plan')} className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline">
               Ver plan
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </button>
@@ -323,7 +323,7 @@ export function EmpresaScreen() {
                   activo ? 'border-navy-600 text-ink-900 dark:border-navy-100' : 'border-transparent text-ink-500 hover:text-ink-900'
                 }`}
               >
-                <Icono className={`size-4 transition-colors ${activo ? 'text-navy-600 dark:text-navy-100' : ''}`} aria-hidden="true" />
+                <Icono className={`size-4 transition-colors ${activo ? 'text-navy-600' : ''}`} aria-hidden="true" />
                 {t.label}
                 {pendiente && (
                   <span className="size-1.5 rounded-full bg-amber-brand" aria-label="tiene datos pendientes" />

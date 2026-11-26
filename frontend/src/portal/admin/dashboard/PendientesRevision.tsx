@@ -53,7 +53,7 @@ export function PendientesRevision() {
       </div>
       {alDia && (
         <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-700">
-          <CircleCheck className="size-4 text-navy-600 dark:text-navy-100" aria-hidden="true" /> Todo al día: nada espera una decisión.
+          <CircleCheck className="size-4 text-navy-600" aria-hidden="true" /> Todo al día: nada espera una decisión.
         </p>
       )}
       <ul className="mt-2 divide-y divide-line">

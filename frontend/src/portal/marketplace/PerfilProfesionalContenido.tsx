@@ -269,7 +269,7 @@ export function PerfilProfesionalContenido({
               key={label}
               className="flex min-w-0 items-start gap-2.5 bg-card p-3.5 sm:p-4"
             >
-              <span aria-hidden="true" className="hidden size-8 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 sm:grid dark:text-navy-100">
+              <span aria-hidden="true" className="hidden size-8 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 sm:grid">
                 <Icono className="size-4" />
               </span>
               <div className="min-w-0">
@@ -329,7 +329,7 @@ export function PerfilProfesionalContenido({
         <aside className="flex min-w-0 flex-col gap-4 lg:col-span-5" aria-label="Disponibilidad y documentos públicos">
           <Card as="section" className="flex-1 sm:p-5" aria-labelledby="horarios-publicos-titulo">
             <h2 id="horarios-publicos-titulo" className="flex items-center gap-2 text-[18px] font-semibold text-ink-900">
-              <CalendarDays className="h-5 w-5 text-navy-600 dark:text-navy-100" aria-hidden="true" />
+              <CalendarDays className="h-5 w-5 text-navy-600" aria-hidden="true" />
               Horarios de disponibilidad
             </h2>
             <p className="mt-1 text-[12.5px] text-ink-500">
@@ -375,7 +375,7 @@ export function PerfilProfesionalContenido({
               Documentos públicos
             </h2>
             <article className="flex min-w-0 items-center gap-3">
-              <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 dark:text-navy-100">
+              <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600">
                 <FileText className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">

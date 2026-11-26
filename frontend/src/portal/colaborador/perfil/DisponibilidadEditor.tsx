@@ -272,7 +272,7 @@ export function DisponibilidadEditor({
                   })}
 
                   <div>
-                    <Button type="button" variant="ghost" size="sm" className="min-h-10 px-2 text-navy-700 dark:text-navy-100" onClick={() => handleAgregarBloque(diaSemana)}>
+                    <Button type="button" variant="ghost" size="sm" className="min-h-10 px-2 text-navy-700" onClick={() => handleAgregarBloque(diaSemana)}>
                       <Plus aria-hidden="true" />
                       Agregar bloque
                     </Button>

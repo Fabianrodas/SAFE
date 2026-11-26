@@ -207,7 +207,7 @@ export function AdminSettingsScreen() {
               <p className="mt-2 text-[12px] text-ink-500">Se guarda en este navegador.</p>
             </div>
             <div className="flex items-start gap-3 rounded-xl border border-line p-4">
-              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 dark:text-navy-100"><Lightbulb className="size-4" /></span>
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600"><Lightbulb className="size-4" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-semibold text-ink-900">Modo guiado</p>
                 <p className="mt-0.5 text-[12.5px] text-ink-500">Muestra ayudas (i) junto a cada dato y campo para entender qué significa.</p>

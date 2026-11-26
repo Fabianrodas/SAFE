@@ -245,7 +245,7 @@ export function PlanScreen() {
                           ? 'bg-destructive/12 text-destructive'
                           : diasRenovacion <= 7
                             ? 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand'
-                            : 'bg-navy-500/12 text-navy-600 dark:text-navy-100'
+                            : 'bg-navy-500/12 text-navy-600'
                       }`}
                     >
                       {textoDias(diasRenovacion)}

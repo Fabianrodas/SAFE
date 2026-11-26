@@ -147,7 +147,7 @@ export function TutorialesGrid({
 
       {tutoriales.length === 0 ? (
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-card px-5 py-12 text-center">
-          <span aria-hidden="true" className="mb-3 grid size-12 place-items-center rounded-full bg-navy-500/10 text-navy-600 dark:text-navy-100">
+          <span aria-hidden="true" className="mb-3 grid size-12 place-items-center rounded-full bg-navy-500/10 text-navy-600">
             <PlayCircle className="size-6" />
           </span>
           <p className="text-[15px] font-semibold text-ink-900">Todavía no hay tutoriales publicados</p>
@@ -165,7 +165,7 @@ export function TutorialesGrid({
             <button
               type="button"
               onClick={limpiarFiltros}
-              className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100"
+              className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
             >
               <X className="size-4" aria-hidden="true" />
               Limpiar filtros

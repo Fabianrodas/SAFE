@@ -233,7 +233,7 @@ export function EditarCuentaScreen() {
                       <button
                         type="button"
                         onClick={() => setEmpresaActiva(empresa.id)}
-                        className="min-h-9.5 shrink-0 rounded-lg border border-line bg-card px-3 text-[12.5px] font-semibold text-navy-700 hover:border-navy-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100"
+                        className="min-h-9.5 shrink-0 rounded-lg border border-line bg-card px-3 text-[12.5px] font-semibold text-navy-700 hover:border-navy-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
                       >
                         Cambiar a esta empresa
                       </button>
@@ -245,7 +245,7 @@ export function EditarCuentaScreen() {
             <button
               type="button"
               onClick={() => navigate('/app/empresa/registrar')}
-              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13.5px] font-semibold text-navy-600 transition-colors hover:border-navy-500 hover:bg-navy-500/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100"
+              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13.5px] font-semibold text-navy-600 transition-colors hover:border-navy-500 hover:bg-navy-500/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Registrar otra empresa

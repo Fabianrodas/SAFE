@@ -31,7 +31,7 @@ const ESTADO: Record<EstadoPago, { etiqueta: string; chip: string; punto: string
     punto: 'bg-amber-brand',
   },
   RECHAZADO: { etiqueta: 'Rechazado', chip: 'bg-destructive/12 text-destructive', punto: 'bg-destructive' },
-  REEMBOLSADO: { etiqueta: 'Reembolsado', chip: 'bg-navy-500/12 text-navy-600 dark:text-navy-100', punto: 'bg-navy-500' },
+  REEMBOLSADO: { etiqueta: 'Reembolsado', chip: 'bg-navy-500/12 text-navy-600', punto: 'bg-navy-500' },
 }
 
 function diasHasta(fecha: string): number | null {
@@ -135,7 +135,7 @@ export function HistorialPagosScreen() {
               <span className="text-[14px] text-ink-700">{proximaFecha ? `el ${formatFecha(proximaFecha)}` : 'sin fecha programada'}</span>
             </p>
             {dias !== null && dias >= 0 && (
-              <span className="w-fit rounded-full bg-navy-500/12 px-2.5 py-0.5 text-[12px] font-semibold text-navy-600 dark:text-navy-100">
+              <span className="w-fit rounded-full bg-navy-500/12 px-2.5 py-0.5 text-[12px] font-semibold text-navy-600">
                 {dias === 0 ? 'Hoy' : dias === 1 ? 'Mañana' : `En ${dias} días`}
               </span>
             )}
@@ -145,7 +145,7 @@ export function HistorialPagosScreen() {
             <button
               type="button"
               onClick={() => navigate('/app/plan/metodos-pago')}
-              className="inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
+              className="inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline"
             >
               Cambiar método de pago
               <ArrowRight className="size-3.5" aria-hidden="true" />

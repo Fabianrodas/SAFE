@@ -296,7 +296,7 @@ export function ObligacionesScreen() {
             <button
               type="button"
               onClick={() => cambiarAListaFiltrada('PROXIMA')}
-              className="mt-auto inline-flex w-fit items-center gap-1 pt-1 text-[12.5px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
+              className="mt-auto inline-flex w-fit items-center gap-1 pt-1 text-[12.5px] font-semibold text-navy-600 hover:underline"
             >
               Ver próximas
               <ArrowRight className="size-3.5" aria-hidden="true" />

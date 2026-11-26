@@ -122,7 +122,7 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
                         href={enlaceReunion}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-1 -ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-navy-700 dark:text-navy-100 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+                        className="mt-1 -ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-navy-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
                       >
                         <LinkIcon aria-hidden="true" className="h-4 w-4" />
                         Abrir enlace de reunión

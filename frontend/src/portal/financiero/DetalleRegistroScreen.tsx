@@ -227,7 +227,7 @@ export function DetalleRegistroScreen() {
           <button
             type="button"
             onClick={() => navigate('/app/financiero')}
-            className="inline-flex items-center gap-1.5 rounded text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
+            className="inline-flex items-center gap-1.5 rounded text-[13px] font-semibold text-navy-600 hover:underline"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             Estados financieros
@@ -443,7 +443,7 @@ export function DetalleRegistroScreen() {
                             <button
                               type="button"
                               onClick={() => navigate(`/app/financiero/${v.id}`)}
-                              className="ml-auto text-[13px] font-semibold text-navy-600 hover:underline dark:text-navy-100"
+                              className="ml-auto text-[13px] font-semibold text-navy-600 hover:underline"
                             >
                               Ver
                             </button>

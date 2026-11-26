@@ -101,7 +101,7 @@ export function SolicitudesPendientesPanel({
           ) : (
             <button
               type="button"
-              className="mt-3 min-h-10 rounded-lg px-3 text-[13px] font-semibold text-navy-700 hover:bg-surface dark:text-navy-100"
+              className="mt-3 min-h-10 rounded-lg px-3 text-[13px] font-semibold text-navy-700 hover:bg-surface"
               onClick={() => {
                 setBusqueda('')
                 setPagina(1)

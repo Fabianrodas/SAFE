@@ -97,7 +97,7 @@ export function TutorialesScreen({
           <p className="mt-1.5 text-[14.5px] text-ink-700">{description}</p>
         </div>
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-card px-5 py-12 text-center">
-          <span aria-hidden="true" className="mb-3 grid size-12 place-items-center rounded-full bg-navy-500/10 text-navy-600 dark:text-navy-100">
+          <span aria-hidden="true" className="mb-3 grid size-12 place-items-center rounded-full bg-navy-500/10 text-navy-600">
             <PlayCircle className="size-6" />
           </span>
           <p className="text-[15px] font-semibold text-ink-900">Los tutoriales se activan con tu perfil profesional</p>

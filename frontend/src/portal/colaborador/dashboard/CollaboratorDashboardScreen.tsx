@@ -229,7 +229,7 @@ export function CollaboratorDashboardScreen() {
               <h2 id="solicitud-reciente-titulo" className="text-[16px] font-semibold text-ink-900">Solicitudes nuevas</h2>
               <Link
                 to="/app/solicitudes"
-                className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface dark:text-navy-100"
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface"
               >
                 Ver todas
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -309,7 +309,7 @@ export function CollaboratorDashboardScreen() {
                 <Link
                   to="/app/perfil/editar?seccion=disponibilidad"
                   aria-label="Administrar disponibilidad"
-                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface dark:text-navy-100"
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface"
                 >
                   <Settings2 className="size-4" aria-hidden="true" />
                   Ajustar
@@ -351,7 +351,7 @@ export function CollaboratorDashboardScreen() {
                           ))
                         )}
                       </dd>
-                      {esHoy && <span aria-hidden="true" className="text-[11px] font-bold uppercase text-navy-600 dark:text-navy-100">Hoy</span>}
+                      {esHoy && <span aria-hidden="true" className="text-[11px] font-bold uppercase text-navy-600">Hoy</span>}
                     </div>
                   )
                 })}

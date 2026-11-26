@@ -148,7 +148,7 @@ export function HistorialSolicitudes({
           {solicitudes.length > 0 && hayFiltros && (
             <button
               type="button"
-              className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-navy-700 hover:bg-surface dark:text-navy-100"
+              className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-navy-700 hover:bg-surface"
               onClick={limpiar}
             >
               <X className="size-4" aria-hidden="true" />
@@ -223,7 +223,7 @@ export function HistorialSolicitudes({
                         type="button"
                         onClick={() => onVerDetalle(solicitud)}
                         aria-label={`Ver detalle de la solicitud de ${solicitud.empresa.nombre}`}
-                        className="inline-flex min-h-10 items-center gap-0.5 whitespace-nowrap rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100"
+                        className="inline-flex min-h-10 items-center gap-0.5 whitespace-nowrap rounded-lg px-2 text-[13px] font-semibold text-navy-700 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
                       >
                         <span className="hidden sm:inline">Ver detalle</span>
                         <ChevronRight className="size-4" aria-hidden="true" />
