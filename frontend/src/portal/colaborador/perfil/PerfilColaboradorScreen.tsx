@@ -79,6 +79,8 @@ export function PerfilColaboradorScreen() {
         loading={ownProfile.isLoading || ownServices.isLoading || ownReviews.isLoading}
         error={ownProfile.error ?? ownServices.error ?? ownReviews.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
         onRetry={() => { ownProfile.reload(); ownServices.reload(); ownReviews.reload() }}
+        sinPerfil={ownProfile.sinPerfil}
+        titulo="Mi perfil profesional"
       />
     )
   }

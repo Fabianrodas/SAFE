@@ -46,6 +46,8 @@ export function EditarPerfilScreen() {
         loading={ownProfile.isLoading}
         error={ownProfile.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
         onRetry={ownProfile.reload}
+        sinPerfil={ownProfile.sinPerfil}
+        titulo="Editar perfil profesional"
       />
     )
   }

@@ -35,6 +35,8 @@ export function TodasLasResenasScreen() {
         loading={ownProfile.isLoading || ownReviews.isLoading}
         error={ownProfile.error ?? ownReviews.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
         onRetry={() => { ownProfile.reload(); ownReviews.reload() }}
+        sinPerfil={ownProfile.sinPerfil}
+        titulo="Todas las reseñas"
       />
     )
   }

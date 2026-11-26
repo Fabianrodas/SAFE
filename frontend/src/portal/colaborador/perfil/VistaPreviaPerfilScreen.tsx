@@ -28,6 +28,8 @@ export function VistaPreviaPerfilScreen() {
         loading={ownProfile.isLoading || ownServices.isLoading || ownReviews.isLoading}
         error={ownProfile.error ?? ownServices.error ?? ownReviews.error ?? (ownProfile.profile ? null : 'No encontramos tu perfil profesional.')}
         onRetry={() => { ownProfile.reload(); ownServices.reload(); ownReviews.reload() }}
+        sinPerfil={ownProfile.sinPerfil}
+        titulo="Vista previa del perfil"
       />
     )
   }
