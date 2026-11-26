@@ -49,7 +49,7 @@
 .admin-surface .admin-button--danger { border-color: var(--admin-danger-bg); background: var(--admin-danger-bg); color: var(--admin-danger-text); }
 .admin-surface .admin-button--success { border-color: var(--admin-success-bg); background: var(--admin-success-bg); color: var(--admin-success-text); }
 
-.admin-surface .admin-status-badge { display: inline-flex; min-height: 24px; width: fit-content; align-items: center; border-radius: 0.375rem; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.admin-surface .admin-status-badge { display: inline-flex; min-height: 24px; width: fit-content; align-items: center; gap: 0.3125rem; border-radius: 999px; padding: 0.25rem 0.5rem; font-size: 0.75rem; font-weight: 700; line-height: 1.25; white-space: nowrap; }
 .admin-surface .admin-status-badge--success { background: var(--admin-success-bg); color: var(--admin-success-text); }
 .admin-surface .admin-status-badge--warning { background: var(--admin-warning-bg); color: var(--admin-warning-text); }
 .admin-surface .admin-status-badge--danger { background: var(--admin-danger-bg); color: var(--admin-danger-text); }

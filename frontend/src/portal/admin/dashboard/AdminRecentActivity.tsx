@@ -10,24 +10,11 @@ import {
 import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { getAdminStatusTone } from '@/portal/admin/lib/status-tone'
 import { formatDate } from '@/portal/admin/lib/format'
+import { etiqueta } from '@/portal/admin/lib/etiquetas'
 
 type ListState<T> = {
   status: 'loading' | 'success' | 'error'
   items: T[]
-}
-
-/** Estado del backend en lenguaje natural: "EN_REVISION" → "En revisión". */
-const ESTADO_LEGIBLE: Record<string, string> = {
-  EN_REVISION: 'En revisión',
-  PRUEBA: 'En prueba',
-  SIN_SUSCRIPCION: 'Sin suscripción',
-}
-
-function estadoLegible(estado: string): string {
-  const conocido = ESTADO_LEGIBLE[estado.toUpperCase()]
-  if (conocido) return conocido
-  const texto = estado.replace(/_/g, ' ').toLowerCase()
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
 const TONO_PILL: Record<ReturnType<typeof getAdminStatusTone>, string> = {
@@ -41,7 +28,7 @@ const TONO_PILL: Record<ReturnType<typeof getAdminStatusTone>, string> = {
 function EstadoPill({ estado }: { estado: string }) {
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TONO_PILL[getAdminStatusTone(estado)]}`}>
-      {estadoLegible(estado)}
+      {etiqueta(estado)}
     </span>
   )
 }
