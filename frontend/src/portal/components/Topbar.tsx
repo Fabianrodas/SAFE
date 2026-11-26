@@ -9,6 +9,7 @@ import { NotificationsPanel } from './NotificationsPanel'
 import { MobileMenuButton } from './MobileNavigationDrawer'
 import { useAlertItems, useNotificationItems } from './useTopbarItems'
 import { BotonTema } from './BotonTema'
+import { IdentidadColaborador } from './IdentidadColaborador'
 
 type OpenPanel = 'alerts' | 'notifications' | 'account' | null
 
@@ -54,9 +55,7 @@ function PortalTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
     <header className="sticky top-0 z-20 flex min-h-[60px] items-center gap-1 border-b border-line bg-card px-2 sm:gap-3 sm:px-4">
       <MobileMenuButton onOpen={onOpenMenu} />
       {esColaborador ? (
-        <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink-900 sm:flex-none">
-          Perfil Colaborador
-        </span>
+        <IdentidadColaborador />
       ) : (
         <CompanySwitcher />
       )}

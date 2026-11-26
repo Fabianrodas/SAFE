@@ -25,6 +25,7 @@ vi.mock('@/portal/PortalDataContext', () => ({
 vi.mock('@/portal/admin/components/AdminTopbar', () => ({ AdminTopbar: () => null }))
 vi.mock('./AccountMenu', () => ({ AccountMenu: () => null }))
 vi.mock('./CompanySwitcher', () => ({ CompanySwitcher: () => null }))
+vi.mock('./IdentidadColaborador', () => ({ IdentidadColaborador: () => null }))
 vi.mock('./MobileNavigationDrawer', () => ({ MobileMenuButton: () => null }))
 vi.mock('@/api/public', () => ({
   getCollaboratorNotifications: vi.fn(),
