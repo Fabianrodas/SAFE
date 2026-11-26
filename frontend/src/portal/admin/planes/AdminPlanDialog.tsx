@@ -234,7 +234,7 @@ export function AdminPlanDialog({ plan, open, onClose, modules, existingPlans, n
           <p>USD</p>
         </div>
         <div className="form-field">
-          <label htmlFor={idFor('nivel_soporte')} className="flex items-center gap-1.5">Nivel de soporte<AyudaInfo tema="Nivel de soporte" texto={AYUDA_PLANES.soporte} /></label>
+          <div className="flex items-center gap-1.5"><label htmlFor={idFor('nivel_soporte')}>Nivel de soporte</label><AyudaInfo tema="Nivel de soporte" texto={AYUDA_PLANES.soporte} /></div>
           <select
             id={idFor('nivel_soporte')}
             value={form.nivel_soporte}

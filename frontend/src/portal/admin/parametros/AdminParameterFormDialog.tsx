@@ -47,6 +47,12 @@ function Etiqueta({ field }: { field: FormFieldSchema }) {
   return ayuda ? <span className="inline-flex items-center gap-1.5">{field.label}<AyudaInfo tema={field.label} texto={ayuda} /></span> : <>{field.label}</>
 }
 
+/** Etiqueta de un control con su (i) al lado, fuera del <label>. */
+function EtiquetaCampo({ field, id }: { field: FormFieldSchema; id: string }) {
+  const ayuda = AYUDA_PARAMETROS[field.key as keyof typeof AYUDA_PARAMETROS]
+  return <div className="flex items-center gap-1.5"><label htmlFor={id}>{field.label}</label>{ayuda ? <AyudaInfo tema={field.label} texto={ayuda} /> : null}</div>
+}
+
 function Field({ field, value, data, error, id, onChange }: {
   field: FormFieldSchema
   value: unknown
@@ -66,21 +72,21 @@ function Field({ field, value, data, error, id, onChange }: {
   if (field.type === 'multiselect') {
     const options = field.optionsFrom ? relationOptions(data, field.optionsFrom, field.labelKey) : fieldOptions(field.options)
     const selected = Array.isArray(value) ? value.map(String) : []
-    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}><Etiqueta field={field} /></label><select id={id} multiple value={selected} onChange={(event) => onChange(Array.from(event.currentTarget.selectedOptions, (option) => option.value))} aria-describedby={describedBy}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><EtiquetaCampo field={field} id={id} /><select id={id} multiple value={selected} onChange={(event) => onChange(Array.from(event.currentTarget.selectedOptions, (option) => option.value))} aria-describedby={describedBy}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'select') {
     const options = field.optionsFrom
       ? relationOptions(data, field.optionsFrom, field.labelKey)
       : fieldOptions(field.options)
-    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}><Etiqueta field={field} /></label><select id={id} required={field.required} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>{field.nullable ? <option value="">Sin relación</option> : <option value="">Seleccionar</option>}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><EtiquetaCampo field={field} id={id} /><select id={id} required={field.required} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>{field.nullable ? <option value="">Sin relación</option> : <option value="">Seleccionar</option>}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'textarea' || field.type === 'json') {
     const shown = field.type === 'json' && typeof value === 'object' && value !== null
       ? JSON.stringify(value, null, 2)
       : displayValue(value) === '—' ? '' : String(value ?? '')
-    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}><Etiqueta field={field} /></label><textarea id={id} required={field.required} value={shown} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><EtiquetaCampo field={field} id={id} /><textarea id={id} required={field.required} value={shown} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
-  return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}><Etiqueta field={field} /></label><input id={id} required={field.required} type={field.type ?? 'text'} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+  return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><EtiquetaCampo field={field} id={id} /><input id={id} required={field.required} type={field.type ?? 'text'} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
 }
 
 export function AdminParameterFormDialog({

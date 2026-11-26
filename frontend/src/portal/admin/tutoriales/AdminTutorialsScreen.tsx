@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Download, Edit3, Eye, EyeOff, Plus, RefreshCcw, Trash2, Video } from 'lucide-react'
+import { Download, Edit3, Eye, EyeOff, Library, Plus, RefreshCcw, Trash2, UsersRound, Video } from 'lucide-react'
 import {
   ApiRequestError,
   createAdminTutorial,
@@ -23,6 +23,7 @@ import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { matchesQuery, uniqueValues } from '@/portal/admin/lib/filtering'
 import { formatDuration } from '@/portal/admin/lib/format'
+import { etiqueta } from '@/portal/admin/lib/etiquetas'
 import { AdminTutorialDialog } from './AdminTutorialDialog'
 
 type QuickAction = { type: 'delete' | 'state'; tutorial: AdminTutorialDto }
@@ -151,9 +152,9 @@ export function AdminTutorialsScreen() {
         ? <img src={row.url_miniatura} alt="" className="h-10 w-16 rounded-md object-cover" />
         : <span className="grid h-10 w-16 place-items-center rounded-md bg-surface text-ink-500"><Video aria-hidden="true" size={17} /></span>,
     },
-    { id: 'title', header: 'Título', cell: (row) => <div><strong>{row.titulo}</strong><small>{row.descripcion}</small></div> },
+    { id: 'title', header: 'Título', sortValue: (row) => row.titulo, cell: (row) => <div><strong>{row.titulo}</strong><small>{row.descripcion}</small></div> },
     { id: 'module', header: 'Módulo', cell: (row) => row.modulo_nombre ?? 'Sin módulo' },
-    { id: 'category', header: 'Categoría', cell: (row) => <div>{row.categoria}<small>{row.audiencia}</small></div> },
+    { id: 'category', header: 'Categoría', cell: (row) => <div><span>{etiqueta(row.categoria)}</span><small>Para {etiqueta(row.audiencia).toLowerCase()}</small></div> },
     { id: 'duration', header: 'Duración', cell: (row) => row.duracion_segundos === null ? '—' : formatDuration(row.duracion_segundos) },
     { id: 'status', header: 'Estado', cell: (row) => <AdminStatusBadge status={row.estado} /> },
   ]
@@ -179,18 +180,19 @@ export function AdminTutorialsScreen() {
         <Plus aria-hidden="true" size={16} />Subir tutorial
       </AdminButton>}
     />
-    {loading ? <p role="status" className="mt-5">Cargando biblioteca de tutoriales…</p> : null}
+    {loading ? <p role="status" className="mt-5 text-[13px] text-ink-700">Cargando biblioteca de tutoriales…</p> : null}
     {!loading && loadError ? <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3">
       <p>{loadError}</p>
       <AdminButton onClick={reloadCatalog}><RefreshCcw aria-hidden="true" size={15} />Reintentar</AdminButton>
     </div> : null}
     {!loading && !loadError ? <>
       <div className="admin-kpi-grid mt-5">
-        <AdminKpiCard item={{ title: 'Tutoriales publicados', value: catalog.tutorials.filter((item) => item.estado === 'PUBLICADO').length, note: `${catalog.tutorials.length} en biblioteca`, icon: Video }} />
-        <AdminKpiCard item={{ title: 'Audiencias', value: new Set(catalog.tutorials.map((item) => item.audiencia)).size, note: 'segmentos de contenido', icon: Video }} />
+        <AdminKpiCard item={{ title: 'Publicados', value: catalog.tutorials.filter((item) => item.estado === 'PUBLICADO').length, note: 'Visibles para su audiencia', icon: Video, ayuda: 'Tutoriales que las empresas o los profesionales ya pueden ver.' }} />
+        <AdminKpiCard item={{ title: 'En la biblioteca', value: catalog.tutorials.length, note: 'Incluye borradores y ocultos', icon: Library, ayuda: 'Todos los tutoriales cargados, en cualquier estado.' }} />
+        <AdminKpiCard item={{ title: 'Audiencias cubiertas', value: new Set(catalog.tutorials.map((item) => item.audiencia)).size, note: 'Empresa, Colaborador o Todos', icon: UsersRound, ayuda: 'Para cuántos públicos distintos hay al menos un tutorial.' }} />
       </div>
       <AdminCard className="mt-5">
-        <div className="p-4"><h2>Biblioteca de tutoriales</h2><p>Consulta, publica, oculta o actualiza los videos disponibles en SAFE.</p></div>
+        <div className="p-4"><h2 className="text-[15px] font-semibold text-ink-900">Biblioteca de tutoriales</h2><p className="mt-0.5 text-[13px] text-ink-700">Publica, oculta o actualiza los videos que se muestran en SAFE.</p></div>
         <AdminFilterBar search={search} onSearch={setSearch} searchPlaceholder="Título, categoría, módulo o descripción"
           actions={<AdminButton size="sm" onClick={() => downloadExcel('Tutoriales', ['Título', 'Descripción', 'Módulo', 'Categoría', 'Audiencia', 'Duración', 'Estado', 'Actualización'], exportRows, 'safe-tutoriales')}>
             <Download aria-hidden="true" size={15} />Exportar Excel
@@ -201,7 +203,12 @@ export function AdminTutorialsScreen() {
         </AdminFilterBar>
         <AdminDataTable rows={rows} columns={columns} rowKey={(row) => row.id}
           caption="Biblioteca de tutoriales: miniatura, título, módulo, categoría, duración, estado y acciones"
-          pageSize={7} actionsLabel="Acciones" renderActions={(row) => <>
+          pageSize={7}
+          filtered={Boolean(search.trim()) || audience !== 'Todos' || category !== 'Todos' || status !== 'Todos'}
+          emptyTitle={search.trim() || audience !== 'Todos' || category !== 'Todos' || status !== 'Todos' ? undefined : 'Aún no hay tutoriales'}
+          emptyDescription={search.trim() || audience !== 'Todos' || category !== 'Todos' || status !== 'Todos' ? undefined : 'Sube el primero para que aparezca en la sección Video tutoriales de empresas y profesionales.'}
+          emptyAction={search.trim() || audience !== 'Todos' || category !== 'Todos' || status !== 'Todos' || catalog.modules.length === 0 ? undefined : <AdminButton variant="primary" onClick={() => openTutorial(null)}><Plus aria-hidden="true" size={16} />Subir tutorial</AdminButton>}
+          actionsLabel="Acciones" renderActions={(row) => <>
             <AdminButton size="icon" variant="ghost" onClick={() => openTutorial(row)} aria-label={`Editar tutorial ${row.titulo}`}>
               <Edit3 aria-hidden="true" size={16} />
             </AdminButton>

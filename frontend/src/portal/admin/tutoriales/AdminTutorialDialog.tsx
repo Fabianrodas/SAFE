@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { FileVideo2 } from 'lucide-react'
 import { ApiRequestError, type AdminTutorialDto, type AdminTutorialWrite } from '@/api/public'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
@@ -228,7 +229,7 @@ export function AdminTutorialDialog({
             {errorFor('categoria')}
           </div>
           <div className="form-field">
-            <label htmlFor={idFor('audiencia')}>Audiencia</label>
+            <div className="flex items-center gap-1.5"><label htmlFor={idFor('audiencia')}>Audiencia</label><AyudaInfo tema="Audiencia" texto="Quién verá el tutorial: empresas, profesionales o ambos." /></div>
             <select id={idFor('audiencia')} value={form.audiencia}
               onChange={(event) => set('audiencia', event.target.value as AdminTutorialWrite['audiencia'])}>
               <option value="EMPRESA">Empresa</option>
@@ -237,7 +238,7 @@ export function AdminTutorialDialog({
             </select>
           </div>
           <div className="form-field">
-            <label htmlFor={idFor('estado')}>Estado</label>
+            <div className="flex items-center gap-1.5"><label htmlFor={idFor('estado')}>Estado</label><AyudaInfo tema="Estado" texto="Borrador: solo lo ves tú. Publicado: visible para su audiencia. Oculto: deja de mostrarse sin borrarse." /></div>
             <select id={idFor('estado')} value={form.estado}
               onChange={(event) => set('estado', event.target.value as AdminTutorialWrite['estado'])}>
               <option value="BORRADOR">Borrador</option>
@@ -252,13 +253,13 @@ export function AdminTutorialDialog({
             {errorFor('duracion_segundos')}
           </div>
           <div className="form-field">
-            <label htmlFor={idFor('orden_visualizacion')}>Orden de visualización</label>
+            <div className="flex items-center gap-1.5"><label htmlFor={idFor('orden_visualizacion')}>Orden de visualización</label><AyudaInfo tema="Orden de visualización" texto="Número menor aparece primero dentro de su módulo." /></div>
             <input id={idFor('orden_visualizacion')} type="number" min="0" step="1" value={form.orden_visualizacion}
               onChange={(event) => set('orden_visualizacion', event.target.value)} aria-describedby={fieldErrorDescription('orden_visualizacion')} />
             {errorFor('orden_visualizacion')}
           </div>
           <div className="form-field md:col-span-2">
-            <label htmlFor={idFor('url_video')}>Enlace HTTPS del video</label>
+            <div className="flex items-center gap-1.5"><label htmlFor={idFor('url_video')}>Enlace HTTPS del video</label><AyudaInfo tema="Enlace del video" texto="Enlace HTTPS a YouTube, Vimeo o tu almacenamiento. No se aceptan archivos locales." /></div>
             <input id={idFor('url_video')} type="url" inputMode="url" autoComplete="url" required
               placeholder="https://media.ejemplo.com/tutorial.mp4" value={form.url_video}
               onChange={(event) => set('url_video', event.target.value)} aria-describedby={fieldErrorDescription('url_video')} />

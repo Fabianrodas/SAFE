@@ -6,6 +6,10 @@ import { ApiRequestError } from '@/api/public'
 import type { AdminTutorialCatalog, AdminTutorialDto } from '@/api/public'
 import { AdminTutorialsScreen } from './AdminTutorialsScreen'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
+
 const api = vi.hoisted(() => ({
   catalog: vi.fn(),
   create: vi.fn(),
