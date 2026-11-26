@@ -53,6 +53,6 @@ describe('CollaboratorTutorialsScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar los tutoriales')
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-    expect(await screen.findByText('No encontramos tutoriales con esos filtros.')).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no hay tutoriales publicados')).toBeInTheDocument()
   })
 })

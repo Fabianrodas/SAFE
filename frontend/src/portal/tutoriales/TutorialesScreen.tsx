@@ -62,7 +62,24 @@ export function TutorialesScreen({
   )
 
   if (loading || loadedAudience !== audience) {
-    return <p role="status" className="py-6 text-sm text-ink-500">Cargando tutoriales…</p>
+    return (
+      <div role="status" className="flex flex-col gap-4.5">
+        <span className="sr-only">Cargando tutoriales…</span>
+        <div aria-hidden="true" className="h-8 w-56 animate-pulse rounded-lg bg-surface" />
+        <div aria-hidden="true" className="h-11 max-w-[520px] animate-pulse rounded-xl bg-surface" />
+        <div aria-hidden="true" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((n) => (
+            <div key={n} className="overflow-hidden rounded-2xl border border-line bg-card">
+              <div className="aspect-video animate-pulse bg-surface" />
+              <div className="flex flex-col gap-2 p-4">
+                <div className="h-4 w-3/4 animate-pulse rounded bg-surface" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-surface" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
   }
   if (error) {
     return (

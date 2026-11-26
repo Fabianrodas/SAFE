@@ -48,7 +48,7 @@ describe('TutorialesScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar los tutoriales')
     expect(screen.queryByText('Crea tu cuenta y registra tu empresa')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-    await waitFor(() => expect(screen.getByText('No encontramos tutoriales con esos filtros.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Todavía no hay tutoriales publicados')).toBeInTheDocument())
     expect(getMyTutorials).toHaveBeenCalledTimes(2)
   })
 })
