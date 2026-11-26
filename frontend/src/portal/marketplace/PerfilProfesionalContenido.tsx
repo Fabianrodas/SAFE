@@ -73,10 +73,13 @@ export function PerfilProfesionalContenido({
   const especialidades = especialidadesPublicas ?? especialidadesDeColaborador(profesional)
   const puedeSolicitarContacto = modo === 'marketplace' && servicios.length > 0
   const nombreCompleto = `${profesional.nombres} ${profesional.apellidos}`
-  const resumenCalificacion = formatResumenCalificacion({
-    calificacion: profesional.calificacionPromedio,
-    cantidadResenas: profesional.cantidadResenas,
-  })
+  const sinResenas = profesional.cantidadResenas === 0
+  const resumenCalificacion = sinResenas
+    ? 'Sin reseñas aún'
+    : formatResumenCalificacion({
+        calificacion: profesional.calificacionPromedio,
+        cantidadResenas: profesional.cantidadResenas,
+      })
 
   // Semana completa: así se ve de un vistazo qué días no atiende.
   const horariosSemana = DIAS_SEMANA.map(({ dia, label }) => ({
@@ -172,9 +175,13 @@ export function PerfilProfesionalContenido({
                 <span
                   role="img"
                   className="mr-1 inline-flex items-center gap-1 rounded-full bg-amber-brand/20 px-2.5 py-1 text-[12.5px] font-semibold text-white"
-                  aria-label={`Calificación ${profesional.calificacionPromedio.toFixed(1)} de 5, ${
-                    profesional.cantidadResenas
-                  } ${profesional.cantidadResenas === 1 ? 'reseña' : 'reseñas'}`}
+                  aria-label={
+                    sinResenas
+                      ? 'Sin reseñas aún'
+                      : `Calificación ${profesional.calificacionPromedio.toFixed(1)} de 5, ${
+                          profesional.cantidadResenas
+                        } ${profesional.cantidadResenas === 1 ? 'reseña' : 'reseñas'}`
+                  }
                 >
                   <Star className="size-3.5 fill-amber-brand text-amber-brand" aria-hidden="true" />
                   <span aria-hidden="true">{resumenCalificacion}</span>
@@ -205,6 +212,14 @@ export function PerfilProfesionalContenido({
                 <span className="ml-0.5 text-[14px] font-medium text-white/70">/hora</span>
               </span>
             </p>
+            {modo === 'vista-previa' && (
+              <span
+                aria-hidden="true"
+                className="grid min-h-11 w-full place-items-center rounded-lg border border-dashed border-white/40 px-4.5 text-[14px] font-semibold text-white/80"
+              >
+                Solicitar contacto
+              </span>
+            )}
             {modo === 'marketplace' && (
               <button
                 type="button"
@@ -217,7 +232,9 @@ export function PerfilProfesionalContenido({
             )}
             <p className="flex items-start gap-1.5 text-[12px] leading-snug text-white/75">
               <ShieldCheck className="mt-px size-3.5 shrink-0 text-emerald-brand" aria-hidden="true" />
-              Su contacto se comparte solo mediante el flujo seguro de SAFE.
+              {modo === 'vista-previa'
+                ? 'Con este botón te contactan las empresas, por el flujo seguro de SAFE.'
+                : 'Su contacto se comparte solo mediante el flujo seguro de SAFE.'}
             </p>
           </div>
         </div>
