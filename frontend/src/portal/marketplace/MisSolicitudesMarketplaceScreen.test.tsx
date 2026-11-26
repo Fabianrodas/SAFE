@@ -93,6 +93,26 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
     expect(screen.queryByRole('button', { name: 'Reintentar pago' })).not.toBeInTheDocument()
   })
 
+  it('destaca los pagos pendientes y ofrece buscar profesionales', async () => {
+    Object.assign(request, {
+      estado: 'PENDIENTE_PAGO',
+      hold_expira_at: '2099-11-08T10:10:00Z',
+      hold_vigente: true,
+    })
+    renderAt('/app/marketplace/solicitudes')
+
+    const aviso = await screen.findByRole('link', { name: /Requiere tu atención/ })
+    expect(aviso).toHaveTextContent('1 pago pendiente')
+    expect(aviso).toHaveAttribute('href', '/app/marketplace/solicitudes/legacy-1')
+    expect(screen.getByRole('button', { name: 'Buscar profesionales' })).toBeInTheDocument()
+  })
+
+  it('no muestra el aviso cuando nada espera a la empresa', async () => {
+    renderAt('/app/marketplace/solicitudes')
+    await screen.findByText('Por coordinar')
+    expect(screen.queryByRole('link', { name: /Requiere tu atención/ })).not.toBeInTheDocument()
+  })
+
   it('labels an expired payment hold in the request list', async () => {
     Object.assign(request, {
       estado: 'PENDIENTE_PAGO',

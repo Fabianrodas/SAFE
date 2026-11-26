@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, ChevronRight, CircleAlert, Inbox, Mail, MapPin, Phone, RefreshCw, Wallet } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarCheck, CalendarClock, ChevronRight, CircleAlert, Inbox, Mail, MapPin, Phone, RefreshCw, Search, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -185,12 +185,91 @@ function FlowProgress({ request }: { request: MarketplaceCompanyRequestDto }) {
   )
 }
 
-function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
-  const holdExpired =
-    request.estado === 'PENDIENTE_PAGO' && request.hold_expira_at !== null && !request.hold_vigente
-  const needsAction =
-    (request.estado === 'PENDIENTE_PAGO' && !holdExpired) ||
+function isHoldExpired(request: MarketplaceCompanyRequestDto): boolean {
+  return request.estado === 'PENDIENTE_PAGO' && request.hold_expira_at !== null && !request.hold_vigente
+}
+
+/** Solicitudes que esperan algo de la empresa: pagar o calificar el servicio. */
+function needsCompanyAction(request: MarketplaceCompanyRequestDto): boolean {
+  return (
+    (request.estado === 'PENDIENTE_PAGO' && !isHoldExpired(request)) ||
     (request.estado === 'FINALIZADA' && !request.resena)
+  )
+}
+
+/** Avatares con los mismos tonos de marca que las tarjetas del marketplace. */
+const AVATAR_TONES = [
+  'from-navy-500 to-navy-700',
+  'from-emerald-brand to-emerald-deep',
+  'from-amber-brand to-amber-deep',
+  'from-navy-600 to-emerald-deep',
+] as const
+
+function avatarTone(id: string): string {
+  let sum = 0
+  for (const char of id) sum = (sum + char.charCodeAt(0)) % 997
+  return AVATAR_TONES[sum % AVATAR_TONES.length]
+}
+
+/** Franja con lo que requiere atención y la próxima cita, a partir de las solicitudes visibles. */
+function AttentionStrip({ requests, now }: { requests: MarketplaceCompanyRequestDto[]; now: number }) {
+  const pending = requests.filter(needsCompanyAction)
+  const upcoming = requests
+    .filter((request) => request.cita && request.estado !== 'RECHAZADA' && new Date(request.cita.fecha_inicio).getTime() > now)
+    .sort((a, b) => new Date(a.cita!.fecha_inicio).getTime() - new Date(b.cita!.fecha_inicio).getTime())[0]
+  if (pending.length === 0 && !upcoming) return null
+  const payments = pending.filter((request) => request.estado === 'PENDIENTE_PAGO').length
+  const reviews = pending.length - payments
+  const pendingText = [
+    payments > 0 && `${payments} ${payments === 1 ? 'pago pendiente' : 'pagos pendientes'}`,
+    reviews > 0 && `${reviews} ${reviews === 1 ? 'reseña por dejar' : 'reseñas por dejar'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*:only-child]:sm:col-span-2">
+      {pending.length > 0 && (
+        <Link
+          to={`/app/marketplace/solicitudes/${encodeURIComponent(pending[0].id)}`}
+          className="group flex items-center gap-3 rounded-2xl border border-amber-brand/40 bg-amber-brand/10 px-4 py-3 transition-colors hover:bg-amber-brand/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-brand/50"
+        >
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-brand/20 text-amber-deep dark:text-amber-brand">
+            <CircleAlert className="size-4.5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13.5px] font-semibold text-ink-900">Requiere tu atención</span>
+            <span className="block truncate text-[12.5px] text-ink-700">{pendingText}</span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-amber-deep transition-transform duration-200 group-hover:translate-x-0.5 dark:text-amber-brand" aria-hidden="true" />
+        </Link>
+      )}
+      {upcoming?.cita && (
+        <Link
+          to={`/app/marketplace/solicitudes/${encodeURIComponent(upcoming.id)}`}
+          className="group flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 transition-colors hover:border-navy-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+        >
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand">
+            <CalendarCheck className="size-4.5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13.5px] font-semibold text-ink-900">
+              Próxima cita · {formatAppointmentShort(upcoming.cita.fecha_inicio, upcoming.profesional.zona_horaria)}
+            </span>
+            <span className="block truncate text-[12.5px] text-ink-700">
+              {upcoming.servicio.nombre ?? 'Servicio profesional'} con {upcoming.profesional.nombres} {upcoming.profesional.apellidos}
+            </span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-ink-500 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+        </Link>
+      )}
+    </div>
+  )
+}
+
+function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
+  const holdExpired = isHoldExpired(request)
+  const needsAction = needsCompanyAction(request)
   const when = request.cita
     ? formatAppointmentShort(request.cita.fecha_inicio, request.profesional.zona_horaria)
     : formatSlot(request.fecha_preferida, request.hora_preferida)
@@ -202,7 +281,7 @@ function RequestCard({ request }: { request: MarketplaceCompanyRequestDto }) {
         <div className="flex min-w-0 flex-1 items-start gap-3.5">
           <span
             aria-hidden="true"
-            className="grid size-11 shrink-0 place-items-center rounded-xl bg-navy-100 font-display text-[14px] font-bold text-navy-700"
+            className={`grid size-11 shrink-0 place-items-center rounded-xl bg-linear-to-br font-display text-[14px] font-bold text-white shadow-[var(--shadow-card)] ${avatarTone(request.profesional.id)}`}
           >
             {initials(request.profesional.nombres, request.profesional.apellidos)}
           </span>
@@ -641,6 +720,8 @@ export function MisSolicitudesMarketplaceScreen() {
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
   const [loadedViewKey, setLoadedViewKey] = useState<string | null>(null)
+  // Momento de la última carga del listado: referencia para saber qué citas aún no ocurren.
+  const [loadedAt, setLoadedAt] = useState(0)
   const viewKey = JSON.stringify([empresaActivaId, id ?? null, filter, page])
 
   useEffect(() => {
@@ -679,6 +760,7 @@ export function MisSolicitudesMarketplaceScreen() {
         .then((result) => {
           if (current) {
             setRequests(result.items)
+            setLoadedAt(Date.now())
             setTotal(result.total)
             setTotalPages(result.total_pages)
             setError(null)
@@ -773,9 +855,14 @@ export function MisSolicitudesMarketplaceScreen() {
                 Sigue el estado de tus pagos, solicitudes y citas con profesionales.
               </p>
             </div>
-            <Button type="button" variant="outline" onClick={retryLoad} disabled={loading}>
-              <RefreshCw aria-hidden="true" /> Actualizar
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={retryLoad} disabled={loading}>
+                <RefreshCw aria-hidden="true" /> Actualizar
+              </Button>
+              <Button type="button" onClick={() => navigate('/app/marketplace')}>
+                <Search aria-hidden="true" /> Buscar profesionales
+              </Button>
+            </div>
           </header>
           <div
             role="group"
@@ -848,6 +935,7 @@ export function MisSolicitudesMarketplaceScreen() {
             </div>
           ) : (
             <>
+              <AttentionStrip requests={requests} now={loadedAt} />
               <p className="text-[13px] text-ink-500" aria-live="polite">
                 {`Solicitudes encontradas: ${total}`}
               </p>
