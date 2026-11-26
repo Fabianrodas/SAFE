@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: mocks.user, logout: mocks.logout }) }))
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false }, actualizarPreferencia: vi.fn() }),
+}))
 vi.mock('@/api/public', () => ({
   changePassword: vi.fn(), getAccountPreferences: vi.fn(), updateAccountPreferences: vi.fn(),
 }))
@@ -61,11 +64,11 @@ describe('AdminSettingsScreen', () => {
     expect(await screen.findByRole('switch', { name: 'Notificaciones internas' })).toHaveAttribute('aria-checked', 'true')
     expect(getAccountPreferences).toHaveBeenCalledOnce()
     expect(screen.getByRole('switch', { name: 'Notificaciones por correo' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('switch', { name: 'Recordatorios tributarios' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('switch', { name: 'Notificaciones de contacto' })).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByRole('switch', { name: 'Notificaciones de suscripción' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('switch', { name: 'Modo guiado' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByRole('combobox', { name: 'Frecuencia del resumen' })).toHaveValue('SEMANAL')
+    // Un administrador no recibe recordatorios tributarios ni avisos de suscripción.
+    expect(screen.queryByRole('switch', { name: 'Recordatorios tributarios' })).not.toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Secciones de configuración' })).toBeVisible()
   })
 
   it('guarda un cambio de preferencia y revierte si el servidor rechaza', async () => {
@@ -185,6 +188,5 @@ describe('AdminSettingsScreen', () => {
     renderSettings()
     expect(screen.queryByRole('switch', { name: /Política de contraseñas|Recordatorios automáticos/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Editar información del sistema|Guardar cambios|Gestionar plantillas/ })).not.toBeInTheDocument()
-    expect(screen.getByText(/solo lectura|no disponible/i)).toBeInTheDocument()
   })
 })

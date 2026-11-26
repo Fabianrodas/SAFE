@@ -46,6 +46,7 @@ import { CollaboratorMfaSettings } from './CollaboratorMfaSettings'
 import { useOwnCollaboratorNotificationPreferences } from './use-own-collaborator-notification-preferences'
 import { SolicitudEliminacionCuenta } from '@/portal/configuracion/SolicitudEliminacionCuenta'
 import { AccountDataExport } from '@/portal/configuracion/AccountDataExport'
+import { EncabezadoSeccion } from '@/portal/components/EncabezadoSeccion'
 
 const FILAS_NOTIFICACION: { categoria: CollaboratorNotificationCategory; label: string; detalle: string; icono: LucideIcon }[] = [
   { categoria: 'NEW_REQUEST', label: 'Nuevas solicitudes de citas', detalle: 'Cuando una empresa paga y te envía una solicitud.', icono: Inbox },
@@ -471,20 +472,6 @@ const SECCIONES_CONFIG: SeccionIndice[] = [
   { id: 'cc-privacidad', etiqueta: 'Privacidad y legal', icono: FileText },
   { id: 'cc-datos', etiqueta: 'Tus datos', icono: Database },
 ]
-
-function EncabezadoSeccion({ id, icono: Icono, titulo, detalle }: { id: string; icono: LucideIcon; titulo: string; detalle: string }) {
-  return (
-    <div className="flex items-start gap-3">
-      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 dark:text-navy-100">
-        <Icono className="size-4.5" />
-      </span>
-      <div className="min-w-0">
-        <h2 id={id} className="text-[16px] font-semibold text-ink-900">{titulo}</h2>
-        <p className="mt-0.5 text-[13px] text-ink-500">{detalle}</p>
-      </div>
-    </div>
-  )
-}
 
 /** Fila de opción avanzada: mismo patrón que Configuración de empresa. */
 function FilaAvanzada({ icono: Icono, titulo, descripcion, peligro = false, children }: {

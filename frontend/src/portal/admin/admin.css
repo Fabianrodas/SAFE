@@ -122,6 +122,7 @@
 .admin-surface .form-field legend { color: var(--admin-gray-700); font-size: 0.8125rem; font-weight: 650; padding: 0; }
 .admin-surface .form-field input[type='text'],
 .admin-surface .form-field input[type='email'],
+.admin-surface .form-field input[type='password'],
 .admin-surface .form-field input[type='number'],
 .admin-surface .form-field input[type='date'],
 .admin-surface .form-field input:not([type]),

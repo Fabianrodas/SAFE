@@ -54,6 +54,7 @@ import { SuscripcionResumen } from './SuscripcionResumen'
 import { CompanyDataExport } from './CompanyDataExport'
 import { AccountDataExport } from './AccountDataExport'
 import { AYUDA_CONFIGURACION } from './ayudas-campos'
+import { EncabezadoSeccion } from '@/portal/components/EncabezadoSeccion'
 
 const OPCIONES_RESUMEN: { valor: FrecuenciaResumen; etiqueta: string }[] = [
   { valor: 'NINGUNA', etiqueta: 'Ninguna' },
@@ -192,7 +193,6 @@ export function ConfiguracionScreen() {
       setPasswordError(error instanceof Error ? error.message : 'No pudimos cambiar la contraseña.')
     }
   }
-
 
   const filasNotificacion: { key: 'notificacionesInternas' | 'notificacionesCorreo' | 'recordatoriosTributarios' | 'notificacionesContacto' | 'notificacionesSuscripcion'; titulo: string; detalle: string; icono: LucideIcon }[] = [
     { key: 'notificacionesInternas', titulo: 'Notificaciones internas', detalle: 'Avisos en la campana dentro de SAFE.', icono: Bell },
@@ -616,20 +616,6 @@ function IndiceSecciones() {
         })}
       </ul>
     </nav>
-  )
-}
-
-function EncabezadoSeccion({ id, icono: Icono, titulo, detalle }: { id: string; icono: LucideIcon; titulo: string; detalle: string }) {
-  return (
-    <div className="flex items-start gap-3">
-      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-500/10 text-navy-600 dark:text-navy-100">
-        <Icono className="size-4.5" />
-      </span>
-      <div className="min-w-0">
-        <h2 id={id} className="text-[16px] font-semibold text-ink-900">{titulo}</h2>
-        <p className="mt-0.5 text-[13px] text-ink-500">{detalle}</p>
-      </div>
-    </div>
   )
 }
 
