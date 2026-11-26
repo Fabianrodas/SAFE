@@ -23,7 +23,7 @@ export function Switch({
       onClick={onCheckedChange}
       className={cn(
         'relative h-[26px] w-[46px] shrink-0 rounded-full transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'bg-emerald-brand' : 'bg-line',
+        checked ? 'bg-navy-600 dark:bg-[oklch(0.62_0.09_248)]' : 'bg-line',
         className,
       )}
     >
