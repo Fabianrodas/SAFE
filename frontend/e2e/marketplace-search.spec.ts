@@ -629,7 +629,7 @@ test('filtra solicitudes rechazadas, muestra reembolso y protege contacto en el 
 
   await page.goto('/app/marketplace/solicitudes')
   await expect(page.getByRole('heading', { name: 'Mis solicitudes' })).toBeVisible()
-  await expect(page.getByText('Solicitudes encontradas: 1')).toBeVisible()
+  await expect(page.getByText('1 solicitud', { exact: true })).toBeVisible()
   await page.getByRole('group', { name: 'Filtrar por estado' }).getByRole('button', { name: 'Rechazada' }).click()
   await page.getByRole('link', { name: 'Ver seguimiento' }).click()
   await expect(page).toHaveURL(/\/app\/marketplace\/solicitudes\/request-marketplace-1$/)
