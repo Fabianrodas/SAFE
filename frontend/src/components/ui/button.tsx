@@ -12,8 +12,9 @@ const buttonVariants = cva(
         default: 'bg-primary text-primary-foreground shadow hover:bg-navy-600',
         destructive: 'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
         outline:
-          'border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground',
-        secondary: 'bg-secondary text-secondary-foreground shadow-sm hover:bg-navy-100/70',
+          // En oscuro, el fondo de página es más oscuro que la tarjeta: el botón usaría ese "hueco".
+          'border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground dark:border-white/20 dark:bg-card',
+        secondary: 'bg-secondary text-secondary-foreground shadow-sm hover:bg-navy-100/70 dark:hover:bg-accent',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },

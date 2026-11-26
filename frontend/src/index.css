@@ -653,3 +653,6 @@
 /* Bordes de botones contorneados en navy: visibles sobre la tarjeta oscura. */
 .dark :is(.border-navy-600, .border-navy-700) { border-color: oklch(0.62 0.09 248); }
 .dark .border-navy-500\/30 { border-color: oklch(0.62 0.09 248 / 0.45); }
+
+/* Hover en tinte navy suave: en oscuro, tinte oscuro (los botones blancos conservan su hover). */
+.dark [class*='hover:bg-navy-100']:not(.bg-white):hover { background-color: oklch(0.33 0.06 252); }

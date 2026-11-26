@@ -47,7 +47,7 @@ function BarrasSemanales({ metrica }: { metrica: CollaboratorDashboardMetric }) 
               {formatMetrica(metrica.clave, p.valor)}
             </span>
             <span
-              className={`animate-safe-bar-grow-y w-full max-w-14 rounded-t-md ${ultima ? 'bg-series-1' : 'bg-series-1/40'}`}
+              className={`animate-safe-bar-grow-y w-full max-w-14 rounded-t-md ${ultima ? 'bg-series-1' : 'bg-series-1/40 dark:bg-series-1/65'}`}
               style={{ height: `${Math.max(4, (p.valor / maximo) * 100)}%`, animationDelay: `${i * 60}ms` }}
             />
           </div>
