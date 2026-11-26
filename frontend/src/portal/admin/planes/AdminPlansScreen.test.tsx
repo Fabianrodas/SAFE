@@ -6,6 +6,10 @@ import { ApiRequestError } from '@/api/public'
 import type { AdminPlanDto, AdminPlansCatalog, AdminRolePermissions } from '@/api/public'
 import { AdminPlansScreen } from './AdminPlansScreen'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
+
 const api = vi.hoisted(() => ({
   plans: vi.fn(),
   permissions: vi.fn(),
@@ -96,7 +100,7 @@ describe('AdminPlansScreen', () => {
     expect(screen.getByLabelText('Disponible para nuevas ventas')).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(screen.queryByLabelText('CONTACTOS MARKETPLACE')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Límite EMPRESAS')).toBeDisabled()
+    expect(screen.getByLabelText('Límite de empresas')).toBeDisabled()
   })
 
   it('requires step-up before saving and keeps the editor open if TOTP fails', async () => {
@@ -159,10 +163,10 @@ describe('AdminPlansScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
-    expect(screen.getByLabelText('Límite EMPRESAS')).toBeVisible()
-    expect(screen.getByLabelText('Límite SIMULACIONES_MENSUALES')).toBeVisible()
-    expect(screen.getByLabelText('Límite CONTACTOS_MENSUALES')).toBeVisible()
-    expect(screen.getByLabelText('Límite INFORMES_MENSUALES')).toBeVisible()
+    expect(screen.getByLabelText('Límite de empresas')).toBeVisible()
+    expect(screen.getByLabelText('Simulaciones por mes')).toBeVisible()
+    expect(screen.getByLabelText('Contactos por mes')).toBeVisible()
+    expect(screen.getByLabelText('Informes por mes')).toBeVisible()
     expect(screen.queryByLabelText(/CONTACTOS_MARKETPLACE/i)).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Código de autenticación'), '123456')
     await user.click(screen.getByRole('button', { name: 'Guardar plan' }))

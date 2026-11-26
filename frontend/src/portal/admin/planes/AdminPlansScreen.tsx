@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Boxes, CalendarClock, Download, Edit3, Eye, Plus, RefreshCcw, ShieldCheck, Trash2, UsersRound } from 'lucide-react'
+import { Boxes, Download, Edit3, Eye, Plus, RefreshCcw, ShieldCheck, Trash2, UsersRound } from 'lucide-react'
 import {
   ApiRequestError,
   createAdminPlan,
@@ -16,6 +16,7 @@ import {
 import { matchesQuery } from '@/portal/admin/lib/filtering'
 import { formatDate, formatMoney, formatNumber } from '@/portal/admin/lib/format'
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
+import { etiqueta } from '@/portal/admin/lib/etiquetas'
 import { AdminDataTable, type AdminTableColumn } from '@/portal/admin/components/data/AdminDataTable'
 import { AdminFilterBar } from '@/portal/admin/components/data/AdminFilterBar'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
@@ -27,6 +28,7 @@ import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { AdminTabs } from '@/portal/admin/components/ui/AdminTabs'
 import type { PlanRecord } from '@/portal/admin/types'
 import { AdminPlanDialog } from './AdminPlanDialog'
+import { AYUDA_PLANES } from './ayudas-campos'
 
 type PlanTab = 'plans' | 'usage' | 'permissions'
 type UsageRow = {
@@ -39,7 +41,7 @@ type UsageRow = {
   updated_at: string
 }
 
-const limitLabel = (code: string) => code.replace(/_/g, ' ').toLocaleLowerCase('es')
+const limitLabel = (code: string) => etiqueta(code)
 const limitValue = (value: number) => value >= 999 ? 'Ilimitado' : formatNumber(value)
 
 function toPlanRecord(plan: AdminPlanDto): PlanRecord {
@@ -180,9 +182,10 @@ export function AdminPlansScreen() {
     {
       id: 'plan',
       header: 'Plan',
-      cell: (row) => <div><strong>{row.nombre}</strong><small>{row.codigo} · {row.descripcion}</small></div>,
+      sortValue: (row) => row.nombre,
+      cell: (row) => <div><strong>{row.nombre}</strong><small>{row.descripcion || row.codigo}</small></div>,
     },
-    { id: 'price', header: 'Precio mensual', cell: (row) => formatMoney(row.precio_mensual, row.moneda) },
+    { id: 'price', header: 'Precio mensual', sortValue: (row) => row.precio_mensual, cell: (row) => formatMoney(row.precio_mensual, row.moneda) },
     {
       id: 'companies',
       header: 'Empresas',
@@ -195,20 +198,20 @@ export function AdminPlansScreen() {
         ? 'Ilimitadas'
         : `${formatNumber(row.limits.SIMULACIONES_MENSUALES ?? 0)} / mes`,
     },
-    { id: 'support', header: 'Soporte', cell: (row) => row.nivel_soporte.replace(/_/g, ' ') },
+    { id: 'support', header: 'Soporte', cell: (row) => etiqueta(row.nivel_soporte) },
     { id: 'modules', header: 'Módulos', cell: (row) => `${row.modules.length} / ${modules.length}` },
     {
       id: 'state',
       header: 'Estado',
       cell: (row) => <div className="flex flex-wrap gap-1">
         <AdminStatusBadge status={row.activo ? 'ACTIVO' : 'INACTIVO'} />
-        {!row.disponible_venta ? <AdminStatusBadge status="OCULTO VENTAS" /> : null}
+        {!row.disponible_venta ? <AdminStatusBadge status="Oculto para ventas" tone="neutral" /> : null}
       </div>,
     },
   ]
   const usageColumns: AdminTableColumn<UsageRow>[] = [
-    { id: 'plan', header: 'Plan', cell: (row) => row.plan },
-    { id: 'users', header: 'Usuarios con historial', cell: (row) => formatNumber(row.users) },
+    { id: 'plan', header: 'Plan', sortValue: (row) => row.plan, cell: (row) => <strong className="font-semibold text-ink-900">{row.plan}</strong> },
+    { id: 'users', header: 'Usuarios con historial', sortValue: (row) => row.users, cell: (row) => formatNumber(row.users) },
     { id: 'subscriptions', header: 'Suscripciones protegidas', cell: (row) => formatNumber(row.subscriptions) },
     { id: 'payments', header: 'Pagos pendientes', cell: (row) => formatNumber(row.pendingPayments) },
     { id: 'modules', header: 'Módulos habilitados', cell: (row) => `${row.modules} / ${modules.length}` },
@@ -224,8 +227,8 @@ export function AdminPlansScreen() {
       id: 'permissions',
       header: 'Permisos por rol',
       cell: (row) => <div className="flex flex-wrap gap-2">
-        {row.permissions.map((permission) => <span className="rounded-md border border-line px-2 py-1 text-xs" key={permission}>{permission}</span>)}
-        {row.permissions.length === 0 ? <span className="text-sm text-ink-600">Sin permisos activos</span> : null}
+        {row.permissions.map((permission) => <code className="rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink-700" key={permission}>{permission}</code>)}
+        {row.permissions.length === 0 ? <span className="text-[13px] text-ink-700">Sin permisos activos</span> : null}
       </div>,
     },
   ]
@@ -238,10 +241,10 @@ export function AdminPlansScreen() {
       plan.precio_mensual,
       plan.limits.EMPRESAS ?? 0,
       plan.limits.SIMULACIONES_MENSUALES ?? 0,
-      plan.nivel_soporte.replace(/_/g, ' '),
+      etiqueta(plan.nivel_soporte),
       plan.modules.length,
-      plan.activo ? 'ACTIVO' : 'INACTIVO',
-      plan.disponible_venta ? 'DISPONIBLE' : 'OCULTO',
+      plan.activo ? 'Activo' : 'Inactivo',
+      plan.disponible_venta ? 'Disponible' : 'Oculto',
     ]),
     'safe-planes',
   )
@@ -250,7 +253,7 @@ export function AdminPlansScreen() {
   return <>
     <AdminPageHeader
       title="Planes y permisos"
-      description="Administra planes, límites, módulos y permisos de acceso desde una sola vista."
+      description={`Administra planes, límites, módulos y permisos de acceso.${latest && !loading ? ` Último cambio: ${formatDate(latest)}.` : ''}`}
       actions={!loading && !loadError && tab === 'plans'
         ? <AdminButton variant="primary" onClick={() => openPlan(null)}><Plus aria-hidden="true" size={16} />Crear plan</AdminButton>
         : undefined}
@@ -262,10 +265,9 @@ export function AdminPlansScreen() {
     </div> : null}
     {!loading && !loadError ? <>
       <div className="admin-kpi-grid mt-5">
-        <AdminKpiCard item={{ title: 'Planes activos', value: activeCount, note: 'planes con entitlements habilitados', icon: ShieldCheck }} />
-        <AdminKpiCard item={{ title: 'Usuarios en planes', value: formatNumber(userCount), note: 'usuarios con historial de plan', icon: UsersRound }} />
-        <AdminKpiCard item={{ title: 'Módulos configurables', value: modules.length, note: 'capacidades activas del catálogo', icon: Boxes }} />
-        <AdminKpiCard item={{ title: 'Última actualización', value: latest ? formatDate(latest) : '—', note: 'cambio registrado', icon: CalendarClock }} />
+        <AdminKpiCard item={{ title: 'Planes activos', value: activeCount, note: 'Disponibles para suscribirse o renovar', icon: ShieldCheck, ayuda: AYUDA_PLANES.activos }} />
+        <AdminKpiCard item={{ title: 'Usuarios en planes', value: userCount, note: 'Con al menos una suscripción registrada', icon: UsersRound, ayuda: AYUDA_PLANES.usuarios }} />
+        <AdminKpiCard item={{ title: 'Módulos configurables', value: modules.length, note: 'Funciones que se pueden incluir en un plan', icon: Boxes, ayuda: AYUDA_PLANES.modulos }} />
       </div>
       <AdminCard className="mt-5">
         <AdminTabs
@@ -280,7 +282,7 @@ export function AdminPlansScreen() {
         >
           {tab === 'plans' ? <>
             <div className="flex flex-wrap items-start justify-between gap-3 p-4">
-              <div><h2>Planes disponibles</h2><p>Precio, límites y funcionalidades incluidas en cada nivel.</p></div>
+              <div><h2 className="text-[15px] font-semibold text-ink-900">Planes disponibles</h2><p className="mt-0.5 text-[13px] text-ink-700">Precio, límites y funciones incluidas en cada nivel.</p></div>
             </div>
             <AdminFilterBar
               search={search}
@@ -307,17 +309,17 @@ export function AdminPlansScreen() {
             />
           </> : null}
           {tab === 'usage' ? <>
-            <div className="p-4"><h2>Métricas por plan</h2><p>Conteos agregados de uso y dependencias contractuales.</p></div>
+            <div className="p-4"><h2 className="text-[15px] font-semibold text-ink-900">Métricas por plan</h2><p className="mt-0.5 text-[13px] text-ink-700">Cuántas cuentas usan cada plan y qué compromisos lo protegen de cambios.</p></div>
             <AdminDataTable rows={usageRows} columns={usageColumns} rowKey={(row) => row.id} caption="Métricas agregadas por plan" pageSize={6} itemLabel="planes" />
           </> : null}
           {tab === 'permissions' ? <>
-            <div className="p-4"><h2>Permisos por rol</h2><p>Matriz de acceso de solo lectura, cargada desde el catálogo de permisos activo.</p></div>
+            <div className="p-4"><h2 className="text-[15px] font-semibold text-ink-900">Permisos por rol</h2><p className="mt-0.5 text-[13px] text-ink-700">Qué puede hacer cada rol. Esta matriz es de solo lectura.</p></div>
             <AdminDataTable rows={roles} columns={permissionColumns} rowKey={(row) => row.codigo} caption="Permisos por rol" pageSize={6} itemLabel="roles" />
             <section className="border-t border-line p-4">
-              <h3>Módulos del sistema</h3><p>Catálogo activo de capacidades configurables.</p>
+              <h3 className="text-[15px] font-semibold text-ink-900">Módulos del sistema</h3><p className="mt-0.5 text-[13px] text-ink-700">Funciones que se pueden activar en cada plan.</p>
               <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {modules.map((module) => <AdminCard className="p-3" key={module.codigo}>
-                  <strong>{module.nombre}</strong><p>{module.descripcion ?? 'Sin descripción.'}</p><code>{module.codigo}</code>
+                  <strong className="text-[14px] font-semibold text-ink-900">{module.nombre}</strong><p className="mt-1 text-[13px] text-ink-700">{module.descripcion ?? 'Sin descripción.'}</p><code className="mt-2 inline-block text-[12px] text-ink-500">{module.codigo}</code>
                 </AdminCard>)}
               </div>
             </section>
@@ -344,27 +346,28 @@ export function AdminPlansScreen() {
       wide
       footer={<AdminButton onClick={() => setViewing(null)}>Cerrar</AdminButton>}
     >
-      {viewing ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div><span>Código</span><strong className="block">{viewing.codigo}</strong></div>
-        <div><span>Precio mensual</span><strong className="block">{formatMoney(viewing.precio_mensual, viewing.moneda)}</strong></div>
-        <div><span>Días de prueba</span><strong className="block">{viewing.dias_prueba} días</strong></div>
-        <div><span>Soporte</span><strong className="block">{viewing.nivel_soporte.replace(/_/g, ' ')}</strong></div>
-        <div><span>Renovación automática</span><strong className="block">{viewing.renovacion_automatica_default ? 'Activada' : 'Desactivada'}</strong></div>
-        <div><span>Estado</span><AdminStatusBadge status={viewing.activo ? 'ACTIVO' : 'INACTIVO'} /></div>
-        <div><span>Nuevas ventas</span><AdminStatusBadge status={viewing.disponible_venta ? 'DISPONIBLE' : 'OCULTO'} /></div>
-        <div><span>Usuarios con historial</span><strong className="block">{formatNumber(viewing.users)}</strong></div>
-        <div><span>Suscripciones protegidas</span><strong className="block">{formatNumber(viewing.suscripciones_protegidas)}</strong></div>
-        <div><span>Pagos pendientes</span><strong className="block">{formatNumber(viewing.pagos_pendientes)}</strong></div>
-        <div className="md:col-span-2">
-          <span>Módulos habilitados</span>
+      {viewing ? <div className="grid grid-cols-1 gap-5">
+        <dl className="detail-list">
+          <div className="detail-row"><dt>Código</dt><dd>{viewing.codigo}</dd></div>
+          <div className="detail-row"><dt>Precio mensual</dt><dd>{formatMoney(viewing.precio_mensual, viewing.moneda)}</dd></div>
+          <div className="detail-row"><dt>Días de prueba</dt><dd>{viewing.dias_prueba} días</dd></div>
+          <div className="detail-row"><dt>Soporte</dt><dd>{etiqueta(viewing.nivel_soporte)}</dd></div>
+          <div className="detail-row"><dt>Renovación automática</dt><dd>{viewing.renovacion_automatica_default ? 'Activada' : 'Desactivada'}</dd></div>
+          <div className="detail-row"><dt>Estado</dt><dd className="flex flex-wrap gap-1.5"><AdminStatusBadge status={viewing.activo ? 'ACTIVO' : 'INACTIVO'} /><AdminStatusBadge status={viewing.disponible_venta ? 'Disponible para ventas' : 'Oculto para ventas'} tone={viewing.disponible_venta ? 'success' : 'neutral'} /></dd></div>
+          <div className="detail-row"><dt>Usuarios con historial</dt><dd>{formatNumber(viewing.users)}</dd></div>
+          <div className="detail-row"><dt>Suscripciones protegidas</dt><dd>{formatNumber(viewing.suscripciones_protegidas)}</dd></div>
+          <div className="detail-row"><dt>Pagos pendientes</dt><dd>{formatNumber(viewing.pagos_pendientes)}</dd></div>
+        </dl>
+        <div>
+          <h3 className="text-[13px] font-semibold text-ink-900">Módulos habilitados</h3>
           <div className="mt-2 flex flex-wrap gap-2">
-            {viewing.modules.map((code) => <span className="rounded-md border border-line px-2 py-1 text-xs" key={code}>{modules.find((module) => module.codigo === code)?.nombre ?? code}</span>)}
+            {viewing.modules.map((code) => <span className="rounded-full bg-surface px-2.5 py-1 text-[12px] font-medium text-ink-700" key={code}>{modules.find((module) => module.codigo === code)?.nombre ?? etiqueta(code)}</span>)}
           </div>
         </div>
-        <div className="md:col-span-2">
-          <span>Límites</span>
+        <div>
+          <h3 className="text-[13px] font-semibold text-ink-900">Límites</h3>
           <div className="mt-2 flex flex-wrap gap-2">
-            {Object.entries(viewing.limits).map(([code, value]) => <span className="rounded-md border border-line px-2 py-1 text-xs" key={code}>{limitLabel(code)}: {limitValue(value)}</span>)}
+            {Object.entries(viewing.limits).map(([code, value]) => <span className="rounded-full bg-surface px-2.5 py-1 text-[12px] font-medium text-ink-700" key={code}>{limitLabel(code)}: {limitValue(value)}</span>)}
           </div>
         </div>
       </div> : null}
@@ -372,7 +375,7 @@ export function AdminPlansScreen() {
     <AdminDialog
       open={Boolean(deleting)}
       title="Eliminar plan"
-      description="La eliminación es permanente y requiere verificación MFA."
+      description="La eliminación es permanente y pide tu código de verificación."
       onClose={() => { if (!deletingPlan) setDeleting(null) }}
       footer={deleteBlocked
         ? <AdminButton onClick={() => setDeleting(null)}>Entendido</AdminButton>
@@ -385,7 +388,7 @@ export function AdminPlansScreen() {
     >
       {deleteBlocked
         ? <p role="note">{deleting?.codigo === 'ESENCIAL'
-          ? 'El plan ESENCIAL es permanente y no se puede eliminar.'
+          ? 'El plan Esencial es el plan base y no se puede eliminar.'
           : 'El plan tiene historial de suscripciones o pagos y no se puede eliminar.'}</p>
         : <>
           <p>¿Deseas eliminar <strong>{deleting?.nombre}</strong>? Esta acción no se puede deshacer.</p>
@@ -402,7 +405,7 @@ export function AdminPlansScreen() {
               onChange={(event) => { setDeleteTotpCode(event.target.value.replace(/\D/g, '').slice(0, 8)); setDeleteError('') }}
             />
           </div>
-          <p className="text-sm text-ink-600">Confirma la eliminación con el código de tu aplicación MFA.</p>
+          <p className="mt-2 text-[13px] text-ink-700">Escribe el código de 6 dígitos de tu aplicación de autenticación.</p>
           {deleteError ? <p role="alert">{deleteError}</p> : null}
         </>}
     </AdminDialog>

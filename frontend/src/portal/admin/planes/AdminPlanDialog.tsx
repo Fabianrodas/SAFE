@@ -1,10 +1,21 @@
 import { useId, useState, type FormEvent } from 'react'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { etiqueta } from '@/portal/admin/lib/etiquetas'
+import { AYUDA_PLANES } from './ayudas-campos'
 import { Stepper } from '@/components/Stepper'
 import { ApiRequestError, type AdminPlanModule } from '@/api/public'
 import { AHORA_ADMIN } from '@/portal/admin/catalogo'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
 import type { PlanRecord } from '@/portal/admin/types'
+
+/** Nombre legible de cada límite del plan. */
+const LIMITE_ETIQUETA: Record<string, string> = {
+  EMPRESAS: 'Límite de empresas',
+  SIMULACIONES_MENSUALES: 'Simulaciones por mes',
+  CONTACTOS_MENSUALES: 'Contactos por mes',
+  INFORMES_MENSUALES: 'Informes por mes',
+}
 
 type NumericPlanField = 'precio_mensual' | 'dias_prueba' | 'orden_visualizacion'
 type PlanErrors = Record<string, string>
@@ -202,7 +213,7 @@ export function AdminPlanDialog({ plan, open, onClose, modules, existingPlans, n
     </>}
   >
     <Stepper steps={steps} current={step} />
-    {termsLocked ? <p role="note" className="my-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+    {termsLocked ? <p role="note" className="my-4 rounded-lg border border-amber-brand/40 bg-amber-soft p-3 text-[13px] text-ink-900">
       Condiciones bloqueadas: este plan tiene suscripciones vigentes o pagos pendientes. Puedes cambiar su nombre, descripción, orden y disponibilidad para nuevas ventas.
     </p> : null}
     <form id={formId} onSubmit={(event) => { void submit(event) }} className="mt-6">
@@ -223,18 +234,18 @@ export function AdminPlanDialog({ plan, open, onClose, modules, existingPlans, n
           <p>USD</p>
         </div>
         <div className="form-field">
-          <label htmlFor={idFor('nivel_soporte')}>Nivel de soporte</label>
+          <label htmlFor={idFor('nivel_soporte')} className="flex items-center gap-1.5">Nivel de soporte<AyudaInfo tema="Nivel de soporte" texto={AYUDA_PLANES.soporte} /></label>
           <select
             id={idFor('nivel_soporte')}
             value={form.nivel_soporte}
             disabled={saving || termsLocked}
             onChange={(event) => set('nivel_soporte', event.target.value)}
           >
-            <option value="GENERAL">GENERAL</option>
-            <option value="ESTANDAR">ESTANDAR</option>
-            <option value="PRIORITARIO">PRIORITARIO</option>
-            <option value="PRIORITARIO_DEDICADO">PRIORITARIO DEDICADO</option>
-            <option value="DEDICADO">DEDICADO</option>
+            <option value="GENERAL">General</option>
+            <option value="ESTANDAR">Estándar</option>
+            <option value="PRIORITARIO">Prioritario</option>
+            <option value="PRIORITARIO_DEDICADO">Prioritario dedicado</option>
+            <option value="DEDICADO">Dedicado</option>
           </select>
         </div>
         {numberField('orden_visualizacion', 'Orden de visualización')}
@@ -259,7 +270,7 @@ export function AdminPlanDialog({ plan, open, onClose, modules, existingPlans, n
       </div> : null}
       {step === 2 ? <div className="grid grid-cols-1 gap-6">
         <fieldset className="form-field" disabled={saving || termsLocked}>
-          <legend>Módulos habilitados</legend>
+          <legend className="flex items-center gap-1.5">Módulos habilitados<AyudaInfo tema="Módulos habilitados" texto={AYUDA_PLANES.modulosPlan} /></legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {modules.map((module) => <label
               className="flex min-h-11 items-center gap-2"
@@ -272,16 +283,16 @@ export function AdminPlanDialog({ plan, open, onClose, modules, existingPlans, n
                 checked={form.modules.includes(module.codigo)}
                 onChange={() => toggleModule(module.codigo)}
               />
-              {module.nombre} <span className="text-xs text-ink-600">({module.codigo})</span>
+              {module.nombre}
             </label>)}
           </div>
           {errors.modules ? <p role="alert">{errors.modules}</p> : null}
         </fieldset>
         <fieldset className="form-field" disabled={saving || termsLocked}>
-          <legend>Límites del plan</legend>
+          <legend className="flex items-center gap-1.5">Límites del plan<AyudaInfo tema="Límites del plan" texto={AYUDA_PLANES.limites} /></legend>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {REQUIRED_LIMIT_CODES.map((code) => <div className="form-field" key={code}>
-              <label htmlFor={idFor(`limit-${code}`)}>Límite {code}</label>
+              <label htmlFor={idFor(`limit-${code}`)}>{LIMITE_ETIQUETA[code] ?? `Límite de ${etiqueta(code).toLowerCase()}`}</label>
               <input
                 id={idFor(`limit-${code}`)}
                 type="number"
