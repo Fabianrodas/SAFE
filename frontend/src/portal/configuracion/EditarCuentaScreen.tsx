@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, Plus } from 'lucide-react'
+import { Check, Mail, Plus, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -29,8 +29,8 @@ export function EditarCuentaScreen() {
 
   const handleGuardar = async () => {
     setSaveError('')
-    const emailChanged = correo.trim().toLowerCase() !== user.correo.toLowerCase()
-    if (emailChanged && !password) {
+    const emailChangedAlGuardar = correo.trim().toLowerCase() !== user.correo.toLowerCase()
+    if (emailChangedAlGuardar && !password) {
       setSaveError('Confirma tu contraseña actual para cambiar el correo.')
       return
     }
@@ -40,7 +40,7 @@ export function EditarCuentaScreen() {
         nombres: nombres.trim(),
         apellidos: apellidos.trim(),
         email: correo.trim().toLowerCase(),
-        ...(emailChanged ? { password } : {}),
+        ...(emailChangedAlGuardar ? { password } : {}),
       })
       updateUser({
         nombres: account.nombres,
@@ -50,7 +50,7 @@ export function EditarCuentaScreen() {
         pais: account.pais,
         ciudad: account.ciudad,
       })
-      if (emailChanged && !account.email_verified) {
+      if (emailChangedAlGuardar && !account.email_verified) {
         await logout({ redirectTo: '/login' })
         return
       }
@@ -62,112 +62,188 @@ export function EditarCuentaScreen() {
     }
   }
 
+  const nombreLimpio = nombres.trim()
+  const apellidoLimpio = apellidos.trim()
+  const correoLimpio = correo.trim().toLowerCase()
+  const emailChanged = correoLimpio !== user.correo.toLowerCase()
+  const hayCambios = emailChanged || nombreLimpio !== user.nombres || apellidoLimpio !== user.apellidos
+  const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)
+  const formularioValido = nombreLimpio !== '' && apellidoLimpio !== '' && correoValido
+  const iniciales = `${nombreLimpio.charAt(0)}${apellidoLimpio.charAt(0)}`.toUpperCase() || '?'
+
   return (
     <section className="flex flex-col gap-4.5 pb-4">
       <div>
         <Migas etiqueta="Configuración" actual="Editar cuenta" onVolver={handleCancelar} />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Editar cuenta</h1>
+        <p className="mt-1.5 text-[14.5px] text-ink-700">Actualiza tus datos personales y elige con qué empresa trabajas.</p>
       </div>
 
-      <Card as="section" className="p-5">
-        <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-3">
-          <div>
-            <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-nombres">Nombres</Label><AyudaConfiguracionEmpresa tema="Nombres" texto={AYUDA_CONFIGURACION.nombres} /></div>
-            <Input
-              id="cuenta-nombres"
-              value={nombres}
-              onChange={(e) => setNombres(e.target.value)}
-              className="mt-1.5"
-            />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-apellidos">Apellidos</Label><AyudaConfiguracionEmpresa tema="Apellidos" texto={AYUDA_CONFIGURACION.apellidos} /></div>
-            <Input
-              id="cuenta-apellidos"
-              value={apellidos}
-              onChange={(e) => setApellidos(e.target.value)}
-              className="mt-1.5"
-            />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-correo">Correo electrónico</Label><AyudaConfiguracionEmpresa tema="Correo electrónico" texto={AYUDA_CONFIGURACION.correo} /></div>
-            <Input
-              id="cuenta-correo"
-              type="email"
-              value={correo}
-              onChange={(e) => setCorreo(e.target.value)}
-              className="mt-1.5"
-            />
-          </div>
-        </div>
-        {correo.trim().toLowerCase() !== user.correo.toLowerCase() ? (
-          <div className="mt-4 max-w-sm">
-            <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-current-password">Contraseña actual para confirmar el cambio de correo</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
-            <Input
-              id="cuenta-current-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-1.5"
-            />
-          </div>
-        ) : null}
-        {saveError ? <p role="alert" className="mt-4 text-sm text-red-700">{saveError}</p> : null}
-        <div className="mt-4.5 flex flex-wrap justify-end gap-2.5 border-t border-line-soft pt-4">
-          <Button variant="outline" onClick={handleCancelar}>
-            Cancelar
-          </Button>
-          <Button onClick={() => void handleGuardar()} disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar'}
-          </Button>
-        </div>
-      </Card>
-
-      {user.role === 'EMPRESA' && (
-      <Card as="section" className="p-5">
-        <h2 className="text-[16px] font-semibold">Tus empresas</h2>
-        <p className="mt-1 text-[13px] text-ink-700">Empresas asociadas a tu cuenta.</p>
-        <div className="mt-3.5 flex flex-col gap-2">
-          {empresas.map((empresa) => (
-            <div
-              key={empresa.id}
-              className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line/70 p-3"
-            >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-100 text-[12px] font-bold text-navy-700">
-                {empresa.iniciales}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] font-semibold text-ink-900">{empresa.nombre}</p>
-                <p className="truncate text-[11.5px] text-ink-500">RUC {empresa.ruc}</p>
-              </div>
-              {empresa.id === empresaActiva.id ? (
-                <span className="flex items-center gap-1.5 rounded-full bg-emerald-soft px-2.5 py-1 text-[11.5px] font-semibold text-emerald-deep">
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Empresa actual
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setEmpresaActiva(empresa.id)}
-                  className="min-h-9.5 rounded-lg border border-line bg-card px-3 text-[12.5px] font-semibold text-navy-700"
-                >
-                  Cambiar a esta empresa
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate('/app/empresa/registrar')}
-          className="mt-3.5 flex min-h-10 items-center gap-2 text-[13.5px] font-semibold text-navy-600 hover:text-navy-700"
+      <div className={`grid grid-cols-1 gap-4.5 ${user.role === 'EMPRESA' ? 'lg:grid-cols-5' : ''}`}>
+        <form
+          className={`overflow-hidden rounded-xl border border-line bg-card ${user.role === 'EMPRESA' ? 'lg:col-span-3' : ''}`}
+          aria-labelledby="cuenta-datos-titulo"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (hayCambios && formularioValido && !saving) void handleGuardar()
+          }}
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Registrar otra empresa
-        </button>
-      </Card>
-      )}
+          <div className="flex items-center gap-4 border-b border-line bg-surface/50 px-5 py-4">
+            <span
+              aria-hidden="true"
+              className="grid size-14 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-navy-500 to-navy-700 font-display text-[18px] font-bold text-white shadow-[var(--shadow-card)]"
+            >
+              {iniciales}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id="cuenta-datos-titulo" className="truncate text-[17px] font-bold text-ink-900">
+                {`${nombreLimpio} ${apellidoLimpio}`.trim() || 'Tu nombre'}
+              </h2>
+              <p className="truncate text-[13px] text-ink-500">{correoLimpio || 'tu@correo.ec'}</p>
+            </div>
+            {hayCambios && (
+              <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-amber-brand/15 px-2.5 py-1 text-[11.5px] font-semibold text-amber-deep sm:inline-flex dark:text-amber-brand">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-brand" />
+                Cambios sin guardar
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4.5 p-5 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-nombres">Nombres</Label><AyudaConfiguracionEmpresa tema="Nombres" texto={AYUDA_CONFIGURACION.nombres} /></div>
+              <Input
+                id="cuenta-nombres"
+                autoComplete="given-name"
+                value={nombres}
+                onChange={(e) => setNombres(e.target.value)}
+                aria-invalid={nombreLimpio === ''}
+                className="mt-1.5"
+              />
+              {nombreLimpio === '' && <p className="mt-1 text-[12px] font-semibold text-destructive">Escribe tus nombres.</p>}
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-apellidos">Apellidos</Label><AyudaConfiguracionEmpresa tema="Apellidos" texto={AYUDA_CONFIGURACION.apellidos} /></div>
+              <Input
+                id="cuenta-apellidos"
+                autoComplete="family-name"
+                value={apellidos}
+                onChange={(e) => setApellidos(e.target.value)}
+                aria-invalid={apellidoLimpio === ''}
+                className="mt-1.5"
+              />
+              {apellidoLimpio === '' && <p className="mt-1 text-[12px] font-semibold text-destructive">Escribe tus apellidos.</p>}
+            </div>
+            <div className="sm:col-span-2">
+              <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-correo">Correo electrónico</Label><AyudaConfiguracionEmpresa tema="Correo electrónico" texto={AYUDA_CONFIGURACION.correo} /></div>
+              <div className="relative mt-1.5">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+                <Input
+                  id="cuenta-correo"
+                  type="email"
+                  autoComplete="email"
+                  value={correo}
+                  onChange={(e) => setCorreo(e.target.value)}
+                  aria-invalid={!correoValido}
+                  className="pl-9"
+                />
+              </div>
+              {!correoValido && <p className="mt-1 text-[12px] font-semibold text-destructive">Revisa el formato del correo.</p>}
+            </div>
+
+            {emailChanged && correoValido ? (
+              <div className="rounded-xl border border-amber-brand/40 bg-amber-brand/10 p-4 sm:col-span-2">
+                <p className="flex items-start gap-2 text-[13px] text-ink-900">
+                  <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-deep dark:text-amber-brand" aria-hidden="true" />
+                  <span>
+                    Vas a cambiar tu correo a <strong className="break-all">{correoLimpio}</strong>. Si hay que verificarlo, cerraremos tu sesión para que lo confirmes.
+                  </span>
+                </p>
+                <div className="mt-3 max-w-sm">
+                  <div className="flex items-center gap-1.5"><Label htmlFor="cuenta-current-password">Tu contraseña actual</Label><AyudaConfiguracionEmpresa tema="Contraseña actual" texto={AYUDA_CONFIGURACION.contrasenaActual} /></div>
+                  <Input
+                    id="cuenta-current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className="mt-1.5"
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {saveError ? <p role="alert" className="px-5 pb-3 text-sm text-destructive">{saveError}</p> : null}
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line px-5 py-4">
+            <p className="mr-auto text-[12.5px] text-ink-500">{hayCambios ? 'Tienes cambios sin guardar.' : 'Sin cambios.'}</p>
+            <Button type="button" variant="outline" onClick={handleCancelar}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={saving || !hayCambios || !formularioValido}>
+              {saving ? 'Guardando…' : 'Guardar cambios'}
+            </Button>
+          </div>
+        </form>
+
+        {user.role === 'EMPRESA' && (
+          <Card as="section" className="flex flex-col p-5 lg:col-span-2 lg:self-start" aria-labelledby="cuenta-empresas-titulo">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="cuenta-empresas-titulo" className="text-[16px] font-semibold text-ink-900">Tus empresas</h2>
+              <span className="text-[12.5px] text-ink-500">
+                {empresas.length} {empresas.length === 1 ? 'empresa' : 'empresas'}
+              </span>
+            </div>
+            <p className="mt-1 text-[13px] text-ink-700">Elige con cuál trabajas ahora.</p>
+            <ul className="mt-3.5 flex flex-col gap-2">
+              {empresas.map((empresa) => {
+                const actual = empresa.id === empresaActiva.id
+                return (
+                  <li
+                    key={empresa.id}
+                    className={`flex items-center gap-3 rounded-xl border p-3 transition-colors ${
+                      actual ? 'border-emerald-brand/40 bg-emerald-brand/8' : 'border-line hover:border-ink-500/40'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-navy-500 to-navy-700 text-[12.5px] font-bold text-white"
+                    >
+                      {empresa.iniciales}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-semibold text-ink-900">{empresa.nombre}</p>
+                      <p className="num truncate text-[12px] text-ink-500">RUC {empresa.ruc}</p>
+                    </div>
+                    {actual ? (
+                      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-brand/15 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-deep dark:text-emerald-brand">
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        Empresa actual
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setEmpresaActiva(empresa.id)}
+                        className="min-h-9.5 shrink-0 rounded-lg border border-line bg-card px-3 text-[12.5px] font-semibold text-navy-700 hover:border-navy-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100"
+                      >
+                        Cambiar a esta empresa
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            <button
+              type="button"
+              onClick={() => navigate('/app/empresa/registrar')}
+              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13.5px] font-semibold text-navy-600 transition-colors hover:border-navy-500 hover:bg-navy-500/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 dark:text-navy-100"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Registrar otra empresa
+            </button>
+          </Card>
+        )}
+      </div>
     </section>
   )
 }
