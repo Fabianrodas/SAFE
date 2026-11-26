@@ -102,18 +102,20 @@
   --safe-primary-600: oklch(0.42 0.093 250);
   --safe-primary-500: oklch(0.52 0.114 250);
   --safe-primary-100: oklch(0.94 0.018 244);
-  --safe-emerald-600: oklch(0.6 0.128 165);
+  /* Tonos *-600 y danger: texto ≥ 4.5:1 sobre su fondo suave y sobre la superficie en claro. */
+  --safe-emerald-600: oklch(0.5 0.128 165);
   --safe-emerald-500: oklch(0.68 0.14 165);
   --safe-emerald-100: oklch(0.95 0.035 166);
-  --safe-amber-600: oklch(0.6 0.117 79);
+  --safe-amber-600: oklch(0.53 0.117 79);
   --safe-amber-500: oklch(0.7 0.135 79);
   --safe-amber-100: oklch(0.95 0.037 84);
-  --safe-danger: oklch(0.58 0.204 22);
+  --safe-danger: oklch(0.54 0.204 22);
   --safe-danger-soft: oklch(0.95 0.032 22);
 
   --gray-900: oklch(0.25 0.021 250);
   --gray-700: oklch(0.41 0.026 253);
-  --gray-500: oklch(0.62 0.026 250);
+  /* Texto secundario (ink-500): ≥ 4.5:1 sobre la tarjeta y sobre el fondo de página. */
+  --gray-500: oklch(0.54 0.026 250);
   --gray-300: oklch(0.88 0.011 249);
   --gray-100: oklch(0.97 0.006 245);
 
@@ -658,3 +660,8 @@
 
 /* Hover en tinte navy suave: en oscuro, tinte oscuro (los botones blancos conservan su hover). */
 .dark [class*='hover:bg-navy-100']:not(.bg-white):hover { background-color: oklch(0.33 0.06 252); }
+
+/* Avisos ámbar (modo Tour, advertencias): en oscuro, tinte ámbar oscuro con texto claro en vez del pastel. */
+.dark .bg-amber-50 { background-color: var(--safe-amber-100); }
+.dark :is(.text-amber-950, .text-amber-900) { color: oklch(0.86 0.11 85); }
+.dark .border-amber-300 { border-color: oklch(0.6 0.09 80 / 0.45); }
