@@ -6,6 +6,10 @@ import { ApiRequestError, type AdminSecurityAlertsResponse } from '@/api/public'
 import { AdminSecurityAlertsProvider } from '@/portal/admin/security/AdminSecurityAlertsContext'
 import { AdminSecurityAlertsScreen } from './AdminSecurityAlertsScreen'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
+
 const api = vi.hoisted(() => ({ alerts: vi.fn() }))
 
 vi.mock('@/api/public', async (importOriginal) => {

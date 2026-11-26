@@ -5,6 +5,7 @@ import { ApiRequestError, getAdminOperationsAudit, type AdminOperationalAudit, t
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { matchesQuery, uniqueValues } from '@/portal/admin/lib/filtering'
 import { displayValue, formatDate, titleCase } from '@/portal/admin/lib/format'
+import { conModulosLegibles, etiqueta, modulo } from '@/portal/admin/lib/etiquetas'
 import { AdminDataTable, type AdminTableColumn } from '@/portal/admin/components/data/AdminDataTable'
 import { AdminFilterBar } from '@/portal/admin/components/data/AdminFilterBar'
 import { AdminSelectFilter } from '@/portal/admin/components/data/AdminSelectFilter'
@@ -117,20 +118,19 @@ export function AdminAuditScreen() {
   const reset = () => { setSearch(''); setStatus('Todos'); setSecondary('Todos'); setFrom(''); setTo('') }
   const changeTab = (value: AuditTab) => { setTab(value); reset() }
   const incidentColumns: AdminTableColumn<AdminOperationalIncident>[] = [
-    { id: 'code', header: 'Código', cell: (row) => <div><strong>{row.codigo}</strong><small>{row.codigo_error ?? 'Sin código de error'}</small></div> },
-    { id: 'title', header: 'Incidencia', cell: (row) => <strong>{row.titulo}</strong> },
-    { id: 'module', header: 'Módulo', cell: (row) => row.modulo },
+    { id: 'title', header: 'Incidencia', sortValue: (row) => row.titulo, cell: (row) => <div><strong>{conModulosLegibles(row.titulo)}</strong><small>{row.codigo_error ? `${etiqueta(row.codigo_error)} · ${row.codigo}` : row.codigo}</small></div> },
+    { id: 'module', header: 'Módulo', cell: (row) => modulo(row.modulo) },
     { id: 'status', header: 'Estado', cell: (row) => <AdminStatusBadge status={row.estado} /> },
-    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) },
+    { id: 'date', header: 'Fecha', sortValue: (row) => row.created_at, cell: (row) => formatDate(row.created_at, true) },
   ]
   const logColumns: AdminTableColumn<AdminOperationalLog>[] = [
-    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) },
+    { id: 'date', header: 'Fecha', sortValue: (row) => row.created_at, cell: (row) => formatDate(row.created_at, true) },
     { id: 'user', header: 'Usuario / IP', cell: (row) => <div><strong>{row.correo_usuario}</strong><small>{row.direccion_ip}</small></div> },
-    { id: 'action', header: 'Acción', cell: (row) => row.accion },
-    { id: 'module', header: 'Módulo', cell: (row) => row.modulo },
+    { id: 'action', header: 'Acción', cell: (row) => etiqueta(row.accion) },
+    { id: 'module', header: 'Módulo', cell: (row) => modulo(row.modulo) },
   ]
   const auditColumns: AdminTableColumn<AdminOperationalAudit>[] = [
-    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) },
+    { id: 'date', header: 'Fecha', sortValue: (row) => row.created_at, cell: (row) => formatDate(row.created_at, true) },
     { id: 'user', header: 'Actor', cell: (row) => row.usuario_id ?? 'Sistema o cuenta eliminada' },
     { id: 'action', header: 'Acción', cell: (row) => <AdminStatusBadge status={row.accion} /> },
     { id: 'entity', header: 'Entidad / ID', cell: (row) => <div><strong>{titleCase(row.tabla_afectada)}</strong><small>{row.registro_id}</small></div> },
@@ -161,12 +161,12 @@ export function AdminAuditScreen() {
   return <>
     <AdminPageHeader title="Incidencias y auditoría" description="Consulta incidencias operativas, eventos registrados y cambios administrativos." actions={<Link className="admin-button admin-button--secondary admin-button--md" to="/app/admin/alertas-seguridad"><ShieldAlert aria-hidden="true" size={16} />Alertas de seguridad</Link>} />
     <div className="admin-kpi-grid mt-5">
-      <AdminKpiCard item={{ title: 'Incidencias abiertas', value: operations.incidents.filter((row) => row.estado === 'ABIERTA').length, note: 'en registros cargados', icon: AlertTriangle }} />
-      <AdminKpiCard item={{ title: 'En revisión', value: operations.incidents.filter((row) => row.estado === 'REVISADA').length, note: 'en registros cargados', icon: Clock3 }} />
-      <AdminKpiCard item={{ title: 'Resueltas', value: operations.incidents.filter((row) => row.estado === 'RESUELTA').length, note: 'en registros cargados', icon: CheckCircle2 }} />
+      <AdminKpiCard item={{ title: 'Incidencias abiertas', value: operations.incidents.filter((row) => row.estado === 'ABIERTA').length, note: 'Esperan revisión de un administrador', icon: AlertTriangle, ayuda: 'Errores de la plataforma que nadie ha revisado todavía. Ábrelos para ver el detalle y marcarlos como resueltos.' }} />
+      <AdminKpiCard item={{ title: 'En revisión', value: operations.incidents.filter((row) => row.estado === 'REVISADA').length, note: 'Alguien ya las está atendiendo', icon: Clock3, ayuda: 'Incidencias revisadas que aún no se cierran.' }} />
+      <AdminKpiCard item={{ title: 'Resueltas', value: operations.incidents.filter((row) => row.estado === 'RESUELTA').length, note: 'Cerradas entre los registros cargados', icon: CheckCircle2, ayuda: 'Incidencias cerradas. Se cuentan solo las de los registros cargados en esta pantalla.' }} />
     </div>
     <AdminCard className="mt-5">
-      {error && <div className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert"><span>{error}</span><AdminButton size="sm" onClick={() => { void load(data ? offset : 0, Boolean(data)) }}>Reintentar</AdminButton></div>}
+      {error && <div className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-danger-soft p-3 text-[13px] text-ink-900" role="alert"><span>{error}</span><AdminButton size="sm" onClick={() => { void load(data ? offset : 0, Boolean(data)) }}>Reintentar</AdminButton></div>}
       {loading && !data ? <p className="p-5 text-center text-sm text-ink-500" role="status">Cargando historial operativo…</p> : null}
       {!loading && !data && !error ? <div className="p-5 text-center text-sm text-ink-500">No hay historial disponible.</div> : null}
       {data ? <AdminTabs ariaLabel="Incidencias y auditoría" value={tab} onChange={changeTab} items={[
@@ -179,13 +179,13 @@ export function AdminAuditScreen() {
           <AdminButton size="sm" onClick={() => downloadExcel('Auditoría', exportHeaders, exported, `safe-${tab}`)} title="Exportar los registros cargados"><Download aria-hidden="true" size={15} />Exportar Excel</AdminButton>
         </>}>
           <AdminSelectFilter label={tab === 'incidents' ? 'Estado' : 'Acción'} value={status} options={statusOptions} onChange={setStatus} />
-          <AdminSelectFilter label={tab === 'audits' ? 'Entidad' : 'Módulo'} value={secondary} options={secondOptions} onChange={setSecondary} />
+          <label className="admin-select-control"><span>{tab === 'audits' ? 'Entidad' : 'Módulo'}</span><select value={secondary} onChange={(event) => setSecondary(event.target.value)}>{secondOptions.map((option) => <option key={option} value={option}>{option === 'Todos' ? 'Todos' : tab === 'audits' ? titleCase(option) : modulo(option)}</option>)}</select></label>
           <label className="admin-select-control"><span>Desde</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
           <label className="admin-select-control"><span>Hasta</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         </AdminFilterBar>
-        {tab === 'incidents' ? <AdminDataTable rows={incidents} columns={incidentColumns} rowKey={(row) => row.id} caption="Incidencias administrativas" emptyTitle="No hay incidencias registradas" emptyDescription="Los errores operativos aparecerán aquí cuando se registren." pageSize={7} itemLabel="incidencias" actionsLabel="Acciones de incidencia" renderActions={(row) => <AdminButton size="icon" variant="ghost" onClick={() => setSelected(row)} aria-label={`Ver incidencia ${row.codigo}`}><Eye aria-hidden="true" size={16} /></AdminButton>} /> : null}
-        {tab === 'logs' ? <AdminDataTable rows={logs} columns={logColumns} rowKey={(row) => row.id} caption="Actividad reciente" emptyTitle="No hay eventos registrados" emptyDescription="Las acciones aparecerán cuando el backend las escriba en el registro del sistema." pageSize={7} itemLabel="registros de actividad" /> : null}
-        {tab === 'audits' ? <AdminDataTable rows={audits} columns={auditColumns} rowKey={(row) => row.id} caption="Auditoría de cambios" emptyTitle="No hay cambios registrados" emptyDescription="La auditoría conserva los cambios persistidos y redacta valores sensibles." pageSize={7} itemLabel="cambios registrados" /> : null}
+        {tab === 'incidents' ? <AdminDataTable rows={incidents} columns={incidentColumns} rowKey={(row) => row.id} caption="Incidencias administrativas" filtered={Boolean(search.trim()) || status !== 'Todos' || secondary !== 'Todos' || Boolean(from) || Boolean(to)} emptyTitle="No hay incidencias registradas" emptyDescription="Los errores operativos aparecerán aquí cuando se registren." pageSize={7} itemLabel="incidencias" actionsLabel="Acciones" renderActions={(row) => <AdminButton size="icon" variant="ghost" onClick={() => setSelected(row)} aria-label={`Ver incidencia ${row.codigo}`} title="Ver detalle"><Eye aria-hidden="true" size={16} /></AdminButton>} /> : null}
+        {tab === 'logs' ? <AdminDataTable rows={logs} columns={logColumns} rowKey={(row) => row.id} caption="Actividad reciente" filtered={Boolean(search.trim()) || status !== 'Todos' || secondary !== 'Todos' || Boolean(from) || Boolean(to)} emptyTitle="No hay eventos registrados" emptyDescription="Los ingresos y acciones de los usuarios aparecerán aquí." pageSize={7} itemLabel="registros de actividad" /> : null}
+        {tab === 'audits' ? <AdminDataTable rows={audits} columns={auditColumns} rowKey={(row) => row.id} caption="Auditoría de cambios" filtered={Boolean(search.trim()) || status !== 'Todos' || secondary !== 'Todos' || Boolean(from) || Boolean(to)} emptyTitle="No hay cambios registrados" emptyDescription="La auditoría conserva los cambios persistidos y redacta valores sensibles." pageSize={7} itemLabel="cambios registrados" /> : null}
         {hasMore ? <div className="flex justify-center border-t border-line/70 p-3"><AdminButton size="sm" onClick={() => { void load(offset + PAGE_SIZE, true) }} disabled={loading}>{loading ? 'Cargando…' : 'Cargar registros anteriores'}</AdminButton></div> : null}
         {loading && data ? <p className="p-3 text-center text-sm text-ink-500" role="status">Cargando más registros…</p> : null}
       </AdminTabs> : null}

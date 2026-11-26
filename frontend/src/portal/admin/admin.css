@@ -217,3 +217,6 @@
   .admin-surface .admin-filter-bar__actions { width: 100%; margin-left: 0; }
   .admin-surface .admin-filter-bar__actions > .admin-button { flex: 1; }
 }
+
+/* Migas del portal en oscuro: el azul de marca no alcanza 4.5:1 sobre el fondo oscuro. */
+.admin-surface #portal-shell.dark nav[aria-label='Migas de pan'] button { color: var(--admin-link); }

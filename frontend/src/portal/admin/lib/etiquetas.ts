@@ -25,6 +25,8 @@ const ETIQUETAS: Record<string, string> = {
   ELIMINACION: 'Eliminación',
   ANUAL: 'Anual',
   PRIORITARIO_DEDICADO: 'Prioritario dedicado',
+  AUTH_LOGIN_FAILURE: 'Inicio de sesión fallido',
+  AUTH_LOGIN_SUCCESS: 'Inicio de sesión',
 }
 
 const SIGLAS = new Set(['SRI', 'IVA', 'RUC', 'IESS', 'RIMPE', 'IR', 'MFA', '2FA', 'IP', 'API', 'SMTP', 'PDF', 'URL'])
@@ -47,3 +49,32 @@ export function etiqueta(codigo: string | null | undefined): string {
     .join(' ')
 }
 
+
+/** Módulos técnicos del backend (en inglés) con su nombre en la interfaz. */
+const MODULOS: Record<string, string> = {
+  collaborators: 'Colaboradores',
+  companies: 'Empresas',
+  company: 'Empresas',
+  auth: 'Acceso',
+  identity: 'Acceso',
+  marketplace: 'Marketplace',
+  finance: 'Finanzas',
+  financial: 'Finanzas',
+  simulations: 'Simulador',
+  obligations: 'Obligaciones',
+  payments: 'Pagos',
+  subscriptions: 'Suscripciones',
+  admin: 'Administración',
+  notifications: 'Notificaciones',
+  tutorials: 'Tutoriales',
+}
+
+export function modulo(codigo: string | null | undefined): string {
+  if (!codigo) return '—'
+  return MODULOS[codigo.toLowerCase()] ?? etiqueta(codigo)
+}
+
+/** Reemplaza en un texto libre los nombres de módulo en inglés ("Error HTTP 500 en collaborators"). */
+export function conModulosLegibles(texto: string): string {
+  return texto.replace(/\b([a-z]+)\b/g, (palabra) => MODULOS[palabra] ?? palabra)
+}

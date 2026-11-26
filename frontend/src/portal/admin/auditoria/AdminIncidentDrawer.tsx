@@ -4,6 +4,7 @@ import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminDrawer } from '@/portal/admin/components/ui/AdminDrawer'
 import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { formatDate } from '@/portal/admin/lib/format'
+import { etiqueta, modulo } from '@/portal/admin/lib/etiquetas'
 
 export function AdminIncidentDrawer({
   incident,
@@ -62,8 +63,8 @@ export function AdminIncidentDrawer({
           <h3>Información general</h3>
           <dl className="detail-list">
             <div className="detail-row"><dt>Estado</dt><dd><AdminStatusBadge status={incident.estado} /></dd></div>
-            <div className="detail-row"><dt>Módulo</dt><dd>{incident.modulo}</dd></div>
-            <div className="detail-row"><dt>Código de error</dt><dd>{incident.codigo_error ?? '—'}</dd></div>
+            <div className="detail-row"><dt>Módulo</dt><dd>{modulo(incident.modulo)}</dd></div>
+            <div className="detail-row"><dt>Código de error</dt><dd>{incident.codigo_error ? etiqueta(incident.codigo_error) : '—'}</dd></div>
             <div className="detail-row"><dt>Registro asociado</dt><dd>{incident.log_id ?? 'No disponible'}</dd></div>
             <div className="detail-row"><dt>Creada</dt><dd>{formatDate(incident.created_at, true)}</dd></div>
             <div className="detail-row"><dt>Actualizada</dt><dd>{formatDate(incident.updated_at, true)}</dd></div>
@@ -86,7 +87,7 @@ export function AdminIncidentDrawer({
               onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
             />
           </label>
-          <p className="mt-2 text-sm text-ink-500">La resolución requiere una verificación TOTP reciente.</p>
+          <p className="mt-2 text-sm text-ink-500">Para resolverla se pide tu código de verificación.</p>
         </section>}
       </> : null}
     </AdminDrawer>

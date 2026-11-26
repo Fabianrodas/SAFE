@@ -5,6 +5,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { ApiRequestError, type AdminOperationalIncident, type AdminOperationsAuditPage } from '@/api/public'
 import { AdminAuditScreen } from './AdminAuditScreen'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
+
 const api = vi.hoisted(() => ({
   operations: vi.fn(),
   resolve: vi.fn(),
@@ -71,9 +75,9 @@ describe('AdminAuditScreen', () => {
 
     await user.click(screen.getByRole('tab', { name: /Actividad reciente/ }))
     const logTable = screen.getByRole('table', { name: 'Actividad reciente' })
-    expect(await within(logTable).findByText('AUTH_LOGIN_FAILURE')).toBeVisible()
+    expect(await within(logTable).findByText('Inicio de sesión fallido')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Cargar registros anteriores' }))
-    expect(await within(logTable).findByText('AUTH_LOGIN_SUCCESS')).toBeVisible()
+    expect(await within(logTable).findByText('Inicio de sesión')).toBeVisible()
     expect(api.operations).toHaveBeenNthCalledWith(2, 100)
 
     await user.click(screen.getByRole('tab', { name: /Incidencias/ }))
