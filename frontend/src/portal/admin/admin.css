@@ -221,3 +221,6 @@
 
 /* Migas del portal en oscuro: el azul de marca no alcanza 4.5:1 sobre el fondo oscuro. */
 .admin-surface #portal-shell.dark nav[aria-label='Migas de pan'] button { color: var(--admin-link); }
+
+/* El título recibe el foco al abrir el diálogo (para lectores de pantalla); no necesita contorno. */
+.admin-surface :is(.admin-dialog__header, .admin-drawer__header) h2:focus { outline: none; }
