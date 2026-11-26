@@ -51,7 +51,7 @@ export function EliminarCuentaModal({
   }
 
   return (
-    <Dialog open={abierto} onClose={cerrar} title="Solicitar eliminación de cuenta" className="max-w-[460px]">
+    <Dialog open={abierto} onClose={cerrar} title="Solicitar eliminación de cuenta" className="max-w-[460px] text-left">
       <p className="mt-2 text-sm leading-relaxed text-ink-700">
         Enviaremos tu solicitud al equipo SAFE para revisarla. Tu cuenta seguirá activa mientras tanto y
         podrás cancelar la solicitud desde esta pantalla. Si se aprueba, la cuenta se desactivará; parte
@@ -83,7 +83,7 @@ export function EliminarCuentaModal({
           {error}
         </p>
       )}
-      <div className="mt-5 flex justify-end gap-2.5">
+      <div className="mt-5 flex justify-start gap-2.5">
         <Button variant="outline" onClick={cerrar} disabled={enviando}>
           Cancelar
         </Button>

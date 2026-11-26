@@ -67,6 +67,17 @@ describe('SolicitudEliminacionCuenta', () => {
     expect(createAccountDeletionRequest).toHaveBeenCalledTimes(2)
   })
 
+  it('alinea el contenido y las acciones del formulario a la izquierda', async () => {
+    vi.mocked(getAccountDeletionRequest).mockResolvedValue(null)
+    render(<SolicitudEliminacionCuenta />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar cuenta' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Solicitar eliminación de cuenta' })
+    expect(dialog).toHaveClass('text-left')
+    expect(screen.getByRole('button', { name: 'Enviar solicitud' }).parentElement).toHaveClass('justify-start')
+  })
+
   it('cancels a pending request', async () => {
     vi.mocked(getAccountDeletionRequest).mockResolvedValue(pendiente)
     vi.mocked(cancelAccountDeletionRequest).mockResolvedValue({
