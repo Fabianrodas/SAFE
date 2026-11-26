@@ -1,23 +1,31 @@
-.admin-surface {
+/*
+ * Variables del admin. `.admin-surface` envuelve a todo el portal (también a #portal-shell, que es
+ * quien recibe `.dark`), así que se vuelven a declarar dentro del shell para que tomen los grises
+ * del tema activo. Contraste validado: texto >= 4.5:1 sobre card y surface en ambos temas.
+ */
+.admin-surface,
+.admin-surface #portal-shell {
   --admin-gray-50: var(--gray-100);
   --admin-gray-100: var(--gray-100);
   --admin-gray-200: var(--gray-300);
   --admin-gray-300: var(--gray-300);
-  --admin-gray-500: var(--gray-500);
+  --admin-gray-500: oklch(0.5 0.026 250);
   --admin-gray-700: var(--gray-700);
   --admin-gray-900: var(--gray-900);
+  --admin-input-border: oklch(0.72 0.015 250);
   --admin-safe-50: var(--safe-primary-100);
   --admin-safe-100: var(--safe-primary-100);
   --admin-safe-500: var(--safe-primary-500);
   --admin-safe-600: var(--safe-primary-600);
   --admin-safe-700: var(--safe-primary-700);
   --admin-safe-900: var(--safe-primary-900);
+  --admin-link: var(--safe-primary-600);
   --admin-success-bg: var(--safe-emerald-100);
-  --admin-success-text: var(--safe-emerald-600);
+  --admin-success-text: oklch(0.45 0.1 165);
   --admin-warning-bg: var(--safe-amber-100);
-  --admin-warning-text: var(--safe-amber-600);
+  --admin-warning-text: oklch(0.47 0.1 70);
   --admin-danger-bg: var(--safe-danger-soft);
-  --admin-danger-text: var(--safe-danger);
+  --admin-danger-text: oklch(0.5 0.19 22);
   --admin-radius: var(--radius);
   --admin-shadow: var(--shadow-card);
   color: var(--admin-gray-700);
@@ -62,14 +70,14 @@
 .admin-surface .admin-tab__count { display: inline-grid; min-width: 1.3125rem; height: 1.25rem; place-items: center; border-radius: 0.3125rem; background: var(--admin-gray-200); color: var(--admin-gray-700); font-size: 0.75rem; }
 
 .admin-surface .admin-filter-bar { display: flex; min-height: 4.625rem; flex-wrap: wrap; align-items: flex-end; gap: 0.625rem; padding: 0.75rem 0.875rem; border-bottom: 1px solid var(--admin-gray-200); background: var(--card, white); }
-.admin-surface .admin-search-control { display: flex; min-height: 44px; min-width: min(13.75rem, 100%); flex: 1 1 12.5rem; align-items: center; gap: 0.4375rem; border: 1px solid var(--admin-gray-300); border-radius: 0.4375rem; padding: 0 0.625rem; color: var(--admin-gray-500); }
+.admin-surface .admin-search-control { display: flex; min-height: 44px; min-width: min(13.75rem, 100%); flex: 1 1 12.5rem; align-items: center; gap: 0.4375rem; border: 1px solid var(--admin-input-border); border-radius: 0.4375rem; padding: 0 0.625rem; color: var(--admin-gray-500); }
 .admin-surface .admin-search-control input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--admin-gray-900); font-size: 0.75rem; }
 .admin-surface .admin-search-control input::placeholder { color: var(--admin-gray-500); }
 .admin-surface .admin-filter-bar__fields, .admin-surface .admin-filter-bar__actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
 .admin-surface .admin-filter-bar__actions { margin-left: auto; }
 .admin-surface .admin-select-control { display: flex; flex-direction: column; gap: 0.3125rem; }
 .admin-surface .admin-select-control > span { color: var(--admin-gray-700); font-size: 0.6875rem; font-weight: 650; }
-.admin-surface .admin-select-control select, .admin-surface .admin-select-control input[type='date'] { min-height: 44px; min-width: 7rem; border: 1px solid var(--admin-gray-300); border-radius: 0.4375rem; background: var(--card, white); padding: 0 0.5rem; color: var(--admin-gray-900); font-size: 0.75rem; }
+.admin-surface .admin-select-control select, .admin-surface .admin-select-control input[type='date'] { min-height: 44px; min-width: 7rem; border: 1px solid var(--admin-input-border); border-radius: 0.4375rem; background: var(--card, white); padding: 0 0.5rem; color: var(--admin-gray-900); font-size: 0.75rem; }
 
 .admin-surface .admin-table-shell { min-width: 0; }
 .admin-surface .admin-table-scroll { width: 100%; overflow-x: auto; }
@@ -99,9 +107,9 @@
 .admin-surface .form-field input[type='date'],
 .admin-surface .form-field input:not([type]),
 .admin-surface .form-field textarea,
-.admin-surface .form-field select:not([multiple]) { min-height: 44px; border: 1px solid var(--admin-gray-300); border-radius: 0.4375rem; background: var(--card, white); padding: 0 0.6875rem; color: var(--admin-gray-900); font-size: 0.8125rem; }
+.admin-surface .form-field select:not([multiple]) { min-height: 44px; border: 1px solid var(--admin-input-border); border-radius: 0.4375rem; background: var(--card, white); padding: 0 0.6875rem; color: var(--admin-gray-900); font-size: 0.8125rem; }
 .admin-surface .form-field textarea { min-height: 5.5rem; padding-top: 0.5rem; resize: vertical; }
-.admin-surface .form-field select[multiple] { min-height: 6rem; border: 1px solid var(--admin-gray-300); border-radius: 0.4375rem; background: var(--card, white); padding: 0.375rem; color: var(--admin-gray-900); font-size: 0.8125rem; }
+.admin-surface .form-field select[multiple] { min-height: 6rem; border: 1px solid var(--admin-input-border); border-radius: 0.4375rem; background: var(--card, white); padding: 0.375rem; color: var(--admin-gray-900); font-size: 0.8125rem; }
 .admin-surface .form-field input[type='checkbox'],
 .admin-surface .form-field input[type='radio'] { accent-color: var(--admin-safe-600); }
 .admin-surface .form-field [role='alert'] { color: var(--admin-danger-text); font-size: 0.75rem; font-weight: 650; }
@@ -136,7 +144,7 @@
 .admin-surface .compact-list__row strong { color: var(--admin-gray-900); }
 
 .admin-surface .text-link,
-.admin-surface .document-link { color: var(--admin-safe-600); font-size: 0.8125rem; font-weight: 650; text-decoration: none; }
+.admin-surface .document-link { color: var(--admin-link); font-size: 0.8125rem; font-weight: 650; text-decoration: none; }
 .admin-surface .text-link:hover,
 .admin-surface .document-link:hover { text-decoration: underline; }
 
@@ -158,14 +166,20 @@
 .admin-surface .admin-drawer { display: flex; width: min(38.75rem, 100vw); height: 100vh; flex-direction: column; background: var(--card, white); box-shadow: -12px 0 30px rgb(15 23 42 / 0.22); }
 .admin-surface .admin-drawer__body { min-height: 0; flex: 1; overflow: auto; padding: 1.25rem; }
 
-.dark .admin-surface {
-  --admin-safe-100: var(--safe-primary-900);
-  --admin-success-bg: oklch(0.25 0.05 160);
-  --admin-success-text: var(--safe-emerald-500);
-  --admin-warning-bg: oklch(0.25 0.05 80);
-  --admin-warning-text: var(--safe-amber-500);
-  --admin-danger-bg: oklch(0.25 0.05 20);
-  --admin-danger-text: var(--safe-danger);
+.admin-surface #portal-shell.dark {
+  --admin-gray-500: oklch(0.72 0.02 250);
+  --admin-input-border: oklch(1 0 0 / 28%);
+  --admin-safe-50: oklch(0.3 0.05 252);
+  --admin-safe-100: oklch(0.32 0.06 252);
+  --admin-safe-700: oklch(0.86 0.06 245);
+  --admin-safe-900: var(--gray-900);
+  --admin-link: oklch(0.8 0.08 245);
+  --admin-success-bg: oklch(0.3 0.05 165);
+  --admin-success-text: oklch(0.84 0.11 165);
+  --admin-warning-bg: oklch(0.3 0.05 80);
+  --admin-warning-text: oklch(0.86 0.11 85);
+  --admin-danger-bg: oklch(0.3 0.06 22);
+  --admin-danger-text: oklch(0.82 0.1 22);
 }
 
 @media (max-width: 1024px) {
