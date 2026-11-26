@@ -58,6 +58,11 @@ export function IndicadoresScreen() {
   const [historyApiError, setHistoryApiError] = useState(false)
   const [historyRetry, setHistoryRetry] = useState(0)
   useEffect(() => {
+    if (isReadOnlyTour) {
+      setRegistrosPersistidos(null)
+      setRegistrosApiError(false)
+      return
+    }
     if (companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getMyFinancialRecords()
@@ -77,9 +82,14 @@ export function IndicadoresScreen() {
         }
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, registrosRetry])
+  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, registrosRetry, isReadOnlyTour])
 
   useEffect(() => {
+    if (isReadOnlyTour) {
+      setHistoryPersisted(null)
+      setHistoryApiError(false)
+      return
+    }
     if (companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getCompanyFinancialIndicatorHistory(empresaActiva.id)
@@ -96,7 +106,7 @@ export function IndicadoresScreen() {
         }
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, historyRetry])
+  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, historyRetry, isReadOnlyTour])
 
   const registros = registrosPersistidos?.companyId === empresaActiva.id
     ? registrosPersistidos.rows
@@ -127,7 +137,11 @@ export function IndicadoresScreen() {
 
   const selectedRecordId = registro?.id
   useEffect(() => {
-    if (!selectedRecordId || !/^[0-9a-f-]{36}$/i.test(selectedRecordId)) return
+    if (isReadOnlyTour || !selectedRecordId || !/^[0-9a-f-]{36}$/i.test(selectedRecordId)) {
+      setIndicadoresPersistidos(null)
+      setIndicadoresApiErrorRecordId(null)
+      return
+    }
     let cancelled = false
     getCompanyFinancialIndicators(empresaActiva.id, selectedRecordId)
       .then((rows) => {
@@ -140,14 +154,18 @@ export function IndicadoresScreen() {
         if (!cancelled) setIndicadoresApiErrorRecordId(selectedRecordId)
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, selectedRecordId, indicadoresRetry])
+  }, [empresaActiva.id, selectedRecordId, indicadoresRetry, isReadOnlyTour])
 
   const previousRecordId = anterior?.id
   const comparisonKey = previousRecordId && selectedRecordId
     ? `${empresaActiva.id}:${previousRecordId}:${selectedRecordId}`
     : ''
   useEffect(() => {
-    if (!previousRecordId || !selectedRecordId || previousRecordId === selectedRecordId) return
+    if (isReadOnlyTour || !previousRecordId || !selectedRecordId || previousRecordId === selectedRecordId) {
+      setComparacionPersistida(null)
+      setComparisonApiError(false)
+      return
+    }
     let cancelled = false
     getCompanyFinancialRecordComparison(empresaActiva.id, previousRecordId, selectedRecordId)
       .then((value) => {
@@ -160,7 +178,7 @@ export function IndicadoresScreen() {
         if (!cancelled) setComparisonApiError(true)
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, previousRecordId, selectedRecordId, comparisonKey, comparisonRetry])
+  }, [empresaActiva.id, previousRecordId, selectedRecordId, comparisonKey, comparisonRetry, isReadOnlyTour])
 
   const [diagnostico, setDiagnostico] = useState<{ companyId: string; value: CompanyDiagnostic } | null>(null)
   const [diagnosticoError, setDiagnosticoError] = useState(false)

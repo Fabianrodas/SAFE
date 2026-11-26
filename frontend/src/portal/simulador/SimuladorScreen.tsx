@@ -21,6 +21,7 @@ import { ResultadosSimulacion } from './ResultadosSimulacion'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_SIMULADOR } from './ayudas-campos'
 import { ultimoRegistroVigente, valoresIniciales } from './sugerencias'
+import { DETALLE_ESCENARIO_VENTAS_TOUR, ESCENARIOS_SIMULADOR_TOUR, VALORES_ESCENARIO_VENTAS_TOUR } from './semilla-tour'
 
 const ESCENARIO_ICON: Record<string, typeof TrendingUp> = {
   CONTRATACION_PERSONAL: UserPlus,
@@ -88,6 +89,12 @@ export function SimuladorScreen() {
   const [errorHistorial, setErrorHistorial] = useState('')
 
   useEffect(() => {
+    if (isReadOnlyTour) {
+      setCatalogo({ estado: 'listo', escenarios: ESCENARIOS_SIMULADOR_TOUR })
+      setHistorial([])
+      setErrorHistorial('')
+      return
+    }
     if (!habilitado) return
     let vigente = true
     getSimulationScenarios()
@@ -101,7 +108,7 @@ export function SimuladorScreen() {
         )
       })
     return () => { vigente = false }
-  }, [habilitado, catalogoIntento])
+  }, [habilitado, isReadOnlyTour, catalogoIntento])
 
   const cargarHistorial = useCallback(() => {
     if (!habilitado) return () => {}
@@ -138,6 +145,15 @@ export function SimuladorScreen() {
   const seleccionar = async (resumen: SimulationScenarioSummary) => {
     setCargandoEscenario(true)
     setErrorAccion('')
+    if (isReadOnlyTour && resumen.id === DETALLE_ESCENARIO_VENTAS_TOUR.id) {
+      setEscenario(DETALLE_ESCENARIO_VENTAS_TOUR)
+      setValores(VALORES_ESCENARIO_VENTAS_TOUR)
+      setErroresCampo({})
+      setResultado(null)
+      setStep(2)
+      setCargandoEscenario(false)
+      return
+    }
     try {
       const detalle = await getSimulationScenario(resumen.id)
       setEscenario(detalle)
@@ -153,7 +169,7 @@ export function SimuladorScreen() {
   }
 
   const ejecutar = async () => {
-    if (!escenario || ejecutando) return
+    if (!escenario || ejecutando || isReadOnlyTour) return
     const validacion = validar(escenario, valores)
     if ('errores' in validacion) {
       setErroresCampo(validacion.errores)
@@ -212,13 +228,14 @@ export function SimuladorScreen() {
         )}
       </div>
 
-      {isReadOnlyTour ? (
+      {isReadOnlyTour && (
         <Card as="section" padding="lg">
           <p className="text-sm text-ink-700">
-            El simulador usa los datos de tu empresa: registra tu empresa para ejecutar y guardar simulaciones.
+            Los datos de este escenario son ficticios y solo sirven para mostrarte el simulador. En el modo Tour no se pueden cambiar ni guardar.
           </p>
         </Card>
-      ) : (
+      )}
+      {(
         <>
           <ol className="flex flex-wrap gap-5">
             {pasos.map((p) => (
@@ -309,7 +326,9 @@ export function SimuladorScreen() {
             <Card as="section" padding="lg" aria-label="Historial de simulaciones">
               <h2 className="text-[16px] font-semibold">Historial de simulaciones</h2>
               <div className="mt-3 flex flex-col gap-2.5">
-                {errorHistorial ? (
+                {isReadOnlyTour ? (
+                  <p className="py-6 text-center text-[13px] text-ink-500">El historial real aparece cuando registras tu empresa.</p>
+                ) : errorHistorial ? (
                   <p role="alert" className="text-sm text-red-700">{errorHistorial}</p>
                 ) : historial === null ? (
                   <p role="status" className="py-6 text-center text-[13px] text-ink-500">Cargando historial…</p>
@@ -358,6 +377,7 @@ export function SimuladorScreen() {
                           type="number"
                           inputMode="decimal"
                           value={valores[v.codigo] ?? ''}
+                          disabled={isReadOnlyTour}
                           min={v.valor_minimo ?? undefined}
                           max={v.valor_maximo ?? undefined}
                           aria-invalid={Boolean(erroresCampo[v.codigo])}
@@ -379,10 +399,10 @@ export function SimuladorScreen() {
                   <button
                     type="button"
                     onClick={() => void ejecutar()}
-                    disabled={ejecutando}
+                    disabled={ejecutando || isReadOnlyTour}
                     className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white disabled:opacity-60"
                   >
-                    {ejecutando ? 'Ejecutando…' : 'Ejecutar simulación'}
+                    {isReadOnlyTour ? 'Ejecución no disponible en modo Tour' : ejecutando ? 'Ejecutando…' : 'Ejecutar simulación'}
                   </button>
                 </div>
               </Card>

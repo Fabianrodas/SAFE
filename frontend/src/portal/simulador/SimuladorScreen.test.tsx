@@ -165,11 +165,20 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     expect(await screen.findByText(/Todavía no hay escenarios publicados/)).toBeInTheDocument()
   })
 
-  it('en Tour no consulta la API', () => {
+  it('en Tour muestra variables ficticias bloqueadas sin consultar la API', () => {
     portal.tour = true
     renderScreen()
-    expect(screen.getByText(/registra tu empresa/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Aumento de ventas' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Aumento de ventas/ }))
+    const ingresos = screen.getByLabelText('Ingresos mensuales actuales')
+    expect(ingresos).toHaveValue(48200)
+    expect(ingresos).toBeDisabled()
+    expect(screen.getByText(/son ficticios/i)).toBeInTheDocument()
+    expect(screen.queryByText(/registra tu empresa/i)).not.toBeInTheDocument()
     expect(getSimulationScenarios).not.toHaveBeenCalled()
     expect(getCompanySimulations).not.toHaveBeenCalled()
+    expect(getMyFinancialRecords).not.toHaveBeenCalled()
+    expect(getSimulationScenario).not.toHaveBeenCalled()
+    expect(runCompanySimulation).not.toHaveBeenCalled()
   })
 })

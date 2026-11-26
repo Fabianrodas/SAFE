@@ -14,10 +14,12 @@ export function PortalLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const isCompanyRegistration = location.pathname === '/app/empresa/registrar'
+  const isSettings = location.pathname.startsWith('/app/configuracion')
+  const isTourSimulator = location.pathname === '/app/simulador'
   const mainRef = useRef<HTMLElement>(null)
   const readOnlyMain =
     companyContextLoading ||
-    (isReadOnlyTour && !isCompanyRegistration) ||
+    (isReadOnlyTour && !isCompanyRegistration && !isSettings && !isTourSimulator) ||
     companyContextUnavailable
 
   useEffect(() => {
@@ -37,7 +39,11 @@ export function PortalLayout() {
         {(isReadOnlyTour || companyContextUnavailable || companyContextLoading) && (
           <aside
             role="status"
-            className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:mx-6 lg:mx-8"
+            className={`mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm sm:mx-6 lg:mx-8 ${
+              isReadOnlyTour && !isCompanyRegistration
+                ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-brand/30 dark:bg-card dark:text-ink-700'
+                : 'border-amber-300 bg-amber-50 text-amber-950'
+            }`}
           >
             <span>
               {companyContextLoading
@@ -52,7 +58,7 @@ export function PortalLayout() {
               <button
                 type="button"
                 onClick={() => navigate('/app/empresa/registrar')}
-                className="min-h-10 rounded-lg bg-navy-700 px-3.5 font-semibold text-white"
+                className="min-h-10 rounded-lg bg-navy-700 px-3.5 font-semibold text-white dark:bg-navy-600"
               >
                 Registrar empresa
               </button>

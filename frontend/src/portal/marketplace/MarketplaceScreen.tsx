@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   ArrowUpDown,
   CalendarCheck,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { usePortalData } from '@/portal/PortalDataContext'
 import { AYUDA_MARKETPLACE } from './ayudas-campos'
 import { useNavigate } from 'react-router-dom'
 import type { ColaboradorMarketplace } from '@/portal/types'
@@ -23,11 +24,15 @@ import {
 } from '@/api/public'
 import {
   FILTROS_INICIALES,
+  filtrarProfesionales,
+  ordenarProfesionales,
+  paginar,
   type FiltrosMarketplace,
   type OrdenMarketplace,
 } from './calculo'
 import { DestacadosCarousel } from './DestacadosCarousel'
 import { ProfesionalCard } from './ProfesionalCard'
+import { COLABORADORES_MARKETPLACE, ESPECIALIDADES_PROFESIONALES } from './catalogo'
 
 const OPCIONES_ORDEN: { value: OrdenMarketplace; label: string }[] = [
   { value: 'RELEVANCIA', label: 'Relevancia' },
@@ -118,6 +123,7 @@ function mapearProfesional(dto: MarketplaceProfessionalDto): ColaboradorMarketpl
 
 export function MarketplaceScreen() {
   const navigate = useNavigate()
+  const { isReadOnlyTour } = usePortalData()
   const [filtros, setFiltros] = useState<FiltrosMarketplace>(FILTROS_INICIALES)
   const [pagina, setPagina] = useState(1)
   const [respuesta, setRespuesta] = useState<MarketplaceSearchResponse | null>(null)
@@ -126,6 +132,12 @@ export function MarketplaceScreen() {
   const [reintento, setReintento] = useState(0)
 
   useEffect(() => {
+    if (isReadOnlyTour) {
+      setCargando(false)
+      setErrorCarga(false)
+      setRespuesta(null)
+      return
+    }
     let vigente = true
     const temporizador = window.setTimeout(() => {
       if (!vigente) return
@@ -156,17 +168,35 @@ export function MarketplaceScreen() {
       vigente = false
       window.clearTimeout(temporizador)
     }
-  }, [filtros, pagina, reintento])
+  }, [filtros, pagina, reintento, isReadOnlyTour])
 
-  const especialidades = respuesta?.especialidades.map((especialidad) => ({
+  const especialidadesTour = useMemo(() => ESPECIALIDADES_PROFESIONALES, [])
+  const profesionalesTour = useMemo(() => {
+    const filtrados = filtrarProfesionales({
+      profesionales: COLABORADORES_MARKETPLACE,
+      especialidades: ESPECIALIDADES_PROFESIONALES,
+      filtros,
+    })
+    return ordenarProfesionales({
+      profesionales: filtrados,
+      especialidades: ESPECIALIDADES_PROFESIONALES,
+      orden: filtros.orden,
+      busqueda: filtros.busqueda,
+    })
+  }, [filtros])
+  const paginaTour = useMemo(() => paginar({ profesionales: profesionalesTour, paginaSolicitada: pagina, porPagina: 6 }), [profesionalesTour, pagina])
+
+  const especialidades = isReadOnlyTour ? especialidadesTour : respuesta?.especialidades.map((especialidad) => ({
     ...especialidad,
     categoria: especialidad.categoria ?? '',
   })) ?? []
-  const destacados = respuesta?.featured.map(mapearProfesional) ?? []
-  const profesionales = respuesta?.items.map(mapearProfesional) ?? []
-  const total = respuesta?.total ?? 0
-  const totalPaginas = respuesta?.total_pages ?? 0
-  const paginaActual = respuesta?.page ?? 0
+  const destacados = isReadOnlyTour
+    ? profesionalesTour.slice(0, 3)
+    : respuesta?.featured.map(mapearProfesional) ?? []
+  const profesionales = isReadOnlyTour ? paginaTour.items : respuesta?.items.map(mapearProfesional) ?? []
+  const total = isReadOnlyTour ? profesionalesTour.length : respuesta?.total ?? 0
+  const totalPaginas = isReadOnlyTour ? paginaTour.totalPaginas : respuesta?.total_pages ?? 0
+  const paginaActual = isReadOnlyTour ? paginaTour.pagina : respuesta?.page ?? 0
 
   const actualizarFiltros = (
     patch: Partial<FiltrosMarketplace>,

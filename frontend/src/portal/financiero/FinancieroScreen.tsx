@@ -40,6 +40,7 @@ export function FinancieroScreen() {
   const {
     empresaActiva,
     registrosFinancieros,
+    isReadOnlyTour,
     companyContextLoading,
     companyContextUnavailable,
   } = usePortalData()
@@ -54,6 +55,12 @@ export function FinancieroScreen() {
 
   useEffect(() => {
     if (companyContextLoading || companyContextUnavailable) return
+    if (isReadOnlyTour) {
+      setRegistrosApi([])
+      setEmpresaBorradoresApi(empresaActiva.id)
+      setErrorEmpresaBorradores(null)
+      return
+    }
     let cancelled = false
     getMyFinancialRecords()
       .then((rows) => {
@@ -70,7 +77,7 @@ export function FinancieroScreen() {
         }
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, reintentoBorradores, companyContextLoading, companyContextUnavailable])
+  }, [empresaActiva.id, reintentoBorradores, companyContextLoading, companyContextUnavailable, isReadOnlyTour])
 
   const registrosLocales = registrosFinancieros[empresaActiva.id] ?? []
   const registros = useMemo(() => {
