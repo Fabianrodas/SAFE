@@ -1,11 +1,13 @@
 import { NavLink } from 'react-router-dom'
 import safeLogoLight from '@/assets/safe-logo-light.png'
 import { useAuth } from '@/auth/AuthContext'
-import { navItemsParaRol } from '@/portal/navigation'
+import { navItemsParaUsuario } from '@/portal/navigation'
+import { useLocation } from 'react-router-dom'
 
 export function Sidebar() {
   const { user } = useAuth()
-  const navItems = user ? navItemsParaRol(user.role) : []
+  const location = useLocation()
+  const navItems = user ? navItemsParaUsuario(user, location.search) : []
 
   return (
     <nav

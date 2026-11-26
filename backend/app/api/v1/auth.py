@@ -16,6 +16,11 @@ from app.core.errors import (
 )
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.activation import activate_collaborator_account
+from app.modules.identity.company_onboarding import (
+    complete_company_tour,
+    get_company_onboarding,
+    simulate_company_checkout,
+)
 from app.modules.identity.email import EmailAdapter
 from app.modules.identity.login_throttle import LoginThrottle, account_key, ip_key
 from app.modules.identity.recovery import issue_password_reset, reset_password
@@ -25,6 +30,8 @@ from app.modules.identity.registration import (
 )
 from app.modules.identity.schemas import (
     ActivateCollaboratorRequest,
+    CompanyOnboardingCheckoutRequest,
+    CompanyOnboardingResponse,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
@@ -262,6 +269,52 @@ async def me(
 ) -> MeResponse:
     user: SessionUserResponse = await current_user(uow.session, authenticated)
     return MeResponse(user=user)
+
+
+@router.get(
+    "/onboarding",
+    response_model=CompanyOnboardingResponse,
+    summary="Consultar el avance del onboarding de Empresa",
+)
+async def company_onboarding(
+    uow: Uow,
+    authenticated: Annotated[AuthenticatedSession, Depends(require_current_session)],
+) -> CompanyOnboardingResponse:
+    result = await get_company_onboarding(uow.session, authenticated.user_id)
+    return CompanyOnboardingResponse(**result)
+
+
+@router.post(
+    "/onboarding/tour-complete",
+    response_model=CompanyOnboardingResponse,
+    summary="Completar el recorrido inicial de Empresa",
+)
+async def company_onboarding_tour_complete(
+    uow: Uow,
+    authenticated: Annotated[AuthenticatedSession, Depends(require_current_session)],
+    _csrf: CsrfProtected,
+) -> CompanyOnboardingResponse:
+    result = await complete_company_tour(uow.session, authenticated.user_id)
+    await uow.commit()
+    return CompanyOnboardingResponse(**result)
+
+
+@router.post(
+    "/onboarding/mock-checkout",
+    response_model=CompanyOnboardingResponse,
+    summary="Completar una compra de plan de prueba sin cobro",
+)
+async def company_onboarding_mock_checkout(
+    payload: CompanyOnboardingCheckoutRequest,
+    uow: Uow,
+    authenticated: Annotated[AuthenticatedSession, Depends(require_current_session)],
+    _csrf: CsrfProtected,
+) -> CompanyOnboardingResponse:
+    result = await simulate_company_checkout(
+        uow.session, authenticated.user_id, payload.plan_code
+    )
+    await uow.commit()
+    return CompanyOnboardingResponse(**result)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Cerrar la sesión actual")

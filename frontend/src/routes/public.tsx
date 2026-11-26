@@ -53,6 +53,16 @@ const PATH_TO_NAV_KEY: Record<string, string> = Object.fromEntries(
   Object.entries(NAV_KEY_TO_PATH).map(([key, path]) => [path, key]),
 )
 
+function rutaDeInicio(user: ReturnType<typeof mapSessionUser>): string {
+  if (user.role !== 'EMPRESA') return '/app/dashboard'
+  switch (user.onboardingState) {
+    case 'PENDIENTE_TOUR': return '/app/dashboard?walkthrough=first&step=0'
+    case 'PENDIENTE_PLAN': return '/app/onboarding/plan'
+    case 'PENDIENTE_EMPRESA': return '/app/empresa/registrar'
+    default: return '/app/dashboard'
+  }
+}
+
 export function PublicLayout() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -80,9 +90,16 @@ export function PublicLayout() {
     mfaCode?: string,
   ) {
     const response = await loginAccount(correo, password, recordarme, mfaCode)
-    login(mapSessionUser(response.user))
+    const authenticatedUser = mapSessionUser(response.user)
+    login(authenticatedUser)
     const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
-    navigate(destination?.startsWith('/app/') ? destination : '/app/dashboard', { replace: true })
+    const onboardingPath = rutaDeInicio(authenticatedUser)
+    navigate(
+      authenticatedUser.role === 'EMPRESA' && authenticatedUser.onboardingState !== 'COMPLETADO'
+        ? onboardingPath
+        : destination?.startsWith('/app/') ? destination : onboardingPath,
+      { replace: true },
+    )
   }
 
   function signupEmpresa(payload: RegistrationRequest) {

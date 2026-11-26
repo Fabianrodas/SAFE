@@ -18,6 +18,7 @@ vi.mock('./configuracion/useTemaPreferencia', () => ({
   useTemaPreferencia: vi.fn(),
 }))
 vi.mock('./useModoGuiado', () => ({ useSincronizarModoGuiado: vi.fn() }))
+vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: null }) }))
 
 function renderAt(path: string) {
   return render(
@@ -27,6 +28,7 @@ function renderAt(path: string) {
           <Route path="configuracion" element={<p>Configuración interactiva</p>} />
           <Route path="dashboard" element={<p>Dashboard de muestra</p>} />
           <Route path="simulador" element={<p>Escenario de muestra interactivo</p>} />
+          <Route path="empresa/registrar" element={<p>Registro de empresa</p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -48,7 +50,15 @@ describe('PortalLayout en modo Tour', () => {
     renderAt('/app/dashboard')
     const aviso = screen.getByRole('status')
     expect(aviso).toHaveClass('dark:bg-card')
-    expect(aviso).toHaveClass('dark:text-ink-700')
+    expect(aviso).toHaveClass('dark:text-ink-900')
+  })
+
+  it('mantiene el aviso oscuro también durante el registro de empresa en modo Tour', () => {
+    renderAt('/app/empresa/registrar')
+    const aviso = screen.getByRole('status')
+    expect(aviso).toHaveClass('dark:bg-card')
+    expect(aviso).toHaveClass('dark:text-ink-900')
+    expect(screen.getByText('Registro de empresa')).toBeInTheDocument()
   })
 
   it('permite abrir variables ficticias del simulador sin habilitar el resto del portal', () => {

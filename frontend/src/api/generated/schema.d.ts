@@ -1107,6 +1107,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar el avance del onboarding de Empresa */
+        get: operations["company_onboarding_api_v1_auth_onboarding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/onboarding/mock-checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Completar una compra de plan de prueba sin cobro */
+        post: operations["company_onboarding_mock_checkout_api_v1_auth_onboarding_mock_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/onboarding/tour-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Completar el recorrido inicial de Empresa */
+        post: operations["company_onboarding_tour_complete_api_v1_auth_onboarding_tour_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password/forgot": {
         parameters: {
             query?: never;
@@ -4452,6 +4503,30 @@ export interface components {
             /** Tipos Persona */
             tipos_persona: components["schemas"]["PersonTypeOption"][];
         };
+        /** CompanyOnboardingCheckoutRequest */
+        CompanyOnboardingCheckoutRequest: {
+            /**
+             * Plan Code
+             * @enum {string}
+             */
+            plan_code: "ESENCIAL" | "CRECIMIENTO" | "CORPORATIVO";
+        };
+        /** CompanyOnboardingResponse */
+        CompanyOnboardingResponse: {
+            /** Empresa Id */
+            empresa_id: string | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "PENDIENTE_TOUR" | "PENDIENTE_PLAN" | "PENDIENTE_EMPRESA" | "COMPLETADO";
+            /** Pago Simulado */
+            pago_simulado: boolean;
+            /** Plan Codigo */
+            plan_codigo: ("ESENCIAL" | "CRECIMIENTO" | "CORPORATIVO") | null;
+            /** Tour Completado En */
+            tour_completado_en: string | null;
+        };
         /** CompanyPatchRequest */
         CompanyPatchRequest: {
             /** Actividad Economica Id */
@@ -6086,6 +6161,14 @@ export interface components {
             mfa_enabled: boolean;
             /** Nombres */
             nombres: string;
+            /** Onboarding Plan Code */
+            onboarding_plan_code?: ("ESENCIAL" | "CRECIMIENTO" | "CORPORATIVO") | null;
+            /**
+             * Onboarding State
+             * @default COMPLETADO
+             * @enum {string}
+             */
+            onboarding_state: "PENDIENTE_TOUR" | "PENDIENTE_PLAN" | "PENDIENTE_EMPRESA" | "COMPLETADO";
             /** Pais */
             pais: string;
             /** Permissions */
@@ -8733,6 +8816,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    company_onboarding_api_v1_auth_onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOnboardingResponse"];
+                };
+            };
+        };
+    };
+    company_onboarding_mock_checkout_api_v1_auth_onboarding_mock_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyOnboardingCheckoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOnboardingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_onboarding_tour_complete_api_v1_auth_onboarding_tour_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOnboardingResponse"];
                 };
             };
         };

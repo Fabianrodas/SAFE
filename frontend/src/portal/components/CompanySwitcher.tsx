@@ -18,7 +18,7 @@ export function CompanySwitcher() {
 
   if (isReadOnlyTour || companyContextLoading || companyContextUnavailable) {
     return (
-      <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+      <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 dark:border-amber-brand/25 dark:bg-card dark:text-ink-900">
         {companyContextLoading ? 'Verificando empresa…' : isReadOnlyTour ? 'Modo Tour · Referencial' : 'Empresa no disponible'}
       </span>
     )

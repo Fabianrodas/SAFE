@@ -1,26 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Sidebar } from './components/Sidebar'
 import { Topbar } from './components/Topbar'
 import { PORTAL_SHELL_ID, useTemaPreferencia } from './configuracion/useTemaPreferencia'
 import { MobileNavigationDrawer } from './components/MobileNavigationDrawer'
 import { usePortalData } from './PortalDataContext'
 import { useSincronizarModoGuiado } from './useModoGuiado'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthContext'
+import { OnboardingGate } from './onboarding/OnboardingGate'
+import { OnboardingWalkthrough } from './onboarding/OnboardingWalkthrough'
 
 export function PortalLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { isReadOnlyTour, companyContextUnavailable, companyContextLoading } = usePortalData()
+  const { user } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const isCompanyRegistration = location.pathname === '/app/empresa/registrar'
   const isSettings = location.pathname.startsWith('/app/configuracion')
   const isTourSimulator = location.pathname === '/app/simulador'
+  const isOnboardingPlan = location.pathname === '/app/onboarding/plan'
+  const onboardingState = user?.role === 'EMPRESA' ? user.onboardingState ?? 'COMPLETADO' : 'COMPLETADO'
+  const isOnboarding = onboardingState !== 'COMPLETADO'
   const mainRef = useRef<HTMLElement>(null)
   const readOnlyMain =
-    companyContextLoading ||
-    (isReadOnlyTour && !isCompanyRegistration && !isSettings && !isTourSimulator) ||
-    companyContextUnavailable
+    (companyContextLoading && !isOnboardingPlan && !isCompanyRegistration) ||
+    (isReadOnlyTour && !isCompanyRegistration && !isSettings && !isTourSimulator && !isOnboardingPlan) ||
+    (companyContextUnavailable && !isOnboardingPlan && !isCompanyRegistration)
 
   useEffect(() => {
     if (readOnlyMain) mainRef.current?.setAttribute('inert', '')
@@ -36,31 +42,45 @@ export function PortalLayout() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onOpenMenu={() => setMobileMenuOpen(true)} />
-        {(isReadOnlyTour || companyContextUnavailable || companyContextLoading) && (
+        {(isReadOnlyTour || companyContextUnavailable || companyContextLoading || isOnboarding) && (
           <aside
             role="status"
             className={`mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm sm:mx-6 lg:mx-8 ${
-              isReadOnlyTour && !isCompanyRegistration
-                ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-brand/30 dark:bg-card dark:text-ink-700'
+              isReadOnlyTour || isOnboarding
+                ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-brand/25 dark:bg-card dark:text-ink-900'
                 : 'border-amber-300 bg-amber-50 text-amber-950'
             }`}
           >
             <span>
-              {companyContextLoading
-                ? 'Verificando tu empresa…'
-                : isReadOnlyTour && isCompanyRegistration
-                  ? 'Estás registrando una empresa para salir del modo Tour; esta acción sí guardará datos.'
-                  : isReadOnlyTour
-                ? 'Modo Tour: todos los datos son ficticios y referenciales. Las acciones están deshabilitadas.'
-                : 'No pudimos confirmar los datos de tu empresa. El portal está en solo lectura; vuelve a intentarlo.'}
+              {onboardingState === 'PENDIENTE_TOUR'
+                ? 'Modo Tour: conoce las principales herramientas de SAFE antes de escoger un plan.'
+                : onboardingState === 'PENDIENTE_PLAN'
+                  ? 'Modo Tour: explora SAFE con datos de ejemplo y escoge el plan que mejor se ajuste a tu empresa.'
+                  : onboardingState === 'PENDIENTE_EMPRESA'
+                    ? 'Tu plan de prueba ya está seleccionado. Completa el registro para abrir tu espacio de empresa.'
+                    : companyContextLoading
+                      ? 'Verificando tu empresa…'
+                      : isReadOnlyTour && isCompanyRegistration
+                        ? 'Estás registrando una empresa para salir del modo Tour; esta acción sí guardará datos.'
+                        : isReadOnlyTour
+                          ? 'Modo Tour: todos los datos son ficticios y referenciales. Las acciones están deshabilitadas.'
+                          : 'No pudimos confirmar los datos de tu empresa. El portal está en solo lectura; vuelve a intentarlo.'}
             </span>
-            {isReadOnlyTour && !isCompanyRegistration && (
+            {(isReadOnlyTour || isOnboarding) && !isCompanyRegistration && (
               <button
                 type="button"
-                onClick={() => navigate('/app/empresa/registrar')}
+                onClick={() => navigate(
+                  onboardingState === 'PENDIENTE_PLAN'
+                    ? '/app/onboarding/plan'
+                    : onboardingState === 'PENDIENTE_TOUR'
+                      ? '/app/dashboard?walkthrough=first&step=0'
+                      : onboardingState === 'PENDIENTE_EMPRESA'
+                        ? '/app/empresa/registrar'
+                        : '/app/empresa/registrar',
+                )}
                 className="min-h-10 rounded-lg bg-navy-700 px-3.5 font-semibold text-white dark:bg-navy-600"
               >
-                Registrar empresa
+                {onboardingState === 'PENDIENTE_PLAN' ? 'Escoge tu plan ideal' : onboardingState === 'PENDIENTE_TOUR' ? 'Continuar recorrido' : 'Registrar empresa'}
               </button>
             )}
             {companyContextUnavailable && (
@@ -76,11 +96,12 @@ export function PortalLayout() {
         )}
         <main ref={mainRef} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div key={location.pathname} className="portal-page-enter mx-auto flex max-w-[1600px] flex-col gap-5">
-            <Outlet />
+            <OnboardingGate><Outlet /></OnboardingGate>
           </div>
         </main>
       </div>
       <MobileNavigationDrawer open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
+      <OnboardingWalkthrough />
     </div>
   )
 }

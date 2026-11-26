@@ -1222,12 +1222,13 @@ async function getCompanyOpenApiResponse<T>(
     const { data, error, response } = await read()
     if (!response.ok || error !== undefined) {
       const envelope = typeof error === 'object' && error !== null
-        ? (error as { error?: { message?: string; code?: string } }).error
+        ? (error as { error?: { message?: string; code?: string; field_errors?: Record<string, string[]> } }).error
         : undefined
       throw new ApiRequestError(
         envelope?.message ?? 'No pudimos completar la solicitud. Revisa los datos e intenta nuevamente.',
         envelope?.code ?? 'REQUEST_FAILED',
         response.status,
+        envelope?.field_errors,
       )
     }
     return data as T
@@ -1444,6 +1445,32 @@ export type SessionUser = {
   profile_state: string
   active_company_id: string | null
   collaborator_id: string | null
+  onboarding_state?: CompanyOnboardingState
+  onboarding_plan_code?: CompanyOnboardingPlanCode | null
+}
+
+export type CompanyOnboardingState =
+  | 'PENDIENTE_TOUR'
+  | 'PENDIENTE_PLAN'
+  | 'PENDIENTE_EMPRESA'
+  | 'COMPLETADO'
+export type CompanyOnboardingPlanCode = 'ESENCIAL' | 'CRECIMIENTO' | 'CORPORATIVO'
+export type CompanyOnboardingSnapshot = components['schemas']['CompanyOnboardingResponse']
+
+export function getCompanyOnboarding(): Promise<CompanyOnboardingSnapshot> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/auth/onboarding'))
+}
+
+export function completeCompanyTour(): Promise<CompanyOnboardingSnapshot> {
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/auth/onboarding/tour-complete'))
+}
+
+export function simulateCompanyCheckout(
+  planCode: CompanyOnboardingPlanCode,
+): Promise<CompanyOnboardingSnapshot> {
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/auth/onboarding/mock-checkout', {
+    body: { plan_code: planCode },
+  }))
 }
 
 export type LoginResponse = { user: SessionUser }

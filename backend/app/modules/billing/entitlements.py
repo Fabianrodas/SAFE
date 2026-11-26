@@ -9,7 +9,65 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ConflictError
 
 
+async def _access_for_plan(
+    session: AsyncSession, plan: Any, subscription_state: str
+) -> dict[str, object]:
+    modules = list(
+        (
+            await session.scalars(
+                text(
+                    "SELECT m.codigo FROM public.plan_modulo pm "
+                    "JOIN public.modulo m USING(modulo_id) "
+                    "WHERE pm.plan_id=:id AND pm.habilitado AND m.activo ORDER BY m.codigo"
+                ),
+                {"id": plan["plan_id"]},
+            )
+        ).all()
+    )
+    limit_rows = (
+        await session.execute(
+            text(
+                "SELECT tipo_limite,valor_limite FROM public.plan_limite "
+                "WHERE plan_id=:id AND activo"
+            ),
+            {"id": plan["plan_id"]},
+        )
+    ).all()
+    limits: dict[str, int] = {str(row[0]): int(row[1]) for row in limit_rows}
+    return {
+        "has_entitlements": True,
+        "subscription_state": subscription_state,
+        "plan": {
+            "codigo": plan["codigo"],
+            "nombre": plan["nombre"],
+            "precio_mensual": str(plan["precio_mensual"]),
+            "moneda": plan["moneda"].strip(),
+            "dias_prueba": plan["dias_prueba"],
+        },
+        "modules": modules,
+        "limits": limits,
+    }
+
+
 async def get_entitlements(session: AsyncSession, user_id: UUID) -> dict[str, object]:
+    demo_plan = (
+        (
+            await session.execute(
+                text(
+                    "SELECT p.plan_id,p.codigo,p.nombre,p.precio_mensual,p.moneda,p.dias_prueba "
+                    "FROM public.onboarding_empresa o CROSS JOIN public.plan p "
+                    "WHERE o.usuario_id=:user_id AND o.pago_simulado_en IS NOT NULL "
+                    "AND p.codigo='CORPORATIVO' AND p.activo"
+                ),
+                {"user_id": user_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if demo_plan is not None:
+        return await _access_for_plan(session, demo_plan, "ACTIVA")
+
     subscription = (
         (
             await session.execute(
@@ -39,41 +97,7 @@ async def get_entitlements(session: AsyncSession, user_id: UUID) -> dict[str, ob
             "modules": [],
             "limits": {},
         }
-    modules = list(
-        (
-            await session.scalars(
-                text(
-                    "SELECT m.codigo FROM public.plan_modulo pm "
-                    "JOIN public.modulo m USING(modulo_id) "
-                    "WHERE pm.plan_id=:id AND pm.habilitado AND m.activo ORDER BY m.codigo"
-                ),
-                {"id": subscription["plan_id"]},
-            )
-        ).all()
-    )
-    limit_rows = (
-        await session.execute(
-            text(
-                "SELECT tipo_limite,valor_limite FROM public.plan_limite "
-                "WHERE plan_id=:id AND activo"
-            ),
-            {"id": subscription["plan_id"]},
-        )
-    ).all()
-    limits: dict[str, int] = {str(row[0]): int(row[1]) for row in limit_rows}
-    return {
-        "has_entitlements": True,
-        "subscription_state": subscription["estado"],
-        "plan": {
-            "codigo": subscription["codigo"],
-            "nombre": subscription["nombre"],
-            "precio_mensual": str(subscription["precio_mensual"]),
-            "moneda": subscription["moneda"].strip(),
-            "dias_prueba": subscription["dias_prueba"],
-        },
-        "modules": modules,
-        "limits": limits,
-    }
+    return await _access_for_plan(session, subscription, subscription["estado"])
 
 
 async def require_plan(session: AsyncSession, user_id: UUID) -> dict[str, Any]:

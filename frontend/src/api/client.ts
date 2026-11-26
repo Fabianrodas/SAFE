@@ -6,6 +6,7 @@ export class ApiRequestError extends Error {
     message: string,
     readonly code: string,
     readonly status: number,
+    readonly fieldErrors: Record<string, string[]> = {},
   ) {
     super(message)
     this.name = 'ApiRequestError'
@@ -72,7 +73,7 @@ export const apiClient: Client<paths> = createClient<paths>({
 })
 apiClient.use(middleware)
 
-type ErrorEnvelope = { error?: { message?: string; code?: string } }
+type ErrorEnvelope = { error?: { message?: string; code?: string; field_errors?: Record<string, string[]> } }
 type ApiRequestResult = { data?: unknown; error?: unknown; response: Response }
 
 /** Compatibility adapter for existing domain methods that use path strings. */
@@ -95,6 +96,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
         envelope?.message ?? 'No pudimos completar la solicitud. Revisa los datos e intenta nuevamente.',
         envelope?.code ?? 'REQUEST_FAILED',
         result.response.status,
+        envelope?.field_errors,
       )
     }
     return result.data as T

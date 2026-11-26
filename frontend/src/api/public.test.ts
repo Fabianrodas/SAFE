@@ -1729,6 +1729,25 @@ describe('public SAFE API client', () => {
     expect(postSpy).toHaveBeenCalledWith('/api/v1/companies', { body: payload })
   })
 
+  it('preserves field errors returned when company registration is rejected', async () => {
+    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
+      error: { error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Revisa los datos enviados.',
+        field_errors: { 'representante.cedula': ['El formato no es válido.'] },
+      } },
+      response: new Response(null, { status: 422 }),
+    } as never)
+
+    await expect(registerCompany({} as never)).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      code: 'VALIDATION_ERROR',
+      status: 422,
+      fieldErrors: { 'representante.cedula': ['El formato no es válido.'] },
+    })
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/companies', { body: {} })
+  })
+
   it('loads only companies returned by the authenticated endpoint', async () => {
     const companies = [{ id: 'company-1', ruc: '1792146739001' }]
     vi.spyOn(apiClient, 'GET').mockResolvedValue({
