@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { CollaboratorTutorialsScreen } from './CollaboratorTutorialsScreen'
 
 afterEach(() => {
@@ -23,6 +24,17 @@ const tutorials = [
 ]
 
 describe('CollaboratorTutorialsScreen', () => {
+  it('explains that tutorials need an active profile instead of offering a useless retry', async () => {
+    const body = { error: { code: 'COLLABORATOR_PROFILE_UNAVAILABLE', message: 'El perfil de colaborador no está disponible para esta cuenta.' } }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 403 })))
+
+    render(<MemoryRouter><CollaboratorTutorialsScreen /></MemoryRouter>)
+
+    expect(await screen.findByText('Los tutoriales se activan con tu perfil profesional')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a mi postulación' })).toHaveAttribute('href', '/postulacion')
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
+  })
+
   it('loads the server catalog, preserves filters and handles a published tutorial without media', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(tutorials), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)

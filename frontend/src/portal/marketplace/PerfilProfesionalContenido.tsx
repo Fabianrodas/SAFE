@@ -45,6 +45,24 @@ const DIAS_SEMANA: { dia: 1 | 2 | 3 | 4 | 5 | 6 | 7; label: string }[] = [
   { dia: 7, label: 'Domingo' },
 ]
 
+/** "AMBAS" se lee como "Virtual y presencial"; el resto usa la etiqueta del marketplace. */
+function modalidadLegible(modalidad: Parameters<typeof formatModalidad>[0]): string {
+  return modalidad === 'AMBAS' ? 'Virtual y presencial' : formatModalidad(modalidad)
+}
+
+/** "America/Guayaquil" → "Guayaquil (GMT-5)". */
+function zonaLegible(zona: string): string {
+  const ciudad = zona.split('/').pop()?.replace(/_/g, ' ') ?? zona
+  try {
+    const desfase = new Intl.DateTimeFormat('es-EC', { timeZone: zona, timeZoneName: 'shortOffset' })
+      .formatToParts(new Date())
+      .find((p) => p.type === 'timeZoneName')?.value
+    return desfase ? `${ciudad} (${desfase})` : ciudad
+  } catch {
+    return zona
+  }
+}
+
 function nombreDocumento(url: string, fallback: string): string {
   if (url.startsWith('blob:')) return fallback
   const ruta = url.split(/[?#]/)[0]
@@ -88,6 +106,7 @@ export function PerfilProfesionalContenido({
     franjas: horarios.filter((horario) => horario.diaSemana === dia),
   }))
 
+  const diasConAtencion = new Set(horarios.map((horario) => horario.diaSemana)).size
   const modalidadesHorario = new Set(horarios.map((horario) => horario.modalidad))
   const modalidadUnica = modalidadesHorario.size === 1 ? [...modalidadesHorario][0] : null
   const disponible = profesional.estadoDisponibilidad === 'DISPONIBLE'
@@ -98,9 +117,9 @@ export function PerfilProfesionalContenido({
       valor: profesional.aniosExperiencia == null ? 'No indicada' : `${profesional.aniosExperiencia} años`,
       icono: Briefcase,
     },
-    { label: 'Modalidad', valor: formatModalidad(profesional.modalidadAtencion), icono: MonitorSmartphone },
+    { label: 'Modalidad', valor: modalidadLegible(profesional.modalidadAtencion), icono: MonitorSmartphone },
     { label: 'Atiende en', valor: `${profesional.ciudadAtencion}, ${profesional.paisAtencion}`, icono: MapPin },
-    { label: 'Zona horaria', valor: profesional.zonaHoraria, icono: Globe },
+    { label: 'Zona horaria', valor: zonaLegible(profesional.zonaHoraria), icono: Globe },
     { label: 'Trabajo actual', valor: profesional.trabajoActual ?? 'Independiente', icono: Building2 },
     { label: 'Calificación', valor: resumenCalificacion, icono: Star },
   ]
@@ -314,8 +333,8 @@ export function PerfilProfesionalContenido({
               Horarios de disponibilidad
             </h2>
             <p className="mt-1 text-[12.5px] text-ink-500">
-              {horarios.length} {horarios.length === 1 ? 'franja' : 'franjas'} por semana
-              {modalidadUnica ? ` · ${formatModalidad(modalidadUnica)}` : ''} · {profesional.zonaHoraria}
+              {diasConAtencion} {diasConAtencion === 1 ? 'día' : 'días'} a la semana
+              {modalidadUnica ? ` · ${modalidadLegible(modalidadUnica)}` : ''} · Hora de {zonaLegible(profesional.zonaHoraria)}
             </p>
             {horarios.length === 0 ? (
               <p className="mt-3 rounded-lg border border-dashed border-line p-4 text-[13px] text-ink-500">
