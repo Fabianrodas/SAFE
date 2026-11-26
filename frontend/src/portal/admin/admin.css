@@ -75,6 +75,14 @@
 .admin-surface .admin-tab.is-active { background: var(--card, white); box-shadow: var(--admin-shadow); color: var(--admin-safe-900); }
 .admin-surface .admin-tab__count { display: inline-grid; min-width: 1.3125rem; height: 1.25rem; place-items: center; border-radius: 0.3125rem; background: var(--admin-gray-200); color: var(--admin-gray-700); font-size: 0.75rem; }
 
+.admin-surface .admin-pill { display: inline-flex; min-height: 36px; align-items: center; gap: 0.375rem; border: 1px solid var(--admin-gray-300); border-radius: 999px; background: var(--card, white); padding: 0 0.875rem; color: var(--admin-gray-700); font-size: 0.8125rem; font-weight: 600; transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.admin-surface .admin-pill:hover { border-color: var(--admin-safe-500); color: var(--admin-gray-900); }
+.admin-surface .admin-pill.is-active { border-color: var(--admin-safe-600); background: var(--admin-safe-600); color: white; }
+.admin-surface .admin-pill:focus-visible { outline: 3px solid color-mix(in srgb, var(--admin-safe-500) 32%, transparent); outline-offset: 2px; }
+.admin-surface .admin-pill__count { display: inline-grid; min-width: 1.25rem; height: 1.25rem; place-items: center; border-radius: 999px; background: var(--admin-gray-100); padding: 0 0.3125rem; color: var(--admin-gray-700); font-size: 0.6875rem; font-weight: 700; }
+.admin-surface .admin-pill.is-active .admin-pill__count { background: rgb(255 255 255 / 0.2); color: white; }
+.admin-surface .admin-pill-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.875rem 0.875rem 0; }
+.admin-surface .admin-readonly { display: inline-flex; min-height: 36px; align-items: center; gap: 0.4375rem; border-radius: 999px; background: var(--admin-gray-100); padding: 0 0.875rem; color: var(--admin-gray-700); font-size: 0.8125rem; font-weight: 600; }
 .admin-surface .admin-filter-bar { display: flex; min-height: 4.625rem; flex-wrap: wrap; align-items: flex-end; gap: 0.625rem; padding: 0.75rem 0.875rem; border-bottom: 1px solid var(--admin-gray-200); background: var(--card, white); }
 .admin-surface .admin-search-control { display: flex; min-height: 44px; min-width: min(13.75rem, 100%); flex: 1 1 12.5rem; align-items: center; gap: 0.4375rem; border: 1px solid var(--admin-input-border); border-radius: 0.4375rem; padding: 0 0.625rem; color: var(--admin-gray-500); }
 .admin-surface .admin-search-control input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--admin-gray-900); font-size: 0.75rem; }
