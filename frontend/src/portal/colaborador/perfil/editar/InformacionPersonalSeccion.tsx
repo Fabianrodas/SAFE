@@ -1,3 +1,4 @@
+import { UserRound } from 'lucide-react'
 import type { RefObject } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -22,8 +23,9 @@ export function InformacionPersonalSeccion({
       <h2
         ref={headingRef}
         tabIndex={-1}
-        className="text-[16px] font-semibold text-ink-900 outline-none"
+        className="flex items-center gap-2 text-[16px] font-semibold text-ink-900 outline-none"
       >
+        <UserRound className="size-4.5 text-ink-500" aria-hidden="true" />
         Información personal
       </h2>
       <div className="mt-3.5 grid grid-cols-1 gap-4.5 sm:grid-cols-3">

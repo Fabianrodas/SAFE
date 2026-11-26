@@ -35,6 +35,8 @@ import { CvSeccion } from './editar/CvSeccion'
 import { CredencialesSeccion } from './editar/CredencialesSeccion'
 import { BarraGuardado } from './editar/BarraGuardado'
 import { Migas } from '@/portal/components/Migas'
+import { Briefcase, CalendarDays, Camera, FileText, Package, Power, Sparkles, UserRound } from 'lucide-react'
+import { IndiceEdicion, type SeccionIndice } from './editar/IndiceEdicion'
 
 export function EditarPerfilScreen() {
   const ownProfile = useOwnCollaboratorProfile()
@@ -306,96 +308,122 @@ function EditarPerfilForm({
       <div>
         <Migas etiqueta="Perfil" actual="Editar perfil" onVolver={handleCancelar} />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Editar perfil profesional</h1>
+        <p className="mt-1.5 text-[14.5px] text-ink-700">Lo que cambies aquí es lo que verán las empresas en el Marketplace.</p>
       </div>
-
-      <DisponibilidadSolicitudesSeccion
-        estado={formulario.estadoDisponibilidad}
-        onToggle={() =>
-          actualizar(
-            'estadoDisponibilidad',
-            formulario.estadoDisponibilidad === 'DISPONIBLE' ? 'NO_DISPONIBLE' : 'DISPONIBLE',
-          )
-        }
-      />
 
       {hayCambiosSinGuardar && (
         <p
           role="status"
-          className="rounded-lg bg-amber-soft px-3.5 py-2.5 text-[13px] font-semibold text-amber-deep"
+          className="flex items-center gap-2 rounded-xl border border-amber-brand/40 bg-amber-brand/10 px-3.5 py-2.5 text-[13px] font-semibold text-ink-900"
         >
+          <span aria-hidden="true" className="size-2 rounded-full bg-amber-brand" />
           Tienes cambios sin guardar.
         </p>
       )}
 
-      {/* 13.1 Foto */}
-      <FotoPerfilSeccion
-        fotoPerfilUrl={formulario.fotoPerfilUrl}
-        iniciales={inicialesDeNombre(`${formulario.nombres} ${formulario.apellidos}`)}
-        error={errorFoto}
-        onChange={handleFotoChange}
-      />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
+        <IndiceEdicion secciones={SECCIONES_EDICION} />
 
-      {/* 13.2 Información personal */}
-      <InformacionPersonalSeccion
-        formulario={formulario}
-        errores={errores}
-        actualizar={actualizar}
-        headingRef={informacionPersonalHeadingRef}
-      />
+        <div className="flex min-w-0 flex-col gap-4.5">
+          <div id="ed-estado" className="scroll-mt-24">
+            <DisponibilidadSolicitudesSeccion
+              estado={formulario.estadoDisponibilidad}
+              onToggle={() =>
+                actualizar(
+                  'estadoDisponibilidad',
+                  formulario.estadoDisponibilidad === 'DISPONIBLE' ? 'NO_DISPONIBLE' : 'DISPONIBLE',
+                )
+              }
+            />
+          </div>
 
-      {/* 13.3 Información profesional */}
-      <InformacionProfesionalSeccion
-        formulario={formulario}
-        errores={errores}
-        actualizar={actualizar}
-        headingRef={informacionProfesionalHeadingRef}
-      />
+          <div id="ed-foto" className="scroll-mt-24">
+            <FotoPerfilSeccion
+              fotoPerfilUrl={formulario.fotoPerfilUrl}
+              iniciales={inicialesDeNombre(`${formulario.nombres} ${formulario.apellidos}`)}
+              error={errorFoto}
+              onChange={handleFotoChange}
+            />
+          </div>
 
-      {/* 13.6 Especialidades */}
-      <EspecialidadesEditor
-        catalogo={profile.catalogo_especialidades}
-        mostrarValidacion={!especialidadesIguales(especialidades, especialidadesIniciales)}
-        value={especialidades}
-        onChange={setEspecialidades}
-        headingRef={especialidadesHeadingRef}
-      />
+          <div id="ed-personal" className="scroll-mt-24">
+            <InformacionPersonalSeccion
+              formulario={formulario}
+              errores={errores}
+              actualizar={actualizar}
+              headingRef={informacionPersonalHeadingRef}
+            />
+          </div>
 
-      {/* 13.7 Servicios */}
-      <ServiciosEditor />
+          <div id="ed-profesional" className="scroll-mt-24">
+            <InformacionProfesionalSeccion
+              formulario={formulario}
+              errores={errores}
+              actualizar={actualizar}
+              headingRef={informacionProfesionalHeadingRef}
+            />
+          </div>
 
-      {/* 13.4 CV */}
-      <CvSeccion error={errorCv} onChange={handleCvChange} />
+          <div id="ed-especialidades" className="scroll-mt-24">
+            <EspecialidadesEditor
+              catalogo={profile.catalogo_especialidades}
+              mostrarValidacion={!especialidadesIguales(especialidades, especialidadesIniciales)}
+              value={especialidades}
+              onChange={setEspecialidades}
+              headingRef={especialidadesHeadingRef}
+            />
+          </div>
 
-      {/* 13.5 Credenciales */}
-      <CredencialesSeccion
-        formulario={formulario}
-        errores={errores}
-        actualizar={actualizar}
-        headingRef={credencialesHeadingRef}
-        credencialPresente={colaboradorPerfil.credencialPresente}
-        nombreArchivo={nombreArchivoCredencial}
-        error={errorCredencial}
-        onArchivoChange={handleCredencialChange}
-        onQuitarArchivo={handleQuitarCredencial}
-      />
+          <div id="ed-servicios" className="scroll-mt-24">
+            <ServiciosEditor />
+          </div>
 
-      {/* 13.8 Disponibilidad */}
-      <DisponibilidadEditor
-        value={horarios}
-        onChange={setHorarios}
-        modalidadAtencion={formulario.modalidadAtencion}
-        colaboradorId={colaboradorPerfil.id}
-        onValidityChange={setDisponibilidadValida}
-        headingRef={disponibilidadHeadingRef}
-      />
+          <div id="ed-documentos" className="flex scroll-mt-24 flex-col gap-4.5">
+            <CvSeccion error={errorCv} onChange={handleCvChange} />
+            <CredencialesSeccion
+              formulario={formulario}
+              errores={errores}
+              actualizar={actualizar}
+              headingRef={credencialesHeadingRef}
+              credencialPresente={colaboradorPerfil.credencialPresente}
+              nombreArchivo={nombreArchivoCredencial}
+              error={errorCredencial}
+              onArchivoChange={handleCredencialChange}
+              onQuitarArchivo={handleQuitarCredencial}
+            />
+          </div>
 
-      <BarraGuardado
-        seccionesBloqueando={seccionesBloqueando}
-        errorGuardado={errorGuardado}
-        guardando={guardando}
-        onCancelar={handleCancelar}
-        onGuardar={handleGuardar}
-      />
+          <div id="ed-disponibilidad" className="scroll-mt-24">
+            <DisponibilidadEditor
+              value={horarios}
+              onChange={setHorarios}
+              modalidadAtencion={formulario.modalidadAtencion}
+              colaboradorId={colaboradorPerfil.id}
+              onValidityChange={setDisponibilidadValida}
+              headingRef={disponibilidadHeadingRef}
+            />
+          </div>
+
+          <BarraGuardado
+            seccionesBloqueando={seccionesBloqueando}
+            errorGuardado={errorGuardado}
+            guardando={guardando}
+            onCancelar={handleCancelar}
+            onGuardar={handleGuardar}
+          />
+        </div>
+      </div>
     </section>
   )
 }
+
+const SECCIONES_EDICION: SeccionIndice[] = [
+  { id: 'ed-estado', etiqueta: 'Estado', icono: Power },
+  { id: 'ed-foto', etiqueta: 'Foto', icono: Camera },
+  { id: 'ed-personal', etiqueta: 'Datos personales', icono: UserRound },
+  { id: 'ed-profesional', etiqueta: 'Profesional', icono: Briefcase },
+  { id: 'ed-especialidades', etiqueta: 'Especialidades', icono: Sparkles },
+  { id: 'ed-servicios', etiqueta: 'Servicios', icono: Package },
+  { id: 'ed-documentos', etiqueta: 'Documentos', icono: FileText },
+  { id: 'ed-disponibilidad', etiqueta: 'Disponibilidad', icono: CalendarDays },
+]

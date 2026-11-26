@@ -1,3 +1,4 @@
+import { CalendarDays, Plus } from 'lucide-react'
 import { useEffect, useState, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -162,27 +163,24 @@ export function DisponibilidadEditor({
 
   return (
     <Card as="section" padding="lg">
-      <h2 ref={headingRef} tabIndex={-1} className="text-[16px] font-semibold text-ink-900 outline-none">
+      <h2 ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-[16px] font-semibold text-ink-900 outline-none">
+        <CalendarDays className="size-4.5 text-ink-500" aria-hidden="true" />
         Disponibilidad
       </h2>
-      <p className="mt-1 text-[12px] text-ink-500">
-        Configura tus bloques de disponibilidad semanal por día. Un día sin bloques aparece como "No disponible".
+      <p className="mt-1 text-[13px] text-ink-500">
+        Activa los días que atiendes y define sus horarios. Un día sin bloques aparece como "No disponible".
       </p>
 
-      <div className="mt-3.5 flex flex-col gap-3">
+      <div className="mt-3 flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line">
         {DIAS.map(({ diaSemana, label }) => {
           const bloquesDia = bloquesDelDia(value, diaSemana)
           const activo = diasActivos[diaSemana]
           return (
-            <div key={diaSemana} className="rounded-lg border border-line/70 bg-surface p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+            <div key={diaSemana} className={`grid gap-3 p-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start ${activo ? 'bg-card' : 'bg-surface/50'}`}>
+              <div className="flex items-center justify-between gap-3 sm:min-h-10">
+                <div className="min-w-0">
                   <p className="text-[13.5px] font-semibold text-ink-900">{label}</p>
-                  <p className="text-[12px] text-ink-500">
-                    {bloquesDia.length === 0
-                      ? 'No disponible'
-                      : bloquesDia.map((b) => `${b.horaInicio} - ${b.horaFin}`).join(', ')}
-                  </p>
+                  {!activo && <p className="text-[12px] text-ink-500">No disponible</p>}
                 </div>
                 <Switch
                   checked={activo}
@@ -192,14 +190,14 @@ export function DisponibilidadEditor({
               </div>
 
               {activo && (
-                <div className="mt-3.5 flex flex-col gap-2.5 border-t border-line-soft pt-3.5">
+                <div className="flex min-w-0 flex-col gap-2">
                   {bloquesDia.map((bloque) => {
                     const incompatible = idsIncompatibles.has(bloque.id)
                     const opcionesModalidad = Array.from(
                       new Set([...compatibles, ...(bloque.modalidad === null ? [] : [bloque.modalidad])]),
                     )
                     return (
-                      <div key={bloque.id} className="flex flex-col gap-2 rounded-md border border-line/60 bg-card p-2.5">
+                      <div key={bloque.id} className="flex flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <Label htmlFor={`disp-inicio-${bloque.id}`} className="sr-only">
                             Hora de inicio, {label}
@@ -256,7 +254,7 @@ export function DisponibilidadEditor({
                           <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
+                            size="sm" className="min-h-10 px-3"
                             onClick={() => handleEliminarBloque(bloque.id)}
                           >
                             Eliminar
@@ -274,7 +272,8 @@ export function DisponibilidadEditor({
                   })}
 
                   <div>
-                    <Button type="button" variant="outline" size="sm" onClick={() => handleAgregarBloque(diaSemana)}>
+                    <Button type="button" variant="ghost" size="sm" className="min-h-10 px-2 text-navy-700 dark:text-navy-100" onClick={() => handleAgregarBloque(diaSemana)}>
+                      <Plus aria-hidden="true" />
                       Agregar bloque
                     </Button>
                   </div>

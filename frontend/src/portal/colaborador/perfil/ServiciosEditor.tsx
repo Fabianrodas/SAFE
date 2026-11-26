@@ -1,3 +1,4 @@
+import { Package } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
   ApiRequestError, createMyCollaboratorService, updateMyCollaboratorService, type CollaboratorServiceDto,
@@ -64,7 +65,7 @@ export function ServiciosEditor() {
   return (
     <Card as="section" padding="lg">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 ref={headingRef} tabIndex={-1} className="text-[16px] font-semibold text-ink-900">Servicios</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-[16px] font-semibold text-ink-900"><Package className="size-4.5 text-ink-500" aria-hidden="true" />Servicios</h2>
         <Button type="button" onClick={() => openDialog(null)} disabled={busy || own.isLoading || Boolean(own.error)}>
           Agregar servicio
         </Button>
@@ -90,8 +91,8 @@ export function ServiciosEditor() {
                 {service.duracion_estimada_minutos === null && <p className="text-xs text-ink-500">Duración pendiente: completa el servicio para habilitar reservas.</p>}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => openDialog(service)}>Editar</Button>
-                <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void toggle(service)}>{service.activo ? 'Desactivar' : 'Reactivar'}</Button>
+                <Button type="button" variant="outline" size="sm" className="min-h-10 px-3" disabled={busy} onClick={() => openDialog(service)}>Editar</Button>
+                <Button type="button" variant="ghost" size="sm" className="min-h-10 px-3" disabled={busy} onClick={() => void toggle(service)}>{service.activo ? 'Desactivar' : 'Reactivar'}</Button>
               </div>
             </li>
           )

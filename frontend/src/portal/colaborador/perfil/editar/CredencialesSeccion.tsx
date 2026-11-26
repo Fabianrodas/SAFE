@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent, type RefObject } from 'react'
-import { FileText } from 'lucide-react'
+import { FileText, BadgeCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -33,7 +33,7 @@ export function CredencialesSeccion({
   return (
     <>
       <Card as="section" padding="lg">
-        <h2 ref={headingRef} tabIndex={-1} className="text-[16px] font-semibold text-ink-900">Credenciales</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-[16px] font-semibold text-ink-900"><BadgeCheck className="size-4.5 text-ink-500" aria-hidden="true" />Credenciales</h2>
         <p className="mt-2 text-[12px] text-ink-500">Datos privados declarados. No acreditan una habilitación verificada.</p>
         <div className="mt-3.5 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
           <div>
@@ -85,12 +85,12 @@ export function CredencialesSeccion({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="sm" className="min-h-10 px-3"
                 onClick={() => credencialInputRef.current?.click()}
               >
                 Reemplazar
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={onQuitarArchivo}>
+              <Button type="button" variant="ghost" size="sm" className="min-h-10 px-3" onClick={onQuitarArchivo}>
                 Quitar
               </Button>
             </div>
@@ -99,7 +99,7 @@ export function CredencialesSeccion({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="sm" className="min-h-10 px-3"
                 onClick={() => credencialInputRef.current?.click()}
               >
                 Cargar archivo

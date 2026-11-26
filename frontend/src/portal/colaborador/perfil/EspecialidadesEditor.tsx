@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import type { RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,7 +57,8 @@ export function EspecialidadesEditor({ catalogo, value, onChange, headingRef, mo
 
   return (
     <Card as="section" padding="lg">
-      <h2 ref={headingRef} tabIndex={-1} className="text-[16px] font-semibold text-ink-900 outline-none">
+      <h2 ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-[16px] font-semibold text-ink-900 outline-none">
+        <Sparkles className="size-4.5 text-ink-500" aria-hidden="true" />
         Especialidades
       </h2>
 
@@ -105,13 +107,13 @@ export function EspecialidadesEditor({ catalogo, value, onChange, headingRef, mo
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="sm" className="min-h-10 px-3"
                     onClick={() => handleMarcarPrincipal(relacion.especialidadId)}
                   >
                     Marcar como principal
                   </Button>
                 )}
-                <Button type="button" variant="ghost" size="sm" onClick={() => handleQuitar(relacion.especialidadId)}>
+                <Button type="button" variant="ghost" size="sm" className="min-h-10 px-3" onClick={() => handleQuitar(relacion.especialidadId)}>
                   Quitar
                 </Button>
               </li>

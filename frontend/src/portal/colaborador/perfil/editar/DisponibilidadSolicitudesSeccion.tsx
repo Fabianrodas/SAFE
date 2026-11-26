@@ -25,7 +25,7 @@ export function DisponibilidadSolicitudesSeccion({
             <span
               className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                 estado === 'DISPONIBLE'
-                  ? 'bg-emerald-soft text-emerald-deep'
+                  ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand'
                   : 'bg-surface text-ink-700'
               }`}
             >
