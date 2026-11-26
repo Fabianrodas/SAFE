@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import type { AuthUser } from '@/auth/AuthContext'
+
+const auth = vi.hoisted(() => ({ user: null as AuthUser | null }))
+vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: auth.user }) }))
+
+import { OnboardingGate } from './OnboardingGate'
+import { navItemsParaUsuario } from '@/portal/navigation'
+
+const usuario = (onboardingState: AuthUser['onboardingState']): AuthUser => ({
+  role: 'EMPRESA', nombres: 'Ana', apellidos: 'Pérez', correo: 'ana@safe.ec', telefono: '', pais: '', ciudad: '',
+  iniciales: 'AP', mfaHabilitado: false, onboardingState,
+})
+
+function montar(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Ubicacion />
+      <Routes>
+        <Route path="/app/*" element={<OnboardingGate><p>Pantalla permitida</p></OnboardingGate>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+function Ubicacion() {
+  const location = useLocation()
+  return <p data-testid="ubicacion">{location.pathname}{location.search}</p>
+}
+
+describe('flujo de incorporación de Empresa', () => {
+  beforeEach(() => { auth.user = usuario('PENDIENTE_PLAN') })
+
+  it('manda de vuelta al plan al abandonar antes de escogerlo', async () => {
+    montar('/app/dashboard')
+    await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent('/app/onboarding/plan'))
+    expect(navItemsParaUsuario(auth.user!, '')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Escoge tu plan ideal', path: '/app/onboarding/plan' }),
+      expect.objectContaining({ label: 'Modo Tour', path: '/app/dashboard?tour=1&walkthrough=1&step=0' }),
+    ]))
+  })
+
+  it('permite volver al Tour y muestra sus secciones mientras la compra sigue pendiente', () => {
+    montar('/app/configuracion?tour=1&browse=1')
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/app/configuracion?tour=1&browse=1')
+    expect(navItemsParaUsuario(auth.user!, '?tour=1')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Financiero', path: '/app/financiero?tour=1&browse=1' }),
+      expect.objectContaining({ label: 'Plan', path: '/app/onboarding/plan' }),
+    ]))
+  })
+
+  it('limita el menú al registro cuando el plan ya está elegido', () => {
+    auth.user = usuario('PENDIENTE_EMPRESA')
+    expect(navItemsParaUsuario(auth.user, '')).toEqual([
+      expect.objectContaining({ label: 'Registra tu empresa', path: '/app/empresa/registrar' }),
+    ])
+  })
+})

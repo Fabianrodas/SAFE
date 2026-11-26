@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthContext'
+import type { CompanyOnboardingPlanCode } from '@/api/public'
+import { PLANES_INICIO_MOCK } from '@/portal/onboarding/planes-mock'
 import { ArrowUpRight, Building2, Calculator, CalendarDays, Check, CreditCard, Crown, FlaskConical, Headset, Receipt, ShieldCheck, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -48,6 +51,36 @@ function textoDias(dias: number): string {
 const ALERTA = 'rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive'
 
 export function PlanScreen() {
+  const { user } = useAuth()
+  const planSimulado = user?.role === 'EMPRESA' ? user.onboardingPlanCode : undefined
+  if (planSimulado) return <PlanSimuladoScreen codigo={planSimulado} />
+  return <PlanScreenConSuscripcion />
+}
+
+function PlanSimuladoScreen({ codigo }: { codigo: CompanyOnboardingPlanCode }) {
+  const navigate = useNavigate()
+  const plan = PLANES_INICIO_MOCK.find((item) => item.codigo === codigo)
+  return (
+    <section className="mx-auto w-full max-w-4xl space-y-5" aria-labelledby="plan-simulado-title">
+      <div>
+        <p className="text-sm font-bold uppercase tracking-[0.14em] text-emerald-700">Plan de inicio</p>
+        <h1 id="plan-simulado-title" className="mt-2 text-3xl font-bold text-ink-900">Tu plan seleccionado</h1>
+      </div>
+      <Card as="section" className="space-y-4 p-6">
+        <h2 className="text-xl font-bold text-ink-900">Plan {plan?.nombre ?? codigo}</h2>
+        <p className="text-3xl font-bold text-ink-900">${plan?.precio ?? 0}<span className="text-sm font-medium text-ink-600"> / mes de muestra</span></p>
+        <p className="text-sm leading-relaxed text-ink-700">La compra que hiciste fue simulada. No hay cobros, renovaciones ni métodos de pago reales asociados a este plan.</p>
+        <div className="rounded-xl border border-emerald-brand/30 bg-emerald-brand/10 p-4">
+          <h3 className="font-semibold text-ink-900">Todos los módulos de Empresa están habilitados</h3>
+          <p className="mt-1 text-sm text-ink-700">Puedes usar estados financieros, indicadores, obligaciones, simulador, Marketplace, tutoriales, notificaciones y la información de tu empresa.</p>
+        </div>
+        <button type="button" onClick={() => navigate('/app/dashboard')} className="min-h-11 rounded-lg bg-navy-700 px-4 font-semibold text-white hover:bg-navy-800">Volver al dashboard</button>
+      </Card>
+    </section>
+  )
+}
+
+function PlanScreenConSuscripcion() {
   const navigate = useNavigate()
   const [cancellingPlanChange, setCancellingPlanChange] = useState(false)
   const [planChangeError, setPlanChangeError] = useState(false)

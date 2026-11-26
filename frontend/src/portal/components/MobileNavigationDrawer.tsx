@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import safeLogoLight from '@/assets/safe-logo-light.png'
 import { useAuth } from '@/auth/AuthContext'
-import { navItemsParaRol } from '@/portal/navigation'
+import { navItemsParaUsuario } from '@/portal/navigation'
 import { acquireBodyScrollLock, acquireDialogLayer } from '@/components/ui/overlay/layers'
 
 export function MobileNavigationDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user } = useAuth()
+  const location = useLocation()
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
@@ -60,7 +61,7 @@ export function MobileNavigationDrawer({ open, onClose }: { open: boolean; onClo
   }, [onClose, open])
 
   if (!open || !user) return null
-  const navItems = navItemsParaRol(user.role)
+  const navItems = navItemsParaUsuario(user, location.search)
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
       <div className="animate-safe-fade-in absolute inset-0 bg-navy-900/45" aria-hidden="true" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} />

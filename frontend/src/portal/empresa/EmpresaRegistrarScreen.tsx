@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { Empresa } from '@/portal/types'
+import { useAuth } from '@/auth/AuthContext'
 import {
   getCompanyOnboardingCatalogs,
   registerCompany,
@@ -27,6 +28,7 @@ import { PasoRevision } from './registrar/PasoRevision'
 
 export function EmpresaRegistrarScreen() {
   const navigate = useNavigate()
+  const { updateUser } = useAuth()
   const { empresas, addEmpresa, setEmpresaActiva } = usePortalData()
   const [step, setStep] = useState<WizardStep>(1)
   const [draft, setDraft] = useState<FormDraft>(EMPTY_DRAFT)
@@ -182,7 +184,8 @@ export function EmpresaRegistrarScreen() {
       }
       addEmpresa(nuevaEmpresa)
       setEmpresaActiva(id)
-      navigate('/app/empresa')
+      updateUser({ onboardingState: 'COMPLETADO', activeCompanyId: id })
+      navigate('/app/dashboard')
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'No pudimos registrar la empresa. Intenta nuevamente.')
     } finally {

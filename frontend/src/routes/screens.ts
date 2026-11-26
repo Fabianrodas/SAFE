@@ -51,6 +51,7 @@ export const MetodosPagoScreen = lazy(() => import('@/portal/plan/MetodosPagoScr
 export const HistorialPagosScreen = lazy(() => import('@/portal/plan/HistorialPagosScreen').then((m) => ({ default: m.HistorialPagosScreen })))
 export const ConfiguracionScreen = lazy(() => import('@/portal/configuracion/ConfiguracionScreen').then((m) => ({ default: m.ConfiguracionScreen })))
 export const TutorialesScreen = lazy(() => import('@/portal/tutoriales/TutorialesScreen').then((m) => ({ default: m.TutorialesScreen })))
+export const OnboardingPlanScreen = lazy(() => import('@/portal/onboarding/OnboardingPlanScreen').then((m) => ({ default: m.OnboardingPlanScreen })))
 
 // Colaborador
 export const CollaboratorDashboardScreen = lazy(() => import('@/portal/colaborador/dashboard/CollaboratorDashboardScreen').then((m) => ({ default: m.CollaboratorDashboardScreen })))

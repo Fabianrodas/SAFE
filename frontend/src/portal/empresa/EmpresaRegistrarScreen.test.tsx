@@ -19,6 +19,7 @@ const portal = vi.hoisted(() => ({
 }))
 
 vi.mock('@/portal/PortalDataContext', () => ({ usePortalData: () => portal }))
+vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ updateUser: vi.fn() }) }))
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
   getCompanyOnboardingCatalogs: vi.fn(),
@@ -181,7 +182,7 @@ describe('EmpresaRegistrarScreen', () => {
     expect(screen.getByText('No registrado')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
-    expect(await screen.findByRole('heading', { name: 'pantalla empresa' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'pantalla dashboard' })).toBeInTheDocument()
     expect(registerCompany).toHaveBeenCalledWith({
       ruc: '1790012345001',
       razon_social: 'Andes Contables S.A.S.',
@@ -225,7 +226,7 @@ describe('EmpresaRegistrarScreen', () => {
     expect(portal.addEmpresa).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Registrar empresa' }))
-    expect(await screen.findByRole('heading', { name: 'pantalla empresa' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'pantalla dashboard' })).toBeInTheDocument()
     expect(registerCompany).toHaveBeenCalledTimes(2)
   }, 15_000)
 

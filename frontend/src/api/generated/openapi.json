@@ -6088,6 +6088,92 @@
         "title": "CompanyOnboardingCatalogResponse",
         "type": "object"
       },
+      "CompanyOnboardingCheckoutRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_code": {
+            "enum": [
+              "ESENCIAL",
+              "CRECIMIENTO",
+              "CORPORATIVO"
+            ],
+            "title": "Plan Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_code"
+        ],
+        "title": "CompanyOnboardingCheckoutRequest",
+        "type": "object"
+      },
+      "CompanyOnboardingResponse": {
+        "properties": {
+          "empresa_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empresa Id"
+          },
+          "estado": {
+            "enum": [
+              "PENDIENTE_TOUR",
+              "PENDIENTE_PLAN",
+              "PENDIENTE_EMPRESA",
+              "COMPLETADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "pago_simulado": {
+            "title": "Pago Simulado",
+            "type": "boolean"
+          },
+          "plan_codigo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ESENCIAL",
+                  "CRECIMIENTO",
+                  "CORPORATIVO"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Codigo"
+          },
+          "tour_completado_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tour Completado En"
+          }
+        },
+        "required": [
+          "estado",
+          "plan_codigo",
+          "pago_simulado",
+          "tour_completado_en",
+          "empresa_id"
+        ],
+        "title": "CompanyOnboardingResponse",
+        "type": "object"
+      },
       "CompanyPatchRequest": {
         "additionalProperties": false,
         "properties": {
@@ -10364,6 +10450,33 @@
             "title": "Nombres",
             "type": "string"
           },
+          "onboarding_plan_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ESENCIAL",
+                  "CRECIMIENTO",
+                  "CORPORATIVO"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarding Plan Code"
+          },
+          "onboarding_state": {
+            "default": "COMPLETADO",
+            "enum": [
+              "PENDIENTE_TOUR",
+              "PENDIENTE_PLAN",
+              "PENDIENTE_EMPRESA",
+              "COMPLETADO"
+            ],
+            "title": "Onboarding State",
+            "type": "string"
+          },
           "pais": {
             "title": "Pais",
             "type": "string"
@@ -14502,6 +14615,89 @@
           }
         },
         "summary": "Restaurar la identidad de la sesión",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/api/v1/auth/onboarding": {
+      "get": {
+        "operationId": "company_onboarding_api_v1_auth_onboarding_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyOnboardingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar el avance del onboarding de Empresa",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/api/v1/auth/onboarding/mock-checkout": {
+      "post": {
+        "operationId": "company_onboarding_mock_checkout_api_v1_auth_onboarding_mock_checkout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyOnboardingCheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyOnboardingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Completar una compra de plan de prueba sin cobro",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/api/v1/auth/onboarding/tour-complete": {
+      "post": {
+        "operationId": "company_onboarding_tour_complete_api_v1_auth_onboarding_tour_complete_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyOnboardingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Completar el recorrido inicial de Empresa",
         "tags": [
           "identity"
         ]

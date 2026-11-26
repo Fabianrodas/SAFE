@@ -18,6 +18,7 @@ vi.mock('./configuracion/useTemaPreferencia', () => ({
   useTemaPreferencia: vi.fn(),
 }))
 vi.mock('./useModoGuiado', () => ({ useSincronizarModoGuiado: vi.fn() }))
+vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: null }) }))
 
 function renderAt(path: string) {
   return render(

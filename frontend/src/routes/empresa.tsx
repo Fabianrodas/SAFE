@@ -20,6 +20,7 @@ import {
   MetodosPagoScreen,
   MisSolicitudesMarketplaceScreen,
   NuevaCargaScreen,
+  OnboardingPlanScreen,
   ObligacionesScreen,
   PerfilProfesionalScreen,
   PlanScreen,
@@ -29,6 +30,7 @@ import {
 
 export const empresaRoutes = (
   <>
+    <Route path="onboarding/plan" element={<RoleRoute allow={['EMPRESA']}><OnboardingPlanScreen /></RoleRoute>} />
     <Route path="alertas" element={<RoleRoute allow={['EMPRESA']}><AlertasScreen /></RoleRoute>} />
     <Route path="empresa" element={<RoleRoute allow={['EMPRESA']}><EmpresaScreen /></RoleRoute>} />
     <Route path="empresa/registrar" element={<RoleRoute allow={['EMPRESA']}><EmpresaRegistrarScreen /></RoleRoute>} />

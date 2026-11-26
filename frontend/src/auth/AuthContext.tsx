@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { getCurrentUser, logoutAccount, type SessionUser } from '@/api/public'
+import { getCurrentUser, logoutAccount, type CompanyOnboardingPlanCode, type CompanyOnboardingState, type SessionUser } from '@/api/public'
 
 export type AppRole = 'EMPRESA' | 'COLABORADOR' | 'ADMIN'
 
@@ -18,6 +18,8 @@ export type AuthUser = {
   activeCompanyId?: string
   permissions?: string[]
   profileState?: string
+  onboardingState?: CompanyOnboardingState
+  onboardingPlanCode?: CompanyOnboardingPlanCode
 }
 
 type AuthContextValue = {
@@ -27,7 +29,7 @@ type AuthContextValue = {
   /** `redirectTo` fija adónde lleva RequireAuth tras un cierre voluntario. */
   logout: (options?: { redirectTo?: string }) => Promise<void>
   signOutRedirect: string | null
-  updateUser: (patch: Partial<Pick<AuthUser, 'nombres' | 'apellidos' | 'correo' | 'telefono' | 'pais' | 'ciudad'>>) => void
+  updateUser: (patch: Partial<Pick<AuthUser, 'nombres' | 'apellidos' | 'correo' | 'telefono' | 'pais' | 'ciudad' | 'activeCompanyId' | 'onboardingState' | 'onboardingPlanCode'>>) => void
   toggleMfa: () => void
 }
 
@@ -54,6 +56,8 @@ export function mapSessionUser(user: SessionUser): AuthUser {
     activeCompanyId: user.active_company_id ?? undefined,
     permissions: user.permissions,
     profileState: user.profile_state,
+    onboardingState: user.role === 'EMPRESA' ? (user.onboarding_state ?? 'COMPLETADO') : 'COMPLETADO',
+    onboardingPlanCode: user.role === 'EMPRESA' ? (user.onboarding_plan_code ?? undefined) : undefined,
   }
 }
 
@@ -114,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const updateUser = useCallback((
-    patch: Partial<Pick<AuthUser, 'nombres' | 'apellidos' | 'correo' | 'telefono' | 'pais' | 'ciudad'>>,
+    patch: Partial<Pick<AuthUser, 'nombres' | 'apellidos' | 'correo' | 'telefono' | 'pais' | 'ciudad' | 'activeCompanyId' | 'onboardingState' | 'onboardingPlanCode'>>,
   ) => {
     setUser((current) => {
       if (!current) return current
