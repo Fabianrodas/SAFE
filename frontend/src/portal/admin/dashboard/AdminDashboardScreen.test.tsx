@@ -6,6 +6,9 @@ import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
 import { getAdminApplications, getAdminDashboardMetrics, getAdminManagedCompanies } from '@/api/public'
 import { AdminDashboardScreen } from './AdminDashboardScreen'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
 vi.mock('@/api/public', () => ({
   getAdminDashboardMetrics: vi.fn(),
   getAdminManagedCompanies: vi.fn().mockResolvedValue({ items: [] }),
@@ -23,6 +26,15 @@ const metrics = {
     }
   }),
 }
+
+// Los KpiTile animan sus números al entrar en pantalla; jsdom no trae IntersectionObserver.
+class ObservadorFalso {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() { return [] }
+}
+vi.stubGlobal('IntersectionObserver', ObservadorFalso)
 
 function renderScreen() {
   return render(
