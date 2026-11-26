@@ -104,7 +104,7 @@ export function PublicLayout() {
             path="/"
             element={
               <>
-                <Hero onVerPlanes={goToPlanes} />
+                <Hero onVerPlanes={goToPlanes} onCrearCuenta={() => handleNavigate('signup')} />
                 <div className="view-tint relative">
                   <FeatureHighlightsSection />
                   <ModulesSection />

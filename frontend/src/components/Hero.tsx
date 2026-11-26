@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Check } from 'lucide-react'
 import { DashboardPreviewCard } from '@/components/DashboardPreviewCard'
 import { useScrollProgress } from '@/hooks/useScrollProgress'
 
@@ -96,14 +97,20 @@ const NAVBAR_HEIGHT_PX = 80
 const TEXT_TOP_GAP_PX = 36
 const GAP_TEXT_TO_PREVIEW_PX = 32
 const MIN_PEEK_PX = 100
-const PEEK_SCALE = 0.58
+const PEEK_SCALE = 0.68
 
-export function Hero({ onVerPlanes }: { onVerPlanes?: () => void }) {
+export function Hero({ onVerPlanes, onCrearCuenta }: { onVerPlanes?: () => void; onCrearCuenta?: () => void }) {
   const { ref: trackRef, progress } = useScrollProgress<HTMLDivElement>()
   const previewRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
   const [previewNaturalH, setPreviewNaturalH] = useState(720)
   const [textHeight, setTextHeight] = useState(300)
+  // El panel se "enciende" poco después de cargar: así el gráfico nunca se ve vacío en la primera pantalla.
+  const [montado, setMontado] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setMontado(true), 450)
+    return () => window.clearTimeout(id)
+  }, [])
 
   useEffect(() => {
     const previewEl = previewRef.current
@@ -177,7 +184,7 @@ export function Hero({ onVerPlanes }: { onVerPlanes?: () => void }) {
           center={[190, 260]}
           viewBox="0 0 420 520"
           fills={LEFT_SHARD_FILLS}
-          className="animate-safe-shard-b absolute -left-24 top-14 hidden h-[360px] w-[290px] sm:block lg:-left-14 lg:top-6 lg:h-[500px] lg:w-[400px]"
+          className="animate-safe-shard-b absolute -left-24 top-20 hidden h-[260px] w-[210px] opacity-45 sm:block lg:-left-16 lg:top-16 lg:h-[340px] lg:w-[275px]"
         />
 
         <div className="animate-safe-drift-a absolute -right-10 top-2 hidden h-[220px] w-[220px] rounded-full bg-amber-brand/[0.09] blur-3xl sm:block lg:right-0 lg:h-[280px] lg:w-[280px]" />
@@ -186,7 +193,7 @@ export function Hero({ onVerPlanes }: { onVerPlanes?: () => void }) {
           center={[175, 175]}
           viewBox="0 0 360 360"
           fills={RIGHT_SHARD_FILLS}
-          className="animate-safe-shard-a absolute -right-14 top-8 hidden h-[190px] w-[190px] sm:block lg:right-[1%] lg:top-2 lg:h-[280px] lg:w-[280px]"
+          className="animate-safe-shard-a absolute -right-14 top-20 hidden h-[190px] w-[190px] opacity-45 sm:block lg:-right-10 lg:top-16 lg:h-[300px] lg:w-[300px]"
         />
 
         <div className="animate-safe-drift-b absolute left-1/2 top-[340px] h-[320px] w-[720px] -translate-x-1/2 rounded-full bg-navy-500/[0.07] blur-[110px]" />
@@ -215,7 +222,7 @@ export function Hero({ onVerPlanes }: { onVerPlanes?: () => void }) {
               <div className="animate-safe-preview-float">
                 <div ref={previewRef} className="relative">
                   <DashboardPreviewCard
-                    inView={progress > 0.1}
+                    inView={montado || progress > 0.1}
                     className="!border-transparent !shadow-none"
                   />
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(70%_100%_at_10%_0%,var(--color-navy-100)_0%,rgba(255,255,255,0)_100%)] opacity-70 mix-blend-multiply" />
@@ -230,23 +237,23 @@ export function Hero({ onVerPlanes }: { onVerPlanes?: () => void }) {
             className="absolute left-1/2 w-full max-w-5xl px-6 text-center"
             style={{ top: `${textTopPx}px`, transform: 'translateX(-50%)', opacity: textOpacity }}
           >
-            <h1 className="animate-safe-fade-up text-3xl font-extrabold leading-[1.14] tracking-tight text-navy-900 sm:text-4xl lg:text-5xl">
+            <h1 className="animate-safe-fade-up text-balance text-3xl font-extrabold leading-[1.12] tracking-[-0.01em] text-navy-900 sm:text-4xl lg:text-5xl">
               Gestiona las finanzas, impuestos y legal
-              <br className="hidden sm:block" /> de tu MIPYMES en un solo lugar
+              <br className="hidden sm:block" /> de tu MIPYME en un solo lugar
             </h1>
             <p
-              className="animate-safe-fade-up mx-auto mt-4 max-w-xl text-base leading-normal text-ink-700"
+              className="animate-safe-fade-up mx-auto mt-4 max-w-2xl text-pretty text-base leading-normal text-ink-700"
               style={{ animationDelay: '120ms' }}
             >
               SAFE reúne tu contabilidad, tus obligaciones con el SRI y tus trámites legales en una
-              sola plataforma — pensada para MIPYMES ecuatorianas, no para corporaciones.
+              sola plataforma. Pensada para MIPYMES ecuatorianas, no para corporaciones.
             </p>
             <div
               className="animate-safe-fade-up mt-6 flex flex-wrap items-center justify-center gap-3"
               style={{ animationDelay: '240ms' }}
             >
-              <Button size="lg" className="hover:scale-[1.02]">
-                Crear cuenta gratis
+              <Button size="lg" className="hover:scale-[1.02]" onClick={onCrearCuenta}>
+                Crear cuenta
               </Button>
               <Button
                 size="lg"
@@ -257,6 +264,17 @@ export function Hero({ onVerPlanes }: { onVerPlanes?: () => void }) {
                 Ver planes
               </Button>
             </div>
+            <ul
+              className="animate-safe-fade-up mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[13px] font-medium text-ink-500"
+              style={{ animationDelay: '320ms' }}
+            >
+              {['Gratis para empezar', 'Listo en menos de un minuto', 'Hecho para el SRI'].map((texto) => (
+                <li key={texto} className="flex items-center gap-1.5">
+                  <Check className="size-3.5 text-emerald-deep" strokeWidth={2.5} aria-hidden="true" />
+                  {texto}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>
