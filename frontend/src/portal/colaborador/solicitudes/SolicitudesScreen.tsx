@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { EstadoInicialColaborador } from '@/portal/components/EstadoInicialColaborador'
 import type { CollaboratorRequest } from './request-mapping'
 import { SolicitudesPendientesPanel } from './SolicitudesPendientesPanel'
 import { ProximasCitasPanel } from './ProximasCitasPanel'
@@ -37,9 +38,11 @@ export function SolicitudesScreen() {
             Responde a las empresas, revisa tu agenda y consulta tu historial.
           </p>
         </div>
-        <Button type="button" variant="outline" onClick={ownRequests.reload} disabled={ownRequests.isLoading}>
-          <RefreshCw aria-hidden="true" /> Actualizar
-        </Button>
+        {!ownRequests.sinPerfil && (
+          <Button type="button" variant="outline" onClick={ownRequests.reload} disabled={ownRequests.isLoading}>
+            <RefreshCw aria-hidden="true" /> Actualizar
+          </Button>
+        )}
       </header>
 
       {ownRequests.isLoading ? (
@@ -55,6 +58,8 @@ export function SolicitudesScreen() {
             </div>
           ))}
         </div>
+      ) : ownRequests.sinPerfil ? (
+        <EstadoInicialColaborador descripcion="Cuando SAFE apruebe tu postulación, aquí recibirás las solicitudes de las empresas y verás tus citas." />
       ) : ownRequests.error ? (
         <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-line bg-card p-6 text-center">
           <p className="text-sm text-ink-700">{ownRequests.error}</p>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getMyCollaboratorRequest, getMyCollaboratorRequests } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
+import { esSinPerfil } from '@/portal/colaborador/sin-perfil'
 import { mapCollaboratorRequest, type CollaboratorRequest } from './request-mapping'
 
 export function useOwnCollaboratorRequests() {
@@ -12,6 +13,7 @@ export function useOwnCollaboratorRequests() {
     key: string
     requests: CollaboratorRequest[] | null
     error: string | null
+    sinPerfil?: boolean
   } | null>(null)
 
   useEffect(() => {
@@ -34,6 +36,7 @@ export function useOwnCollaboratorRequests() {
             key,
             requests: null,
             error: cause instanceof Error ? cause.message : 'No se pudieron cargar tus solicitudes.',
+            sinPerfil: esSinPerfil(cause),
           })
         }
       })
@@ -46,6 +49,7 @@ export function useOwnCollaboratorRequests() {
     requests: current?.requests ?? [],
     isLoading: user === null || (key !== null && current === null),
     error: current?.error ?? null,
+    sinPerfil: current?.sinPerfil ?? false,
     reload,
   }
 }

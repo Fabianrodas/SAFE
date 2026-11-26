@@ -9,6 +9,7 @@ import {
   type CollaboratorRequestDto,
   type CollaboratorRequestsPage,
 } from '@/api/public'
+import { ApiRequestError } from '@/api/client'
 import { SolicitudesScreen } from './SolicitudesScreen'
 
 const auth = vi.hoisted(() => ({ user: { userId: 'collaborator-a', role: 'COLABORADOR' } as { userId: string; role: string } | null }))
@@ -180,5 +181,16 @@ describe('SolicitudesScreen backend integration', () => {
       1, 'request-1', 'Necesito reagendar esta solicitud.',
     )
     expect(rejectMyCollaboratorRequest).toHaveBeenCalledTimes(2)
+  })
+
+  it('sin perfil muestra la guía de postulación en lugar del error y de Actualizar', async () => {
+    vi.mocked(getMyCollaboratorRequests).mockRejectedValue(new ApiRequestError('El perfil de colaborador no está disponible para esta cuenta.', 'COLLABORATOR_PROFILE_UNAVAILABLE', 403))
+    renderRoute()
+    expect(await screen.findByRole('heading', { name: 'Tu perfil profesional aún no está activo' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Solicitudes y citas' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a mi postulación' })).toHaveAttribute('href', '/postulacion')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Actualizar/ })).not.toBeInTheDocument()
   })
 })
