@@ -1,7 +1,6 @@
 import { CalendarDays, Link as LinkIcon, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { formatModalidadEtiqueta } from '@/portal/colaborador/formato'
-import { CompanyIdentity } from '@/portal/components/CompanyIdentity'
 import type { CollaboratorRequest } from './request-mapping'
 
 const ZONA_HORARIA = 'America/Guayaquil'
@@ -54,24 +53,27 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
     .slice(0, 3)
 
   return (
-    <section aria-labelledby="proximas-citas-titulo" className="surface-card p-5 sm:p-6">
+    <section aria-labelledby="proximas-citas-titulo" className="rounded-xl border border-line bg-card p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <CalendarDays aria-hidden="true" className="h-5 w-5 text-navy-600" />
+          <CalendarDays aria-hidden="true" className="h-5 w-5 text-ink-500" />
           <h2 id="proximas-citas-titulo" className="text-[18px] font-semibold text-ink-900">
             Próximas citas
           </h2>
         </div>
         <span
           aria-label={`${proximasCitas.length} citas próximas`}
-          className="num rounded-full bg-navy-100 px-2.5 py-1 text-[12px] font-bold text-navy-700"
+          className="num rounded-full bg-surface px-2.5 py-1 text-[12px] font-bold text-ink-700"
         >
           {proximasCitas.length}
         </span>
       </div>
 
       {proximasCitas.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-500">No tienes citas próximas.</p>
+        <div className="mt-4 rounded-xl border border-dashed border-line px-4 py-6 text-center">
+          <p className="text-[13.5px] font-semibold text-ink-900">No tienes citas próximas.</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-500">Al aceptar una solicitud, la cita aparece aquí.</p>
+        </div>
       ) : (
         <ol className="mt-4 divide-y divide-line/70">
           {proximasCitas.map(({ cita, solicitud }) => {
@@ -83,10 +85,10 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
                 <article className="flex gap-3.5">
                   <time
                     dateTime={cita.fechaInicio}
-                    className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-navy-100 text-navy-700"
+                    className="flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-xl border border-line bg-card text-center"
                   >
-                    <span className="num text-[17px] font-bold leading-none">{fecha.dia}</span>
-                    <span className="text-[12px] font-bold uppercase leading-tight">{fecha.mes}</span>
+                    <span className="w-full bg-navy-600 py-0.5 text-[10.5px] font-bold uppercase text-white">{fecha.mes}</span>
+                    <span className="num py-1 font-display text-[19px] font-bold leading-none text-ink-900">{fecha.dia}</span>
                   </time>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -94,21 +96,19 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
                       <span
                         className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
                           cita.estado === 'CONFIRMADA'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand'
+                            : 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand'
                         }`}
                       >
                         {etiquetaEstado(cita.estado)}
                       </span>
                     </div>
-                    <div className="mt-2">
-                      <CompanyIdentity size="sm" nombre={solicitud.empresa.nombre} />
-                    </div>
-                    <p className="mt-1.5 text-[12.5px] text-ink-700">
+                    <p className="mt-1.5 truncate text-[13.5px] font-semibold text-ink-900">{solicitud.empresa.nombre}</p>
+                    <p className="mt-0.5 text-[12.5px] text-ink-700">
                       {solicitud.servicio.nombre ?? 'Servicio no encontrado'} · {formatModalidadEtiqueta(cita.modalidad)}
                     </p>
                     {cita.ubicacion && (
-                      <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-ink-600">
+                      <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-ink-700">
                         <MapPin aria-hidden="true" className="h-4 w-4 shrink-0" />
                         {cita.ubicacion}
                       </p>
@@ -118,7 +118,7 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
                         href={enlaceReunion}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-navy-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+                        className="mt-1 -ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-navy-700 dark:text-navy-100 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
                       >
                         <LinkIcon aria-hidden="true" className="h-4 w-4" />
                         Abrir enlace de reunión
