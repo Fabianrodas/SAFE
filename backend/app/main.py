@@ -20,6 +20,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.catalogs import router as catalogs_router
 from app.api.v1.collaborators import router as collaborators_router
 from app.api.v1.companies import router as companies_router
+from app.api.v1.dev_email import router as dev_email_router
 from app.api.v1.exports import router as exports_router
 from app.api.v1.financial_drafts import router as financial_drafts_router
 from app.api.v1.financial_schema import router as financial_schema_router
@@ -162,6 +163,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(marketplace_router, prefix=settings.api_v1_prefix)
     app.include_router(professional_applications_router, prefix=settings.api_v1_prefix)
     app.include_router(plans_router, prefix=settings.api_v1_prefix)
+    # Sin proveedor de correo, el enlace de verificación se lee del buzón local (solo `local`).
+    if settings.environment == "local" and settings.effective_email_backend == "sink":
+        app.include_router(dev_email_router, prefix=settings.api_v1_prefix)
     if settings.payment_provider == "SAFE_MOCK" and settings.environment in ("local", "test"):
         app.include_router(payment_methods_router, prefix=settings.api_v1_prefix)
     app.include_router(payments_router, prefix=settings.api_v1_prefix)

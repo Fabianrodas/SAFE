@@ -5,6 +5,8 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* Pantallas de escritorio bajas (laptops de 768 px): formularios de acceso más compactos, sin scroll. */
+@custom-variant bajo (@media (min-width: 64rem) and (max-height: 760px));
 
 /*
  * SAFE — Sistema de diseño.

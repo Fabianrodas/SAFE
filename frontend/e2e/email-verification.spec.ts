@@ -110,7 +110,7 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/signup')
     await expect(page.getByRole('heading', { name: 'Crear cuenta' })).toBeVisible()
-    await expect(page.getByText(/versiones 1\.0/i)).toBeVisible()
+    await expect(page.locator('#signup-acepto')).toBeEnabled()
     await page.locator('#signup-nombres').fill('QA SAFE')
     await page.locator('#signup-apellidos').fill('VerificaciÃ³n')
     await page.locator('#signup-email').fill(email)

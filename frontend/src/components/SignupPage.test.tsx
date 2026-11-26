@@ -71,7 +71,7 @@ describe('SignupPage', () => {
       />,
     )
 
-    await screen.findByText(/versiones 1\.0/i)
+    await waitFor(() => expect(screen.getByRole('checkbox')).toBeEnabled())
     await user.type(screen.getByLabelText('Nombres'), 'Ana')
     await user.type(screen.getByLabelText('Apellidos'), 'Prueba')
     await user.type(screen.getByLabelText('Correo electrónico'), 'ana@example.org')
@@ -99,7 +99,7 @@ describe('SignupPage', () => {
         onIrPrivacidad={vi.fn()}
       />,
     )
-    await screen.findByText(/versiones 1\.0/i)
+    await waitFor(() => expect(screen.getByRole('checkbox')).toBeEnabled())
 
     fireEvent.change(screen.getByLabelText('Nombres'), { target: { value: 'Ana' } })
     fireEvent.change(screen.getByLabelText('Apellidos'), { target: { value: 'Prueba' } })

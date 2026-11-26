@@ -1580,6 +1580,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T
 }
 
+/**
+ * Solo desarrollo local: ruta del último enlace de verificación escrito en el buzón local de correo
+ * (no hay proveedor de correo todavía). El backend solo expone esta ruta con SAFE_ENVIRONMENT=local.
+ */
+export function getLocalVerificationLink(correo: string): Promise<{ ruta: string }> {
+  return request<{ ruta: string }>(`/dev/correos/verificacion?${new URLSearchParams({ correo }).toString()}`)
+}
+
 export function getCurrentLegalDocuments(): Promise<LegalDocument[]> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/legal/documents/current'))
 }

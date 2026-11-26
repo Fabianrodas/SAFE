@@ -128,7 +128,7 @@ Desde `frontend/`: `npm run test:run:ci`, `npm run lint` y `npm run api:check`. 
 
 Cada caso de uso confirma su unidad de trabajo explícitamente. La auditoría comparte la transacción del cambio; los trabajos que necesitan reintentos usan outbox de PostgreSQL.
 
-En `local`/`test`, los correos se escriben en `backend/.email-sink/`; pueden contener enlaces activos y esa carpeta está excluida de Git. Los mensajes de verificación, recuperación y activación usan tokens de un solo uso y no se guardan en la outbox. En despliegues se requiere SMTP configurado.
+En `local`/`test`, los correos se escriben en `backend/.email-sink/`; pueden contener enlaces activos y esa carpeta está excluida de Git. Mientras no haya proveedor de correo, al crear una cuenta en desarrollo aparece el botón **Verificar correo ahora**, que abre el enlace de ese buzón (la ruta `/api/v1/dev/correos/verificacion` solo existe con `SAFE_ENVIRONMENT=local`). Los mensajes de verificación, recuperación y activación usan tokens de un solo uso y no se guardan en la outbox. En despliegues se requiere SMTP configurado.
 
 Para procesar trabajos localmente, desde `backend/` ejecuta en una terminal separada:
 

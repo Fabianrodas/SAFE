@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getCurrentLegalDocuments, type LegalDocument, type RegistrationRequest } from '@/api/public'
+import { getCurrentLegalDocuments, getLocalVerificationLink, type LegalDocument, type RegistrationRequest } from '@/api/public'
 import safeLogoDark from '@/assets/safe-logo-dark.png'
 
 export function SignupPage({
@@ -44,6 +44,8 @@ export function SignupPage({
   const [formError, setFormError] = useState('')
   const [createdEmail, setCreatedEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [abriendoVerificacion, setAbriendoVerificacion] = useState(false)
+  const [errorVerificacionLocal, setErrorVerificacionLocal] = useState('')
   const verificationRequest = useRef<{ token: string; promise: Promise<unknown> } | null>(null)
 
   useEffect(() => {
@@ -125,6 +127,19 @@ export function SignupPage({
     }
   }
 
+  // Sin proveedor de correo: en desarrollo, abre el enlace que el backend dejó en el buzón local.
+  const verificarEnLocal = async () => {
+    setAbriendoVerificacion(true)
+    setErrorVerificacionLocal('')
+    try {
+      const { ruta } = await getLocalVerificationLink(createdEmail)
+      window.location.assign(ruta)
+    } catch {
+      setErrorVerificacionLocal('No encontramos el enlace. Revisa la carpeta backend/.email-sink/.')
+      setAbriendoVerificacion(false)
+    }
+  }
+
   return (
     <div className="grid min-h-[100dvh] bg-surface/60 lg:grid-cols-2">
       <AuthPhotoPanel
@@ -133,7 +148,7 @@ export function SignupPage({
         photos={SIGNUP_PHOTOS}
       />
 
-      <div className="flex items-center justify-center px-5 py-8 sm:px-10 sm:py-12 lg:bg-white lg:px-16 xl:px-24">
+      <div className="flex items-center justify-center px-5 py-8 sm:px-10 sm:py-12 lg:bg-white lg:px-16 lg:py-6 xl:px-24 bajo:py-4">
         <div className="animate-safe-fade-up w-full max-w-md rounded-2xl border border-line/80 bg-white p-6 shadow-[var(--shadow-card)] sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
           <button
             type="button"
@@ -143,7 +158,7 @@ export function SignupPage({
             <img src={safeLogoDark} alt="SAFE" className="h-8 w-auto" />
           </button>
 
-          <h1 className="mt-8 font-display text-3xl font-extrabold text-navy-900">Crear cuenta</h1>
+          <h1 className="mt-8 font-display text-3xl font-extrabold text-navy-900 lg:mt-5 bajo:mt-3 bajo:text-[26px]">Crear cuenta</h1>
           <p className="mt-2 text-sm text-ink-700">Es gratis y toma menos de un minuto.</p>
 
           {verificationToken ? (
@@ -164,6 +179,15 @@ export function SignupPage({
           {createdEmail ? (
             <div role="status" className="mt-7 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
               Cuenta creada para <strong>{createdEmail}</strong>. Revisa tu correo y abre el enlace de verificación; vence en 30 minutos.
+              {import.meta.env.DEV ? (
+                <div className="mt-3 border-t border-emerald-200 pt-3">
+                  <p className="text-emerald-900">Modo desarrollo: todavía no se envían correos. Puedes verificar la cuenta desde aquí.</p>
+                  <Button type="button" size="sm" className="mt-2" disabled={abriendoVerificacion} onClick={() => void verificarEnLocal()}>
+                    {abriendoVerificacion ? 'Abriendo…' : 'Verificar correo ahora'}
+                  </Button>
+                  {errorVerificacionLocal ? <p role="alert" className="mt-2 text-red-800">{errorVerificacionLocal}</p> : null}
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -174,18 +198,18 @@ export function SignupPage({
           ) : null}
 
           <form
-            className="mt-7 space-y-5"
-            hidden={Boolean(verificationToken || verificationCompleted || verificationFailed)}
+            className="mt-7 space-y-5 lg:mt-5 lg:space-y-4 bajo:mt-4 bajo:space-y-3"
+            hidden={Boolean(verificationToken || verificationCompleted || verificationFailed || createdEmail)}
             onSubmit={submitRegistration}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="signup-nombres">Nombres</Label>
-                <Input id="signup-nombres" placeholder="Mateo" className="mt-1.5 h-11" autoComplete="given-name" value={nombres} onChange={(event) => setNombres(event.target.value)} required />
+                <Input id="signup-nombres" placeholder="Mateo" className="mt-1.5 h-11 bajo:h-10" autoComplete="given-name" value={nombres} onChange={(event) => setNombres(event.target.value)} required />
               </div>
               <div>
                 <Label htmlFor="signup-apellidos">Apellidos</Label>
-                <Input id="signup-apellidos" placeholder="Villacís" className="mt-1.5 h-11" autoComplete="family-name" value={apellidos} onChange={(event) => setApellidos(event.target.value)} required />
+                <Input id="signup-apellidos" placeholder="Villacís" className="mt-1.5 h-11 bajo:h-10" autoComplete="family-name" value={apellidos} onChange={(event) => setApellidos(event.target.value)} required />
               </div>
             </div>
 
@@ -196,7 +220,7 @@ export function SignupPage({
                 type="email"
                 autoComplete="email"
                 placeholder="mateo.villacis@empresa.ec"
-                className="mt-1.5 h-11"
+                className="mt-1.5 h-11 bajo:h-10"
                 value={correo}
                 onChange={(e) => setCorreo(e.target.value)}
                 required
@@ -211,7 +235,7 @@ export function SignupPage({
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   placeholder="Mínimo 12 caracteres"
-                  className="h-11 pr-11"
+                  className="h-11 pr-11 bajo:h-10"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   required
@@ -253,14 +277,14 @@ export function SignupPage({
                 >
                   Política de Privacidad
                 </button>
-                {legalReady ? ` (versiones ${requiredDocuments.map((document) => document.version).join(' y ')})` : ''}, incluyendo el tratamiento de mis datos personales.
+, incluyendo el tratamiento de mis datos personales.
               </Label>
             </div>
 
             <Button
               type="submit"
               size="lg"
-              className="w-full hover:scale-[1.01]"
+              className="w-full hover:scale-[1.01] bajo:h-10"
               disabled={submitting || legalLoading || !legalReady || !aceptoLegal || Boolean(createdEmail)}
             >
               {submitting ? 'Creando cuenta…' : 'Crear cuenta'}
@@ -276,14 +300,14 @@ export function SignupPage({
               type="button"
               variant="outline"
               size="lg"
-              className="w-full gap-2.5 hover:scale-[1.01]"
+              className="w-full gap-2.5 hover:scale-[1.01] bajo:h-10"
             >
               <GoogleIcon className="h-4.5 w-4.5" />
               Continuar con Google
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-ink-700">
+          <p className="mt-6 text-center text-sm text-ink-700 lg:mt-4 bajo:mt-3">
             ¿Ya tienes cuenta?{' '}
             <button
               type="button"
