@@ -103,10 +103,10 @@
   --safe-primary-500: oklch(0.52 0.114 250);
   --safe-primary-100: oklch(0.94 0.018 244);
   /* Tonos *-600 y danger: texto ≥ 4.5:1 sobre su fondo suave y sobre la superficie en claro. */
-  --safe-emerald-600: oklch(0.5 0.128 165);
+  --safe-emerald-600: oklch(0.48 0.128 165);
   --safe-emerald-500: oklch(0.68 0.14 165);
   --safe-emerald-100: oklch(0.95 0.035 166);
-  --safe-amber-600: oklch(0.53 0.117 79);
+  --safe-amber-600: oklch(0.51 0.117 79);
   --safe-amber-500: oklch(0.7 0.135 79);
   --safe-amber-100: oklch(0.95 0.037 84);
   --safe-danger: oklch(0.54 0.204 22);
