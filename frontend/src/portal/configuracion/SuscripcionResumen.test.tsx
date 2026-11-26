@@ -66,4 +66,10 @@ describe('SuscripcionResumen', () => {
     expect(screen.getByText(/modo Tour/i)).toBeInTheDocument()
     expect(getMySubscription).not.toHaveBeenCalled()
   })
+
+  it('avisa que administrar el plan no está disponible en Tour', () => {
+    renderCard({ tour: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Administrar plan' }))
+    expect(screen.getByRole('status')).toHaveTextContent('No disponible en modo Tour.')
+  })
 })

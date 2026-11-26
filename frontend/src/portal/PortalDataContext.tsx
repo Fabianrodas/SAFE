@@ -379,7 +379,7 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   }
 
   const setEmpresaActiva = async (id: string) => {
-    if (serverOwnedCompanyIds.has(id)) await activateOwnedCompany(id)
+    if (!isReadOnlyTour && serverOwnedCompanyIds.has(id)) await activateOwnedCompany(id)
     setEmpresaActivaId(id)
   }
 

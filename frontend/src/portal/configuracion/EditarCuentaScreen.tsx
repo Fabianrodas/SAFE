@@ -15,7 +15,7 @@ import { AYUDA_CONFIGURACION } from './ayudas-campos'
 export function EditarCuentaScreen() {
   const navigate = useNavigate()
   const { user, updateUser, logout } = useAuth()
-  const { empresas, empresaActiva, setEmpresaActiva } = usePortalData()
+  const { empresas, empresaActiva, setEmpresaActiva, isReadOnlyTour } = usePortalData()
   const [nombres, setNombres] = useState(user?.nombres ?? '')
   const [apellidos, setApellidos] = useState(user?.apellidos ?? '')
   const [correo, setCorreo] = useState(user?.correo ?? '')
@@ -30,8 +30,17 @@ export function EditarCuentaScreen() {
   const handleGuardar = async () => {
     setSaveError('')
     const emailChangedAlGuardar = correo.trim().toLowerCase() !== user.correo.toLowerCase()
-    if (emailChangedAlGuardar && !password) {
+    if (!isReadOnlyTour && emailChangedAlGuardar && !password) {
       setSaveError('Confirma tu contraseña actual para cambiar el correo.')
+      return
+    }
+    if (isReadOnlyTour) {
+      updateUser({
+        nombres: nombres.trim(),
+        apellidos: apellidos.trim(),
+        correo: correo.trim().toLowerCase(),
+      })
+      navigate('/app/configuracion')
       return
     }
     setSaving(true)

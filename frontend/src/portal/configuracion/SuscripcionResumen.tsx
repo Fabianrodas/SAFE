@@ -16,6 +16,7 @@ export function SuscripcionResumen({ modoTour }: { modoTour: boolean }) {
   const navigate = useNavigate()
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
   const [intento, setIntento] = useState(0)
+  const [mensajeTour, setMensajeTour] = useState('')
 
   useEffect(() => {
     if (modoTour) return
@@ -76,11 +77,12 @@ export function SuscripcionResumen({ modoTour }: { modoTour: boolean }) {
     <Card as="section" padding="lg">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[16px] font-semibold text-ink-900">Suscripción</h2>
-        <Button variant="outline" onClick={() => navigate('/app/plan')}>
+        <Button variant="outline" onClick={() => modoTour ? setMensajeTour('No disponible en modo Tour.') : navigate('/app/plan')}>
           Administrar plan
         </Button>
       </div>
       {contenido}
+      {mensajeTour && <p role="status" className="mt-2 text-sm text-ink-700">{mensajeTour}</p>}
     </Card>
   )
 }

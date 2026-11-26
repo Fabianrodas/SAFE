@@ -14,7 +14,7 @@ function mensaje(error: unknown, fallback: string): string {
 }
 
 /** Solicitud de eliminación revisable (D11): no borra datos ni cierra la sesión. */
-export function SolicitudEliminacionCuenta({ deshabilitado = false }: { deshabilitado?: boolean }) {
+export function SolicitudEliminacionCuenta({ deshabilitado = false, modoTour = false }: { deshabilitado?: boolean; modoTour?: boolean }) {
   const [solicitud, setSolicitud] = useState<AccountDeletionRequest | null>(null)
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
@@ -25,6 +25,12 @@ export function SolicitudEliminacionCuenta({ deshabilitado = false }: { deshabil
   const [aviso, setAviso] = useState('')
 
   useEffect(() => {
+    if (modoTour) {
+      setSolicitud(null)
+      setErrorCarga('')
+      setCargando(false)
+      return
+    }
     let vigente = true
     void getAccountDeletionRequest()
       .then((resultado) => {
@@ -41,7 +47,7 @@ export function SolicitudEliminacionCuenta({ deshabilitado = false }: { deshabil
     return () => {
       vigente = false
     }
-  }, [reintento])
+  }, [reintento, modoTour])
 
   const reintentar = () => {
     setCargando(true)
@@ -50,14 +56,19 @@ export function SolicitudEliminacionCuenta({ deshabilitado = false }: { deshabil
   }
 
   const enviar = useCallback(async (motivo: string) => {
+    if (modoTour) {
+      setErrorAccion('')
+      setAviso('La solicitud solo se simuló en el modo Tour; tu cuenta sigue activa.')
+      return
+    }
     const creada = await createAccountDeletionRequest(motivo)
     setSolicitud(creada)
     setErrorAccion('')
     setAviso('Recibimos tu solicitud. El equipo SAFE la revisará; verás aquí el resultado.')
-  }, [])
+  }, [modoTour])
 
   const cancelar = async () => {
-    if (cancelando) return
+    if (cancelando || modoTour) return
     setCancelando(true)
     setErrorAccion('')
     setAviso('')

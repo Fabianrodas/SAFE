@@ -111,4 +111,19 @@ describe('SolicitudEliminacionCuenta', () => {
     await waitFor(() => expect(getAccountDeletionRequest).toHaveBeenCalledTimes(3))
     expect(screen.getByRole('button', { name: 'Eliminar cuenta' })).toBeDisabled()
   })
+
+  it('simulates account deletion in Tour without reading or changing the real account', async () => {
+    render(<SolicitudEliminacionCuenta modoTour />)
+
+    const abrirSolicitud = await screen.findByRole('button', { name: 'Eliminar cuenta' })
+    expect(abrirSolicitud).toBeEnabled()
+    expect(getAccountDeletionRequest).not.toHaveBeenCalled()
+    fireEvent.click(abrirSolicitud)
+    fireEvent.change(screen.getByLabelText('Escribe ELIMINAR'), { target: { value: 'ELIMINAR' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('solo se simuló en el modo Tour')
+    expect(createAccountDeletionRequest).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Eliminar cuenta' })).toBeEnabled()
+  })
 })

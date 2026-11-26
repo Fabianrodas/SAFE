@@ -88,11 +88,12 @@ function fromApiPreferences(value: UserPreferences): PreferenciaUsuario {
 
 export function ConfiguracionScreen() {
   const navigate = useNavigate()
-  const { user, logout } = useAuth()
+  const { user, logout, toggleMfa } = useAuth()
   const { preferencias, actualizarPreferencia, isReadOnlyTour, empresaActiva } = usePortalData()
   const [tema, setTema] = useTemaPreferencia()
   const [apiPreferencias, setApiPreferencias] = useState<PreferenciaUsuario | null>(null)
   const [preferenciasError, setPreferenciasError] = useState('')
+  const [mensajeTour, setMensajeTour] = useState('')
   const preferencesLoaded = useRef(false)
   const editsDuringInitialLoad = useRef<Partial<PreferenciaUsuario>>({})
 
@@ -108,6 +109,10 @@ export function ConfiguracionScreen() {
   const [passwordError, setPasswordError] = useState('')
 
   useEffect(() => {
+    if (isReadOnlyTour) {
+      preferencesLoaded.current = true
+      return
+    }
     let mounted = true
     getAccountPreferences()
       .then((value) => {
@@ -124,18 +129,24 @@ export function ConfiguracionScreen() {
         }
       })
     return () => { mounted = false }
-  }, [])
+  }, [isReadOnlyTour, preferencias])
 
   if (!user) return null
 
   const savedPreferences = apiPreferencias ?? preferencias
 
   async function guardarPreferencia<K extends keyof PreferenciaUsuario>(key: K, value: PreferenciaUsuario[K]) {
+    if (isReadOnlyTour && key !== 'modoGuiado') {
+      setMensajeTour('No disponible en modo Tour.')
+      return
+    }
     const previous = savedPreferences
     if (!preferencesLoaded.current) editsDuringInitialLoad.current[key] = value
     setApiPreferencias({ ...previous, [key]: value })
     actualizarPreferencia(key, value)
     setPreferenciasError('')
+    setMensajeTour('')
+    if (isReadOnlyTour) return
     try {
       await updateAccountPreferences({ [PREFERENCE_API_KEY[key]]: value })
     } catch (error) {
@@ -149,6 +160,13 @@ export function ConfiguracionScreen() {
   async function iniciarMfa() {
     setMfaBusy(true)
     setMfaError('')
+    if (isReadOnlyTour) {
+      setMfaSetupData({ secret: 'SAFE-TOUR-DEMO-ONLY', otpauth_uri: 'otpauth://totp/SAFE:tour?secret=DEMO' })
+      setMfaMode('setup')
+      setMfaBusy(false)
+      setMensajeTour('')
+      return
+    }
     try {
       setMfaSetupData(await setupMfa(mfaPassword))
       setMfaMode('setup')
@@ -162,6 +180,16 @@ export function ConfiguracionScreen() {
   async function confirmarMfa() {
     setMfaBusy(true)
     setMfaError('')
+    if (isReadOnlyTour) {
+      toggleMfa()
+      setMfaSetupData(null)
+      setMfaMode(null)
+      setMfaCode('')
+      setMfaPassword('')
+      setMensajeTour('El cambio de autenticación solo se aplicó a esta vista de muestra.')
+      setMfaBusy(false)
+      return
+    }
     try {
       if (mfaMode === 'setup') await enableMfa(mfaCode)
       else await disableMfa(mfaCode, mfaPassword)
@@ -184,6 +212,10 @@ export function ConfiguracionScreen() {
     setPasswordError('')
     if (!pwd.actual || !pwd.nueva || pwd.nueva !== pwd.confirma || pwd.nueva.length < 12) {
       setPasswordError('Revisa los campos de contraseña.')
+      return
+    }
+    if (isReadOnlyTour) {
+      setMensajeTour('La contraseña no cambia en el modo Tour; solo estás probando este formulario.')
       return
     }
     try {
@@ -211,6 +243,7 @@ export function ConfiguracionScreen() {
           Administra tu cuenta, seguridad, notificaciones y preferencias.
         </p>
       </div>
+      {mensajeTour && <p role="status" className="text-sm text-ink-700">{mensajeTour}</p>}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
         <IndiceSecciones />
@@ -534,7 +567,7 @@ export function ConfiguracionScreen() {
                 titulo="Mis datos personales"
                 descripcion="Descarga una copia de tu perfil y los datos de tu cuenta."
               >
-                <AccountDataExport deshabilitado={isReadOnlyTour} />
+                <AccountDataExport />
               </FilaAvanzada>
               <FilaAvanzada
                 icono={TriangleAlert}
@@ -542,7 +575,7 @@ export function ConfiguracionScreen() {
                 descripcion="Envía una solicitud para cerrar tu cuenta. El equipo de SAFE la revisa antes de borrar tus datos."
                 peligro
               >
-                <SolicitudEliminacionCuenta deshabilitado={isReadOnlyTour} />
+                <SolicitudEliminacionCuenta modoTour={isReadOnlyTour} />
               </FilaAvanzada>
             </div>
           </section>
