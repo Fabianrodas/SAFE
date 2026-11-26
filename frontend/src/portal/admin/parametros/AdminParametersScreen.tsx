@@ -33,6 +33,7 @@ import { AdminTabs } from '@/portal/admin/components/ui/AdminTabs'
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { normalizeText, uniqueValues } from '@/portal/admin/lib/filtering'
 import { displayValue, formatCompanySize, formatDate } from '@/portal/admin/lib/format'
+import { etiqueta } from '@/portal/admin/lib/etiquetas'
 import type { AdminData, AuditRecord, EntityRecord } from '@/portal/admin/types'
 import { AdminParameterFormDialog } from './AdminParameterFormDialog'
 import { HealthMethodologyPanel } from './HealthMethodologyPanel'
@@ -123,7 +124,25 @@ function displayCell(row: EntityRecord, column: ColumnSchema, data: AdminData) {
   if (column.type === 'date') return formatDate(String(value ?? ''))
   if (column.type === 'relation') return relationLabel(data, column.relationTo, value, column.labelKey)
   if (column.key === 'tamano_empresa' || column.key === 'banda_tamano') return formatCompanySize(value)
-  return secondary ? <div><strong>{displayValue(value)}</strong><small>{displayValue(secondary)}</small></div> : displayValue(value)
+  const legible = (key: string, raw: unknown) => key.includes('codigo') ? displayValue(raw) : etiqueta(displayValue(raw))
+  return secondary
+    ? <div><strong>{legible(column.key, value)}</strong><small>{legible(column.secondaryKey ?? '', secondary)}</small></div>
+    : legible(column.key, value)
+}
+
+/**
+ * El nombre es la columna principal y el código pasa debajo como dato secundario:
+ * se lee "Declaración de IVA" en lugar de "IVA_MENSUAL".
+ */
+function nombrePrimero(columns: ColumnSchema[]): ColumnSchema[] {
+  const codigo = columns.find((column) => column.key === 'codigo')
+  const nombre = columns.find((column) => column.key === 'nombre')
+  if (!codigo || !nombre) return columns
+  // Si el nombre ya muestra su descripción debajo, el código va al final como referencia.
+  if (nombre.secondaryKey) return [nombre, ...columns.filter((column) => column !== nombre && column !== codigo), codigo]
+  return columns
+    .filter((column) => column !== codigo)
+    .map((column) => column === nombre ? { ...nombre, secondaryKey: 'codigo' } : column)
 }
 
 export function AdminParametersScreen() {
@@ -300,7 +319,14 @@ export function AdminParametersScreen() {
     const source = getParameterRows(data, schema.id)
     return query ? source.filter((row) => schema.searchKeys.some((key) => normalizeText(row[key]).includes(query))) : source
   }, [data, deferredSearch, schema])
-  const columns: AdminTableColumn<EntityRecord>[] = schema.columns.map((column) => ({ id: column.key, header: column.label, cell: (row) => displayCell(row, column, dialogData) }))
+  const columns: AdminTableColumn<EntityRecord>[] = nombrePrimero(schema.columns).map((column) => ({
+    id: column.key,
+    header: column.label,
+    cell: (row) => displayCell(row, column, dialogData),
+    sortValue: column.key === 'nombre' || column.key === 'codigo' || column.type === 'date'
+      ? (row) => (row[column.key] == null ? null : String(row[column.key]))
+      : undefined,
+  }))
   const relevantTables = useMemo(
     () =>
       new Set(
@@ -338,10 +364,10 @@ export function AdminParametersScreen() {
   const auditActor = (audit: AuditRecord) => audit.usuario_correo
     || (audit.usuario_id ? `Usuario ${audit.usuario_id}` : 'Sistema o cuenta eliminada')
   const auditColumns: AdminTableColumn<AuditRecord>[] = [
-    { id: 'date', header: 'Fecha', cell: (row) => formatDate(row.created_at, true) },
+    { id: 'date', header: 'Fecha', sortValue: (row) => row.created_at, cell: (row) => formatDate(row.created_at, true) },
     { id: 'user', header: 'Usuario', cell: (row) => <div><strong>{auditActor(row)}</strong>{row.usuario_id && !row.usuario_correo ? <small>{row.usuario_id}</small> : null}</div> },
     { id: 'action', header: 'Cambio realizado', cell: (row) => <AdminStatusBadge status={row.accion} /> },
-    { id: 'table', header: 'Entidad', cell: (row) => row.tabla_afectada.replace(/_/g, ' ') },
+    { id: 'table', header: 'Entidad', cell: (row) => etiqueta(entityLabelFor(row.tabla_afectada)) },
     { id: 'detail', header: 'Detalle', cell: (row) => describeAudit(row) },
   ]
   const selectEntity = (next: ParameterEntityId) => { setEntityByArea((current) => ({ ...current, [area.id]: next })); setSearch('') }
@@ -430,14 +456,14 @@ export function AdminParametersScreen() {
         >
           <div className="p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h2>{area.label}</h2><p>{area.description}</p></div>
+              <div><h2 className="text-[15px] font-semibold text-ink-900">{area.label}</h2><p className="mt-0.5 text-[13px] text-ink-700">{area.description}</p></div>
               <AdminButton variant="primary" onClick={() => setEditing(null)} disabled={catalogLoading || Boolean(catalogError) || ruleReferenceCatalogLoading || Boolean(ruleReferenceCatalogError)}>
                 <Plus aria-hidden="true" size={15} />Nuevo
               </AdminButton>
             </div>
             {area.id === 'indicators' ? <HealthMethodologyPanel ensureStepUp={ensureAdminStepUp} /> : null}
             {area.id === 'tax' && normativeCatalog?.formulas_require_expert_review ? (
-              <p role="note" className="mt-3 text-sm">Las fórmulas requieren revisión experta antes de producción. No se ejecutan ni se marcan como aprobadas desde este formulario.</p>
+              <p role="note" className="mt-3 rounded-lg border border-amber-brand/40 bg-amber-soft p-3 text-[13px] text-ink-900">Las fórmulas requieren revisión experta antes de producción. No se ejecutan ni se marcan como aprobadas desde este formulario.</p>
             ) : null}
             {catalogLoading ? <p role="status" className="mt-3">Cargando cat&#225;logo&#8230;</p> : null}
             {catalogError ? (
@@ -477,6 +503,7 @@ export function AdminParametersScreen() {
               emptyTitle={area.id === 'tax' ? 'No hay datos tributarios disponibles.' : area.id === 'indicators' ? 'No hay datos financieros disponibles.' : area.id === 'simulator' ? 'No hay escenarios configurados.' : 'Sin resultados'}
               emptyDescription={area.id === 'tax' || area.id === 'indicators' || area.id === 'simulator' ? 'El catálogo de la base de datos no devolvió registros.' : undefined}
               caption={`${schema.title}: parámetros administrados`}
+              filtered={Boolean(search.trim())}
               pageSize={7}
               itemLabel="registros configurados"
               renderActions={(row) => (
@@ -490,13 +517,13 @@ export function AdminParametersScreen() {
         </AdminTabs>
       </AdminCard>
       <section className="mt-6">
-        <div><h2>Historial de modificaciones</h2><p>Consulta cambios auditados sobre parámetros y catálogos.</p></div>
+        <div><h2 className="text-[16px] font-semibold text-ink-900">Historial de modificaciones</h2><p className="mt-0.5 text-[13px] text-ink-700">Quién cambió qué en los parámetros y catálogos, y cuándo.</p></div>
         <AdminCard className="mt-3">
           <AdminFilterBar search={auditSearch} onSearch={setAuditSearch} searchPlaceholder="Buscar cambio o registro">
             <AdminSelectFilter label="Acción" value={auditAction} options={['Todos', ...uniqueValues(data.audits, 'accion')]} onChange={setAuditAction} />
             <AdminSelectFilter label="Entidad" value={auditTable} options={['Todos', ...uniqueValues(data.audits.filter((audit) => relevantTables.has(audit.tabla_afectada as never)), 'tabla_afectada')]} onChange={setAuditTable} />
           </AdminFilterBar>
-          <AdminDataTable rows={auditRows} columns={auditColumns} rowKey={(row) => row.id} caption="Historial de modificaciones de parámetros" pageSize={6} itemLabel="cambios registrados" />
+          <AdminDataTable rows={auditRows} columns={auditColumns} rowKey={(row) => row.id} caption="Historial de modificaciones de parámetros" pageSize={6} itemLabel="cambios registrados" filtered={Boolean(auditSearch.trim()) || auditAction !== 'Todos' || auditTable !== 'Todos'} emptyTitle={auditSearch.trim() || auditAction !== 'Todos' || auditTable !== 'Todos' ? undefined : 'Aún no hay cambios registrados'} emptyDescription={auditSearch.trim() || auditAction !== 'Todos' || auditTable !== 'Todos' ? undefined : 'Cada vez que se cree o edite un parámetro, el cambio aparecerá aquí.'} />
         </AdminCard>
       </section>
       <AdminParameterFormDialog

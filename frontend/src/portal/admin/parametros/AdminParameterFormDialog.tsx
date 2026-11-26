@@ -6,6 +6,8 @@ import type { AdminData, EntityRecord } from '@/portal/admin/types'
 import { displayValue } from '@/portal/admin/lib/format'
 import { getParameterRows } from './parameterUtils'
 import { isRequiredParameterValueBlank, type FormFieldSchema, type ParameterEntityId, type ParameterEntitySchema } from './schemas'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AYUDA_PARAMETROS } from './ayudas-campos'
 
 type FieldErrors = Record<string, string>
 const EMPTY_DEFAULT_VALUES: Record<string, unknown> = {}
@@ -39,6 +41,12 @@ function fieldOptions(options: FormFieldSchema['options']) {
     : option)
 }
 
+/** Etiqueta del campo con su (i) del modo guiado cuando hay una explicación para esa clave. */
+function Etiqueta({ field }: { field: FormFieldSchema }) {
+  const ayuda = AYUDA_PARAMETROS[field.key as keyof typeof AYUDA_PARAMETROS]
+  return ayuda ? <span className="inline-flex items-center gap-1.5">{field.label}<AyudaInfo tema={field.label} texto={ayuda} /></span> : <>{field.label}</>
+}
+
 function Field({ field, value, data, error, id, onChange }: {
   field: FormFieldSchema
   value: unknown
@@ -53,26 +61,26 @@ function Field({ field, value, data, error, id, onChange }: {
     return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id} className="flex min-h-11 items-center gap-2"><input id={id} type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} aria-describedby={describedBy} />{field.label}</label>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'radio') {
-    return <fieldset className={field.full ? 'form-field md:col-span-2' : 'form-field'} aria-describedby={describedBy}><legend>{field.label}</legend><div className="flex flex-wrap gap-2">{fieldOptions(field.options).map((option) => <label key={option.value} className="flex min-h-11 items-center gap-2"><input type="radio" name={id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} aria-checked={value === option.value} />{option.label}</label>)}</div>{error ? <p id={errorId} role="alert">{error}</p> : null}</fieldset>
+    return <fieldset className={field.full ? 'form-field md:col-span-2' : 'form-field'} aria-describedby={describedBy}><legend><Etiqueta field={field} /></legend><div className="flex flex-wrap gap-2">{fieldOptions(field.options).map((option) => <label key={option.value} className="flex min-h-11 items-center gap-2"><input type="radio" name={id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} aria-checked={value === option.value} />{option.label}</label>)}</div>{error ? <p id={errorId} role="alert">{error}</p> : null}</fieldset>
   }
   if (field.type === 'multiselect') {
     const options = field.optionsFrom ? relationOptions(data, field.optionsFrom, field.labelKey) : fieldOptions(field.options)
     const selected = Array.isArray(value) ? value.map(String) : []
-    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}>{field.label}</label><select id={id} multiple value={selected} onChange={(event) => onChange(Array.from(event.currentTarget.selectedOptions, (option) => option.value))} aria-describedby={describedBy}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}><Etiqueta field={field} /></label><select id={id} multiple value={selected} onChange={(event) => onChange(Array.from(event.currentTarget.selectedOptions, (option) => option.value))} aria-describedby={describedBy}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'select') {
     const options = field.optionsFrom
       ? relationOptions(data, field.optionsFrom, field.labelKey)
       : fieldOptions(field.options)
-    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}>{field.label}</label><select id={id} required={field.required} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>{field.nullable ? <option value="">Sin relación</option> : <option value="">Seleccionar</option>}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}><Etiqueta field={field} /></label><select id={id} required={field.required} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>{field.nullable ? <option value="">Sin relación</option> : <option value="">Seleccionar</option>}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'textarea' || field.type === 'json') {
     const shown = field.type === 'json' && typeof value === 'object' && value !== null
       ? JSON.stringify(value, null, 2)
       : displayValue(value) === '—' ? '' : String(value ?? '')
-    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}>{field.label}</label><textarea id={id} required={field.required} value={shown} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}><Etiqueta field={field} /></label><textarea id={id} required={field.required} value={shown} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
-  return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}>{field.label}</label><input id={id} required={field.required} type={field.type ?? 'text'} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+  return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><label htmlFor={id}><Etiqueta field={field} /></label><input id={id} required={field.required} type={field.type ?? 'text'} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy} />{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
 }
 
 export function AdminParameterFormDialog({

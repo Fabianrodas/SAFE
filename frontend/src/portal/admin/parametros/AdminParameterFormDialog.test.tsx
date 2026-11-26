@@ -4,6 +4,10 @@ import type { AdminData } from '@/portal/admin/types'
 import { AdminParameterFormDialog } from './AdminParameterFormDialog'
 import { parameterGroups } from './schemas'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
+
 const ruleSchema = parameterGroups.flatMap((group) => group.entities)
   .find((schema) => schema.id === 'obligationRules')!
 

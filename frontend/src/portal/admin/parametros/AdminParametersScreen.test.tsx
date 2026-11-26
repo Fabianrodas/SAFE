@@ -17,6 +17,10 @@ import {
 } from '@/api/public'
 import { AdminParametersScreen } from './AdminParametersScreen'
 
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({ preferencias: { modoGuiado: false } }),
+}))
+
 vi.mock('@/api/public', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/public')>()
   return {

@@ -6,6 +6,8 @@ import {
 } from '@/api/public'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { formatDate } from '@/portal/admin/lib/format'
+import { AyudaInfo } from '@/portal/components/AyudaInfo'
+import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 
 type Props = { ensureStepUp: (totpCode?: string) => Promise<void> }
 
@@ -50,27 +52,31 @@ export function HealthMethodologyPanel({ ensureStepUp }: Props) {
   }
 
   return (
-    <section aria-labelledby={`${baseId}-title`} className="mt-4 rounded-lg border p-4">
-      <h3 id={`${baseId}-title`}>Metodología de salud validada</h3>
-      <p className="mt-1 text-sm">
+    <section aria-labelledby={`${baseId}-title`} className="mt-4 rounded-xl border border-line bg-surface/50 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id={`${baseId}-title`} className="text-[15px] font-semibold text-ink-900">Metodología de salud validada</h3>
+        <AyudaInfo tema="Metodología de salud" texto="Cuando está encendida, cada empresa ve un puntaje de 0 a 100 calculado con los pesos de sus indicadores. Enciéndela solo cuando los pesos y umbrales estén revisados." />
+        {current ? <AdminStatusBadge status={current.validada ? 'Encendida' : 'Apagada'} tone={current.validada ? 'success' : 'neutral'} /> : null}
+      </div>
+      <p className="mt-1 text-[13px] text-ink-700">
         El puntaje de salud se calcula con los pesos de cada indicador. Mientras esté apagado, las
         empresas solo ven el conteo por color del semáforo.
       </p>
       {current ? (
-        <p role="status" className="mt-2 text-sm">
+        <p role="status" className="mt-2 text-[13px] text-ink-700">
           {current.validada
             ? `Encendido (versión ${current.version}). Aprobó ${current.aprobado_por_correo ?? 'un usuario eliminado'} el ${formatDate(current.aprobado_en, true)}.`
             : `Apagado (versión ${current.version}). Las empresas no ven puntaje.`}
         </p>
       ) : null}
       <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col text-sm" htmlFor={`${baseId}-yellow`}>
+        <label className="flex flex-col text-[13px] font-semibold text-ink-700" htmlFor={`${baseId}-yellow`}>
           Puntos del amarillo (0–100)
-          <input id={`${baseId}-yellow`} inputMode="decimal" value={yellowPoints} onChange={(event) => setYellowPoints(event.target.value)} className="w-28" />
+          <input id={`${baseId}-yellow`} inputMode="decimal" value={yellowPoints} onChange={(event) => setYellowPoints(event.target.value)} className="w-28 mt-1.5 min-h-11 rounded-lg border border-[var(--admin-input-border)] bg-card px-3 text-[13px] text-ink-900" />
         </label>
-        <label className="flex flex-col text-sm" htmlFor={`${baseId}-totp`}>
+        <label className="flex flex-col text-[13px] font-semibold text-ink-700" htmlFor={`${baseId}-totp`}>
           Código de autenticación
-          <input id={`${baseId}-totp`} inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={totpCode} onChange={(event) => setTotpCode(event.target.value)} className="w-32" />
+          <input id={`${baseId}-totp`} inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={totpCode} onChange={(event) => setTotpCode(event.target.value)} className="w-32 mt-1.5 min-h-11 rounded-lg border border-[var(--admin-input-border)] bg-card px-3 text-[13px] text-ink-900" />
         </label>
         {current?.validada ? (
           <AdminButton disabled={saving} onClick={() => void submit(false)}>Apagar puntaje</AdminButton>
@@ -78,7 +84,7 @@ export function HealthMethodologyPanel({ ensureStepUp }: Props) {
           <AdminButton variant="primary" disabled={saving || !current} onClick={() => void submit(true)}>Validar y encender</AdminButton>
         )}
       </div>
-      {error ? <p role="alert" className="mt-2 text-sm">{error}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-[13px] font-semibold text-[var(--admin-danger-text)]">{error}</p> : null}
     </section>
   )
 }
