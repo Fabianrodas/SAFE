@@ -1,0 +1,425 @@
+# Plan secuencial de correcciones de SAFE
+
+**Objetivo.** Resolver los hallazgos de la auditoría y dejar a Empresa, Colaborador y Administración con flujos verificables, datos consistentes y resultados que una MIPYME pueda usar para decidir.
+
+**Base auditada.** `main` en `9d74241`, revisión del 2 de diciembre de 2026. Se registraron 118 vistas y estados de la interfaz (16 públicos, 42 de Empresa, 15 de Colaborador y 45 de Administración). El frontend obtuvo 564 pruebas aprobadas. En PostgreSQL 18.4, el backend obtuvo 713 aprobadas y 22 fallos. En bases independientes, 17 de esos fallos pasaron y cinco persistieron. La auditoría de negocio usó cuentas ficticias, buzón local y cobros simulados. Las pruebas tributarias de borde usaron reglas ficticias separadas del catálogo distribuido.
+
+**Arquitectura.** React, TypeScript y Vite consumen la API FastAPI. PostgreSQL, Alembic y las transacciones del backend resguardan los estados que deben persistir. Se conserva el historial de cierres, reglas, pagos y acciones administrativas. El orden prioriza pruebas confiables, integridad de datos, cobros y vencimientos antes de agregar funciones de caja.
+
+## Cómo ejecutar y retomar el plan
+
+1. Lee esta página en `main` y sincroniza tu rama con el remoto antes de empezar. Revisa `git status --short --branch` y `git log -10 --oneline`. Al reanudar, evita repetir cambios que otra persona ya integró. Si un hallazgo se resolvió antes de llegar a su paso, reproduce el criterio de aceptación y registra el commit que contiene la solución.
+2. Empieza en el primer paso pendiente. Cada paso tiene un resultado comprobable y los siguientes se ejecutan en orden. Si falta una dependencia externa, registra el bloqueo y el alcance exacto afectado en el progreso. Se puede avanzar en pruebas locales independientes dejando explícito qué falta para cerrar el paso.
+3. Añade una regresión para el fallo o registra un caso manual reproducible cuando la prueba automatizada existente ya ejerce el contrato. Ejecuta el caso antes y después del cambio. Usa una base desechable para cada batería que escribe datos o cambia migraciones. En la UI, prueba desde la ruta de entrada habitual y recarga después de guardar.
+4. Cierra cada paso con un commit en español que incluya el código, las pruebas y la actualización de su casilla y del registro de avance en este archivo. Usa el identificador como tráiler, por ejemplo `SAFE-Plan: SAFE-03`. Si hay que pausar dentro de un paso, guarda el trabajo coherente en la rama de trabajo, deja su casilla pendiente y escribe el siguiente archivo, acción y prueba concretos. Conserva los commits de otras personas.
+5. Para encontrar los commits de un paso, usa `git log --all --oneline --grep="SAFE-Plan: SAFE-03"`. El identificador se mantiene al hacer cherry-pick. El registro puede identificar un commit previo por su SHA. Para el commit que actualiza la misma línea basta el tráiler, que evita una referencia circular.
+
+### Estado y bitácora
+
+Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las condiciones de su sección. Usa estados `En curso`, `Bloqueado` o `Verificado` en la bitácora. Añade una fila por cambio de estado y deja visibles las anteriores. Un paso con un componente local terminado y un servicio externo pendiente conserva ese desglose.
+
+| Fecha | Paso y estado | Evidencia o referencia Git | Para continuar |
+|---|---|---|---|
+| 2026-12-02 | Plan registrado | Base de la auditoría `9d74241` | Empezar `SAFE-01`. |
+
+### Comprobaciones comunes
+
+- Prepara el entorno como indica `README.md` y arranca con `python dev.py`. Mantén separadas las bases de desarrollo y de pruebas. La suite borra el esquema de `SAFE_TEST_DATABASE_URL`. Antes de ejecutarla, verifica que apunta a la base desechable y que el entorno de pruebas reproduce el `.env.example` con URLs separadas, como hace `.github/workflows/ci.yml`.
+- En `backend/`, ejecuta `python -m pytest <ruta de prueba> -q` para el paso y `python check.py` al cerrar una fase de backend. Usa el intérprete de `.venv`. Para cambios de esquema, comprueba instalación desde cero y actualización con datos previos, además de las garantías de reversión que documente Alembic.
+- En `frontend/`, ejecuta `npx tsc -b`, `npm run lint` y `npx vitest run <rutas>` para el paso. Al cerrar una fase, usa `npm run test:run:ci` y `npm run build`. Si cambia el contrato de API, actualiza los tipos con `npm run api:generate` y ejecuta `npm run api:check`. Corre las pruebas de navegador pertinentes con `npm run test:e2e -- <archivo.spec.ts>` según la preparación del repositorio.
+- Registra cada resultado con el comando o la ruta, perfil, datos sintéticos, resultado observado y commit. Para temas y accesibilidad, anota ancho, tema y operación con teclado. Añade una captura redactada cuando explique una diferencia visual. El plan contiene ejemplos suficientes para reproducirlos sin acceso a los archivos temporales de la auditoría.
+- Las afirmaciones tributarias, laborales y contables necesitan referencia, vigencia y casos aprobados para los perfiles soportados. Mantén identificables los datos de Tour. Conserva alertas de incertidumbre, datos incompletos y estados de integración en la interfaz.
+
+## Fase 1. Integridad y confiabilidad de las pruebas
+
+### SAFE-01. Aislar la suite, reparar la limpieza demo y actualizar sus contratos
+
+- [ ] Verificar la suite completa y los cinco casos que fallaban en aislamiento.
+
+**Hallazgos.** La limpieza de la prueba de reseñas rechaza `onboarding_empresa` y deja cuentas, una simulación y una regla de IVA demo. Diecisiete fallos desaparecen al separar bases. Tres aserciones de esquema todavía esperan 66 tablas o 127 claves foráneas con 67 y 129 reales. El inventario de rutas omite la excepción local del buzón de verificación.
+
+**Puntos de entrada.** `backend/scripts/seed_demo.py`, `backend/tests/conftest.py`, `backend/tests/integration/api/test_collaborator_own_reviews.py`, `backend/tests/integration/db/test_migrations.py`, `backend/tests/security/test_route_inventory.py` y `backend/app/main.py`.
+
+1. Reproduce el fallo de reseñas en vacío y luego la secuencia reseñas → migración de servicios → búsqueda → generación de obligaciones → simulaciones → catálogo tributario. Cuenta cuentas demo, simulaciones y reglas antes y después de la limpieza.
+2. Clasifica `onboarding_empresa` como dato operativo y conserva las protecciones del seeder. Separa la preparación de reseñas de la siembra completa o encapsula su base y sus catálogos efímeros. Aísla las pruebas de migración que retroceden revisiones y conserva la restricción de retroceso sobre simulaciones usadas.
+3. Actualiza las expectativas de tablas, claves y restricciones con aserciones de los objetos de onboarding por nombre. Prueba que la ruta auxiliar está disponible únicamente bajo la configuración local prevista y ausente fuera de ella. Mantén en vigor las aserciones de autenticación de las demás rutas.
+4. Verifica una suite completa desde cero y repite la secuencia que contaminaba la base. Cierra cuando los 22 casos históricos pasen y el esquema y catálogo permanezcan intactos después de los tests. Commit sugerido `fix: aislar pruebas y actualizar contratos del esquema`.
+
+### SAFE-02. Impedir pérdida de rubros y hacer compatibles los tipos del catálogo financiero
+
+- [ ] Garantizar ida y vuelta de cada tipo de rubro y el guardado atómico de borradores.
+
+**Hallazgos.** Un rubro adicional guardado por USD 300 vuelve como cero al reabrir y se pierde al guardar otra vez. Administración permite publicar conceptos de texto o porcentaje que la carga no puede almacenar. Una cuenta obligatoria incompatible puede bloquear a todo un sector.
+
+**Puntos de entrada.** `frontend/src/portal/financiero/wizard-steps.ts`, `frontend/src/portal/financiero/NuevaCargaScreen.tsx`, `backend/app/modules/finance/drafts.py`, `backend/app/modules/admin/financial_catalog.py` y `backend/tests/integration/api/test_financial_drafts.py`.
+
+1. Crea un rubro personalizado y prueba guardar → recargar → retomar → guardar otro campo. Cubre borradores anteriores con claves ausentes del catálogo vigente, valores explícitos en cero y eliminación intencional de un valor.
+2. Usa el código persistido del concepto como identidad de ida y vuelta. Hidrata conceptos estándar y personalizados con el mismo contrato tipado y conserva datos históricos. Distingue omisión, borrado y cero en API y UI. Si hay borradores concurrentes, detecta el conflicto de versión antes de sobrescribir.
+3. Implementa la representación de moneda, número, porcentaje y texto de extremo a extremo. Mientras un tipo carezca de soporte, impide activarlo como obligatorio y explica la restricción en Administración. Mantén atomicidad en guardado y reintentos.
+4. Verifica que el rubro de USD 300 permanece tras dos guardados y recarga, que un borrador antiguo conserva conceptos retirados y que cada campo obligatorio anunciado se puede completar. Commit sugerido `fix: conservar rubros y tipos de los borradores financieros`.
+
+### SAFE-03. Reservar y pagar un turno exactamente una vez
+
+- [ ] Proteger la capacidad del turno desde la reserva hasta la aceptación o liberación.
+
+**Hallazgo.** Dos solicitudes cobradas para el mismo profesional y turno. Una fue aceptada y la otra quedó en conflicto sin contacto disponible.
+
+**Puntos de entrada.** `backend/app/modules/marketplace/reservations.py`, `availability.py` y `payments.py` de ese módulo, `backend/app/modules/marketplace/company_requests.py`, `frontend/src/portal/marketplace/ReservaModal.tsx` y `backend/tests/integration/api/test_marketplace_payments.py`.
+
+1. Monta dos empresas o sesiones sobre el mismo profesional. Prueba solicitudes simultáneas y parcialmente superpuestas, dos pagos, confirmación repetida y reintento tras una respuesta perdida. Incluye turnos contiguos para comprobar que no se bloquean entre sí.
+2. Persiste un bloqueo temporal del intervalo al iniciar la reserva. Haz exclusiva la ocupación desde el backend, por profesional e intervalo, durante reserva válida, pago confirmado y cita confirmada. Serializa transiciones y confirma idempotencia de reserva, pago y eventos. Si el bloqueo vence, un pago tardío debe seguir el flujo explícito de anulación o reembolso.
+3. Revisa los estados de solicitudes ya existentes. Define una reconciliación que detecte dobles cobros sin reasignar citas automáticamente y deja eventos auditables. Muestra la razón de conflicto y la acción disponible en ambos perfiles.
+4. Verifica que un turno admite una sola reserva cobrable y una sola cita. Revisa que reintentar y procesar eventos duplicados conserva el mismo pago y que un turno vuelve a estar disponible al liberar el bloqueo. Commit sugerido `fix: impedir cobros duplicados por un mismo turno`.
+
+### SAFE-04. Hacer reservables los servicios y completar el ciclo de la cita
+
+- [ ] Completar modalidades, importes, horarios y salida de solicitudes pendientes.
+
+**Hallazgos.** Un servicio gratuito se puede reservar pero el pago lo rechaza. Puede publicarse una combinación de servicio y agenda incompatible. No hay lugar de encuentro en citas presenciales. Las horas aparecen distintas sin zona y los cambios de agenda o servicio pueden impedir aceptar una solicitud ya pagada. Faltan opciones de cancelación, vencimiento y reembolso para pendientes sin respuesta.
+
+**Puntos de entrada.** `backend/app/modules/collaborators/profile.py` y `availability.py`, `backend/app/modules/marketplace/company_requests.py`, `frontend/src/portal/colaborador/perfil/ServiciosEditor.tsx` y `DisponibilidadEditor.tsx`, `frontend/src/portal/colaborador/solicitudes/` y `frontend/src/portal/marketplace/reserva/`.
+
+1. Define como reservable un servicio activo con un intervalo futuro compatible en modalidad y duración. En Mixta, la elección concreta determina el horario disponible. Comprueba la publicación y la reserva con ventanas que encajan, quedan cortas o se solapan.
+2. Conserva una cotización y datos de la reserva capturados en ese momento. Para una tarifa de USD 0, confirma una solicitud sin crear un cobro. Para montos positivos, usa el flujo de SAFE-03. Muestra precio, zona y momento de confirmación en el resumen.
+3. Persiste el instante y la zona de la cita. Muestra la hora local con su zona identificada en ambos perfiles. En presencia, recoge lugar de encuentro y conserva las restricciones de acceso al contacto. Evita que editar servicios y agenda invalide silenciosamente un compromiso existente.
+4. Define y prueba cancelación, caducidad de respuesta, rechazo, reprogramación y reembolso cuando aplique, con transiciones y textos iguales para ambos perfiles. Comprueba reintentos y un solo reembolso por pago. Verifica la misma cita en Ecuador y Ciudad de México, con pruebas de aceptación, rechazo, finalización y liberación del turno. Commit sugerido `fix: cerrar el ciclo de servicios y citas del marketplace`.
+
+### SAFE-05. Recuperar solicitudes, búsquedas y reseñas ante estados vacíos
+
+- [ ] Asegurar filtros repetidos, filtros sin resultados y paginación coherente.
+
+**Hallazgos.** Pulsar de nuevo `Todas` en la primera página deja una carga indefinida y deshabilita Actualizar. Una reseña vacía o un filtro sin coincidencias puede causar una consulta con desplazamiento negativo y un error.
+
+**Puntos de entrada.** `frontend/src/portal/marketplace/MisSolicitudesMarketplaceScreen.tsx`, `MarketplaceScreen.tsx` y `ResenasProfesionalPanel.tsx`, `frontend/src/portal/colaborador/perfil/use-own-collaborator-reviews.ts`, `backend/app/modules/marketplace/search.py`, `company_reviews.py` y los contratos de búsqueda y reseñas.
+
+1. Reproduce `Todas → Todas` en página 1, filtro de cuatro estrellas sin coincidencias y catálogo con cero profesionales. Prueba una respuesta obsoleta al cambiar de filtro rápido.
+2. Separa consulta, reintento y estado de selección. Cuando el filtro ya está activo, conserva la lista o solicita una recarga real. Asegura el fin de la carga tras éxito o error. Normaliza paginación vacía a una respuesta exitosa con cero resultados y ningún desplazamiento negativo.
+3. Verifica que actualizar sigue disponible, los estados vacíos dicen cómo cambiar filtros y las reseñas propias y públicas respetan su ámbito de visibilidad. Commit sugerido `fix: recuperar filtros y listas vacías del marketplace`.
+
+## Fase 2. Cierres, indicadores y registro de Empresa
+
+### SAFE-06. Validar cierres mensuales y proteger el periodo de referencia
+
+- [ ] Distinguir un borrador, un cierre sin actividad confirmado y un cierre completo.
+
+**Hallazgos.** Se puede finalizar un periodo futuro o vacío y desplazar con él el resumen. Las MIPYMES necesitan saber qué datos mínimos hacen útil una carga y cómo registrar un mes realmente sin operación.
+
+**Puntos de entrada.** `backend/app/modules/finance/drafts.py` y `dashboard.py`, `frontend/src/portal/financiero/NuevaCargaScreen.tsx` y `FinancieroScreen.tsx`, `frontend/src/portal/dashboard/DashboardScreen.tsx`.
+
+1. Reproduce un periodo futuro y otro vacío. Construye cierres para comercio y servicios con 0 explícito, dato faltante, un balance descuadrado, pérdida y pasivo cero. Define el mes de referencia según la fecha local de Ecuador y la política aprobada de mes cerrado.
+2. Separa guardado parcial y finalización. En finalización valida periodo, rubros mínimos del sector y consistencia contable, con guía concreta junto a cada campo. Permite un mes sin actividad mediante confirmación expresa y saldos de balance requeridos por el contrato. Representa faltantes como datos faltantes.
+3. Elige para cada empresa el último cierre elegible y vigente. Identifica los registros futuros o incompletos anteriores como tales y protege el historial. Verifica que Dashboard, Financiero e Indicadores comparten el periodo de referencia y muestran fecha y calidad de los datos. Commit sugerido `fix: validar cierres y evitar periodos futuros en el dashboard`.
+
+### SAFE-07. Mostrar versiones reales y comparar cierres elegibles
+
+- [ ] Validar historial tras correcciones y coherencia del comparador.
+
+**Hallazgos.** El detalle oculta una versión reemplazada que sí está en el listado. El comparador preselecciona v1 y v2 del mismo mes bajo un rótulo de vigentes. Un mes corregido varias veces puede desplazar meses de la evolución.
+
+**Puntos de entrada.** `frontend/src/portal/financiero/DetalleRegistroScreen.tsx`, `CompararPeriodosScreen.tsx` y `FinancieroScreen.tsx`, `backend/app/modules/finance/drafts.py` y la consulta de registros e indicadores.
+
+1. Genera dos meses vigentes, corrige uno dos veces y abre el detalle antes y después de recargar. Incluye un enlace directo a una versión reemplazada.
+2. Devuelve el historial completo del periodo y señala la versión vigente, la reemplazada y la fecha de sustitución. Para comparar meses o mostrar evolución usa una versión vigente por periodo antes de aplicar el límite. Si se ofrece comparar correcciones, muestra un modo explícito con número de versión y estado.
+3. Verifica las dos versiones tras recarga, valores históricos intactos y selección por defecto de dos meses distintos. Identifica claramente los huecos de tiempo. Commit sugerido `fix: mostrar el historial financiero y comparar periodos vigentes`.
+
+### SAFE-08. Unificar cálculos, explicaciones y datos de referencia
+
+- [ ] Igualar los montos y diagnósticos en todas las vistas que consumen el mismo cierre.
+
+**Hallazgos.** Liquidez de 0,00 y «Riesgo» en la ficha frente a «Sin dato» en Indicadores con pasivo cero. El periodo medio de cobro usa 365 sobre ingresos de un mes. El ROE puede parecer favorable con patrimonio negativo. El gráfico de financiación oculta ese patrimonio, y gastos totales difiere entre detalle y comparación por el tratamiento del costo de venta.
+
+**Puntos de entrada.** `backend/app/modules/finance/indicators.py` y `dashboard.py`, `frontend/src/portal/financiero/formula.ts` y `viz-model.ts`, `frontend/src/portal/indicadores/viz-model.ts` y vistas de detalle, comparación y dashboard.
+
+1. Fija con revisión contable la fórmula, unidad, base temporal, redondeo y tratamiento de dato faltante y denominador cero. Para una base mensual de 30 días, USD 1.000 por cobrar sobre USD 10.000 de ventas correspondientes representan 3 días bajo el supuesto simplificado. Si solo hay ventas totales, identifica explícitamente el supuesto o la falta de dato de crédito. Prueba el caso observado de USD 1.000 de activo corriente y cero pasivo.
+2. Usa resultados del backend para cierres reales. Mantén una semántica común de «Sin dato», «No interpretable» y cero medido. Identifica patrimonio negativo en los ratios y muestra pasivos y patrimonio con signo y conciliación del balance. Fija una definición de costos y gastos para cascada, detalle y comparación.
+3. Prueba cuentas con ganancia, pérdida, patrimonio negativo, cero y ausencia de saldos. Comprueba resultados, rótulos, leyendas y unidades desde Dashboard, Financiero e Indicadores. Commit sugerido `fix: unificar las cifras y ratios de cada cierre`.
+
+### SAFE-09. Aplicar y versionar el catálogo real de indicadores
+
+- [ ] Mostrar indicadores publicados y compararlos con las reglas que les correspondían.
+
+**Hallazgos.** Los indicadores por sector se configuran sin afectar el cálculo. Los personalizados pueden desaparecer de Todos, quedar fuera del selector de principales o causar una pantalla rota al llegar un código desconocido. La evolución puede usar umbrales actuales sobre un semáforo histórico, comparar una fórmula o unidad distinta con el mismo código y llamar «mes anterior» a un periodo no consecutivo. Algunas fórmulas del catálogo pueden publicarse con ciclos o dependencias inalcanzables para el sector.
+
+**Puntos de entrada.** `backend/app/modules/admin/financial_catalog.py`, `backend/app/modules/finance/indicators.py` y `main_indicators.py`, `frontend/src/portal/indicadores/IndicadoresScreen.tsx`, `TodosIndicadoresScreen.tsx`, `IndicadoresPrincipalesScreen.tsx` y `CompararIndicadoresScreen.tsx`.
+
+1. Valida dependencias, tipos, disponibilidad por sector y ciclos al publicar una magnitud o indicador. Define precedencia entre catálogo general y configuración del sector. Cubre un indicador agregado, uno retirado y otro cuya fórmula o unidad cambió.
+2. Devuelve desde el backend nombre, unidad, fórmula o versión, referencia del semáforo y fecha de corte. Usa esa respuesta en principales, Todos, historial y detalle. Conserva auditoría y valores de periodos cerrados. Cuando cambie la definición, señala la discontinuidad o solo compara usando una base explícitamente homogénea.
+3. Prueba que un indicador del sector se calcula, se puede elegir como principal y sobrevive a una recarga. Verifica que cambios en umbrales no recolorean datos anteriores en silencio, que los huecos incluyen el mes real de comparación y que una metodología pendiente no se muestra como puntaje validado. Commit sugerido `fix: aplicar y versionar el catálogo de indicadores`.
+
+### SAFE-10. Completar la continuidad del tour, la selección de plan y el registro
+
+- [ ] Verificar la entrada, recarga y reingreso en cada estado del onboarding.
+
+**Hallazgos.** Se conserva el paso pendiente después de la compra simulada, pero se pierde lo escrito en el registro. El diálogo de confirmación abre sin foco interno, permite tabular en el fondo y no se cierra con Escape. Debe comprobarse el acceso a repetir el tour desde un menú móvil y la separación entre datos de ejemplo y datos reales.
+
+**Puntos de entrada.** `frontend/src/portal/onboarding/OnboardingGate.tsx`, `OnboardingWalkthrough.tsx` y `OnboardingPlanScreen.tsx`, `frontend/src/portal/empresa/EmpresaRegistrarScreen.tsx`, `backend/app/modules/identity/company_onboarding.py` y `backend/tests/integration/api/test_company_onboarding_flow.py`.
+
+1. Escribe una matriz con cuenta nueva, recorrido en progreso, recorrido completado sin plan, pago simulado sin empresa y empresa creada. Cubre salir, recargar, cerrar sesión, reingresar y seguir un enlace directo inválido para el estado. Usa los siete módulos y el recorrido repetido con opción de omitir.
+2. Reutiliza el diálogo accesible del repositorio para el pago simulado. Enfoca un control dentro, conserva el foco durante Tab y Shift+Tab, brinda salida segura con Escape cuando permita el estado y devuelve el foco al activador. Mantén la primera visita en claro y la elección de tema en visitas posteriores.
+3. Persiste un borrador del registro asociado a la cuenta con un mecanismo que minimice los datos personales y respete el alcance de la sesión. Explica qué se recupera y ofrece descartar el borrador. Evita copias de datos sensibles en almacenamiento compartido entre cuentas. Limpia el borrador al registrar y comprueba la separación entre dos usuarios del mismo navegador.
+4. Verifica reintento idempotente de la compra, vuelta al paso correcto, acceso a repetición en móvil y escritorio y ausencia de escrituras de negocio desde vistas de Tour. Prueba modo guiado activado y desactivado. Commit sugerido `fix: recuperar el avance y hacer accesible el onboarding`.
+
+### SAFE-11. Validar el perfil de Empresa en el paso correcto y con la fecha de Ecuador
+
+- [ ] Hacer consistente el registro y la edición de datos generales, fiscales y de contacto.
+
+**Hallazgos.** Un RUC con prefijo provincial `00` se guardó. Los controles dejan avanzar con plantilla negativa, fecha futura o correo incompleto. El error de correo aparece en inglés. A las 20:00 de Ecuador, un día que ya era corriente en UTC se aceptó como fecha de constitución futura local. Una sociedad elegible no puede registrar RIMPE Emprendedor, mientras que Negocio Popular se ofrece a sociedades antes de rechazarlas. La clasificación interna de tamaño solo usa empleados.
+
+**Puntos de entrada.** `backend/app/modules/companies/catalogs.py`, `registration.py` y `schemas.py`, `frontend/src/portal/empresa/registrar/`, `EmpresaRegistrarScreen.tsx` y `EmpresaEditarScreen.tsx`.
+
+1. Define matriz de tipo de persona, estructura y régimen. Permite Régimen General según el tipo y RIMPE Emprendedor para sociedades y personas naturales elegibles. Limita Negocio Popular a persona natural. Respeta lo registrado en el RUC y muestra el alcance de la validación. Añade reglas de formato respaldadas por el SRI y evita algoritmos no oficiales para sociedades. Mantén el control de duplicados. [SRI, estructura del RUC](https://www.sri.gob.ec/ruc-sociedades) · [SRI, regímenes RIMPE](https://www.sri.gob.ec/en/web/intersri/declaracion-impuesto-a-la-renta-2025)
+2. Valida número entero mayor o igual a cero, correo y fecha antes de avanzar. Repite en el backend. Compara la fecha con el día de `America/Guayaquil` tanto al crear como al editar. Traduce errores del servidor a etiquetas de campo, enfoca el primer error y anuncia el resumen visible, conservando valores y el paso adecuado.
+3. Identifica el tamaño actual como una estimación por personal. Si esa clasificación alimenta reglas o comparaciones que requieren ventas, usa una clasificación separada con periodo, fuente y ventas anuales cuando estén disponibles. En las vistas, explica cuándo el dato de ventas falta. [INEC, tamaño por ventas y personal ocupado](https://www.ecuadorencifras.gob.ec/documentos/web-inec/Estadisticas_Economicas/Encuesta_Estructural_Empresarial/2024/2024_ENESEM_Boletin_tecnico.pdf#page=14)
+4. Valida empresa natural con cero empleados, sociedad RIMPE Emprendedor, sociedad Negocio Popular, duplicado, RUC de formato imposible y un caso justo después del cambio de fecha UTC. Repite el flujo de cuatro pasos en móvil y escritorio y comprueba el dashboard al finalizar. Commit sugerido `fix: validar el registro tributario y los datos de empresa por paso`.
+
+## Fase 3. Vencimientos, montos y simulaciones
+
+### SAFE-12. Publicar reglas tributarias con revisión, vigencia e historial
+
+- [ ] Asegurar que una regla nueva no deja un hueco ni modifica retrospectivamente su predecesora.
+
+**Hallazgos.** Al versionar una regla se puede cerrar la anterior con la nueva fórmula pendiente de validar. Algunos campos trivalentes convierten «Cualquier valor» en «No» al editar. El catálogo distribuido declara cinco obligaciones de referencia sin reglas de generación.
+
+**Puntos de entrada.** `backend/app/modules/admin/normative.py` y `normative_schemas.py`, `backend/app/modules/obligations/catalog.py` y `rules.py`, `frontend/src/portal/admin/parametros/AdminParameterFormDialog.tsx` y `AdminParametersScreen.tsx`.
+
+1. Distingue borrador, revisión y publicación con entrada en vigencia. Un borrador puede existir sin desplazar la versión aplicada. Publica y cierra la predecesora de forma atómica cuando pasa revisión y conserva autor, fecha, fuente y motivo. Separa fecha y monto en la validación.
+2. Preserva `Sí`, `No` y `Cualquiera` en el formulario y el modelo. Expón los discriminantes necesarios para reglas aprobadas, incluido agente de retención cuando corresponda, con criterios explícitos. Prueba solapamiento, prioridad ambigua, cambio por sector y vigencia exacta. Ante ambigüedad, deja un estado revisable.
+3. Prepara las reglas de cobertura de SAFE-13 con citas y vigencia. Deja identificables en UI las obligaciones sin regla publicada. Valida una actualización desde una base anterior y que dos versiones conservan su vigencia y trazabilidad. Commit sugerido `fix: publicar reglas tributarias sin perder vigencia ni historial`.
+
+### SAFE-13. Generar vencimientos por periodicidad y calendario hábil
+
+- [ ] Generar fechas confiables para los perfiles incluidos en el alcance tributario de SAFE.
+
+**Hallazgos.** El motor solo calcula el mes siguiente, omite reglas semestrales y anuales, deja vencer en sábado y no puede cubrir excepciones sin una tabla válida. El catálogo demo no representa una interpretación fiscal publicada.
+
+**Puntos de entrada.** `backend/app/modules/obligations/instances.py`, `rules.py` y `schemas.py`, `backend/tests/integration/api/test_obligation_generation.py` y `test_obligation_applicability.py`.
+
+1. Define periodos mensuales, semestrales y anuales con reglas explícitas por obligación y perfil. Arranca con IVA mensual del régimen aplicable, IVA semestral de RIMPE Emprendedor, renta de sociedades y reglas de retención donde corresponda. Revisa por separado los registros de anticipo y cuota RIMPE del catálogo y su vigencia. Etiqueta cualquier periodicidad sin soporte. [SRI, IVA y tablas por noveno dígito](https://www.sri.gob.ec/impuesto-al-valor-agregado-iva) · [SRI, renta según perfil](https://www.sri.gob.ec/web/intersri/declaracion-impuesto-a-la-renta-2025)
+2. Aplica fin de semana y feriado nacional o local según el contribuyente y la obligación. Documenta la versión de feriados y el ajuste al último día hábil cuando el traslado cambiaría de mes. Cubre novenos dígitos 0 y 9, salto de año, límites de semestre, feriado local y parámetros ausentes. [SRI, calendario tributario y días hábiles](https://www.sri.gob.ec/calendario-responsabilidades-tributarias)
+3. Guarda periodo fiscal, fecha calculada, versión y motivo del ajuste. Genera de forma idempotente, también con dos peticiones concurrentes. Da un estado verificable si faltan datos o vigencia. Prueba que el sábado 18 de julio de 2026 se ajusta según el calendario aplicable y que una regeneración idéntica conserva la misma instancia. Commit sugerido `feat: calcular vencimientos tributarios por periodo y días hábiles`.
+
+### SAFE-14. Conciliar cambios del perfil y mostrar obligaciones por fecha límite
+
+- [ ] Alinear dashboard, calendario, detalle y correcciones del perfil con el mismo conjunto de obligaciones.
+
+**Hallazgos.** Dos obligaciones con el mismo vencimiento pueden aparecer en el dashboard y faltar en el calendario o detalle si el mes fiscal es anterior. Un cambio de perfil deja como próxima una obligación cuya regla dejó de coincidir. Aparecen porcentajes de cumplimiento como 100 % con 0 de 0.
+
+**Puntos de entrada.** `backend/app/modules/obligations/instances.py`, `backend/app/modules/companies/registration.py`, `backend/app/modules/finance/dashboard.py`, `frontend/src/portal/PortalDataContext.tsx` y `frontend/src/portal/obligaciones/`.
+
+1. Separa los filtros de periodo fiscal y fecha de vencimiento. Resuelve el detalle por identidad de obligación y empresa, con el mismo alcance de la lista. Usa vencimientos para calendario, próximos 30 días y resumen mensual.
+2. Reevalúa con la fecha efectiva de un cambio confirmado. Conserva cumplimientos previos e historial de la regla aplicada. Si una pendiente deja de corresponder, identifícala como revisada o retirada y explica el motivo antes de cualquier cambio que afecte alertas o totales. Registra la reconciliación y hazla repetible.
+3. Prueba dos obligaciones con igual vencimiento en diciembre y periodos fiscales noviembre y diciembre. Abre ambos detalles desde dashboard y calendario. Corrige una condición de contabilidad y comprueba el nuevo estado sin borrar su historial. Muestra «Sin obligaciones para el periodo» cuando el denominador sea cero y distingue calendario sin publicar. Commit sugerido `fix: conciliar y listar obligaciones por su vencimiento`.
+
+### SAFE-15. Calcular montos trazables y programar recordatorios que sí puedan salir
+
+- [ ] Separar calendario y estimación, y hacer recuperable el envío de avisos.
+
+**Hallazgos.** Hay fechas que se omiten por no tener monto validado, fórmulas aprobadas que dejan monto sin calcular y totales que toman solo parte de las obligaciones o convierten desconocidos en cero. Se pueden activar siete días de antelación a dos días del vencimiento. El proceso de recordatorios depende del día exacto.
+
+**Puntos de entrada.** `backend/app/modules/obligations/rules.py` e `instances.py`, `backend/app/modules/notifications/service.py`, `worker.py` y `outbox.py`, `frontend/src/portal/obligaciones/ConfigurarRecordatorioDialog.tsx`, `DetalleObligacionScreen.tsx` y `ResumenObligacion.tsx`.
+
+1. Genera una fecha validada aunque el monto esté pendiente. Calcula una estimación solo con fórmula aprobada, base identificada y datos requeridos. Distingue «No aplica», «Sin datos para estimar», «Pendiente de revisión» y cero comprobado. Muestra el periodo, base, supuestos y versión de una estimación.
+2. Suma el conjunto completo de vencimientos visibles para el filtro. Si parte del conjunto queda sin estimar, indica cantidad de obligaciones y subtotal conocido. Ejercita más de cuatro vencimientos, montos cero y nulos, y base disponible con resultado pendiente.
+3. Si ya pasó la fecha de disparo normal, informa y ofrece el aviso más próximo viable o impide programarlo. Recupera ejecuciones omitidas sin duplicar. Prueba activar, cambiar, desactivar y cumplir la obligación antes del disparo, con fallo temporal del proceso y eventos duplicados. Verifica el enlace de destino en SAFE-20. Commit sugerido `fix: estimar obligaciones y programar recordatorios confiables`.
+
+### SAFE-16. Corregir supuestos, resultados e historial del simulador
+
+- [ ] Mostrar resultados verificables, con unidades y parámetros vigentes.
+
+**Hallazgos.** El caso USD 500 de ingreso adicional y USD 1.500 de costo muestra costo de 100 % y remanente 0 % en el gráfico. Contratación usa un salario básico histórico fijo de USD 460 y aplica fondos de reserva sin distinguir antigüedad. Un formulario puede capturar base cero mientras se carga el último cierre. El historial queda en los primeros diez, las unidades de periodo son inconsistentes y se publican fórmulas que fallan si falta una variable opcional.
+
+**Puntos de entrada.** `backend/app/modules/simulations/execution.py` y `formulas.py`, `backend/app/modules/admin/simulation_catalog.py`, `frontend/src/portal/simulador/SimuladorScreen.tsx`, `ResultadosSimulacion.tsx` y `DetalleSimulacionScreen.tsx`.
+
+1. Usa parámetros laborales por vigencia y agrega antigüedad como dato explícito. Prueba SBU 2026 de USD 482 y fondo de reserva aplicable después del primer año según el caso. Conserva el valor y la vigencia usados en simulaciones guardadas. [Ministerio del Trabajo, SBU 2026](https://www.trabajo.gob.ec/wp-content/uploads/downloads/2026/01/ACUERDO-MINISTERIAL-MDT-2025-195.pdf#page=3) · [IESS, fondos de reserva](https://www.iess.gob.ec/web/afiliado/fondos-de-reserva)
+2. Verifica al publicar que las dependencias opcionales tienen valor por defecto o un tratamiento definido. En ejecución valida rango y unidad, identifica el periodo de la base y mantén el formulario en carga hasta conocer el último registro. Distingue cero ingresado y valor ausente. Si el usuario ya editó un campo, respeta su valor al recibir los datos.
+3. Muestra ingreso, costo y neto en dólares con denominador claro. Cuando el ingreso sea positivo, representa 300 % y −200 % en el caso reproducido o usa una visualización con escala que comunique correctamente USD 500, USD 1.500 y −USD 1.000. Para ingreso cero, no dibujes porcentajes sin base. Aclara «por mes» frente a «total del periodo».
+4. Pagina el historial y comprueba el detalle desde una simulación anterior a las primeras diez. Prueba resultado negativo, cero, positivo, falta de valores, fórmula inválida y modo Tour con datos de ejemplo de solo lectura. Commit sugerido `fix: corregir cálculos y gráficos del simulador`.
+
+## Fase 4. Colaborador, cuentas y comunicación
+
+### SAFE-17. Validar y recuperar el borrador de postulación profesional
+
+- [ ] Verificar los cuatro pasos, incluidas revisión y vuelta de documentos legales.
+
+**Hallazgos.** La postulación puede llegar vacía a «lista para enviarse», el paso final no muestra los valores ingresados y el envío vacío solo menciona el CV. Visitar Privacidad descarta los campos y el PDF. La indisponibilidad del escáner detiene la carga.
+
+**Puntos de entrada.** `frontend/src/components/PostulacionPage.tsx` y `PostulacionPage.test.tsx`, `frontend/src/routes/public.tsx`, `backend/app/modules/professional_applications/forms.py`, `files.py` y `service.py`.
+
+1. Valida obligatorios, formatos y rangos por paso y repite en la API. Marca cada error en su campo, anuncia el resumen y permite continuar después de corregir. En revisión muestra los datos, modalidades, horarios, tarifas y nombres de archivo capturados y acciones para editar cada grupo.
+2. Mantén el borrador en navegación hacia Privacidad y vuelta, con archivos de la sesión sin persistir copias personales en almacenamiento público. Explica límites de tamaño, tipos y disponibilidad del escáner. Conserva selección y datos al reintentar el envío cuando sea posible. Documenta el servicio de escaneo requerido para la prueba local, con un sustituto explícito solo en la suite de pruebas.
+3. Prueba vacío, correo inválido, archivo incorrecto, caída temporal del escáner y postulación correcta. Abre Privacidad en móvil y vuelve con la misma información. Verifica que un reintento de la solicitud aceptada no crea postulaciones duplicadas. Commit sugerido `fix: validar y retomar la postulación profesional`.
+
+### SAFE-18. Completar activación, recuperación y decisiones con correo local
+
+- [ ] Completar acceso y seguimiento sin transportar correo externo en desarrollo.
+
+**Hallazgos.** El registro de Empresa ya ofrece verificación en local. Colaborador aprobado y restablecimiento de contraseña requieren abrir manualmente el archivo del buzón. La postulación anuncia respuesta también tras un rechazo, pero falta un seguimiento operativo de esa decisión.
+
+**Puntos de entrada.** `backend/app/modules/professional_applications/lifecycle.py`, `backend/app/modules/identity/`, `backend/app/modules/notifications/outbox.py`, `frontend/src/routes/public.tsx`, `frontend/src/components/ForgotPasswordPage.tsx` y `frontend/src/portal/admin/usuarios/AdminUsersScreen.tsx`.
+
+1. Reutiliza los tokens de activación y recuperación con caducidad, consumo único y revocación de reenvíos anteriores. Provee una forma de completar el ciclo local con una herramienta de desarrollo de acceso restringido, sin publicar enlaces privados ni permitir descubrir quién tiene cuenta desde el formulario público. Mantén separadas las capacidades de desarrollo y despliegue.
+2. Completa los estados de postulación y el aviso al aprobar o rechazar. Conserva la razón autorizada y el registro administrativo. En local, comprueba que la bandeja de pruebas refleja el resultado. En ausencia de entrega externa, muestra el mecanismo disponible para consultar el estado y evita afirmaciones de entrega.
+3. Prueba alta de Empresa y Colaborador, aprobación, rechazo, reenvío, token vencido, token ya usado y recuperación seguida de ingreso con la nueva contraseña. Verifica que el aviso y la cuenta corresponden a la postulación y que el primer acceso llega al dashboard del rol correcto. La entrega externa se verifica en SAFE-28. Commit sugerido `fix: completar activación y recuperación en el entorno local`.
+
+### SAFE-19. Conservar documentos y hacer útil la edición del perfil profesional
+
+- [ ] Llevar al perfil los datos aprobados y habilitar las acciones de edición anunciadas.
+
+**Hallazgos.** La aprobación conserva parte del perfil y pierde foto, archivo de credencial y horarios aportados. En el perfil hay botones para agregar foto, CV o credencial que no completan una operación. Editar cuenta muestra texto sobre elegir empresa a Colaborador.
+
+**Puntos de entrada.** `backend/app/modules/professional_applications/lifecycle.py` y `files.py`, `backend/app/modules/collaborators/profile.py`, `frontend/src/portal/colaborador/perfil/EditarPerfilScreen.tsx` y `editar/FotoPerfilSeccion.tsx` de esa carpeta, `frontend/src/portal/configuracion/EditarCuentaScreen.tsx`.
+
+1. Define qué campos se transfieren al aprobar y su estado de revisión. Reutiliza los archivos almacenados con sus permisos actuales y referencia al origen. Disponibilidad aportada puede quedar como borrador hasta que el profesional confirme modalidad y horario. Comprueba vista previa privada y vista pública con las reglas de privacidad propias de cada archivo.
+2. Implementa reemplazo y revalidación de documentos que lo requieran o explica por qué una acción está temporalmente indisponible. Evita perder la versión aprobada durante una revisión. Ajusta los textos de cuenta y los enlaces al rol correcto.
+3. Prueba postulante aprobado con PDF, credencial, foto y disponibilidad, recarga del perfil, edición autorizada, error de archivo y vista previa. Verifica que Empresa solo ve los datos del perfil destinados a publicación. Commit sugerido `fix: conservar la información aprobada del colaborador`.
+
+### SAFE-20. Convertir avisos y preferencias de los tres perfiles en acciones reales
+
+- [ ] Comprobar que cada aviso tiene destino y que cada preferencia se conecta a un evento.
+
+**Hallazgos.** Al pulsar una nueva solicitud solo cambia a leída. Los enlaces profundos se pierden y el contador o la bandeja pueden quedar desactualizados. Los recordatorios tributarios apuntan a una URL distinta de la ruta de detalle. El listado se limita a 50 registros sin recorrido del histórico. Faltan avisos de cambios de citas y solicitudes para Empresa, y algunas preferencias de Colaborador y Administración prometen eventos sin entrega asociada.
+
+**Puntos de entrada.** `frontend/src/portal/components/useTopbarItems.ts`, `AlertsNotificationsScreen.tsx` y `NotificationsPanel.tsx`, `backend/app/modules/notifications/`, `backend/app/modules/collaborators/notifications.py`, `frontend/src/portal/colaborador/configuracion/CollaboratorSettingsScreen.tsx` y `frontend/src/portal/admin/configuracion/AdminSettingsScreen.tsx`.
+
+1. Mapea tipo de evento, destinatario, destino, canal y preferencia. Incluye solicitudes nuevas, aceptación, rechazo, cancelación, finalización, reseñas, recordatorios y eventos administrativos anunciados. Emite desde las transiciones guardadas y aplica preferencias de manera independiente por canal. Oculta o aclara las preferencias que todavía no correspondan a un canal operativo.
+2. Conserva el destino y ofrece una acción accesible para abrirlo, incluso cuando el aviso ya esté leído. Sincroniza bandeja y contador, pagina los eventos antiguos y resuelve errores de carga o destinos retirados. Verifica la ruta correcta para una obligación, solicitud o incidencia.
+3. Prueba los eventos desde ambos perfiles de una cita, una obligación y una postulación. Comprueba que reintentos no duplican, que leer y navegar son acciones distinguibles y que apagar avisos no impide consultar el historial cuando el contrato lo permite. Commit sugerido `feat: conectar avisos, destinos y preferencias por perfil`.
+
+### SAFE-21. Unificar plan, suscripción, pago y permisos en Empresa
+
+- [ ] Mostrar acciones coherentes con el estado real de la cuenta y su plan.
+
+**Hallazgos.** Una misma cuenta ve su plan simulado en Mi plan, «Sin suscripción activa» en Configuración y errores genéricos en suscripción e historial, mientras aparecen acciones de cambio y métodos de pago. Hay que mantener explícito el alcance de la compra simulada.
+
+**Puntos de entrada.** `backend/app/modules/identity/company_onboarding.py`, `backend/app/modules/billing/entitlements.py` y `subscriptions.py`, `frontend/src/portal/plan/`, `frontend/src/portal/configuracion/SuscripcionResumen.tsx` y `frontend/src/portal/onboarding/planes-mock.ts`.
+
+1. Define un contrato común para sin plan, plan de onboarding simulado, suscripción real o de prueba, vencida y cancelada. Separa permisos efectivos de la existencia de cobros. Usa el mismo estado en Configuración, Mi plan, historial, cambio de plan, renovación y métodos de pago.
+2. Mantén explícito que los planes simulados habilitan todos los módulos durante el onboarding. Presenta subrutas sin operación como estados esperados, con acciones disponibles identificadas. Vincula el flujo público de SAFE-22 con el paso correcto de elección, sin perder la intención de la persona.
+3. Verifica que una cuenta simulada conserva módulos, nunca ve un mensaje de fallo de red por carecer de suscripción real y entiende el estado de cada acción. Cubre una cuenta previa con suscripción, cancelación, renovación apagada y catálogo retirado de venta. Commit sugerido `fix: alinear el estado del plan y las acciones de suscripción`.
+
+### SAFE-22. Hacer honestas y operativas las acciones públicas
+
+- [ ] Verificar contacto, contratación, ingreso y regreso desde documentos legales.
+
+**Hallazgos.** Contacto muestra éxito sin enviar ni guardar. Volver de Privacidad borra la consulta. Los botones de contratar plan y continuar con Google no avanzan.
+
+**Puntos de entrada.** `frontend/src/components/ContactoPage.tsx`, `LoginPage.tsx` y `SignupPage.tsx`, `frontend/src/routes/public.tsx`, `frontend/src/lib/plans-data.ts` y `backend/app/api/v1/` para el contrato de contacto persistido.
+
+1. Acepta el contacto en la API con validación y consentimiento. Persiste una solicitud con seguimiento operativo antes de mostrar confirmación. Distingue recepción registrada y entrega externa. Muestra error recuperable conservando los datos y evita duplicados si se reintenta.
+2. Conserva un borrador en la navegación desde y hacia Privacidad. En la página de planes, dirige el CTA a registro o ingreso según sesión, conservando el plan y retomando el flujo de Empresa. Para Google, muestra la acción solamente si hay inicio federado configurado y probado. Con correo y contraseña disponibles, ese acceso debe quedar claro en la interfaz.
+3. Prueba éxito y fallo de contacto, pérdida de red, vuelta desde legal, contratación con y sin sesión y acceso con todas las capacidades configuradas y sin servicios externos. Commit sugerido `fix: conectar contacto y contratación con acciones reales`.
+
+## Fase 5. Operación y supervisión administrativa
+
+### SAFE-23. Persistir los catálogos administrativos y distinguir acciones disponibles
+
+- [ ] Comprobar que los cambios confirmados sobreviven a recarga y son consumidos.
+
+**Hallazgo.** Clusters de industria muestra un sector recién guardado sin ninguna escritura al servidor. Desaparece al recargar. Otros catálogos y acciones de contenido requieren la misma comprobación de persistencia.
+
+**Puntos de entrada.** `frontend/src/portal/admin/parametros/AdminParametersScreen.tsx`, `AdminParameterFormDialog.tsx` y `frontend/src/portal/admin/`, `backend/app/modules/admin/normative.py`, `financial_catalog.py` y `backend/app/modules/companies/catalogs.py`.
+
+1. Inventaría crear, editar, activar, desactivar y consultar historial por catálogo. Distingue catálogos operativos, referencias y pantallas informativas. Reutiliza contratos persistentes y devuelve el resultado del servidor antes de mostrar éxito.
+2. Verifica autorizaciones, confirmación sensible cuando ya corresponda, referencias cruzadas y efectos en Empresa y Colaborador. Impide retirar entidades referenciadas si afectaría datos históricos. Si una acción carece de implementación, deja un estado explícito de consulta en esa vista.
+3. Crea un sector ficticio, recarga y valida su presencia en el flujo consumidor. Repite con estructuras, contribuyentes, especialidades y los catálogos cuya edición se muestre. Comprueba edición simultánea y error de guardado sin éxito falso. Commit sugerido `fix: persistir los cambios de catálogos administrativos`.
+
+### SAFE-24. Hacer medibles el dashboard y los planes de Administración
+
+- [ ] Asegurar que las cifras responden al periodo y a la pregunta indicada.
+
+**Hallazgos.** Conversión a suscripción divide poblaciones distintas, incluye pruebas y recorta el porcentaje. El agregado de planes puede duplicar usuarios al contar suscripciones históricas o futuras. Se cuentan planes retirados como disponibles y la UI redondea precios con centavos. En el dashboard algunos errores producen resultados parciales o ceros.
+
+**Puntos de entrada.** `backend/app/modules/admin/dashboard_metrics.py` y `plans.py`, `frontend/src/portal/admin/dashboard/AdminDashboardScreen.tsx` y `frontend/src/portal/admin/planes/AdminPlansScreen.tsx`.
+
+1. Define cohorte y ventana para conversión, con alta que llega a suscripción válida entre las mismas cuentas del denominador. Distingue prueba, simulación y pago. Para uso por plan, cuenta usuarios únicos por estado en la fecha de corte, separando histórico y programado.
+2. Define disponibilidad comercial a partir de los campos de publicación y venta efectivos. Conserva centavos y moneda. Presenta error parcial y periodo de referencia sin disfrazarlos de cero.
+3. Prepara una cohorte de diez altas con dos pagos, una prueba y una cuenta que cambia de plan. Verifica el porcentaje, los totales antes y después de la vigencia, un plan retirado y USD 12,50. Añade fixture sin datos y fallo de carga. Commit sugerido `fix: corregir métricas, precios y disponibilidad de planes`.
+
+### SAFE-25. Listar incidencias y auditoría sin perder resultados ni duplicarlos
+
+- [ ] Hacer navegables las incidencias y la actividad más allá del primer lote.
+
+**Hallazgos.** Incidencias antiguas abiertas quedan fuera del contador si están lejos del último lote. Alertas de seguridad pueden quedar desactualizadas. Auditoría filtra sobre registros ya descargados, puede duplicar filas al reintentar y solo resume parte de los campos del cambio.
+
+**Puntos de entrada.** `frontend/src/portal/admin/auditoria/AdminAuditScreen.tsx`, `AdminIncidentDrawer.tsx` y `AdminSecurityAlertsScreen.tsx`, `backend/tests/integration/api/test_admin_operations_audit.py` y el módulo de operaciones administrativas usado por estas pantallas.
+
+1. Solicita al servidor conteos y filtros con alcance total del periodo, estado y permisos. Usa orden estable y cursor o paginación determinista. Al reintentar conserva el cursor anterior y evita duplicados por identidad. Añade actualización a alertas y marca la fecha de consulta.
+2. Conserva los resúmenes para escaneo y agrega detalle de campos autorizados en el expediente. Respeta redacción de datos sensibles en UI y exportación. Distingue incidencia cerrada, error parcial, lista vacía y fallo completo.
+3. Prueba una incidencia abierta anterior a los últimos 100 registros, filtro sobre elementos de una página no cargada y error al cargar una página intermedia seguido de reintento. Verifica igualdad entre contador, filas, detalle y exportación dentro del mismo alcance. Commit sugerido `fix: completar filtros, paginación y detalle de auditoría`.
+
+### SAFE-26. Publicar comunicaciones y tutoriales que se puedan consumir
+
+- [ ] Verificar los efectos de publicar contenido en los perfiles destinatarios.
+
+**Hallazgos.** Administración admite enlaces de página de YouTube o Vimeo y el portal intenta reproducirlos como archivos. El error no ofrece una salida clara. Hay acciones de catálogos editoriales y preferencias cuya conexión real debe quedar explícita.
+
+**Puntos de entrada.** `backend/app/modules/admin/tutorials.py` y `backend/app/modules/tutorials/catalog.py`, `frontend/src/portal/admin/tutoriales/AdminTutorialDialog.tsx`, `frontend/src/portal/tutoriales/VideoModal.tsx`, `frontend/src/portal/colaborador/tutoriales/CollaboratorTutorialsScreen.tsx` y `frontend/src/portal/admin/contenido/AdminContentScreen.tsx`.
+
+1. Valida el tipo de recurso. Reproduce archivos compatibles con el reproductor nativo y usa el mecanismo oficial de reproducción para plataformas permitidas. Ofrece un enlace de salida claro si la reproducción embebida no está disponible. Comprueba controles por teclado, subtítulos cuando estén disponibles y mensajes de error.
+2. Verifica borrador, publicar, retirar, audiencia y persistencia para tutoriales y comunicaciones. Identifica qué plantillas son informativas, cuáles usa un evento de SAFE-20 y dónde se ven después de publicar. Evita rotular como enviado o publicado un contenido que todavía no llega al perfil destinatario.
+3. Prueba un video válido de cada tipo admitido, URL inválida, bloqueo del proveedor, anuncio programado y contenido de Empresa o Colaborador que aparece solo para su audiencia. Commit sugerido `fix: publicar tutoriales reproducibles y contenido trazable`.
+
+## Fase 6. Trabajo cotidiano de una MIPYME y cierre
+
+### SAFE-27. Incorporar ingresos, egresos y proyección de caja
+
+- [ ] Entregar un flujo mínimo de caja que funcione para una empresa con pocos datos.
+
+**Limitación.** Un cierre mensual muestra el desempeño pasado. La persona que debe decidir si puede pagar nómina, proveedores o impuestos necesita ingresos y egresos, fechas reales de cobro y pago y cuánto efectivo le queda proyectado. Obligar a empezar con estados financieros completos es una barrera para algunos negocios. [SRI, registro de ingresos y egresos](https://www.sri.gob.ec/web/intersri/voy-a-emprender-mi-negocio) · [IFRS para PYMES, flujo de efectivo](https://www.ifrs.org/content/dam/ifrs/supporting-implementation/2025-modules/module-7.pdf)
+
+**Puntos de entrada.** `frontend/src/routes/empresa.tsx` y `frontend/src/portal/dashboard/`, `backend/app/api/v1/companies.py` y `backend/app/modules/finance/`. El módulo de caja puede vivir junto a Financiero, con entrada desde Dashboard y datos propios por empresa.
+
+1. Define el flujo mínimo de registrar cobro o pago, programarlo como pendiente, marcarlo ejecutado y conciliarlo. Incluye fecha prevista, fecha efectiva, monto, moneda, concepto y estado. Conserva historial al corregir y separa los cierres financieros de una captura de caja. Define cómo evitar contar dos veces un egreso ya anotado que viene del calendario.
+2. Expón saldo inicial, movimientos ejecutados y proyección de próximos 30 días. Usa el calendario verificado para obligaciones estimadas con su origen y grado de certeza. Deja visible el saldo proyectado por fecha y la falta de información. Para exportar, incluye la fecha de corte, los filtros y las columnas necesarias para usar el registro.
+3. Ejecuta un ejemplo verificable con USD 1.000 iniciales, USD 500 por cobrar, USD 400 a proveedores y USD 200 de impuestos. Obtén USD 900 proyectados, con saldo real intacto hasta confirmar movimientos. Repite con cobro atrasado, corrección, monto tributario indeterminado, pago parcial y empresa sin cierres. Commit sugerido `feat: registrar movimientos y proyectar caja para mipymes`.
+
+### SAFE-28. Validar correo y pagos en entornos propios de cada proveedor
+
+- [ ] Documentar y comprobar qué capacidades funcionan con las integraciones configuradas.
+
+**Limitación.** La auditoría verificó el buzón local y los cobros simulados. La configuración de despliegue carece del proveedor de pagos necesario para cobrar y no se comprobó entrega externa de correo.
+
+**Puntos de entrada.** `backend/app/core/config.py`, `backend/app/modules/identity/`, `backend/app/modules/notifications/`, `backend/app/modules/billing/payment_gateway.py` y `payment_checkout.py`, `backend/app/modules/marketplace/payments.py`, `deploy/` y `README.md`.
+
+1. Mantén modo demo, entorno de pruebas del proveedor y entorno operativo con estados distinguibles. Configura un destinatario controlado para correo de pruebas y credenciales de pruebas del proveedor de pago. Registra de forma separada decisiones de proveedor, requisitos y capacidades disponibles. Guarda secretos en la configuración prevista del entorno.
+2. Verifica extremo a extremo verificación, activación, recuperación, entrega diferida y reintento. En pagos, verifica cita y suscripción con confirmación, rechazo, expiración, cancelación y reembolso, además de eventos repetidos y tardíos. Contrasta el estado del proveedor con el estado en SAFE.
+3. Registra si quedó habilitada cada integración y qué evidencia existe. Si faltan accesos o configuración, deja el bloqueo explícito y conserva los estados de simulación o indisponibilidad. Para validar una operación real usa el procedimiento aprobado del entorno y registra el resultado sin publicar datos sensibles. Commit sugerido `chore: documentar y validar correo y pagos por entorno`.
+
+### SAFE-29. Cerrar con una regresión de los tres perfiles y una verificación de release
+
+- [ ] Confirmar las correcciones a través de rutas reales, estados, recargas y permisos.
+
+**Puntos de entrada.** `frontend/e2e/`, `backend/tests/`, `README.md`, los inventarios de rutas en `frontend/src/routes/` y la matriz de cobertura de este plan.
+
+1. En una base nueva, registra una Empresa desde el frontend, recorre Tour, selecciona plan, vuelve a ingresar y registra empresa. Completa dos cierres, una corrección, indicadores, obligaciones, recordatorios, simulación, caja, reserva y configuración. Ejecuta también cuenta sin empresa, empresa sin datos y cuenta ya poblada.
+2. Postula un Colaborador con archivos ficticios, revísalo como Administrador, activa la cuenta, completa y publica el perfil, acepta y finaliza una cita, prueba rechazo y reembolso, y verifica reseñas, notificaciones, tutoriales y preferencias. Como Admin revisa usuarios y cierres de cuenta, catálogos, planes, contenido, incidencias, auditoría y seguridad con sus estados vacíos y poblados.
+3. Por cada superficie de la matriz, comprueba carga, error recuperable, vacío, éxito real, persistencia y acceso por el rol correspondiente cuando aplique. Recorre formularios, filtros, tablas densas, gráficos, errores, modales y detalles. Verifica tema claro y oscuro, escritorio y móvil a 390 px, foco visible, teclado, etiquetas y contraste de textos relevantes. Revalida cualquier parte aplicable de `PLAN_REDISENO_ADMINISTRADOR.md` sin deshacer mejoras posteriores. [W3C, WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+4. Ejecuta las puertas completas de ambos proyectos. Registra alcance y resultados por rol, limitaciones externas de SAFE-28, regresiones pendientes y responsable de cualquier bloqueo. Cierra los pasos únicamente con evidencia. Commit sugerido `test: verificar los flujos completos de los tres perfiles`.
+
+## Matriz de trazabilidad
+
+La matriz permite asignar cada hallazgo al paso que lo resuelve y seguir la cobertura de las vistas pequeñas. Los casos observados en navegador o API están descritos con valores en sus pasos. Las limitaciones detectadas por lectura se convierten en casos verificables al comenzar el paso.
+
+| Superficie auditada | Hallazgo o límite que debe quedar cubierto | Pasos |
+|---|---|---|
+| Suite, seeder, versiones de base e inventario | Limpieza tras onboarding, cinco fallos persistentes, 17 dependientes de datos compartidos y excepción del buzón local | SAFE-01 |
+| Empresa, carga y retoma | Conceptos personalizados y tipados, cero frente a ausencia, futuro, vacío, datos mínimos y cierre elegible | SAFE-02, SAFE-06 |
+| Empresa, detalle financiero | Balance, resultados, flujo y complementarios, ratios, diagnóstico, comparación e historial de correcciones | SAFE-06–09 |
+| Empresa, Dashboard e Indicadores | Salud, KPIs, evolución, alertas, recomendaciones, semáforos, principales, Todos, comparación y coherencia entre cálculos | SAFE-07–09, SAFE-14 |
+| Empresa, Tour y plan inicial | Primera visita, siete módulos, repetición, omitir, tema, ayudas, teclado, guardado de avance y recuperación | SAFE-10, SAFE-21 |
+| Empresa, registro y Mi Empresa | Datos generales, estructura, RUC, revisión, régimen, contacto y representante, provincia, edición sensible y tamaño | SAFE-11, SAFE-14 |
+| Empresa, obligaciones | Reglas vigentes, periodicidades, feriados, perfil, calendario, próximos 30 días, detalle, base, monto, cumplimiento y recordatorios | SAFE-12–15, SAFE-20 |
+| Empresa, simulador | Variables, contratación, ventas, gráficos, unidades, historial, detalle y parámetros de Administración | SAFE-16 |
+| Empresa, Marketplace | Resultados, ficha, reseñas, filtros, pasos de reserva, cobro, solicitudes, seguimiento, conflictos y reembolso | SAFE-03–05, SAFE-20, SAFE-28 |
+| Empresa, Plan | Uso y permisos, ciclo, cambios de plan, métodos, renovación, cancelación e historial | SAFE-21, SAFE-24, SAFE-28 |
+| Empresa y Colaborador, cuenta | Notificaciones, alertas, preferencias, seguridad, datos, exportación, solicitud de cierre y tutoriales | SAFE-18–21, SAFE-26, SAFE-29 |
+| Colaborador, alta y perfil | Datos personales, licencia, CV, foto, disponibilidad, consentimiento, vista previa, publicación y reseñas | SAFE-04, SAFE-05, SAFE-17–19 |
+| Colaborador, operación | Dashboard de rendimiento, aceptación, agenda, zona, cita presencial/virtual, rechazo, expiración y avisos | SAFE-03–05, SAFE-20, SAFE-29 |
+| Administración, Usuarios | Empresas, Colaboradores, postulaciones, usuarios sin empresa, solicitudes de eliminación y detalles | SAFE-18, SAFE-19, SAFE-20, SAFE-29 |
+| Administración, Parámetros | Tributarios, indicadores, magnitudes, benchmarks, simulador, catálogos base y su historial | SAFE-02, SAFE-09, SAFE-12, SAFE-13, SAFE-16, SAFE-23 |
+| Administración, Planes y Dashboard | Planes y límites, métricas, permisos por rol, conversión, periodos y errores parciales | SAFE-21, SAFE-24, SAFE-29 |
+| Administración, Incidencias y seguridad | Incidencias, actividad, auditoría, alertas, filtros, detalle y exportación | SAFE-20, SAFE-25, SAFE-29 |
+| Administración, contenido y configuración | Comunicaciones, plantillas, video, control de audiencia, preferencias y cuenta con MFA | SAFE-20, SAFE-26, SAFE-29 |
+| Público | Inicio, cómo funciona, planes, acerca, trabaja con SAFE, contacto, términos, privacidad, alta, ingreso, activación y recuperación | SAFE-17, SAFE-18, SAFE-22, SAFE-29 |
+| Uso cotidiano de una MIPYME | Captura ligera, cobros, pagos pendientes, proyección, registro y exportación | SAFE-27 |
+| Verificación de servicios y diseño | Correo y cobro externo, estados cuando faltan servicios, regresión visual y funcional por rol | SAFE-28, SAFE-29 |
