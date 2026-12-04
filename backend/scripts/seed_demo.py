@@ -117,6 +117,7 @@ RUNTIME_TABLES = (
     "log_sistema",
     "metodo_pago",
     "norma_legal",
+    "onboarding_empresa",
     "notificacion_colaborador",
     "notificacion_empresa",
     "obligacion_empresa",
@@ -1376,7 +1377,8 @@ def main() -> None:
         "--reset-runtime",
         action="store_true",
         help=(
-            "Solo safe_dev: borra los datos de operación, conserva catálogos y vuelve a crear las cuentas demo."
+            "Solo safe_dev: borra los datos de operación, conserva catálogos y "
+            "vuelve a crear las cuentas demo."
         ),
     )
     args = parser.parse_args()

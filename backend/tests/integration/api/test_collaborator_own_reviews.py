@@ -2,37 +2,46 @@
 
 from uuid import uuid4
 
+import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from scripts.seed_demo import DEMO_ACCOUNTS, reset_runtime_data, seed
 from tests.conftest import api_client
+from tests.integration.api.test_auth_sessions import VALID_CREDENTIAL
+from tests.integration.api.test_marketplace_reservations import _prepared_marketplace
+from tests.integration.api.test_marketplace_search import _add_published_review
 
 
+@pytest.mark.asyncio
 async def test_collaborator_can_read_only_their_own_reviews(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
-    try:
-        await seed(db_session, Settings())
-        await db_session.commit()
-        settings = Settings(
-            database_url=migrated_database,
-            test_database_url=migrated_database,
-        )
-        collaborator = next(account for account in DEMO_ACCOUNTS if account.role == "COLABORADOR")
+    async with _prepared_marketplace(migrated_database, db_session) as fixture:
+        professional_id = fixture["professional_id"]
+        company_id = fixture["company_id"]
+        user_id = fixture["profiles"][0][0]
+        for rating in (4, 5, 5):
+            await _add_published_review(
+                db_session,
+                company_id=company_id,
+                collaborator_id=professional_id,
+                rating=rating,
+            )
 
+        email = await db_session.scalar(
+            text("SELECT correo FROM public.usuario WHERE usuario_id=:user_id"),
+            {"user_id": user_id},
+        )
+        settings = Settings(_env_file=None, database_url=migrated_database)
         async with api_client(settings) as client:
             csrf_response = await client.get("/api/v1/security/csrf-token")
             login = await client.post(
                 "/api/v1/auth/login",
-                json={"correo": collaborator.email, "password": collaborator.password},
+                json={"correo": email, "password": VALID_CREDENTIAL},
                 headers={"X-CSRF-Token": csrf_response.json()["csrf_token"]},
             )
             assert login.status_code == 200
-
-            profile = await client.get("/api/v1/collaborators/me/profile")
-            assert profile.status_code == 200
-            professional_id = profile.json()["id"]
 
             own_reviews = await client.get(
                 f"/api/v1/marketplace/professionals/{professional_id}/reviews?page_size=24"
@@ -43,7 +52,3 @@ async def test_collaborator_can_read_only_their_own_reviews(
 
             other_profile = await client.get(f"/api/v1/marketplace/professionals/{uuid4()}/reviews")
             assert other_profile.status_code == 403
-    finally:
-        await db_session.rollback()
-        await reset_runtime_data(db_session)
-        await db_session.commit()

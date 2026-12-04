@@ -21,6 +21,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | Fecha | Paso y estado | Evidencia o referencia Git | Para continuar |
 |---|---|---|---|
 | 2026-12-02 | Plan registrado | Base de la auditoría `9d74241` | Empezar `SAFE-01`. |
+| 2026-12-04 | `SAFE-01` · Verificado | `safe_test`: 737 pruebas aprobadas; 30 focales; recorrido API autenticado de reseñas; Ruff limpio; `SAFE-Plan: SAFE-01` | Iniciar `SAFE-02`. |
 
 ### Comprobaciones comunes
 
@@ -34,9 +35,9 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 ### SAFE-01. Aislar la suite, reparar la limpieza demo y actualizar sus contratos
 
-- [ ] Verificar la suite completa y los cinco casos que fallaban en aislamiento.
+- [x] Verificar la suite completa y los cinco casos que fallaban en aislamiento.
 
-**Hallazgos.** La limpieza de la prueba de reseñas rechaza `onboarding_empresa` y deja cuentas, una simulación y una regla de IVA demo. Diecisiete fallos desaparecen al separar bases. Tres aserciones de esquema todavía esperan 66 tablas o 127 claves foráneas con 67 y 129 reales. El inventario de rutas omite la excepción local del buzón de verificación.
+**Hallazgos.** La limpieza de la prueba de reseñas rechazaba `onboarding_empresa` y dejaba cuentas, una simulación y una regla de IVA demo. Diecisiete fallos desaparecieron al separar bases. Las aserciones de esquema esperaban 66 tablas y 127 claves foráneas frente a 67 y 129 reales; también omitían los cinco checks del onboarding (117 checks en total). El inventario de rutas mezclaba el atajo local del buzón con rutas normales.
 
 **Puntos de entrada.** `backend/scripts/seed_demo.py`, `backend/tests/conftest.py`, `backend/tests/integration/api/test_collaborator_own_reviews.py`, `backend/tests/integration/db/test_migrations.py`, `backend/tests/security/test_route_inventory.py` y `backend/app/main.py`.
 

@@ -50,8 +50,8 @@ SENSITIVE_PROPERTY = re.compile(
 )
 
 
-def _routes() -> Iterator[tuple[str, APIRoute]]:
-    app = create_app(Settings(_env_file=None))
+def _routes(settings: Settings | None = None) -> Iterator[tuple[str, APIRoute]]:
+    app = create_app(settings or Settings(_env_file=None, environment="test"))
     for route in app.routes:
         if isinstance(route, APIRoute):
             yield route.path, route
@@ -71,6 +71,23 @@ def _dependencies(dependant, found: set) -> set:
 ROUTES = [
     (method, path, route) for path, route in _routes() for method in sorted(route.methods or [])
 ]
+
+
+def test_local_email_verification_route_is_only_mounted_in_local() -> None:
+    route = ("GET", "/api/v1/dev/correos/verificacion")
+    local_routes = {
+        (method, path)
+        for path, route in _routes(Settings(_env_file=None, environment="local"))
+        for method in sorted(route.methods or [])
+    }
+    test_routes = {
+        (method, path)
+        for path, route in _routes(Settings(_env_file=None, environment="test"))
+        for method in sorted(route.methods or [])
+    }
+
+    assert route in local_routes
+    assert route not in test_routes
 
 
 def test_inventory_is_not_empty() -> None:

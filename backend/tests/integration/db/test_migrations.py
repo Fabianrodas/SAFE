@@ -77,8 +77,16 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    assert count_tables(sync_connection) == BASELINE_TABLES + 8
+    assert count_tables(sync_connection) == BASELINE_TABLES + 9
     assert count_views(sync_connection) == BASELINE_VIEWS
+    assert (
+        scalar(
+            sync_connection,
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema='public' AND table_name='onboarding_empresa'",
+        )
+        == 1
+    )
     assert (
         scalar(
             sync_connection,
@@ -102,12 +110,38 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 15
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 17
+    assert set(
+        sync_connection.execute(
+            text(
+                "SELECT conname FROM pg_constraint "
+                "WHERE conrelid='public.onboarding_empresa'::regclass AND contype='f'"
+            )
+        ).scalars()
+    ) == {
+        "onboarding_empresa_usuario_id_fkey",
+        "onboarding_empresa_empresa_id_fkey",
+    }
+    # 0038 adds the onboarding table, two foreign keys and five state checks.
     # 0023/0027 add paired idempotency constraints and bounded step-up attempts;
     # 0030 adds formula revision checks, 0033 adds two outbox state checks and
     # 0034 adds two deletion-request state checks, 0036 a main-indicator position check
     # and 0037 three health-methodology checks (version, yellow points, approval).
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 34
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 39
+    assert set(
+        sync_connection.execute(
+            text(
+                "SELECT conname FROM pg_constraint "
+                "WHERE conrelid='public.onboarding_empresa'::regclass AND contype='c'"
+            )
+        ).scalars()
+    ) == {
+        "ck_onboarding_empresa_estado",
+        "ck_onboarding_empresa_pago",
+        "ck_onboarding_empresa_plan",
+        "ck_onboarding_empresa_plan_pago",
+        "ck_onboarding_empresa_tour",
+    }
     # 0024 availability and 0029 normative versioning add exclusion constraints.
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 2
     assert sync_connection.execute(
@@ -760,7 +794,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 8
+    assert count_tables(sync_connection) == BASELINE_TABLES + 9
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 
