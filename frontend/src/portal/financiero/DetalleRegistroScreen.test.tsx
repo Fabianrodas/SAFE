@@ -82,7 +82,7 @@ describe('DetalleRegistroScreen', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Diagnóstico y versiones/ }))
     const historyHeading = screen.getByRole('heading', { name: 'Historial de versiones' })
     const history = historyHeading.parentElement!
-    expect(within(history).getByText('v1')).toBeInTheDocument()
+    expect(await within(history).findByText('v1')).toBeInTheDocument()
     expect(within(history).getByText('v2')).toBeInTheDocument()
     expect(within(history).getByText(/Sustituida por v2/)).toBeInTheDocument()
     expect(within(history).getByText(/Sustituida por v3/)).toBeInTheDocument()
