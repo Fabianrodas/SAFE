@@ -64,6 +64,8 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 3. Implementa la representación de moneda, número, porcentaje y texto de extremo a extremo. Mientras un tipo carezca de soporte, impide activarlo como obligatorio y explica la restricción en Administración. Mantén atomicidad en guardado y reintentos.
 4. Verifica que el rubro de USD 300 permanece tras dos guardados y recarga, que un borrador antiguo conserva conceptos retirados y que cada campo obligatorio anunciado se puede completar. Commit sugerido `fix: conservar rubros y tipos de los borradores financieros`.
 
+**Corrección posterior verificada (2026-12-04).** La confirmación idempotente vuelve a leer `revision_borrador` bajo bloqueo y la exportación incluye ese campo al reconstruir un registro financiero. La migración de valores tipados enlaza el JSON como parámetro, sin interpolarlo en SQL. Las regresiones focales de confirmación, exportación, indicadores y migraciones pasaron; el cierre completo del backend en `safe_test` obtuvo 755 aprobadas.
+
 ### SAFE-03. Reservar y pagar un turno exactamente una vez
 
 - [x] Proteger la capacidad del turno desde la reserva hasta la aceptación o liberación.

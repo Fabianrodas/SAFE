@@ -469,7 +469,8 @@ async def save_financial_draft(
             )
         ).scalar_one()
     else:
-        record_id = current["registro_financiero_id"]
+        if record_id is None:
+            raise RuntimeError("El borrador perdió su identificador durante el guardado.")
         await session.execute(
             text(
                 "UPDATE public.registro_financiero SET cluster_id_snapshot=:cluster_id,"
@@ -757,7 +758,8 @@ async def confirm_financial_record(
                 text(
                     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
                     "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
-                    "record.balance_cuadrado,record.observaciones,record.cluster_id_snapshot,"
+                    "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
+                    "record.cluster_id_snapshot,"
                     "cluster.codigo AS cluster "
                     "FROM public.registro_financiero record "
                     "JOIN public.cluster_industria cluster "

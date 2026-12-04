@@ -1,7 +1,7 @@
 """Preserve financial draft field presence and add optimistic draft revisions."""
 
-from collections.abc import Sequence
 import json
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
@@ -65,9 +65,8 @@ def upgrade() -> None:
     codes = json.dumps(FIXED_CODES, separators=(",", ":"))
     op.execute(
         sa.text(
-            "UPDATE public.registro_financiero "
-            f"SET conceptos_ingresados='{codes}'::jsonb"
-        )
+            "UPDATE public.registro_financiero SET conceptos_ingresados=CAST(:codes AS jsonb)"
+        ).bindparams(codes=codes)
     )
     op.create_check_constraint(
         "draft_metadata",
