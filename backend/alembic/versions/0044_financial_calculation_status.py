@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0044_financial_calculation_status"
+revision: str = "0044_calculation_status"
 down_revision: str | None = "0043_financial_close_quality"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -79,7 +79,7 @@ def upgrade() -> None:
         "ALTER TABLE public.resultado_indicador ENABLE TRIGGER trg_resultado_indicador_no_update"
     )
     op.create_check_constraint(
-        "ck_resultado_indicador_calculation_status",
+        "calculation_status",
         "resultado_indicador",
         "(estado_calculo='CALCULADO' AND valor IS NOT NULL) OR "
         "(estado_calculo IN ('SIN_DATO','NO_INTERPRETABLE') AND valor IS NULL)",
@@ -103,7 +103,7 @@ def downgrade() -> None:
         "AND version_formula='2.0'"
     )
     op.drop_constraint(
-        "ck_resultado_indicador_calculation_status",
+        "calculation_status",
         "resultado_indicador",
         schema="public",
         type_="check",

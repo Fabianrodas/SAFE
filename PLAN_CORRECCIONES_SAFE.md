@@ -28,6 +28,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-05` · Verificado | `safe_test`: 39 pruebas API de Marketplace; frontend: 582 pruebas, TypeScript y lint; Playwright Marketplace: 14 aprobadas; auditoría E2E: 20 invariantes, 0 errores ni advertencias; `python check.py`: 755 pruebas backend y 7 controles aprobados; `SAFE-Plan: SAFE-05` | Iniciar `SAFE-06`. |
 | 2026-12-04 | `SAFE-06` · Verificado | `safe_test`: 762 pruebas backend y 7 controles aprobados; Alembic en 0043. Frontend: 588 pruebas, TypeScript, lint, OpenAPI y build aprobados; Playwright financiero: 6 aprobadas. Se verificó la migración de cierres incompletos y la limpieza de la base al terminar pruebas; `SAFE-Plan: SAFE-06`. | Iniciar `SAFE-07`. |
 | 2026-12-04 | `SAFE-07` · Verificado | `safe_test`: 763 pruebas backend y 7 controles aprobados; Alembic en 0043. Frontend: 590 pruebas, TypeScript, lint, OpenAPI y build aprobados; Playwright de historial: 1 aprobado; `SAFE-Plan: SAFE-07`. | Iniciar `SAFE-08`. |
+| 2026-12-04 | `SAFE-08` · Verificado | `safe_test`: 768 pruebas backend, 19 pruebas de migración y 9 integraciones financieras aprobadas; Ruff, formato, mypy, compileall y Alembic en `0044_calculation_status`. Frontend: TypeScript, lint, OpenAPI, build, 596 pruebas y 1 E2E aprobadas en el checkpoint del paso; `SAFE-Plan: SAFE-08`. | Iniciar `SAFE-09`. |
 
 ### Comprobaciones comunes
 
@@ -151,7 +152,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 ### SAFE-08. Unificar cálculos, explicaciones y datos de referencia
 
-- [ ] Igualar los montos y diagnósticos en todas las vistas que consumen el mismo cierre.
+- [x] Igualar los montos y diagnósticos en todas las vistas que consumen el mismo cierre.
 
 **Hallazgos.** Liquidez de 0,00 y «Riesgo» en la ficha frente a «Sin dato» en Indicadores con pasivo cero. El periodo medio de cobro usa 365 sobre ingresos de un mes. El ROE puede parecer favorable con patrimonio negativo. El gráfico de financiación oculta ese patrimonio, y gastos totales difiere entre detalle y comparación por el tratamiento del costo de venta.
 
@@ -163,9 +164,9 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 **Avance (2026-12-04).** Implementada la separación entre cálculo válido, falta de datos y cálculo no interpretable; patrimonio nulo o negativo ya no produce ratios de solvencia/ROE que parezcan favorables. Las vistas reales usan los indicadores guardados, el detalle conserva patrimonio negativo con su conciliación, y dashboard, detalle, comparación y catálogo presentan costos de venta dentro de costos y gastos. El periodo medio de cobro usa 30 días sobre ventas mensuales. Para una base mensual de 30 días, USD 1.000 por cobrar sobre USD 10.000 de ventas da 3 días: es una adaptación de la fórmula anual de [ACCA](https://www.accaglobal.com/uk/en/student/exam-support-resources/fundamentals-exams-study-resources/f7/technical-articles/performance-appraisal.html) a la unidad mensual pedida en este plan; como SAFE no separa ventas a crédito, la cifra es una aproximación y la interfaz explica ese supuesto. La cascada mantiene costo de ventas separado de los gastos operativos, financieros y de impuestos, de acuerdo con la estructura de un estado de resultados de [OpenStax](https://openstax.org/books/introduction-business-2e/pages/14-5-the-income-statement).
 
-**Verificación disponible.** Backend: suite unitaria completa (289 pruebas), Ruff, formato y mypy de módulos modificados aprobados. Frontend: TypeScript, lint, OpenAPI, build y Vitest completo (596 pruebas) aprobados. Playwright `financial-history.spec.ts`: 1 E2E aprobada; comprueba que el detalle y la comparación muestran el estado guardado del indicador. La prueba usa respuestas simuladas para la API.
+**Verificación y cierre (2026-12-04).** En una instancia temporal de PostgreSQL 17, limitada a `127.0.0.1:55432`, se creó y comprobó `safe_test`; no se conectó ni modificó `safe_dev`. La suite completa `python check.py` obtuvo 768 pruebas aprobadas, Ruff, formato, mypy, compileall y `alembic heads` aprobados. El primer intento dejó rojo únicamente `alembic current` porque no se había definido `SAFE_DATABASE_URL`; al apuntarla explícitamente a `safe_test`, Alembic informó `0044_calculation_status (head)`. Las suites `test_migrations.py` (19), `test_financial_indicators.py`, `test_financial_comparisons.py` y `test_diagnostics.py` (9 en conjunto) aprobaron.
 
-**Pendiente antes de cerrar SAFE-08.** No se pudo ejecutar la integración API ni aplicar/revertir la migración 0044 porque en este entorno falta `SAFE_TEST_DATABASE_URL`, no hay `.env` local ni PostgreSQL escuchando en `localhost:5432`. No se usó `safe_dev`. Volver a correr `test_financial_indicators.py`, `test_financial_comparisons.py`, `test_diagnostics.py` y `test_migrations.py` sobre `safe_test` antes de marcar esta tarea como terminada.
+La primera integración reveló dos defectos de la migración: el identificador excedía el límite de 32 caracteres de `alembic_version`, y el nombre declarado del check repetía el prefijo `ck_` que agrega la convención de SQLAlchemy. Se acortó la revisión a `0044_calculation_status` y se dejó `calculation_status` como sufijo del check; la prueba verifica el nombre persistido y el ciclo completo de migraciones. Frontend permanece verificado con TypeScript, lint, OpenAPI, build y Vitest (596 pruebas), más una E2E `financial-history.spec.ts` aprobada en el checkpoint de SAFE-08.
 
 ### SAFE-09. Aplicar y versionar el catálogo real de indicadores
 
