@@ -25,6 +25,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-02` · Verificado | `safe_test`: 41 pruebas; frontend: 565 pruebas, 4 E2E financieros, build, lint y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-02` | Iniciar `SAFE-03`. |
 | 2026-12-04 | `SAFE-03` · Verificado | `safe_test`: 62 pruebas; frontend: 570 pruebas, 13 E2E Marketplace, TypeScript, lint, build y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-03` | Iniciar `SAFE-04`. |
 | 2026-12-04 | `SAFE-04` · Verificado | `safe_test`: 79 pruebas de Marketplace y colaborador, 19 de migración; E2E de cancelación y reprogramación: 1 aprobado; auditoría de navegador: 20 invariantes sin errores; frontend: 581 pruebas, build, lint y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-04` | Iniciar `SAFE-05`. |
+| 2026-12-04 | `SAFE-05` · Verificado | `safe_test`: 39 pruebas API de Marketplace; frontend: 582 pruebas, TypeScript y lint; Playwright Marketplace: 14 aprobadas; auditoría E2E: 20 invariantes, 0 errores ni advertencias; `python check.py`: 755 pruebas backend y 7 controles aprobados; `SAFE-Plan: SAFE-05` | Iniciar `SAFE-06`. |
 
 ### Comprobaciones comunes
 
@@ -98,7 +99,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 ### SAFE-05. Recuperar solicitudes, búsquedas y reseñas ante estados vacíos
 
-- [ ] Asegurar filtros repetidos, filtros sin resultados y paginación coherente.
+- [x] Asegurar filtros repetidos, filtros sin resultados y paginación coherente.
 
 **Hallazgos.** Pulsar de nuevo `Todas` en la primera página deja una carga indefinida y deshabilita Actualizar. Una reseña vacía o un filtro sin coincidencias puede causar una consulta con desplazamiento negativo y un error.
 
@@ -107,6 +108,8 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 1. Reproduce `Todas → Todas` en página 1, filtro de cuatro estrellas sin coincidencias y catálogo con cero profesionales. Prueba una respuesta obsoleta al cambiar de filtro rápido.
 2. Separa consulta, reintento y estado de selección. Cuando el filtro ya está activo, conserva la lista o solicita una recarga real. Asegura el fin de la carga tras éxito o error. Normaliza paginación vacía a una respuesta exitosa con cero resultados y ningún desplazamiento negativo.
 3. Verifica que actualizar sigue disponible, los estados vacíos dicen cómo cambiar filtros y las reseñas propias y públicas respetan su ámbito de visibilidad. Commit sugerido `fix: recuperar filtros y listas vacías del marketplace`.
+
+**Resultado verificado (2026-12-04).** Repetir `Todas` en la primera página solicita una recarga efectiva y no deja la vista cargando; la pantalla vacía de reseñas devuelve paginación con cero resultados sin generar un desplazamiento negativo. Las pruebas de API distinguen catálogo vacío de búsqueda sin coincidencias, validan el filtro de calificación y cubren respuestas obsoletas. La fixture E2E de solicitudes incluye los tiempos de respuesta exigidos por el esquema. Verificación en `safe_test`: 39 pruebas focales de Marketplace; frontend: 582 pruebas, `npx tsc -b` aprobado y lint sin errores (63 advertencias preexistentes); Playwright de Marketplace: 14 aprobadas; auditoría de integridad posterior: 20 invariantes, 0 errores y 0 advertencias. `python check.py`: siete controles aprobados, incluyendo 755 pruebas del backend y revisión de migración 0042.
 
 ## Fase 2. Cierres, indicadores y registro de Empresa
 

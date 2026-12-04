@@ -688,18 +688,18 @@ async def run(
                         "fecha_slot_inicio,fecha_slot_fin,zona_horaria_cotizada,"
                         "servicio_nombre_cotizado,servicio_descripcion_cotizada,"
                         "duracion_cotizada_minutos,modalidad_cotizada,contacto_liberado_at,"
-                        "respuesta_expira_at) VALUES "
+                        "respuesta_expira_at,fecha_respuesta) VALUES "
                         "(:lifecycle,:company,:collaborator,:service,:lifecycle_date,"
                         ":lifecycle_time,'Browser SAFE Marketplace reprogramación y cancelación',"
                         "'CONTACTO_LIBERADO',75,:lifecycle_start,:lifecycle_end,"
                         "'America/Guayaquil','Diagnóstico financiero',"
                         "'Servicio de fixture para cambios de cita.',60,'VIRTUAL',"
-                        "clock_timestamp(),clock_timestamp()+interval '7 days'),"
+                        "clock_timestamp(),clock_timestamp()+interval '7 days',clock_timestamp()),"
                         "(:cancel,:company,:collaborator,:service,:cancel_date,:cancel_time,"
                         "'Browser SAFE Marketplace cancelación antes del contacto','ENVIADA',"
                         "45,:cancel_start,:cancel_end,'America/Guayaquil',"
                         "'Diagnóstico financiero','Servicio de fixture para cancelar.',60,"
-                        "'VIRTUAL',NULL,clock_timestamp()+interval '7 days')"
+                        "'VIRTUAL',NULL,clock_timestamp()+interval '7 days',NULL)"
                     ),
                     {
                         "lifecycle": lifecycle_id,

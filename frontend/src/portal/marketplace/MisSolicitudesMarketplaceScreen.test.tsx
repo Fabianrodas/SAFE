@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({ request: {
 } as unknown as MarketplaceCompanyRequestDto,
 createCheckout: vi.fn(),
 getPaymentStatus: vi.fn(),
+  getRequests: vi.fn(),
 simulatePayment: vi.fn(),
 }))
 
@@ -40,7 +41,7 @@ vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
   createMarketplaceCheckoutIntent: mocks.createCheckout,
   getMarketplacePaymentStatus: mocks.getPaymentStatus,
-  getMarketplaceRequests: vi.fn().mockResolvedValue({ items: [mocks.request], total: 1, page: 1, page_size: 10, total_pages: 1 }),
+  getMarketplaceRequests: mocks.getRequests,
   getMarketplaceRequest: vi.fn().mockResolvedValue(mocks.request),
   simulateMarketplacePaymentEvent: mocks.simulatePayment,
 }))
@@ -53,6 +54,9 @@ beforeEach(() => {
     conflicto_horario: false, pago: null,
   })
   mocks.createCheckout.mockReset()
+  mocks.getRequests.mockReset().mockResolvedValue({
+    items: [mocks.request], total: 1, page: 1, page_size: 10, total_pages: 1,
+  })
   mocks.getPaymentStatus.mockReset()
   mocks.simulatePayment.mockReset()
 })
@@ -134,6 +138,22 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
     renderAt('/app/marketplace/solicitudes')
 
     expect(await screen.findByText('Retención vencida')).toBeInTheDocument()
+  })
+
+  it('vuelve a consultar el estado activo sin dejar la lista cargando', async () => {
+    const user = userEvent.setup()
+    renderAt('/app/marketplace/solicitudes')
+
+    expect(await screen.findByText('Servicio profesional')).toBeInTheDocument()
+    const todas = screen.getByRole('button', { name: 'Todas' })
+    expect(todas).toHaveAttribute('aria-pressed', 'true')
+    await user.click(todas)
+
+    await waitFor(() => expect(mocks.getRequests).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('Servicio profesional')).toBeInTheDocument()
+    expect(screen.queryByText('Cargando solicitudes…')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Actualizar' })).not.toBeDisabled()
+    expect(mocks.getRequests).toHaveBeenCalledTimes(2)
   })
 
   it('retoma un pago pendiente y puede enviar la solicitud desde el seguimiento', async () => {

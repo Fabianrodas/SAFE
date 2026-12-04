@@ -240,6 +240,44 @@ async def test_nonpublic_profile_is_hidden_and_cv_requires_explicit_visibility(
         await _cleanup_marketplace(db_session, requester_id, company_id, profiles)
 
 
+async def test_empty_review_catalog_returns_zero_results_without_negative_offset(
+    migrated_database: str,
+    db_session: AsyncSession,
+) -> None:
+    requester_id, email = await create_company_user(db_session)
+    company_id: str | None = None
+    profiles: list[tuple[UUID, UUID, UUID, UUID]] = []
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    try:
+        async with api_client(settings) as client:
+            await _login(client, email)
+            company_id, _ = await _register_company(db_session, client, email)
+            profile = await _create_professional(
+                db_session,
+                names=("Reseñas", "Vacías"),
+                specialty_code="TRIBUTARIO",
+                rate=45,
+                profession="Contadora",
+                active_service=True,
+            )
+            profiles.append(profile)
+
+            empty = await client.get(f"/api/v1/marketplace/professionals/{profile[2]}/reviews")
+            unmatched = await client.get(
+                f"/api/v1/marketplace/professionals/{profile[2]}/reviews",
+                params={"calificacion": 4, "page": 99},
+            )
+
+        for response in (empty, unmatched):
+            assert response.status_code == 200, response.text
+            assert response.json()["items"] == []
+            assert response.json()["total"] == 0
+            assert response.json()["page"] == 0
+            assert response.json()["total_pages"] == 0
+    finally:
+        await _cleanup_marketplace(db_session, requester_id, company_id, profiles)
+
+
 async def test_availability_uses_service_duration_timezone_and_non_cancelled_appointments(
     migrated_database: str,
     db_session: AsyncSession,

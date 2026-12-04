@@ -661,6 +661,10 @@ export function MisSolicitudesMarketplaceScreen() {
   }
 
   const changeFilter = (value: RequestFilter) => {
+    if (value === filter && page === 1) {
+      retryLoad()
+      return
+    }
     setLoading(true)
     setError(null)
     setFilter(value)

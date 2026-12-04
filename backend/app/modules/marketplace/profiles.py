@@ -254,33 +254,36 @@ async def list_marketplace_reviews(
     )
     total_pages = math.ceil(total / page_size) if total else 0
     current_page = min(page, total_pages) if total_pages else 0
-    result = await session.execute(
-        text(
-            "SELECT review.resena_id AS id,"
-            "COALESCE(NULLIF(company.nombre_comercial,''),company.razon_social,'Empresa') "
-            "AS autor_empresa,"
-            "review.calificacion,COALESCE(review.comentario,'') AS comentario,"
-            "(review.created_at AT TIME ZONE 'UTC')::date AS fecha "
-            "FROM public.resena_colaborador review "
-            "JOIN public.solicitud_contacto request "
-            "ON request.solicitud_contacto_id=review.solicitud_contacto_id "
-            "JOIN public.empresa company ON company.empresa_id=request.empresa_id "
-            "WHERE request.colaborador_id=:professional_id "
-            "AND review.estado='PUBLICADA' "
-            "AND (CAST(:rating AS smallint) IS NULL "
-            "OR review.calificacion=CAST(:rating AS smallint)) "
-            "ORDER BY CASE WHEN :sort='MEJOR_VALORADAS' THEN review.calificacion END DESC, "
-            "review.created_at DESC,review.resena_id DESC LIMIT :limit OFFSET :offset"
-        ),
-        {
-            **params,
-            "sort": sort,
-            "limit": page_size,
-            "offset": (current_page - 1) * page_size,
-        },
-    )
+    items: list[MarketplaceReview] = []
+    if current_page:
+        result = await session.execute(
+            text(
+                "SELECT review.resena_id AS id,"
+                "COALESCE(NULLIF(company.nombre_comercial,''),company.razon_social,'Empresa') "
+                "AS autor_empresa,"
+                "review.calificacion,COALESCE(review.comentario,'') AS comentario,"
+                "(review.created_at AT TIME ZONE 'UTC')::date AS fecha "
+                "FROM public.resena_colaborador review "
+                "JOIN public.solicitud_contacto request "
+                "ON request.solicitud_contacto_id=review.solicitud_contacto_id "
+                "JOIN public.empresa company ON company.empresa_id=request.empresa_id "
+                "WHERE request.colaborador_id=:professional_id "
+                "AND review.estado='PUBLICADA' "
+                "AND (CAST(:rating AS smallint) IS NULL "
+                "OR review.calificacion=CAST(:rating AS smallint)) "
+                "ORDER BY CASE WHEN :sort='MEJOR_VALORADAS' THEN review.calificacion END DESC, "
+                "review.created_at DESC,review.resena_id DESC LIMIT :limit OFFSET :offset"
+            ),
+            {
+                **params,
+                "sort": sort,
+                "limit": page_size,
+                "offset": (current_page - 1) * page_size,
+            },
+        )
+        items = [MarketplaceReview.model_validate(row) for row in result.mappings()]
     return MarketplaceReviewsResponse(
-        items=[MarketplaceReview.model_validate(row) for row in result.mappings()],
+        items=items,
         total=total,
         page=current_page,
         page_size=page_size,

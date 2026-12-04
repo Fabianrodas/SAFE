@@ -199,9 +199,11 @@ test('busca perfiles verificados con filtros server-side y paginación', async (
 
 test('recupera un error de red y distingue catálogo vacío de una búsqueda sin resultados', async ({ page }) => {
   let attempts = 0
+  const searchUrls: URL[] = []
   await mockAuthenticatedPortal(page)
   await page.route('**/api/v1/marketplace/professionals**', async (route) => {
     attempts += 1
+    searchUrls.push(new URL(route.request().url()))
     if (attempts === 1) {
       return route.fulfill({ status: 503, json: { error: { code: 'DATABASE_UNAVAILABLE' } } })
     }
@@ -216,6 +218,45 @@ test('recupera un error de red y distingue catálogo vacío de una búsqueda sin
 
   await page.getByLabel('Buscar por nombre, especialidad o palabra clave').fill('contadora')
   await expect(page.getByText('Ningún profesional coincide con tu búsqueda.')).toBeVisible()
+
+  await page.getByLabel('Calificación mínima').selectOption('4.5')
+  await expect.poll(() => searchUrls.at(-1)?.searchParams.get('calificacion_minima')).toBe('4.5')
+  await expect(page.getByText('Ningún profesional coincide con tu búsqueda.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).click()
+  await expect(page.getByText('No hay profesionales disponibles por ahora.')).toBeVisible()
+  await expect.poll(() => searchUrls.at(-1)?.searchParams.has('calificacion_minima')).toBe(false)
+})
+
+test('ignora una respuesta de búsqueda que llega después del filtro más reciente', async ({ page }) => {
+  let releaseInitial!: () => void
+  const initialResponse = new Promise<void>((resolve) => { releaseInitial = resolve })
+  const ratingRequests: string[] = []
+  await mockAuthenticatedPortal(page)
+  await page.route('**/api/v1/marketplace/professionals**', async (route) => {
+    const url = new URL(route.request().url())
+    const rating = url.searchParams.get('calificacion_minima')
+    if (rating === null) {
+      await initialResponse
+      return route.fulfill({ json: searchResponse([professional(7)], 1, 1) })
+    }
+    ratingRequests.push(rating)
+    return route.fulfill({ json: searchResponse([professional(1)], 1, 1) })
+  })
+
+  const firstRequest = page.waitForRequest((request) =>
+    request.url().includes('/api/v1/marketplace/professionals') &&
+    !new URL(request.url()).searchParams.has('calificacion_minima'),
+  )
+  await page.goto('/app/marketplace')
+  await firstRequest
+  await page.getByLabel('Calificación mínima').selectOption('4.5')
+  await expect(page.getByText('María José Vega', { exact: true }).first()).toBeVisible()
+  expect(ratingRequests).toContain('4.5')
+
+  releaseInitial()
+  await expect(page.getByText('Profesional 7 Aprobado', { exact: true })).not.toBeVisible()
+  await expect(page.getByText('María José Vega', { exact: true }).first()).toBeVisible()
 })
 
 test('abre una ficha pública por deep link y carga disponibilidad por servicio', async ({ page }) => {
