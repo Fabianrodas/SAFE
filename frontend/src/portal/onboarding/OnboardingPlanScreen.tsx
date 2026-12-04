@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Check, CreditCard, ShieldCheck } from 'lucide-react'
 import { simulateCompanyCheckout, type CompanyOnboardingPlanCode } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
+import { Dialog } from '@/components/ui/dialog'
 import { PLANES_INICIO_MOCK } from './planes-mock'
 
 export function OnboardingPlanScreen() {
@@ -52,22 +53,33 @@ export function OnboardingPlanScreen() {
         })}
       </div>
 
-      {selected && !confirming && (
-        <button type="button" onClick={() => setConfirming(true)} className="min-h-12 self-start rounded-lg bg-navy-700 px-5 font-semibold text-white hover:bg-navy-800">Continuar con {PLANES_INICIO_MOCK.find((plan) => plan.codigo === selected)?.nombre}</button>
+      {selected && (
+        <button
+          type="button"
+          aria-hidden={confirming}
+          tabIndex={confirming ? -1 : undefined}
+          disabled={confirming}
+          onClick={() => setConfirming(true)}
+          className="min-h-12 self-start rounded-lg bg-navy-700 px-5 font-semibold text-white hover:bg-navy-800 disabled:opacity-60"
+        >
+          Continuar con {PLANES_INICIO_MOCK.find((plan) => plan.codigo === selected)?.nombre}
+        </button>
       )}
-      {confirming && selected && (
-        <div role="dialog" aria-modal="true" aria-labelledby="confirm-plan-title" className="fixed inset-0 z-[80] grid place-items-center bg-navy-950/60 p-4">
-          <section className="w-full max-w-md rounded-2xl border border-line bg-card p-6 shadow-2xl">
+      {selected && (
+        <Dialog
+          open={confirming}
+          onClose={() => { if (!busy) setConfirming(false) }}
+          title={<>Confirmar plan {PLANES_INICIO_MOCK.find((plan) => plan.codigo === selected)?.nombre}</>}
+          className="max-w-md p-6"
+        >
             <CreditCard className="h-7 w-7 text-navy-700" aria-hidden="true" />
-            <h2 id="confirm-plan-title" className="mt-3 text-xl font-bold text-ink-900">Confirmar plan {PLANES_INICIO_MOCK.find((plan) => plan.codigo === selected)?.nombre}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink-700">Este paso solo guarda una selección de prueba. No ingreses datos de tarjeta: no habrá cobro ni renovación.</p>
+            <p className="mt-3 text-sm leading-relaxed text-ink-700">Este paso solo guarda una selección de prueba. No ingreses datos de tarjeta: no habrá cobro ni renovación.</p>
             {error && <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{error}</p>}
             <div className="mt-6 flex flex-wrap justify-end gap-2">
               <button type="button" disabled={busy} onClick={() => setConfirming(false)} className="min-h-11 rounded-lg border border-line px-4 font-semibold text-ink-700">Volver</button>
               <button type="button" disabled={busy} onClick={() => void confirmarCompra()} className="min-h-11 rounded-lg bg-navy-700 px-4 font-semibold text-white disabled:opacity-60">{busy ? 'Guardando…' : 'Simular compra'}</button>
             </div>
-          </section>
-        </div>
+        </Dialog>
       )}
     </section>
   )

@@ -70,8 +70,8 @@ export function OnboardingWalkthrough() {
   }
 
   const salirDelTour = () => {
-    exploracion.salir()
     navigate('/app/onboarding/plan')
+    exploracion.salir()
   }
 
   if (exploracion.panel === 'minimizado') {

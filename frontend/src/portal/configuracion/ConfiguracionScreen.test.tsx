@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   updatePreference: vi.fn(),
   tour: true,
   guided: false,
+  preferences: null as Record<string, boolean | string> | null,
+  listeners: new Set<() => void>(),
 }))
 
 vi.mock('@/auth/AuthContext', () => ({
@@ -28,25 +30,30 @@ vi.mock('@/auth/AuthContext', () => ({
   }),
 }))
 
-vi.mock('@/portal/PortalDataContext', () => ({
-  usePortalData: () => ({
-    isReadOnlyTour: mocks.tour,
-    empresaActiva: { id: 'tour-company', nombre: 'Empresa de muestra' },
-    preferencias: {
-      notificacionesInternas: true,
-      notificacionesCorreo: true,
-      recordatoriosTributarios: true,
-      notificacionesContacto: true,
-      notificacionesSuscripcion: true,
-      frecuenciaResumen: 'SEMANAL',
-      modoGuiado: mocks.guided,
+vi.mock('@/portal/PortalDataContext', async () => {
+  const { useSyncExternalStore } = await import('react')
+  const subscribe = (listener: () => void) => {
+    mocks.listeners.add(listener)
+    return () => mocks.listeners.delete(listener)
+  }
+  const snapshot = () => mocks.preferences!
+  return {
+    usePortalData: () => {
+      const preferencias = useSyncExternalStore(subscribe, snapshot, snapshot)
+      return {
+        isReadOnlyTour: mocks.tour,
+        empresaActiva: { id: 'tour-company', nombre: 'Empresa de muestra' },
+        preferencias,
+        actualizarPreferencia: (key: string, value: boolean | string) => {
+          mocks.updatePreference(key, value)
+          mocks.preferences = { ...mocks.preferences!, [key]: value }
+          mocks.listeners.forEach((listener) => listener())
+          if (key === 'modoGuiado') mocks.guided = Boolean(value)
+        },
+      }
     },
-    actualizarPreferencia: (key: string, value: boolean) => {
-      mocks.updatePreference(key, value)
-      if (key === 'modoGuiado') mocks.guided = value
-    },
-  }),
-}))
+  }
+})
 
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
@@ -65,6 +72,15 @@ describe('ConfiguracionScreen en modo Tour', () => {
     vi.clearAllMocks()
     mocks.tour = true
     mocks.guided = false
+    mocks.preferences = {
+      notificacionesInternas: true,
+      notificacionesCorreo: true,
+      recordatoriosTributarios: true,
+      notificacionesContacto: true,
+      notificacionesSuscripcion: true,
+      frecuenciaResumen: 'SEMANAL',
+      modoGuiado: false,
+    }
     vi.mocked(getAccountPreferences).mockResolvedValue({
       notificaciones_internas: true,
       notificaciones_correo: true,
@@ -85,6 +101,19 @@ describe('ConfiguracionScreen en modo Tour', () => {
     expect(screen.getByRole('button', { name: 'Ayuda: Modo guiado' })).toBeInTheDocument()
     expect(getAccountPreferences).not.toHaveBeenCalled()
     expect(updateAccountPreferences).not.toHaveBeenCalled()
+  })
+
+  it('no vuelve a consultar las preferencias al cambiar un valor local y conserva el cambio enviado', async () => {
+    mocks.tour = false
+    renderScreen()
+    const guidedMode = await screen.findByRole('switch', { name: 'Modo guiado' })
+    await waitFor(() => expect(getAccountPreferences).toHaveBeenCalledOnce())
+
+    fireEvent.click(guidedMode)
+
+    await waitFor(() => expect(updateAccountPreferences).toHaveBeenCalledWith({ modo_guiado: true }))
+    await waitFor(() => expect(guidedMode).toHaveAttribute('aria-checked', 'true'))
+    expect(getAccountPreferences).toHaveBeenCalledOnce()
   })
 
   it('avisa que las notificaciones no están disponibles y conserva su estado', () => {

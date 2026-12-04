@@ -187,7 +187,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-10. Completar la continuidad del tour, la selección de plan y el registro
 
-- [ ] Verificar la entrada, recarga y reingreso en cada estado del onboarding.
+- [x] Verificar la entrada, recarga y reingreso en cada estado del onboarding.
 
 **Hallazgos.** Se conserva el paso pendiente después de la compra simulada, pero se pierde lo escrito en el registro. El diálogo de confirmación abre sin foco interno, permite tabular en el fondo y no se cierra con Escape. Debe comprobarse el acceso a repetir el tour desde un menú móvil y la separación entre datos de ejemplo y datos reales.
 
@@ -197,6 +197,8 @@ La primera integración reveló dos defectos de la migración: el identificador 
 2. Reutiliza el diálogo accesible del repositorio para el pago simulado. Enfoca un control dentro, conserva el foco durante Tab y Shift+Tab, brinda salida segura con Escape cuando permita el estado y devuelve el foco al activador. Mantén la primera visita en claro y la elección de tema en visitas posteriores.
 3. Persiste un borrador del registro asociado a la cuenta con un mecanismo que minimice los datos personales y respete el alcance de la sesión. Explica qué se recupera y ofrece descartar el borrador. Evita copias de datos sensibles en almacenamiento compartido entre cuentas. Limpia el borrador al registrar y comprueba la separación entre dos usuarios del mismo navegador.
 4. Verifica reintento idempotente de la compra, vuelta al paso correcto, acceso a repetición en móvil y escritorio y ausencia de escrituras de negocio desde vistas de Tour. Prueba modo guiado activado y desactivado. Commit sugerido `fix: recuperar el avance y hacer accesible el onboarding`.
+
+**Verificación.** Se corrigió el reingreso al tour cuando la URL conserva los parámetros después de salir; el diálogo de pago reutiliza `Dialog` con foco inicial, ciclo de teclado, Escape y retorno al activador. El registro guarda un borrador de 24 horas en la pestaña actual, separado por cuenta y sin RUC ni cédula, permite descartarlo y lo limpia al completar el alta. Se evitó que una consulta de preferencias atrasada revirtiera los cambios del modo guiado. Frontend: TypeScript, lint, OpenAPI, build y Vitest completos → 614 pruebas en 118 archivos. Playwright → 1 flujo E2E aprobado (registro por correo local, siete pasos, tema claro inicial, tour repetido en móvil, salida, compra simulada, logout/login después de pagar sin volver a pagar, recuperación/descartado del borrador, alta y recarga); auditoría de integridad con 20 invariantes, 0 errores y 0 advertencias, fixtures eliminados. Backend `python check.py` sobre `safe_test` → 774 pruebas y 7/7 puertas aprobadas; Alembic `0045_indicator_snapshots`. `safe_dev` no se utilizó. Se mantienen únicamente avisos deprecados de dependencias y el aviso conocido de tamaño del paquete de frontend.
 
 ### SAFE-11. Validar el perfil de Empresa en el paso correcto y con la fecha de Ecuador
 

@@ -31,7 +31,7 @@ function Ubicacion() {
 }
 
 describe('flujo de incorporación de Empresa', () => {
-  beforeEach(() => { auth.user = usuario('PENDIENTE_PLAN') })
+  beforeEach(() => { auth.user = usuario('PENDIENTE_PLAN'); sessionStorage.clear() })
 
   it('manda de vuelta al plan al abandonar antes de escogerlo', async () => {
     montar('/app/dashboard')
@@ -68,5 +68,15 @@ describe('flujo de incorporación de Empresa', () => {
     expect(navItemsParaUsuario(auth.user, '')).toEqual([
       expect.objectContaining({ label: 'Registra tu empresa', path: '/app/empresa/registrar' }),
     ])
+  })
+
+  it.each([
+    ['PENDIENTE_TOUR', '/app/onboarding/plan', '/app/dashboard?walkthrough=first&step=0'],
+    ['PENDIENTE_PLAN', '/app/empresa/registrar', '/app/onboarding/plan'],
+    ['PENDIENTE_EMPRESA', '/app/dashboard', '/app/empresa/registrar'],
+  ] as const)('recupera el estado %s al abrir un enlace fuera de secuencia', async (state, path, destination) => {
+    auth.user = usuario(state)
+    montar(path)
+    await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(destination))
   })
 })

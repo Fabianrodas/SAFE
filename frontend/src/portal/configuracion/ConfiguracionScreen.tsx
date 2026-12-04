@@ -131,7 +131,7 @@ export function ConfiguracionScreen() {
         }
       })
     return () => { mounted = false }
-  }, [isReadOnlyTour, preferencias])
+  }, [isReadOnlyTour])
 
   if (!user) return null
 

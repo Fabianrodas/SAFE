@@ -18,9 +18,10 @@ const portal = vi.hoisted(() => ({
   addEmpresa: vi.fn(),
   setEmpresaActiva: vi.fn(),
 }))
+const auth = vi.hoisted(() => ({ userId: 'empresa-1' }))
 
 vi.mock('@/portal/PortalDataContext', () => ({ usePortalData: () => portal }))
-vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ updateUser: vi.fn() }) }))
+vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: { userId: auth.userId, role: 'EMPRESA' }, updateUser: vi.fn() }) }))
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
   getCompanyOnboardingCatalogs: vi.fn(),
@@ -105,6 +106,8 @@ async function montarConCatalogos() {
 describe('EmpresaRegistrarScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    auth.userId = 'empresa-1'
+    sessionStorage.clear()
     portal.empresas = []
     portal.preferencias = { modoGuiado: false }
     // JSDOM omite estas APIs que Radix usa en un navegador real.
@@ -223,6 +226,43 @@ describe('EmpresaRegistrarScreen', () => {
       expect.objectContaining({ id: 'emp-1', nombre: 'Andes Contables', iniciales: 'AC' }),
     )
     expect(portal.setEmpresaActiva).toHaveBeenCalledWith('emp-1')
+    expect(sessionStorage.length).toBe(0)
+  }, 15_000)
+
+  it('recupera el borrador en la misma cuenta, lo separa por cuenta y permite descartarlo', async () => {
+    const user = userEvent.setup()
+    const primera = montar()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled())
+    await user.type(screen.getByLabelText('Razón social'), 'Andes Contables S.A.S.')
+    await user.type(screen.getByLabelText('Nombre comercial'), 'Andes Contables')
+    await user.type(screen.getByLabelText('RUC'), '1790012345001')
+    await user.type(screen.getByLabelText('Número de empleados'), '12')
+    const storedDraft = sessionStorage.getItem('safe.portal.empresa-registro-borrador.v1:empresa-1')
+    expect(storedDraft).not.toBeNull()
+    expect(storedDraft).not.toContain('1790012345001')
+    primera.unmount()
+
+    auth.userId = 'empresa-2'
+    const segunda = montar()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled())
+    expect(screen.queryByText(/Recuperamos tu avance/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Razón social')).toHaveValue('')
+    segunda.unmount()
+
+    auth.userId = 'empresa-1'
+    const mismaCuenta = montar()
+    await waitFor(() => expect(screen.getByText(/Recuperamos tu avance/)).toBeInTheDocument())
+    expect(screen.getByLabelText('Razón social')).toHaveValue('Andes Contables S.A.S.')
+    expect(screen.getByLabelText('Nombre comercial')).toHaveValue('Andes Contables')
+    expect(screen.getByLabelText('Número de empleados')).toHaveValue(12)
+    expect(screen.getByLabelText('RUC')).toHaveValue('')
+    expect(screen.getByText(/por privacidad no incluye el RUC ni la cédula/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Descartar borrador' }))
+    expect(screen.queryByText(/Recuperamos tu avance/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Razón social')).toHaveValue('')
+    expect(sessionStorage.getItem('safe.portal.empresa-registro-borrador.v1:empresa-1')).toBeNull()
+    mismaCuenta.unmount()
   }, 15_000)
 
   it('muestra el error del backend al registrar y permite reintentar sin perder la revisión', async () => {

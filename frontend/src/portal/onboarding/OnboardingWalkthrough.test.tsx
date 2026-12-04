@@ -40,6 +40,7 @@ function user(state: AuthUser['onboardingState']): AuthUser {
 
 describe('OnboardingWalkthrough', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     auth.updateUser.mockReset()
     vi.mocked(completeCompanyTour).mockReset().mockResolvedValue({ estado: 'PENDIENTE_PLAN', plan_codigo: null, pago_simulado: false, tour_completado_en: null, empresa_id: null })
   })
@@ -89,5 +90,36 @@ describe('OnboardingWalkthrough', () => {
     fireEvent.click(siguiente)
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/empresa'))
     expect(screen.getByRole('heading', { name: 'La información de tu empresa' })).toBeInTheDocument()
+  })
+
+  it('recorre los siete módulos y ofrece salir al repetirlo después del primer ingreso', async () => {
+    auth.user = user('PENDIENTE_TOUR')
+    auth.updateUser.mockImplementation((patch: Partial<AuthUser>) => {
+      if (auth.user) auth.user = { ...auth.user, ...patch }
+    })
+    montar('/app/dashboard?walkthrough=first&step=0')
+
+    const titulos = [
+      'Tu resumen financiero',
+      'La información de tu empresa',
+      'Estados financieros',
+      'Indicadores financieros',
+      'Obligaciones y fechas',
+      'Prueba escenarios',
+      'Encuentra profesionales',
+    ]
+    for (const [index, titulo] of titulos.entries()) {
+      expect(await screen.findByRole('heading', { name: titulo })).toBeInTheDocument()
+      if (index < titulos.length - 1) {
+        fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+      }
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir un plan' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/onboarding/plan'))
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir recorrido' }))
+    expect(await screen.findByRole('button', { name: 'Salir del modo Tour' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Salir del modo Tour' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/app/onboarding/plan'))
   })
 })

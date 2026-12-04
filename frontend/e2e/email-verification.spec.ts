@@ -63,7 +63,8 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
       }
     })).then((details) => {
       const detail = details.filter(Boolean).join('\n')
-      consoleErrors.push(`${url} ${message.text()}${detail ? `\n${detail}` : ''}`)
+      const resourceUrl = message.location().url
+      consoleErrors.push(`${url} ${resourceUrl} ${message.text()}${detail ? `\n${detail}` : ''}`)
     })
     pendingConsoleDetails.push(pending)
   })
@@ -160,14 +161,49 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await expect(page.getByRole('alert')).toContainText(/Correo o contrase/)
     await expect(page).toHaveURL(/\/login$/)
 
+    await page.evaluate(() => localStorage.setItem('safe.portal.tema', 'oscuro'))
     await page.locator('#login-password').fill('CorrectHorseBattery123!')
     await page.getByRole('checkbox').click()
     await page.getByRole('button', { name: 'Ingresar' }).click()
-    await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await expect(page).toHaveURL(/\/app\/dashboard(?:\?.*)?$/)
     await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+    await expect(page.locator('#portal-shell')).not.toHaveClass(/\bdark\b/)
+
+    const walkthroughTitles = [
+      'Tu resumen financiero',
+      'La información de tu empresa',
+      'Estados financieros',
+      'Indicadores financieros',
+      'Obligaciones y fechas',
+      'Prueba escenarios',
+      'Encuentra profesionales',
+    ]
+    const walkthrough = page.getByRole('dialog')
+    for (const [index, title] of walkthroughTitles.entries()) {
+      await expect(walkthrough.getByRole('heading', { name: title })).toBeVisible()
+      if (index < walkthroughTitles.length - 1) {
+        await walkthrough.getByRole('button', { name: 'Siguiente' }).click()
+      }
+    }
+    await walkthrough.getByRole('button', { name: 'Elegir un plan' }).click()
+    await expect(page).toHaveURL(/\/app\/onboarding\/plan$/)
+    await expect(page.getByRole('heading', { name: 'Escoge el plan ideal para tu empresa' })).toBeVisible()
+
+    // El recorrido se puede repetir desde el menú móvil y abandonar sin repetir la compra.
+    await page.goto('/app/dashboard?tour=1&walkthrough=1&step=0')
+    await expect(page.getByRole('button', { name: 'Salir del modo Tour' })).toBeVisible()
+    await page.getByRole('button', { name: 'Salir del modo Tour' }).click()
+    await expect(page).toHaveURL(/\/app\/onboarding\/plan$/)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Abrir menú' }).click()
+    await page.getByRole('link', { name: 'Modo Tour' }).click()
+    await expect(page).toHaveURL(/\/app\/dashboard\?tour=1&walkthrough=1&step=0$/)
+    await expect(page.getByRole('button', { name: 'Salir del modo Tour' })).toBeVisible()
+    await page.getByRole('button', { name: 'Salir del modo Tour' }).click()
+    await expect(page).toHaveURL(/\/app\/onboarding\/plan$/)
+
     await page.reload()
-    await expect(page).toHaveURL(/\/app\/dashboard$/)
-    await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Escoge el plan ideal para tu empresa' })).toBeVisible()
 
     const localStorageAuth = await page.evaluate(() =>
       Object.keys(localStorage).filter((key) => key.toLowerCase().includes('auth') || key.toLowerCase().includes('token')),
@@ -212,9 +248,55 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await page.locator('#login-email').fill(email)
     await page.locator('#login-password').fill('AnotherSecurePassword456!')
     await page.getByRole('button', { name: 'Ingresar' }).click()
-    await expect(page).toHaveURL(/\/app\/dashboard$/)
-    await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+    await expect(page).toHaveURL(/\/app\/onboarding\/plan$/)
+    await expect(page.getByRole('heading', { name: 'Escoge el plan ideal para tu empresa' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
+
+    // La preferencia de Modo guiado sigue disponible durante la exploración y no se queda activada.
+    await page.goto('/app/configuracion?tour=1&browse=1')
+    await expect(page.getByText('Modo Tour · Referencial')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    const guidedMode = page.getByRole('switch', { name: 'Modo guiado' })
+    await expect(guidedMode).toBeVisible()
+    const preferencePatches: string[] = []
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/v1/account/preferences') && request.method() === 'PATCH') {
+        preferencePatches.push(request.url())
+      }
+    })
+    const guidedModeInitiallyEnabled = (await guidedMode.getAttribute('aria-checked')) === 'true'
+    await guidedMode.click()
+    await expect(guidedMode).toHaveAttribute('aria-checked', String(!guidedModeInitiallyEnabled))
+    await guidedMode.click()
+    await expect(guidedMode).toHaveAttribute('aria-checked', String(guidedModeInitiallyEnabled))
+    expect(preferencePatches).toEqual([])
+
+    await page.goto('/app/onboarding/plan')
+    await page.getByRole('button', { name: /Plan Esencial/i }).click()
+    await page.getByRole('button', { name: 'Continuar con Esencial' }).click()
+    const checkout = page.getByRole('dialog', { name: 'Confirmar plan Esencial' })
+    await expect(checkout.getByRole('heading', { name: 'Confirmar plan Esencial' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(checkout).toHaveCount(0)
+    await page.getByRole('button', { name: 'Continuar con Esencial' }).click()
+    await page.getByRole('button', { name: 'Simular compra' }).click()
+    await expect(page).toHaveURL(/\/app\/empresa\/registrar$/)
+    await expect(page.getByRole('heading', { name: 'Registrar empresa' })).toBeVisible()
+    await page.reload()
+    await expect(page).toHaveURL(/\/app\/empresa\/registrar$/)
+
+    await page.getByRole('button', { name: /cuenta de/i }).click()
+    await page.getByText(/Cerrar sesi/, { exact: true }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await page.goto('/app/empresa/registrar')
+    await expect(page).toHaveURL(/\/login$/)
+    await page.locator('#login-email').fill(email)
+    await page.locator('#login-password').fill('AnotherSecurePassword456!')
+    await page.getByRole('button', { name: 'Ingresar' }).click()
+    await expect(page).toHaveURL(/\/app\/empresa\/registrar$/)
+    await expect(page.getByRole('heading', { name: 'Registrar empresa' })).toBeVisible()
+    await page.goto('/app/onboarding/plan')
+    await expect(page).toHaveURL(/\/app\/empresa\/registrar$/)
 
     const catalogRequests: string[] = []
     const rucValidationRequests: string[] = []
@@ -232,9 +314,27 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await page.getByRole('option').first().click()
     await page.locator('#reg-razon-social').fill('QA Compania')
     await page.locator('#reg-nombre-comercial').fill('QA Comercial')
-    await page.locator('#reg-ruc').fill(`${registrationRuc.slice(0, 10)}002`)
+    await page.locator('#reg-ruc').fill(registrationRuc)
     await page.locator('#reg-fecha-constitucion').fill('2016-03-14')
     await page.locator('#reg-num-empleados').fill('4')
+    await expect.poll(async () => page.evaluate(() =>
+      Object.keys(sessionStorage).filter((key) => key.startsWith('safe.portal.empresa-registro-borrador.v1:')),
+    )).toHaveLength(1)
+    const savedDraft = await page.evaluate((ruc) => {
+      const key = Object.keys(sessionStorage).find((item) => item.startsWith('safe.portal.empresa-registro-borrador.v1:'))
+      const value = key ? sessionStorage.getItem(key) : null
+      return { value, containsRuc: value?.includes(ruc) ?? false }
+    }, registrationRuc)
+    expect(savedDraft.value).toBeTruthy()
+    expect(savedDraft.containsRuc).toBe(false)
+    await page.reload()
+    await expect(page.getByText(/Recuperamos tu avance para esta cuenta/)).toBeVisible()
+    await expect(page.locator('#reg-razon-social')).toHaveValue('QA Compania')
+    await expect(page.locator('#reg-nombre-comercial')).toHaveValue('QA Comercial')
+    await expect(page.locator('#reg-ruc')).toHaveValue('')
+    await expect(page.locator('#reg-num-empleados')).toHaveValue('4')
+
+    await page.locator('#reg-ruc').fill(`${registrationRuc.slice(0, 10)}002`)
     await page.getByRole('button', { name: 'Siguiente' }).click()
     await expect(page.getByRole('alert')).toContainText('terminar en 001')
     await expect(page.getByRole('heading', { name: 'Datos generales' })).toBeVisible()
@@ -267,16 +367,25 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     const registeredCompany = await registrationResponse.json() as { id: string; representante: { cedula?: string } }
     expect(registeredCompany.id).toBeTruthy()
     expect(registeredCompany.representante.cedula).toBeUndefined()
-    await expect(page).toHaveURL(/\/app\/empresa$/)
-    await expect(page.getByRole('heading', { name: 'QA Comercial' })).toBeVisible()
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) =>
+      key.startsWith('safe.portal.empresa-registro-borrador.v1:'),
+    ))).toEqual([])
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+    await expect(page.getByText(/Este es el estado financiero y tributario de QA Comercial hoy\./)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
     await page.reload()
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
+    await expect(page.getByRole('heading', { name: 'Hola, QA' })).toBeVisible()
+    await expect(page.getByText(/Este es el estado financiero y tributario de QA Comercial hoy\./)).toBeVisible()
+    await page.goto('/app/empresa')
     await expect(page.getByRole('heading', { name: 'QA Comercial' })).toBeVisible()
     expect(catalogRequests.length).toBeGreaterThan(0)
     expect(rucValidationRequests.length).toBe(2)
 
     await page.goto('/app/configuracion')
     await expect(page.getByRole('heading', { name: /Configuraci/ })).toBeVisible()
+    await expect(page.getByText('Sin suscripción activa')).toBeVisible()
     const emailNotifications = page.getByRole('switch', { name: 'Notificaciones por correo' })
     await expect(emailNotifications).toBeVisible()
     const preferenceSave = page.waitForResponse((response) =>
@@ -343,11 +452,13 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     expect(errorResponses).toContainEqual(expect.objectContaining({ status: 400 }))
     expect(errorResponses.some(({ url, status }) => url.includes('/auth/me') && status === 401)).toBe(true)
     expect(errorResponses.some(({ url, status }) => url.includes('/auth/login') && status === 401)).toBe(true)
+    expect(errorResponses.some(({ url, status }) => url.endsWith('/api/v1/me/subscription') && status === 404)).toBe(true)
     expect(
       consoleErrors.every((message) =>
         message.includes('400 (Bad Request)') ||
         message.includes('401 (Unauthorized)') ||
-        message.includes('403 (Forbidden)'),
+        message.includes('403 (Forbidden)') ||
+        (message.includes('404 (Not Found)') && message.includes('/api/v1/me/subscription')),
       ),
     ).toBe(true, consoleErrors.join('\n'))
   } finally {

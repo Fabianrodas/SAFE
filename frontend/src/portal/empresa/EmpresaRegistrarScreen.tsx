@@ -13,6 +13,11 @@ import {
 } from '@/api/public'
 import { Card } from '@/portal/components/Card'
 import {
+  borrarBorradorRegistroEmpresa,
+  guardarBorradorRegistroEmpresa,
+  leerBorradorRegistroEmpresa,
+} from './registrar/borrador'
+import {
   EMPTY_DRAFT,
   STEPS,
   buildIniciales,
@@ -81,10 +86,13 @@ function erroresDeServidor(error: ApiRequestError) {
 
 export function EmpresaRegistrarScreen() {
   const navigate = useNavigate()
-  const { updateUser } = useAuth()
+  const { user, updateUser } = useAuth()
+  const userId = user?.role === 'EMPRESA' ? user.userId : undefined
   const { empresas, addEmpresa, setEmpresaActiva } = usePortalData()
   const [step, setStep] = useState<WizardStep>(1)
   const [draft, setDraft] = useState<FormDraft>(EMPTY_DRAFT)
+  const [draftRestored, setDraftRestored] = useState(false)
+  const [hydratedUserId, setHydratedUserId] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [catalogs, setCatalogs] = useState<CompanyOnboardingCatalogs | null>(null)
   const [catalogError, setCatalogError] = useState('')
@@ -95,6 +103,7 @@ export function EmpresaRegistrarScreen() {
   const [structureId, setStructureId] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const formReady = hydratedUserId === (userId ?? null)
 
   useEffect(() => {
     let mounted = true
@@ -107,10 +116,44 @@ export function EmpresaRegistrarScreen() {
     return () => { mounted = false }
   }, [catalogAttempt])
 
+  useEffect(() => {
+    setHydratedUserId(null)
+    setDraftRestored(false)
+    setStep(1)
+    setDraft(EMPTY_DRAFT)
+    setStructureId('')
+    if (!userId) return
+
+    const saved = leerBorradorRegistroEmpresa(userId)
+    if (saved) {
+      setDraft(saved.draft)
+      setStep(saved.step)
+      setStructureId(saved.structureId)
+      setDraftRestored(true)
+    }
+    setHydratedUserId(userId)
+  }, [userId])
+
+  useEffect(() => {
+    if (!userId || !formReady) return
+    guardarBorradorRegistroEmpresa(userId, draft, step, structureId)
+  }, [draft, formReady, step, structureId, userId])
+
   function retryCatalogs() {
     setCatalogLoading(true)
     setCatalogError('')
     setCatalogAttempt((attempt) => attempt + 1)
+  }
+
+  function descartarBorrador() {
+    if (userId) borrarBorradorRegistroEmpresa(userId)
+    setDraft(EMPTY_DRAFT)
+    setStep(1)
+    setStructureId('')
+    setErrors({})
+    setRucValidationMessage('')
+    setSubmitError('')
+    setDraftRestored(false)
   }
 
   const updateGeneral = (patch: Partial<FormDraft['general']>) =>
@@ -218,6 +261,8 @@ export function EmpresaRegistrarScreen() {
         ciudad: draft.ubicacion.ciudad.trim(),
         direccion: draft.ubicacion.direccion.trim(),
       })
+      if (userId) borrarBorradorRegistroEmpresa(userId)
+      setDraftRestored(false)
       const id = created.id
       const nuevaEmpresa: Empresa = {
         id,
@@ -263,6 +308,24 @@ export function EmpresaRegistrarScreen() {
           Cuatro pasos. La empresa se crea solo cuando confirmes en la revisión.
         </p>
       </div>
+
+      {!formReady ? (
+        <p role="status" className="rounded-xl border border-line bg-card p-4 text-sm text-ink-700">
+          Recuperando tu avance del registro…
+        </p>
+      ) : (
+        <>
+          {draftRestored ? (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-navy-200 bg-navy-50 p-4 text-sm text-navy-950 dark:border-navy-700 dark:bg-navy-950/35 dark:text-ink-100">
+              <p className="min-w-0 flex-1">
+                <strong>Recuperamos tu avance para esta cuenta.</strong>{' '}
+                Se guarda solo en esta pestaña hasta 24 horas; por privacidad no incluye el RUC ni la cédula del representante, así que vuelve a ingresarlos.
+              </p>
+              <button type="button" onClick={descartarBorrador} className="min-h-10 rounded-lg border border-current/25 px-3 font-semibold hover:bg-white/40 dark:hover:bg-white/10">
+                Descartar borrador
+              </button>
+            </div>
+          ) : null}
 
       <PasosIndicador step={step} />
 
@@ -360,6 +423,8 @@ export function EmpresaRegistrarScreen() {
           </button>
         </div>
       ) : null}
+        </>
+      )}
     </section>
   )
 }
