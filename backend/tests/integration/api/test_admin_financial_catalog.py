@@ -38,7 +38,6 @@ async def _cleanup_financial_records(session: AsyncSession, ids: dict[str, UUID]
             "cluster_concept",
             "DELETE FROM public.cluster_concepto_financiero WHERE cluster_concepto_id=:id",
         ),
-        ("magnitude", "DELETE FROM public.magnitud_derivada WHERE magnitud_derivada_id=:id"),
         ("indicator", "DELETE FROM public.indicador WHERE indicador_id=:id"),
         ("concept", "DELETE FROM public.concepto_financiero WHERE concepto_financiero_id=:id"),
     )
@@ -46,6 +45,18 @@ async def _cleanup_financial_records(session: AsyncSession, ids: dict[str, UUID]
         record_id = ids.get(key)
         if record_id is not None:
             await session.execute(text(query), {"id": record_id})
+    for key in (
+        "dependent_magnitude",
+        "scoped_magnitude",
+        "unavailable_global_magnitude",
+        "magnitude",
+    ):
+        record_id = ids.get(key)
+        if record_id is not None:
+            await session.execute(
+                text("DELETE FROM public.magnitud_derivada WHERE magnitud_derivada_id=:id"),
+                {"id": record_id},
+            )
     await session.commit()
 
 
@@ -209,24 +220,64 @@ async def test_admin_financial_writes_compile_formulas_and_audit_atomically(
             ids["magnitude"] = UUID(created_magnitude.json()["id"])
             assert created_magnitude.json()["formula_validada"] is True
 
-            created_indicator = await admin.post(
-                f"{_CATALOG}/indicators",
+            dependent_code = f"ROADMAP_DEP_{suffix}"
+            created_dependent = await admin.post(
+                f"{_CATALOG}/magnitudes",
                 json={
-                    "codigo": f"ROADMAP_IND_{suffix}",
-                    "factor": "LIQUIDEZ",
-                    "nombre": "Indicador compilado",
-                    "formula": "ACTIVO_CORRIENTE / PASIVO_CORRIENTE",
-                    "version_formula": "1.0",
-                    "umbral_bueno": 2,
-                    "umbral_regular": 1,
-                    "mejor_si_mayor": True,
+                    "codigo": dependent_code,
+                    "nombre": "Magnitud dependiente",
+                    "expresion": f"ROADMAP_MAG_{suffix} + 1",
+                    "version": "1.0",
                     "activo": True,
                 },
+                headers=headers,
+            )
+            assert created_dependent.status_code == 201, created_dependent.text
+            ids["dependent_magnitude"] = UUID(created_dependent.json()["id"])
+            cyclic_update = await admin.put(
+                f"{_CATALOG}/magnitudes/{ids['magnitude']}",
+                json={
+                    "codigo": f"ROADMAP_MAG_{suffix}",
+                    "nombre": "Magnitud compilada",
+                    "expresion": f"{dependent_code} + 1",
+                    "version": "1.1",
+                    "descripcion": "Magnitud temporal de integración.",
+                    "activo": True,
+                },
+                headers=headers,
+            )
+            assert cyclic_update.status_code == 422
+            assert cyclic_update.json()["error"]["code"] == "ADMIN_FINANCIAL_FORMULA_INVALID"
+
+            indicator_payload = {
+                "codigo": f"ROADMAP_IND_{suffix}",
+                "factor": "LIQUIDEZ",
+                "nombre": "Indicador compilado",
+                "formula": "ACTIVO_CORRIENTE / PASIVO_CORRIENTE",
+                "version_formula": "1.0",
+                "umbral_bueno": 2,
+                "umbral_regular": 1,
+                "mejor_si_mayor": True,
+                "activo": True,
+            }
+            created_indicator = await admin.post(
+                f"{_CATALOG}/indicators",
+                json=indicator_payload,
                 headers=headers,
             )
             assert created_indicator.status_code == 201, created_indicator.text
             ids["indicator"] = UUID(created_indicator.json()["id"])
             assert created_indicator.json()["formula_validada"] is True
+            unversioned_definition_change = await admin.put(
+                f"{_CATALOG}/indicators/{ids['indicator']}",
+                json={**indicator_payload, "formula": "EFECTIVO / 10"},
+                headers=headers,
+            )
+            assert unversioned_definition_change.status_code == 409
+            assert (
+                unversioned_definition_change.json()["error"]["code"]
+                == "ADMIN_FINANCIAL_VERSION_REQUIRED"
+            )
 
             created_cluster_concept = await admin.post(
                 f"{_CATALOG}/cluster-concepts",
@@ -239,6 +290,42 @@ async def test_admin_financial_writes_compile_formulas_and_audit_atomically(
             )
             assert created_cluster_concept.status_code == 201, created_cluster_concept.text
             ids["cluster_concept"] = UUID(created_cluster_concept.json()["id"])
+
+            sector_input_code = concept_payload["codigo"]
+            unavailable_global_magnitude = await admin.post(
+                f"{_CATALOG}/magnitudes",
+                json={
+                    "codigo": f"ROADMAP_GLOBAL_{suffix}",
+                    "nombre": "No disponible de forma global",
+                    "expresion": f"{sector_input_code} + 1",
+                    "version": "1.0",
+                    "activo": True,
+                },
+                headers=headers,
+            )
+            if unavailable_global_magnitude.status_code == 201:
+                ids["unavailable_global_magnitude"] = UUID(
+                    unavailable_global_magnitude.json()["id"]
+                )
+            assert unavailable_global_magnitude.status_code == 422
+            assert (
+                unavailable_global_magnitude.json()["error"]["code"]
+                == "ADMIN_FINANCIAL_FORMULA_INVALID"
+            )
+            scoped_magnitude = await admin.post(
+                f"{_CATALOG}/magnitudes",
+                json={
+                    "cluster_id": str(cluster_id),
+                    "codigo": f"ROADMAP_SCOPED_{suffix}",
+                    "nombre": "Disponible en el sector",
+                    "expresion": f"{sector_input_code} + 1",
+                    "version": "1.0",
+                    "activo": True,
+                },
+                headers=headers,
+            )
+            assert scoped_magnitude.status_code == 201, scoped_magnitude.text
+            ids["scoped_magnitude"] = UUID(scoped_magnitude.json()["id"])
 
             created_cluster_indicator = await admin.post(
                 f"{_CATALOG}/cluster-indicators",

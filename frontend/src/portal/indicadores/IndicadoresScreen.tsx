@@ -21,11 +21,11 @@ import { formatPeriodo } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { vigentesPorPeriodo } from '@/portal/financiero/viz-model'
 import { diagnosticoTour } from '@/portal/data/semilla-indicadores'
-import { BulletIndicator, SmallMultiples, formatValor } from '@/portal/viz'
+import { BulletIndicator, SmallMultiples } from '@/portal/viz'
 import { SeverityIcon } from '@/portal/components/SeverityIcon'
 import { Card } from '@/portal/components/Card'
 import { SaludFinancieraCard } from './SaludFinancieraCard'
-import { numeroDe, semaforoDe, umbralesDe, unidadViz } from './viz-model'
+import { indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroDe, umbralesDe, unidadViz } from './viz-model'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
 
 const ESPECIALIDAD_POR_FACTOR: Record<FactorIndicador, string> = {
@@ -237,19 +237,7 @@ export function IndicadoresScreen() {
   const indicadores = isReadOnlyTour
     ? indicadoresTour
     : persistedRows !== null && persistedRows !== undefined
-    ? persistedRows.flatMap((row) => {
-        const local = indicadoresLocales.find((item) => item.codigo === row.codigo)
-        if (!local) return []
-        const valor = row.valor === null ? null : Number(row.valor)
-        const valorFormateado = valor === null ? (row.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato') : formatValor(valor, unidadViz(row.unidad))
-        return [{
-          ...local,
-          valor,
-          valorFormateado,
-          semaforo: semaforoDe(row.valor, row.semaforo, row.estado_calculo),
-          nombre: row.nombre,
-        }]
-      })
+    ? persistedRows.map(indicadorDesdeSnapshot)
     : indicadoresTour
   const principales = codigosPrincipales
     .map((codigo) => indicadores.find((i) => i.codigo === codigo))
@@ -259,7 +247,7 @@ export function IndicadoresScreen() {
   const comparacion = comparacionPersistida?.key === comparisonKey ? comparacionPersistida.value : null
   const valorAnterior = (codigo: string): number | null => {
     const fila = comparacion?.indicadores.find((row) => row.codigo === codigo)
-    return fila ? numeroDe(fila.a.valor) : null
+    return fila?.comparable ? numeroDe(fila.a.valor) : null
   }
   const diagnosticoVisible = isReadOnlyTour
     ? diagnosticoTour(empresaActiva.id, registro.periodo, indicadores)
@@ -353,9 +341,15 @@ export function IndicadoresScreen() {
         </button>
       </div>
 
+      {anterior && comparacion && (
+        <p className="-mt-3 text-[12px] text-ink-500">
+          La referencia de las variaciones es {formatPeriodo(comparacion.periodo_a.periodo)}.
+        </p>
+      )}
+
       <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {principales.map((i) => (
-          <li key={i.codigo}>
+          <li key={i.codigo} className="flex flex-col gap-1">
             <BulletIndicator
               codigo={i.codigo}
               nombre={i.nombre}
@@ -365,6 +359,24 @@ export function IndicadoresScreen() {
               umbrales={umbralesDe(i.codigo, filaPersistida(i.codigo))}
               anterior={anterior ? valorAnterior(i.codigo) : null}
             />
+            {filaPersistida(i.codigo) && (
+              <details className="rounded-lg px-2 py-1 text-[11px] text-ink-500">
+                <summary className="cursor-pointer font-medium">
+                  Regla usada · v{filaPersistida(i.codigo)?.version_formula}
+                </summary>
+                <p className="mt-1 break-words">Fórmula: {filaPersistida(i.codigo)?.formula || 'No disponible en el historial'}</p>
+                <p>
+                  Referencia del semáforo: {umbralesDe(i.codigo, filaPersistida(i.codigo))
+                    ? 'la guardada con este cierre'
+                    : 'no disponible para este cierre'}
+                </p>
+                <p>
+                  Corte: {filaPersistida(i.codigo)?.fecha_corte
+                    ? formatPeriodo(filaPersistida(i.codigo)!.fecha_corte!)
+                    : 'no disponible'}
+                </p>
+              </details>
+            )}
           </li>
         ))}
       </ul>
@@ -389,7 +401,13 @@ export function IndicadoresScreen() {
               codigo: i.codigo,
               nombre: i.nombre,
               unidad: unidadViz(i.unidad),
-              valores: historial.map((r) => numeroDe(r.indicadores.find((x) => x.codigo === i.codigo)?.valor)),
+              valores: historial.map((r) => {
+                const referencia = filaPersistida(i.codigo)
+                const snapshot = r.indicadores.find((x) => x.codigo === i.codigo)
+                return referencia && snapshot && mismaDefinicionIndicador(referencia, snapshot)
+                  ? numeroDe(snapshot.valor)
+                  : null
+              }),
             }))}
           />
         )}

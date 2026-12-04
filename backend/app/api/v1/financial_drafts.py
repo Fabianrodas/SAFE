@@ -24,8 +24,10 @@ from app.modules.finance.drafts import (
 )
 from app.modules.finance.indicators import get_persisted_indicators
 from app.modules.finance.main_indicators import (
+    FinancialIndicatorCatalogResponse,
     MainIndicatorsRequest,
     MainIndicatorsResponse,
+    get_company_financial_indicator_catalog,
     get_main_indicators,
     save_main_indicators,
 )
@@ -245,6 +247,19 @@ async def post_confirm_financial_record(
     )
     await uow.commit()
     return result
+
+
+@router.get(
+    "/companies/{company_id}/financial-indicator-catalog",
+    response_model=FinancialIndicatorCatalogResponse,
+    summary="Consultar los indicadores activos para el sector de la empresa",
+)
+async def read_company_financial_indicator_catalog(
+    company_id: UUID, uow: Uow, authenticated: CurrentSession
+) -> FinancialIndicatorCatalogResponse:
+    return await get_company_financial_indicator_catalog(
+        uow.session, authenticated.user_id, company_id
+    )
 
 
 @router.get(

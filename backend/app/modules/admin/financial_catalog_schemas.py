@@ -84,7 +84,9 @@ class AdminFinancialIndicatorWrite(_FinancialWrite):
     unidad: str | None = Field(default=None, max_length=30)
     fuente: str | None = Field(default=None, max_length=2000)
     fase: str = Field(default="MVP", min_length=1, max_length=20)
-    version_formula: str = Field(default="1.0", min_length=1, max_length=30)
+    version_formula: str = Field(
+        default="1.0", min_length=1, max_length=30, pattern=r"^\d+(?:\.\d+)*$"
+    )
     peso_salud_financiera: Decimal | None = Field(default=None, ge=0, le=1)
     umbral_bueno: Decimal | None = None
     umbral_regular: Decimal | None = None

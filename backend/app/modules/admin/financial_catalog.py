@@ -27,6 +27,7 @@ from app.modules.admin.financial_catalog_schemas import (
 from app.modules.finance.indicators import (
     FINANCIAL_INPUT_CODES,
     FormulaSyntaxError,
+    _select_applicable_magnitudes,
     compile_financial_formula,
 )
 
@@ -268,25 +269,35 @@ async def list_admin_financial_catalog(session: AsyncSession) -> dict[str, Any]:
     return catalog
 
 
-async def _formula_symbols(session: AsyncSession) -> set[str]:
+async def _formula_symbols(
+    session: AsyncSession, cluster_id: UUID | None, *, include_magnitudes: bool = True
+) -> set[str]:
     concepts = (
         await session.execute(
             text(
-                "SELECT codigo FROM public.concepto_financiero "
-                "WHERE activo AND tipo_dato IN ('NUMERICO','PORCENTAJE','ENTERO')"
-            )
+                "SELECT concept.codigo FROM public.concepto_financiero concept "
+                "LEFT JOIN public.cluster_concepto_financiero assignment "
+                "ON assignment.concepto_financiero_id=concept.concepto_financiero_id "
+                "AND assignment.cluster_id=CAST(:cluster_id AS uuid) "
+                "WHERE concept.activo AND concept.tipo_dato IN "
+                "('NUMERICO','PORCENTAJE','ENTERO') AND "
+                "(concept.es_universal OR assignment.cluster_concepto_id IS NOT NULL)"
+            ),
+            {"cluster_id": cluster_id},
         )
     ).scalars()
-    magnitudes = (
-        await session.execute(
-            text("SELECT codigo FROM public.magnitud_derivada WHERE activo AND formula_validada")
+    magnitude_codes: set[str] = set()
+    if include_magnitudes:
+        result = await session.execute(
+            text(
+                "SELECT codigo FROM public.magnitud_derivada "
+                "WHERE activo AND formula_validada "
+                "AND (cluster_id IS NULL OR cluster_id=CAST(:cluster_id AS uuid))"
+            ),
+            {"cluster_id": cluster_id},
         )
-    ).scalars()
-    return (
-        set(FINANCIAL_INPUT_CODES)
-        | {str(code) for code in concepts}
-        | {str(code) for code in magnitudes}
-    )
+        magnitude_codes = {str(code) for code in result.scalars().all()}
+    return set(FINANCIAL_INPUT_CODES) | {str(code) for code in concepts} | magnitude_codes
 
 
 async def _compile_for_publication(
@@ -294,6 +305,7 @@ async def _compile_for_publication(
     expression: str,
     *,
     target_code: str | None = None,
+    cluster_id: UUID | None = None,
 ) -> None:
     try:
         symbols = compile_financial_formula(expression)
@@ -309,7 +321,7 @@ async def _compile_for_publication(
         ) from exc
     if target_code and target_code in symbols:
         symbols = frozenset((*symbols, "__SELF_REFERENCE__"))
-    unknown = set(symbols) - await _formula_symbols(session)
+    unknown = set(symbols) - await _formula_symbols(session, cluster_id)
     if "__SELF_REFERENCE__" in unknown or unknown:
         raise UnprocessableError(
             "ADMIN_FINANCIAL_FORMULA_INVALID",
@@ -321,6 +333,105 @@ async def _compile_for_publication(
                 ]
             },
         )
+
+
+def _version_parts(version: str) -> tuple[int, ...]:
+    parts = [int(part) for part in version.split(".")]
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def _dependency_graph_is_acyclic(graph: dict[str, set[str]]) -> bool:
+    state: dict[str, int] = {}
+
+    def visit(code: str) -> bool:
+        if state.get(code) == 1:
+            return False
+        if state.get(code) == 2:
+            return True
+        state[code] = 1
+        if any(not visit(dependency) for dependency in graph[code]):
+            return False
+        state[code] = 2
+        return True
+
+    return all(visit(code) for code in graph)
+
+
+async def _validate_magnitude_dependency_graph(
+    session: AsyncSession,
+    candidate: dict[str, Any],
+    *,
+    record_id: UUID | None,
+) -> None:
+    rows = (
+        (
+            await session.execute(
+                text(
+                    "SELECT magnitud_derivada_id AS id,codigo,expresion AS expression,version,"
+                    "cluster_id "
+                    "FROM public.magnitud_derivada WHERE activo AND formula_validada"
+                )
+            )
+        )
+        .mappings()
+        .all()
+    )
+    magnitudes = [dict(row) for row in rows if record_id is None or row["id"] != record_id]
+    if candidate["activo"]:
+        magnitudes.append(
+            {
+                "id": record_id,
+                "codigo": candidate["codigo"],
+                "expression": candidate["expresion"],
+                "version": candidate["version"],
+                "cluster_id": candidate["cluster_id"],
+            }
+        )
+
+    base_symbols = await _formula_symbols(session, None, include_magnitudes=False)
+    scopes = {row["cluster_id"] for row in magnitudes if row["cluster_id"] is not None}
+    active_clusters = (
+        await session.execute(text("SELECT cluster_id FROM public.cluster_industria WHERE activo"))
+    ).scalars()
+    scopes.update(active_clusters)
+    if not scopes:
+        scopes.add(None)
+
+    for scope in scopes:
+        definitions = _select_applicable_magnitudes(
+            [row for row in magnitudes if row["cluster_id"] is None or row["cluster_id"] == scope],
+            scope,
+        )
+        by_code = {str(row["codigo"]): row for row in definitions}
+        if set(by_code) & base_symbols:
+            raise UnprocessableError(
+                "ADMIN_FINANCIAL_FORMULA_INVALID",
+                "La fórmula contiene referencias que no se pueden resolver.",
+                field_errors={"codigo": ["El código ya identifica un dato financiero de entrada."]},
+            )
+        graph: dict[str, set[str]] = {}
+        available = await _formula_symbols(session, scope)
+        available.update(by_code)
+        for code, definition in by_code.items():
+            references = set(compile_financial_formula(str(definition["expression"])))
+            if references - available:
+                raise UnprocessableError(
+                    "ADMIN_FINANCIAL_FORMULA_INVALID",
+                    "La fórmula contiene referencias que no se pueden resolver para este sector.",
+                    field_errors={
+                        "formula": ["La fórmula usa un dato no disponible en este sector."]
+                    },
+                )
+            graph[code] = references & set(by_code)
+
+        if not _dependency_graph_is_acyclic(graph):
+            raise UnprocessableError(
+                "ADMIN_FINANCIAL_FORMULA_INVALID",
+                "La fórmula crea una dependencia circular entre magnitudes.",
+                field_errors={"formula": ["Cambia una de las fórmulas que forman el ciclo."]},
+            )
 
 
 async def _exists(session: AsyncSession, query: str, values: dict[str, Any]) -> bool:
@@ -362,7 +473,7 @@ async def _validate_references(
         checks.append(
             (
                 "SELECT EXISTS(SELECT 1 FROM public.indicador "
-                "WHERE indicador_id=:id AND activo AND formula_validada)",
+                "WHERE indicador_id=:id AND formula_validada)",
                 {"id": values["indicador_id"]},
                 "indicador_id",
             )
@@ -401,15 +512,23 @@ async def _validate_formula_references(
     session: AsyncSession,
     collection: FinancialCollection,
     values: dict[str, Any],
+    *,
+    record_id: UUID | None = None,
 ) -> None:
     spec = _SPECS[collection]
     if spec.formula_field is None:
         return
     target_code = str(values["codigo"]) if collection == "magnitudes" else None
+    cluster_id = values.get("cluster_id") if collection == "magnitudes" else None
     await _compile_for_publication(
-        session, str(values[spec.formula_field]), target_code=target_code
+        session,
+        str(values[spec.formula_field]),
+        target_code=target_code,
+        cluster_id=cluster_id,
     )
     values["formula_validada"] = True
+    if collection == "magnitudes":
+        await _validate_magnitude_dependency_graph(session, values, record_id=record_id)
 
 
 async def _ensure_formula_dependencies_survive(
@@ -565,7 +684,26 @@ async def update_admin_financial_record(
         )
     _validate_concept_storage_type(collection, values)
     await _validate_references(session, collection, values)
-    await _validate_formula_references(session, collection, values)
+    version_field = {"magnitudes": "version", "indicators": "version_formula"}.get(collection)
+    formula_field = spec.formula_field
+    definition_changed = formula_field is not None and previous.get(formula_field) != values.get(
+        formula_field
+    )
+    if collection == "indicators" and previous.get("unidad") != values.get("unidad"):
+        definition_changed = True
+    if definition_changed and version_field is not None:
+        try:
+            version_increased = _version_parts(str(values[version_field])) > _version_parts(
+                str(previous[version_field])
+            )
+        except ValueError:
+            version_increased = False
+        if not version_increased:
+            raise ConflictError(
+                "ADMIN_FINANCIAL_VERSION_REQUIRED",
+                "Aumenta la versión para registrar un cambio de fórmula o unidad.",
+            )
+    await _validate_formula_references(session, collection, values, record_id=record_id)
     await _ensure_formula_dependencies_survive(session, collection, previous, values)
     after_values = dict(values)
     if spec.formula_field:

@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCompanyFinancialIndicatorHistory, getCompanyFinancialIndicators, getCompanyFinancialRecordComparison, getMyFinancialRecords } from '@/api/public'
+import { getCompanyDiagnostic, getCompanyFinancialIndicatorHistory, getCompanyFinancialIndicators, getCompanyFinancialRecordComparison, getMyFinancialRecords } from '@/api/public'
 import { registrosFinancierosSemilla } from '@/portal/data/semilla-portal'
 import { IndicadoresScreen } from './IndicadoresScreen'
 
-const portal = vi.hoisted(() => ({ tour: false, records: {} as Record<string, never[]> }))
+const portal = vi.hoisted(() => ({ tour: false, records: {} as Record<string, never[]>, principales: [] as string[] }))
 
 vi.mock('@/portal/PortalDataContext', () => ({
   usePortalData: () => ({
@@ -18,11 +18,12 @@ vi.mock('@/portal/PortalDataContext', () => ({
 }))
 
 vi.mock('./useIndicadoresPrincipales', () => ({
-  useIndicadoresPrincipales: () => ({ codigos: [] }),
+  useIndicadoresPrincipales: () => ({ codigos: portal.principales }),
 }))
 
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
+  getCompanyDiagnostic: vi.fn(),
   getMyFinancialRecords: vi.fn(),
   getCompanyFinancialIndicatorHistory: vi.fn(),
   getCompanyFinancialIndicators: vi.fn(),
@@ -34,6 +35,8 @@ describe('IndicadoresScreen', () => {
     vi.clearAllMocks()
     portal.tour = false
     portal.records = registrosFinancierosSemilla as unknown as Record<string, never[]>
+    portal.principales = []
+    vi.mocked(getCompanyDiagnostic).mockRejectedValue(new Error('No hay diagnóstico para esta prueba'))
     vi.mocked(getMyFinancialRecords).mockResolvedValue([])
     vi.mocked(getCompanyFinancialIndicatorHistory).mockResolvedValue([])
     vi.mocked(getCompanyFinancialIndicators).mockResolvedValue([])
@@ -66,5 +69,54 @@ describe('IndicadoresScreen', () => {
     expect(getCompanyFinancialIndicatorHistory).not.toHaveBeenCalled()
     expect(getCompanyFinancialIndicators).not.toHaveBeenCalled()
     expect(getCompanyFinancialRecordComparison).not.toHaveBeenCalled()
+  })
+
+  it('muestra un indicador sectorial guardado aunque el catálogo local no lo conozca', async () => {
+    const recordId = '00000000-0000-4000-8000-000000000003'
+    portal.principales = ['SECTOR_CAJA']
+    vi.mocked(getMyFinancialRecords).mockResolvedValue([{
+      id: recordId,
+      empresa_id: 'company-1',
+      periodo: '2026-10-01',
+      version: 1,
+      estado: 'VIGENTE',
+      cluster: 'TRANSPORTE',
+      utilidad_neta: '0',
+      descuadre_balance: '0',
+      balance_cuadrado: true,
+      observaciones: null,
+      valores: {},
+      periodo_cerrado: true,
+      sin_actividad: false,
+      cierre_completo: true,
+      calidad_datos: 'CIERRE_CONFIRMADO',
+    }])
+    vi.mocked(getCompanyFinancialIndicators).mockResolvedValue([{
+      id: 'indicator-result-2',
+      registro_financiero_id: recordId,
+      codigo: 'SECTOR_CAJA',
+      factor: 'LIQUIDEZ',
+      nombre: 'Liquidez propia del sector',
+      descripcion: 'Efectivo frente a gastos.',
+      unidad: 'VECES',
+      valor: '2.5',
+      semaforo: 'VERDE',
+      estado_calculo: 'CALCULADO',
+      version_formula: '2.0',
+      formula: 'EFECTIVO / GASTOS_OPERATIVOS',
+      magnitudes: [],
+      umbral_bueno: '2',
+      umbral_regular: '1',
+      mejor_si_mayor: true,
+      metadata_snapshot_completa: true,
+      fecha_corte: '2026-10-01',
+    }])
+
+    render(<MemoryRouter><IndicadoresScreen /></MemoryRouter>)
+
+    await waitFor(() => expect(getCompanyFinancialIndicators).toHaveBeenCalledWith('company-1', recordId))
+    expect(screen.getByRole('heading', { name: 'Liquidez propia del sector' })).toBeInTheDocument()
+    expect(screen.getByText('2,50 veces')).toBeInTheDocument()
+    expect(screen.getByText('Regla usada · v2.0')).toBeInTheDocument()
   })
 })

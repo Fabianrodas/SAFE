@@ -181,6 +181,8 @@ async def test_financial_export_contains_persisted_values_and_indicators(
         assert isinstance(record["utilidad_neta"], str)
         assert isinstance(record["valores"], dict)
         assert isinstance(record["indicadores"], list)
+        liquidity = next(item for item in record["indicadores"] if item["codigo"] == "LIQ_01")
+        assert liquidity["umbral_bueno"] == "1.500000"
     finally:
         await _cleanup_confirmed(db_session, company_id)
         await _cleanup_registration(db_session, user_id, company_id)

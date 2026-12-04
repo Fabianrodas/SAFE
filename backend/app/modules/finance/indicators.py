@@ -325,7 +325,7 @@ async def _record_variables(session: AsyncSession, record_id: UUID) -> dict[str,
 
 
 def _select_applicable_magnitudes(
-    magnitudes: Sequence[Mapping[Any, Any]], cluster_id: UUID
+    magnitudes: Sequence[Mapping[Any, Any]], cluster_id: UUID | None
 ) -> list[Mapping[Any, Any]]:
     """Keep one definition per code, preferring the matching cluster override."""
     selected: dict[str, Mapping[Any, Any]] = {}
@@ -346,9 +346,32 @@ def _select_applicable_magnitudes(
     return [selected[code] for code in sorted(selected)]
 
 
+def _select_applicable_indicators(
+    indicators: Sequence[Mapping[Any, Any]],
+    assignments: Sequence[Mapping[Any, Any]],
+    cluster_id: UUID,
+) -> list[Mapping[Any, Any]]:
+    """Apply an exact sector override, falling back to the global catalog."""
+    by_indicator_and_cluster = {
+        (str(row["indicador_id"]), str(row["cluster_id"])): row for row in assignments
+    }
+    applicable: list[dict[str, Any]] = []
+    for indicator in indicators:
+        if not bool(indicator["formula_validada"]):
+            continue
+        assignment = by_indicator_and_cluster.get((str(indicator["indicador_id"]), str(cluster_id)))
+        active = bool(assignment["activo"]) if assignment is not None else bool(indicator["activo"])
+        if not active:
+            continue
+        row = dict(indicator)
+        row["es_principal"] = bool(assignment["es_principal"]) if assignment is not None else False
+        applicable.append(row)
+    return sorted(applicable, key=lambda row: (str(row["factor"]), str(row["codigo"])))
+
+
 async def _catalog(
     session: AsyncSession, cluster_id: UUID
-) -> tuple[list[Mapping[Any, Any]], list[RowMapping]]:
+) -> tuple[list[Mapping[Any, Any]], list[Mapping[Any, Any]]]:
     magnitudes = (
         (
             await session.execute(
@@ -369,15 +392,31 @@ async def _catalog(
             await session.execute(
                 text(
                     "SELECT indicador_id,codigo,factor::text AS factor,nombre,formula,unidad,"
-                    "version_formula,umbral_bueno,umbral_regular,mejor_si_mayor "
-                    "FROM public.indicador WHERE activo AND formula_validada ORDER BY factor,codigo"
+                    "descripcion,version_formula,umbral_bueno,umbral_regular,mejor_si_mayor,"
+                    "activo,formula_validada "
+                    "FROM public.indicador WHERE formula_validada ORDER BY factor,codigo"
                 )
             )
         )
         .mappings()
         .all()
     )
-    return _select_applicable_magnitudes(magnitudes, cluster_id), list(indicators)
+    assignments = (
+        (
+            await session.execute(
+                text(
+                    "SELECT indicador_id,cluster_id,es_principal,activo "
+                    "FROM public.cluster_indicador"
+                )
+            )
+        )
+        .mappings()
+        .all()
+    )
+    return (
+        _select_applicable_magnitudes(magnitudes, cluster_id),
+        _select_applicable_indicators(indicators, assignments, cluster_id),
+    )
 
 
 def _resolve_variables(
@@ -385,7 +424,14 @@ def _resolve_variables(
 ) -> tuple[dict[str, Decimal], list[dict[str, str]]]:
     values = dict(base)
     pending = list(magnitudes)
-    snapshots: list[dict[str, str]] = []
+    snapshots = [
+        {
+            "codigo": str(magnitude["codigo"]),
+            "version": str(magnitude["version"]),
+            "expresion": str(magnitude["expresion"]),
+        }
+        for magnitude in magnitudes
+    ]
     while pending:
         progress = False
         for magnitude in pending[:]:
@@ -398,13 +444,6 @@ def _resolve_variables(
                 code = str(magnitude["codigo"])
                 if code not in values:
                     values[code] = value
-                snapshots.append(
-                    {
-                        "codigo": code,
-                        "version": str(magnitude["version"]),
-                        "expresion": expression,
-                    }
-                )
                 pending.remove(magnitude)
                 progress = True
         if not progress:
@@ -414,7 +453,7 @@ def _resolve_variables(
     return values, snapshots
 
 
-def _traffic_light(value: Decimal | None, indicator: RowMapping) -> str | None:
+def _traffic_light(value: Decimal | None, indicator: Mapping[Any, Any]) -> str | None:
     if value is None:
         return "NO_DISPONIBLE"
     good = indicator["umbral_bueno"]
@@ -460,6 +499,12 @@ async def calculate_and_persist_indicators(
     base = await _record_variables(session, record_id)
     magnitudes, indicators = await _catalog(session, cluster_id)
     variables, derived_snapshot = _resolve_variables(base, magnitudes)
+    period = await session.scalar(
+        text(
+            "SELECT periodo FROM public.registro_financiero WHERE registro_financiero_id=:record_id"
+        ),
+        {"record_id": record_id},
+    )
     results: list[dict[str, object]] = []
     for indicator in indicators:
         expression = str(indicator["formula"])
@@ -469,9 +514,12 @@ async def calculate_and_persist_indicators(
             text(
                 "INSERT INTO public.resultado_indicador "
                 "(registro_financiero_id,indicador_id,valor,semaforo,interpretacion,version_formula,"
-                "formula_snapshot,magnitudes_snapshot,estado_calculo) "
+                "formula_snapshot,magnitudes_snapshot,estado_calculo,factor_snapshot,nombre_snapshot,"
+                "descripcion_snapshot,unidad_snapshot,umbral_bueno_snapshot,"
+                "umbral_regular_snapshot,mejor_si_mayor_snapshot,metadata_snapshot_completa) "
                 "VALUES (:record_id,:indicator_id,:value,CAST(:semaforo AS public.semaforo_enum),"
-                ":interpretacion,:version,:formula,CAST(:magnitudes AS jsonb),:calculation_status) "
+                ":interpretacion,:version,:formula,CAST(:magnitudes AS jsonb),:calculation_status,"
+                ":factor,:name,:description,:unit,:good,:regular,:direction,true) "
                 "RETURNING resultado_indicador_id"
             ),
             {
@@ -483,6 +531,13 @@ async def calculate_and_persist_indicators(
                 "version": indicator["version_formula"],
                 "formula": expression,
                 "magnitudes": json.dumps(derived_snapshot),
+                "factor": indicator["factor"],
+                "name": indicator["nombre"],
+                "description": indicator["descripcion"],
+                "unit": indicator["unidad"],
+                "good": indicator["umbral_bueno"],
+                "regular": indicator["umbral_regular"],
+                "direction": indicator["mejor_si_mayor"],
                 "calculation_status": calculation_status,
             },
         )
@@ -493,6 +548,7 @@ async def calculate_and_persist_indicators(
                 "codigo": str(indicator["codigo"]),
                 "factor": str(indicator["factor"]),
                 "nombre": str(indicator["nombre"]),
+                "descripcion": indicator["descripcion"],
                 "unidad": indicator["unidad"],
                 "valor": value,
                 "semaforo": semaforo,
@@ -500,6 +556,8 @@ async def calculate_and_persist_indicators(
                 "version_formula": str(indicator["version_formula"]),
                 "formula": expression,
                 "magnitudes": derived_snapshot,
+                "metadata_snapshot_completa": True,
+                "fecha_corte": period.isoformat() if period is not None else None,
                 **_thresholds(indicator),
             }
         )
@@ -522,12 +580,15 @@ def _result_response(row: RowMapping) -> dict[str, object]:
         "factor": str(row["factor"]),
         "nombre": str(row["nombre"]),
         "unidad": row["unidad"],
+        "descripcion": row["descripcion"],
         "valor": row["valor"],
         "semaforo": str(row["semaforo"]),
         "estado_calculo": str(row["estado_calculo"]),
         "version_formula": str(row["version_formula"]),
         "formula": str(row["formula_snapshot"]),
         "magnitudes": row["magnitudes_snapshot"],
+        "metadata_snapshot_completa": bool(row["metadata_snapshot_completa"]),
+        "fecha_corte": row["fecha_corte"].isoformat() if row["fecha_corte"] is not None else None,
         **_thresholds(row),
     }
 
@@ -539,13 +600,29 @@ async def get_persisted_indicators(
         await session.execute(
             text(
                 "SELECT result.resultado_indicador_id,result.registro_financiero_id,"
-                "indicator.codigo,indicator.factor::text AS factor,indicator.nombre,"
-                "indicator.unidad,result.valor,result.semaforo::text AS semaforo,"
+                "indicator.codigo,"
+                "COALESCE(result.factor_snapshot,indicator.factor::text) AS factor,"
+                "COALESCE(result.nombre_snapshot,indicator.nombre) AS nombre,"
+                "CASE WHEN result.metadata_snapshot_completa THEN result.descripcion_snapshot "
+                "ELSE indicator.descripcion END AS descripcion,"
+                "CASE WHEN result.metadata_snapshot_completa THEN result.unidad_snapshot "
+                "ELSE indicator.unidad END AS unidad,result.valor,"
+                "result.semaforo::text AS semaforo,"
                 "result.estado_calculo,result.version_formula,result.formula_snapshot,"
-                "result.magnitudes_snapshot,indicator.umbral_bueno,indicator.umbral_regular,"
-                "indicator.mejor_si_mayor "
+                "result.magnitudes_snapshot,result.metadata_snapshot_completa,"
+                "record.periodo AS fecha_corte,"
+                "CASE WHEN result.metadata_snapshot_completa THEN "
+                "result.umbral_bueno_snapshot END "
+                "AS umbral_bueno,"
+                "CASE WHEN result.metadata_snapshot_completa THEN "
+                "result.umbral_regular_snapshot END "
+                "AS umbral_regular,"
+                "CASE WHEN result.metadata_snapshot_completa THEN "
+                "result.mejor_si_mayor_snapshot END "
+                "AS mejor_si_mayor "
                 "FROM public.resultado_indicador result "
                 "JOIN public.indicador indicator USING (indicador_id) "
+                "JOIN public.registro_financiero record USING (registro_financiero_id) "
                 "WHERE result.registro_financiero_id=:record_id "
                 "ORDER BY indicator.factor,indicator.codigo"
             ),

@@ -44,6 +44,12 @@ from tests.integration.api.test_collaborator_activation import (
 from tests.integration.api.test_collaborator_activation import _create_actor, _create_application
 from tests.integration.api.test_collaborator_profile import _PASSWORD, _cleanup, _create_identity
 from tests.integration.api.test_company_registration import _cleanup_registration
+from tests.integration.api.test_financial_confirmation import (
+    _active_close_values,
+    _cleanup_confirmed,
+    _confirm,
+    _save_draft,
+)
 from tests.integration.api.test_financial_drafts import _register_company
 
 _ADMIN_BROWSER_PASSWORD = "Test-Password-639!"  # noqa: S105 - disposable local browser actor only
@@ -302,6 +308,9 @@ async def run(
             tutorial_admin_email = tutorial_admin_secret = None
             application_admin_email = application_admin_secret = None
             company_user_id = company_id = service_id = None
+            sector_indicator_id = None
+            sector_indicator_code = None
+            sector_cluster_id = None
             company_ruc = tour_email = registration_ruc = None
             simulation_fixture_scenario_id: UUID | None = None
             simulation_fixture_code = f"SAFE_SIM_E2E_{uuid4().hex[:10].upper()}"
@@ -472,9 +481,74 @@ async def run(
 
                 company_user_id, company_email = await create_company_user(session)
                 async with api_client(settings) as company_client:
-                    company_id, _csrf = await _register_company(
+                    company_id, company_csrf = await _register_company(
                         session, company_client, company_email
                     )
+                    sector_cluster_id = await session.scalar(
+                        text(
+                            "SELECT activity.cluster_predeterminado_id "
+                            "FROM public.empresa company "
+                            "JOIN public.actividad_economica activity "
+                            "ON activity.actividad_economica_id=company.actividad_economica_id "
+                            "WHERE company.empresa_id=:id"
+                        ),
+                        {"id": company_id},
+                    )
+                    if sector_cluster_id is None:
+                        raise RuntimeError(
+                            "The company sector browser fixture was not provisioned."
+                        )
+                    sector_indicator_id = uuid4()
+                    sector_indicator_code = f"E2E_SECTOR_{sector_indicator_id.hex[:8].upper()}"
+                    sector_indicator_name = (
+                        f"Liquidez de prueba sectorial {sector_indicator_id.hex[:6].upper()}"
+                    )
+                    await session.execute(
+                        text(
+                            "INSERT INTO public.indicador "
+                            "(indicador_id,codigo,factor,nombre,descripcion,formula,formula_validada,"
+                            "interpretacion,unidad,fuente,fase,version_formula,peso_salud_financiera,"
+                            "activo,umbral_bueno,umbral_regular,mejor_si_mayor) VALUES "
+                            "(:id,:code,'LIQUIDEZ',:name,'Efectivo disponible frente a gastos.',"
+                            "'EFECTIVO / 10',true,'Más alto es mejor.','VECES','Fixture E2E','MVP',"
+                            "'1.0',0.2,false,8,4,true)"
+                        ),
+                        {
+                            "id": sector_indicator_id,
+                            "code": sector_indicator_code,
+                            "name": sector_indicator_name,
+                        },
+                    )
+                    await session.execute(
+                        text(
+                            "INSERT INTO public.cluster_indicador "
+                            "(cluster_id,indicador_id,es_principal,activo) "
+                            "VALUES (:cluster,:indicator,true,true)"
+                        ),
+                        {"cluster": sector_cluster_id, "indicator": sector_indicator_id},
+                    )
+                    await session.commit()
+                    close = await _save_draft(
+                        company_client,
+                        company_id,
+                        company_csrf,
+                        _active_close_values(),
+                        "2026-10-01",
+                    )
+                    if close.status_code != 200:
+                        raise RuntimeError(
+                            "The sector-indicator financial close fixture could not be saved."
+                        )
+                    confirmed = await _confirm(
+                        company_client,
+                        company_id,
+                        close.json()["id"],
+                        company_csrf,
+                    )
+                    if confirmed.status_code != 200:
+                        raise RuntimeError(
+                            "The sector-indicator financial close fixture could not be confirmed."
+                        )
                 company_ruc = await session.scalar(
                     text("SELECT ruc FROM public.empresa WHERE empresa_id=:id"),
                     {"id": company_id},
@@ -825,6 +899,8 @@ async def run(
                     SAFE_E2E_REGISTRATION_RUC=registration_ruc,
                     SAFE_E2E_COMPANY_EMAIL=company_email,
                     SAFE_E2E_COMPANY_PASSWORD=VALID_CREDENTIAL,
+                    SAFE_E2E_SECTOR_INDICATOR_CODE=sector_indicator_code,
+                    SAFE_E2E_SECTOR_INDICATOR_NAME=sector_indicator_name,
                     SAFE_E2E_TOUR_USER_EMAIL=tour_email,
                     SAFE_E2E_DRAFT_TUTORIAL_TITLE=draft_tutorial_title,
                     SAFE_E2E_ACTIVATION_EMAIL=activation_email,
@@ -983,6 +1059,26 @@ async def run(
                             await session.commit()
                         if company_id is not None:
                             await _delete_company_simulations(session, UUID(company_id))
+                        if company_id is not None:
+                            await _cleanup_confirmed(session, company_id)
+                        if sector_indicator_id is not None:
+                            if company_id is not None:
+                                await session.execute(
+                                    text(
+                                        "DELETE FROM public.indicador_principal_empresa "
+                                        "WHERE empresa_id=:company_id"
+                                    ),
+                                    {"company_id": company_id},
+                                )
+                            await session.execute(
+                                text("DELETE FROM public.cluster_indicador WHERE indicador_id=:id"),
+                                {"id": sector_indicator_id},
+                            )
+                            await session.execute(
+                                text("DELETE FROM public.indicador WHERE indicador_id=:id"),
+                                {"id": sector_indicator_id},
+                            )
+                            await session.commit()
                         if company_user_id is not None:
                             await _cleanup_registration(session, company_user_id, company_id)
                         if user_id is not None and application_id is not None:

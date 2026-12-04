@@ -13,10 +13,10 @@ import type { FactorIndicador, IndicadorCalculado, SemaforoIndicador } from '@/p
 import { calcularIndicadores } from '@/portal/financiero/calculo'
 import { formatPeriodo, periodoEsElegible } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
-import { DataTable, Sparkline, formatValor, type DataTableColumna } from '@/portal/viz'
+import { DataTable, Sparkline, type DataTableColumna } from '@/portal/viz'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { SEMAFORO_META } from '@/portal/viz/charts/semaforo-meta'
-import { FACTOR_LABEL, numeroDe, semaforoDe, umbralesDe, unidadViz } from './viz-model'
+import { FACTOR_LABEL, indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroDe, umbralesDe } from './viz-model'
 import { MiniBullet } from './MiniBullet'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
@@ -129,22 +129,7 @@ export function TodosIndicadoresScreen() {
         semaforo: 'NO_DISPONIBLE' as const,
       }))
     }
-    return persistidos.rows.flatMap((row) => {
-      const local = locales.find((item) => item.codigo === row.codigo)
-      if (!local) return []
-      const unavailable = row.valor === null
-      const value = unavailable ? null : Number(row.valor)
-      const formatted = unavailable
-        ? row.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato'
-        : formatValor(value, unidadViz(row.unidad))
-      return [{
-        ...local,
-        nombre: row.nombre,
-        valor: value,
-        valorFormateado: formatted,
-        semaforo: semaforoDe(row.valor, row.semaforo, row.estado_calculo),
-      }]
-    })
+    return persistidos.rows.map(indicadorDesdeSnapshot)
   }, [registro, persistidos, isReadOnlyTour])
 
   // Memoize filtrados with stable indicadores reference (MUST be unconditional, before early return)
@@ -180,20 +165,43 @@ export function TodosIndicadoresScreen() {
   const filasHistorial = historial?.companyId === empresaActiva.id
     ? [...historial.rows].filter((r) => r.estado === 'VIGENTE').sort((x, y) => x.periodo.localeCompare(y.periodo)).slice(-8)
     : []
-  const serie = (codigo: string) => filasHistorial.map((r) => numeroDe(r.indicadores.find((x) => x.codigo === codigo)?.valor))
   const filaGuardada = (codigo: string) => (persistidos?.recordId === registro.id ? persistidos.rows.find((r) => r.codigo === codigo) : undefined)
+  const serie = (codigo: string) => {
+    const referencia = filaGuardada(codigo)
+    return filasHistorial.map((record) => {
+      const snapshot = record.indicadores.find((item) => item.codigo === codigo)
+      if (!referencia || !snapshot || !mismaDefinicionIndicador(referencia, snapshot)) return null
+      return numeroDe(snapshot.valor)
+    })
+  }
 
   const columnas: DataTableColumna<Fila>[] = [
     {
       id: 'nombre',
       titulo: 'Indicador',
       valorOrden: (i) => i.nombre,
-      render: (i) => (
-        <span className="block min-w-[180px]">
-          <span className="block font-semibold text-ink-900">{i.nombre}</span>
-          <span className="text-[12px] text-ink-500">{FACTOR_LABEL[i.factor]}</span>
-        </span>
-      ),
+      render: (i) => {
+        const snapshot = filaGuardada(i.codigo)
+        const thresholds = umbralesDe(i.codigo, snapshot)
+        return (
+          <span className="block min-w-[180px]">
+            <span className="block font-semibold text-ink-900">{i.nombre}</span>
+            <span className="text-[12px] text-ink-500">{FACTOR_LABEL[i.factor]}</span>
+            {snapshot && (
+              <details className="mt-1 text-[11px] text-ink-500">
+                <summary className="cursor-pointer font-medium">Regla usada · v{snapshot.version_formula}</summary>
+                <span className="mt-1 block break-words">Fórmula: {snapshot.formula || 'No disponible en el historial'}</span>
+                <span className="block">
+                  Referencia del semáforo: {thresholds
+                    ? `${thresholds.mejorSiMayor ? 'saludable desde' : 'saludable hasta'} ${thresholds.bueno}; ${thresholds.mejorSiMayor ? 'riesgo bajo' : 'riesgo sobre'} ${thresholds.regular}`
+                    : 'no disponible en este cierre'}
+                </span>
+                <span className="block">Corte: {snapshot.fecha_corte ? formatPeriodo(snapshot.fecha_corte) : 'no disponible'}</span>
+              </details>
+            )}
+          </span>
+        )
+      },
     },
     {
       id: 'valor',

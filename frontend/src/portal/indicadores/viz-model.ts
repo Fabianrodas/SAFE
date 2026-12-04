@@ -1,7 +1,7 @@
 /** Adaptadores entre las respuestas de indicadores y los props de `@/portal/viz` (Persona B). */
-import type { CompanyDiagnostic, PersistedFinancialIndicator } from '@/api/public'
+import type { CompanyDiagnostic, FinancialIndicatorSnapshot, PersistedFinancialIndicator } from '@/api/public'
 import type { IndicadorCalculado } from '@/portal/types'
-import type { ConteoSemaforo, Factor, Semaforo, UnidadValor, Umbrales } from '@/portal/viz'
+import { formatValor, type ConteoSemaforo, type Factor, type Semaforo, type UnidadValor, type Umbrales } from '@/portal/viz'
 import { umbralesIndicador } from '@/portal/financiero/calculo'
 
 export const FACTORES: Factor[] = ['LIQUIDEZ', 'SOLVENCIA', 'GESTION', 'RENTABILIDAD']
@@ -51,6 +51,33 @@ export function semaforoDe(
   return valor === null || semaforo === null || !['VERDE', 'AMARILLO', 'ROJO'].includes(semaforo)
     ? 'NO_DISPONIBLE'
     : (semaforo as Semaforo)
+}
+
+/** Builds a view model from the immutable result, including indicators unknown to the frontend catalog. */
+export function indicadorDesdeSnapshot(row: FinancialIndicatorSnapshot): IndicadorCalculado {
+  const valor = numero(row.valor)
+  return {
+    codigo: row.codigo,
+    factor: row.factor,
+    nombre: row.nombre,
+    unidad: row.unidad,
+    valor,
+    valorFormateado: valor === null
+      ? row.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato'
+      : formatValor(valor, unidadViz(row.unidad)),
+    semaforo: semaforoDe(row.valor, row.semaforo, row.estado_calculo),
+    mejorSiMayor: row.mejor_si_mayor ?? false,
+  }
+}
+
+/** A value trend is meaningful only when both saved results used the same definition. */
+export function mismaDefinicionIndicador(a: FinancialIndicatorSnapshot, b: FinancialIndicatorSnapshot): boolean {
+  if (!a.metadata_snapshot_completa || !b.metadata_snapshot_completa) return false
+  const magnitudes = (rows: FinancialIndicatorSnapshot['magnitudes']) =>
+    [...rows].sort((left, right) => left.codigo.localeCompare(right.codigo))
+  return a.formula === b.formula
+    && a.unidad === b.unidad
+    && JSON.stringify(magnitudes(a.magnitudes)) === JSON.stringify(magnitudes(b.magnitudes))
 }
 
 /** Barras por factor a partir de `/diagnostic`: conteo por color y puntaje si está CALCULADO. */

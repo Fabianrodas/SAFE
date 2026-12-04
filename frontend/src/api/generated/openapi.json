@@ -1364,6 +1364,7 @@
             "default": "1.0",
             "maxLength": 30,
             "minLength": 1,
+            "pattern": "^\\d+(?:\\.\\d+)*$",
             "title": "Version Formula",
             "type": "string"
           }
@@ -7592,6 +7593,126 @@
           "valores"
         ],
         "title": "FinancialDraftRequest",
+        "type": "object"
+      },
+      "FinancialIndicatorCatalogItem": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "es_principal": {
+            "title": "Es Principal",
+            "type": "boolean"
+          },
+          "factor": {
+            "enum": [
+              "LIQUIDEZ",
+              "SOLVENCIA",
+              "GESTION",
+              "RENTABILIDAD"
+            ],
+            "title": "Factor",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "mejor_si_mayor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor Si Mayor"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "umbral_bueno": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Bueno"
+          },
+          "umbral_regular": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Regular"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "factor",
+          "nombre",
+          "descripcion",
+          "formula",
+          "unidad",
+          "version_formula",
+          "umbral_bueno",
+          "umbral_regular",
+          "mejor_si_mayor",
+          "es_principal"
+        ],
+        "title": "FinancialIndicatorCatalogItem",
+        "type": "object"
+      },
+      "FinancialIndicatorCatalogResponse": {
+        "properties": {
+          "indicadores": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialIndicatorCatalogItem"
+            },
+            "title": "Indicadores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "indicadores"
+        ],
+        "title": "FinancialIndicatorCatalogResponse",
         "type": "object"
       },
       "FinancialInputSchema": {
@@ -16739,6 +16860,49 @@
           }
         },
         "summary": "Confirmar un borrador como versión vigente",
+        "tags": [
+          "financial-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/financial-indicator-catalog": {
+      "get": {
+        "operationId": "read_company_financial_indicator_catalog_api_v1_companies__company_id__financial_indicator_catalog_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialIndicatorCatalogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consultar los indicadores activos para el sector de la empresa",
         "tags": [
           "financial-drafts"
         ]

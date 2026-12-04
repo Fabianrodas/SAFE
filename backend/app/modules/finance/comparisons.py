@@ -16,6 +16,27 @@ _PERCENTILES = (10, 25, 50, 75, 90)
 _RANK_QUANTUM = Decimal("0.001")
 
 
+def _discontinuity_reason(previous: dict[str, Any], current: dict[str, Any]) -> str | None:
+    if not previous["metadata_snapshot_completa"] or not current["metadata_snapshot_completa"]:
+        return "No se guardó toda la definición histórica para una comparación segura."
+    if (
+        previous["formula"] != current["formula"]
+        or previous["version_formula"] != current["version_formula"]
+        or previous["magnitudes"] != current["magnitudes"]
+    ):
+        return "La fórmula cambió entre periodos; los resultados no usan la misma metodología."
+    if previous["unidad"] != current["unidad"]:
+        return "La unidad cambió entre periodos; los resultados no se pueden restar."
+    if any(
+        previous[key] != current[key]
+        for key in ("umbral_bueno", "umbral_regular", "mejor_si_mayor")
+    ):
+        return (
+            "Cambió la referencia del semáforo; no se muestra una variación entre reglas distintas."
+        )
+    return None
+
+
 def estimate_percentile(value: Decimal, markers: list[Decimal]) -> tuple[Decimal | None, str]:
     """Interpolate a value within P10-P90; avoid extrapolating beyond samples."""
     if len(markers) != len(_PERCENTILES) or any(
@@ -110,15 +131,21 @@ async def compare_indicator_records(
         previous = by_code_a.get(code)
         if previous is None:
             continue
+        discontinuity = _discontinuity_reason(previous, current)
+        comparable = discontinuity is None
         value_a = Decimal(str(previous["valor"])) if previous["valor"] is not None else None
         value_b = Decimal(str(current["valor"])) if current["valor"] is not None else None
-        difference = value_b - value_a if value_a is not None and value_b is not None else None
+        difference = (
+            value_b - value_a
+            if comparable and value_a is not None and value_b is not None
+            else None
+        )
         percentage = (
             difference / abs(value_a)
             if difference is not None and value_a is not None and value_a != 0
             else None
         )
-        benchmark_row = benchmarks.get(code) if value_b is not None else None
+        benchmark_row = benchmarks.get(code) if comparable and value_b is not None else None
         benchmark: dict[str, Any] | None = None
         if benchmark_row is not None and value_b is not None:
             markers = [Decimal(str(benchmark_row[f"percentil_{rank}"])) for rank in _PERCENTILES]
@@ -143,12 +170,28 @@ async def compare_indicator_records(
                     "valor": str(value_a) if value_a is not None else None,
                     "semaforo": previous["semaforo"],
                     "estado_calculo": previous["estado_calculo"],
+                    "unidad": previous["unidad"],
+                    "version_formula": previous["version_formula"],
+                    "formula": previous["formula"],
+                    "umbral_bueno": previous["umbral_bueno"],
+                    "umbral_regular": previous["umbral_regular"],
+                    "mejor_si_mayor": previous["mejor_si_mayor"],
+                    "fecha_corte": previous["fecha_corte"],
                 },
                 "b": {
                     "valor": str(value_b) if value_b is not None else None,
                     "semaforo": current["semaforo"],
                     "estado_calculo": current["estado_calculo"],
+                    "unidad": current["unidad"],
+                    "version_formula": current["version_formula"],
+                    "formula": current["formula"],
+                    "umbral_bueno": current["umbral_bueno"],
+                    "umbral_regular": current["umbral_regular"],
+                    "mejor_si_mayor": current["mejor_si_mayor"],
+                    "fecha_corte": current["fecha_corte"],
                 },
+                "comparable": comparable,
+                "motivo_no_comparable": discontinuity,
                 "variacion": str(difference) if difference is not None else None,
                 "variacion_porcentual": str(percentage) if percentage is not None else None,
                 "benchmark": benchmark,

@@ -1,7 +1,7 @@
 """Persisted, versioned financial indicator results."""
 
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
@@ -165,6 +165,169 @@ async def test_confirmed_record_persists_formula_version_and_calculated_indicato
         await db_session.rollback()
     finally:
         await _cleanup_confirmed(db_session, company_id)
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+@pytest.mark.asyncio
+async def test_sector_indicator_overrides_are_used_for_a_confirmed_close(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    record_id: str | None = None
+    custom_indicator_id = uuid4()
+    disabled_indicator_id: UUID | None = None
+    cluster_id: UUID | None = None
+    try:
+        async with api_client(settings) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            await _use_services_cluster(db_session, company_id)
+            csrf = client.cookies.get("safe_csrf", csrf)
+
+            cluster_id = await db_session.scalar(
+                text(
+                    "SELECT activity.cluster_predeterminado_id "
+                    "FROM public.empresa company "
+                    "JOIN public.actividad_economica activity "
+                    "ON activity.actividad_economica_id=company.actividad_economica_id "
+                    "WHERE company.empresa_id=:id"
+                ),
+                {"id": company_id},
+            )
+            disabled_indicator_id = await db_session.scalar(
+                text("SELECT indicador_id FROM public.indicador WHERE codigo='LIQ_01'")
+            )
+            assert isinstance(cluster_id, UUID)
+            assert isinstance(disabled_indicator_id, UUID)
+            custom_code = f"SECTOR_{custom_indicator_id.hex[:8].upper()}"
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.indicador "
+                    "(indicador_id,codigo,factor,nombre,formula,formula_validada,unidad,"
+                    "version_formula,activo) VALUES (:id,:code,'LIQUIDEZ','Caja disponible',"
+                    "'EFECTIVO / 10',true,'VECES','1.0',false)"
+                ),
+                {"id": custom_indicator_id, "code": custom_code},
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.cluster_indicador "
+                    "(cluster_id,indicador_id,es_principal,activo) "
+                    "VALUES (:cluster,:indicator,true,true),(:cluster,:disabled,false,false)"
+                ),
+                {
+                    "cluster": cluster_id,
+                    "indicator": custom_indicator_id,
+                    "disabled": disabled_indicator_id,
+                },
+            )
+            await db_session.commit()
+
+            draft = await _save_draft(
+                client,
+                company_id,
+                csrf,
+                _active_close_values({"EFECTIVO": "100.00", "INGRESOS_OPERACIONALES": "100.00"}),
+            )
+            record_id = draft.json()["id"]
+            confirmed = await _confirm(client, company_id, record_id, csrf)
+            assert confirmed.status_code == 200, confirmed.text
+            rows = {row["codigo"]: row for row in confirmed.json()["indicadores"]}
+
+        assert "LIQ_01" not in rows
+        assert custom_code in rows
+        assert Decimal(str(rows[custom_code]["valor"])) == Decimal("10.000000")
+    finally:
+        await _cleanup_confirmed(db_session, company_id)
+        if cluster_id and disabled_indicator_id:
+            await db_session.execute(
+                text(
+                    "DELETE FROM public.cluster_indicador WHERE cluster_id=:cluster "
+                    "AND indicador_id=:indicator"
+                ),
+                {"cluster": cluster_id, "indicator": disabled_indicator_id},
+            )
+        await db_session.execute(
+            text("DELETE FROM public.cluster_indicador WHERE indicador_id=:id"),
+            {"id": custom_indicator_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.indicador WHERE indicador_id=:id"),
+            {"id": custom_indicator_id},
+        )
+        await db_session.commit()
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+@pytest.mark.asyncio
+async def test_saved_indicator_metadata_does_not_follow_later_catalog_edits(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    record_id: str | None = None
+    indicator_id = uuid4()
+    code = f"SNAPSHOT_{indicator_id.hex[:8].upper()}"
+    try:
+        async with api_client(settings) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            await _use_services_cluster(db_session, company_id)
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.indicador "
+                    "(indicador_id,codigo,factor,nombre,descripcion,formula,formula_validada,"
+                    "interpretacion,unidad,fuente,fase,version_formula,peso_salud_financiera,"
+                    "activo,umbral_bueno,umbral_regular,mejor_si_mayor) VALUES "
+                    "(:id,:code,'LIQUIDEZ','Nombre histórico','Descripción histórica',"
+                    "'EFECTIVO / 10',true,'Interpretación histórica','VECES','Prueba','MVP',"
+                    "'1.0',0.2,true,10,5,true)"
+                ),
+                {"id": indicator_id, "code": code},
+            )
+            await db_session.commit()
+            draft = await _save_draft(
+                client,
+                company_id,
+                csrf,
+                _active_close_values({"EFECTIVO": "100.00", "INGRESOS_OPERACIONALES": "100.00"}),
+            )
+            record_id = draft.json()["id"]
+            confirmed = await _confirm(client, company_id, record_id, csrf)
+            assert confirmed.status_code == 200, confirmed.text
+
+            await db_session.execute(
+                text(
+                    "UPDATE public.indicador SET nombre='Nombre nuevo',"
+                    "descripcion='Descripción nueva',unidad='PORCENTAJE',"
+                    "umbral_bueno=20,umbral_regular=10,mejor_si_mayor=false "
+                    "WHERE indicador_id=:id"
+                ),
+                {"id": indicator_id},
+            )
+            await db_session.commit()
+            persisted = await client.get(
+                f"/api/v1/companies/{company_id}/financial-records/{record_id}/indicators"
+            )
+
+        assert persisted.status_code == 200, persisted.text
+        saved = next(row for row in persisted.json() if row["codigo"] == code)
+        assert saved["nombre"] == "Nombre histórico"
+        assert saved["descripcion"] == "Descripción histórica"
+        assert saved["unidad"] == "VECES"
+        assert saved["umbral_bueno"] == "10.000000"
+        assert saved["umbral_regular"] == "5.000000"
+        assert saved["mejor_si_mayor"] is True
+        assert saved["formula"] == "EFECTIVO / 10"
+        assert saved["version_formula"] == "1.0"
+        assert saved["metadata_snapshot_completa"] is True
+    finally:
+        await _cleanup_confirmed(db_session, company_id)
+        await db_session.execute(
+            text("DELETE FROM public.indicador WHERE indicador_id=:id"), {"id": indicator_id}
+        )
+        await db_session.commit()
         await _cleanup_registration(db_session, user_id, company_id)
 
 

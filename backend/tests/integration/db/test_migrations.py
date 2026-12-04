@@ -129,8 +129,8 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     # and 0037 three health-methodology checks (version, yellow points, approval).
     # 0039 adds one financial-draft check; 0041 adds three snapshot checks; and
     # 0042 adds seven cancellation, expiry and appointment-rescheduling checks;
-    # 0044 adds the persisted calculation-status consistency check.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 51
+    # 0044 adds calculation status and 0045 keeps immutable indicator metadata.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 52
     assert set(
         sync_connection.execute(
             text(
@@ -167,6 +167,24 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
             "SELECT true FROM information_schema.columns WHERE table_schema='public' "
             "AND table_name='resultado_indicador' AND column_name='estado_calculo' "
             "AND is_nullable='NO' AND column_default LIKE '%SIN_DATO%'"
+        )
+    ).scalar_one_or_none()
+    assert (
+        sync_connection.execute(
+            text(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+                "AND table_name='resultado_indicador' AND column_name IN "
+                "('factor_snapshot','nombre_snapshot','descripcion_snapshot','unidad_snapshot',"
+                "'umbral_bueno_snapshot','umbral_regular_snapshot','mejor_si_mayor_snapshot',"
+                "'metadata_snapshot_completa')"
+            )
+        ).scalar_one()
+        == 8
+    )
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_constraint WHERE conname="
+            "'ck_resultado_indicador_metadata_snapshot'"
         )
     ).scalar_one_or_none()
     assert (

@@ -126,7 +126,7 @@ type DefinicionIndicador = {
   codigo: string
   factor: FactorIndicador
   nombre: string
-  unidad: IndicadorCalculado['unidad']
+  unidad: Exclude<IndicadorCalculado['unidad'], null>
   formula: string
   bueno: number
   regular: number
@@ -229,7 +229,7 @@ function calcularSemaforo(valor: number | null, def: DefinicionIndicador): Semaf
   return 'ROJO'
 }
 
-function formatearValor(unidad: IndicadorCalculado['unidad'], valor: number | null): string {
+function formatearValor(unidad: Exclude<IndicadorCalculado['unidad'], null>, valor: number | null): string {
   if (valor === null) return 'No interpretable'
   return formatValor(valor, unidad === 'RATIO' ? 'VECES' : unidad)
 }

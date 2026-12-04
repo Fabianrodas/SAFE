@@ -2,7 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -263,4 +263,92 @@ async def test_history_keeps_every_revision_but_monthly_views_use_latest_current
         assert compare_distinct_months.status_code == 200, compare_distinct_months.text
     finally:
         await _cleanup_confirmed(db_session, company_id)
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def test_comparison_marks_formula_and_unit_changes_as_a_discontinuity(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    indicator_id = uuid4()
+    code = f"CONTINUITY_{indicator_id.hex[:8].upper()}"
+    record_ids: list[str] = []
+    try:
+        async with api_client(settings) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            await _use_services_cluster(db_session, company_id)
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.indicador "
+                    "(indicador_id,codigo,factor,nombre,descripcion,formula,formula_validada,"
+                    "interpretacion,unidad,fuente,fase,version_formula,peso_salud_financiera,"
+                    "activo,umbral_bueno,umbral_regular,mejor_si_mayor) VALUES "
+                    "(:id,:code,'LIQUIDEZ','Indicador comparable','Medición de caja',"
+                    "'EFECTIVO / 10',true,'Interpretación','VECES','Prueba','MVP','1.0',"
+                    "0.2,true,10,5,true)"
+                ),
+                {"id": indicator_id, "code": code},
+            )
+            await db_session.commit()
+            july = await _save_record(
+                client,
+                company_id,
+                csrf,
+                "2026-07-01",
+                _active_close_values({"EFECTIVO": "100.00", "INGRESOS_OPERACIONALES": "100.00"}),
+            )
+            record_ids.append(july.json()["id"])
+            july_confirmed = await _confirm(client, company_id, record_ids[-1], csrf)
+
+            await db_session.execute(
+                text(
+                    "UPDATE public.indicador SET formula='EFECTIVO / 20',unidad='PORCENTAJE',"
+                    "version_formula='2.0',umbral_bueno=0.8,umbral_regular=0.4,"
+                    "mejor_si_mayor=true WHERE indicador_id=:id"
+                ),
+                {"id": indicator_id},
+            )
+            await db_session.commit()
+            october = await _save_record(
+                client,
+                company_id,
+                csrf,
+                "2026-10-01",
+                _active_close_values({"EFECTIVO": "100.00", "INGRESOS_OPERACIONALES": "100.00"}),
+            )
+            record_ids.append(october.json()["id"])
+            october_confirmed = await _confirm(client, company_id, record_ids[-1], csrf)
+            comparison = await client.get(
+                f"/api/v1/companies/{company_id}/financial-record-comparison",
+                params={"record_a_id": record_ids[0], "record_b_id": record_ids[1]},
+            )
+
+        assert july_confirmed.status_code == 200, july_confirmed.text
+        assert october_confirmed.status_code == 200, october_confirmed.text
+        assert comparison.status_code == 200, comparison.text
+        discontinuity = next(
+            row for row in comparison.json()["indicadores"] if row["codigo"] == code
+        )
+        assert discontinuity["comparable"] is False
+        assert discontinuity["variacion"] is None
+        assert discontinuity["variacion_porcentual"] is None
+        assert discontinuity["benchmark"] is None
+        assert discontinuity["a"]["unidad"] == "VECES"
+        assert discontinuity["b"]["unidad"] == "PORCENTAJE"
+        assert discontinuity["a"]["formula"] == "EFECTIVO / 10"
+        assert discontinuity["b"]["formula"] == "EFECTIVO / 20"
+        assert discontinuity["a"]["version_formula"] == "1.0"
+        assert discontinuity["b"]["version_formula"] == "2.0"
+        assert discontinuity["a"]["umbral_bueno"] == "10.000000"
+        assert discontinuity["b"]["umbral_bueno"] == "0.800000"
+        assert discontinuity["a"]["fecha_corte"] == "2026-07-01"
+        assert discontinuity["b"]["fecha_corte"] == "2026-10-01"
+    finally:
+        await _cleanup_confirmed(db_session, company_id)
+        await db_session.execute(
+            text("DELETE FROM public.indicador WHERE indicador_id=:id"), {"id": indicator_id}
+        )
+        await db_session.commit()
         await _cleanup_registration(db_session, user_id, company_id)

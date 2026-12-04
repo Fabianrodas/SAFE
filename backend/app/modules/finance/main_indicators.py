@@ -1,5 +1,6 @@
 """Indicadores principales elegidos por cada empresa (cuatro, en orden)."""
 
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditAction, record_change
 from app.core.errors import ForbiddenError, NotFoundError, UnprocessableError
+from app.modules.finance.indicators import _catalog
 
 MAIN_INDICATOR_COUNT = 4
 
@@ -27,6 +29,24 @@ class MainIndicatorsRequest(BaseModel):
 
 class MainIndicatorsResponse(BaseModel):
     codigos: list[str]
+
+
+class FinancialIndicatorCatalogItem(BaseModel):
+    codigo: str
+    factor: Literal["LIQUIDEZ", "SOLVENCIA", "GESTION", "RENTABILIDAD"]
+    nombre: str
+    descripcion: str | None
+    formula: str
+    unidad: str | None
+    version_formula: str
+    umbral_bueno: str | None
+    umbral_regular: str | None
+    mejor_si_mayor: bool | None
+    es_principal: bool
+
+
+class FinancialIndicatorCatalogResponse(BaseModel):
+    indicadores: list[FinancialIndicatorCatalogItem]
 
 
 async def _require_owner(session: AsyncSession, user_id: UUID, company_id: UUID) -> None:
@@ -58,6 +78,52 @@ async def _current(session: AsyncSession, company_id: UUID) -> list[str]:
     return [str(code) for code in rows.scalars().all()]
 
 
+async def _company_cluster(session: AsyncSession, company_id: UUID) -> UUID:
+    cluster_id = await session.scalar(
+        text(
+            "SELECT activity.cluster_predeterminado_id "
+            "FROM public.empresa company "
+            "JOIN public.actividad_economica activity "
+            "ON activity.actividad_economica_id=company.actividad_economica_id "
+            "WHERE company.empresa_id=:company_id AND company.estado='ACTIVA'"
+        ),
+        {"company_id": company_id},
+    )
+    if not isinstance(cluster_id, UUID):
+        raise NotFoundError("COMPANY_NOT_FOUND", "No encontramos la empresa solicitada.")
+    return cluster_id
+
+
+async def get_company_financial_indicator_catalog(
+    session: AsyncSession, user_id: UUID, company_id: UUID
+) -> FinancialIndicatorCatalogResponse:
+    await _require_owner(session, user_id, company_id)
+    cluster_id = await _company_cluster(session, company_id)
+    _, indicators = await _catalog(session, cluster_id)
+    return FinancialIndicatorCatalogResponse(
+        indicadores=[
+            FinancialIndicatorCatalogItem(
+                codigo=str(row["codigo"]),
+                factor=str(row["factor"]),
+                nombre=str(row["nombre"]),
+                descripcion=str(row["descripcion"]) if row["descripcion"] is not None else None,
+                formula=str(row["formula"]),
+                unidad=str(row["unidad"]) if row["unidad"] is not None else None,
+                version_formula=str(row["version_formula"]),
+                umbral_bueno=(
+                    str(row["umbral_bueno"]) if row["umbral_bueno"] is not None else None
+                ),
+                umbral_regular=(
+                    str(row["umbral_regular"]) if row["umbral_regular"] is not None else None
+                ),
+                mejor_si_mayor=row["mejor_si_mayor"],
+                es_principal=bool(row["es_principal"]),
+            )
+            for row in indicators
+        ]
+    )
+
+
 async def get_main_indicators(
     session: AsyncSession, user_id: UUID, company_id: UUID
 ) -> MainIndicatorsResponse:
@@ -69,22 +135,17 @@ async def save_main_indicators(
     session: AsyncSession, user_id: UUID, company_id: UUID, payload: MainIndicatorsRequest
 ) -> MainIndicatorsResponse:
     await _require_owner(session, user_id, company_id)
-    known = set(
-        (
-            await session.execute(
-                text("SELECT codigo FROM public.indicador WHERE activo AND codigo = ANY(:codes)"),
-                {"codes": payload.codigos},
-            )
-        )
-        .scalars()
-        .all()
-    )
+    cluster_id = await _company_cluster(session, company_id)
+    _, available_indicators = await _catalog(session, cluster_id)
+    known = {str(row["codigo"]) for row in available_indicators}
     unknown = [code for code in payload.codigos if code not in known]
     if unknown:
         raise UnprocessableError(
             "MAIN_INDICATORS_UNKNOWN",
-            "Algún indicador no existe o no está activo.",
-            field_errors={"codigos": [f"Desconocido: {code}" for code in unknown]},
+            "Algún indicador no está disponible para el sector de tu empresa.",
+            field_errors={
+                "codigos": [f"No disponible para este sector: {code}" for code in unknown]
+            },
         )
     before = await _current(session, company_id)
     await session.execute(

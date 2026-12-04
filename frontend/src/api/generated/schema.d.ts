@@ -1722,6 +1722,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{company_id}/financial-indicator-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar los indicadores activos para el sector de la empresa */
+        get: operations["read_company_financial_indicator_catalog_api_v1_companies__company_id__financial_indicator_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{company_id}/financial-indicator-history": {
         parameters: {
             query?: never;
@@ -5165,6 +5182,39 @@ export interface components {
             valores: {
                 [key: string]: string;
             };
+        };
+        /** FinancialIndicatorCatalogItem */
+        FinancialIndicatorCatalogItem: {
+            /** Codigo */
+            codigo: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Es Principal */
+            es_principal: boolean;
+            /**
+             * Factor
+             * @enum {string}
+             */
+            factor: "LIQUIDEZ" | "SOLVENCIA" | "GESTION" | "RENTABILIDAD";
+            /** Formula */
+            formula: string;
+            /** Mejor Si Mayor */
+            mejor_si_mayor: boolean | null;
+            /** Nombre */
+            nombre: string;
+            /** Umbral Bueno */
+            umbral_bueno: string | null;
+            /** Umbral Regular */
+            umbral_regular: string | null;
+            /** Unidad */
+            unidad: string | null;
+            /** Version Formula */
+            version_formula: string;
+        };
+        /** FinancialIndicatorCatalogResponse */
+        FinancialIndicatorCatalogResponse: {
+            /** Indicadores */
+            indicadores: components["schemas"]["FinancialIndicatorCatalogItem"][];
         };
         /** FinancialInputSchema */
         FinancialInputSchema: {
@@ -10295,6 +10345,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_company_financial_indicator_catalog_api_v1_companies__company_id__financial_indicator_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialIndicatorCatalogResponse"];
                 };
             };
             /** @description Validation Error */

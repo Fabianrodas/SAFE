@@ -747,13 +747,31 @@ async def list_company_financial_indicator_history(
                 "SELECT registro_financiero_id,periodo,version,estado "
                 "FROM current_records ORDER BY periodo DESC LIMIT :limit) "
                 "SELECT record.registro_financiero_id,record.periodo,record.version,"
-                "record.estado,indicator.codigo,result.valor,result.semaforo::text AS semaforo,"
-                "result.estado_calculo "
+                "record.estado,indicator.codigo,"
+                "COALESCE(result.factor_snapshot,indicator.factor::text) AS factor,"
+                "COALESCE(result.nombre_snapshot,indicator.nombre) AS nombre,"
+                "CASE WHEN result.metadata_snapshot_completa THEN result.descripcion_snapshot "
+                "ELSE indicator.descripcion END AS descripcion,"
+                "CASE WHEN result.metadata_snapshot_completa THEN result.unidad_snapshot "
+                "ELSE indicator.unidad END AS unidad,result.valor,"
+                "result.semaforo::text AS semaforo,"
+                "result.estado_calculo,result.version_formula,result.formula_snapshot,"
+                "result.magnitudes_snapshot,result.metadata_snapshot_completa,"
+                "CASE WHEN result.metadata_snapshot_completa THEN "
+                "result.umbral_bueno_snapshot END "
+                "AS umbral_bueno,"
+                "CASE WHEN result.metadata_snapshot_completa THEN "
+                "result.umbral_regular_snapshot END "
+                "AS umbral_regular,"
+                "CASE WHEN result.metadata_snapshot_completa THEN "
+                "result.mejor_si_mayor_snapshot END "
+                "AS mejor_si_mayor "
                 "FROM recent_records record "
                 "LEFT JOIN public.resultado_indicador result "
                 "USING (registro_financiero_id) "
                 "LEFT JOIN public.indicador indicator USING (indicador_id) "
-                "ORDER BY record.periodo DESC,record.version DESC,indicator.factor,indicator.codigo"
+                "ORDER BY record.periodo DESC,record.version DESC,"
+                "indicator.factor,indicator.codigo"
             ),
             {"company_id": company_id, "limit": limit},
         )
@@ -780,6 +798,18 @@ async def list_company_financial_indicator_history(
                         "valor": str(row["valor"]) if row["valor"] is not None else None,
                         "semaforo": row["semaforo"],
                         "estado_calculo": row["estado_calculo"],
+                        "factor": row["factor"],
+                        "nombre": row["nombre"],
+                        "descripcion": row["descripcion"],
+                        "unidad": row["unidad"],
+                        "version_formula": row["version_formula"],
+                        "formula": row["formula_snapshot"],
+                        "magnitudes": row["magnitudes_snapshot"],
+                        "metadata_snapshot_completa": bool(row["metadata_snapshot_completa"]),
+                        "fecha_corte": row["periodo"].isoformat(),
+                        "umbral_bueno": row["umbral_bueno"],
+                        "umbral_regular": row["umbral_regular"],
+                        "mejor_si_mayor": row["mejor_si_mayor"],
                     }
                 )
     return list(history.values())

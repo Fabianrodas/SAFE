@@ -29,6 +29,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-06` · Verificado | `safe_test`: 762 pruebas backend y 7 controles aprobados; Alembic en 0043. Frontend: 588 pruebas, TypeScript, lint, OpenAPI y build aprobados; Playwright financiero: 6 aprobadas. Se verificó la migración de cierres incompletos y la limpieza de la base al terminar pruebas; `SAFE-Plan: SAFE-06`. | Iniciar `SAFE-07`. |
 | 2026-12-04 | `SAFE-07` · Verificado | `safe_test`: 763 pruebas backend y 7 controles aprobados; Alembic en 0043. Frontend: 590 pruebas, TypeScript, lint, OpenAPI y build aprobados; Playwright de historial: 1 aprobado; `SAFE-Plan: SAFE-07`. | Iniciar `SAFE-08`. |
 | 2026-12-04 | `SAFE-08` · Verificado | `safe_test`: 768 pruebas backend, 19 pruebas de migración y 9 integraciones financieras aprobadas; Ruff, formato, mypy, compileall y Alembic en `0044_calculation_status`. Frontend: TypeScript, lint, OpenAPI, build, 596 pruebas y 1 E2E aprobadas en el checkpoint del paso; `SAFE-Plan: SAFE-08`. | Iniciar `SAFE-09`. |
+| 2026-12-04 | `SAFE-09` · En curso | Iniciado desde `3ee0d75`; inspección del catálogo, su publicación, cálculo, historial y vistas. | Validar contratos y agregar regresiones antes de cambiar la implementación. |
 
 ### Comprobaciones comunes
 
@@ -170,7 +171,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-09. Aplicar y versionar el catálogo real de indicadores
 
-- [ ] Mostrar indicadores publicados y compararlos con las reglas que les correspondían.
+- [x] Mostrar indicadores publicados y compararlos con las reglas que les correspondían.
 
 **Hallazgos.** Los indicadores por sector se configuran sin afectar el cálculo. Los personalizados pueden desaparecer de Todos, quedar fuera del selector de principales o causar una pantalla rota al llegar un código desconocido. La evolución puede usar umbrales actuales sobre un semáforo histórico, comparar una fórmula o unidad distinta con el mismo código y llamar «mes anterior» a un periodo no consecutivo. Algunas fórmulas del catálogo pueden publicarse con ciclos o dependencias inalcanzables para el sector.
 
@@ -179,6 +180,10 @@ La primera integración reveló dos defectos de la migración: el identificador 
 1. Valida dependencias, tipos, disponibilidad por sector y ciclos al publicar una magnitud o indicador. Define precedencia entre catálogo general y configuración del sector. Cubre un indicador agregado, uno retirado y otro cuya fórmula o unidad cambió.
 2. Devuelve desde el backend nombre, unidad, fórmula o versión, referencia del semáforo y fecha de corte. Usa esa respuesta en principales, Todos, historial y detalle. Conserva auditoría y valores de periodos cerrados. Cuando cambie la definición, señala la discontinuidad o solo compara usando una base explícitamente homogénea.
 3. Prueba que un indicador del sector se calcula, se puede elegir como principal y sobrevive a una recarga. Verifica que cambios en umbrales no recolorean datos anteriores en silencio, que los huecos incluyen el mes real de comparación y que una metodología pendiente no se muestra como puntaje validado. Commit sugerido `fix: aplicar y versionar el catálogo de indicadores`.
+
+**Avance y cierre (2026-12-04).** El catálogo valida dependencias disponibles por sector, ciclos, precedencia de definiciones globales y sectoriales, y aumentos de versión cuando cambia una fórmula o unidad. Los cierres conservan una copia inmutable de la definición aplicada; indicadores retirados y desconocidos siguen visibles en el historial y solo se comparan cuando coinciden fórmula, unidad y reglas del semáforo. Si la metodología cambió, la comparación indica el motivo y no calcula una variación engañosa. La interfaz usa esas instantáneas en Dashboard, Indicadores, selección de principales, Todos, historial y comparación. La exportación mantiene la precisión decimal.
+
+**Verificación.** Backend completo con `python check.py` contra `safe_test`: 774 pruebas aprobadas y 7/7 puertas verdes; Alembic `0045_indicator_snapshots`. Frontend: TypeScript, OpenAPI y build aprobados; lint con 0 errores (71 advertencias existentes); Vitest completo, 601 pruebas en 116 archivos. Playwright: 1 E2E aprobada, desde la selección sectorial hasta la recarga y el cálculo de 10,00×; auditoría final de integridad con 20 invariantes y 0 errores/advertencias. La limpieza de fixtures quedó verificada. `safe_dev` no se utilizó. Commit: `SAFE-Plan: SAFE-09`.
 
 ### SAFE-10. Completar la continuidad del tour, la selección de plan y el registro
 

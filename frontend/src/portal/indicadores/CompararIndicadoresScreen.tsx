@@ -197,6 +197,7 @@ function ResultadoComparacion({
   etiquetaB: string
 }) {
   const hayBenchmark = comparison.indicadores.some((row) => row.benchmark !== null)
+  const comparables = comparison.indicadores.filter((row) => row.comparable)
   const columnas: DataTableColumna<FilaComparacion>[] = [
     {
       id: 'indicador',
@@ -204,24 +205,44 @@ function ResultadoComparacion({
       valorOrden: (row) => row.nombre,
       render: (row) => <span className="font-medium text-ink-900">{row.nombre}</span>,
     },
-    { id: 'a', titulo: 'Periodo A', alinear: 'fin', valorOrden: (row) => numeroDe(row.a.valor), render: (row) => <span className="num">{formatValor(numeroDe(row.a.valor), unidadViz(row.unidad))}</span> },
-    { id: 'b', titulo: 'Periodo B', alinear: 'fin', valorOrden: (row) => numeroDe(row.b.valor), render: (row) => <span className="num font-semibold">{formatValor(numeroDe(row.b.valor), unidadViz(row.unidad))}</span> },
+    { id: 'a', titulo: 'Periodo A', alinear: 'fin', valorOrden: (row) => numeroDe(row.a.valor), render: (row) => <span className="num">{formatValor(numeroDe(row.a.valor), unidadViz(row.a.unidad))}</span> },
+    { id: 'b', titulo: 'Periodo B', alinear: 'fin', valorOrden: (row) => numeroDe(row.b.valor), render: (row) => <span className="num font-semibold">{formatValor(numeroDe(row.b.valor), unidadViz(row.b.unidad))}</span> },
     {
       id: 'variacion',
       titulo: 'Variación',
       alinear: 'fin',
       valorOrden: (row) => numeroDe(row.variacion_porcentual),
       render: (row) => {
-        const v = numeroDe(row.variacion)
+        const v = row.comparable ? numeroDe(row.variacion) : null
         const pct = numeroDe(row.variacion_porcentual)
         if (v === null) return <span className="text-ink-500">—</span>
         return (
           <span className="num">
-            {formatDelta({ valor: v }, unidadViz(row.unidad))}
+            {formatDelta({ valor: v }, unidadViz(row.b.unidad))}
             {pct !== null && <span className="ml-1 text-ink-500">({formatDelta({ valor: pct }, 'PORCENTAJE').replace('pp', '%')})</span>}
           </span>
         )
       },
+    },
+    {
+      id: 'comparabilidad',
+      titulo: 'Comparabilidad',
+      render: (row) => row.comparable
+        ? <span className="text-ink-500">Misma regla</span>
+        : <span className="max-w-[260px] text-[12px] text-amber-deep dark:text-amber-brand">{row.motivo_no_comparable ?? 'No se pueden comparar estos resultados.'}</span>,
+    },
+    {
+      id: 'reglas',
+      titulo: 'Reglas guardadas',
+      render: (row) => (
+        <details className="min-w-[180px] text-[11px] text-ink-500">
+          <summary className="cursor-pointer font-medium">Ver fórmulas y referencias</summary>
+          <span className="mt-1 block break-words">A · v{row.a.version_formula}: {row.a.formula || 'fórmula no disponible'}</span>
+          <span className="block">Semáforo A: {row.a.umbral_bueno ?? '—'} / {row.a.umbral_regular ?? '—'} · corte {row.a.fecha_corte ?? 'no disponible'}</span>
+          <span className="mt-1 block break-words">B · v{row.b.version_formula}: {row.b.formula || 'fórmula no disponible'}</span>
+          <span className="block">Semáforo B: {row.b.umbral_bueno ?? '—'} / {row.b.umbral_regular ?? '—'} · corte {row.b.fecha_corte ?? 'no disponible'}</span>
+        </details>
+      ),
     },
     { id: 'semaforo', titulo: 'Semáforo B', render: (row) => <SemaforoChip semaforo={semaforoDe(row.b.valor, row.b.semaforo, row.b.estado_calculo)} /> },
   ]
@@ -248,10 +269,15 @@ function ResultadoComparacion({
         </div>
         <p className="mt-1 text-[13px] text-ink-500">Variación de cada indicador respecto a {etiquetaA}, en una escala común. El color dice si el cambio es bueno para la empresa.</p>
         <div className="mt-4">
+          {comparables.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-[13px] text-ink-500">
+              No hay indicadores con reglas equivalentes para mostrar su variación. Revisa el motivo en el detalle.
+            </p>
+          ) : (
           <DumbbellChart
             etiquetaA={etiquetaA}
             etiquetaB={etiquetaB}
-            filas={FACTORES.flatMap((factor) => comparison.indicadores.filter((row) => row.factor === factor)).map((row) => ({
+            filas={FACTORES.flatMap((factor) => comparables.filter((row) => row.factor === factor)).map((row) => ({
               id: row.codigo,
               nombre: row.nombre,
               a: row.a.estado_calculo === 'CALCULADO' ? numeroDe(row.a.valor) : null,
@@ -260,6 +286,7 @@ function ResultadoComparacion({
               mejorSiMayor: row.mejor_si_mayor,
             }))}
           />
+          )}
         </div>
       </Card>
       <Card as="section" padding="lg">

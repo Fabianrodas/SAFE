@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -94,8 +95,19 @@ async def _require_company_export_access(
         )
 
 
+def _export_json_default(value: object) -> str:
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
 def encode_export_payload(payload: dict[str, object]) -> bytes:
-    content = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    content = json.dumps(
+        payload,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        default=_export_json_default,
+    ).encode("utf-8")
     if len(content) > MAX_EXPORT_BYTES:
         raise PayloadTooLargeError(
             "EXPORT_RESOURCE_LIMIT",

@@ -1114,12 +1114,29 @@ export type FinancialRecordVersion = {
   sustituido_por_version: number | null
 }
 
-export type PersistedFinancialIndicator = {
-  id: string
-  registro_financiero_id: string
+export type CompanyFinancialIndicatorCatalogItem = {
   codigo: string
   factor: 'LIQUIDEZ' | 'SOLVENCIA' | 'GESTION' | 'RENTABILIDAD'
   nombre: string
+  descripcion: string | null
+  formula: string
+  unidad: string | null
+  version_formula: string
+  umbral_bueno: string | null
+  umbral_regular: string | null
+  mejor_si_mayor: boolean | null
+  es_principal: boolean
+}
+
+export type CompanyFinancialIndicatorCatalog = {
+  indicadores: CompanyFinancialIndicatorCatalogItem[]
+}
+
+export type FinancialIndicatorSnapshot = {
+  codigo: string
+  factor: 'LIQUIDEZ' | 'SOLVENCIA' | 'GESTION' | 'RENTABILIDAD'
+  nombre: string
+  descripcion: string | null
   unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS' | null
   valor: string | null
   semaforo: 'VERDE' | 'AMARILLO' | 'ROJO' | 'NO_DISPONIBLE' | null
@@ -1127,10 +1144,17 @@ export type PersistedFinancialIndicator = {
   version_formula: string
   formula: string
   magnitudes: { codigo: string; version: string; expresion: string }[]
-  /** Umbrales del semáforo del catálogo; null si el indicador no los tiene. */
+  metadata_snapshot_completa: boolean
+  fecha_corte: string | null
+  /** Umbrales guardados con este resultado; null para historial legacy sin copia. */
   umbral_bueno: string | null
   umbral_regular: string | null
   mejor_si_mayor: boolean | null
+}
+
+export type PersistedFinancialIndicator = FinancialIndicatorSnapshot & {
+  id: string
+  registro_financiero_id: string
 }
 
 export type FinancialIndicatorComparison = {
@@ -1146,12 +1170,28 @@ export type FinancialIndicatorComparison = {
       valor: string | null
       semaforo: PersistedFinancialIndicator['semaforo']
       estado_calculo: PersistedFinancialIndicator['estado_calculo']
+      unidad: PersistedFinancialIndicator['unidad']
+      version_formula: string
+      formula: string
+      umbral_bueno: string | null
+      umbral_regular: string | null
+      mejor_si_mayor: boolean | null
+      fecha_corte: string | null
     }
     b: {
       valor: string | null
       semaforo: PersistedFinancialIndicator['semaforo']
       estado_calculo: PersistedFinancialIndicator['estado_calculo']
+      unidad: PersistedFinancialIndicator['unidad']
+      version_formula: string
+      formula: string
+      umbral_bueno: string | null
+      umbral_regular: string | null
+      mejor_si_mayor: boolean | null
+      fecha_corte: string | null
     }
+    comparable: boolean
+    motivo_no_comparable: string | null
     variacion: string | null
     variacion_porcentual: string | null
     benchmark: {
@@ -1171,12 +1211,7 @@ export type FinancialIndicatorHistoryRecord = {
   periodo: string
   version: number
   estado: 'VIGENTE' | 'REEMPLAZADO'
-  indicadores: {
-    codigo: string
-    valor: string | null
-    semaforo: PersistedFinancialIndicator['semaforo']
-    estado_calculo: PersistedFinancialIndicator['estado_calculo']
-  }[]
+  indicadores: FinancialIndicatorSnapshot[]
 }
 
 export type CompanyDashboard =
@@ -1359,6 +1394,14 @@ export function getCompanyFinancialIndicators(
   ).finally(() => { financialIndicatorRequests.delete(key) })
   financialIndicatorRequests.set(key, pending)
   return pending
+}
+
+export function getCompanyFinancialIndicatorCatalog(
+  companyId: string,
+): Promise<CompanyFinancialIndicatorCatalog> {
+  return request<CompanyFinancialIndicatorCatalog>(
+    `/companies/${encodeURIComponent(companyId)}/financial-indicator-catalog`,
+  )
 }
 
 export function getCompanyFinancialRecordComparison(

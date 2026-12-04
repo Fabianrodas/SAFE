@@ -1,28 +1,58 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Droplet, Gauge, Plus, ShieldCheck, Trash2, TrendingUp } from 'lucide-react'
+import type { CompanyFinancialIndicatorCatalogItem } from '@/api/public'
+import type { FactorIndicador } from '@/portal/types'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { listarIndicadores } from '@/portal/financiero/calculo'
 import { DESCRIPCION_INDICADOR } from './descripciones'
 import { Card } from '@/portal/components/Card'
 import { useIndicadoresPrincipales } from './useIndicadoresPrincipales'
 import { FACTOR_LABEL, FACTORES } from './viz-model'
 import { Migas } from '@/portal/components/Migas'
+import { useCatalogoIndicadores } from './useCatalogoIndicadores'
 
-const CATALOGO = listarIndicadores()
-const UNIDAD_LABEL = { RATIO: 'Razón (veces)', PORCENTAJE: 'Porcentaje', VECES: 'Veces', DIAS: 'Días' } as const
+const UNIDAD_LABEL: Record<string, string> = {
+  RATIO: 'Razón (veces)',
+  PORCENTAJE: 'Porcentaje',
+  VECES: 'Veces',
+  DIAS: 'Días',
+}
 const FACTOR_ICON = { LIQUIDEZ: Droplet, SOLVENCIA: ShieldCheck, GESTION: Gauge, RENTABILIDAD: TrendingUp } as const
 const SPRING = { type: 'spring', duration: 0.32, bounce: 0.12 } as const
+type IndicadorSeleccionado = CompanyFinancialIndicatorCatalogItem & { noDisponible?: boolean }
+
+function unidadLabel(unidad: string | null): string {
+  if (!unidad) return 'Unidad no especificada'
+  return UNIDAD_LABEL[unidad] ?? unidad
+}
 
 export function IndicadoresPrincipalesScreen() {
   const { empresaActiva } = usePortalData()
   const principales = useIndicadoresPrincipales()
+  const catalogo = useCatalogoIndicadores()
   const reducir = useReducedMotion()
   // `null` = sin editar: se muestra lo guardado; al tocar algo pasa a ser un borrador local.
   const [borrador, setBorrador] = useState<{ empresaId: string; codigos: string[] } | null>(null)
   const [mensaje, setMensaje] = useState('')
   const [guardando, setGuardando] = useState(false)
   const seleccion = borrador?.empresaId === empresaActiva.id ? borrador.codigos : principales.codigos
+  const indicadoresPorCodigo = new Map(catalogo.indicadores.map((indicador) => [indicador.codigo, indicador]))
+  const indicadoresSeleccionados: IndicadorSeleccionado[] = seleccion.map((codigo) =>
+    indicadoresPorCodigo.get(codigo) ?? {
+      codigo,
+      factor: 'LIQUIDEZ',
+      nombre: 'Indicador no disponible',
+      descripcion: 'Ya no está publicado para el sector actual. Quítalo y elige otro indicador.',
+      formula: '',
+      unidad: null,
+      version_formula: '',
+      umbral_bueno: null,
+      umbral_regular: null,
+      mejor_si_mayor: null,
+      es_principal: false,
+      noDisponible: true,
+    },
+  )
   const setSeleccion = (actualizar: (actual: string[]) => string[]) =>
     setBorrador({ empresaId: empresaActiva.id, codigos: actualizar(seleccion) })
 
@@ -84,8 +114,8 @@ export function IndicadoresPrincipalesScreen() {
         <p className="mt-1 text-[13px] text-ink-500">Aparecen en este orden en Indicadores. Usa las flechas para reordenar.</p>
         <ol className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           <AnimatePresence initial={false} mode="popLayout">
-            {seleccion.map((codigo, index) => {
-              const ind = CATALOGO.find((i) => i.codigo === codigo)!
+            {indicadoresSeleccionados.map((ind, index) => {
+              const codigo = ind.codigo
               return (
                 <motion.li
                   key={codigo}
@@ -112,7 +142,24 @@ export function IndicadoresPrincipalesScreen() {
                     )
                   })()}
                   <p className="text-[15px] font-semibold leading-snug text-ink-900">{ind.nombre}</p>
-                  <p className="text-[12.5px] leading-snug text-ink-500">{DESCRIPCION_INDICADOR[ind.codigo]} · {ind.codigo}</p>
+                  <p className="text-[12.5px] leading-snug text-ink-500">
+                    {ind.noDisponible
+                      ? ind.descripcion
+                      : DESCRIPCION_INDICADOR[ind.codigo] ?? ind.descripcion ?? 'Indicador financiero del sector.'}
+                    {' · '}{ind.codigo}
+                  </p>
+                  {!ind.noDisponible && (
+                    <details className="text-[11px] text-ink-500">
+                      <summary className="cursor-pointer font-medium">Regla usada · v{ind.version_formula}</summary>
+                      <span className="mt-1 block break-words">Fórmula: {ind.formula || 'No disponible'}</span>
+                      <span className="block">Unidad: {unidadLabel(ind.unidad)}</span>
+                      <span className="block">
+                        Referencia del semáforo: {ind.umbral_bueno === null || ind.umbral_regular === null || ind.mejor_si_mayor === null
+                          ? 'no disponible'
+                          : `${ind.mejor_si_mayor ? 'saludable desde' : 'saludable hasta'} ${ind.umbral_bueno}; ${ind.mejor_si_mayor ? 'riesgo bajo' : 'riesgo sobre'} ${ind.umbral_regular}`}
+                      </span>
+                    </details>
+                  )}
                   <div className="mt-auto flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[12px] font-medium text-ink-500">Mover</span>
@@ -151,7 +198,7 @@ export function IndicadoresPrincipalesScreen() {
           <button
             type="button"
             onClick={() => void guardar()}
-            disabled={guardando || principales.cargando || principales.soloLectura}
+            disabled={guardando || principales.cargando || catalogo.cargando || catalogo.error || principales.soloLectura}
             className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white transition-transform duration-[var(--dur-fast)] active:scale-[0.97] disabled:opacity-60"
           >
             {guardando ? 'Guardando…' : 'Guardar'}
@@ -160,12 +207,22 @@ export function IndicadoresPrincipalesScreen() {
       </Card>
 
       <Card as="section" padding="lg">
-        <h2 className="text-[16px] font-semibold">Todos los indicadores MVP</h2>
-        {FACTORES.map((factor) => (
+        <h2 className="text-[16px] font-semibold">Indicadores disponibles para tu sector</h2>
+        {catalogo.error && (
+          <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-brand/40 bg-amber-brand/10 p-3 text-sm text-ink-900">
+            <span>No pudimos cargar los indicadores de tu sector.</span>
+            <button type="button" onClick={catalogo.reintentar} className="font-semibold underline">Reintentar</button>
+          </div>
+        )}
+        {catalogo.cargando ? (
+          <p role="status" className="mt-3 text-sm text-ink-500">Cargando los indicadores disponibles…</p>
+        ) : catalogo.indicadores.length === 0 ? (
+          <p className="mt-3 text-sm text-ink-500">No hay indicadores publicados para este sector.</p>
+        ) : FACTORES.map((factor: FactorIndicador) => (
           <div key={factor} className="mt-4">
             <h3 className="text-[13px] font-semibold uppercase tracking-wide text-ink-500">{FACTOR_LABEL[factor]}</h3>
             <ul className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {CATALOGO.filter((ind) => ind.factor === factor).map((ind) => {
+              {catalogo.indicadores.filter((ind) => ind.factor === factor).map((ind) => {
                 const seleccionado = seleccion.includes(ind.codigo)
                 const deshabilitado = seleccionado || seleccion.length >= 4
                 return (
@@ -177,8 +234,19 @@ export function IndicadoresPrincipalesScreen() {
                       <p className="text-[14px] font-semibold leading-tight text-ink-900">{ind.nombre}</p>
                       <span className="font-mono text-[11px] text-ink-500">{ind.codigo}</span>
                     </div>
-                    <p className="text-[13px] leading-snug text-ink-700">{DESCRIPCION_INDICADOR[ind.codigo]}</p>
-                    <span className="text-[12px] text-ink-500">{UNIDAD_LABEL[ind.unidad]}</span>
+                    <p className="text-[13px] leading-snug text-ink-700">
+                      {DESCRIPCION_INDICADOR[ind.codigo] ?? ind.descripcion ?? 'Indicador financiero disponible para tu sector.'}
+                    </p>
+                    <span className="text-[12px] text-ink-500">{unidadLabel(ind.unidad)}</span>
+                    <details className="text-[11px] text-ink-500">
+                      <summary className="cursor-pointer font-medium">Regla de cálculo · v{ind.version_formula}</summary>
+                      <span className="mt-1 block break-words">Fórmula: {ind.formula || 'No disponible'}</span>
+                      <span className="block">
+                        Referencia del semáforo: {ind.umbral_bueno === null || ind.umbral_regular === null || ind.mejor_si_mayor === null
+                          ? 'no disponible'
+                          : `${ind.mejor_si_mayor ? 'saludable desde' : 'saludable hasta'} ${ind.umbral_bueno}; ${ind.mejor_si_mayor ? 'riesgo bajo' : 'riesgo sobre'} ${ind.umbral_regular}`}
+                      </span>
+                    </details>
                     <button
                       type="button"
                       onClick={() => agregar(ind.codigo)}

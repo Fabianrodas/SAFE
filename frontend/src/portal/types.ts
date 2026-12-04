@@ -159,7 +159,7 @@ export type IndicadorCalculado = {
   codigo: string
   factor: FactorIndicador
   nombre: string
-  unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS'
+  unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS' | null
   valor: number | null
   valorFormateado: string
   semaforo: SemaforoIndicador

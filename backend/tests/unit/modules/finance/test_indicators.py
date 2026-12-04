@@ -8,6 +8,7 @@ import pytest
 from app.modules.finance.indicators import (
     FormulaSyntaxError,
     _resolve_variables,
+    _select_applicable_indicators,
     _select_applicable_magnitudes,
     evaluate_formula,
     evaluate_formula_with_status,
@@ -138,6 +139,29 @@ def test_cluster_magnitude_overrides_global_and_snapshot_matches_used_formula():
     ]
 
 
+def test_unavailable_derived_magnitudes_are_still_part_of_definition_snapshot():
+    values, snapshot = _resolve_variables(
+        {},
+        [
+            {
+                "codigo": "CUSTOM_VALUE",
+                "expresion": "MISSING_INPUT + 1",
+                "version": "2.1",
+                "cluster_id": None,
+            }
+        ],
+    )
+
+    assert "CUSTOM_VALUE" not in values
+    assert snapshot == [
+        {
+            "codigo": "CUSTOM_VALUE",
+            "version": "2.1",
+            "expresion": "MISSING_INPUT + 1",
+        }
+    ]
+
+
 def test_cluster_magnitude_override_supports_dotted_text_versions():
     cluster_id = UUID("00000000-0000-0000-0000-000000000001")
     selected = _select_applicable_magnitudes(
@@ -159,3 +183,67 @@ def test_cluster_magnitude_override_supports_dotted_text_versions():
     )
 
     assert selected[0]["version"] == "2.0"
+
+
+def test_cluster_indicator_configuration_overrides_global_availability_per_sector():
+    cluster_a = UUID("00000000-0000-4000-8000-000000000001")
+    cluster_b = UUID("00000000-0000-4000-8000-000000000002")
+    indicators = [
+        {
+            "indicador_id": "global",
+            "codigo": "GLOBAL",
+            "factor": "LIQUIDEZ",
+            "activo": True,
+            "formula_validada": True,
+        },
+        {
+            "indicador_id": "sector",
+            "codigo": "SECTOR",
+            "factor": "LIQUIDEZ",
+            "activo": False,
+            "formula_validada": True,
+        },
+        {
+            "indicador_id": "disabled",
+            "codigo": "DISABLED",
+            "factor": "LIQUIDEZ",
+            "activo": True,
+            "formula_validada": True,
+        },
+        {
+            "indicador_id": "other",
+            "codigo": "OTHER",
+            "factor": "LIQUIDEZ",
+            "activo": False,
+            "formula_validada": True,
+        },
+        {
+            "indicador_id": "invalid",
+            "codigo": "INVALID",
+            "factor": "LIQUIDEZ",
+            "activo": True,
+            "formula_validada": False,
+        },
+    ]
+    assignments = [
+        {"indicador_id": "sector", "cluster_id": cluster_a, "activo": True, "es_principal": True},
+        {
+            "indicador_id": "disabled",
+            "cluster_id": cluster_a,
+            "activo": False,
+            "es_principal": False,
+        },
+        {"indicador_id": "other", "cluster_id": cluster_b, "activo": True, "es_principal": True},
+    ]
+
+    selected = _select_applicable_indicators(indicators, assignments, cluster_a)
+
+    assert [item["codigo"] for item in selected] == ["GLOBAL", "SECTOR"]
+    assert next(item for item in selected if item["codigo"] == "SECTOR")["es_principal"] is True
+    assert [
+        item["codigo"] for item in _select_applicable_indicators(indicators, assignments, cluster_b)
+    ] == [
+        "DISABLED",
+        "GLOBAL",
+        "OTHER",
+    ]
