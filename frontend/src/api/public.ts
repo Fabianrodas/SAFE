@@ -1853,8 +1853,8 @@ export function updateOwnedCompany(
 
 export function getCompanyObligations(
   companyId: string,
-  periodoDesde: string,
-  periodoHasta: string,
+  fechaLimiteDesde: string,
+  fechaLimiteHasta: string,
   asOf: string,
 ): Promise<CompanyObligations> {
   return getCompanyOpenApiResponse(() => apiClient.GET(
@@ -1862,7 +1862,27 @@ export function getCompanyObligations(
     {
       params: {
         path: { company_id: companyId },
-        query: { periodo_desde: periodoDesde, periodo_hasta: periodoHasta, as_of: asOf },
+        query: {
+          fecha_limite_desde: fechaLimiteDesde,
+          fecha_limite_hasta: fechaLimiteHasta,
+          as_of: asOf,
+        },
+      },
+    },
+  ))
+}
+
+export function getCompanyObligation(
+  companyId: string,
+  obligationId: string,
+  asOf: string,
+): Promise<CompanyObligationItem> {
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/obligations/{obligation_id}',
+    {
+      params: {
+        path: { company_id: companyId, obligation_id: obligationId },
+        query: { as_of: asOf },
       },
     },
   ))

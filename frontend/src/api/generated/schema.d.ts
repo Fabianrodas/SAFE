@@ -1944,6 +1944,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{company_id}/obligations/{obligation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar una obligación propia por su identidad */
+        get: operations["get_company_obligation_detail_api_v1_companies__company_id__obligations__obligation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{company_id}/obligations/{obligation_id}/complete": {
         parameters: {
             query?: never;
@@ -4734,6 +4751,8 @@ export interface components {
             monto_estimado: string | null;
             /** Motivo Ajuste */
             motivo_ajuste: string | null;
+            /** Motivo Retiro */
+            motivo_retiro: ("PROFILE_MISMATCH" | "PROFILE_PERIODICITY_CHANGED" | "PROFILE_PERIODICITY_NOT_APPLICABLE") | null;
             /** Nombre */
             nombre: string;
             /** Notas */
@@ -4755,6 +4774,8 @@ export interface components {
             periodo_hasta: string;
             /** Recordatorio Activo */
             recordatorio_activo: boolean;
+            /** Retirada Perfil En */
+            retirada_perfil_en: string | null;
             /** Version Feriados */
             version_feriados: string | null;
         };
@@ -4765,18 +4786,18 @@ export interface components {
              * Format: uuid
              */
             empresa_id: string;
+            /**
+             * Fecha Limite Desde
+             * Format: date
+             */
+            fecha_limite_desde: string;
+            /**
+             * Fecha Limite Hasta
+             * Format: date
+             */
+            fecha_limite_hasta: string;
             /** Items */
             items: components["schemas"]["CompanyObligationItem"][];
-            /**
-             * Periodo Desde
-             * Format: date
-             */
-            periodo_desde: string;
-            /**
-             * Periodo Hasta
-             * Format: date
-             */
-            periodo_hasta: string;
         };
         /** CompanyOnboardingCatalogResponse */
         CompanyOnboardingCatalogResponse: {
@@ -10880,8 +10901,8 @@ export interface operations {
     get_company_obligations_api_v1_companies__company_id__obligations_get: {
         parameters: {
             query: {
-                periodo_desde: string;
-                periodo_hasta: string;
+                fecha_limite_desde: string;
+                fecha_limite_hasta: string;
                 as_of?: string | null;
             };
             header?: never;
@@ -10967,6 +10988,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerateObligationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_obligation_detail_api_v1_companies__company_id__obligations__obligation_id__get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: never;
+            path: {
+                company_id: string;
+                obligation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyObligationItem"];
                 };
             };
             /** @description Validation Error */

@@ -91,6 +91,15 @@ class CompanyObligationItem(BaseModel):
     base_calculo: Decimal | None
     monto_estimado: Decimal | None
     estado: Literal["PENDIENTE", "PROXIMA", "VENCIDA", "CUMPLIDA", "NO_APLICA"]
+    retirada_perfil_en: date | None
+    motivo_retiro: (
+        Literal[
+            "PROFILE_MISMATCH",
+            "PROFILE_PERIODICITY_CHANGED",
+            "PROFILE_PERIODICITY_NOT_APPLICABLE",
+        ]
+        | None
+    )
     fecha_cumplimiento: datetime | None
     notas: str | None
     recordatorio_activo: bool
@@ -101,8 +110,8 @@ class CompanyObligationsResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     empresa_id: UUID
-    periodo_desde: date
-    periodo_hasta: date
+    fecha_limite_desde: date
+    fecha_limite_hasta: date
     items: list[CompanyObligationItem]
 
 

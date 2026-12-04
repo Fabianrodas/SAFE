@@ -32,6 +32,7 @@ import {
   getCompanyDashboard,
   getCompanyDiagnostic,
   getCompanyObligations,
+  getCompanyObligation,
   generateCompanyObligations,
   completeCompanyObligation,
   confirmCompanyFinancialRecord,
@@ -220,7 +221,8 @@ describe('company obligations OpenAPI facade', () => {
     const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({ data: {}, response: new Response() } as never)
     const patchSpy = vi.spyOn(apiClient, 'PATCH').mockResolvedValue({ data: {}, response: new Response() } as never)
 
-    await getCompanyObligations('company-1', '2026-10-01', '2027-09-01', '2026-10-26')
+    await getCompanyObligations('company-1', '2026-10-01', '2027-09-30', '2026-10-26')
+    await getCompanyObligation('company-1', 'obligation-1', '2026-10-26')
     await generateCompanyObligations('company-1', '2026-10-01', '2027-09-01')
     await completeCompanyObligation('company-1', 'obligation-1', 'Presentada')
     await updateCompanyObligationReminder('company-1', 'obligation-2', true)
@@ -228,7 +230,13 @@ describe('company obligations OpenAPI facade', () => {
     expect(getSpy).toHaveBeenCalledWith('/api/v1/companies/{company_id}/obligations', {
       params: {
         path: { company_id: 'company-1' },
-        query: { periodo_desde: '2026-10-01', periodo_hasta: '2027-09-01', as_of: '2026-10-26' },
+        query: { fecha_limite_desde: '2026-10-01', fecha_limite_hasta: '2027-09-30', as_of: '2026-10-26' },
+      },
+    })
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/companies/{company_id}/obligations/{obligation_id}', {
+      params: {
+        path: { company_id: 'company-1', obligation_id: 'obligation-1' },
+        query: { as_of: '2026-10-26' },
       },
     })
     expect(postSpy).toHaveBeenCalledWith('/api/v1/companies/{company_id}/obligations/generate', {
@@ -1249,11 +1257,11 @@ describe('account data export API', () => {
 })
 
 describe('company obligations API', () => {
-  it('lists a bounded period range, generates idempotently and records user completion', async () => {
+  it('lists a bounded due-date range, generates idempotently and records user completion', async () => {
     const obligations = {
       empresa_id: 'company-1',
-      periodo_desde: '2026-08-01',
-      periodo_hasta: '2027-07-01',
+      fecha_limite_desde: '2026-08-01',
+      fecha_limite_hasta: '2027-07-31',
       items: [],
     }
     const generation = { created_count: 2, existing_count: 0, skipped: [] }
@@ -1273,7 +1281,7 @@ describe('company obligations API', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(completion), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(getCompanyObligations('company-1', '2026-08-01', '2027-07-01', '2026-09-29'))
+    await expect(getCompanyObligations('company-1', '2026-08-01', '2027-07-31', '2026-09-29'))
       .resolves.toEqual(obligations)
     await expect(generateCompanyObligations('company-1', '2026-08-01', '2027-07-01'))
       .resolves.toEqual(generation)
@@ -1283,7 +1291,7 @@ describe('company obligations API', () => {
     const listRequest = fetchMock.mock.calls[0]?.[0] as Request
     expect(new URL(listRequest.url).pathname).toBe('/api/v1/companies/company-1/obligations')
     expect(Object.fromEntries(new URL(listRequest.url).searchParams)).toEqual({
-      periodo_desde: '2026-08-01', periodo_hasta: '2027-07-01', as_of: '2026-09-29',
+      fecha_limite_desde: '2026-08-01', fecha_limite_hasta: '2027-07-31', as_of: '2026-09-29',
     })
     expect(listRequest.credentials).toBe('include')
 

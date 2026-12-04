@@ -206,6 +206,9 @@ export type ObligacionEmpresa = {
   motivoAjuste?: string | null
   versionFeriados?: string | null
   estadoCalculo?: 'CALCULADA' | 'LEGACY_SIN_VERSION'
+  estadoPersistido?: 'NO_APLICA'
+  retiradaPerfilEn?: string
+  motivoRetiro?: 'PROFILE_MISMATCH' | 'PROFILE_PERIODICITY_CHANGED' | 'PROFILE_PERIODICITY_NOT_APPLICABLE'
   baseCalculo?: number
   montoEstimado?: number
   fechaCumplimiento?: string // ISO 'YYYY-MM-DD'; presencia = fue marcada cumplida

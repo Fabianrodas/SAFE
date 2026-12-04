@@ -25,7 +25,7 @@ const obligation = {
 }
 
 async function setup(page: Page, items: unknown[], failFirstGeneration = false) {
-  const diagnostics = { obligationListCalls: 0, generationCalls: 0, completionCalls: 0, pageErrors: [] as string[], consoleErrors: [] as string[] }
+  const diagnostics = { obligationListCalls: 0, obligationDueRanges: [] as string[], generationCalls: 0, completionCalls: 0, detailCalls: 0, pageErrors: [] as string[], consoleErrors: [] as string[] }
   page.on('pageerror', (error) => diagnostics.pageErrors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
@@ -40,7 +40,16 @@ async function setup(page: Page, items: unknown[], failFirstGeneration = false) 
     if (url.pathname === '/api/v1/security/csrf-token') return route.fulfill({ json: { csrf_token: 'obligations-csrf' } })
     if (url.pathname === `/api/v1/companies/${companyId}/obligations` && request.method() === 'GET') {
       diagnostics.obligationListCalls += 1
-      return route.fulfill({ json: { empresa_id: companyId, periodo_desde: '2026-09-01', periodo_hasta: '2027-08-01', items } })
+      diagnostics.obligationDueRanges.push(`${url.searchParams.get('fecha_limite_desde')}:${url.searchParams.get('fecha_limite_hasta')}`)
+      return route.fulfill({ json: { empresa_id: companyId, fecha_limite_desde: '2026-09-01', fecha_limite_hasta: '2027-08-31', items } })
+    }
+    const detailMatch = url.pathname.match(new RegExp(`^/api/v1/companies/${companyId}/obligations/([^/]+)$`))
+    if (detailMatch && request.method() === 'GET') {
+      diagnostics.detailCalls += 1
+      const detail = items.find((item) => (item as { id?: string }).id === detailMatch[1])
+      return detail
+        ? route.fulfill({ json: detail })
+        : route.fulfill({ status: 404, json: { error: { code: 'OBLIGATION_INSTANCE_NOT_FOUND' } } })
     }
     if (url.pathname === `/api/v1/companies/${companyId}/obligations/generate` && request.method() === 'POST') {
       diagnostics.generationCalls += 1
@@ -73,6 +82,67 @@ test('genera calendario sin inventar obligaciones cuando no hay reglas revisadas
   await expect(page.getByRole('status')).toContainText('No hay una regla revisada y vigente')
   expect(diagnostics.obligationListCalls).toBe(initialListCalls + 1)
   expect(diagnostics.generationCalls).toBe(1)
+  expect(diagnostics.pageErrors).toEqual([])
+  expect(diagnostics.consoleErrors).toEqual([])
+})
+
+test('consulta vencimientos al navegar a un mes fuera del rango inicial', async ({ page }) => {
+  const diagnostics = await setup(page, [])
+  const now = new Date()
+  const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const lastDay = new Date(previous.getFullYear(), previous.getMonth() + 1, 0)
+  const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  await page.goto('/app/obligaciones')
+  await expect.poll(() => diagnostics.obligationListCalls).toBeGreaterThan(0)
+
+  await page.getByRole('button', { name: 'Mes anterior' }).click()
+
+  await expect.poll(() => diagnostics.obligationDueRanges.at(-1)).toBe(`${iso(previous)}:${iso(lastDay)}`)
+  expect(diagnostics.pageErrors).toEqual([])
+  expect(diagnostics.consoleErrors).toEqual([])
+})
+
+test('no muestra cumplimiento total cuando no hay obligaciones y agrupa vencimientos por fecha', async ({ page }) => {
+  const today = new Date()
+  const nextDueDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 5)
+  const dueDate = `${nextDueDate.getFullYear()}-${String(nextDueDate.getMonth() + 1).padStart(2, '0')}-${String(nextDueDate.getDate()).padStart(2, '0')}`
+  const currentPeriod = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
+  const previousPeriodDate = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+  const previousPeriod = `${previousPeriodDate.getFullYear()}-${String(previousPeriodDate.getMonth() + 1).padStart(2, '0')}-01`
+  const emptyDiagnostics = await setup(page, [])
+  await page.goto('/app/obligaciones')
+  await expect(page.getByText('Sin obligaciones para el periodo')).toBeVisible()
+  await expect(page.getByText('100%')).toHaveCount(0)
+  expect(emptyDiagnostics.pageErrors).toEqual([])
+
+  const groupedDiagnostics = await setup(page, [
+    { ...obligation, id: 'due-cycle-november', periodo: previousPeriod, fecha_limite: dueDate },
+    { ...obligation, id: 'due-cycle-december', periodo: currentPeriod, fecha_limite: dueDate },
+  ])
+  await page.goto('/app/obligaciones')
+  await expect(page.getByRole('button', { name: /Declaración de IVA, Próxima; Declaración de IVA, Próxima/ })).toBeVisible()
+  expect(groupedDiagnostics.pageErrors).toEqual([])
+  expect(groupedDiagnostics.consoleErrors).toEqual([])
+})
+
+test('abre por identidad una obligación retirada y conserva su explicación histórica', async ({ page }) => {
+  const retired = {
+    ...obligation,
+    id: 'retired-profile-obligation',
+    periodo_hasta: '2026-12-31',
+    periodicidad: 'MENSUAL',
+    estado: 'NO_APLICA',
+    retirada_perfil_en: '2026-12-04',
+    motivo_retiro: 'PROFILE_MISMATCH',
+  }
+  const diagnostics = await setup(page, [retired])
+
+  await page.goto(`/app/obligaciones/${retired.id}`)
+
+  await expect(page.getByRole('note')).toContainText(/se retiró del calendario/i)
+  await expect(page.getByRole('button', { name: 'Marcar como cumplida' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Configurar recordatorio' })).toHaveCount(0)
+  await expect.poll(() => diagnostics.detailCalls).toBe(1)
   expect(diagnostics.pageErrors).toEqual([])
   expect(diagnostics.consoleErrors).toEqual([])
 })
@@ -141,12 +211,12 @@ test('no ofrece recordatorios para una fecha antigua sin calendario comprobable'
   expect(diagnostics.consoleErrors).toEqual([])
 })
 
-test('un deep link inexistente se consulta una sola vez y muestra el estado no encontrado', async ({ page }) => {
+test('un deep link inexistente consulta su identidad una sola vez y muestra que no existe', async ({ page }) => {
   const diagnostics = await setup(page, [])
   await page.goto('/app/obligaciones/22222222-2222-4222-8222-222222222222')
 
   await expect(page.getByText('No se encontró esa obligación.')).toBeVisible()
-  await expect.poll(() => diagnostics.obligationListCalls).toBe(1)
+  await expect.poll(() => diagnostics.detailCalls).toBe(1)
   expect(diagnostics.pageErrors).toEqual([])
   expect(diagnostics.consoleErrors).toEqual([])
 })

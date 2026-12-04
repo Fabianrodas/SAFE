@@ -28,6 +28,7 @@ from app.modules.identity.company_onboarding import (
     ensure_company_registration_allowed,
     mark_company_registered,
 )
+from app.modules.obligations.instances import reconcile_company_obligations
 
 _INSERT_COMPANY = text(
     """
@@ -754,6 +755,13 @@ async def update_company(
                 "WHERE empresa_id=:id AND usuario_id=:user_id"
             ),
             params,
+        )
+    if sensitive.intersection(values):
+        await reconcile_company_obligations(
+            session,
+            user_id,
+            company_id,
+            effective_on=_today_in_ecuador(),
         )
     before = {key: current[key] for key in current if key in fields}
     after = dict(before)

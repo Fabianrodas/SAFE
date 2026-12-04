@@ -262,6 +262,12 @@ La primera integración reveló dos defectos de la migración: el identificador 
 2. Reevalúa con la fecha efectiva de un cambio confirmado. Conserva cumplimientos previos e historial de la regla aplicada. Si una pendiente deja de corresponder, identifícala como revisada o retirada y explica el motivo antes de cualquier cambio que afecte alertas o totales. Registra la reconciliación y hazla repetible.
 3. Prueba dos obligaciones con igual vencimiento en diciembre y periodos fiscales noviembre y diciembre. Abre ambos detalles desde dashboard y calendario. Corrige una condición de contabilidad y comprueba el nuevo estado sin borrar su historial. Muestra «Sin obligaciones para el periodo» cuando el denominador sea cero y distingue calendario sin publicar. Commit sugerido `fix: conciliar y listar obligaciones por su vencimiento`.
 
+**Checkpoint parcial (2026-12-04).** La lista consulta por fecha límite y permite navegar fuera de la ventana inicial de doce meses con carga del mes solicitado; el detalle carga por identidad y empresa. Los cambios confirmados del perfil pueden retirar instancias abiertas afectadas, conservan periodos cumplidos o ya terminados, guardan una revisión mínima auditable y desactivan avisos; el calendario y los totales excluyen las retiradas sin borrar su historial. El detalle muestra el motivo y el KPI vacío ya no representa 100 %.
+
+**Evidencia disponible.** Frontend: `npx tsc -b`, `npm run api:check`, `npm run lint -- --quiet`, `npm run build:ci` y Vitest (`639/639`, 120 archivos); Playwright de obligaciones (`9/9`), incluida la navegación a un mes fuera del rango cargado. Backend: `check.py --fast` (`4/4`) y SQL offline de `0048→0049`, con el índice parcial y las restricciones de retiro presentes.
+
+**Verificación pendiente antes de cerrar SAFE-14.** La prueba API de dos periodos con el mismo vencimiento, la actualización de perfil, la escritura de auditoría y la repetición idempotente no llegó a conectarse a PostgreSQL: las pruebas se omitieron porque `SAFE_TEST_DATABASE_URL` no está configurada. La migración solo se revisó en modo offline. Ejecutar ambas pruebas sobre una base nueva que cumpla la fixture desechable de `backend/tests/conftest.py`; nunca usar `safe_dev`. La casilla permanece abierta hasta obtener esa evidencia transaccional.
+
 ### SAFE-15. Calcular montos trazables y programar recordatorios que sí puedan salir
 
 - [ ] Separar calendario y estimación, y hacer recuperable el envío de avisos.

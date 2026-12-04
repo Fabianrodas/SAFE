@@ -31,9 +31,10 @@ export function diasHasta(fechaLimite: string, hoy: string): number {
 }
 
 export function estadoObligacion(
-  o: Pick<ObligacionEmpresa, 'fechaLimite' | 'fechaCumplimiento'>,
+  o: Pick<ObligacionEmpresa, 'fechaLimite' | 'fechaCumplimiento' | 'estadoPersistido' | 'retiradaPerfilEn'>,
   hoy: string,
 ): EstadoObligacion {
+  if (o.retiradaPerfilEn || o.estadoPersistido === 'NO_APLICA') return 'NO_APLICA'
   if (o.fechaCumplimiento) return 'CUMPLIDA'
   const dias = diasHasta(o.fechaLimite, hoy)
   if (dias < 0) return 'VENCIDA'

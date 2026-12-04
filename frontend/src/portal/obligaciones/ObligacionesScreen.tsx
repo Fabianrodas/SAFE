@@ -41,6 +41,23 @@ const MESES = [
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ]
 
+function fechaISODeMes(anio: number, mes: number, dia: number): string {
+  return new Date(Date.UTC(anio, mes - 1, dia)).toISOString().slice(0, 10)
+}
+
+function mensajeRetiroPerfil(motivo: ObligacionEmpresa['motivoRetiro']): string {
+  switch (motivo) {
+    case 'PROFILE_MISMATCH':
+      return 'Tu perfil confirmado ya no coincide con las condiciones de esta obligación.'
+    case 'PROFILE_PERIODICITY_CHANGED':
+      return 'La periodicidad cambió con el perfil confirmado. Esta instancia se conserva en el historial.'
+    case 'PROFILE_PERIODICITY_NOT_APPLICABLE':
+      return 'Con tu perfil confirmado, esta obligación ya no corresponde.'
+    default:
+      return 'Se revisó esta obligación tras confirmar un cambio en el perfil.'
+  }
+}
+
 export function ObligacionesScreen() {
   const navigate = useNavigate()
   const {
@@ -67,6 +84,18 @@ export function ObligacionesScreen() {
   // mes de la fecha de demostración usada mientras se confirma que la empresa está guardada.
   const [mesElegido, setMesElegido] = useState<{ anio: number; mes: number } | null>(null)
   const mesMostrado = mesElegido ?? { anio: hoyDate.getFullYear(), mes: hoyDate.getMonth() + 1 }
+  useEffect(() => {
+    if (!esEmpresaPersistida) return
+    const mesInicial = hoyDate.getFullYear() * 12 + hoyDate.getMonth() + 1
+    const mesConsultado = mesMostrado.anio * 12 + mesMostrado.mes
+    if (mesConsultado >= mesInicial && mesConsultado <= mesInicial + 11) return
+    const ultimoDia = new Date(Date.UTC(mesMostrado.anio, mesMostrado.mes, 0)).getUTCDate()
+    void refreshCompanyObligations(
+      empresaActiva.id,
+      fechaISODeMes(mesMostrado.anio, mesMostrado.mes, 1),
+      fechaISODeMes(mesMostrado.anio, mesMostrado.mes, ultimoDia),
+    )
+  }, [empresaActiva.id, esEmpresaPersistida, hoyDate, mesMostrado.anio, mesMostrado.mes, refreshCompanyObligations])
   const [diaSeleccionado, setDiaSeleccionado] = useState<string | null>(null)
 
   const items: ObligacionVista[] = useMemo(() => {
@@ -87,14 +116,14 @@ export function ObligacionesScreen() {
 
   const vencidas = items.filter((i) => i.estado === 'VENCIDA')
   const proximas = items.filter((i) => i.estado === 'PROXIMA')
-  const pasadas = items.filter((i) => diasHasta(i.obligacion.fechaLimite, hoy) < 0)
+  const pasadas = items.filter((i) => i.estado !== 'NO_APLICA' && diasHasta(i.obligacion.fechaLimite, hoy) < 0)
   const cumplidasATiempo = pasadas.filter((i) => i.estado === 'CUMPLIDA')
-  const cumplimientoPct = pasadas.length === 0 ? 100 : Math.round((cumplidasATiempo.length / pasadas.length) * 100)
+  const cumplimientoPct = pasadas.length === 0 ? null : Math.round((cumplidasATiempo.length / pasadas.length) * 100)
   const montoVencido = vencidas.reduce((suma, i) => suma + (i.obligacion.montoEstimado ?? 0), 0)
   const proximaMasCercana = proximas[0]
 
   const notas = [...new Set(items.map((i) => i.obligacion.notas).filter((n): n is string => Boolean(n)))]
-  const delMes = items.filter((i) => i.obligacion.fechaLimite.slice(0, 7) === hoy.slice(0, 7))
+  const delMes = items.filter((i) => i.estado !== 'NO_APLICA' && i.obligacion.fechaLimite.slice(0, 7) === hoy.slice(0, 7))
   const cumplidasDelMes = delMes.filter((i) => i.estado === 'CUMPLIDA').length
   const diasProxima = proximaMasCercana ? diasHasta(proximaMasCercana.obligacion.fechaLimite, hoy) : null
   const itemsDia = diaSeleccionado ? items.filter((i) => i.obligacion.fechaLimite === diaSeleccionado) : []
@@ -102,8 +131,10 @@ export function ObligacionesScreen() {
   const kpis = [
     {
       titulo: 'Cumplimiento',
-      valor: `${cumplimientoPct}%`,
-      sub: `${cumplidasATiempo.length} de ${pasadas.length} cumplidas`,
+      valor: cumplimientoPct === null ? '—' : `${cumplimientoPct}%`,
+      sub: pasadas.length === 0
+        ? 'Sin obligaciones para el periodo'
+        : `${cumplidasATiempo.length} de ${pasadas.length} cumplidas`,
     },
     {
       titulo: 'Próximas a vencer',
@@ -141,7 +172,7 @@ export function ObligacionesScreen() {
   const celdas = construirCeldasMes(mesMostrado.anio, mesMostrado.mes)
   const celdasConItems = celdas.map((c) => ({
     ...c,
-    items: items.filter((i) => i.obligacion.fechaLimite === c.fecha),
+    items: items.filter((i) => i.estado !== 'NO_APLICA' && i.obligacion.fechaLimite === c.fecha),
   }))
   const mesLabel = `${MESES[mesMostrado.mes - 1].charAt(0).toUpperCase()}${MESES[mesMostrado.mes - 1].slice(1)} ${mesMostrado.anio}`
 
@@ -268,7 +299,7 @@ export function ObligacionesScreen() {
         <Card className="flex min-h-[122px] items-center gap-4">
           <ProgressRing
             valor={delMes.length === 0 ? 0 : cumplidasDelMes / delMes.length}
-            etiqueta={`${cumplidasDelMes}/${delMes.length}`}
+            etiqueta={delMes.length === 0 ? '—' : `${cumplidasDelMes}/${delMes.length}`}
             detalle="este mes"
             tamano="md"
             tono="neutro"
@@ -420,14 +451,18 @@ export function ObligacionesScreen() {
                   </ul>
                 </div>
               )}
-              {items.length === 0 && (
-                <p className="mt-3 text-center text-[13px] text-ink-500">No existen obligaciones generadas</p>
+              {items.every((item) => item.estado === 'NO_APLICA') && (
+                <p className="mt-3 text-center text-[13px] text-ink-500">
+                  {items.length === 0
+                    ? 'No existen obligaciones generadas'
+                    : 'No hay vencimientos vigentes; las obligaciones revisadas permanecen en la lista.'}
+                </p>
               )}
               <div className="mt-3 flex flex-wrap gap-3 text-[12px] text-ink-700">
                 {(['CUMPLIDA', 'PROXIMA', 'VENCIDA', 'PENDIENTE'] as EstadoObligacion[]).map((estado) => (
                   <span key={estado} className="flex items-center gap-1.5">
                     <span aria-hidden="true" className={`h-2 w-2 rounded-full ${ESTADO_PUNTO[estado]}`} />
-                    {estado === 'PENDIENTE' ? 'Pendiente / No aplica' : ESTADO_OBLIGACION_LABEL[estado]}
+                    {ESTADO_OBLIGACION_LABEL[estado]}
                   </span>
                 ))}
               </div>
@@ -470,6 +505,11 @@ export function ObligacionesScreen() {
                       <p className="mt-1 text-[12px] text-ink-500">
                         {i.formulario} · {formatPeriodoRango(i.obligacion.periodo, i.obligacion.periodoHasta)} · {i.obligacion.estadoCalculo === 'LEGACY_SIN_VERSION' ? 'fecha referencial' : 'vence'} {formatFecha(i.obligacion.fechaLimite)}
                       </p>
+                      {i.obligacion.retiradaPerfilEn && (
+                        <p className="mt-1 text-[12px] text-ink-600">
+                          Revisada el {formatFecha(i.obligacion.retiradaPerfilEn)}. {mensajeRetiroPerfil(i.obligacion.motivoRetiro)}
+                        </p>
+                      )}
                     </div>
                     <span className="num text-[13.5px] font-semibold">
                       {i.obligacion.montoEstimado !== undefined ? formatUSD(i.obligacion.montoEstimado) : '—'}

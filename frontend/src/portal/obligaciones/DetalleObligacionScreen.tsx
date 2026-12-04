@@ -22,7 +22,7 @@ export function DetalleObligacionScreen() {
     serverOwnedCompanyIds,
     obligationsLoading,
     obligationsError,
-    refreshCompanyObligations,
+    refreshCompanyObligation,
     marcarObligacionCumplida,
     activarRecordatorioObligacion,
     desactivarRecordatorioObligacion,
@@ -40,8 +40,8 @@ export function DetalleObligacionScreen() {
     const requestKey = `${empresaActiva.id}:${id}`
     if (solicitudDetalleRef.current === requestKey) return
     solicitudDetalleRef.current = requestKey
-    void refreshCompanyObligations(empresaActiva.id)
-  }, [empresaActiva.id, esEmpresaPersistida, id, obligationsError, obligationsLoading, obligacionesEmpresa, refreshCompanyObligations])
+    void refreshCompanyObligation(empresaActiva.id, id)
+  }, [empresaActiva.id, esEmpresaPersistida, id, obligationsError, obligationsLoading, obligacionesEmpresa, refreshCompanyObligation])
 
   const obligaciones = obligacionesEmpresa[empresaActiva.id] ?? []
   const obligacion = obligaciones.find((o) => o.id === id)
@@ -69,7 +69,7 @@ export function DetalleObligacionScreen() {
       <section className="flex flex-col gap-4">
         {obligationsError && <p role="alert" className="text-[14px] text-red-700">{obligationsError}</p>}
         {esEmpresaPersistida && obligationsError && (
-          <button type="button" onClick={() => void refreshCompanyObligations(empresaActiva.id)} className="min-h-10 w-fit font-semibold text-navy-700 underline">
+          <button type="button" onClick={() => id && void refreshCompanyObligation(empresaActiva.id, id)} className="min-h-10 w-fit font-semibold text-navy-700 underline">
             Reintentar carga
           </button>
         )}
@@ -221,6 +221,11 @@ export function DetalleObligacionScreen() {
       {obligacion.estadoCalculo === 'LEGACY_SIN_VERSION' && (
         <p role="note" className="-mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-[13px] text-amber-900">
           Este registro se creó antes de guardar la versión del calendario tributario; no podemos confirmar la fuente de su fecha. No programamos avisos hasta validar la fecha.
+        </p>
+      )}
+      {obligacion.retiradaPerfilEn && (
+        <p role="note" className="-mt-2 rounded-lg border border-line bg-surface px-3.5 py-3 text-[13px] text-ink-700">
+          Esta obligación se retiró del calendario el {formatFecha(obligacion.retiradaPerfilEn)} porque el perfil confirmado dejó de cumplir sus condiciones. Se conserva aquí para mantener el historial y no cuenta como pendiente.
         </p>
       )}
 

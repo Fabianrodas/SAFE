@@ -1,8 +1,9 @@
 """Operaciones de onboarding de empresas."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import text
@@ -34,10 +35,12 @@ from app.modules.obligations.catalog import get_company_obligation_applicability
 from app.modules.obligations.instances import (
     complete_company_obligation,
     generate_company_obligations,
+    get_company_obligation,
     list_company_obligations,
 )
 from app.modules.obligations.schemas import (
     CompanyObligationApplicabilityResponse,
+    CompanyObligationItem,
     CompanyObligationsResponse,
     CompleteObligationRequest,
     CompleteObligationResponse,
@@ -124,8 +127,8 @@ async def post_generate_company_obligations(
 )
 async def get_company_obligations(
     company_id: UUID,
-    periodo_desde: date,
-    periodo_hasta: date,
+    fecha_limite_desde: date,
+    fecha_limite_hasta: date,
     uow: Uow,
     authenticated: CurrentSession,
     as_of: date | None = None,
@@ -134,9 +137,30 @@ async def get_company_obligations(
         uow.session,
         authenticated.user_id,
         company_id,
-        periodo_desde,
-        periodo_hasta,
-        as_of or date.today(),
+        fecha_limite_desde,
+        fecha_limite_hasta,
+        as_of or datetime.now(ZoneInfo("America/Guayaquil")).date(),
+    )
+
+
+@router.get(
+    "/{company_id}/obligations/{obligation_id}",
+    response_model=CompanyObligationItem,
+    summary="Consultar una obligación propia por su identidad",
+)
+async def get_company_obligation_detail(
+    company_id: UUID,
+    obligation_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    as_of: date | None = None,
+) -> dict[str, object]:
+    return await get_company_obligation(
+        uow.session,
+        authenticated.user_id,
+        company_id,
+        obligation_id,
+        as_of or datetime.now(ZoneInfo("America/Guayaquil")).date(),
     )
 
 

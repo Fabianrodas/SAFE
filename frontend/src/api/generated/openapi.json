@@ -6145,6 +6145,22 @@
             ],
             "title": "Motivo Ajuste"
           },
+          "motivo_retiro": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PROFILE_MISMATCH",
+                  "PROFILE_PERIODICITY_CHANGED",
+                  "PROFILE_PERIODICITY_NOT_APPLICABLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Retiro"
+          },
           "nombre": {
             "title": "Nombre",
             "type": "string"
@@ -6186,6 +6202,18 @@
             "title": "Recordatorio Activo",
             "type": "boolean"
           },
+          "retirada_perfil_en": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retirada Perfil En"
+          },
           "version_feriados": {
             "anyOf": [
               {
@@ -6214,6 +6242,8 @@
           "base_calculo",
           "monto_estimado",
           "estado",
+          "retirada_perfil_en",
+          "motivo_retiro",
           "fecha_cumplimiento",
           "notas",
           "recordatorio_activo",
@@ -6230,28 +6260,28 @@
             "title": "Empresa Id",
             "type": "string"
           },
+          "fecha_limite_desde": {
+            "format": "date",
+            "title": "Fecha Limite Desde",
+            "type": "string"
+          },
+          "fecha_limite_hasta": {
+            "format": "date",
+            "title": "Fecha Limite Hasta",
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/CompanyObligationItem"
             },
             "title": "Items",
             "type": "array"
-          },
-          "periodo_desde": {
-            "format": "date",
-            "title": "Periodo Desde",
-            "type": "string"
-          },
-          "periodo_hasta": {
-            "format": "date",
-            "title": "Periodo Hasta",
-            "type": "string"
           }
         },
         "required": [
           "empresa_id",
-          "periodo_desde",
-          "periodo_hasta",
+          "fecha_limite_desde",
+          "fecha_limite_hasta",
           "items"
         ],
         "title": "CompanyObligationsResponse",
@@ -17758,21 +17788,21 @@
           },
           {
             "in": "query",
-            "name": "periodo_desde",
+            "name": "fecha_limite_desde",
             "required": true,
             "schema": {
               "format": "date",
-              "title": "Periodo Desde",
+              "title": "Fecha Limite Desde",
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "periodo_hasta",
+            "name": "fecha_limite_hasta",
             "required": true,
             "schema": {
               "format": "date",
-              "title": "Periodo Hasta",
+              "title": "Fecha Limite Hasta",
               "type": "string"
             }
           },
@@ -17930,6 +17960,76 @@
           }
         },
         "summary": "Generar de forma idempotente obligaciones respaldadas por reglas vigentes",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/obligations/{obligation_id}": {
+      "get": {
+        "operationId": "get_company_obligation_detail_api_v1_companies__company_id__obligations__obligation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "obligation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Obligation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyObligationItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consultar una obligación propia por su identidad",
         "tags": [
           "companies"
         ]

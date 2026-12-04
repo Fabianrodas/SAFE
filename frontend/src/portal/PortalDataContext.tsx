@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import {
   activateOwnedCompany,
   completeCompanyObligation,
+  getCompanyObligation,
   generateCompanyObligations,
   getCompanyObligations,
   getCompanyDemoMarker,
@@ -9,6 +10,7 @@ import {
   updateCompanyObligationReminder,
   type ObligationCompletion,
   type ObligationGeneration,
+  type CompanyObligationItem,
   type OwnedCompanyRecord,
 } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
@@ -141,7 +143,8 @@ type PortalDataContextValue = {
   obligacionesEmpresa: Record<string, ObligacionEmpresa[]>
   obligationsLoading: boolean
   obligationsError: string | null
-  refreshCompanyObligations: (empresaId: string) => Promise<void>
+  refreshCompanyObligations: (empresaId: string, fechaLimiteDesde?: string, fechaLimiteHasta?: string) => Promise<void>
+  refreshCompanyObligation: (empresaId: string, obligationId: string) => Promise<void>
   generateCompanyObligations: (empresaId: string) => Promise<ObligationGeneration>
   marcarObligacionCumplida: (empresaId: string, id: string) => Promise<ObligationCompletion | null>
   activarRecordatorioObligacion: (empresaId: string, id: string, diasAnticipacion: number) => Promise<void>
@@ -200,6 +203,37 @@ function fechaLocalISO(): string {
 function primerDiaMesDesplazado(fecha: string, offsetMeses: number): string {
   const [year, month] = fecha.slice(0, 7).split('-').map(Number)
   return new Date(Date.UTC(year!, month! - 1 + offsetMeses, 1)).toISOString().slice(0, 10)
+}
+
+function ultimoDiaMesDesplazado(fecha: string, offsetMeses: number): string {
+  const primerDiaMesSiguiente = primerDiaMesDesplazado(fecha, offsetMeses + 1)
+  const ultimoDia = new Date(`${primerDiaMesSiguiente}T00:00:00`)
+  ultimoDia.setDate(ultimoDia.getDate() - 1)
+  return `${ultimoDia.getFullYear()}-${String(ultimoDia.getMonth() + 1).padStart(2, '0')}-${String(ultimoDia.getDate()).padStart(2, '0')}`
+}
+
+function mapearObligacion(item: CompanyObligationItem): ObligacionEmpresa {
+  return {
+    id: item.id,
+    obligacionCodigo: item.codigo,
+    periodo: item.periodo,
+    periodoHasta: item.periodo_hasta,
+    periodicidadAplicada: item.periodicidad,
+    fechaLimite: item.fecha_limite,
+    fechaCalculada: item.fecha_calculada,
+    motivoAjuste: item.motivo_ajuste,
+    versionFeriados: item.version_feriados,
+    estadoCalculo: item.estado_calculo,
+    ...(item.estado === 'NO_APLICA' ? { estadoPersistido: 'NO_APLICA' as const } : {}),
+    ...(item.base_calculo === null ? {} : { baseCalculo: Number(item.base_calculo) }),
+    ...(item.monto_estimado === null ? {} : { montoEstimado: Number(item.monto_estimado) }),
+    ...(item.fecha_cumplimiento === null ? {} : { fechaCumplimiento: item.fecha_cumplimiento.slice(0, 10) }),
+    recordatorioActivo: item.recordatorio_activo,
+    ...(item.antelacion_dias === null ? {} : { diasAnticipacion: item.antelacion_dias }),
+    ...(item.notas === null ? {} : { notas: item.notas }),
+    ...(item.retirada_perfil_en === null ? {} : { retiradaPerfilEn: item.retirada_perfil_en }),
+    ...(item.motivo_retiro === null ? {} : { motivoRetiro: item.motivo_retiro }),
+  }
 }
 
 function validarYAceptar({
@@ -391,10 +425,14 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
     setEmpresaActivaId(id)
   }
 
-  const refreshCompanyObligations = useCallback(async (companyId: string) => {
+  const refreshCompanyObligations = useCallback(async (
+    companyId: string,
+    requestedDueStart?: string,
+    requestedDueEnd?: string,
+  ) => {
     const today = fechaLocalISO()
-    const periodoDesde = primerDiaMesDesplazado(today, 0)
-    const periodoHasta = primerDiaMesDesplazado(today, 11)
+    const fechaLimiteDesde = requestedDueStart ?? primerDiaMesDesplazado(today, 0)
+    const fechaLimiteHasta = requestedDueEnd ?? ultimoDiaMesDesplazado(today, 11)
     setObligationsLoadingCompanyId(companyId)
     setObligationsErrorByCompany((current) => {
       const next = { ...current }
@@ -402,32 +440,47 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
       return next
     })
     try {
-      const response = await getCompanyObligations(companyId, periodoDesde, periodoHasta, today)
+      const response = await getCompanyObligations(companyId, fechaLimiteDesde, fechaLimiteHasta, today)
       setObligacionesEmpresa((current) => ({
         ...current,
-        [companyId]: response.items.map((item) => ({
-          id: item.id,
-          obligacionCodigo: item.codigo,
-          periodo: item.periodo,
-          periodoHasta: item.periodo_hasta,
-          periodicidadAplicada: item.periodicidad,
-          fechaLimite: item.fecha_limite,
-          fechaCalculada: item.fecha_calculada,
-          motivoAjuste: item.motivo_ajuste,
-          versionFeriados: item.version_feriados,
-          estadoCalculo: item.estado_calculo,
-          ...(item.base_calculo === null ? {} : { baseCalculo: Number(item.base_calculo) }),
-          ...(item.monto_estimado === null ? {} : { montoEstimado: Number(item.monto_estimado) }),
-          ...(item.fecha_cumplimiento === null ? {} : { fechaCumplimiento: item.fecha_cumplimiento.slice(0, 10) }),
-          recordatorioActivo: item.recordatorio_activo,
-          ...(item.antelacion_dias === null ? {} : { diasAnticipacion: item.antelacion_dias }),
-          ...(item.notas === null ? {} : { notas: item.notas }),
-        })),
+        [companyId]: [
+          ...(current[companyId] ?? []).filter((item) =>
+            item.fechaLimite < fechaLimiteDesde || item.fechaLimite > fechaLimiteHasta,
+          ),
+          ...response.items.map(mapearObligacion),
+        ],
       }))
     } catch (error) {
       setObligationsErrorByCompany((current) => ({
         ...current,
         [companyId]: error instanceof Error ? error.message : 'No pudimos cargar las obligaciones.',
+      }))
+    } finally {
+      setObligationsLoadingCompanyId((current) => current === companyId ? null : current)
+    }
+  }, [])
+
+  const refreshCompanyObligation = useCallback(async (companyId: string, obligationId: string) => {
+    const today = fechaLocalISO()
+    setObligationsLoadingCompanyId(companyId)
+    setObligationsErrorByCompany((current) => {
+      const next = { ...current }
+      delete next[companyId]
+      return next
+    })
+    try {
+      const item = await getCompanyObligation(companyId, obligationId, today)
+      setObligacionesEmpresa((current) => {
+        const existing = current[companyId] ?? []
+        return {
+          ...current,
+          [companyId]: [...existing.filter((obligation) => obligation.id !== item.id), mapearObligacion(item)],
+        }
+      })
+    } catch (error) {
+      setObligationsErrorByCompany((current) => ({
+        ...current,
+        [companyId]: error instanceof Error ? error.message : 'No pudimos cargar la obligación.',
       }))
     } finally {
       setObligationsLoadingCompanyId((current) => current === companyId ? null : current)
@@ -700,6 +753,7 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
         obligationsLoading: obligationsLoadingCompanyId === empresaActivaId,
         obligationsError: obligationsErrorByCompany[empresaActivaId] ?? null,
         refreshCompanyObligations,
+        refreshCompanyObligation,
         generateCompanyObligations: generateCompanyObligationsForCompany,
         marcarObligacionCumplida,
         activarRecordatorioObligacion,

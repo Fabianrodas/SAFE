@@ -1,6 +1,7 @@
 """Persist idempotent company obligation instances from reviewed rules."""
 
 import json
+from calendar import monthrange
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
@@ -40,7 +41,8 @@ _INSERT_GENERATED = text(
     "empresa_id uuid,obligacion_id uuid,regla_obligacion_id uuid,periodo date,periodo_hasta date,"
     "periodicidad_aplicada varchar(20),fecha_limite date,fecha_calculada date,"
     "motivo_ajuste varchar(100),parametro_feriados_id uuid) "
-    "ON CONFLICT ON CONSTRAINT uq_obligacion_empresa_ciclo DO UPDATE SET "
+    "ON CONFLICT (empresa_id,obligacion_id,periodo,periodicidad_aplicada) "
+    "WHERE retirada_perfil_en IS NULL DO UPDATE SET "
     "periodo_hasta=EXCLUDED.periodo_hasta,fecha_limite=EXCLUDED.fecha_limite,"
     "fecha_calculada=EXCLUDED.fecha_calculada,motivo_ajuste=EXCLUDED.motivo_ajuste,"
     "parametro_feriados_id=EXCLUDED.parametro_feriados_id,estado_calculo='CALCULADA' "
@@ -50,7 +52,7 @@ _INSERT_GENERATED = text(
     "RETURNING obligacion_empresa_id,(xmax=0) AS nueva"
 )
 
-_LIST_INSTANCES = text(
+_INSTANCE_SELECT = (
     "SELECT instance.obligacion_empresa_id,obligation.codigo,obligation.nombre,"
     " obligation.categoria::text AS categoria,"
     " instance.periodo,instance.periodo_hasta,"
@@ -59,21 +61,51 @@ _LIST_INSTANCES = text(
     " holiday_parameter.valor->>'version' AS version_feriados,"
     " instance.base_calculo,instance.monto_estimado,"
     " instance.estado,instance.fecha_cumplimiento,instance.notas,instance.recordatorio_activo,"
+    "instance.retirada_perfil_en,instance.motivo_retiro,"
     "instance.antelacion_dias"
     " FROM public.obligacion_empresa instance JOIN public.obligacion obligation"
     " USING (obligacion_id) LEFT JOIN public.parametro_normativo holiday_parameter"
     " ON holiday_parameter.parametro_normativo_id=instance.parametro_feriados_id"
-    " WHERE instance.empresa_id=:company_id"
-    " AND instance.periodo<=:period_end"
-    " AND instance.periodo_hasta>=:period_start"
-    " ORDER BY instance.fecha_limite,obligation.codigo,instance.periodo LIMIT 500"
+)
+_LIST_INSTANCES = text(
+    _INSTANCE_SELECT
+    + " WHERE instance.empresa_id=:company_id"
+    + " AND instance.fecha_limite BETWEEN :due_start AND :due_end"
+    + " ORDER BY instance.fecha_limite,obligation.codigo,instance.periodo LIMIT 500"
+)
+_GET_INSTANCE = text(
+    _INSTANCE_SELECT
+    + " WHERE instance.empresa_id=:company_id"
+    + " AND instance.obligacion_empresa_id=:obligation_id"
+)
+
+_PROFILE_RECONCILIATION_CANDIDATES = text(
+    "SELECT obligacion_empresa_id,obligacion_id,regla_obligacion_id,periodo,periodo_hasta,"
+    "periodicidad_aplicada FROM public.obligacion_empresa WHERE empresa_id=:company_id "
+    "AND retirada_perfil_en IS NULL AND estado IN ('PENDIENTE','PROXIMA','VENCIDA') "
+    "AND periodo_hasta>=:effective_on FOR UPDATE"
+)
+_RETIRE_PROFILE_OBLIGATION = text(
+    "UPDATE public.obligacion_empresa SET estado='NO_APLICA',recordatorio_activo=false,"
+    "recordatorio_at=NULL,retirada_perfil_en=:effective_on,motivo_retiro=:reason,"
+    "updated_at=clock_timestamp() WHERE empresa_id=:company_id "
+    "AND obligacion_empresa_id=:instance_id AND retirada_perfil_en IS NULL "
+    "AND estado IN ('PENDIENTE','PROXIMA','VENCIDA') "
+    "RETURNING obligacion_empresa_id"
+)
+_INSERT_PROFILE_RECONCILIATION = text(
+    "INSERT INTO public.obligacion_empresa_revision "
+    "(empresa_id,obligacion_empresa_id,usuario_id,regla_obligacion_id,efectiva_desde,motivo,"
+    "perfil_snapshot) VALUES (:company_id,:instance_id,:user_id,:rule_id,:effective_on,:reason,"
+    "CAST(:profile_snapshot AS jsonb))"
 )
 
 _COMPLETE_INSTANCE = text(
     "UPDATE public.obligacion_empresa SET estado='CUMPLIDA',"
     " fecha_cumplimiento=COALESCE(fecha_cumplimiento,:completed_at),"
     " notas=COALESCE(:notes,notas),updated_at=:completed_at"
-    " WHERE empresa_id=:company_id AND obligacion_empresa_id=:obligation_id"
+    " WHERE empresa_id=:company_id AND obligacion_empresa_id=:obligation_id "
+    "AND retirada_perfil_en IS NULL AND estado<>'NO_APLICA'"
     " RETURNING obligacion_empresa_id,estado,fecha_cumplimiento,notas"
 )
 
@@ -243,19 +275,20 @@ async def list_company_obligations(
     session: AsyncSession,
     user_id: UUID,
     company_id: UUID,
-    period_start: date,
-    period_end: date,
+    due_start: date,
+    due_end: date,
     as_of: date,
 ) -> dict[str, Any]:
-    if period_start.day != 1 or period_end.day != 1:
+    if due_start.day != 1 or due_end.day != monthrange(due_end.year, due_end.month)[1]:
         raise UnprocessableError(
-            "OBLIGATION_PERIOD_INVALID", "Los periodos deben iniciar el primer día del mes."
+            "OBLIGATION_DUE_DATE_RANGE_INVALID",
+            "El rango debe iniciar el primer día y terminar el último día de cada mes.",
         )
-    months = (period_end.year - period_start.year) * 12 + period_end.month - period_start.month
+    months = (due_end.year - due_start.year) * 12 + due_end.month - due_start.month
     if months < 0 or months > 11:
         raise UnprocessableError(
-            "OBLIGATION_PERIOD_RANGE_INVALID",
-            "El rango debe abarcar entre uno y doce periodos mensuales.",
+            "OBLIGATION_DUE_DATE_RANGE_INVALID",
+            "El rango debe abarcar entre uno y doce meses de vencimientos.",
         )
     await _company(session, user_id, company_id)
     rows = (
@@ -263,15 +296,17 @@ async def list_company_obligations(
             _LIST_INSTANCES,
             {
                 "company_id": company_id,
-                "period_start": period_start,
-                "period_end": period_end,
+                "due_start": due_start,
+                "due_end": due_end,
             },
         )
     ).mappings()
     items: list[dict[str, Any]] = []
     for row in rows:
         item = dict(row)
-        if item["fecha_cumplimiento"] is not None:
+        if item["retirada_perfil_en"] is not None or item["estado"] == "NO_APLICA":
+            item["estado"] = "NO_APLICA"
+        elif item["fecha_cumplimiento"] is not None:
             item["estado"] = "CUMPLIDA"
         elif item["fecha_limite"] < as_of:
             item["estado"] = "VENCIDA"
@@ -283,10 +318,138 @@ async def list_company_obligations(
         items.append(item)
     return {
         "empresa_id": str(company_id),
-        "periodo_desde": period_start,
-        "periodo_hasta": period_end,
+        "fecha_limite_desde": due_start,
+        "fecha_limite_hasta": due_end,
         "items": items,
     }
+
+
+async def get_company_obligation(
+    session: AsyncSession,
+    user_id: UUID,
+    company_id: UUID,
+    obligation_id: UUID,
+    as_of: date,
+) -> dict[str, Any]:
+    """Read one instance by its identity, independent of the calendar date window."""
+    await _company(session, user_id, company_id)
+    row = (
+        (
+            await session.execute(
+                _GET_INSTANCE,
+                {"company_id": company_id, "obligation_id": obligation_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise NotFoundError(
+            "OBLIGATION_INSTANCE_NOT_FOUND", "No encontramos la obligación solicitada."
+        )
+    item = dict(row)
+    if item["retirada_perfil_en"] is not None or item["estado"] == "NO_APLICA":
+        item["estado"] = "NO_APLICA"
+    elif item["fecha_cumplimiento"] is not None:
+        item["estado"] = "CUMPLIDA"
+    elif item["fecha_limite"] < as_of:
+        item["estado"] = "VENCIDA"
+    elif (item["fecha_limite"] - as_of).days <= 15:
+        item["estado"] = "PROXIMA"
+    else:
+        item["estado"] = "PENDIENTE"
+    item["id"] = str(item.pop("obligacion_empresa_id"))
+    return item
+
+
+async def reconcile_company_obligations(
+    session: AsyncSession,
+    user_id: UUID,
+    company_id: UUID,
+    effective_on: date,
+) -> int:
+    """Retire only open future cycles that a confirmed profile makes inapplicable.
+
+    Completed cycles and fiscal periods that ended before the profile change are
+    preserved. An event with a minimal profile snapshot is written with each
+    state transition so repeated profile saves remain idempotent and auditable.
+    """
+    company = await _company(session, user_id, company_id)
+    rule_rows = [dict(row) for row in (await session.execute(_CATALOG_AND_RULES)).mappings()]
+    parameter_rows = [dict(row) for row in (await session.execute(_PARAMETERS)).mappings()]
+    grouped: dict[UUID, list[dict[str, Any]]] = {}
+    by_code: dict[UUID, str] = {}
+    for row in rule_rows:
+        grouped.setdefault(row["obligacion_id"], []).append(row)
+        by_code[row["obligacion_id"]] = str(row["codigo"])
+
+    candidates = (
+        await session.execute(
+            _PROFILE_RECONCILIATION_CANDIDATES,
+            {"company_id": company_id, "effective_on": effective_on},
+        )
+    ).mappings()
+    profile_snapshot = json.dumps(
+        {
+            key: str(company.get(key)) if isinstance(company.get(key), UUID) else company.get(key)
+            for key in (
+                "tipo_contribuyente_id",
+                "estructura_societaria_id",
+                "actividad_economica_id",
+                "tamano_empresa",
+                "lleva_contabilidad",
+                "declara_impuestos",
+                "agente_retencion",
+                "periodicidad_iva",
+            )
+        },
+        separators=(",", ":"),
+    )
+    retired = 0
+    for candidate in candidates:
+        catalog = grouped.get(candidate["obligacion_id"], [])
+        if not catalog:
+            continue
+        periodicity = _periodicity_for_company(catalog[0], company)
+        reason: str | None = None
+        if periodicity == "NO_APLICA":
+            reason = "PROFILE_PERIODICITY_NOT_APPLICABLE"
+        elif periodicity != candidate["periodicidad_aplicada"]:
+            reason = "PROFILE_PERIODICITY_CHANGED"
+        else:
+            rules = [row for row in catalog if row["regla_obligacion_id"] is not None]
+            evaluation = _rule_evaluation(rules, company, candidate["periodo"], parameter_rows)
+            if evaluation["state"] == "NO_APLICA" and evaluation["reason"] == "PROFILE_MISMATCH":
+                reason = "PROFILE_MISMATCH"
+        if reason is None:
+            continue
+        instance_id = (
+            await session.execute(
+                _RETIRE_PROFILE_OBLIGATION,
+                {
+                    "company_id": company_id,
+                    "instance_id": candidate["obligacion_empresa_id"],
+                    "effective_on": effective_on,
+                    "reason": reason,
+                },
+            )
+        ).scalar_one_or_none()
+        if instance_id is None:
+            continue
+        await session.execute(
+            _INSERT_PROFILE_RECONCILIATION,
+            {
+                "company_id": company_id,
+                "instance_id": instance_id,
+                "user_id": user_id,
+                "rule_id": candidate["regla_obligacion_id"],
+                "effective_on": effective_on,
+                "reason": reason,
+                "profile_snapshot": profile_snapshot,
+            },
+        )
+        retired += 1
+    return retired
 
 
 async def complete_company_obligation(

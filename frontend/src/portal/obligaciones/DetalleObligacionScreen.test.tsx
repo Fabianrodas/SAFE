@@ -11,6 +11,7 @@ const portal = vi.hoisted(() => ({
     obligationsLoading: false,
     obligationsError: null as string | null,
     refreshCompanyObligations: vi.fn<() => Promise<void>>(),
+    refreshCompanyObligation: vi.fn<() => Promise<void>>(),
     marcarObligacionCumplida: vi.fn<() => Promise<{ mensaje: string } | null>>(),
     activarRecordatorioObligacion: vi.fn(),
     desactivarRecordatorioObligacion: vi.fn(),
@@ -34,6 +35,7 @@ describe('DetalleObligacionScreen', () => {
     portal.value.obligationsLoading = false
     portal.value.obligationsError = null
     portal.value.refreshCompanyObligations.mockReset().mockResolvedValue(undefined)
+    portal.value.refreshCompanyObligation.mockReset().mockResolvedValue(undefined)
     portal.value.marcarObligacionCumplida.mockReset().mockResolvedValue({
       mensaje: 'Cumplimiento registrado según tu declaración.',
     })
@@ -45,7 +47,7 @@ describe('DetalleObligacionScreen', () => {
     portal.value.obligacionesEmpresa = { 'company-1': [] }
     render(<DetalleObligacionScreen />)
 
-    await waitFor(() => expect(portal.value.refreshCompanyObligations).toHaveBeenCalledWith('company-1'))
+    await waitFor(() => expect(portal.value.refreshCompanyObligation).toHaveBeenCalledWith('company-1', 'obligation-1'))
   })
 
   it('shows the server completion and clarifies it is not verified with SRI', async () => {
@@ -90,6 +92,21 @@ describe('DetalleObligacionScreen', () => {
     expect(screen.getByText(/Fecha referencial: 30 nov 2026/)).toBeInTheDocument()
     expect(screen.getByText(/no programamos avisos hasta validar la fecha/i)).toBeInTheDocument()
     expect(screen.getByText('No · fecha por validar')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Configurar recordatorio' })).not.toBeInTheDocument()
+  })
+
+  it('preserves a profile-retired obligation as history without allowing completion or reminders', () => {
+    portal.value.obligacionesEmpresa['company-1'][0] = {
+      ...portal.value.obligacionesEmpresa['company-1'][0]!,
+      retiradaPerfilEn: '2026-12-04',
+      motivoRetiro: 'PROFILE_MISMATCH',
+    }
+
+    render(<DetalleObligacionScreen />)
+
+    expect(screen.getAllByText('No aplica').length).toBeGreaterThan(0)
+    expect(screen.getByRole('note')).toHaveTextContent(/se retiró del calendario/i)
+    expect(screen.queryByRole('button', { name: 'Marcar como cumplida' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Configurar recordatorio' })).not.toBeInTheDocument()
   })
 

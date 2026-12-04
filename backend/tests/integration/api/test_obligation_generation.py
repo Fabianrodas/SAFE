@@ -156,7 +156,11 @@ async def test_generation_is_idempotent_and_completion_is_user_declared(
             )
             listing = await client.get(
                 f"/api/v1/companies/{company_id}/obligations",
-                params=request,
+                params={
+                    "fecha_limite_desde": "2026-09-01",
+                    "fecha_limite_hasta": "2026-11-30",
+                    "as_of": "2026-08-13",
+                },
             )
             obligation_row = next(
                 item for item in listing.json()["items"] if item["codigo"] == code
