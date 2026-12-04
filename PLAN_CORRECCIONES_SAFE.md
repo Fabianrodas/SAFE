@@ -94,6 +94,8 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 **Resultado verificado.** Cada reserva conserva el servicio, tarifa, duración, modalidad y zona horaria aceptados; una tarifa de USD 0 no crea cobro y la aceptación usa esos datos aunque después cambie el perfil. Las solicitudes sin respuesta vencen en 48 horas sin depender de correo. Se puede cancelar antes de liberar el contacto, con devolución única de SAFE_MOCK cuando el cobro ya fue aprobado; una confirmación tardía también se devuelve y mantiene cerrada la solicitud. Después de liberar el contacto, la cancelación de la cita conserva el acceso entregado y el pago; la reprogramación exige aceptación de la otra parte y disponibilidad compatible. Al revertir la migración, las solicitudes canceladas o vencidas pasan al estado anterior de rechazo conservando un motivo y la fecha de respuesta. Verificación: 79 pruebas API de Marketplace/colaborador, 19 pruebas de migración, E2E real de los dos perfiles para cancelar y reprogramar (1 aprobado, auditoría de 20 invariantes sin errores), 581 pruebas frontend, TypeScript, lint, build de producción, contrato OpenAPI y Ruff. Una prueba adicional encontró y corrigió conteos de esquema desactualizados para las restricciones nuevas.
 
+**Ajuste de verificación (2026-12-04).** La consulta que resuelve una propuesta de reprogramación tipa explícitamente el identificador persistido como UUID. Ruff y mypy pasan, y la suite completa del backend en `safe_test` permanece en verde (755 aprobadas).
+
 ### SAFE-05. Recuperar solicitudes, búsquedas y reseñas ante estados vacíos
 
 - [ ] Asegurar filtros repetidos, filtros sin resultados y paginación coherente.

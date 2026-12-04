@@ -1,7 +1,7 @@
 """Bilateral appointment rescheduling for company and collaborator accounts."""
 
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -29,7 +29,7 @@ async def _scope(
             raise NotFoundError("MARKETPLACE_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
         return await _company_scope(session, user_id=user_id, session_id=session_id)
     profile = await _require_own_profile(session, user_id)
-    return profile["id"]
+    return cast(UUID, profile["id"])
 
 
 def _proposal_response(row: Any, *, viewer_user_id: UUID) -> MarketplaceRescheduleProposal:
