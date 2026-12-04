@@ -565,8 +565,24 @@ async def run(
                     },
                 )
 
-                pending_id, released_id, accepted_id, rejected_id = (uuid4() for _ in range(4))
-                request_ids.extend([pending_id, released_id, accepted_id, rejected_id])
+                (
+                    pending_id,
+                    released_id,
+                    accepted_id,
+                    rejected_id,
+                    lifecycle_id,
+                    pre_release_cancel_id,
+                ) = (uuid4() for _ in range(6))
+                request_ids.extend(
+                    [
+                        pending_id,
+                        released_id,
+                        accepted_id,
+                        rejected_id,
+                        lifecycle_id,
+                        pre_release_cancel_id,
+                    ]
+                )
                 preferred_date = date.today() + timedelta(days=30)
                 response_timezone = ZoneInfo("America/Guayaquil")
                 local_today = datetime.now(response_timezone).date()
@@ -660,6 +676,80 @@ async def run(
                         "end": appointment_start + timedelta(minutes=60),
                     },
                 )
+                lifecycle_start = appointment_start + timedelta(hours=3)
+                lifecycle_local = lifecycle_start.astimezone(response_timezone)
+                cancel_start = lifecycle_start + timedelta(hours=3)
+                cancel_local = cancel_start.astimezone(response_timezone)
+                await session.execute(
+                    text(
+                        "INSERT INTO public.solicitud_contacto "
+                        "(solicitud_contacto_id,empresa_id,colaborador_id,servicio_id,"
+                        "fecha_preferida,hora_preferida,descripcion,estado,monto_cotizado,"
+                        "fecha_slot_inicio,fecha_slot_fin,zona_horaria_cotizada,"
+                        "servicio_nombre_cotizado,servicio_descripcion_cotizada,"
+                        "duracion_cotizada_minutos,modalidad_cotizada,contacto_liberado_at,"
+                        "respuesta_expira_at) VALUES "
+                        "(:lifecycle,:company,:collaborator,:service,:lifecycle_date,"
+                        ":lifecycle_time,'Browser SAFE Marketplace reprogramación y cancelación',"
+                        "'CONTACTO_LIBERADO',75,:lifecycle_start,:lifecycle_end,"
+                        "'America/Guayaquil','Diagnóstico financiero',"
+                        "'Servicio de fixture para cambios de cita.',60,'VIRTUAL',"
+                        "clock_timestamp(),clock_timestamp()+interval '7 days'),"
+                        "(:cancel,:company,:collaborator,:service,:cancel_date,:cancel_time,"
+                        "'Browser SAFE Marketplace cancelación antes del contacto','ENVIADA',"
+                        "45,:cancel_start,:cancel_end,'America/Guayaquil',"
+                        "'Diagnóstico financiero','Servicio de fixture para cancelar.',60,"
+                        "'VIRTUAL',NULL,clock_timestamp()+interval '7 days')"
+                    ),
+                    {
+                        "lifecycle": lifecycle_id,
+                        "cancel": pre_release_cancel_id,
+                        "company": UUID(company_id),
+                        "collaborator": collaborator_id,
+                        "service": service_id,
+                        "lifecycle_date": lifecycle_local.date(),
+                        "lifecycle_time": lifecycle_local.time().replace(tzinfo=None),
+                        "lifecycle_start": lifecycle_start,
+                        "lifecycle_end": lifecycle_start + timedelta(minutes=60),
+                        "cancel_date": cancel_local.date(),
+                        "cancel_time": cancel_local.time().replace(tzinfo=None),
+                        "cancel_start": cancel_start,
+                        "cancel_end": cancel_start + timedelta(minutes=60),
+                    },
+                )
+                await session.execute(
+                    text(
+                        "INSERT INTO public.pago "
+                        "(solicitud_contacto_id,tipo_pago,monto,moneda,proveedor,"
+                        "referencia_transaccion,estado,fecha_confirmacion,comision_porcentaje,"
+                        "comision,neto_profesional) VALUES "
+                        "(:lifecycle,'CONTACTO_PROFESIONAL',75,'USD','SAFE_MOCK',"
+                        ":lifecycle_reference,'APROBADO',clock_timestamp(),0,0,75),"
+                        "(:cancel,'CONTACTO_PROFESIONAL',45,'USD','SAFE_MOCK',"
+                        ":cancel_reference,'APROBADO',clock_timestamp(),0,0,45)"
+                    ),
+                    {
+                        "lifecycle": lifecycle_id,
+                        "lifecycle_reference": f"browser-lifecycle-{uuid4().hex}",
+                        "cancel": pre_release_cancel_id,
+                        "cancel_reference": f"browser-cancel-{uuid4().hex}",
+                    },
+                )
+                await session.execute(
+                    text(
+                        "INSERT INTO public.cita "
+                        "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,"
+                        "zona_horaria,modalidad,estado,enlace_reunion,ubicacion) "
+                        "VALUES (:request,:collaborator,:start,:end,'America/Guayaquil',"
+                        "'VIRTUAL','CONFIRMADA','https://meet.example/safe-lifecycle',NULL)"
+                    ),
+                    {
+                        "request": lifecycle_id,
+                        "collaborator": collaborator_id,
+                        "start": lifecycle_start,
+                        "end": lifecycle_start + timedelta(minutes=60),
+                    },
+                )
                 simulation_fixture_scenario_id = uuid4()
                 await session.execute(
                     text(
@@ -725,6 +815,8 @@ async def run(
                     SAFE_E2E_RELEASED_REQUEST_ID=str(released_id),
                     SAFE_E2E_ACCEPT_REQUEST_ID=str(accepted_id),
                     SAFE_E2E_REJECT_REQUEST_ID=str(rejected_id),
+                    SAFE_E2E_MARKETPLACE_LIFECYCLE_ID=str(lifecycle_id),
+                    SAFE_E2E_MARKETPLACE_CANCEL_ID=str(pre_release_cancel_id),
                     SAFE_E2E_NOTIFICATION_ID=str(notification_id),
                     SAFE_E2E_COLLABORATOR_TUTORIAL_TITLE=collaborator_tutorial_title,
                     SAFE_E2E_SHARED_TUTORIAL_TITLE=shared_tutorial_title,

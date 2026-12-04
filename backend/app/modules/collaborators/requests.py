@@ -17,6 +17,7 @@ from app.modules.collaborators.request_schemas import (
     CollaboratorRequestsResponse,
     CollaboratorRequestState,
 )
+from app.modules.marketplace.schemas import MarketplaceRescheduleProposal
 
 _CONTACT_RELEASE_STATES = ("CONTACTO_LIBERADO", "FINALIZADA")
 _VISIBLE_REQUEST_STATES = (
@@ -25,6 +26,8 @@ _VISIBLE_REQUEST_STATES = (
     "RECHAZADA",
     "CONTACTO_LIBERADO",
     "FINALIZADA",
+    "CANCELADA",
+    "CADUCADA",
 )
 _REQUEST_FILTER = (
     "request.colaborador_id=:collaborator_id "
@@ -37,7 +40,8 @@ SELECT request.solicitud_contacto_id AS id,
        request.estado::text AS estado,
        request.fecha_preferida, request.hora_preferida, request.descripcion,
        request.monto_cotizado, request.created_at,
-       request.fecha_respuesta, request.motivo_rechazo, request.contacto_liberado_at,
+       request.fecha_respuesta, request.respuesta_expira_at,
+       request.motivo_rechazo,request.motivo_cancelacion,request.contacto_liberado_at,
        (request.estado IN ('ENVIADA','ACEPTADA') AND (
            EXISTS (
                SELECT 1 FROM public.cita conflicting_appointment
@@ -68,9 +72,11 @@ SELECT request.solicitud_contacto_id AS id,
        )) AS conflicto_horario,
        COALESCE(NULLIF(company.nombre_comercial,''),company.razon_social,'Empresa')
            AS empresa_nombre,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN company.correo_empresarial END AS empresa_correo,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN company.telefono_empresarial END AS empresa_telefono,
        service.servicio_id AS servicio_id,
        COALESCE(request.servicio_nombre_cotizado,service.nombre) AS servicio_nombre,
@@ -78,22 +84,37 @@ SELECT request.solicitud_contacto_id AS id,
        COALESCE(request.duracion_cotizada_minutos,service.duracion_estimada_minutos)
            AS servicio_duracion,
        COALESCE(request.modalidad_cotizada::text,service.modalidad::text) AS servicio_modalidad,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.cita_id END AS cita_id,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.fecha_inicio END AS cita_fecha_inicio,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.fecha_fin END AS cita_fecha_fin,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.zona_horaria END AS cita_zona_horaria,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.modalidad::text END AS cita_modalidad,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.estado END AS cita_estado,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.enlace_reunion END AS cita_enlace_reunion,
-       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+       CASE WHEN request.contacto_liberado_at IS NOT NULL
+                 OR request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.ubicacion END AS cita_ubicacion
+       ,proposal.reprogramacion_id AS propuesta_id,
+       proposal.fecha_inicio AS propuesta_fecha_inicio,
+       proposal.fecha_fin AS propuesta_fecha_fin,
+       proposal.zona_horaria AS propuesta_zona_horaria,
+       proposal.motivo AS propuesta_motivo,
+       proposal.estado AS propuesta_estado,
+       proposal.propuesto_por_usuario_id AS propuesta_usuario_id
 FROM public.solicitud_contacto request
 JOIN public.empresa company ON company.empresa_id=request.empresa_id
 LEFT JOIN public.servicio_profesional service
@@ -101,13 +122,18 @@ LEFT JOIN public.servicio_profesional service
 LEFT JOIN public.cita appointment
   ON appointment.solicitud_contacto_id=request.solicitud_contacto_id
  AND appointment.colaborador_id=request.colaborador_id
+LEFT JOIN LATERAL (
+    SELECT * FROM public.cita_reprogramacion pending
+    WHERE pending.cita_id=appointment.cita_id AND pending.estado='PENDIENTE'
+    LIMIT 1
+) proposal ON true
 """
 
 
-def _project_request(row: RowMapping) -> CollaboratorRequest:
+def _project_request(row: RowMapping, viewer_user_id: UUID) -> CollaboratorRequest:
     state = row["estado"]
     contact = None
-    if state in _CONTACT_RELEASE_STATES:
+    if state in _CONTACT_RELEASE_STATES or row["contacto_liberado_at"] is not None:
         contact = CollaboratorRequestContact(
             correo=row["empresa_correo"],
             telefono=row["empresa_telefono"],
@@ -123,6 +149,19 @@ def _project_request(row: RowMapping) -> CollaboratorRequest:
             estado=row["cita_estado"],
             enlace_reunion=row["cita_enlace_reunion"],
             ubicacion=row["cita_ubicacion"],
+            reprogramacion_pendiente=(
+                MarketplaceRescheduleProposal(
+                    id=row["propuesta_id"],
+                    fecha_inicio=row["propuesta_fecha_inicio"],
+                    fecha_fin=row["propuesta_fecha_fin"],
+                    zona_horaria=row["propuesta_zona_horaria"],
+                    motivo=row["propuesta_motivo"],
+                    estado=row["propuesta_estado"],
+                    propuesta_por_mi=row["propuesta_usuario_id"] == viewer_user_id,
+                )
+                if row["propuesta_id"] is not None
+                else None
+            ),
         )
 
     return CollaboratorRequest(
@@ -135,7 +174,9 @@ def _project_request(row: RowMapping) -> CollaboratorRequest:
         moneda="USD",
         created_at=row["created_at"],
         fecha_respuesta=row["fecha_respuesta"],
+        respuesta_expira_at=row["respuesta_expira_at"],
         motivo_rechazo=row["motivo_rechazo"],
+        motivo_cancelacion=row["motivo_cancelacion"],
         contacto_liberado_at=row["contacto_liberado_at"],
         conflicto_horario=bool(row["conflicto_horario"]),
         empresa=CollaboratorRequestCompany(
@@ -197,7 +238,7 @@ async def list_own_requests(
         )
     ).mappings()
     return CollaboratorRequestsResponse(
-        items=[_project_request(row) for row in rows],
+        items=[_project_request(row, user_id) for row in rows],
         total=total,
         page=page,
         page_size=page_size,
@@ -230,4 +271,4 @@ async def get_own_request(
     )
     if row is None:
         raise NotFoundError("COLLABORATOR_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
-    return _project_request(row)
+    return _project_request(row, user_id)

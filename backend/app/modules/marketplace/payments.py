@@ -417,7 +417,8 @@ async def apply_marketplace_mock_webhook(
         (
             await session.execute(
                 text(
-                    "SELECT estado,hold_expira_at,colaborador_id FROM public.solicitud_contacto "
+                    "SELECT estado,hold_expira_at,colaborador_id,motivo_cancelacion "
+                    "FROM public.solicitud_contacto "
                     "WHERE solicitud_contacto_id=:id FOR UPDATE"
                 ),
                 {"id": payment["solicitud_contacto_id"]},
@@ -455,7 +456,8 @@ async def apply_marketplace_mock_webhook(
         request_sent = bool(
             await session.scalar(
                 text(
-                    "UPDATE public.solicitud_contacto SET estado='ENVIADA' "
+                    "UPDATE public.solicitud_contacto SET estado='ENVIADA',"
+                    "respuesta_expira_at=clock_timestamp()+interval '48 hours' "
                     "WHERE solicitud_contacto_id=:id AND estado='PENDIENTE_PAGO' "
                     "AND hold_expira_at>clock_timestamp() "
                     "RETURNING solicitud_contacto_id"
@@ -464,13 +466,21 @@ async def apply_marketplace_mock_webhook(
             )
         )
     if not request_sent:
+        was_cancelled = reservation["estado"] == "CANCELADA"
+        refund_reason = "request_cancelled_before_payment" if was_cancelled else "request_closed"
+        refund_message = (
+            "Pago tardío devuelto porque la empresa canceló la solicitud"
+            if was_cancelled
+            else "Pago tardío devuelto porque la solicitud ya no estaba vigente"
+        )
         refund_event_id = f"safe-mock-late-refund-{payment_id.hex}"
         refund_payload = json.dumps(
             {
                 "payment_id": str(payment_id),
                 "request_id": str(payment["solicitud_contacto_id"]),
                 "type": "payment.refunded",
-                "reason": "reservation_hold_expired",
+                "reason": refund_reason,
+                "cancellation_reason": reservation["motivo_cancelacion"],
             },
             sort_keys=True,
             separators=(",", ":"),
@@ -491,10 +501,10 @@ async def apply_marketplace_mock_webhook(
             text(
                 "UPDATE public.pago SET estado='REEMBOLSADO',"
                 "fecha_confirmacion=clock_timestamp(),"
-                "mensaje_proveedor='Pago tardío devuelto por vencer la retención' "
+                "mensaje_proveedor=:message "
                 "WHERE pago_id=:id AND estado='PENDIENTE'"
             ),
-            {"id": payment_id},
+            {"id": payment_id, "message": refund_message},
         )
         return False
 

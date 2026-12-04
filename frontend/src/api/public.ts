@@ -615,6 +615,16 @@ export type MarketplaceReservationResponse = {
 
 export type MarketplacePaymentEventType = 'payment.succeeded' | 'payment.failed'
 
+export type MarketplaceRescheduleProposalDto = {
+  id: string
+  fecha_inicio: string
+  fecha_fin: string
+  zona_horaria: string
+  motivo: string
+  estado: 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA' | 'RETIRADA'
+  propuesta_por_mi: boolean
+}
+
 export type MarketplacePaymentStatusResponse = {
   solicitud_id: string
   solicitud_estado:
@@ -625,6 +635,8 @@ export type MarketplacePaymentStatusResponse = {
     | 'RECHAZADA'
     | 'CONTACTO_LIBERADO'
     | 'FINALIZADA'
+    | 'CANCELADA'
+    | 'CADUCADA'
   hold_expira_at: string
   hold_vigente: boolean
   simulacion_permitida: boolean
@@ -655,11 +667,13 @@ export type MarketplaceCompanyRequestDto = {
   monto_cotizado: string | null
   moneda: 'USD'
   hold_expira_at: string | null
+  respuesta_expira_at: string | null
   hold_vigente: boolean
     conflicto_horario: boolean
   created_at: string
   fecha_respuesta: string | null
   motivo_rechazo: string | null
+  motivo_cancelacion: string | null
   contacto_liberado_at: string | null
   profesional: {
     id: string
@@ -691,6 +705,7 @@ export type MarketplaceCompanyRequestDto = {
     estado: 'PROGRAMADA' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA'
     enlace_reunion: string | null
     ubicacion: string | null
+    reprogramacion_pendiente: MarketplaceRescheduleProposalDto | null
   } | null
   contacto_profesional: { correo: string | null; telefono: string | null } | null
   resena: MarketplaceCompanyReviewDto | null
@@ -879,6 +894,47 @@ export function getMarketplaceRequest(
   return marketplaceRead<MarketplaceCompanyRequestDto>(
     `/marketplace/requests/${encodeURIComponent(requestId)}`,
   )
+}
+
+export async function cancelMarketplaceRequest(
+  requestId: string,
+  motivo: string,
+): Promise<MarketplaceCompanyRequestDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/marketplace/requests/{request_id}/cancel',
+    { params: { path: { request_id: requestId } }, body: { motivo } },
+  ))
+}
+
+export async function proposeMarketplaceReschedule(
+  requestId: string,
+  payload: { fecha_local: string; motivo: string },
+): Promise<MarketplaceRescheduleProposalDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/marketplace/requests/{request_id}/reschedule',
+    { params: { path: { request_id: requestId } }, body: payload },
+  ))
+}
+
+export async function respondMarketplaceReschedule(
+  requestId: string,
+  proposalId: string,
+  payload: { aceptar: boolean; motivo?: string },
+): Promise<MarketplaceRescheduleProposalDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/marketplace/requests/{request_id}/reschedule/{proposal_id}/respond',
+    { params: { path: { request_id: requestId, proposal_id: proposalId } }, body: payload },
+  ))
+}
+
+export async function withdrawMarketplaceReschedule(
+  requestId: string,
+  proposalId: string,
+): Promise<MarketplaceRescheduleProposalDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/marketplace/requests/{request_id}/reschedule/{proposal_id}/withdraw',
+    { params: { path: { request_id: requestId, proposal_id: proposalId } } },
+  ))
 }
 
 export async function createMarketplaceCompanyReview(
@@ -1883,6 +1939,8 @@ export type CollaboratorRequestStateDto =
   | 'RECHAZADA'
   | 'CONTACTO_LIBERADO'
   | 'FINALIZADA'
+  | 'CANCELADA'
+  | 'CADUCADA'
 
 export type CollaboratorRequestDto = {
   id: string
@@ -1894,7 +1952,9 @@ export type CollaboratorRequestDto = {
   moneda: 'USD'
   created_at: string
   fecha_respuesta: string | null
+  respuesta_expira_at: string | null
   motivo_rechazo: string | null
+  motivo_cancelacion: string | null
   contacto_liberado_at: string | null
     conflicto_horario: boolean
   empresa: {
@@ -1917,6 +1977,7 @@ export type CollaboratorRequestDto = {
     enlace_reunion: string | null
     ubicacion: string | null
     zona_horaria: string
+    reprogramacion_pendiente: MarketplaceRescheduleProposalDto | null
   } | null
 }
 
@@ -1968,6 +2029,47 @@ export async function completeMyCollaboratorRequest(id: string): Promise<Collabo
   return getCompanyOpenApiResponse(() => apiClient.POST(
     '/api/v1/collaborators/me/requests/{request_id}/complete',
     { params: { path: { request_id: id } } },
+  ))
+}
+
+export async function cancelMyCollaboratorAppointment(
+  id: string,
+  motivo: string,
+): Promise<CollaboratorRequestDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/collaborators/me/requests/{request_id}/cancel',
+    { params: { path: { request_id: id } }, body: { motivo } },
+  ))
+}
+
+export async function proposeMyCollaboratorReschedule(
+  id: string,
+  payload: { fecha_local: string; motivo: string },
+): Promise<MarketplaceRescheduleProposalDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/collaborators/me/requests/{request_id}/reschedule',
+    { params: { path: { request_id: id } }, body: payload },
+  ))
+}
+
+export async function respondMyCollaboratorReschedule(
+  id: string,
+  proposalId: string,
+  payload: { aceptar: boolean; motivo?: string },
+): Promise<MarketplaceRescheduleProposalDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/collaborators/me/requests/{request_id}/reschedule/{proposal_id}/respond',
+    { params: { path: { request_id: id, proposal_id: proposalId } }, body: payload },
+  ))
+}
+
+export async function withdrawMyCollaboratorReschedule(
+  id: string,
+  proposalId: string,
+): Promise<MarketplaceRescheduleProposalDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/collaborators/me/requests/{request_id}/reschedule/{proposal_id}/withdraw',
+    { params: { path: { request_id: id, proposal_id: proposalId } } },
   ))
 }
 

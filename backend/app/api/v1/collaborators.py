@@ -31,6 +31,7 @@ from app.modules.collaborators.profile import (
 from app.modules.collaborators.request_schemas import (
     CollaboratorRequest,
     CollaboratorRequestAcceptRequest,
+    CollaboratorRequestCancelRequest,
     CollaboratorRequestRejectRequest,
     CollaboratorRequestsResponse,
     CollaboratorRequestState,
@@ -38,6 +39,7 @@ from app.modules.collaborators.request_schemas import (
 from app.modules.collaborators.requests import get_own_request, list_own_requests
 from app.modules.collaborators.responses import (
     accept_own_request,
+    cancel_own_appointment,
     complete_own_request,
     reject_own_request,
 )
@@ -57,6 +59,16 @@ from app.modules.collaborators.services import (
     update_own_service,
 )
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.marketplace.rescheduling import (
+    create_reschedule_proposal,
+    decide_reschedule_proposal,
+    withdraw_reschedule_proposal,
+)
+from app.modules.marketplace.schemas import (
+    MarketplaceRescheduleDecisionRequest,
+    MarketplaceRescheduleProposal,
+    MarketplaceRescheduleProposalRequest,
+)
 from app.modules.tutorials.catalog import list_collaborator_tutorials
 from app.modules.tutorials.schemas import TutorialResponse
 
@@ -238,6 +250,96 @@ async def post_my_request_complete(
     )
     await uow.commit()
     return decision
+
+
+@router.post("/me/requests/{request_id}/cancel", response_model=CollaboratorRequest)
+async def post_my_request_cancel(
+    request_id: UUID,
+    payload: CollaboratorRequestCancelRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> CollaboratorRequest:
+    decision = await cancel_own_appointment(
+        uow.session,
+        user_id=authenticated.user_id,
+        request_id=request_id,
+        payload=payload,
+    )
+    await uow.commit()
+    return decision
+
+
+@router.post(
+    "/me/requests/{request_id}/reschedule",
+    response_model=MarketplaceRescheduleProposal,
+    status_code=201,
+)
+async def post_my_reschedule_proposal(
+    request_id: UUID,
+    payload: MarketplaceRescheduleProposalRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> MarketplaceRescheduleProposal:
+    proposal = await create_reschedule_proposal(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=None,
+        request_id=request_id,
+        party="COLABORADOR",
+        payload=payload,
+    )
+    await uow.commit()
+    return proposal
+
+
+@router.post(
+    "/me/requests/{request_id}/reschedule/{proposal_id}/respond",
+    response_model=MarketplaceRescheduleProposal,
+)
+async def post_my_reschedule_response(
+    request_id: UUID,
+    proposal_id: UUID,
+    payload: MarketplaceRescheduleDecisionRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> MarketplaceRescheduleProposal:
+    proposal = await decide_reschedule_proposal(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=None,
+        request_id=request_id,
+        proposal_id=proposal_id,
+        party="COLABORADOR",
+        payload=payload,
+    )
+    await uow.commit()
+    return proposal
+
+
+@router.post(
+    "/me/requests/{request_id}/reschedule/{proposal_id}/withdraw",
+    response_model=MarketplaceRescheduleProposal,
+)
+async def post_my_reschedule_withdrawal(
+    request_id: UUID,
+    proposal_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _csrf: CsrfProtected,
+) -> MarketplaceRescheduleProposal:
+    proposal = await withdraw_reschedule_proposal(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=None,
+        request_id=request_id,
+        proposal_id=proposal_id,
+        party="COLABORADOR",
+    )
+    await uow.commit()
+    return proposal
 
 
 @router.post("/me/services", response_model=ServiceResponse, status_code=201)

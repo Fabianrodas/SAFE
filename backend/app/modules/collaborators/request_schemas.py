@@ -8,8 +8,16 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.modules.marketplace.schemas import MarketplaceRescheduleProposal
+
 CollaboratorRequestState = Literal[
-    "ENVIADA", "ACEPTADA", "RECHAZADA", "CONTACTO_LIBERADO", "FINALIZADA"
+    "ENVIADA",
+    "ACEPTADA",
+    "RECHAZADA",
+    "CONTACTO_LIBERADO",
+    "FINALIZADA",
+    "CANCELADA",
+    "CADUCADA",
 ]
 
 
@@ -40,6 +48,12 @@ class CollaboratorRequestAcceptRequest(BaseModel):
 
 
 class CollaboratorRequestRejectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    motivo: str = Field(min_length=10, max_length=500)
+
+
+class CollaboratorRequestCancelRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     motivo: str = Field(min_length=10, max_length=500)
@@ -80,6 +94,7 @@ class CollaboratorRequestAppointment(BaseModel):
     estado: Literal["PROGRAMADA", "CONFIRMADA", "COMPLETADA", "CANCELADA"]
     enlace_reunion: str | None
     ubicacion: str | None
+    reprogramacion_pendiente: MarketplaceRescheduleProposal | None
 
 
 class CollaboratorRequest(BaseModel):
@@ -94,7 +109,9 @@ class CollaboratorRequest(BaseModel):
     moneda: Literal["USD"]
     created_at: datetime
     fecha_respuesta: datetime | None
+    respuesta_expira_at: datetime | None
     motivo_rechazo: str | None
+    motivo_cancelacion: str | None
     contacto_liberado_at: datetime | None
     conflicto_horario: bool
     empresa: CollaboratorRequestCompany

@@ -340,6 +340,8 @@ export type EstadoSolicitudContacto =
   | 'RECHAZADA'
   | 'CONTACTO_LIBERADO'
   | 'FINALIZADA'
+  | 'CANCELADA'
+  | 'CADUCADA'
 
 export type SolicitudContacto = {
   id: string

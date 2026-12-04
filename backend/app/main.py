@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -48,6 +48,7 @@ from app.db.session import create_db_engine, create_session_factory
 from app.modules.billing.payment_gateway import MockPaymentGateway
 from app.modules.identity.email import build_email_adapter
 from app.modules.identity.login_throttle import LoginThrottle
+from app.modules.marketplace.lifecycle import marketplace_expiration_worker
 from app.modules.professional_applications.files import ClamAVScanner, build_object_storage
 from app.modules.professional_applications.service import MAX_REQUEST_BYTES
 
@@ -64,9 +65,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        expiration_task = None
+        if engine is not None:
+            expiration_task = asyncio.create_task(
+                marketplace_expiration_worker(app.state.session_factory, settings.environment)
+            )
         try:
             yield
         finally:
+            if expiration_task is not None:
+                expiration_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await expiration_task
             await asyncio.to_thread(telemetry.shutdown)
             if engine is not None:
                 await engine.dispose()

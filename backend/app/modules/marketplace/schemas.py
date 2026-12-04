@@ -5,7 +5,14 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 
 class MarketplaceSpecialty(BaseModel):
@@ -214,6 +221,8 @@ class MarketplacePaymentStatusResponse(BaseModel):
         "RECHAZADA",
         "CONTACTO_LIBERADO",
         "FINALIZADA",
+        "CANCELADA",
+        "CADUCADA",
     ]
     hold_expira_at: datetime
     hold_vigente: bool
@@ -229,7 +238,54 @@ MarketplaceRequestState = Literal[
     "RECHAZADA",
     "CONTACTO_LIBERADO",
     "FINALIZADA",
+    "CANCELADA",
+    "CADUCADA",
 ]
+
+
+class MarketplaceRequestCancelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    motivo: str = Field(min_length=10, max_length=500)
+
+
+class MarketplaceRescheduleProposalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    fecha_local: datetime
+    motivo: str = Field(min_length=10, max_length=500)
+
+    @field_validator("fecha_local")
+    @classmethod
+    def require_local_wall_time(cls, value: datetime) -> datetime:
+        if value.tzinfo is not None and value.utcoffset() is not None:
+            raise ValueError("Indica la fecha y hora local de la cita, sin zona en el valor.")
+        return value
+
+
+class MarketplaceRescheduleDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    aceptar: bool
+    motivo: str | None = Field(default=None, min_length=10, max_length=500)
+
+    @model_validator(mode="after")
+    def require_rejection_reason(self) -> "MarketplaceRescheduleDecisionRequest":
+        if not self.aceptar and not self.motivo:
+            raise ValueError("Explica brevemente por qué no aceptas el nuevo horario.")
+        return self
+
+
+class MarketplaceRescheduleProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    fecha_inicio: datetime
+    fecha_fin: datetime
+    zona_horaria: str
+    motivo: str
+    estado: Literal["PENDIENTE", "ACEPTADA", "RECHAZADA", "RETIRADA"]
+    propuesta_por_mi: bool
 
 
 class MarketplaceCompanyRequestAppointment(BaseModel):
@@ -243,6 +299,7 @@ class MarketplaceCompanyRequestAppointment(BaseModel):
     estado: Literal["PROGRAMADA", "CONFIRMADA", "COMPLETADA", "CANCELADA"]
     enlace_reunion: str | None
     ubicacion: str | None
+    reprogramacion_pendiente: MarketplaceRescheduleProposal | None
 
 
 class MarketplaceProfessionalContact(BaseModel):
@@ -323,11 +380,13 @@ class MarketplaceCompanyRequest(BaseModel):
     moneda: Literal["USD"]
     # La DB los admite NULL (solicitudes del flujo colaborador y datos heredados).
     hold_expira_at: datetime | None
+    respuesta_expira_at: datetime | None
     hold_vigente: bool
     conflicto_horario: bool
     created_at: datetime
     fecha_respuesta: datetime | None
     motivo_rechazo: str | None
+    motivo_cancelacion: str | None
     contacto_liberado_at: datetime | None
     profesional: MarketplaceRequestProfessional
     servicio: MarketplaceRequestService

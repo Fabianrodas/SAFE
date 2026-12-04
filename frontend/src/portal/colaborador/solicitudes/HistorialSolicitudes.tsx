@@ -10,14 +10,15 @@ import { AYUDA_SOLICITUDES } from './ayudas-campos'
 
 const POR_PAGINA = 5
 
-type Filtro = 'TODAS' | 'POR_RESPONDER' | 'ACEPTADAS' | 'FINALIZADAS' | 'RECHAZADAS'
+type Filtro = 'TODAS' | 'POR_RESPONDER' | 'ACEPTADAS' | 'FINALIZADAS' | 'RECHAZADAS' | 'CERRADAS'
 
 const FILTROS: { id: Filtro; etiqueta: string; estados: CollaboratorRequest['estado'][] }[] = [
-  { id: 'TODAS', etiqueta: 'Todas', estados: ['ENVIADA', 'ACEPTADA', 'CONTACTO_LIBERADO', 'RECHAZADA', 'FINALIZADA'] },
+  { id: 'TODAS', etiqueta: 'Todas', estados: ['ENVIADA', 'ACEPTADA', 'CONTACTO_LIBERADO', 'RECHAZADA', 'FINALIZADA', 'CANCELADA', 'CADUCADA'] },
   { id: 'POR_RESPONDER', etiqueta: 'Por responder', estados: ['ENVIADA'] },
   { id: 'ACEPTADAS', etiqueta: 'Aceptadas', estados: ['ACEPTADA', 'CONTACTO_LIBERADO'] },
   { id: 'FINALIZADAS', etiqueta: 'Finalizadas', estados: ['FINALIZADA'] },
   { id: 'RECHAZADAS', etiqueta: 'Rechazadas', estados: ['RECHAZADA'] },
+  { id: 'CERRADAS', etiqueta: 'Canceladas o vencidas', estados: ['CANCELADA', 'CADUCADA'] },
 ]
 
 const PUNTO_FILTRO: Partial<Record<Filtro, string>> = {
@@ -25,6 +26,7 @@ const PUNTO_FILTRO: Partial<Record<Filtro, string>> = {
   ACEPTADAS: 'bg-emerald-brand',
   FINALIZADAS: 'bg-emerald-brand',
   RECHAZADAS: 'bg-destructive',
+  CERRADAS: 'bg-ink-500',
 }
 
 export function HistorialSolicitudes({

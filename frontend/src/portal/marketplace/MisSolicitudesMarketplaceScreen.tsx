@@ -21,6 +21,7 @@ import { Card } from '@/portal/components/Card'
 import { Pagination } from '@/portal/components/Pagination'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Migas } from '@/portal/components/Migas'
+import { MarketplaceCitaActions } from '@/portal/components/MarketplaceCitaActions'
 
 type RequestFilter = 'TODAS' | MarketplaceRequestState
 
@@ -32,6 +33,8 @@ const STATE_LABEL: Record<MarketplaceRequestState, string> = {
   RECHAZADA: 'Rechazada',
   CONTACTO_LIBERADO: 'Contacto liberado',
   FINALIZADA: 'Finalizada',
+  CANCELADA: 'Cancelada',
+  CADUCADA: 'Venció el plazo',
 }
 
 const STATE_STYLE: Record<MarketplaceRequestState, string> = {
@@ -42,6 +45,8 @@ const STATE_STYLE: Record<MarketplaceRequestState, string> = {
   RECHAZADA: 'bg-danger-soft text-destructive',
   CONTACTO_LIBERADO: 'bg-emerald-soft text-emerald-deep',
   FINALIZADA: 'bg-surface text-ink-700',
+  CANCELADA: 'bg-danger-soft text-destructive',
+  CADUCADA: 'bg-surface text-ink-600',
 }
 
 const STATE_ACCENT: Record<MarketplaceRequestState, string> = {
@@ -52,6 +57,8 @@ const STATE_ACCENT: Record<MarketplaceRequestState, string> = {
   RECHAZADA: 'bg-destructive',
   CONTACTO_LIBERADO: 'bg-emerald-brand',
   FINALIZADA: 'bg-ink-500',
+  CANCELADA: 'bg-destructive',
+  CADUCADA: 'bg-ink-400',
 }
 
 const FILTERS: { value: RequestFilter; label: string }[] = [
@@ -282,6 +289,10 @@ function RequestDetail({ request, onPaymentUpdated }: {
       setReviewSending(false)
     }
   }
+  const lifecycleUpdated = () => {
+    setPaymentStatus(null)
+    onPaymentUpdated()
+  }
   return (
     <div className="space-y-4">
       <Card as="section" className="space-y-4">
@@ -340,6 +351,14 @@ function RequestDetail({ request, onPaymentUpdated }: {
               <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Motivo de rechazo</dt>
               <dd role="status" className="mt-1 rounded-lg bg-red-50 p-3 text-sm text-red-900">
                 {request.motivo_rechazo}
+              </dd>
+            </div>
+          )}
+          {request.motivo_cancelacion && (
+            <div className="sm:col-span-2">
+              <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Motivo de cancelación</dt>
+              <dd role="status" className="mt-1 rounded-lg bg-surface p-3 text-sm text-ink-700">
+                {request.motivo_cancelacion}
               </dd>
             </div>
           )}
@@ -482,6 +501,18 @@ function RequestDetail({ request, onPaymentUpdated }: {
             La cita aparecerá aquí cuando el profesional acepte la solicitud.
           </p>
         )}
+      </Card>
+
+      <Card as="section">
+        <MarketplaceCitaActions
+          party="EMPRESA"
+          requestId={request.id}
+          requestState={status}
+          responseDeadline={request.respuesta_expira_at}
+          cancellationReason={request.motivo_cancelacion}
+          cita={request.cita}
+          onUpdated={lifecycleUpdated}
+        />
       </Card>
 
       <Card as="section" aria-labelledby="request-contact-heading">

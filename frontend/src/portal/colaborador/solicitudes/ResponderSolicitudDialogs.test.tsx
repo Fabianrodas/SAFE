@@ -16,7 +16,8 @@ vi.mock('@/api/public', () => ({
 const dto: CollaboratorRequestDto = {
   id: 'request-1', estado: 'ENVIADA', fecha_preferida: '2030-04-05', hora_preferida: '09:30:00',
   descripcion: 'Revisar el flujo de caja del próximo trimestre.', monto_cotizado: '67.25', moneda: 'USD',
-  created_at: '2030-03-30T09:00:00Z', fecha_respuesta: null, motivo_rechazo: null,
+  created_at: '2030-03-30T09:00:00Z', fecha_respuesta: null, respuesta_expira_at: null,
+  motivo_rechazo: null, motivo_cancelacion: null,
   contacto_liberado_at: null, conflicto_horario: false,
   empresa: { nombre: 'Acme Ecuador', contacto: null },
   servicio: {

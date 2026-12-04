@@ -13,6 +13,7 @@ from app.core.errors import ServiceUnavailableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.marketplace.company_requests import (
+    cancel_company_marketplace_request,
     get_company_marketplace_request,
     list_company_marketplace_requests,
 )
@@ -27,6 +28,11 @@ from app.modules.marketplace.profiles import (
     get_marketplace_public_profile,
     list_marketplace_reviews,
 )
+from app.modules.marketplace.rescheduling import (
+    create_reschedule_proposal,
+    decide_reschedule_proposal,
+    withdraw_reschedule_proposal,
+)
 from app.modules.marketplace.reservations import create_marketplace_reservation
 from app.modules.marketplace.schemas import (
     MarketplaceAvailabilityResponse,
@@ -37,7 +43,11 @@ from app.modules.marketplace.schemas import (
     MarketplaceCompanyReviewCreate,
     MarketplacePaymentStatusResponse,
     MarketplaceProfileResponse,
+    MarketplaceRequestCancelRequest,
     MarketplaceRequestState,
+    MarketplaceRescheduleDecisionRequest,
+    MarketplaceRescheduleProposal,
+    MarketplaceRescheduleProposalRequest,
     MarketplaceReservationRequest,
     MarketplaceReservationResponse,
     MarketplaceReviewsResponse,
@@ -89,6 +99,104 @@ async def get_company_marketplace_request_detail(
         session_id=authenticated.session_id,
         request_id=request_id,
     )
+
+
+@router.post(
+    "/requests/{request_id}/cancel",
+    response_model=MarketplaceCompanyRequest,
+    summary="Cancelar una solicitud propia o una cita futura",
+)
+async def post_company_marketplace_request_cancel(
+    request_id: UUID,
+    payload: MarketplaceRequestCancelRequest,
+    request: Request,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _: CsrfProtected,
+) -> MarketplaceCompanyRequest:
+    cancelled = await cancel_company_marketplace_request(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        request_id=request_id,
+        payload=payload,
+        environment=request.app.state.settings.environment,
+    )
+    await uow.commit()
+    return cancelled
+
+
+@router.post(
+    "/requests/{request_id}/reschedule",
+    response_model=MarketplaceRescheduleProposal,
+    status_code=status.HTTP_201_CREATED,
+    summary="Proponer un nuevo horario para una cita",
+)
+async def post_company_reschedule_proposal(
+    request_id: UUID,
+    payload: MarketplaceRescheduleProposalRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _: CsrfProtected,
+) -> MarketplaceRescheduleProposal:
+    proposal = await create_reschedule_proposal(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        request_id=request_id,
+        party="EMPRESA",
+        payload=payload,
+    )
+    await uow.commit()
+    return proposal
+
+
+@router.post(
+    "/requests/{request_id}/reschedule/{proposal_id}/respond",
+    response_model=MarketplaceRescheduleProposal,
+)
+async def post_company_reschedule_response(
+    request_id: UUID,
+    proposal_id: UUID,
+    payload: MarketplaceRescheduleDecisionRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _: CsrfProtected,
+) -> MarketplaceRescheduleProposal:
+    proposal = await decide_reschedule_proposal(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        request_id=request_id,
+        proposal_id=proposal_id,
+        party="EMPRESA",
+        payload=payload,
+    )
+    await uow.commit()
+    return proposal
+
+
+@router.post(
+    "/requests/{request_id}/reschedule/{proposal_id}/withdraw",
+    response_model=MarketplaceRescheduleProposal,
+)
+async def post_company_reschedule_withdrawal(
+    request_id: UUID,
+    proposal_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _: CsrfProtected,
+) -> MarketplaceRescheduleProposal:
+    proposal = await withdraw_reschedule_proposal(
+        uow.session,
+        user_id=authenticated.user_id,
+        session_id=authenticated.session_id,
+        request_id=request_id,
+        proposal_id=proposal_id,
+        party="EMPRESA",
+    )
+    await uow.commit()
+    return proposal
 
 
 @router.post(

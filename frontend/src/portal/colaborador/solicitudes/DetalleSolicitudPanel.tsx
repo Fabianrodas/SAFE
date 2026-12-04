@@ -22,6 +22,7 @@ import { formatUSD } from '@/portal/financiero/formato'
 import { formatDuracion, formatModalidad } from '@/portal/marketplace/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import { useOverlay } from '@/components/ui/overlay/useOverlay'
+import { MarketplaceCitaActions } from '@/portal/components/MarketplaceCitaActions'
 import { ESTADO_LABEL, ESTADO_PILL, ESTADO_PUNTO, ESTADO_TONO, inicialesEmpresa, tonoAvatar } from './estado'
 import { useOwnCollaboratorRequest } from './use-own-collaborator-requests'
 import type { CollaboratorRequest } from './request-mapping'
@@ -440,6 +441,23 @@ export function DetalleSolicitudPanel({
                   </Bloque>
                 )}
               </div>
+              </div>
+              <div className="rounded-xl border border-line bg-card p-4">
+                <MarketplaceCitaActions
+                  party="COLABORADOR"
+                  requestId={solicitud.id}
+                  requestState={solicitud.estado}
+                  responseDeadline={solicitud.respuestaExpiraAt}
+                  cancellationReason={solicitud.motivoCancelacion}
+                  cita={solicitud.cita ? {
+                    fecha_inicio: solicitud.cita.fechaInicio,
+                    fecha_fin: solicitud.cita.fechaFin,
+                    zona_horaria: solicitud.cita.zonaHoraria,
+                    estado: solicitud.cita.estado,
+                    reprogramacion_pendiente: solicitud.cita.reprogramacionPendiente,
+                  } : null}
+                  onUpdated={onCompletada ?? (() => undefined)}
+                />
               </div>
             </div>
           )}

@@ -1,7 +1,5 @@
 """Atomic collaborator decisions for paid Marketplace requests."""
 
-import hashlib
-import json
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -14,12 +12,14 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.modules.collaborators.profile import _require_own_profile
 from app.modules.collaborators.request_schemas import (
     CollaboratorRequest,
+    CollaboratorRequestCancelRequest,
     CollaboratorRequestRejectRequest,
 )
 from app.modules.collaborators.requests import get_own_request
 from app.modules.marketplace.availability import (
     lock_marketplace_date,
 )
+from app.modules.marketplace.refunds import refund_safe_mock_marketplace_payment
 
 
 def _not_actionable() -> ConflictError:
@@ -44,6 +44,8 @@ async def _request_row(
                     "SELECT request.solicitud_contacto_id,request.colaborador_id,"
                     "request.servicio_id,"
                     "request.estado,request.fecha_preferida,request.hora_preferida,"
+                    "COALESCE(request.respuesta_expira_at,request.created_at+interval '48 hours') "
+                    "AS respuesta_expira_at,"
                     "request.fecha_slot_inicio,request.fecha_slot_fin,request.monto_cotizado,"
                     "COALESCE(request.duracion_cotizada_minutos,service.duracion_estimada_minutos) "
                     "AS duracion_estimada_minutos,"
@@ -73,6 +75,11 @@ async def _request_row(
 def _require_actionable(row: dict[str, Any]) -> None:
     if row["estado"] != "ENVIADA":
         raise _not_actionable()
+    if row["respuesta_expira_at"] <= datetime.now(UTC):
+        raise ConflictError(
+            "COLLABORATOR_REQUEST_EXPIRED",
+            "El plazo para responder venció. La solicitud ya no está disponible.",
+        )
 
 
 async def accept_own_request(
@@ -338,42 +345,14 @@ async def reject_own_request(
         )
 
     if approved:
-        payment_id = approved[0]["pago_id"]
-        event_id = f"safe-mock-refund-{payment_id}"
-        payload_hash = hashlib.sha256(
-            json.dumps(
-                {
-                    "payment_id": str(payment_id),
-                    "request_id": str(request_id),
-                    "type": "payment.refunded",
-                },
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode("utf-8")
-        ).hexdigest()
-        await session.execute(
-            text(
-                "INSERT INTO public.evento_pago_mock "
-                "(pago_id,proveedor_evento_id,payload_hash,tipo_evento) "
-                "VALUES (:payment_id,:event_id,:payload_hash,'payment.refunded')"
-            ),
-            {
-                "payment_id": payment_id,
-                "event_id": event_id,
-                "payload_hash": payload_hash,
-            },
+        refunded = await refund_safe_mock_marketplace_payment(
+            session,
+            payment_id=approved[0]["pago_id"],
+            request_id=request_id,
+            environment=environment,
+            reason="Reembolso simulado SAFE_MOCK por rechazo del profesional",
         )
-        refunded = await session.scalar(
-            text(
-                "UPDATE public.pago SET estado='REEMBOLSADO',"
-                "fecha_confirmacion=clock_timestamp(),"
-                "mensaje_proveedor='Reembolso simulado SAFE_MOCK' "
-                "WHERE pago_id=:payment_id AND estado='APROBADO' AND proveedor='SAFE_MOCK' "
-                "RETURNING pago_id"
-            ),
-            {"payment_id": payment_id},
-        )
-        if refunded is None:
+        if not refunded:
             raise ConflictError(
                 "COLLABORATOR_REQUEST_PAYMENT_NOT_REFUNDABLE",
                 "El pago cambió mientras procesábamos el rechazo. Recarga e inténtalo de nuevo.",
@@ -463,5 +442,106 @@ async def complete_own_request(
             "AND colaborador_id=:collaborator_id AND estado='CONTACTO_LIBERADO'"
         ),
         {"request_id": request_id, "collaborator_id": profile["id"]},
+    )
+    return await get_own_request(session, user_id, request_id)
+
+
+async def cancel_own_appointment(
+    session: AsyncSession,
+    *,
+    user_id: UUID,
+    request_id: UUID,
+    payload: CollaboratorRequestCancelRequest,
+) -> CollaboratorRequest:
+    """Cancel a future appointment after contact has already been delivered."""
+    profile = await _require_own_profile(session, user_id)
+    request = (
+        (
+            await session.execute(
+                text(
+                    "SELECT estado,contacto_liberado_at FROM public.solicitud_contacto "
+                    "WHERE solicitud_contacto_id=:request_id "
+                    "AND colaborador_id=:collaborator_id FOR UPDATE"
+                ),
+                {"request_id": request_id, "collaborator_id": profile["id"]},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if request is None:
+        raise NotFoundError("COLLABORATOR_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
+    if request["estado"] != "CONTACTO_LIBERADO" or request["contacto_liberado_at"] is None:
+        raise ConflictError(
+            "COLLABORATOR_REQUEST_NOT_CANCELLABLE",
+            "Solo puedes cancelar una cita después de que el contacto se haya liberado.",
+        )
+    appointment = (
+        (
+            await session.execute(
+                text(
+                    "SELECT cita_id,estado,fecha_inicio FROM public.cita "
+                    "WHERE solicitud_contacto_id=:request_id "
+                    "AND colaborador_id=:collaborator_id FOR UPDATE"
+                ),
+                {"request_id": request_id, "collaborator_id": profile["id"]},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if (
+        appointment is None
+        or appointment["estado"] != "CONFIRMADA"
+        or appointment["fecha_inicio"] <= datetime.now(UTC)
+    ):
+        raise ConflictError(
+            "COLLABORATOR_APPOINTMENT_NOT_CANCELLABLE",
+            "Solo puedes cancelar una cita confirmada que todavía no ha comenzado.",
+        )
+
+    cancelled_appointment = await session.scalar(
+        text(
+            "UPDATE public.cita SET estado='CANCELADA',motivo_cancelacion=:reason,"
+            "cancelado_por_usuario_id=:user_id,cancelada_en=clock_timestamp(),"
+            "updated_at=clock_timestamp() WHERE cita_id=:appointment_id "
+            "AND colaborador_id=:collaborator_id AND estado='CONFIRMADA' "
+            "RETURNING cita_id"
+        ),
+        {
+            "reason": payload.motivo,
+            "user_id": user_id,
+            "appointment_id": appointment["cita_id"],
+            "collaborator_id": profile["id"],
+        },
+    )
+    if cancelled_appointment is None:
+        raise ConflictError(
+            "COLLABORATOR_APPOINTMENT_NOT_CANCELLABLE",
+            "La cita cambió mientras se procesaba la cancelación. Recarga e inténtalo de nuevo.",
+        )
+    await session.execute(
+        text(
+            "UPDATE public.cita_reprogramacion SET estado='RECHAZADA',"
+            "resuelto_por_usuario_id=:user_id,resuelto_en=clock_timestamp() "
+            "WHERE cita_id=:appointment_id AND estado='PENDIENTE'"
+        ),
+        {"user_id": user_id, "appointment_id": appointment["cita_id"]},
+    )
+    await session.execute(
+        text(
+            "UPDATE public.solicitud_contacto SET estado='CANCELADA',"
+            "motivo_cancelacion=:reason,cancelada_por_usuario_id=:user_id,"
+            "cancelada_en=clock_timestamp(),fecha_respuesta=COALESCE(fecha_respuesta,"
+            "clock_timestamp()),updated_at=clock_timestamp() "
+            "WHERE solicitud_contacto_id=:request_id AND colaborador_id=:collaborator_id "
+            "AND estado='CONTACTO_LIBERADO'"
+        ),
+        {
+            "reason": payload.motivo,
+            "user_id": user_id,
+            "request_id": request_id,
+            "collaborator_id": profile["id"],
+        },
     )
     return await get_own_request(session, user_id, request_id)

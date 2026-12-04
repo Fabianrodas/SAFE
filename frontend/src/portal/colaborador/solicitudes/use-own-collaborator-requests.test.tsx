@@ -15,7 +15,8 @@ vi.mock('@/api/public', () => ({ getMyCollaboratorRequest: vi.fn(), getMyCollabo
 const dto: CollaboratorRequestDto = {
   id: 'request-a', estado: 'ENVIADA', fecha_preferida: '2030-04-05', hora_preferida: '09:30:00',
   descripcion: 'Necesito apoyo.', monto_cotizado: '67.25', moneda: 'USD',
-  created_at: '2030-03-30T09:00:00Z', fecha_respuesta: null, motivo_rechazo: null,
+  created_at: '2030-03-30T09:00:00Z', fecha_respuesta: null, respuesta_expira_at: null,
+  motivo_rechazo: null, motivo_cancelacion: null,
   contacto_liberado_at: null, conflicto_horario: false,
   empresa: { nombre: 'Empresa A', contacto: null },
   servicio: { id: 'service-a', nombre: 'Diagnóstico', descripcion: null, duracion_estimada_minutos: 60, modalidad: 'VIRTUAL' },

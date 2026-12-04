@@ -99,14 +99,17 @@ INVARIANTS: tuple[Invariant, ...] = (
         "error",
         "El contacto liberado no coincide con el estado de la solicitud.",
         "SELECT solicitud_contacto_id::text AS id FROM public.solicitud_contacto WHERE "
-        "(estado IN ('CONTACTO_LIBERADO','FINALIZADA')) <> (contacto_liberado_at IS NOT NULL)",
+        "((estado IN ('CONTACTO_LIBERADO','FINALIZADA')) OR "
+        "(estado='CANCELADA' AND contacto_liberado_at IS NOT NULL)) "
+        "<> (contacto_liberado_at IS NOT NULL)",
     ),
     Invariant(
         "REQ_RESPONSE_WITHOUT_TIMESTAMP",
         "error",
         "Solicitud respondida sin fecha de respuesta.",
         "SELECT solicitud_contacto_id::text AS id FROM public.solicitud_contacto WHERE estado IN "
-        "('ACEPTADA','RECHAZADA','CONTACTO_LIBERADO','FINALIZADA') AND fecha_respuesta IS NULL",
+        "('ACEPTADA','RECHAZADA','CONTACTO_LIBERADO','FINALIZADA','CANCELADA','CADUCADA') "
+        "AND fecha_respuesta IS NULL",
     ),
     Invariant(
         "REQ_ACTIVE_APPOINTMENT_ON_REJECTED",

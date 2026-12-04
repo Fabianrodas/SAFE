@@ -12,7 +12,9 @@ const request: CollaboratorRequestDto = {
   moneda: 'USD',
   created_at: '2030-03-30T09:00:00Z',
   fecha_respuesta: null,
+  respuesta_expira_at: null,
   motivo_rechazo: null,
+  motivo_cancelacion: null,
   contacto_liberado_at: null,
   conflicto_horario: false,
   empresa: { nombre: 'Acme', contacto: null },
@@ -28,7 +30,8 @@ describe('mapCollaboratorRequest', () => {
     expect(mapCollaboratorRequest(request)).toEqual({
       id: 'request-1', estado: 'ENVIADA', fechaPreferida: '2030-04-05', horaPreferida: '09:30',
       descripcion: 'Revisar flujo de caja.', montoCotizado: '67.25', createdAt: '2030-03-30T09:00:00Z',
-      fechaRespuesta: null, motivoRechazo: null, contactoLiberadoAt: null, conflictoHorario: false,
+      fechaRespuesta: null, respuestaExpiraAt: null, motivoRechazo: null, motivoCancelacion: null,
+      contactoLiberadoAt: null, conflictoHorario: false,
       empresa: { nombre: 'Acme', contacto: null },
       servicio: {
         id: 'service-1', nombre: 'Diagnóstico', descripcion: 'Revisión inicial.',
@@ -49,6 +52,7 @@ describe('mapCollaboratorRequest', () => {
         id: 'appointment-1', fecha_inicio: '2030-04-05T09:30:00Z', fecha_fin: '2030-04-05T10:30:00Z',
         zona_horaria: 'America/Guayaquil',
         modalidad: 'VIRTUAL', estado: 'CONFIRMADA', enlace_reunion: 'https://meet.example/session', ubicacion: null,
+        reprogramacion_pendiente: null,
       },
     })
     expect(released.horaPreferida).toBe('09:30')

@@ -1414,6 +1414,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collaborators/me/requests/{request_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post My Request Cancel */
+        post: operations["post_my_request_cancel_api_v1_collaborators_me_requests__request_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collaborators/me/requests/{request_id}/complete": {
         parameters: {
             query?: never;
@@ -1442,6 +1459,57 @@ export interface paths {
         put?: never;
         /** Post My Request Reject */
         post: operations["post_my_request_reject_api_v1_collaborators_me_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collaborators/me/requests/{request_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post My Reschedule Proposal */
+        post: operations["post_my_reschedule_proposal_api_v1_collaborators_me_requests__request_id__reschedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collaborators/me/requests/{request_id}/reschedule/{proposal_id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post My Reschedule Response */
+        post: operations["post_my_reschedule_response_api_v1_collaborators_me_requests__request_id__reschedule__proposal_id__respond_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collaborators/me/requests/{request_id}/reschedule/{proposal_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post My Reschedule Withdrawal */
+        post: operations["post_my_reschedule_withdrawal_api_v1_collaborators_me_requests__request_id__reschedule__proposal_id__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2033,6 +2101,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/marketplace/requests/{request_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancelar una solicitud propia o una cita futura */
+        post: operations["post_company_marketplace_request_cancel_api_v1_marketplace_requests__request_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/marketplace/requests/{request_id}/checkout-intents": {
         parameters: {
             query?: never;
@@ -2061,6 +2146,57 @@ export interface paths {
         get: operations["get_marketplace_request_payment_status_api_v1_marketplace_requests__request_id__payment_status_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/requests/{request_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Proponer un nuevo horario para una cita */
+        post: operations["post_company_reschedule_proposal_api_v1_marketplace_requests__request_id__reschedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/requests/{request_id}/reschedule/{proposal_id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Company Reschedule Response */
+        post: operations["post_company_reschedule_response_api_v1_marketplace_requests__request_id__reschedule__proposal_id__respond_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/requests/{request_id}/reschedule/{proposal_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Company Reschedule Withdrawal */
+        post: operations["post_company_reschedule_withdrawal_api_v1_marketplace_requests__request_id__reschedule__proposal_id__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4059,7 +4195,7 @@ export interface components {
              * Estado
              * @enum {string}
              */
-            estado: "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA";
+            estado: "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA" | "CANCELADA" | "CADUCADA";
             /**
              * Fecha Preferida
              * Format: date
@@ -4084,8 +4220,12 @@ export interface components {
             moneda: "USD";
             /** Monto Cotizado */
             monto_cotizado: string;
+            /** Motivo Cancelacion */
+            motivo_cancelacion: string | null;
             /** Motivo Rechazo */
             motivo_rechazo: string | null;
+            /** Respuesta Expira At */
+            respuesta_expira_at: string | null;
             servicio: components["schemas"]["CollaboratorRequestService"];
         };
         /** CollaboratorRequestAcceptRequest */
@@ -4124,10 +4264,16 @@ export interface components {
              * @enum {string}
              */
             modalidad: "VIRTUAL" | "PRESENCIAL" | "AMBAS";
+            reprogramacion_pendiente: components["schemas"]["MarketplaceRescheduleProposal"] | null;
             /** Ubicacion */
             ubicacion: string | null;
             /** Zona Horaria */
             zona_horaria: string;
+        };
+        /** CollaboratorRequestCancelRequest */
+        CollaboratorRequestCancelRequest: {
+            /** Motivo */
+            motivo: string;
         };
         /** CollaboratorRequestCompany */
         CollaboratorRequestCompany: {
@@ -5201,7 +5347,7 @@ export interface components {
              * Estado
              * @enum {string}
              */
-            estado: "PENDIENTE_PAGO" | "PAGADA" | "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA";
+            estado: "PENDIENTE_PAGO" | "PAGADA" | "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA" | "CANCELADA" | "CADUCADA";
             /** Fecha Preferida */
             fecha_preferida: string | null;
             /** Fecha Respuesta */
@@ -5224,11 +5370,15 @@ export interface components {
             moneda: "USD";
             /** Monto Cotizado */
             monto_cotizado: string | null;
+            /** Motivo Cancelacion */
+            motivo_cancelacion: string | null;
             /** Motivo Rechazo */
             motivo_rechazo: string | null;
             pago: components["schemas"]["MarketplaceCompanyRequestPayment"] | null;
             profesional: components["schemas"]["MarketplaceRequestProfessional"];
             resena: components["schemas"]["MarketplaceCompanyReview"] | null;
+            /** Respuesta Expira At */
+            respuesta_expira_at: string | null;
             servicio: components["schemas"]["MarketplaceRequestService"];
         };
         /** MarketplaceCompanyRequestAppointment */
@@ -5260,6 +5410,7 @@ export interface components {
              * @enum {string}
              */
             modalidad: "VIRTUAL" | "PRESENCIAL" | "AMBAS";
+            reprogramacion_pendiente: components["schemas"]["MarketplaceRescheduleProposal"] | null;
             /** Ubicacion */
             ubicacion: string | null;
             /** Zona Horaria */
@@ -5366,7 +5517,7 @@ export interface components {
              * Solicitud Estado
              * @enum {string}
              */
-            solicitud_estado: "PENDIENTE_PAGO" | "PAGADA" | "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA";
+            solicitud_estado: "PENDIENTE_PAGO" | "PAGADA" | "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA" | "CANCELADA" | "CADUCADA";
             /**
              * Solicitud Id
              * Format: uuid
@@ -5561,6 +5712,11 @@ export interface components {
             /** Zona Horaria */
             zona_horaria: string;
         };
+        /** MarketplaceRequestCancelRequest */
+        MarketplaceRequestCancelRequest: {
+            /** Motivo */
+            motivo: string;
+        };
         /** MarketplaceRequestProfessional */
         MarketplaceRequestProfessional: {
             /** Apellidos */
@@ -5591,6 +5747,52 @@ export interface components {
             modalidad: ("VIRTUAL" | "PRESENCIAL" | "AMBAS") | null;
             /** Nombre */
             nombre: string | null;
+        };
+        /** MarketplaceRescheduleDecisionRequest */
+        MarketplaceRescheduleDecisionRequest: {
+            /** Aceptar */
+            aceptar: boolean;
+            /** Motivo */
+            motivo?: string | null;
+        };
+        /** MarketplaceRescheduleProposal */
+        MarketplaceRescheduleProposal: {
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "PENDIENTE" | "ACEPTADA" | "RECHAZADA" | "RETIRADA";
+            /**
+             * Fecha Fin
+             * Format: date-time
+             */
+            fecha_fin: string;
+            /**
+             * Fecha Inicio
+             * Format: date-time
+             */
+            fecha_inicio: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Motivo */
+            motivo: string;
+            /** Propuesta Por Mi */
+            propuesta_por_mi: boolean;
+            /** Zona Horaria */
+            zona_horaria: string;
+        };
+        /** MarketplaceRescheduleProposalRequest */
+        MarketplaceRescheduleProposalRequest: {
+            /**
+             * Fecha Local
+             * Format: date-time
+             */
+            fecha_local: string;
+            /** Motivo */
+            motivo: string;
         };
         /** MarketplaceReservationRequest */
         MarketplaceReservationRequest: {
@@ -9299,7 +9501,7 @@ export interface operations {
     get_my_requests_api_v1_collaborators_me_requests_get: {
         parameters: {
             query?: {
-                estado?: ("ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA") | null;
+                estado?: ("ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA" | "CANCELADA" | "CADUCADA") | null;
                 page?: number;
                 page_size?: number;
             };
@@ -9395,6 +9597,41 @@ export interface operations {
             };
         };
     };
+    post_my_request_cancel_api_v1_collaborators_me_requests__request_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaboratorRequestCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaboratorRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     post_my_request_complete_api_v1_collaborators_me_requests__request_id__complete_post: {
         parameters: {
             query?: never;
@@ -9448,6 +9685,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CollaboratorRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_my_reschedule_proposal_api_v1_collaborators_me_requests__request_id__reschedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceRescheduleProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRescheduleProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_my_reschedule_response_api_v1_collaborators_me_requests__request_id__reschedule__proposal_id__respond_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceRescheduleDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRescheduleProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_my_reschedule_withdrawal_api_v1_collaborators_me_requests__request_id__reschedule__proposal_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRescheduleProposal"];
                 };
             };
             /** @description Validation Error */
@@ -10653,7 +10993,7 @@ export interface operations {
     get_company_marketplace_requests_api_v1_marketplace_requests_get: {
         parameters: {
             query?: {
-                estado?: ("PENDIENTE_PAGO" | "PAGADA" | "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA") | null;
+                estado?: ("PENDIENTE_PAGO" | "PAGADA" | "ENVIADA" | "ACEPTADA" | "RECHAZADA" | "CONTACTO_LIBERADO" | "FINALIZADA" | "CANCELADA" | "CADUCADA") | null;
                 page?: number;
                 page_size?: number;
             };
@@ -10693,6 +11033,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceCompanyRequest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_company_marketplace_request_cancel_api_v1_marketplace_requests__request_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceRequestCancelRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -10769,6 +11144,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketplacePaymentStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_company_reschedule_proposal_api_v1_marketplace_requests__request_id__reschedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceRescheduleProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRescheduleProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_company_reschedule_response_api_v1_marketplace_requests__request_id__reschedule__proposal_id__respond_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceRescheduleDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRescheduleProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_company_reschedule_withdrawal_api_v1_marketplace_requests__request_id__reschedule__proposal_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRescheduleProposal"];
                 };
             };
             /** @description Validation Error */

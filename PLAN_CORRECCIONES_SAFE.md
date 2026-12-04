@@ -24,6 +24,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-01` · Verificado | `safe_test`: 737 pruebas aprobadas; 30 focales; recorrido API autenticado de reseñas; Ruff limpio; `SAFE-Plan: SAFE-01` | Iniciar `SAFE-02`. |
 | 2026-12-04 | `SAFE-02` · Verificado | `safe_test`: 41 pruebas; frontend: 565 pruebas, 4 E2E financieros, build, lint y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-02` | Iniciar `SAFE-03`. |
 | 2026-12-04 | `SAFE-03` · Verificado | `safe_test`: 62 pruebas; frontend: 570 pruebas, 13 E2E Marketplace, TypeScript, lint, build y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-03` | Iniciar `SAFE-04`. |
+| 2026-12-04 | `SAFE-04` · Verificado | `safe_test`: 79 pruebas de Marketplace y colaborador, 19 de migración; E2E de cancelación y reprogramación: 1 aprobado; auditoría de navegador: 20 invariantes sin errores; frontend: 581 pruebas, build, lint y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-04` | Iniciar `SAFE-05`. |
 
 ### Comprobaciones comunes
 
@@ -76,7 +77,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 ### SAFE-04. Hacer reservables los servicios y completar el ciclo de la cita
 
-- [ ] Completar modalidades, importes, horarios y salida de solicitudes pendientes.
+- [x] Completar modalidades, importes, horarios y salida de solicitudes pendientes.
 
 **Hallazgos.** Un servicio gratuito se puede reservar pero el pago lo rechaza. Puede publicarse una combinación de servicio y agenda incompatible. No hay lugar de encuentro en citas presenciales. Las horas aparecen distintas sin zona y los cambios de agenda o servicio pueden impedir aceptar una solicitud ya pagada. Faltan opciones de cancelación, vencimiento y reembolso para pendientes sin respuesta.
 
@@ -86,6 +87,8 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 2. Conserva una cotización y datos de la reserva capturados en ese momento. Para una tarifa de USD 0, confirma una solicitud sin crear un cobro. Para montos positivos, usa el flujo de SAFE-03. Muestra precio, zona y momento de confirmación en el resumen.
 3. Persiste el instante y la zona de la cita. Muestra la hora local con su zona identificada en ambos perfiles. En presencia, recoge lugar de encuentro y conserva las restricciones de acceso al contacto. Evita que editar servicios y agenda invalide silenciosamente un compromiso existente.
 4. Define y prueba cancelación, caducidad de respuesta, rechazo, reprogramación y reembolso cuando aplique, con transiciones y textos iguales para ambos perfiles. Comprueba reintentos y un solo reembolso por pago. Verifica la misma cita en Ecuador y Ciudad de México, con pruebas de aceptación, rechazo, finalización y liberación del turno. Commit sugerido `fix: cerrar el ciclo de servicios y citas del marketplace`.
+
+**Resultado verificado.** Cada reserva conserva el servicio, tarifa, duración, modalidad y zona horaria aceptados; una tarifa de USD 0 no crea cobro y la aceptación usa esos datos aunque después cambie el perfil. Las solicitudes sin respuesta vencen en 48 horas sin depender de correo. Se puede cancelar antes de liberar el contacto, con devolución única de SAFE_MOCK cuando el cobro ya fue aprobado; una confirmación tardía también se devuelve y mantiene cerrada la solicitud. Después de liberar el contacto, la cancelación de la cita conserva el acceso entregado y el pago; la reprogramación exige aceptación de la otra parte y disponibilidad compatible. Al revertir la migración, las solicitudes canceladas o vencidas pasan al estado anterior de rechazo conservando un motivo y la fecha de respuesta. Verificación: 79 pruebas API de Marketplace/colaborador, 19 pruebas de migración, E2E real de los dos perfiles para cancelar y reprogramar (1 aprobado, auditoría de 20 invariantes sin errores), 581 pruebas frontend, TypeScript, lint, build de producción, contrato OpenAPI y Ruff. Una prueba adicional encontró y corrigió conteos de esquema desactualizados para las restricciones nuevas.
 
 ### SAFE-05. Recuperar solicitudes, búsquedas y reseñas ante estados vacíos
 

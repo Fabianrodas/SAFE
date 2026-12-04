@@ -9,6 +9,8 @@ export const ESTADO_TONO: Record<EstadoSolicitudContacto, Tono> = {
   RECHAZADA: 'critico',
   PENDIENTE_PAGO: 'neutro',
   PAGADA: 'neutro',
+  CANCELADA: 'critico',
+  CADUCADA: 'neutro',
 }
 
 /**
@@ -23,6 +25,8 @@ export const ESTADO_LABEL: Record<EstadoSolicitudContacto, string> = {
   RECHAZADA: 'Rechazada',
   PENDIENTE_PAGO: 'Pendiente de pago',
   PAGADA: 'Pagada',
+  CANCELADA: 'Cancelada',
+  CADUCADA: 'Venció el plazo',
 }
 
 /** Píldora de estado con transparencias de marca: se lee igual en claro y oscuro. */

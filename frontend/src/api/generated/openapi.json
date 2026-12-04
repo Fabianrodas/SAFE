@@ -4770,7 +4770,9 @@
               "ACEPTADA",
               "RECHAZADA",
               "CONTACTO_LIBERADO",
-              "FINALIZADA"
+              "FINALIZADA",
+              "CANCELADA",
+              "CADUCADA"
             ],
             "title": "Estado",
             "type": "string"
@@ -4811,6 +4813,17 @@
             "title": "Monto Cotizado",
             "type": "string"
           },
+          "motivo_cancelacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Cancelacion"
+          },
           "motivo_rechazo": {
             "anyOf": [
               {
@@ -4821,6 +4834,18 @@
               }
             ],
             "title": "Motivo Rechazo"
+          },
+          "respuesta_expira_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respuesta Expira At"
           },
           "servicio": {
             "$ref": "#/components/schemas/CollaboratorRequestService"
@@ -4836,7 +4861,9 @@
           "moneda",
           "created_at",
           "fecha_respuesta",
+          "respuesta_expira_at",
           "motivo_rechazo",
+          "motivo_cancelacion",
           "contacto_liberado_at",
           "conflicto_horario",
           "empresa",
@@ -4925,6 +4952,16 @@
             "title": "Modalidad",
             "type": "string"
           },
+          "reprogramacion_pendiente": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketplaceRescheduleProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ubicacion": {
             "anyOf": [
               {
@@ -4949,9 +4986,26 @@
           "modalidad",
           "estado",
           "enlace_reunion",
-          "ubicacion"
+          "ubicacion",
+          "reprogramacion_pendiente"
         ],
         "title": "CollaboratorRequestAppointment",
+        "type": "object"
+      },
+      "CollaboratorRequestCancelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "motivo": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ],
+        "title": "CollaboratorRequestCancelRequest",
         "type": "object"
       },
       "CollaboratorRequestCompany": {
@@ -8018,7 +8072,9 @@
               "ACEPTADA",
               "RECHAZADA",
               "CONTACTO_LIBERADO",
-              "FINALIZADA"
+              "FINALIZADA",
+              "CANCELADA",
+              "CADUCADA"
             ],
             "title": "Estado",
             "type": "string"
@@ -8096,6 +8152,17 @@
             ],
             "title": "Monto Cotizado"
           },
+          "motivo_cancelacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Cancelacion"
+          },
           "motivo_rechazo": {
             "anyOf": [
               {
@@ -8130,6 +8197,18 @@
               }
             ]
           },
+          "respuesta_expira_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respuesta Expira At"
+          },
           "servicio": {
             "$ref": "#/components/schemas/MarketplaceRequestService"
           }
@@ -8143,11 +8222,13 @@
           "monto_cotizado",
           "moneda",
           "hold_expira_at",
+          "respuesta_expira_at",
           "hold_vigente",
           "conflicto_horario",
           "created_at",
           "fecha_respuesta",
           "motivo_rechazo",
+          "motivo_cancelacion",
           "contacto_liberado_at",
           "profesional",
           "servicio",
@@ -8207,6 +8288,16 @@
             "title": "Modalidad",
             "type": "string"
           },
+          "reprogramacion_pendiente": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketplaceRescheduleProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ubicacion": {
             "anyOf": [
               {
@@ -8231,7 +8322,8 @@
           "modalidad",
           "estado",
           "enlace_reunion",
-          "ubicacion"
+          "ubicacion",
+          "reprogramacion_pendiente"
         ],
         "title": "MarketplaceCompanyRequestAppointment",
         "type": "object"
@@ -8476,7 +8568,9 @@
               "ACEPTADA",
               "RECHAZADA",
               "CONTACTO_LIBERADO",
-              "FINALIZADA"
+              "FINALIZADA",
+              "CANCELADA",
+              "CADUCADA"
             ],
             "title": "Solicitud Estado",
             "type": "string"
@@ -8977,6 +9071,22 @@
         "title": "MarketplacePublicProfessional",
         "type": "object"
       },
+      "MarketplaceRequestCancelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "motivo": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ],
+        "title": "MarketplaceRequestCancelRequest",
+        "type": "object"
+      },
       "MarketplaceRequestProfessional": {
         "additionalProperties": false,
         "properties": {
@@ -9090,6 +9200,108 @@
           "modalidad"
         ],
         "title": "MarketplaceRequestService",
+        "type": "object"
+      },
+      "MarketplaceRescheduleDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "aceptar": {
+            "title": "Aceptar",
+            "type": "boolean"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          }
+        },
+        "required": [
+          "aceptar"
+        ],
+        "title": "MarketplaceRescheduleDecisionRequest",
+        "type": "object"
+      },
+      "MarketplaceRescheduleProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "estado": {
+            "enum": [
+              "PENDIENTE",
+              "ACEPTADA",
+              "RECHAZADA",
+              "RETIRADA"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_fin": {
+            "format": "date-time",
+            "title": "Fecha Fin",
+            "type": "string"
+          },
+          "fecha_inicio": {
+            "format": "date-time",
+            "title": "Fecha Inicio",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          },
+          "propuesta_por_mi": {
+            "title": "Propuesta Por Mi",
+            "type": "boolean"
+          },
+          "zona_horaria": {
+            "title": "Zona Horaria",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fecha_inicio",
+          "fecha_fin",
+          "zona_horaria",
+          "motivo",
+          "estado",
+          "propuesta_por_mi"
+        ],
+        "title": "MarketplaceRescheduleProposal",
+        "type": "object"
+      },
+      "MarketplaceRescheduleProposalRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "fecha_local": {
+            "format": "date-time",
+            "title": "Fecha Local",
+            "type": "string"
+          },
+          "motivo": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fecha_local",
+          "motivo"
+        ],
+        "title": "MarketplaceRescheduleProposalRequest",
         "type": "object"
       },
       "MarketplaceReservationRequest": {
@@ -15318,7 +15530,9 @@
                     "ACEPTADA",
                     "RECHAZADA",
                     "CONTACTO_LIBERADO",
-                    "FINALIZADA"
+                    "FINALIZADA",
+                    "CANCELADA",
+                    "CADUCADA"
                   ],
                   "type": "string"
                 },
@@ -15485,6 +15699,59 @@
         ]
       }
     },
+    "/api/v1/collaborators/me/requests/{request_id}/cancel": {
+      "post": {
+        "operationId": "post_my_request_cancel_api_v1_collaborators_me_requests__request_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaboratorRequestCancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaboratorRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post My Request Cancel",
+        "tags": [
+          "collaborators"
+        ]
+      }
+    },
     "/api/v1/collaborators/me/requests/{request_id}/complete": {
       "post": {
         "operationId": "post_my_request_complete_api_v1_collaborators_me_requests__request_id__complete_post",
@@ -15576,6 +15843,175 @@
           }
         },
         "summary": "Post My Request Reject",
+        "tags": [
+          "collaborators"
+        ]
+      }
+    },
+    "/api/v1/collaborators/me/requests/{request_id}/reschedule": {
+      "post": {
+        "operationId": "post_my_reschedule_proposal_api_v1_collaborators_me_requests__request_id__reschedule_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketplaceRescheduleProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceRescheduleProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post My Reschedule Proposal",
+        "tags": [
+          "collaborators"
+        ]
+      }
+    },
+    "/api/v1/collaborators/me/requests/{request_id}/reschedule/{proposal_id}/respond": {
+      "post": {
+        "operationId": "post_my_reschedule_response_api_v1_collaborators_me_requests__request_id__reschedule__proposal_id__respond_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketplaceRescheduleDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceRescheduleProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post My Reschedule Response",
+        "tags": [
+          "collaborators"
+        ]
+      }
+    },
+    "/api/v1/collaborators/me/requests/{request_id}/reschedule/{proposal_id}/withdraw": {
+      "post": {
+        "operationId": "post_my_reschedule_withdrawal_api_v1_collaborators_me_requests__request_id__reschedule__proposal_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceRescheduleProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post My Reschedule Withdrawal",
         "tags": [
           "collaborators"
         ]
@@ -17628,7 +18064,9 @@
                     "ACEPTADA",
                     "RECHAZADA",
                     "CONTACTO_LIBERADO",
-                    "FINALIZADA"
+                    "FINALIZADA",
+                    "CANCELADA",
+                    "CADUCADA"
                   ],
                   "type": "string"
                 },
@@ -17730,6 +18168,59 @@
           }
         },
         "summary": "Consultar una solicitud propia con contacto condicionado por su estado",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/api/v1/marketplace/requests/{request_id}/cancel": {
+      "post": {
+        "operationId": "post_company_marketplace_request_cancel_api_v1_marketplace_requests__request_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketplaceRequestCancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceCompanyRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancelar una solicitud propia o una cita futura",
         "tags": [
           "marketplace"
         ]
@@ -17838,6 +18329,175 @@
           }
         },
         "summary": "Consultar el pago y estado de una solicitud propia",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/api/v1/marketplace/requests/{request_id}/reschedule": {
+      "post": {
+        "operationId": "post_company_reschedule_proposal_api_v1_marketplace_requests__request_id__reschedule_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketplaceRescheduleProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceRescheduleProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proponer un nuevo horario para una cita",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/api/v1/marketplace/requests/{request_id}/reschedule/{proposal_id}/respond": {
+      "post": {
+        "operationId": "post_company_reschedule_response_api_v1_marketplace_requests__request_id__reschedule__proposal_id__respond_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketplaceRescheduleDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceRescheduleProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Company Reschedule Response",
+        "tags": [
+          "marketplace"
+        ]
+      }
+    },
+    "/api/v1/marketplace/requests/{request_id}/reschedule/{proposal_id}/withdraw": {
+      "post": {
+        "operationId": "post_company_reschedule_withdrawal_api_v1_marketplace_requests__request_id__reschedule__proposal_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceRescheduleProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Company Reschedule Withdrawal",
         "tags": [
           "marketplace"
         ]

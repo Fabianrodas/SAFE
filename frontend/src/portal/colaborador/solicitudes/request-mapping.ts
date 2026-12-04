@@ -9,7 +9,9 @@ export type CollaboratorRequest = {
   montoCotizado: string
   createdAt: string
   fechaRespuesta: string | null
+  respuestaExpiraAt: string | null
   motivoRechazo: string | null
+  motivoCancelacion: string | null
   contactoLiberadoAt: string | null
   conflictoHorario: boolean
   empresa: CollaboratorRequestDto['empresa']
@@ -24,6 +26,7 @@ export type CollaboratorRequest = {
     estado: NonNullable<CollaboratorRequestDto['cita']>['estado']
     enlaceReunion: string | null
     ubicacion: string | null
+    reprogramacionPendiente: NonNullable<CollaboratorRequestDto['cita']>['reprogramacion_pendiente']
   } | null
 }
 
@@ -37,7 +40,9 @@ export function mapCollaboratorRequest(dto: CollaboratorRequestDto): Collaborato
     montoCotizado: dto.monto_cotizado,
     createdAt: dto.created_at,
     fechaRespuesta: dto.fecha_respuesta,
+    respuestaExpiraAt: dto.respuesta_expira_at,
     motivoRechazo: dto.motivo_rechazo,
+    motivoCancelacion: dto.motivo_cancelacion,
     contactoLiberadoAt: dto.contacto_liberado_at,
     conflictoHorario: dto.conflicto_horario,
     empresa: dto.empresa,
@@ -53,6 +58,7 @@ export function mapCollaboratorRequest(dto: CollaboratorRequestDto): Collaborato
           estado: dto.cita.estado,
           enlaceReunion: dto.cita.enlace_reunion,
           ubicacion: dto.cita.ubicacion,
+          reprogramacionPendiente: dto.cita.reprogramacion_pendiente,
         }
       : null,
   }
