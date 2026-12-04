@@ -50,6 +50,15 @@ def _as_date(value: Any) -> date | None:
 def effective_parameter(rows: list[dict[str, Any]], code: str, on_date: date) -> Any | None:
     """Return a single unambiguous active parameter version effective on a date."""
 
+    row = effective_parameter_row(rows, code, on_date)
+    return row.get("valor") if row is not None else None
+
+
+def effective_parameter_row(
+    rows: list[dict[str, Any]], code: str, on_date: date
+) -> dict[str, Any] | None:
+    """Return the full, uniquely effective normative-parameter version."""
+
     def applies_on_date(row: dict[str, Any]) -> bool:
         starts = _as_date(row.get("vigente_desde"))
         ends = _as_date(row.get("vigente_hasta"))
@@ -72,7 +81,7 @@ def effective_parameter(rows: list[dict[str, Any]], code: str, on_date: date) ->
     ]
     if len(latest) != 1:
         return None
-    return latest[0].get("valor")
+    return latest[0]
 
 
 def referenced_parameter_codes(rule: dict[str, Any]) -> tuple[str, ...]:

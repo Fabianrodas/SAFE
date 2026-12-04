@@ -25,6 +25,10 @@ from app.modules.admin.normative_schemas import (
     AdminNormativeRuleReviewWrite,
     AdminNormativeRuleWrite,
 )
+from app.modules.obligations.calendar import (
+    holiday_calendar_validation_error,
+    is_supported_date_formula,
+)
 
 _PARAMETER_REFERENCE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
 _SAFE_DATE_FUNCTION = "FECHA_SEGUN_NOVENO_DIGITO"
@@ -173,6 +177,8 @@ def validate_normative_formula(formula: str) -> None:
 def _formula_error(formula: str | None, *, date_formula: bool = False) -> None:
     if formula:
         try:
+            if date_formula and is_supported_date_formula(formula):
+                return
             if date_formula and not _DATE_FORMULA.fullmatch(formula.strip()):
                 raise ValueError("NORMATIVE_FORMULA_INVALID")
             validate_normative_formula(formula)
@@ -1271,6 +1277,28 @@ def _parameter_values(payload: AdminNormativeParameterWrite) -> dict[str, Any]:
                 "La tabla de vencimientos del RUC debe incluir los dígitos 0 a 9 "
                 "y días del 1 al 31.",
                 field_errors={"valor": ["Completa los diez dígitos con días válidos."]},
+            )
+    if code == "CALENDARIO_FERIADOS_EC":
+        error = holiday_calendar_validation_error(
+            value,
+            effective_from=payload.vigente_desde,
+            effective_until=payload.vigente_hasta,
+        )
+        source_url = urlparse(payload.fuente.strip())
+        if (
+            payload.tipo_valor != "TABLA"
+            or payload.vigente_hasta is None
+            or error is not None
+            or source_url.scheme != "https"
+            or not source_url.netloc
+        ):
+            raise UnprocessableError(
+                "ADMIN_NORMATIVE_PARAMETER_VALUE_INVALID",
+                "El calendario requiere rango, versión, feriados completos y fuente HTTPS.",
+                field_errors={
+                    "valor": ["Verifica el rango, versión, fechas y localidades cubiertas."],
+                    "fuente": ["Agrega el enlace HTTPS de la fuente oficial usada."],
+                },
             )
     return {
         "norma_legal_id": payload.norma_legal_id,

@@ -17,6 +17,9 @@ from app.modules.obligations.rules import (
 
 _COMPANY_CONTEXT = text(
     "SELECT account_role.codigo AS role, company.empresa_id, company.ruc,"
+    " company.provincia,company.ciudad,taxpayer.codigo AS tipo_contribuyente_codigo,"
+    " taxpayer.periodicidad_iva::text AS periodicidad_iva,"
+    " taxpayer.contribuyente_especial,taxpayer.gran_contribuyente,"
     " company.tipo_contribuyente_id, company.estructura_societaria_id,"
     " company.actividad_economica_id, company.cluster_id,"
     " company.tamano_empresa::text AS tamano_empresa, company.lleva_contabilidad,"
@@ -24,6 +27,8 @@ _COMPANY_CONTEXT = text(
     " JOIN public.rol account_role ON account_role.rol_id=account.rol_id AND account_role.activo"
     " JOIN public.empresa company ON company.usuario_id=account.usuario_id"
     " AND company.empresa_id=:company_id AND company.estado='ACTIVA'"
+    " JOIN public.tipo_contribuyente taxpayer"
+    " ON taxpayer.tipo_contribuyente_id=company.tipo_contribuyente_id"
     " WHERE account.usuario_id=:user_id AND account.estado='ACTIVO'"
     " AND account.deleted_at IS NULL"
 )
@@ -47,7 +52,7 @@ _CATALOG_AND_RULES = text(
 )
 
 _PARAMETERS = text(
-    "SELECT codigo,valor,vigente_desde,vigente_hasta,activo"
+    "SELECT parametro_normativo_id,codigo,valor,vigente_desde,vigente_hasta,activo,fuente"
     " FROM public.parametro_normativo WHERE activo"
     " ORDER BY codigo,vigente_desde DESC NULLS LAST LIMIT 500"
 )

@@ -199,7 +199,13 @@ export type ObligacionEmpresa = {
   id: string
   obligacionCodigo: string // FK -> ObligacionCatalogo.codigo
   periodo: string // ISO, primer día de mes
+  periodoHasta?: string // ISO, último día del ciclo fiscal aplicado
+  periodicidadAplicada?: PeriodicidadObligacion
   fechaLimite: string // ISO 'YYYY-MM-DD'
+  fechaCalculada?: string | null // Fecha antes del ajuste por día no laborable
+  motivoAjuste?: string | null
+  versionFeriados?: string | null
+  estadoCalculo?: 'CALCULADA' | 'LEGACY_SIN_VERSION'
   baseCalculo?: number
   montoEstimado?: number
   fechaCumplimiento?: string // ISO 'YYYY-MM-DD'; presencia = fue marcada cumplida

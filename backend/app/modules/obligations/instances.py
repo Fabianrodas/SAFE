@@ -1,7 +1,6 @@
 """Persist idempotent company obligation instances from reviewed rules."""
 
 import json
-from calendar import monthrange
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
@@ -10,13 +9,18 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, UnprocessableError
+from app.modules.obligations.calendar import (
+    compute_obligation_deadline,
+    expected_due_month,
+    fiscal_periods,
+)
 from app.modules.obligations.catalog import (
     _CATALOG_AND_RULES,
     _COMPANY_CONTEXT,
     _PARAMETERS,
     _rule_evaluation,
 )
-from app.modules.obligations.rules import effective_parameter, ninth_digit
+from app.modules.obligations.rules import effective_parameter, effective_parameter_row, ninth_digit
 from app.modules.obligations.schemas import (
     CompleteObligationRequest,
     CompleteObligationResponse,
@@ -25,22 +29,43 @@ from app.modules.obligations.schemas import (
 )
 
 _INSERT_GENERATED = text(
-    "INSERT INTO public.obligacion_empresa (empresa_id,obligacion_id,regla_obligacion_id,"
-    "periodo,fecha_limite) SELECT item.empresa_id,item.obligacion_id,item.regla_obligacion_id,"
-    "item.periodo,item.fecha_limite FROM jsonb_to_recordset(CAST(:items AS jsonb)) AS item("
-    "empresa_id uuid,obligacion_id uuid,regla_obligacion_id uuid,periodo date,fecha_limite date) "
-    "ON CONFLICT ON CONSTRAINT uq_obligacion_empresa DO NOTHING RETURNING obligacion_empresa_id"
+    "INSERT INTO public.obligacion_empresa AS existing "
+    "(empresa_id,obligacion_id,regla_obligacion_id,"
+    "periodo,periodo_hasta,periodicidad_aplicada,fecha_limite,fecha_calculada,motivo_ajuste,"
+    "parametro_feriados_id,estado_calculo) SELECT item.empresa_id,item.obligacion_id,"
+    "item.regla_obligacion_id,item.periodo,item.periodo_hasta,item.periodicidad_aplicada,"
+    "item.fecha_limite,item.fecha_calculada,item.motivo_ajuste,item.parametro_feriados_id,"
+    "'CALCULADA' "
+    "FROM jsonb_to_recordset(CAST(:items AS jsonb)) AS item("
+    "empresa_id uuid,obligacion_id uuid,regla_obligacion_id uuid,periodo date,periodo_hasta date,"
+    "periodicidad_aplicada varchar(20),fecha_limite date,fecha_calculada date,"
+    "motivo_ajuste varchar(100),parametro_feriados_id uuid) "
+    "ON CONFLICT ON CONSTRAINT uq_obligacion_empresa_ciclo DO UPDATE SET "
+    "periodo_hasta=EXCLUDED.periodo_hasta,fecha_limite=EXCLUDED.fecha_limite,"
+    "fecha_calculada=EXCLUDED.fecha_calculada,motivo_ajuste=EXCLUDED.motivo_ajuste,"
+    "parametro_feriados_id=EXCLUDED.parametro_feriados_id,estado_calculo='CALCULADA' "
+    "WHERE existing.estado_calculo='LEGACY_SIN_VERSION' "
+    "AND existing.regla_obligacion_id "
+    "IS NOT DISTINCT FROM EXCLUDED.regla_obligacion_id "
+    "RETURNING obligacion_empresa_id,(xmax=0) AS nueva"
 )
 
 _LIST_INSTANCES = text(
     "SELECT instance.obligacion_empresa_id,obligation.codigo,obligation.nombre,"
-    " obligation.categoria::text AS categoria,obligation.periodicidad::text AS periodicidad,"
-    " instance.periodo,instance.fecha_limite,instance.base_calculo,instance.monto_estimado,"
+    " obligation.categoria::text AS categoria,"
+    " instance.periodo,instance.periodo_hasta,"
+    " instance.periodicidad_aplicada AS periodicidad,instance.fecha_limite,"
+    " instance.fecha_calculada,instance.motivo_ajuste,instance.estado_calculo,"
+    " holiday_parameter.valor->>'version' AS version_feriados,"
+    " instance.base_calculo,instance.monto_estimado,"
     " instance.estado,instance.fecha_cumplimiento,instance.notas,instance.recordatorio_activo,"
     "instance.antelacion_dias"
     " FROM public.obligacion_empresa instance JOIN public.obligacion obligation"
-    " USING (obligacion_id) WHERE instance.empresa_id=:company_id"
-    " AND instance.periodo BETWEEN :period_start AND :period_end"
+    " USING (obligacion_id) LEFT JOIN public.parametro_normativo holiday_parameter"
+    " ON holiday_parameter.parametro_normativo_id=instance.parametro_feriados_id"
+    " WHERE instance.empresa_id=:company_id"
+    " AND instance.periodo<=:period_end"
+    " AND instance.periodo_hasta>=:period_start"
     " ORDER BY instance.fecha_limite,obligation.codigo,instance.periodo LIMIT 500"
 )
 
@@ -52,8 +77,8 @@ _COMPLETE_INSTANCE = text(
     " RETURNING obligacion_empresa_id,estado,fecha_cumplimiento,notas"
 )
 
-_SUPPORTED_DATE_FORMULA = "FECHA_SEGUN_NOVENO_DIGITO(periodo, noveno_digito)"
 _DAY_TABLE_CODE = "DIA_VENCIMIENTO_RUC"
+_HOLIDAY_CALENDAR_CODE = "CALENDARIO_FERIADOS_EC"
 
 
 async def _company(session: AsyncSession, user_id: UUID, company_id: UUID) -> dict[str, Any]:
@@ -69,28 +94,32 @@ async def _company(session: AsyncSession, user_id: UUID, company_id: UUID) -> di
     return dict(row)
 
 
-def _periods(request: GenerateObligationsRequest) -> list[date]:
-    result: list[date] = []
-    year, month = request.periodo_desde.year, request.periodo_desde.month
-    while (year, month) <= (request.periodo_hasta.year, request.periodo_hasta.month):
-        result.append(date(year, month, 1))
-        if month == 12:
-            year, month = year + 1, 1
-        else:
-            month += 1
-    return result
+def _periodicity_for_company(catalog: dict[str, Any], company: dict[str, Any]) -> str:
+    code = str(catalog["codigo"])
+    taxpayer = str(company.get("tipo_contribuyente_codigo") or "")
+    if code == "IVA_MENSUAL":
+        return str(company.get("periodicidad_iva") or "NO_APLICA")
+    if code == "RET_FUENTE_MENSUAL" and taxpayer in {
+        "RIMPE_EMPRENDEDOR",
+        "RIMPE_EMPRENDEDOR_SOCIEDAD",
+    }:
+        return "SEMESTRAL" if company.get("agente_retencion") is True else "NO_APLICA"
+    return str(catalog["periodicidad"])
 
 
-def _next_month_due_date(period: date, digit: int, day_table: Any) -> date | None:
-    if not isinstance(day_table, dict):
-        return None
-    raw_day = day_table.get(str(digit))
-    if isinstance(raw_day, bool) or not isinstance(raw_day, int) or not 1 <= raw_day <= 31:
-        return None
-    year, month = (period.year + 1, 1) if period.month == 12 else (period.year, period.month + 1)
-    if raw_day > monthrange(year, month)[1]:
-        return None
-    return date(year, month, raw_day)
+def _calendar_deadline_scope_supported(company: dict[str, Any]) -> bool:
+    """Avoid applying ninth-digit rules to profiles with a different legal calendar."""
+    return not (
+        company.get("contribuyente_especial") is True or company.get("gran_contribuyente") is True
+    )
+
+
+def _calendar_deadline_scope_reason(company: dict[str, Any]) -> str | None:
+    if company.get("contribuyente_especial") is True:
+        return "SPECIAL_TAXPAYER_DEADLINE_NOT_SUPPORTED"
+    if company.get("gran_contribuyente") is True:
+        return "LARGE_TAXPAYER_HOLIDAY_RULE_NOT_SUPPORTED"
+    return None
 
 
 async def generate_company_obligations(
@@ -107,20 +136,31 @@ async def generate_company_obligations(
     for row in rows:
         grouped.setdefault(row["obligacion_id"], []).append(row)
 
-    periods = _periods(request)
-    planned: list[dict[str, str]] = []
+    planned: list[dict[str, str | None]] = []
     skipped: dict[tuple[str, str], None] = {}
     for obligation_rows in grouped.values():
         catalog = obligation_rows[0]
+        unsupported_scope = _calendar_deadline_scope_reason(company)
+        if unsupported_scope is not None:
+            skipped[(catalog["codigo"], unsupported_scope)] = None
+            continue
         rules = [row for row in obligation_rows if row["regla_obligacion_id"] is not None]
-        if catalog["periodicidad"] != "MENSUAL":
+        periodicity = _periodicity_for_company(catalog, company)
+        if periodicity == "NO_APLICA":
+            skipped[(catalog["codigo"], "PROFILE_PERIODICITY_NOT_APPLICABLE")] = None
+            continue
+        if periodicity not in {"MENSUAL", "SEMESTRAL", "ANUAL"}:
             skipped[(catalog["codigo"], "UNSUPPORTED_PERIODICITY")] = None
             continue
         if not rules:
             skipped[(catalog["codigo"], "NO_RULE_CONFIGURED")] = None
             continue
 
-        for period in periods:
+        periods = fiscal_periods(request.periodo_desde, request.periodo_hasta, periodicity)
+        if not periods:
+            skipped[(catalog["codigo"], "UNSUPPORTED_PERIODICITY")] = None
+            continue
+        for period, period_end in periods:
             result = _rule_evaluation(rules, company, period, parameter_rows)
             if result["state"] != "APLICA":
                 skipped[(catalog["codigo"], str(result["reason"] or result["state"]))] = None
@@ -128,17 +168,44 @@ async def generate_company_obligations(
             selected_rule = next(
                 row for row in rules if str(row["regla_obligacion_id"]) == result["rule_id"]
             )
-            if str(selected_rule["formula_fecha"] or "").strip() != _SUPPORTED_DATE_FORMULA:
-                skipped[(catalog["codigo"], "DATE_FORMULA_UNSUPPORTED")] = None
+            formula = str(selected_rule["formula_fecha"] or "").strip()
+            due_month = expected_due_month(period, periodicity, formula)
+            if due_month is None:
+                skipped[(catalog["codigo"], "DATE_FORMULA_OR_PERIODICITY_UNSUPPORTED")] = None
                 continue
-            digit = ninth_digit(str(company["ruc"]))
-            day_table = effective_parameter(parameter_rows, _DAY_TABLE_CODE, period)
-            if day_table is None:
-                skipped[(catalog["codigo"], "MISSING_NORMATIVE_PARAMETER")] = None
+            try:
+                digit = ninth_digit(str(company["ruc"]))
+            except ValueError:
+                skipped[(catalog["codigo"], "INVALID_COMPANY_RUC")] = None
                 continue
-            due_date = _next_month_due_date(period, digit, day_table)
-            if due_date is None:
-                skipped[(catalog["codigo"], "INVALID_DUE_DAY_PARAMETER")] = None
+            day_table = effective_parameter(parameter_rows, _DAY_TABLE_CODE, due_month)
+            holiday_parameter = effective_parameter_row(
+                parameter_rows, _HOLIDAY_CALENDAR_CODE, due_month
+            )
+            deadline = compute_obligation_deadline(
+                period_start=period,
+                periodicity=periodicity,
+                formula=formula,
+                ninth_digit=digit,
+                day_table=day_table,
+                holiday_calendar=holiday_parameter["valor"] if holiday_parameter else None,
+                province=str(company.get("provincia") or ""),
+                city=str(company.get("ciudad") or ""),
+            )
+            if (
+                deadline.status != "CALCULADA"
+                or deadline.due_date is None
+                or deadline.unadjusted_due_date is None
+            ):
+                skipped[
+                    (
+                        catalog["codigo"],
+                        deadline.reason_code or "DEADLINE_UNAVAILABLE",
+                    )
+                ] = None
+                continue
+            if holiday_parameter is None:
+                skipped[(catalog["codigo"], "MISSING_HOLIDAY_CALENDAR")] = None
                 continue
             planned.append(
                 {
@@ -146,19 +213,28 @@ async def generate_company_obligations(
                     "obligacion_id": str(catalog["obligacion_id"]),
                     "regla_obligacion_id": str(selected_rule["regla_obligacion_id"]),
                     "periodo": period.isoformat(),
-                    "fecha_limite": due_date.isoformat(),
+                    "periodo_hasta": period_end.isoformat(),
+                    "periodicidad_aplicada": periodicity,
+                    "fecha_limite": deadline.due_date.isoformat(),
+                    "fecha_calculada": deadline.unadjusted_due_date.isoformat(),
+                    "motivo_ajuste": deadline.adjustment_reason,
+                    "parametro_feriados_id": str(holiday_parameter["parametro_normativo_id"]),
                 }
             )
 
     created_count = 0
+    recalculated_count = 0
     if planned:
         inserted = await session.execute(
             _INSERT_GENERATED, {"items": json.dumps(planned, separators=(",", ":"))}
         )
-        created_count = len(inserted.scalars().all())
+        returned = inserted.mappings().all()
+        created_count = sum(1 for row in returned if row["nueva"])
+        recalculated_count = len(returned) - created_count
     return GenerateObligationsResponse(
         created_count=created_count,
-        existing_count=len(planned) - created_count,
+        recalculated_count=recalculated_count,
+        existing_count=len(planned) - created_count - recalculated_count,
         skipped=[{"codigo": code, "reason": reason} for code, reason in sorted(skipped)],
     )
 

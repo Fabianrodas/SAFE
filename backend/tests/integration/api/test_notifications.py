@@ -26,6 +26,8 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
     other_company_id: str | None = None
     obligation_id = uuid4()
     instance_id = uuid4()
+    legacy_instance_id = uuid4()
+    holiday_parameter_id = uuid4()
     code = f"NOTICE_{uuid4().hex[:12]}"
     try:
         async with api_client(settings) as client:
@@ -43,12 +45,44 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
             )
             await db_session.execute(
                 text(
-                    "INSERT INTO public.obligacion_empresa "
-                    "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,fecha_limite,"
-                    "recordatorio_activo,antelacion_dias) "
-                    "VALUES (:id,:company,:obligation,'2026-08-01','2026-09-29',true,7)"
+                    "INSERT INTO public.parametro_normativo "
+                    "(parametro_normativo_id,codigo,nombre,categoria,tipo_valor,valor,fuente,"
+                    "vigente_desde,activo) VALUES (:id,:code,'Calendario de prueba','TRIBUTARIO',"
+                    "'TABLA','{}'::jsonb,'https://www.sri.gob.ec/calendario-responsabilidades-tributarias',"
+                    "'2026-01-01',true)"
                 ),
-                {"id": instance_id, "company": UUID(company_id), "obligation": obligation_id},
+                {"id": holiday_parameter_id, "code": f"NOTICE_CAL_{uuid4().hex[:10]}"},
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion_empresa "
+                    "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,periodo_hasta,"
+                    "periodicidad_aplicada,fecha_limite,fecha_calculada,parametro_feriados_id,"
+                    "estado_calculo,recordatorio_activo,antelacion_dias) "
+                    "VALUES (:id,:company,:obligation,'2026-08-01','2026-08-31','MENSUAL',"
+                    "'2026-09-29','2026-09-29',:calendar,'CALCULADA',true,7)"
+                ),
+                {
+                    "id": instance_id,
+                    "company": UUID(company_id),
+                    "obligation": obligation_id,
+                    "calendar": holiday_parameter_id,
+                },
+            )
+            # Legacy dates must never send alerts, even if a prior version had a reminder enabled.
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion_empresa "
+                    "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,periodo_hasta,"
+                    "periodicidad_aplicada,fecha_limite,recordatorio_activo,antelacion_dias) "
+                    "VALUES (:id,:company,:obligation,'2026-07-01','2026-07-31','MENSUAL',"
+                    "'2026-09-29',true,7)"
+                ),
+                {
+                    "id": legacy_instance_id,
+                    "company": UUID(company_id),
+                    "obligation": obligation_id,
+                },
             )
             await db_session.commit()
 
@@ -90,6 +124,11 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
                 json={"activo": True, "dias_anticipacion": 7},
                 headers={"X-CSRF-Token": csrf},
             )
+            legacy_reminder_update = await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{legacy_instance_id}/reminder",
+                json={"activo": True, "dias_anticipacion": 7},
+                headers={"X-CSRF-Token": csrf},
+            )
             missing_csrf = await client.post(
                 "/api/v1/notifications/reminders/process?as_of=2026-09-22"
             )
@@ -124,6 +163,7 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
         assert unauthenticated.status_code == 401
         assert missing_csrf.status_code == 403
         assert configured.status_code == 200 and configured.json()["dias_anticipacion"] == 7
+        assert legacy_reminder_update.status_code == 404
         assert first.status_code == concurrent.status_code == 200
         assert first.json()["created_count"] + concurrent.json()["created_count"] == 1
         assert repeated.status_code == 200 and repeated.json()["created_count"] == 0
@@ -135,8 +175,15 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
         assert read_inbox.json()["items"][0]["leida"] is True
     finally:
         await db_session.execute(
-            text("DELETE FROM public.obligacion_empresa WHERE obligacion_empresa_id=:id"),
-            {"id": instance_id},
+            text(
+                "DELETE FROM public.obligacion_empresa "
+                "WHERE obligacion_empresa_id IN (:id,:legacy_id)"
+            ),
+            {"id": instance_id, "legacy_id": legacy_instance_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.parametro_normativo WHERE parametro_normativo_id=:id"),
+            {"id": holiday_parameter_id},
         )
         await db_session.execute(
             text("DELETE FROM public.obligacion WHERE obligacion_id=:id"), {"id": obligation_id}
@@ -158,6 +205,7 @@ async def test_notification_email_is_queued_with_durable_inbox_item(
     company_id: str | None = None
     obligation_id = uuid4()
     instance_id = uuid4()
+    holiday_parameter_id = uuid4()
     code = f"MAIL_{uuid4().hex[:12]}"
 
     try:
@@ -174,12 +222,29 @@ async def test_notification_email_is_queued_with_durable_inbox_item(
             )
             await db_session.execute(
                 text(
-                    "INSERT INTO public.obligacion_empresa "
-                    "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,fecha_limite,"
-                    "recordatorio_activo,antelacion_dias) "
-                    "VALUES (:id,:company,:obligation,'2026-08-01','2026-09-29',true,7)"
+                    "INSERT INTO public.parametro_normativo "
+                    "(parametro_normativo_id,codigo,nombre,categoria,tipo_valor,valor,fuente,"
+                    "vigente_desde,activo) VALUES (:id,:code,'Calendario de prueba','TRIBUTARIO',"
+                    "'TABLA','{}'::jsonb,'https://www.sri.gob.ec/calendario-responsabilidades-tributarias',"
+                    "'2026-01-01',true)"
                 ),
-                {"id": instance_id, "company": UUID(company_id), "obligation": obligation_id},
+                {"id": holiday_parameter_id, "code": f"MAIL_CAL_{uuid4().hex[:10]}"},
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion_empresa "
+                    "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,periodo_hasta,"
+                    "periodicidad_aplicada,fecha_limite,fecha_calculada,parametro_feriados_id,"
+                    "estado_calculo,recordatorio_activo,antelacion_dias) "
+                    "VALUES (:id,:company,:obligation,'2026-08-01','2026-08-31','MENSUAL',"
+                    "'2026-09-29','2026-09-29',:calendar,'CALCULADA',true,7)"
+                ),
+                {
+                    "id": instance_id,
+                    "company": UUID(company_id),
+                    "obligation": obligation_id,
+                    "calendar": holiday_parameter_id,
+                },
             )
             await db_session.commit()
             await client.patch(
@@ -225,6 +290,10 @@ async def test_notification_email_is_queued_with_durable_inbox_item(
         await db_session.execute(
             text("DELETE FROM public.obligacion_empresa WHERE obligacion_empresa_id=:id"),
             {"id": instance_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.parametro_normativo WHERE parametro_normativo_id=:id"),
+            {"id": holiday_parameter_id},
         )
         await db_session.execute(
             text("DELETE FROM public.obligacion WHERE obligacion_id=:id"), {"id": obligation_id}

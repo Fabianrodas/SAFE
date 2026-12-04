@@ -4711,6 +4711,13 @@ export interface components {
              * @enum {string}
              */
             estado: "PENDIENTE" | "PROXIMA" | "VENCIDA" | "CUMPLIDA" | "NO_APLICA";
+            /**
+             * Estado Calculo
+             * @enum {string}
+             */
+            estado_calculo: "CALCULADA" | "LEGACY_SIN_VERSION";
+            /** Fecha Calculada */
+            fecha_calculada: string | null;
             /** Fecha Cumplimiento */
             fecha_cumplimiento: string | null;
             /**
@@ -4725,6 +4732,8 @@ export interface components {
             id: string;
             /** Monto Estimado */
             monto_estimado: string | null;
+            /** Motivo Ajuste */
+            motivo_ajuste: string | null;
             /** Nombre */
             nombre: string;
             /** Notas */
@@ -4739,8 +4748,15 @@ export interface components {
              * Format: date
              */
             periodo: string;
+            /**
+             * Periodo Hasta
+             * Format: date
+             */
+            periodo_hasta: string;
             /** Recordatorio Activo */
             recordatorio_activo: boolean;
+            /** Version Feriados */
+            version_feriados: string | null;
         };
         /** CompanyObligationsResponse */
         CompanyObligationsResponse: {
@@ -5384,6 +5400,8 @@ export interface components {
             created_count: number;
             /** Existing Count */
             existing_count: number;
+            /** Recalculated Count */
+            recalculated_count: number;
             /** Skipped */
             skipped: components["schemas"]["SkippedObligation"][];
         };

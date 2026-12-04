@@ -10,7 +10,7 @@ const portal = vi.hoisted(() => ({
     obligationsLoading: false,
     obligationsError: null as string | null,
     refreshCompanyObligations: vi.fn<() => Promise<void>>(),
-    generateCompanyObligations: vi.fn<() => Promise<{ created_count: number; existing_count: number; skipped: { codigo: string; reason: string }[] }>>(),
+    generateCompanyObligations: vi.fn<() => Promise<{ created_count: number; recalculated_count: number; existing_count: number; skipped: { codigo: string; reason: string }[] }>>(),
   },
 }))
 
@@ -25,6 +25,7 @@ describe('ObligacionesScreen', () => {
     portal.value.refreshCompanyObligations.mockReset().mockResolvedValue(undefined)
     portal.value.generateCompanyObligations.mockReset().mockResolvedValue({
       created_count: 0,
+      recalculated_count: 0,
       existing_count: 0,
       skipped: [{ codigo: 'IVA_MENSUAL', reason: 'No hay una regla revisada y vigente.' }],
     })
@@ -53,7 +54,7 @@ describe('ObligacionesScreen', () => {
   it('offers a retry when calendar generation fails', async () => {
     portal.value.generateCompanyObligations
       .mockRejectedValueOnce(new Error('Servicio temporalmente no disponible.'))
-      .mockResolvedValueOnce({ created_count: 0, existing_count: 0, skipped: [] })
+      .mockResolvedValueOnce({ created_count: 0, recalculated_count: 0, existing_count: 0, skipped: [] })
     render(<ObligacionesScreen />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Generar calendario' }))

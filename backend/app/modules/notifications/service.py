@@ -21,7 +21,7 @@ _REMINDER_UPDATE = text(
     "antelacion_dias=:days,updated_at=now() FROM public.empresa company "
     "WHERE instance.empresa_id=company.empresa_id AND company.usuario_id=:user_id "
     "AND instance.empresa_id=:company_id AND instance.obligacion_empresa_id=:obligation_id "
-    "AND instance.estado <> 'CUMPLIDA' "
+    "AND instance.estado <> 'CUMPLIDA' AND instance.estado_calculo='CALCULADA' "
     "RETURNING instance.obligacion_empresa_id,instance.recordatorio_activo,instance.antelacion_dias"
 )
 _LIST_NOTIFICATIONS = text(
@@ -46,6 +46,7 @@ _REMINDER_CANDIDATES = text(
     "JOIN public.obligacion obligation ON obligation.obligacion_id=instance.obligacion_id "
     "WHERE company.usuario_id=:user_id AND company.estado='ACTIVA' "
     "AND instance.recordatorio_activo AND instance.estado <> 'CUMPLIDA' "
+    "AND instance.estado_calculo='CALCULADA' "
     "AND instance.antelacion_dias BETWEEN 1 AND 90 "
     "AND instance.fecha_limite - instance.antelacion_dias=:as_of "
     "ORDER BY instance.fecha_limite,obligation.codigo LIMIT 100"

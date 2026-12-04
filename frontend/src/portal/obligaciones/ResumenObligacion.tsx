@@ -37,6 +37,8 @@ export function ResumenObligacion({
   anterior?: ObligacionEmpresa
 }) {
   const dias = diasHasta(obligacion.fechaLimite, hoy)
+  const fechaNoVerificada = obligacion.estadoCalculo === 'LEGACY_SIN_VERSION'
+  const etiquetaFecha = fechaNoVerificada ? 'Fecha referencial' : 'Fecha límite'
   const recordatorio = obligacion.recordatorioActivo ? sumarDias(obligacion.fechaLimite, -(obligacion.diasAnticipacion ?? 7)) : null
   const inicio = sumarDias(obligacion.fechaLimite, -21)
   const fin = sumarDias(hoy > obligacion.fechaLimite ? hoy : obligacion.fechaLimite, 4)
@@ -45,7 +47,7 @@ export function ResumenObligacion({
   const vencida = dias < 0 && estado !== 'CUMPLIDA'
   const hitos = [
     ...(recordatorio ? [{ id: 'recordatorio', fecha: recordatorio, etiqueta: 'Recordatorio', icon: BellRing }] : []),
-    { id: 'limite', fecha: obligacion.fechaLimite, etiqueta: 'Fecha límite', icon: CalendarClock },
+    { id: 'limite', fecha: obligacion.fechaLimite, etiqueta: etiquetaFecha, icon: CalendarClock },
   ]
   const monto = obligacion.montoEstimado
   const base = obligacion.baseCalculo
@@ -63,7 +65,7 @@ export function ResumenObligacion({
             ? (obligacion.fechaCumplimiento ? formatFecha(obligacion.fechaCumplimiento) : '—')
             : dias === 0 ? 'Hoy' : <ContadorDias dias={Math.abs(dias)} />}
         </p>
-        <p className="mt-1 text-[13px] text-ink-700">Fecha límite: {formatFecha(obligacion.fechaLimite)}</p>
+        <p className="mt-1 text-[13px] text-ink-700">{etiquetaFecha}: {formatFecha(obligacion.fechaLimite)}</p>
       </div>
 
       <div className="flex flex-col justify-center gap-3 border-t border-line/70 p-5 lg:border-r lg:border-t-0">

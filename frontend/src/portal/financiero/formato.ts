@@ -18,6 +18,12 @@ export function formatPeriodo(periodoISO: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+export function formatPeriodoRango(inicioISO: string, finISO?: string | null): string {
+  const inicio = formatPeriodo(inicioISO)
+  if (!finISO || inicioISO.slice(0, 7) === finISO.slice(0, 7)) return inicio
+  return `${inicio} – ${formatPeriodo(finISO)}`
+}
+
 const ZONA_HORARIA_ECUADOR = 'America/Guayaquil'
 
 function partesMesEcuador(ahora: Date): { anio: number; mes: number } {

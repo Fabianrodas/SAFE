@@ -6081,6 +6081,26 @@
             "title": "Estado",
             "type": "string"
           },
+          "estado_calculo": {
+            "enum": [
+              "CALCULADA",
+              "LEGACY_SIN_VERSION"
+            ],
+            "title": "Estado Calculo",
+            "type": "string"
+          },
+          "fecha_calculada": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Calculada"
+          },
           "fecha_cumplimiento": {
             "anyOf": [
               {
@@ -6114,6 +6134,17 @@
             ],
             "title": "Monto Estimado"
           },
+          "motivo_ajuste": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Ajuste"
+          },
           "nombre": {
             "title": "Nombre",
             "type": "string"
@@ -6146,9 +6177,25 @@
             "title": "Periodo",
             "type": "string"
           },
+          "periodo_hasta": {
+            "format": "date",
+            "title": "Periodo Hasta",
+            "type": "string"
+          },
           "recordatorio_activo": {
             "title": "Recordatorio Activo",
             "type": "boolean"
+          },
+          "version_feriados": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Feriados"
           }
         },
         "required": [
@@ -6158,7 +6205,12 @@
           "categoria",
           "periodicidad",
           "periodo",
+          "periodo_hasta",
           "fecha_limite",
+          "fecha_calculada",
+          "motivo_ajuste",
+          "version_feriados",
+          "estado_calculo",
           "base_calculo",
           "monto_estimado",
           "estado",
@@ -8030,6 +8082,10 @@
             "title": "Existing Count",
             "type": "integer"
           },
+          "recalculated_count": {
+            "title": "Recalculated Count",
+            "type": "integer"
+          },
           "skipped": {
             "items": {
               "$ref": "#/components/schemas/SkippedObligation"
@@ -8040,6 +8096,7 @@
         },
         "required": [
           "created_count",
+          "recalculated_count",
           "existing_count",
           "skipped"
         ],

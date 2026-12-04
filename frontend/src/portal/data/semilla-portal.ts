@@ -92,7 +92,7 @@ export const empresasDisponibles: Empresa[] = [
       numeroEmpleados: '12',
     },
     fiscal: {
-      regimenTributario: 'RIMPE Negocio Popular',
+      regimenTributario: 'RIMPE Emprendedor',
       actividadEconomica: 'G4711 - Venta al por menor en comercios no especializados',
       obligadoContabilidad: 'No',
       agenteRetencion: 'No',
@@ -446,12 +446,17 @@ function crearObligacionMensual(params: {
 }): ObligacionEmpresa {
   const { anio: anioLimite, mes: mesLimite } = sumarMes(params.anioPeriodo, params.mesPeriodo)
   const fechaLimite = fechaISO(anioLimite, mesLimite, DIA_TEXTILES_ANDINA)
+  const periodo = fechaISO(params.anioPeriodo, params.mesPeriodo, 1)
+  const periodoHasta = fechaISO(params.anioPeriodo, params.mesPeriodo, new Date(params.anioPeriodo, params.mesPeriodo, 0).getDate())
   const yaVencio = diasHasta(fechaLimite, HOY_OBLIGACIONES) < 0
   return {
     id: crypto.randomUUID(),
     obligacionCodigo: params.obligacionCodigo,
-    periodo: fechaISO(params.anioPeriodo, params.mesPeriodo, 1),
+    periodo,
+    periodoHasta,
+    periodicidadAplicada: 'MENSUAL',
     fechaLimite,
+    estadoCalculo: 'LEGACY_SIN_VERSION',
     montoEstimado: params.monto,
     fechaCumplimiento: yaVencio ? fechaLimite : undefined,
     recordatorioActivo: true,
@@ -477,50 +482,46 @@ obligacionesTextilesAndina.push(
     id: crypto.randomUUID(),
     obligacionCodigo: 'IR_SOCIEDADES',
     periodo: '2025-01-01',
+    periodoHasta: '2025-12-31',
+    periodicidadAplicada: 'ANUAL',
     fechaLimite: fechaISO(2026, 4, DIA_TEXTILES_ANDINA),
+    estadoCalculo: 'LEGACY_SIN_VERSION',
     montoEstimado: 4850,
     fechaCumplimiento: fechaISO(2026, 4, DIA_TEXTILES_ANDINA),
     recordatorioActivo: true,
-  },
-  {
-    id: crypto.randomUUID(),
-    obligacionCodigo: 'ANTICIPO_IR',
-    periodo: '2026-07-01',
-    fechaLimite: fechaISO(2026, 7, DIA_TEXTILES_ANDINA),
-    montoEstimado: 960,
-    recordatorioActivo: true,
-    notas: '1ra cuota',
-  },
-  {
-    id: crypto.randomUUID(),
-    obligacionCodigo: 'ANTICIPO_IR',
-    periodo: '2026-09-01',
-    fechaLimite: fechaISO(2026, 9, DIA_TEXTILES_ANDINA),
-    montoEstimado: 960,
-    recordatorioActivo: true,
-    notas: '2da cuota',
   },
 )
 
 const obligacionesComercialDelValle: ObligacionEmpresa[] = [
   {
     id: crypto.randomUUID(),
-    obligacionCodigo: 'CUOTA_RIMPE',
+    obligacionCodigo: 'IVA_MENSUAL',
     periodo: '2026-01-01',
-    fechaLimite: '2026-07-20',
-    montoEstimado: 60,
-    fechaCumplimiento: '2026-07-20',
+    periodoHasta: '2026-06-30',
+    periodicidadAplicada: 'SEMESTRAL',
+    fechaLimite: '2026-07-22',
+    estadoCalculo: 'LEGACY_SIN_VERSION',
     recordatorioActivo: true,
-    notas: '1er semestre 2026',
   },
   {
     id: crypto.randomUUID(),
-    obligacionCodigo: 'CUOTA_RIMPE',
+    obligacionCodigo: 'IVA_MENSUAL',
     periodo: '2026-07-01',
-    fechaLimite: '2027-01-20',
-    montoEstimado: 60,
+    periodoHasta: '2026-12-31',
+    periodicidadAplicada: 'SEMESTRAL',
+    fechaLimite: '2027-01-22',
+    estadoCalculo: 'LEGACY_SIN_VERSION',
     recordatorioActivo: true,
-    notas: '2do semestre 2026',
+  },
+  {
+    id: crypto.randomUUID(),
+    obligacionCodigo: 'IR_SOCIEDADES',
+    periodo: '2025-01-01',
+    periodoHasta: '2025-12-31',
+    periodicidadAplicada: 'ANUAL',
+    fechaLimite: '2026-04-22',
+    estadoCalculo: 'LEGACY_SIN_VERSION',
+    recordatorioActivo: true,
   },
 ]
 

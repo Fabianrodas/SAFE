@@ -56,6 +56,43 @@ describe('DetalleObligacionScreen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('SAFE no verifica la recepción ni aceptación')
   })
 
+  it('shows the applied fiscal cycle and the source date behind a shifted deadline', () => {
+    portal.value.obligacionesEmpresa['company-1'][0] = {
+      ...portal.value.obligacionesEmpresa['company-1'][0],
+      periodo: '2026-07-01',
+      periodicidadAplicada: 'SEMESTRAL',
+      periodoHasta: '2026-12-31',
+      fechaCalculada: '2027-01-18',
+      motivoAjuste: 'FIN_DE_SEMANA',
+      versionFeriados: 'SRI-2027.1',
+      estadoCalculo: 'CALCULADA',
+    }
+
+    render(<DetalleObligacionScreen />)
+
+    expect(screen.getByText('Julio de 2026 – Diciembre de 2026')).toBeInTheDocument()
+    expect(screen.getByText('Semestral')).toBeInTheDocument()
+    expect(screen.getByText('18 ene 2027')).toBeInTheDocument()
+    expect(screen.getByText('SRI-2027.1')).toBeInTheDocument()
+    expect(screen.getByText(/caía en fin de semana/i)).toBeInTheDocument()
+  })
+
+  it('explains that a legacy obligation has no saved calculation source', () => {
+    portal.value.obligacionesEmpresa['company-1'][0] = {
+      ...portal.value.obligacionesEmpresa['company-1'][0],
+      estadoCalculo: 'LEGACY_SIN_VERSION',
+      recordatorioActivo: true,
+    }
+
+    render(<DetalleObligacionScreen />)
+
+    expect(screen.getByText(/no podemos confirmar la fuente de su fecha/i)).toBeInTheDocument()
+    expect(screen.getByText(/Fecha referencial: 30 nov 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/no programamos avisos hasta validar la fecha/i)).toBeInTheDocument()
+    expect(screen.getByText('No · fecha por validar')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Configurar recordatorio' })).not.toBeInTheDocument()
+  })
+
   it('keeps the reminder dialog open and shows an error when saving fails', async () => {
     portal.value.activarRecordatorioObligacion.mockRejectedValueOnce(
       new Error('Servicio temporalmente no disponible.'),

@@ -4,7 +4,7 @@ import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Info, List, RefreshCw, TriangleAlert } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { EstadoObligacion, ObligacionEmpresa } from '@/portal/types'
-import { formatPeriodo, formatUSD } from '@/portal/financiero/formato'
+import { formatPeriodoRango, formatUSD } from '@/portal/financiero/formato'
 import { obligacionPorCodigo } from './catalogo'
 import { diasHasta, estadoObligacion, hoyObligaciones } from './calculo'
 import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estilo'
@@ -468,7 +468,7 @@ export function ObligacionesScreen() {
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-semibold leading-snug">{i.titulo}</p>
                       <p className="mt-1 text-[12px] text-ink-500">
-                        {i.formulario} · {formatPeriodo(i.obligacion.periodo)} · vence {formatFecha(i.obligacion.fechaLimite)}
+                        {i.formulario} · {formatPeriodoRango(i.obligacion.periodo, i.obligacion.periodoHasta)} · {i.obligacion.estadoCalculo === 'LEGACY_SIN_VERSION' ? 'fecha referencial' : 'vence'} {formatFecha(i.obligacion.fechaLimite)}
                       </p>
                     </div>
                     <span className="num text-[13.5px] font-semibold">

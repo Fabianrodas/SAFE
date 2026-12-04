@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { formatPeriodo, formatUSD } from '@/portal/financiero/formato'
+import { formatPeriodoRango, formatUSD } from '@/portal/financiero/formato'
 import { obligacionPorCodigo } from './catalogo'
 import { diasHasta, estadoObligacion, hoyObligaciones, novenoDigito } from './calculo'
 import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estilo'
-import { capitalizar, formatDias, formatFecha } from './formato'
+import { capitalizar, formatDias, formatFecha, mensajeAjusteFecha } from './formato'
 import { ConfigurarRecordatorioDialog } from './ConfigurarRecordatorioDialog'
 import { DesactivarRecordatorioDialog } from './DesactivarRecordatorioDialog'
 import { ResumenObligacion } from './ResumenObligacion'
@@ -87,10 +87,12 @@ export function DetalleObligacionScreen() {
 
   const catalogo = obligacionPorCodigo(obligacion.obligacionCodigo)
   const nombreBase = catalogo?.nombre ?? obligacion.obligacionCodigo
-  const titulo = `${nombreBase} — ${formatPeriodo(obligacion.periodo)}`
+  const periodoFiscal = formatPeriodoRango(obligacion.periodo, obligacion.periodoHasta)
+  const titulo = `${nombreBase} — ${periodoFiscal}`
   const hoy = hoyObligaciones(esEmpresaPersistida)
   const estado = estadoObligacion(obligacion, hoy)
   const dias = diasHasta(obligacion.fechaLimite, hoy)
+  const fechaLimiteValidada = obligacion.estadoCalculo !== 'LEGACY_SIN_VERSION'
   const historial = obligaciones
     .filter((o) => o.obligacionCodigo === obligacion.obligacionCodigo && o.montoEstimado !== undefined)
     .sort((a, b) => a.periodo.localeCompare(b.periodo))
@@ -103,7 +105,12 @@ export function DetalleObligacionScreen() {
       items: [
         { label: 'Categoría', valor: catalogo ? capitalizar(catalogo.categoria) : '—' },
         { label: 'Institución', valor: catalogo?.institucion ?? '—' },
-        { label: 'Periodicidad', valor: catalogo ? capitalizar(catalogo.periodicidad) : '—' },
+        {
+          label: 'Periodicidad',
+          valor: obligacion.periodicidadAplicada
+            ? capitalizar(obligacion.periodicidadAplicada)
+            : catalogo ? capitalizar(catalogo.periodicidad) : '—',
+        },
         { label: 'Formulario', valor: catalogo?.formulario ?? '—' },
         { label: 'Usa noveno dígito', valor: catalogo?.usaNovenoDigito ? 'Sí' : 'No' },
       ],
@@ -111,8 +118,14 @@ export function DetalleObligacionScreen() {
     {
       titulo: 'Periodo y fecha límite',
       items: [
-        { label: 'Periodo', valor: formatPeriodo(obligacion.periodo) },
+        { label: 'Periodo fiscal', valor: periodoFiscal },
         { label: 'Fecha límite', valor: formatFecha(obligacion.fechaLimite) },
+        ...(obligacion.fechaCalculada && obligacion.fechaCalculada !== obligacion.fechaLimite
+          ? [{ label: 'Fecha antes del ajuste', valor: formatFecha(obligacion.fechaCalculada) }]
+          : []),
+        ...(obligacion.versionFeriados
+          ? [{ label: 'Calendario aplicado', valor: obligacion.versionFeriados }]
+          : []),
         {
           label: dias < 0 ? 'Vencida hace' : 'Días restantes',
           valor: formatDias(dias),
@@ -139,9 +152,11 @@ export function DetalleObligacionScreen() {
         { label: 'Fecha de cumplimiento', valor: obligacion.fechaCumplimiento ? formatFecha(obligacion.fechaCumplimiento) : '—' },
         {
           label: 'Recordatorio activo',
-          valor: obligacion.recordatorioActivo
-            ? `Sí · ${obligacion.diasAnticipacion ?? 7} días antes`
-            : 'No',
+          valor: !fechaLimiteValidada
+            ? 'No · fecha por validar'
+            : obligacion.recordatorioActivo
+              ? `Sí · ${obligacion.diasAnticipacion ?? 7} días antes`
+              : 'No',
         },
       ],
     },
@@ -171,7 +186,7 @@ export function DetalleObligacionScreen() {
               {marcandoCumplida ? 'Registrando…' : 'Marcar como cumplida'}
             </button>
           )}
-          {puedeCumplir && (
+          {puedeCumplir && fechaLimiteValidada && (
             <button
               type="button"
               onClick={() => (obligacion.recordatorioActivo ? setDesactivarAbierto(true) : setConfigurarAbierto(true))}
@@ -198,6 +213,16 @@ export function DetalleObligacionScreen() {
       )}
 
       {obligacion.notas && <p className="-mt-2 text-[13px] text-ink-500">{obligacion.notas}</p>}
+      {obligacion.motivoAjuste && (
+        <p role="note" className="-mt-2 rounded-lg border border-line bg-card px-3.5 py-3 text-[13px] text-ink-700">
+          {mensajeAjusteFecha(obligacion.motivoAjuste)}
+        </p>
+      )}
+      {obligacion.estadoCalculo === 'LEGACY_SIN_VERSION' && (
+        <p role="note" className="-mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-[13px] text-amber-900">
+          Este registro se creó antes de guardar la versión del calendario tributario; no podemos confirmar la fuente de su fecha. No programamos avisos hasta validar la fecha.
+        </p>
+      )}
 
       <ResumenObligacion obligacion={obligacion} estado={estado} hoy={hoy} anterior={historial[historial.findIndex((o) => o.id === obligacion.id) - 1]} />
 

@@ -2,12 +2,18 @@
 
 import asyncio
 import json
+from datetime import date
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.modules.obligations.calendar import (
+    compute_obligation_deadline,
+    normalize_holiday_location_key,
+)
+from app.modules.obligations.rules import ninth_digit
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration, _login
@@ -25,17 +31,30 @@ async def test_generation_is_idempotent_and_completion_is_user_declared(
     obligation_id = uuid4()
     rule_id = uuid4()
     parameter_id = uuid4()
+    holiday_parameter_id = uuid4()
     code = f"TEST_{uuid4().hex[:16]}"
     try:
         async with api_client(settings) as client:
             company_id, _csrf = await _register_company(db_session, client, email)
             other_company_id, _ = await _register_company(db_session, client, other_email)
             csrf = await _login(client, email)
-            ruc = await db_session.scalar(
-                text("SELECT ruc FROM public.empresa WHERE empresa_id=:company"),
-                {"company": UUID(company_id)},
+            company_profile = (
+                (
+                    await db_session.execute(
+                        text(
+                            "SELECT ruc,provincia,ciudad FROM public.empresa "
+                            "WHERE empresa_id=:company"
+                        ),
+                        {"company": UUID(company_id)},
+                    )
+                )
+                .mappings()
+                .one()
             )
-            due_day = (28, 10, 12, 14, 16, 18, 20, 22, 24, 26)[int(ruc[8])]
+            ruc = company_profile["ruc"]
+            local_key = normalize_holiday_location_key(
+                company_profile["provincia"], company_profile["ciudad"]
+            )
             await db_session.execute(
                 text(
                     "INSERT INTO public.obligacion (obligacion_id,codigo,nombre,categoria,"
@@ -69,6 +88,44 @@ async def test_generation_is_idempotent_and_completion_is_user_declared(
                             for digit, day in enumerate((28, 10, 12, 14, 16, 18, 20, 22, 24, 26))
                         }
                     ),
+                },
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.parametro_normativo (parametro_normativo_id,codigo,nombre,"
+                    "categoria,tipo_valor,valor,fuente,vigente_desde,vigente_hasta,activo) "
+                    "VALUES (:id,'CALENDARIO_FERIADOS_EC','Calendario de prueba',"
+                    "'TRIBUTARIO','TABLA',CAST(:value AS jsonb),"
+                    "'https://www.sri.gob.ec/calendario-responsabilidades-tributarias',"
+                    "'2026-01-01','2027-12-31',true)"
+                ),
+                {
+                    "id": holiday_parameter_id,
+                    "value": json.dumps(
+                        {
+                            "version": "integration-test-2026-2027",
+                            "desde": "2026-01-01",
+                            "hasta": "2027-12-31",
+                            "feriados_nacionales": [],
+                            "feriados_locales": {local_key: []},
+                            "localidades_cubiertas": [local_key],
+                        }
+                    ),
+                },
+            )
+            await db_session.commit()
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion_empresa "
+                    "(empresa_id,obligacion_id,regla_obligacion_id,periodo,periodo_hasta,"
+                    "periodicidad_aplicada,fecha_limite,estado_calculo) VALUES "
+                    "(:company,:obligation,:rule,'2026-08-01','2026-08-31','MENSUAL',"
+                    "'2026-09-18','LEGACY_SIN_VERSION')"
+                ),
+                {
+                    "company": UUID(company_id),
+                    "obligation": obligation_id,
+                    "rule": rule_id,
                 },
             )
             await db_session.commit()
@@ -118,7 +175,8 @@ async def test_generation_is_idempotent_and_completion_is_user_declared(
         assert first.status_code == 200, first.text
         assert concurrent.status_code == 200, concurrent.text
         assert invalid_range.status_code == 422
-        assert first.json()["created_count"] + concurrent.json()["created_count"] == 2
+        assert first.json()["created_count"] + concurrent.json()["created_count"] == 1
+        assert first.json()["recalculated_count"] + concurrent.json()["recalculated_count"] == 1
         assert first.json()["existing_count"] + concurrent.json()["existing_count"] == 2
         assert any(
             item["codigo"] == "IVA_MENSUAL" and item["reason"] == "NO_RULE_CONFIGURED"
@@ -126,12 +184,40 @@ async def test_generation_is_idempotent_and_completion_is_user_declared(
         )
         assert repeated.status_code == 200, repeated.text
         assert repeated.json()["created_count"] == 0
+        assert repeated.json()["recalculated_count"] == 0
         assert repeated.json()["existing_count"] == 2
         assert listing.status_code == 200, listing.text
         assert len([item for item in listing.json()["items"] if item["codigo"] == code]) == 2
         assert {
             item["fecha_limite"] for item in listing.json()["items"] if item["codigo"] == code
-        } == {f"2026-09-{due_day:02d}", f"2026-10-{due_day:02d}"}
+        } == {
+            compute_obligation_deadline(
+                period_start=period,
+                periodicity="MENSUAL",
+                formula="FECHA_SEGUN_NOVENO_DIGITO(periodo, noveno_digito)",
+                ninth_digit=ninth_digit(ruc),
+                day_table={
+                    str(digit): day
+                    for digit, day in enumerate((28, 10, 12, 14, 16, 18, 20, 22, 24, 26))
+                },
+                holiday_calendar={
+                    "version": "integration-test-2026-2027",
+                    "desde": "2026-01-01",
+                    "hasta": "2027-12-31",
+                    "feriados_nacionales": [],
+                    "feriados_locales": {local_key: []},
+                    "localidades_cubiertas": [local_key],
+                },
+                province=company_profile["provincia"],
+                city=company_profile["ciudad"],
+            ).due_date.isoformat()
+            for period in (date(2026, 8, 1), date(2026, 9, 1))
+        }
+        generated_rows = [item for item in listing.json()["items"] if item["codigo"] == code]
+        assert all(item["estado_calculo"] == "CALCULADA" for item in generated_rows)
+        assert all(
+            item["version_feriados"] == "integration-test-2026-2027" for item in generated_rows
+        )
         assert completed.status_code == 200, completed.text
         assert completed.json()["estado"] == "CUMPLIDA"
         assert completed.json()["notas"] == "Presentado por usuario"
@@ -147,6 +233,32 @@ async def test_generation_is_idempotent_and_completion_is_user_declared(
             {"company": UUID(company_id), "obligation": obligation_id},
         )
         assert count == 2
+        await db_session.execute(
+            text(
+                "INSERT INTO public.obligacion_empresa "
+                "(empresa_id,obligacion_id,periodo,periodo_hasta,periodicidad_aplicada,"
+                "fecha_limite,estado_calculo) VALUES "
+                "(:company,:obligation,'2026-07-01','2026-07-31','MENSUAL',"
+                "'2026-08-10','LEGACY_SIN_VERSION'),"
+                "(:company,:obligation,'2026-07-01','2026-12-31','SEMESTRAL',"
+                "'2027-01-20','LEGACY_SIN_VERSION')"
+            ),
+            {"company": UUID(company_id), "obligation": obligation_id},
+        )
+        cycle_rows = (
+            await db_session.execute(
+                text(
+                    "SELECT periodicidad_aplicada,periodo_hasta FROM public.obligacion_empresa "
+                    "WHERE empresa_id=:company AND obligacion_id=:obligation "
+                    "AND periodo='2026-07-01' ORDER BY periodicidad_aplicada"
+                ),
+                {"company": UUID(company_id), "obligation": obligation_id},
+            )
+        ).all()
+        assert cycle_rows == [
+            ("MENSUAL", date(2026, 7, 31)),
+            ("SEMESTRAL", date(2026, 12, 31)),
+        ]
     finally:
         if company_id is not None:
             await db_session.execute(
@@ -160,6 +272,10 @@ async def test_generation_is_idempotent_and_completion_is_user_declared(
         await db_session.execute(
             text("DELETE FROM public.parametro_normativo WHERE parametro_normativo_id=:id"),
             {"id": parameter_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.parametro_normativo WHERE parametro_normativo_id=:id"),
+            {"id": holiday_parameter_id},
         )
         await db_session.execute(
             text("DELETE FROM public.obligacion WHERE obligacion_id=:id"),

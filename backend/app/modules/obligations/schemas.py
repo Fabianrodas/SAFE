@@ -68,6 +68,7 @@ class GenerateObligationsResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     created_count: int
+    recalculated_count: int
     existing_count: int
     skipped: list[SkippedObligation]
 
@@ -81,7 +82,12 @@ class CompanyObligationItem(BaseModel):
     categoria: Literal["TRIBUTARIA", "LABORAL", "SOCIETARIA", "MUNICIPAL"]
     periodicidad: Literal["MENSUAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL", "EVENTUAL"]
     periodo: date
+    periodo_hasta: date
     fecha_limite: date
+    fecha_calculada: date | None
+    motivo_ajuste: str | None
+    version_feriados: str | None
+    estado_calculo: Literal["CALCULADA", "LEGACY_SIN_VERSION"]
     base_calculo: Decimal | None
     monto_estimado: Decimal | None
     estado: Literal["PENDIENTE", "PROXIMA", "VENCIDA", "CUMPLIDA", "NO_APLICA"]
