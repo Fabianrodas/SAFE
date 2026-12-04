@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({ request: {
   moneda: 'USD',
   hold_expira_at: null,
   hold_vigente: false,
+  conflicto_horario: false,
   created_at: '2026-11-08T10:00:00Z',
   fecha_respuesta: null,
   motivo_rechazo: null,
@@ -48,7 +49,8 @@ import { MisSolicitudesMarketplaceScreen } from './MisSolicitudesMarketplaceScre
 
 beforeEach(() => {
   Object.assign(request, {
-    estado: 'ENVIADA', hold_expira_at: null, hold_vigente: false, pago: null,
+    estado: 'ENVIADA', hold_expira_at: null, hold_vigente: false,
+    conflicto_horario: false, pago: null,
   })
   mocks.createCheckout.mockReset()
   mocks.getPaymentStatus.mockReset()
@@ -79,6 +81,17 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
     expect(await screen.findByText('Por coordinar')).toBeInTheDocument()
   })
 
+  it('explica el conflicto del turno y ofrece actualizar o buscar otro horario', async () => {
+    Object.assign(request, { conflicto_horario: true })
+    renderAt('/app/marketplace/solicitudes/legacy-1')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no vuelvas a pagar/i)
+    expect(screen.getByRole('button', { name: 'Actualizar estado' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Buscar otro horario' })).toHaveAttribute(
+      'href', '/app/marketplace',
+    )
+  })
+
   it('identifies an expired payment hold and explains that the slot must be chosen again', async () => {
     Object.assign(request, {
       estado: 'PENDIENTE_PAGO',
@@ -89,6 +102,25 @@ describe('MisSolicitudesMarketplaceScreen con datos opcionales vacíos', () => {
 
     expect(await screen.findByText('Retención vencida')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/el horario volvió a estar disponible/i)
+    expect(screen.queryByRole('button', { name: 'Continuar pago' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reintentar pago' })).not.toBeInTheDocument()
+  })
+
+  it('confirma que el pago tardío fue devuelto cuando venció la retención', async () => {
+    Object.assign(request, {
+      estado: 'PENDIENTE_PAGO',
+      hold_expira_at: '2026-11-08T10:10:00Z',
+      hold_vigente: false,
+      pago: {
+        id: 'payment-late', estado: 'REEMBOLSADO', monto: '45.00', moneda: 'USD',
+        comision_porcentaje: '0.00', comision: '0.00', neto_profesional: '45.00',
+        proveedor: 'SAFE_MOCK', fecha_intento: '2026-11-08T10:00:00Z',
+        fecha_confirmacion: '2026-11-08T10:11:00Z', contacto_liberado_at: null,
+      },
+    })
+    renderAt('/app/marketplace/solicitudes/legacy-1')
+
+    expect(await screen.findByText(/la devolución quedó registrada/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Continuar pago' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reintentar pago' })).not.toBeInTheDocument()
   })

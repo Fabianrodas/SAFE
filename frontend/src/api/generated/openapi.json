@@ -4736,6 +4736,10 @@
               }
             ]
           },
+          "conflicto_horario": {
+            "title": "Conflicto Horario",
+            "type": "boolean"
+          },
           "contacto_liberado_at": {
             "anyOf": [
               {
@@ -4834,6 +4838,7 @@
           "fecha_respuesta",
           "motivo_rechazo",
           "contacto_liberado_at",
+          "conflicto_horario",
           "empresa",
           "servicio",
           "cita"
@@ -7953,6 +7958,10 @@
               }
             ]
           },
+          "conflicto_horario": {
+            "title": "Conflicto Horario",
+            "type": "boolean"
+          },
           "contacto_liberado_at": {
             "anyOf": [
               {
@@ -8118,6 +8127,7 @@
           "moneda",
           "hold_expira_at",
           "hold_vigente",
+          "conflicto_horario",
           "created_at",
           "fecha_respuesta",
           "motivo_rechazo",

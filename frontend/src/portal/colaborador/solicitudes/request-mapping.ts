@@ -11,6 +11,7 @@ export type CollaboratorRequest = {
   fechaRespuesta: string | null
   motivoRechazo: string | null
   contactoLiberadoAt: string | null
+  conflictoHorario: boolean
   empresa: CollaboratorRequestDto['empresa']
   servicio: CollaboratorRequestDto['servicio']
   cita: {
@@ -37,6 +38,7 @@ export function mapCollaboratorRequest(dto: CollaboratorRequestDto): Collaborato
     fechaRespuesta: dto.fecha_respuesta,
     motivoRechazo: dto.motivo_rechazo,
     contactoLiberadoAt: dto.contacto_liberado_at,
+    conflictoHorario: dto.conflicto_horario,
     empresa: dto.empresa,
     servicio: dto.servicio,
     cita: dto.cita

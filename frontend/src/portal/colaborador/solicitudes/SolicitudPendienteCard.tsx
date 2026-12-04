@@ -1,4 +1,4 @@
-import { CalendarClock, Check, Wallet, X } from 'lucide-react'
+import { CalendarClock, Check, CircleAlert, Wallet, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
@@ -63,6 +63,13 @@ export function SolicitudPendienteCard({
           </div>
         </div>
 
+        {solicitud.conflictoHorario && (
+          <div role="status" className="flex items-start gap-2 rounded-lg border border-amber-brand/30 bg-amber-soft p-3 text-[12.5px] leading-5 text-ink-700">
+            <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-deep dark:text-amber-brand" aria-hidden="true" />
+            <p>Este horario coincide con otra reserva o cita. Revisa el detalle; si no puedes atenderlo, rechaza la solicitud para procesar la devolución.</p>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">
           <p className="text-[12.5px] text-ink-500">
             Enviada el <time dateTime={solicitud.createdAt}>{formatFecha(solicitud.createdAt.slice(0, 10))}</time>
@@ -79,7 +86,7 @@ export function SolicitudPendienteCard({
                 Rechazar solicitud
               </Button>
             )}
-            {onAceptar && (
+            {onAceptar && !solicitud.conflictoHorario && (
               <Button className="h-10" onClick={onAceptar}>
                 <Check aria-hidden="true" />
                 Aceptar solicitud

@@ -168,6 +168,26 @@ describe('ReservaModal', () => {
     expect(onCerrar).toHaveBeenCalledTimes(1)
   })
 
+  it('explica que un pago tardío se devolvió y no ofrece repetirlo', async () => {
+    vi.mocked(simulateMarketplacePaymentEvent).mockResolvedValueOnce({
+      ...pendiente,
+      hold_vigente: false,
+      pago: { ...pago, estado: 'REEMBOLSADO', fecha_confirmacion: '2026-10-04T15:11:00Z' },
+    })
+    const user = userEvent.setup()
+    montar()
+    await irAAgenda(user)
+    await completarAgenda(user)
+    await user.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
+    await screen.findByRole('heading', { name: 'Confirma el pago de tu solicitud' })
+
+    await user.click(screen.getByRole('button', { name: 'Simular pago aprobado' }))
+
+    expect(await screen.findByText('PAGO DEVUELTO')).toBeInTheDocument()
+    expect(screen.getByText(/la devolución quedó registrada/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Simular pago aprobado' })).not.toBeInTheDocument()
+  })
+
   it('permite reintentar la consulta de horarios cuando falla', async () => {
     vi.mocked(getMarketplaceAvailability).mockRejectedValueOnce(new Error('Sin conexión'))
     const user = userEvent.setup()

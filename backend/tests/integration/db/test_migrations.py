@@ -424,6 +424,13 @@ def test_security_critical_constraints_survive_the_baseline(sync_connection: Con
             "'idx_solicitud_active_marketplace_holds' AND indexdef LIKE '%PENDIENTE_PAGO%'"
         )
     ).scalar_one_or_none()
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_indexes WHERE schemaname='public' AND indexname="
+            "'idx_solicitud_paid_marketplace_slots' "
+            "AND indexdef LIKE '%ENVIADA%' AND indexdef LIKE '%ACEPTADA%'"
+        )
+    ).scalar_one_or_none()
     reservation_constraints = set(
         sync_connection.execute(
             text(

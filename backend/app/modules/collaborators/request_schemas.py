@@ -94,6 +94,7 @@ class CollaboratorRequest(BaseModel):
     fecha_respuesta: datetime | None
     motivo_rechazo: str | None
     contacto_liberado_at: datetime | None
+    conflicto_horario: bool
     empresa: CollaboratorRequestCompany
     servicio: CollaboratorRequestService
     cita: CollaboratorRequestAppointment | None

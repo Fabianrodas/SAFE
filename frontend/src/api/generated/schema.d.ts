@@ -4043,6 +4043,8 @@ export interface components {
         /** CollaboratorRequest */
         CollaboratorRequest: {
             cita: components["schemas"]["CollaboratorRequestAppointment"] | null;
+            /** Conflicto Horario */
+            conflicto_horario: boolean;
             /** Contacto Liberado At */
             contacto_liberado_at: string | null;
             /**
@@ -5179,6 +5181,8 @@ export interface components {
         /** MarketplaceCompanyRequest */
         MarketplaceCompanyRequest: {
             cita: components["schemas"]["MarketplaceCompanyRequestAppointment"] | null;
+            /** Conflicto Horario */
+            conflicto_horario: boolean;
             /** Contacto Liberado At */
             contacto_liberado_at: string | null;
             contacto_profesional: components["schemas"]["MarketplaceProfessionalContact"] | null;

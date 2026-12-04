@@ -5,6 +5,7 @@ import {
   Briefcase,
   CalendarClock,
   Check,
+  CircleAlert,
   FileText,
   Mail,
   MapPin,
@@ -261,7 +262,14 @@ export function DetalleSolicitudPanel({
               No encontramos esa solicitud, o no te pertenece.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-4">
+              {solicitud.conflictoHorario && (
+                <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-brand/30 bg-amber-soft p-4 text-[13px] leading-6 text-ink-700">
+                  <CircleAlert className="mt-1 size-4 shrink-0 text-amber-deep dark:text-amber-brand" aria-hidden="true" />
+                  <p>Este horario coincide con otra reserva o cita confirmada y todavía no se puede aceptar. Si no puedes ofrecer otro horario, rechaza esta solicitud para procesar la devolución del pago.</p>
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-4 [&>*:last-child]:flex-1">
                 <section aria-labelledby="detalle-datos-titulo" className="rounded-xl border border-line bg-card p-4">
                   <h3 id="detalle-datos-titulo" className="sr-only">Solicitud</h3>
@@ -429,6 +437,7 @@ export function DetalleSolicitudPanel({
                   </Bloque>
                 )}
               </div>
+              </div>
             </div>
           )}
         </div>
@@ -442,7 +451,7 @@ export function DetalleSolicitudPanel({
                 Rechazar solicitud
               </Button>
             )}
-            {onAceptar && (
+            {onAceptar && !solicitud.conflictoHorario && (
               <Button type="button" onClick={() => onAceptar?.(solicitud!)}>
                 <Check aria-hidden="true" />
                 Aceptar solicitud

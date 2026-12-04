@@ -1,6 +1,8 @@
 """PROD-19: el auditor detecta violaciones sembradas y no modifica datos."""
 
+from datetime import UTC, datetime, time, timedelta
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import text
@@ -130,6 +132,85 @@ async def test_detects_request_lifecycle_violations(
         summary = summarize(findings)
         assert summary["invariants_checked"] == len(INVARIANTS)
         assert summary["errors"] >= 2
+
+
+@pytest.mark.asyncio
+async def test_detects_overlapping_paid_marketplace_requests_without_reassigning_them(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    async with _prepared_paid_marketplace(migrated_database, db_session) as fixture:
+        company_id = UUID(str(fixture["company_id"]))
+        collaborator_id = fixture["professional_id"]
+        service_id = fixture["service_id"]
+        start = datetime.combine(
+            fixture["booking_date"], time(9), tzinfo=ZoneInfo("America/Guayaquil")
+        ).astimezone(UTC)
+        request_ids: list[UUID] = []
+        payment_ids: list[UUID] = []
+        for _ in range(2):
+            request_id = await db_session.scalar(
+                text(
+                    "INSERT INTO public.solicitud_contacto "
+                    "(empresa_id,colaborador_id,servicio_id,fecha_preferida,hora_preferida,"
+                    "descripcion,estado,fecha_slot_inicio,fecha_slot_fin,monto_cotizado) "
+                    "VALUES (:company,:collaborator,:service,:booking_date,'09:00',"
+                    "'Solicitud histórica en conflicto','ENVIADA',:start,:end,67.25) "
+                    "RETURNING solicitud_contacto_id"
+                ),
+                {
+                    "company": company_id,
+                    "collaborator": collaborator_id,
+                    "service": service_id,
+                    "booking_date": fixture["booking_date"],
+                    "start": start,
+                    "end": start + timedelta(minutes=60),
+                },
+            )
+            payment_id = await db_session.scalar(
+                text(
+                    "INSERT INTO public.pago "
+                    "(solicitud_contacto_id,tipo_pago,monto,moneda,proveedor,"
+                    "referencia_transaccion,estado,fecha_confirmacion,comision_porcentaje,"
+                    "comision,neto_profesional) "
+                    "VALUES (:request,'CONTACTO_PROFESIONAL',67.25,'USD','SAFE_MOCK',"
+                    ":reference,'APROBADO',clock_timestamp(),0,0,67.25) "
+                    "RETURNING pago_id"
+                ),
+                {"request": request_id, "reference": f"audit-{uuid4().hex}"},
+            )
+            request_ids.append(request_id)
+            payment_ids.append(payment_id)
+        await db_session.commit()
+
+        findings = _by_code(await _audit(db_session))
+
+        assert set(map(str, request_ids)).issubset(findings["REQ_PAID_SLOT_CONFLICT"])
+        assert (
+            await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.solicitud_contacto "
+                    "WHERE solicitud_contacto_id=ANY(:ids) AND estado='ENVIADA'"
+                ),
+                {"ids": request_ids},
+            )
+            == 2
+        )
+        assert (
+            await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.pago WHERE pago_id=ANY(:ids) AND estado='APROBADO'"
+                ),
+                {"ids": payment_ids},
+            )
+            == 2
+        )
+        assert (
+            await db_session.scalar(
+                text("SELECT count(*) FROM public.cita WHERE solicitud_contacto_id=ANY(:ids)"),
+                {"ids": request_ids},
+            )
+            == 0
+        )
 
 
 @pytest.mark.asyncio

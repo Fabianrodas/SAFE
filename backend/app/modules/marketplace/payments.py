@@ -14,6 +14,7 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.modules.billing.payment_gateway import MockPaymentGateway, mock_payments_enabled
 from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
 from app.modules.collaborators.notifications import create_collaborator_notification
+from app.modules.marketplace.availability import lock_marketplace_date
 from app.modules.marketplace.schemas import (
     MarketplacePaymentStatusResponse,
     MarketplacePaymentSummary,
@@ -363,14 +364,46 @@ async def apply_marketplace_mock_webhook(
             )
         return True
 
-    payment = (
+    payment_snapshot = (
         (
             await session.execute(
                 text(
                     "SELECT payment.pago_id,payment.solicitud_contacto_id,payment.monto,"
-                    "payment.moneda,payment.proveedor,payment.estado "
-                    "FROM public.pago payment WHERE payment.pago_id=:id "
-                    "AND payment.tipo_pago='CONTACTO_PROFESIONAL' FOR UPDATE"
+                    "payment.moneda,payment.proveedor,payment.estado,"
+                    "reservation.colaborador_id,reservation.fecha_preferida "
+                    "FROM public.pago payment JOIN public.solicitud_contacto reservation "
+                    "ON reservation.solicitud_contacto_id=payment.solicitud_contacto_id "
+                    "WHERE payment.pago_id=:id "
+                    "AND payment.tipo_pago='CONTACTO_PROFESIONAL'"
+                ),
+                {"id": payment_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if payment_snapshot is None or payment_snapshot["proveedor"] != "SAFE_MOCK":
+        raise NotFoundError("PAYMENT_NOT_FOUND", "No encontramos el pago asociado al evento.")
+    if (
+        Decimal(payment_snapshot["monto"]) != amount
+        or payment_snapshot["moneda"].strip() != currency
+    ):
+        raise ConflictError(
+            "PAYMENT_AMOUNT_MISMATCH", "El importe del evento no coincide con el pago."
+        )
+    if payment_snapshot["fecha_preferida"] is not None:
+        await lock_marketplace_date(
+            session,
+            collaborator_id=payment_snapshot["colaborador_id"],
+            booking_date=payment_snapshot["fecha_preferida"],
+        )
+    payment = (
+        (
+            await session.execute(
+                text(
+                    "SELECT pago_id,solicitud_contacto_id,monto,moneda,proveedor,estado "
+                    "FROM public.pago WHERE pago_id=:id "
+                    "AND tipo_pago='CONTACTO_PROFESIONAL' FOR UPDATE"
                 ),
                 {"id": payment_id},
             )
@@ -380,10 +413,6 @@ async def apply_marketplace_mock_webhook(
     )
     if payment is None or payment["proveedor"] != "SAFE_MOCK":
         raise NotFoundError("PAYMENT_NOT_FOUND", "No encontramos el pago asociado al evento.")
-    if Decimal(payment["monto"]) != amount or payment["moneda"].strip() != currency:
-        raise ConflictError(
-            "PAYMENT_AMOUNT_MISMATCH", "El importe del evento no coincide con el pago."
-        )
     reservation = (
         (
             await session.execute(
@@ -434,33 +463,60 @@ async def apply_marketplace_mock_webhook(
                 {"id": payment["solicitud_contacto_id"]},
             )
         )
+    if not request_sent:
+        refund_event_id = f"safe-mock-late-refund-{payment_id.hex}"
+        refund_payload = json.dumps(
+            {
+                "payment_id": str(payment_id),
+                "request_id": str(payment["solicitud_contacto_id"]),
+                "type": "payment.refunded",
+                "reason": "reservation_hold_expired",
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        await session.execute(
+            text(
+                "INSERT INTO public.evento_pago_mock "
+                "(pago_id,proveedor_evento_id,payload_hash,tipo_evento) "
+                "VALUES (:payment,:event,:hash,'payment.refunded')"
+            ),
+            {
+                "payment": payment_id,
+                "event": refund_event_id,
+                "hash": hashlib.sha256(refund_payload.encode("utf-8")).hexdigest(),
+            },
+        )
+        await session.execute(
+            text(
+                "UPDATE public.pago SET estado='REEMBOLSADO',"
+                "fecha_confirmacion=clock_timestamp(),"
+                "mensaje_proveedor='Pago tardío devuelto por vencer la retención' "
+                "WHERE pago_id=:id AND estado='PENDIENTE'"
+            ),
+            {"id": payment_id},
+        )
+        return False
+
     await session.execute(
         text(
-            "UPDATE public.pago SET estado=:state,fecha_confirmacion=clock_timestamp(),"
-            "mensaje_proveedor=:message WHERE pago_id=:id AND estado='PENDIENTE'"
+            "UPDATE public.pago SET estado='APROBADO',fecha_confirmacion=clock_timestamp(),"
+            "mensaje_proveedor='Confirmado por SAFE_MOCK' "
+            "WHERE pago_id=:id AND estado='PENDIENTE'"
         ),
-        {
-            "state": "APROBADO" if request_sent else "RECHAZADO",
-            "message": (
-                "Confirmado por SAFE_MOCK"
-                if request_sent
-                else "Retención vencida antes de confirmar"
-            ),
-            "id": payment_id,
-        },
+        {"id": payment_id},
     )
-    if request_sent:
-        await create_collaborator_notification(
-            session,
-            collaborator_id=reservation["colaborador_id"],
-            category=CollaboratorNotificationCategory.NEW_REQUEST,
-            title="Nueva solicitud de servicio",
-            message=(
-                "Tienes una nueva solicitud de servicio. Revisa tu bandeja para ver los detalles."
-            ),
-            priority="ALTA",
-            destination="/app/solicitudes",
-        )
+    await create_collaborator_notification(
+        session,
+        collaborator_id=reservation["colaborador_id"],
+        category=CollaboratorNotificationCategory.NEW_REQUEST,
+        title="Nueva solicitud de servicio",
+        message=(
+            "Tienes una nueva solicitud de servicio. Revisa tu bandeja para ver los detalles."
+        ),
+        priority="ALTA",
+        destination="/app/solicitudes",
+    )
     return False
 
 

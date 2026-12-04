@@ -30,6 +30,33 @@ SELECT request.solicitud_contacto_id, request.estado, request.fecha_preferida,
        request.hold_expira_at,
        request.hold_expira_at > clock_timestamp()
            AND request.estado = 'PENDIENTE_PAGO' AS hold_vigente,
+       (request.estado IN ('ENVIADA','ACEPTADA') AND (
+           EXISTS (
+               SELECT 1 FROM public.cita conflicting_appointment
+               WHERE conflicting_appointment.colaborador_id=request.colaborador_id
+                 AND conflicting_appointment.solicitud_contacto_id<>request.solicitud_contacto_id
+                 AND conflicting_appointment.estado<>'CANCELADA'
+                 AND conflicting_appointment.fecha_inicio<request.fecha_slot_fin
+                 AND conflicting_appointment.fecha_fin>request.fecha_slot_inicio
+           ) OR EXISTS (
+               SELECT 1 FROM public.solicitud_contacto conflicting_request
+               WHERE conflicting_request.colaborador_id=request.colaborador_id
+                 AND conflicting_request.solicitud_contacto_id<>request.solicitud_contacto_id
+                 AND conflicting_request.fecha_slot_inicio<request.fecha_slot_fin
+                 AND conflicting_request.fecha_slot_fin>request.fecha_slot_inicio
+                 AND (
+                     (conflicting_request.estado='PENDIENTE_PAGO'
+                      AND conflicting_request.hold_expira_at>clock_timestamp())
+                     OR (conflicting_request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS (
+                         SELECT 1 FROM public.pago conflicting_payment
+                         WHERE conflicting_payment.solicitud_contacto_id=
+                               conflicting_request.solicitud_contacto_id
+                           AND conflicting_payment.tipo_pago='CONTACTO_PROFESIONAL'
+                           AND conflicting_payment.estado='APROBADO'
+                     ))
+                 )
+           )
+       )) AS conflicto_horario,
        request.created_at, request.fecha_respuesta, request.motivo_rechazo,
        request.contacto_liberado_at,
        professional_user.usuario_id AS profesional_id,
@@ -148,6 +175,7 @@ def _request_projection(row: RowMapping) -> MarketplaceCompanyRequest:
         moneda="USD",
         hold_expira_at=row["hold_expira_at"],
         hold_vigente=bool(row["hold_vigente"]),
+        conflicto_horario=bool(row["conflicto_horario"]),
         created_at=row["created_at"],
         fecha_respuesta=row["fecha_respuesta"],
         motivo_rechazo=row["motivo_rechazo"],

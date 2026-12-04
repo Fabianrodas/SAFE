@@ -651,6 +651,7 @@ export type MarketplaceCompanyRequestDto = {
   moneda: 'USD'
   hold_expira_at: string | null
   hold_vigente: boolean
+    conflicto_horario: boolean
   created_at: string
   fecha_respuesta: string | null
   motivo_rechazo: string | null
@@ -1889,6 +1890,7 @@ export type CollaboratorRequestDto = {
   fecha_respuesta: string | null
   motivo_rechazo: string | null
   contacto_liberado_at: string | null
+    conflicto_horario: boolean
   empresa: {
     nombre: string
     contacto: { correo: string | null; telefono: string | null } | null

@@ -383,10 +383,16 @@ async def get_marketplace_availability(
     ]
     hold_result = await session.execute(
         text(
-            "SELECT fecha_slot_inicio AS fecha_inicio,fecha_slot_fin AS fecha_fin "
-            "FROM public.solicitud_contacto WHERE colaborador_id=:professional_id "
-            "AND estado='PENDIENTE_PAGO' AND hold_expira_at>:now "
-            "AND fecha_slot_inicio<:range_end AND fecha_slot_fin>:range_start"
+            "SELECT request.fecha_slot_inicio AS fecha_inicio,request.fecha_slot_fin AS fecha_fin "
+            "FROM public.solicitud_contacto request "
+            "WHERE request.colaborador_id=:professional_id "
+            "AND ((request.estado='PENDIENTE_PAGO' AND request.hold_expira_at>:now) "
+            "OR (request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS ("
+            "SELECT 1 FROM public.pago payment "
+            "WHERE payment.solicitud_contacto_id=request.solicitud_contacto_id "
+            "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO'))) "
+            "AND request.fecha_slot_inicio<:range_end "
+            "AND request.fecha_slot_fin>:range_start"
         ),
         {
             "professional_id": professional_id,

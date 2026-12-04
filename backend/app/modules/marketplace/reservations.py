@@ -12,6 +12,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
+from app.modules.marketplace.availability import lock_marketplace_date
 from app.modules.marketplace.profiles import (
     _public_profile_row,
     get_marketplace_availability,
@@ -156,13 +157,8 @@ async def create_marketplace_reservation(
 
     # Serialize all requests for this collaborator and local date, then re-read
     # availability while holding the transaction lock to close the race window.
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
-        {
-            "key": (
-                f"marketplace-reservation:{professional_id}:{request.fecha_preferida.isoformat()}"
-            )
-        },
+    await lock_marketplace_date(
+        session, collaborator_id=professional_id, booking_date=request.fecha_preferida
     )
     service = (
         (

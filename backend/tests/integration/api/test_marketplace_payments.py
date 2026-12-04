@@ -19,6 +19,7 @@ from tests.integration.api.test_financial_drafts import _register_company
 from tests.integration.api.test_marketplace_reservations import (
     _create as _create_reservation,
 )
+from tests.integration.api.test_marketplace_reservations import _payload as _reservation_payload
 from tests.integration.api.test_marketplace_reservations import (
     _prepared_marketplace,
 )
@@ -36,6 +37,7 @@ async def _prepared_paid_marketplace(
         try:
             yield fixture
         finally:
+            await db_session.rollback()
             await db_session.execute(
                 text(
                     "DELETE FROM public.pago WHERE solicitud_contacto_id IN "
@@ -187,6 +189,143 @@ async def test_marketplace_payment_is_decimal_server_priced_and_signed_event_sen
 
 
 @pytest.mark.asyncio
+async def test_paid_request_keeps_its_slot_reserved_until_the_collaborator_responds(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    async with _prepared_paid_marketplace(migrated_database, db_session) as fixture:
+        second_user_id, second_email = await create_company_user(db_session)
+        second_company_id: str | None = None
+        settings = Settings(_env_file=None, database_url=migrated_database)
+        try:
+            async with api_client(settings) as second_client:
+                second_company_id, second_csrf = await _register_company(
+                    db_session, second_client, second_email
+                )
+                await _add_card(
+                    fixture["client"], str(fixture["csrf"]), pan="4242424242424242", cvc="123"
+                )
+                await _add_card(second_client, second_csrf, pan="4242424242424242", cvc="123")
+                first = await _create_reservation(fixture["client"], fixture)
+                first_checkout = await _checkout(
+                    fixture["client"], str(fixture["csrf"]), first.json()["id"]
+                )
+                payment = await _simulate(
+                    fixture["client"],
+                    str(fixture["csrf"]),
+                    first_checkout.json()["pago"]["id"],
+                    "payment.succeeded",
+                )
+                assert payment.status_code == 200, payment.text
+                assert payment.json()["solicitud_estado"] == "ENVIADA"
+
+                availability = await second_client.get(
+                    f"/api/v1/marketplace/professionals/{fixture['professional_id']}/availability",
+                    params={
+                        "service_id": str(fixture["service_id"]),
+                        "fecha_desde": fixture["booking_date"].isoformat(),
+                        "dias": 1,
+                    },
+                )
+                assert availability.status_code == 200, availability.text
+                assert availability.json()["dias"][0]["slots"][0]["ocupado"] is True
+
+                second_fixture = {**fixture, "csrf": second_csrf}
+                second = await _create_reservation(
+                    second_client,
+                    second_fixture,
+                    payload=_reservation_payload(
+                        fixture, description="Otra empresa, mismo horario"
+                    ),
+                )
+                assert second.status_code == 409, second.text
+                assert second.json()["error"]["code"] == "MARKETPLACE_SLOT_UNAVAILABLE"
+        finally:
+            await db_session.rollback()
+            await db_session.execute(
+                text("DELETE FROM public.metodo_pago WHERE usuario_id=:user"),
+                {"user": second_user_id},
+            )
+            await db_session.commit()
+            await _cleanup_registration(db_session, second_user_id, second_company_id)
+
+
+@pytest.mark.asyncio
+async def test_late_payment_racing_a_new_reservation_cannot_take_the_slot(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    async with _prepared_paid_marketplace(migrated_database, db_session) as fixture:
+        second_user_id, second_email = await create_company_user(db_session)
+        second_company_id: str | None = None
+        settings = Settings(_env_file=None, database_url=migrated_database)
+        try:
+            async with api_client(settings) as second_client:
+                second_company_id, second_csrf = await _register_company(
+                    db_session, second_client, second_email
+                )
+                await _add_card(
+                    fixture["client"], str(fixture["csrf"]), pan="4242424242424242", cvc="123"
+                )
+                await _add_card(second_client, second_csrf, pan="4242424242424242", cvc="123")
+                original = await _create_reservation(fixture["client"], fixture)
+                checkout = await _checkout(
+                    fixture["client"], str(fixture["csrf"]), original.json()["id"]
+                )
+                payment_id = checkout.json()["pago"]["id"]
+                await db_session.execute(
+                    text(
+                        "UPDATE public.solicitud_contacto SET "
+                        "created_at=clock_timestamp()-interval '2 minutes', "
+                        "hold_expira_at=clock_timestamp()-interval '1 second' "
+                        "WHERE solicitud_contacto_id=:id"
+                    ),
+                    {"id": UUID(original.json()["id"])},
+                )
+                await db_session.commit()
+
+                second_fixture = {**fixture, "csrf": second_csrf}
+                late_payment, new_reservation = await asyncio.gather(
+                    _simulate(
+                        fixture["client"], str(fixture["csrf"]), payment_id, "payment.succeeded"
+                    ),
+                    _create_reservation(
+                        second_client,
+                        second_fixture,
+                        payload=_reservation_payload(
+                            fixture, description="Reserva posterior a la retención vencida"
+                        ),
+                    ),
+                )
+
+                assert late_payment.status_code == 200, late_payment.text
+                assert late_payment.json()["pago"]["estado"] == "REEMBOLSADO"
+                assert new_reservation.status_code == 201, new_reservation.text
+                assert new_reservation.json()["id"] != original.json()["id"]
+                active_slots = await db_session.scalar(
+                    text(
+                        "SELECT count(*) FROM public.solicitud_contacto request "
+                        "WHERE request.colaborador_id=:id AND ("
+                        "(request.estado='PENDIENTE_PAGO' "
+                        "AND request.hold_expira_at>clock_timestamp()) OR "
+                        "(request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS ("
+                        "SELECT 1 FROM public.pago payment "
+                        "WHERE payment.solicitud_contacto_id=request.solicitud_contacto_id "
+                        "AND payment.tipo_pago='CONTACTO_PROFESIONAL' "
+                        "AND payment.estado='APROBADO')))"
+                    ),
+                    {"id": fixture["professional_id"]},
+                )
+                assert active_slots == 1
+        finally:
+            await db_session.rollback()
+            await db_session.execute(
+                text("DELETE FROM public.metodo_pago WHERE usuario_id=:user"),
+                {"user": second_user_id},
+            )
+            await db_session.commit()
+            await _cleanup_registration(db_session, second_user_id, second_company_id)
+
+
+@pytest.mark.asyncio
 async def test_failed_marketplace_payment_can_retry_without_duplicate_pending_intents(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
@@ -315,7 +454,32 @@ async def test_expired_marketplace_hold_rejects_checkout_and_late_confirmation(
         current = await client.get(f"/api/v1/marketplace/requests/{request_id}/payment-status")
         assert valid_checkout.status_code == 201, valid_checkout.text
         assert late_confirmation.status_code == 200, late_confirmation.text
-        assert late_confirmation.json()["pago"]["estado"] == "RECHAZADO"
+        assert late_confirmation.json()["pago"]["estado"] == "REEMBOLSADO"
+        refund_events = await db_session.scalar(
+            text(
+                "SELECT count(*) FROM public.evento_pago_mock "
+                "WHERE pago_id=:id AND tipo_evento='payment.refunded'"
+            ),
+            {"id": UUID(valid_checkout.json()["pago"]["id"])},
+        )
+        assert refund_events == 1
+        repeated_confirmation = await _simulate(
+            client,
+            str(fixture["csrf"]),
+            valid_checkout.json()["pago"]["id"],
+            "payment.succeeded",
+        )
+        assert repeated_confirmation.json()["pago"]["estado"] == "REEMBOLSADO"
+        assert (
+            await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.evento_pago_mock "
+                    "WHERE pago_id=:id AND tipo_evento='payment.refunded'"
+                ),
+                {"id": UUID(valid_checkout.json()["pago"]["id"])},
+            )
+            == 1
+        )
         assert current.json()["solicitud_estado"] == "PENDIENTE_PAGO"
         assert (
             await db_session.scalar(

@@ -98,6 +98,7 @@ async def _prepared_marketplace(
                 "app": app_ref["app"],
             }
         finally:
+            await db_session.rollback()
             await _cleanup_marketplace(db_session, requester_id, company_id, profiles)
 
 
@@ -303,6 +304,38 @@ async def test_reservation_rejects_stale_slot_and_reuses_idempotency_safely(
             {"profile": fixture["professional_id"]},
         )
         assert count == 1
+
+
+@pytest.mark.asyncio
+async def test_reservation_rejects_partial_overlap_but_allows_contiguous_slots(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    async with _prepared_marketplace(migrated_database, db_session) as fixture:
+        client = fixture["client"]
+        first = await _create(
+            client, fixture, payload={**_payload(fixture), "hora_preferida": "09:00"}
+        )
+        assert first.status_code == 201, first.text
+
+        await db_session.execute(
+            text(
+                "UPDATE public.servicio_profesional SET duracion_estimada_minutos=30 "
+                "WHERE servicio_id=:id"
+            ),
+            {"id": fixture["service_id"]},
+        )
+        await db_session.commit()
+
+        partial_overlap = await _create(
+            client, fixture, payload={**_payload(fixture), "hora_preferida": "09:30"}
+        )
+        contiguous = await _create(
+            client, fixture, payload={**_payload(fixture), "hora_preferida": "10:00"}
+        )
+
+        assert partial_overlap.status_code == 409
+        assert partial_overlap.json()["error"]["code"] == "MARKETPLACE_SLOT_UNAVAILABLE"
+        assert contiguous.status_code == 201, contiguous.text
 
 
 @pytest.mark.asyncio

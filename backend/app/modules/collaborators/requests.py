@@ -38,6 +38,33 @@ SELECT request.solicitud_contacto_id AS id,
        request.fecha_preferida, request.hora_preferida, request.descripcion,
        request.monto_cotizado, request.created_at,
        request.fecha_respuesta, request.motivo_rechazo, request.contacto_liberado_at,
+       (request.estado IN ('ENVIADA','ACEPTADA') AND (
+           EXISTS (
+               SELECT 1 FROM public.cita conflicting_appointment
+               WHERE conflicting_appointment.colaborador_id=request.colaborador_id
+                 AND conflicting_appointment.solicitud_contacto_id<>request.solicitud_contacto_id
+                 AND conflicting_appointment.estado<>'CANCELADA'
+                 AND conflicting_appointment.fecha_inicio<request.fecha_slot_fin
+                 AND conflicting_appointment.fecha_fin>request.fecha_slot_inicio
+           ) OR EXISTS (
+               SELECT 1 FROM public.solicitud_contacto conflicting_request
+               WHERE conflicting_request.colaborador_id=request.colaborador_id
+                 AND conflicting_request.solicitud_contacto_id<>request.solicitud_contacto_id
+                 AND conflicting_request.fecha_slot_inicio<request.fecha_slot_fin
+                 AND conflicting_request.fecha_slot_fin>request.fecha_slot_inicio
+                 AND (
+                     (conflicting_request.estado='PENDIENTE_PAGO'
+                      AND conflicting_request.hold_expira_at>clock_timestamp())
+                     OR (conflicting_request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS (
+                         SELECT 1 FROM public.pago conflicting_payment
+                         WHERE conflicting_payment.solicitud_contacto_id=
+                               conflicting_request.solicitud_contacto_id
+                           AND conflicting_payment.tipo_pago='CONTACTO_PROFESIONAL'
+                           AND conflicting_payment.estado='APROBADO'
+                     ))
+                 )
+           )
+       )) AS conflicto_horario,
        COALESCE(NULLIF(company.nombre_comercial,''),company.razon_social,'Empresa')
            AS empresa_nombre,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
@@ -105,6 +132,7 @@ def _project_request(row: RowMapping) -> CollaboratorRequest:
         fecha_respuesta=row["fecha_respuesta"],
         motivo_rechazo=row["motivo_rechazo"],
         contacto_liberado_at=row["contacto_liberado_at"],
+        conflicto_horario=bool(row["conflicto_horario"]),
         empresa=CollaboratorRequestCompany(
             nombre=row["empresa_nombre"],
             contacto=contact,

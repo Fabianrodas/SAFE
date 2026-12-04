@@ -23,6 +23,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-02 | Plan registrado | Base de la auditoría `9d74241` | Empezar `SAFE-01`. |
 | 2026-12-04 | `SAFE-01` · Verificado | `safe_test`: 737 pruebas aprobadas; 30 focales; recorrido API autenticado de reseñas; Ruff limpio; `SAFE-Plan: SAFE-01` | Iniciar `SAFE-02`. |
 | 2026-12-04 | `SAFE-02` · Verificado | `safe_test`: 41 pruebas; frontend: 565 pruebas, 4 E2E financieros, build, lint y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-02` | Iniciar `SAFE-03`. |
+| 2026-12-04 | `SAFE-03` · Verificado | `safe_test`: 62 pruebas; frontend: 570 pruebas, 13 E2E Marketplace, TypeScript, lint, build y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-03` | Iniciar `SAFE-04`. |
 
 ### Comprobaciones comunes
 
@@ -62,7 +63,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 ### SAFE-03. Reservar y pagar un turno exactamente una vez
 
-- [ ] Proteger la capacidad del turno desde la reserva hasta la aceptación o liberación.
+- [x] Proteger la capacidad del turno desde la reserva hasta la aceptación o liberación.
 
 **Hallazgo.** Dos solicitudes cobradas para el mismo profesional y turno. Una fue aceptada y la otra quedó en conflicto sin contacto disponible.
 

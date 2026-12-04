@@ -177,6 +177,7 @@ function RequestDetail({ request, onPaymentUpdated }: {
   const payment = paymentStatus?.pago ?? request.pago
   const holdExpired = status === 'PENDIENTE_PAGO' && holdExpiresAt !== null && !holdIsValid
   const canContinuePayment = status === 'PENDIENTE_PAGO' && holdIsValid
+  const refundedAfterExpiry = payment?.estado === 'REEMBOLSADO' && holdExpired
   const [rating, setRating] = useState('5')
   const [comment, setComment] = useState('')
   const [review, setReview] = useState(request.resena ?? null)
@@ -301,6 +302,20 @@ function RequestDetail({ request, onPaymentUpdated }: {
             La retención venció. El horario volvió a estar disponible y esta solicitud ya no puede pagarse. Vuelve al Marketplace y elige otro horario para enviar una nueva solicitud.
           </p>
         )}
+        {request.conflicto_horario && (
+          <div role="alert" className="flex flex-col gap-3 rounded-lg border border-amber-brand/30 bg-amber-soft p-4 text-sm leading-6 text-ink-700 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2">
+              <CircleAlert className="mt-1 size-4 shrink-0 text-amber-deep dark:text-amber-brand" aria-hidden="true" />
+              <p>Este horario coincide con otra reserva o cita confirmada. No vuelvas a pagar: el colaborador debe revisar el conflicto y, si no puede atenderte, rechazar la solicitud para procesar la devolución.</p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2 sm:pl-6">
+              <Button type="button" variant="outline" onClick={onPaymentUpdated}>Actualizar estado</Button>
+              <Link to="/app/marketplace" className="inline-flex min-h-10 items-center justify-center rounded-lg px-3 text-sm font-semibold text-navy-700 hover:bg-surface">
+                Buscar otro horario
+              </Link>
+            </div>
+          </div>
+        )}
         <dl className="grid gap-4 border-t border-line/70 pt-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-ink-500">Fecha preferida</dt>
@@ -352,6 +367,11 @@ function RequestDetail({ request, onPaymentUpdated }: {
               </dd>
             </div>
           </dl>
+          {refundedAfterExpiry && (
+            <p role="status" className="mt-3 rounded-lg border border-amber-brand/30 bg-amber-soft p-3 text-sm leading-6 text-ink-700">
+              El pago se confirmó cuando la retención ya había vencido. La devolución quedó registrada y el horario está libre; busca otro horario si todavía necesitas el servicio.
+            </p>
+          )}
         </Card>
       )}
 

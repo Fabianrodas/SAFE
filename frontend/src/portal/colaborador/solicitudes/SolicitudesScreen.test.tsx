@@ -28,7 +28,8 @@ const request: CollaboratorRequestDto = {
   id: 'request-1', estado: 'ENVIADA', fecha_preferida: '2030-04-05', hora_preferida: '09:30:00',
   descripcion: 'Revisar el flujo de caja del próximo trimestre.', monto_cotizado: '67.25', moneda: 'USD',
   created_at: '2030-03-30T09:00:00Z', fecha_respuesta: null, motivo_rechazo: null,
-  contacto_liberado_at: null, empresa: { nombre: 'Acme Ecuador', contacto: null },
+  contacto_liberado_at: null, conflicto_horario: false,
+  empresa: { nombre: 'Acme Ecuador', contacto: null },
   servicio: {
     id: 'service-1', nombre: 'Diagnóstico financiero', descripcion: 'Revisión inicial.',
     duracion_estimada_minutos: 60, modalidad: 'VIRTUAL',
@@ -95,6 +96,24 @@ describe('SolicitudesScreen backend integration', () => {
     expect(screen.getByRole('link', { name: 'Abrir enlace de reunión' })).toHaveAttribute(
       'rel', 'noopener noreferrer',
     )
+  })
+
+  it('blocks acceptance and explains how to resolve a paid slot conflict', async () => {
+    const conflicted: CollaboratorRequestDto = { ...request, conflicto_horario: true }
+    vi.mocked(getMyCollaboratorRequests).mockResolvedValueOnce({
+      ...page,
+      items: [conflicted],
+    })
+    vi.mocked(getMyCollaboratorRequest).mockResolvedValueOnce(conflicted)
+    renderRoute()
+
+    expect(await screen.findByText(/Este horario coincide con otra reserva o cita/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aceptar solicitud' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Rechazar solicitud' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalles' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/todavía no se puede aceptar/i)
+    expect(screen.queryByRole('button', { name: 'Aceptar solicitud' })).not.toBeInTheDocument()
   })
 
   it('does not render an active meeting link for an insecure URL', async () => {

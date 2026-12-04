@@ -117,6 +117,38 @@ INVARIANTS: tuple[Invariant, ...] = (
         "WHERE s.estado='RECHAZADA' AND c.estado<>'CANCELADA'",
     ),
     Invariant(
+        "REQ_PAID_SLOT_CONFLICT",
+        "error",
+        (
+            "Solicitud pagada con un horario que se cruza con otra reserva o cita; "
+            "requiere revisión manual."
+        ),
+        "SELECT DISTINCT request.solicitud_contacto_id::text AS id "
+        "FROM public.solicitud_contacto request "
+        "WHERE request.estado IN ('ENVIADA','ACEPTADA') "
+        "AND request.fecha_slot_inicio IS NOT NULL AND request.fecha_slot_fin IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM public.pago payment "
+        "WHERE payment.solicitud_contacto_id=request.solicitud_contacto_id "
+        "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO') "
+        "AND (EXISTS (SELECT 1 FROM public.cita appointment "
+        "WHERE appointment.colaborador_id=request.colaborador_id "
+        "AND appointment.solicitud_contacto_id<>request.solicitud_contacto_id "
+        "AND appointment.estado<>'CANCELADA' "
+        "AND appointment.fecha_inicio<request.fecha_slot_fin "
+        "AND appointment.fecha_fin>request.fecha_slot_inicio) "
+        "OR EXISTS (SELECT 1 FROM public.solicitud_contacto other "
+        "WHERE other.colaborador_id=request.colaborador_id "
+        "AND other.solicitud_contacto_id<>request.solicitud_contacto_id "
+        "AND other.fecha_slot_inicio<request.fecha_slot_fin "
+        "AND other.fecha_slot_fin>request.fecha_slot_inicio "
+        "AND ((other.estado='PENDIENTE_PAGO' AND other.hold_expira_at>clock_timestamp()) "
+        "OR (other.estado IN ('ENVIADA','ACEPTADA') AND EXISTS ("
+        "SELECT 1 FROM public.pago other_payment "
+        "WHERE other_payment.solicitud_contacto_id=other.solicitud_contacto_id "
+        "AND other_payment.tipo_pago='CONTACTO_PROFESIONAL' "
+        "AND other_payment.estado='APROBADO')))))",
+    ),
+    Invariant(
         "REQ_REVIEW_BEFORE_FINISH",
         "error",
         "Reseña sobre una solicitud que no está finalizada.",

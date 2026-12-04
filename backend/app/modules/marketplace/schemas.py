@@ -315,6 +315,7 @@ class MarketplaceCompanyRequest(BaseModel):
     # La DB los admite NULL (solicitudes del flujo colaborador y datos heredados).
     hold_expira_at: datetime | None
     hold_vigente: bool
+    conflicto_horario: bool
     created_at: datetime
     fecha_respuesta: datetime | None
     motivo_rechazo: str | None

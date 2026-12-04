@@ -103,6 +103,7 @@ function trackedRequest(state: string, released = false) {
     moneda: 'USD',
     hold_expira_at: '2026-10-01T10:00:00Z',
     hold_vigente: false,
+    conflicto_horario: false,
     created_at: '2026-10-01T09:00:00Z',
     fecha_respuesta: released ? '2026-10-01T09:20:00Z' : null,
     motivo_rechazo: state === 'RECHAZADA' ? 'No puedo atender el horario.' : null,
@@ -180,7 +181,7 @@ test('busca perfiles verificados con filtros server-side y paginación', async (
   await page.getByLabel('Buscar por nombre, especialidad o palabra clave').fill('María')
   await page.getByLabel('Especialidad', { exact: true }).selectOption(specialty.id)
   await page.getByLabel('Calificación mínima').selectOption('4.5')
-  await page.getByLabel('Modalidad').selectOption('VIRTUAL')
+  await page.getByLabel('Modalidad', { exact: true }).selectOption('VIRTUAL')
   await page.getByLabel('Tarifa máxima por hora').fill('40')
   await page.getByLabel('Ordenar por').selectOption('MENOR_PRECIO')
   await expect(page.getByText('María José Vega', { exact: true }).first()).toBeVisible()
@@ -340,7 +341,7 @@ test('abre una ficha pública por deep link y carga disponibilidad por servicio'
   expect(requests.filter((request) => request.endsWith(`/professionals/${professionalId}`))).toHaveLength(3)
   expect(requests.filter((request) => request.includes('/availability?'))).toHaveLength(1)
   await page.getByRole('button', { name: /^09:00/ }).click()
-  await page.getByLabel('Describe tu necesidad').fill('Revisar obligaciones tributarias')
+  await page.getByRole('textbox', { name: /^Describe tu necesidad/ }).fill('Revisar obligaciones tributarias')
   await page.getByRole('button', { name: 'Revisar solicitud' }).click()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
   await expect(page.getByRole('heading', { name: 'Confirma el pago de tu solicitud' })).toBeVisible()
@@ -450,7 +451,7 @@ test('recupera el slot después de un conflicto de reserva y permite reintentar'
   await page.getByRole('button', { name: 'Continuar' }).click()
   await page.getByRole('button', { name: /lun/i }).click()
   await page.getByRole('button', { name: /^09:00/ }).click()
-  await page.getByLabel('Describe tu necesidad').fill('Consulta de obligaciones')
+  await page.getByRole('textbox', { name: /^Describe tu necesidad/ }).fill('Consulta de obligaciones')
   await page.getByRole('button', { name: 'Revisar solicitud' }).click()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
   await expect(page.getByRole('alert').getByText(/acaba de ocuparse/)).toBeVisible()
@@ -586,7 +587,7 @@ test('rechaza el pago sin enviar la solicitud y permite un nuevo intento', async
   await page.getByRole('button', { name: 'Continuar' }).click()
   await page.getByRole('button', { name: /lun/i }).click()
   await page.getByRole('button', { name: /^09:00/ }).click()
-  await page.getByLabel('Describe tu necesidad').fill('Consulta de obligaciones')
+  await page.getByRole('textbox', { name: /^Describe tu necesidad/ }).fill('Consulta de obligaciones')
   await page.getByRole('button', { name: 'Revisar solicitud' }).click()
   await page.getByRole('button', { name: 'Enviar solicitud' }).click()
   // Los tres botones del pago deben caber dentro del diálogo: antes desbordaban por
@@ -656,11 +657,45 @@ test('el deep link revela cita y contacto solo en estado liberado', async ({ pag
   await expect(page.getByText('Contacto liberado')).toBeVisible()
   await expect(page.getByText('profesional@example.test')).toBeVisible()
   await expect(page.getByText('+593999111222')).toBeVisible()
-  await expect(page.getByText(/CONFIRMADA · VIRTUAL/)).toBeVisible()
+  await expect(page.getByText(/Confirmada · Virtual/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Abrir enlace de reunión' })).toHaveAttribute(
     'href',
     'https://meet.example.org/appointment-1',
   )
+})
+
+test('avisa a la empresa de un turno en conflicto y evita repetir el pago', async ({ page }) => {
+  await mockAuthenticatedPortal(page)
+  await page.route('**/api/v1/marketplace/requests/request-marketplace-1', (route) =>
+    route.fulfill({ json: { ...trackedRequest('ENVIADA'), conflicto_horario: true } }),
+  )
+
+  await page.goto('/app/marketplace/solicitudes/request-marketplace-1')
+  await expect(page.getByRole('heading', { name: 'Seguimiento de solicitud' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText(/no vuelvas a pagar/i)
+  await expect(page.getByRole('button', { name: 'Actualizar estado' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Buscar otro horario' })).toHaveAttribute(
+    'href', '/app/marketplace',
+  )
+  await expect(page.getByRole('button', { name: /Continuar pago|Reintentar pago/ })).toHaveCount(0)
+})
+
+test('confirma a la empresa que un pago tardío fue devuelto y el turno se liberó', async ({ page }) => {
+  await mockAuthenticatedPortal(page)
+  const request = trackedRequest('PENDIENTE_PAGO')
+  await page.route('**/api/v1/marketplace/requests/request-marketplace-1', (route) =>
+    route.fulfill({
+      json: {
+        ...request,
+        pago: { ...request.pago, estado: 'REEMBOLSADO' },
+      },
+    }),
+  )
+
+  await page.goto('/app/marketplace/solicitudes/request-marketplace-1')
+
+  await expect(page.getByText(/la devolución quedó registrada/i)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Continuar pago|Reintentar pago/ })).toHaveCount(0)
 })
 
 test('publica una reseña solo después de completar la cita y permite reintentar', async ({ page }) => {

@@ -318,6 +318,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     : servicioSeleccionado
   const pagoMarketplace = estadoPago?.pago ?? null
   const retencionVencida = Boolean(estadoPago && !estadoPago.hold_vigente)
+  const pagoDevueltoPorRetencion = pagoMarketplace?.estado === 'REEMBOLSADO' && retencionVencida
   const puedeReintentarPago = Boolean(
     solicitudCreada && !retencionVencida &&
     (!pagoMarketplace || pagoMarketplace.estado === 'RECHAZADO'),
@@ -626,20 +627,24 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                   Confirma el pago de tu solicitud
                 </h3>
                 <span className="mt-2 inline-flex rounded-full bg-amber-soft px-3 py-1 text-xs font-semibold text-amber-deep">
-                  {pagoMarketplace?.estado === 'RECHAZADO'
-                    ? 'PAGO RECHAZADO'
-                    : pagoMarketplace?.estado === 'APROBADO'
-                      ? 'PAGO CONFIRMADO'
-                      : 'PENDIENTE DE PAGO'}
+                  {pagoDevueltoPorRetencion
+                    ? 'PAGO DEVUELTO'
+                    : pagoMarketplace?.estado === 'RECHAZADO'
+                      ? 'PAGO RECHAZADO'
+                      : pagoMarketplace?.estado === 'APROBADO'
+                        ? 'PAGO CONFIRMADO'
+                        : 'PENDIENTE DE PAGO'}
                 </span>
                 <p className="mt-3 text-sm leading-6 text-ink-500">
-                  {retencionVencida
-                    ? 'La retención venció. No se envió la solicitud; vuelve a elegir un horario disponible.'
-                    : pagoMarketplace?.estado === 'RECHAZADO'
-                      ? 'El pago no se confirmó y la solicitud no se envió. Puedes intentarlo de nuevo mientras siga vigente la retención.'
-                      : pagoMarketplace?.estado === 'APROBADO'
-                        ? 'El pago fue confirmado. Estamos verificando el envío de la solicitud.'
-                        : 'El horario queda retenido por 10 minutos. El profesional recibirá la solicitud solo después de confirmar el pago.'}
+                  {pagoDevueltoPorRetencion
+                    ? 'El pago se confirmó después de vencer la retención y la devolución quedó registrada. La solicitud no se envió; elige otro horario si todavía necesitas el servicio.'
+                    : retencionVencida
+                      ? 'La retención venció. No se envió la solicitud; vuelve a elegir un horario disponible.'
+                      : pagoMarketplace?.estado === 'RECHAZADO'
+                        ? 'El pago no se confirmó y la solicitud no se envió. Puedes intentarlo de nuevo mientras siga vigente la retención.'
+                        : pagoMarketplace?.estado === 'APROBADO'
+                          ? 'El pago fue confirmado. Estamos verificando el envío de la solicitud.'
+                          : 'El horario queda retenido por 10 minutos. El profesional recibirá la solicitud solo después de confirmar el pago.'}
                 </p>
               </div>
 

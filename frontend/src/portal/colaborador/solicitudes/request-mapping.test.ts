@@ -14,6 +14,7 @@ const request: CollaboratorRequestDto = {
   fecha_respuesta: null,
   motivo_rechazo: null,
   contacto_liberado_at: null,
+  conflicto_horario: false,
   empresa: { nombre: 'Acme', contacto: null },
   servicio: {
     id: 'service-1', nombre: 'Diagnóstico', descripcion: 'Revisión inicial.',
@@ -27,7 +28,7 @@ describe('mapCollaboratorRequest', () => {
     expect(mapCollaboratorRequest(request)).toEqual({
       id: 'request-1', estado: 'ENVIADA', fechaPreferida: '2030-04-05', horaPreferida: '09:30',
       descripcion: 'Revisar flujo de caja.', montoCotizado: '67.25', createdAt: '2030-03-30T09:00:00Z',
-      fechaRespuesta: null, motivoRechazo: null, contactoLiberadoAt: null,
+      fechaRespuesta: null, motivoRechazo: null, contactoLiberadoAt: null, conflictoHorario: false,
       empresa: { nombre: 'Acme', contacto: null },
       servicio: {
         id: 'service-1', nombre: 'Diagnóstico', descripcion: 'Revisión inicial.',
@@ -52,5 +53,9 @@ describe('mapCollaboratorRequest', () => {
     expect(released.horaPreferida).toBe('09:30')
     expect(released.empresa.contacto?.correo).toBe('contacto@acme.example')
     expect(released.cita?.enlaceReunion).toBe('https://meet.example/session')
+  })
+
+  it('maps the persisted slot-conflict signal', () => {
+    expect(mapCollaboratorRequest({ ...request, conflicto_horario: true }).conflictoHorario).toBe(true)
   })
 })

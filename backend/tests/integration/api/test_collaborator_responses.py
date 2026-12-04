@@ -360,6 +360,83 @@ async def test_accept_rejects_an_active_payment_hold_for_the_same_slot(
 
 
 @pytest.mark.asyncio
+async def test_accept_rejects_another_paid_request_for_the_same_slot(
+    collaborator_responses: dict[str, object], db_session: AsyncSession
+) -> None:
+    fixture = collaborator_responses
+    conflicting_request = await _insert_decision_request(
+        db_session,
+        company_id=UUID(str(fixture["company_id"])),
+        collaborator_id=fixture["professional_id"],
+        service_id=fixture["service_id"],
+        booking_date=fixture["booking_date"],
+        start_time=time(9),
+    )
+    await _insert_payment(db_session, request_id=conflicting_request)
+    await db_session.commit()
+
+    collaborator_view = await fixture["client"].get(f"{BASE_PATH}/{fixture['accepted_request']}")
+    company_view = await fixture["company_client"].get(
+        f"/api/v1/marketplace/requests/{fixture['accepted_request']}"
+    )
+    assert collaborator_view.status_code == 200, collaborator_view.text
+    assert company_view.status_code == 200, company_view.text
+    assert collaborator_view.json()["conflicto_horario"] is True
+    assert company_view.json()["conflicto_horario"] is True
+
+    response = await fixture["client"].post(
+        f"{BASE_PATH}/{fixture['accepted_request']}/accept", headers=_headers(fixture)
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "COLLABORATOR_REQUEST_SLOT_UNAVAILABLE"
+    assert response.json()["error"]["message"] == (
+        "Ese horario ya no está disponible. Contacta a la empresa para acordar otro."
+    )
+
+    rejection = await fixture["client"].post(
+        f"{BASE_PATH}/{conflicting_request}/reject",
+        json={"motivo": "El horario coincide con otra solicitud pagada"},
+        headers=_headers(fixture),
+    )
+    assert rejection.status_code == 200, rejection.text
+    assert rejection.json()["estado"] == "RECHAZADA"
+    assert (
+        await db_session.scalar(
+            text("SELECT estado FROM public.pago WHERE solicitud_contacto_id=:id"),
+            {"id": conflicting_request},
+        )
+        == "REEMBOLSADO"
+    )
+    assert (
+        await db_session.scalar(
+            text("SELECT count(*) FROM public.evento_pago_mock WHERE pago_id=:id"),
+            {
+                "id": (
+                    await db_session.scalar(
+                        text("SELECT pago_id FROM public.pago WHERE solicitud_contacto_id=:id"),
+                        {"id": conflicting_request},
+                    )
+                )
+            },
+        )
+        == 1
+    )
+    accepted = await fixture["client"].post(
+        f"{BASE_PATH}/{fixture['accepted_request']}/accept", headers=_headers(fixture)
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["estado"] == "CONTACTO_LIBERADO"
+    assert (
+        await db_session.scalar(
+            text("SELECT count(*) FROM public.cita WHERE colaborador_id=:id"),
+            {"id": fixture["professional_id"]},
+        )
+        == 1
+    )
+
+
+@pytest.mark.asyncio
 async def test_reject_requires_bounded_reason_and_refunds_one_safe_mock_payment_once(
     collaborator_responses: dict[str, object], db_session: AsyncSession
 ) -> None:

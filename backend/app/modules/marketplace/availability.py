@@ -2,11 +2,25 @@
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from uuid import UUID
 from zoneinfo import ZoneInfo
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 SERVICE_MODALITIES = frozenset({"VIRTUAL", "PRESENCIAL"})
 SCHEDULE_MODALITIES = frozenset({"VIRTUAL", "PRESENCIAL", "AMBAS"})
 MAX_AVAILABILITY_DAYS = 30
+
+
+async def lock_marketplace_date(
+    session: AsyncSession, *, collaborator_id: UUID, booking_date: date
+) -> None:
+    """Serialize reservation, payment settlement and collaborator decisions by local date."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+        {"key": f"marketplace-reservation:{collaborator_id}:{booking_date.isoformat()}"},
+    )
 
 
 @dataclass(frozen=True, slots=True)

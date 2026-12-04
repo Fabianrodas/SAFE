@@ -21,6 +21,7 @@ from app.modules.marketplace.availability import (
     AvailabilityWindow,
     BusyInterval,
     build_service_availability,
+    lock_marketplace_date,
 )
 
 
@@ -93,10 +94,7 @@ async def accept_own_request(
             "La solicitud no conserva un horario que pueda confirmarse.",
         )
 
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
-        {"key": (f"marketplace-reservation:{collaborator_id}:{booking_date.isoformat()}")},
-    )
+    await lock_marketplace_date(session, collaborator_id=collaborator_id, booking_date=booking_date)
     request = await _request_row(
         session,
         request_id=request_id,
@@ -209,10 +207,18 @@ async def accept_own_request(
     ]
     holds = await session.execute(
         text(
-            "SELECT fecha_slot_inicio,fecha_slot_fin FROM public.solicitud_contacto "
-            "WHERE colaborador_id=:id AND solicitud_contacto_id<>:request_id "
-            "AND estado='PENDIENTE_PAGO' AND hold_expira_at>clock_timestamp() "
-            "AND fecha_slot_inicio<:day_end AND fecha_slot_fin>:day_start"
+            "SELECT request.fecha_slot_inicio,request.fecha_slot_fin "
+            "FROM public.solicitud_contacto request "
+            "WHERE request.colaborador_id=:id "
+            "AND request.solicitud_contacto_id<>:request_id "
+            "AND ((request.estado='PENDIENTE_PAGO' "
+            "AND request.hold_expira_at>clock_timestamp()) "
+            "OR (request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS ("
+            "SELECT 1 FROM public.pago payment "
+            "WHERE payment.solicitud_contacto_id=request.solicitud_contacto_id "
+            "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO'))) "
+            "AND request.fecha_slot_inicio<:day_end "
+            "AND request.fecha_slot_fin>:day_start"
         ),
         {
             "id": collaborator_id,
@@ -316,6 +322,12 @@ async def reject_own_request(
         lock=False,
     )
     _require_actionable(snapshot)
+    if snapshot["fecha_preferida"] is not None:
+        await lock_marketplace_date(
+            session,
+            collaborator_id=collaborator_id,
+            booking_date=snapshot["fecha_preferida"],
+        )
     # Follow the payment webhook's payment -> request lock order to avoid a
     # deadlock when a duplicate provider event races with a collaborator reply.
     payments = (
