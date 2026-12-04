@@ -103,6 +103,7 @@ RUNTIME_TABLES = (
     "aceptacion_legal",
     "auditoria_cambio",
     "cita",
+    "cita_reprogramacion",
     "colaborador",
     "colaborador_especialidad",
     "detalle_diagnostico",

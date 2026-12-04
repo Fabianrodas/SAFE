@@ -49,6 +49,8 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 3. Actualiza las expectativas de tablas, claves y restricciones con aserciones de los objetos de onboarding por nombre. Prueba que la ruta auxiliar está disponible únicamente bajo la configuración local prevista y ausente fuera de ella. Mantén en vigor las aserciones de autenticación de las demás rutas.
 4. Verifica una suite completa desde cero y repite la secuencia que contaminaba la base. Cierra cuando los 22 casos históricos pasen y el esquema y catálogo permanezcan intactos después de los tests. Commit sugerido `fix: aislar pruebas y actualizar contratos del esquema`.
 
+**Corrección posterior verificada (2026-12-04).** El inventario de limpieza ahora incluye `cita_reprogramacion`, incorporada por la migración 0042, por lo que el seeder sigue reconociendo el esquema vigente y puede vaciar todas las tablas operativas. La regresión `test_reset_runtime_data_clears_company_onboarding` y la suite completa del backend pasaron en `safe_test`.
+
 ### SAFE-02. Impedir pérdida de rubros y hacer compatibles los tipos del catálogo financiero
 
 - [x] Garantizar ida y vuelta de cada tipo de rubro y el guardado atómico de borradores.
