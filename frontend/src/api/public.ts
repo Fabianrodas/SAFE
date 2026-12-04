@@ -1651,6 +1651,7 @@ export type CompanyOnboardingCatalogs = components['schemas']['CompanyOnboarding
 export type RucFormatValidation = components['schemas']['RucFormatValidationResponse']
 export type CompanyRegistrationRequest = components['schemas']['CompanyRegistrationRequest']
 export type CompanyRegistrationResponse = components['schemas']['CompanyRegistrationResponse']
+export type CompanyPatchRequest = components['schemas']['CompanyPatchRequest']
 
 export type OwnedCompanyRecord = {
   id: string
@@ -1669,6 +1670,9 @@ export type OwnedCompanyRecord = {
   fecha_constitucion: string
   numero_empleados: number
   tamano_empresa: 'MICRO' | 'PEQUENA' | 'MEDIANA' | 'GRANDE'
+  ventas_anuales: string | number | null
+  periodo_ventas_anuales: number | null
+  fuente_clasificacion_tamano: 'VENTAS_ANUALES_DECLARADAS' | 'PERSONAL_REGISTRADO'
   etapa_negocio: string
   lleva_contabilidad: boolean
   agente_retencion: boolean

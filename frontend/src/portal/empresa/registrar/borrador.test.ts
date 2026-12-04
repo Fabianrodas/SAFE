@@ -61,4 +61,27 @@ describe('borrador temporal del registro de empresa', () => {
     expect(leerBorradorRegistroEmpresa('empresa-1', 1_001)).toBeNull()
     expect(leerBorradorRegistroEmpresa('empresa-2', 1_001)?.draft.nombre).toBe('Dos')
   })
+
+  it('migra borradores de la versión anterior y conserva el paso sin datos de ventas', () => {
+    const previousDraft = structuredClone(EMPTY_DRAFT) as Record<string, unknown>
+    const general = previousDraft.general as Record<string, unknown>
+    delete general.ventasAnuales
+    delete general.periodoVentasAnuales
+    sessionStorage.setItem(claveBorradorRegistroEmpresa('empresa-antigua'), JSON.stringify({
+      version: 1,
+      draft: { ...previousDraft, nombre: 'Empresa anterior' },
+      step: 2,
+      structureId: 'estructura-antigua',
+      savedAt: 1_000,
+    }))
+
+    expect(leerBorradorRegistroEmpresa('empresa-antigua', 1_001)).toMatchObject({
+      step: 2,
+      structureId: 'estructura-antigua',
+      draft: {
+        nombre: 'Empresa anterior',
+        general: { ventasAnuales: '', periodoVentasAnuales: '' },
+      },
+    })
+  })
 })

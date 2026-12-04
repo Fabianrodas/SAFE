@@ -41,6 +41,8 @@ const SERVER_FIELD_MAP: Record<string, { key: string; label: string; step: Wizar
   estructura_societaria_id: { key: 'estructura', label: 'Estructura societaria', step: 1 },
   fecha_constitucion: { key: 'fechaConstitucion', label: 'Fecha de constitución', step: 1 },
   numero_empleados: { key: 'numeroEmpleados', label: 'Número de empleados', step: 1 },
+  ventas_anuales: { key: 'ventasAnuales', label: 'Ventas anuales', step: 1 },
+  periodo_ventas_anuales: { key: 'periodoVentasAnuales', label: 'Año de las ventas', step: 1 },
   regimen_tributario: { key: 'regimenTributario', label: 'Régimen tributario', step: 2 },
   actividad_economica_id: { key: 'actividadEconomica', label: 'Actividad económica', step: 2 },
   lleva_contabilidad: { key: 'obligadoContabilidad', label: 'Obligado a llevar contabilidad', step: 2 },
@@ -56,10 +58,21 @@ const SERVER_FIELD_MAP: Record<string, { key: string; label: string; step: Wizar
 }
 
 const CEDULA_HELP = 'Ingresa los 10 dígitos de la cédula, sin espacios ni guiones.'
+const FIELD_IDS: Record<string, string> = {
+  razonSocial: 'reg-razon-social', nombre: 'reg-nombre-comercial', ruc: 'reg-ruc',
+  tipoContribuyente: 'reg-tipo-contribuyente', estructura: 'reg-estructura',
+  fechaConstitucion: 'reg-fecha-constitucion', numeroEmpleados: 'reg-num-empleados',
+  ventasAnuales: 'reg-ventas-anuales', periodoVentasAnuales: 'reg-periodo-ventas',
+  regimenTributario: 'reg-regimen', actividadEconomica: 'reg-actividad', correo: 'reg-correo',
+  telefono: 'reg-telefono', representanteNombre: 'reg-rep-nombre',
+  representanteCedula: 'reg-rep-cedula', provincia: 'reg-provincia', ciudad: 'reg-ciudad',
+  direccion: 'reg-direccion',
+}
 
 function pasoDeErrores(errors: Record<string, string>): WizardStep {
   const keys = Object.keys(errors)
   if (keys.some((key) => ['razonSocial', 'nombre', 'ruc', 'fechaConstitucion', 'numeroEmpleados', 'estructura'].includes(key))) return 1
+  if (keys.some((key) => ['ventasAnuales', 'periodoVentasAnuales'].includes(key))) return 1
   if (keys.some((key) => ['regimenTributario', 'actividadEconomica'].includes(key))) return 2
   if (keys.length > 0) return 3
   return 4
@@ -74,6 +87,12 @@ function erroresDeServidor(error: ApiRequestError) {
     if (!mapped || !messages.length) continue
     const detail = field === 'representante.cedula'
       ? CEDULA_HELP
+      : field === 'correo_empresarial'
+        ? 'Ingresa un correo electrónico válido.'
+        : field === 'numero_empleados'
+          ? 'Ingresa un número entero de empleados igual o mayor a cero.'
+          : field === 'fecha_constitucion'
+            ? 'La fecha de constitución no puede ser futura en Ecuador.'
       : messages[0] === 'El formato no es válido.'
         ? 'Revisa el formato ingresado.'
         : messages[0]
@@ -104,6 +123,12 @@ export function EmpresaRegistrarScreen() {
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const formReady = hydratedUserId === (userId ?? null)
+
+  useEffect(() => {
+    const firstError = Object.keys(errors).find((key) => FIELD_IDS[key])
+    if (!firstError) return
+    document.getElementById(FIELD_IDS[firstError]!)?.focus()
+  }, [errors, step])
 
   useEffect(() => {
     let mounted = true
@@ -248,6 +273,12 @@ export function EmpresaRegistrarScreen() {
         actividad_economica_id: activity.id,
         fecha_constitucion: draft.general.fechaConstitucion,
         numero_empleados: Number(draft.general.numeroEmpleados),
+        ventas_anuales: draft.general.ventasAnuales.trim()
+          ? Number(draft.general.ventasAnuales.replace(',', '.'))
+          : null,
+        periodo_ventas_anuales: draft.general.periodoVentasAnuales.trim()
+          ? Number(draft.general.periodoVentasAnuales)
+          : null,
         lleva_contabilidad: draft.fiscal.obligadoContabilidad !== 'No',
         agente_retencion: draft.fiscal.agenteRetencion !== 'No',
         correo_empresarial: draft.contacto.correo.trim(),
@@ -272,6 +303,12 @@ export function EmpresaRegistrarScreen() {
         estado: 'Activa',
         plan: 'Plan Esencial',
         general: draft.general,
+        clasificacionTamano: {
+          tamano: created.tamano_empresa,
+          fuente: created.fuente_clasificacion_tamano,
+          periodoVentasAnuales: created.periodo_ventas_anuales,
+          ventasAnuales: created.ventas_anuales === null ? null : String(created.ventas_anuales),
+        },
         fiscal: draft.fiscal,
         contacto: draft.contacto,
         representante: draft.representante,
@@ -352,6 +389,18 @@ export function EmpresaRegistrarScreen() {
             onRucChange={(ruc) => setDraft((d) => ({ ...d, ruc }))}
             onTipoContribuyenteChange={(tipoContribuyente) => {
               updateGeneral({ tipoContribuyente })
+              if (tipoContribuyente === 'Persona Jurídica') {
+                setDraft((current) => ({
+                  ...current,
+                  fiscal: {
+                    ...current.fiscal,
+                    regimenTributario: current.fiscal.regimenTributario.includes('Negocio Popular')
+                      ? catalogs?.regimenes_tributarios.find((option) => option.codigo === 'GENERAL')?.nombre ?? ''
+                      : current.fiscal.regimenTributario,
+                    obligadoContabilidad: 'Sí',
+                  },
+                }))
+              }
               setStructureId('')
             }}
             onStructureChange={setStructureId}
@@ -359,7 +408,13 @@ export function EmpresaRegistrarScreen() {
         )}
 
         {step === 2 && (
-          <PasoDatosFiscales fiscal={draft.fiscal} errors={errors} catalogs={catalogs} onFiscalChange={updateFiscal} />
+          <PasoDatosFiscales
+            fiscal={draft.fiscal}
+            errors={errors}
+            catalogs={catalogs}
+            esSociedad={draft.general.tipoContribuyente === 'Persona Jurídica'}
+            onFiscalChange={updateFiscal}
+          />
         )}
 
         {step === 3 && (

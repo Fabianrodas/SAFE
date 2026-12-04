@@ -19,6 +19,14 @@ export type Empresa = {
     tipoContribuyente: 'Persona Natural' | 'Persona Jurídica'
     fechaConstitucion: string
     numeroEmpleados: string
+    ventasAnuales?: string
+    periodoVentasAnuales?: string
+  }
+  clasificacionTamano?: {
+    tamano: 'MICRO' | 'PEQUENA' | 'MEDIANA' | 'GRANDE'
+    fuente: 'VENTAS_ANUALES_DECLARADAS' | 'PERSONAL_REGISTRADO'
+    periodoVentasAnuales: number | null
+    ventasAnuales: string | null
   }
   fiscal: {
     regimenTributario: string

@@ -89,6 +89,14 @@ function toPortalCompany(record: OwnedCompanyRecord): Empresa {
       tipoContribuyente: record.tipo_persona === 'NATURAL' ? 'Persona Natural' : 'Persona Jur\u00eddica',
       fechaConstitucion: record.fecha_constitucion ?? '',
       numeroEmpleados: String(record.numero_empleados ?? 0),
+      ventasAnuales: record.ventas_anuales == null ? '' : String(record.ventas_anuales),
+      periodoVentasAnuales: record.periodo_ventas_anuales == null ? '' : String(record.periodo_ventas_anuales),
+    },
+    clasificacionTamano: {
+      tamano: record.tamano_empresa,
+      fuente: record.fuente_clasificacion_tamano,
+      periodoVentasAnuales: record.periodo_ventas_anuales,
+      ventasAnuales: record.ventas_anuales == null ? null : String(record.ventas_anuales),
     },
     fiscal: {
       regimenTributario: regimenes[record.regimen_tributario],

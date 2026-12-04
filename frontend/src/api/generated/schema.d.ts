@@ -4747,6 +4747,8 @@ export interface components {
             nombre_comercial?: string | null;
             /** Numero Empleados */
             numero_empleados?: number | null;
+            /** Periodo Ventas Anuales */
+            periodo_ventas_anuales?: number | null;
             /** Provincia */
             provincia?: string | null;
             /** Razon Social */
@@ -4758,6 +4760,8 @@ export interface components {
             sitio_web?: string | null;
             /** Telefono Empresarial */
             telefono_empresarial?: string | null;
+            /** Ventas Anuales */
+            ventas_anuales?: number | string | null;
         };
         /** CompanyRecordResponse */
         CompanyRecordResponse: {
@@ -4797,6 +4801,11 @@ export interface components {
             /** Fecha Constitucion */
             fecha_constitucion: string | null;
             /**
+             * Fuente Clasificacion Tamano
+             * @enum {string}
+             */
+            fuente_clasificacion_tamano: "VENTAS_ANUALES_DECLARADAS" | "PERSONAL_REGISTRADO";
+            /**
              * Id
              * Format: uuid
              */
@@ -4809,6 +4818,8 @@ export interface components {
             nombre_comercial: string;
             /** Numero Empleados */
             numero_empleados: number | null;
+            /** Periodo Ventas Anuales */
+            periodo_ventas_anuales: number | null;
             /** Provincia */
             provincia: string | null;
             /** Razon Social */
@@ -4823,8 +4834,11 @@ export interface components {
             ruc: string;
             /** Sitio Web */
             sitio_web: string | null;
-            /** Tamano Empresa */
-            tamano_empresa: string;
+            /**
+             * Tamano Empresa
+             * @enum {string}
+             */
+            tamano_empresa: "MICRO" | "PEQUENA" | "MEDIANA" | "GRANDE";
             /** Telefono Empresarial */
             telefono_empresarial: string | null;
             /**
@@ -4832,6 +4846,8 @@ export interface components {
              * @enum {string}
              */
             tipo_persona: "NATURAL" | "JURIDICA";
+            /** Ventas Anuales */
+            ventas_anuales: string | null;
         };
         /** CompanyRegistrationRequest */
         CompanyRegistrationRequest: {
@@ -4867,6 +4883,8 @@ export interface components {
             nombre_comercial: string;
             /** Numero Empleados */
             numero_empleados: number;
+            /** Periodo Ventas Anuales */
+            periodo_ventas_anuales?: number | null;
             /** Provincia */
             provincia: string;
             /** Razon Social */
@@ -4885,6 +4903,8 @@ export interface components {
              * @enum {string}
              */
             tipo_persona: "NATURAL" | "JURIDICA";
+            /** Ventas Anuales */
+            ventas_anuales?: number | string | null;
         };
         /** CompanyRegistrationResponse */
         CompanyRegistrationResponse: {
@@ -4903,22 +4923,39 @@ export interface components {
             /** Etapa Negocio */
             etapa_negocio: string;
             /**
+             * Fuente Clasificacion Tamano
+             * @enum {string}
+             */
+            fuente_clasificacion_tamano: "VENTAS_ANUALES_DECLARADAS" | "PERSONAL_REGISTRADO";
+            /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Nombre Comercial */
             nombre_comercial: string;
+            /** Periodo Ventas Anuales */
+            periodo_ventas_anuales: number | null;
             /** Razon Social */
             razon_social: string;
+            /**
+             * Regimen Tributario
+             * @enum {string}
+             */
+            regimen_tributario: "GENERAL" | "RIMPE_EMPRENDEDOR" | "RIMPE_NEGOCIO_POPULAR";
             /** Representante */
             representante: {
                 [key: string]: string;
             };
             /** Ruc */
             ruc: string;
-            /** Tamano Empresa */
-            tamano_empresa: string;
+            /**
+             * Tamano Empresa
+             * @enum {string}
+             */
+            tamano_empresa: "MICRO" | "PEQUENA" | "MEDIANA" | "GRANDE";
+            /** Ventas Anuales */
+            ventas_anuales: string | null;
         };
         /** CompleteObligationRequest */
         CompleteObligationRequest: {

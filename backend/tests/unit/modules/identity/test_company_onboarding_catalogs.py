@@ -21,3 +21,17 @@ def test_rejects_non_primary_establishment_suffix() -> None:
 
     assert result.is_valid is False
     assert result.code == "RUC_ESTABLISHMENT_INVALID"
+
+
+def test_rejects_ruc_with_zero_province_prefix() -> None:
+    result = validate_ruc_format("0099999999001")
+
+    assert result.is_valid is False
+    assert result.code == "RUC_PROVINCE_INVALID"
+
+
+def test_does_not_invent_a_check_digit_for_company_ruc() -> None:
+    # SRI indica que no existe un algoritmo de validación para RUC de sociedades.
+    result = validate_ruc_format("1790000000001")
+
+    assert result.is_valid is True

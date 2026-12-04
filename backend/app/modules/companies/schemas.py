@@ -2,15 +2,26 @@
 
 import re
 from datetime import date
+from decimal import Decimal
 from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from email_validator import EmailNotValidError, validate_email
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 _BARE_DOMAIN = re.compile(
     r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)+(?:/\S*)?$"
 )
+
+
+def _validate_business_email(value: object) -> object:
+    if value is None or not isinstance(value, str):
+        return value
+    try:
+        return validate_email(value.strip(), check_deliverability=False).normalized
+    except EmailNotValidError as exc:
+        raise ValueError("Ingresa un correo electrónico válido.") from exc
 
 
 def normalize_company_website(value: str | None) -> str | None:
@@ -125,6 +136,10 @@ class CompanyRegistrationRequest(BaseModel):
     actividad_economica_id: UUID
     fecha_constitucion: date
     numero_empleados: int = Field(ge=0, le=10_000_000)
+    ventas_anuales: Decimal | None = Field(
+        default=None, ge=Decimal("0"), max_digits=14, decimal_places=2
+    )
+    periodo_ventas_anuales: int | None = Field(default=None, ge=2000, le=2100)
     lleva_contabilidad: bool
     agente_retencion: bool
     correo_empresarial: EmailStr
@@ -134,6 +149,17 @@ class CompanyRegistrationRequest(BaseModel):
     provincia: str = Field(min_length=1, max_length=100)
     ciudad: str = Field(min_length=1, max_length=100)
     direccion: str = Field(min_length=1, max_length=2000)
+
+    @model_validator(mode="after")
+    def _sales_and_period_are_paired(self) -> "CompanyRegistrationRequest":
+        if (self.ventas_anuales is None) != (self.periodo_ventas_anuales is None):
+            raise ValueError("Indica el valor y el año de las ventas anuales, o deja ambos vacíos.")
+        return self
+
+    @field_validator("correo_empresarial", mode="before")
+    @classmethod
+    def _business_email_is_valid_in_spanish(cls, value: object) -> object:
+        return _validate_business_email(value)
 
     @field_validator("sitio_web", mode="before")
     @classmethod
@@ -147,7 +173,11 @@ class CompanyRegistrationResponse(BaseModel):
     razon_social: str
     nombre_comercial: str
     estado: str
-    tamano_empresa: str
+    regimen_tributario: Literal["GENERAL", "RIMPE_EMPRENDEDOR", "RIMPE_NEGOCIO_POPULAR"]
+    tamano_empresa: Literal["MICRO", "PEQUENA", "MEDIANA", "GRANDE"]
+    ventas_anuales: Decimal | None
+    periodo_ventas_anuales: int | None
+    fuente_clasificacion_tamano: Literal["VENTAS_ANUALES_DECLARADAS", "PERSONAL_REGISTRADO"]
     etapa_negocio: str
     created_at: date
     representante: dict[str, str]
@@ -170,7 +200,10 @@ class CompanyRecordResponse(BaseModel):
     actividad_economica_nombre: str
     fecha_constitucion: date | None
     numero_empleados: int | None
-    tamano_empresa: str
+    tamano_empresa: Literal["MICRO", "PEQUENA", "MEDIANA", "GRANDE"]
+    ventas_anuales: Decimal | None
+    periodo_ventas_anuales: int | None
+    fuente_clasificacion_tamano: Literal["VENTAS_ANUALES_DECLARADAS", "PERSONAL_REGISTRADO"]
     etapa_negocio: str
     lleva_contabilidad: bool
     agente_retencion: bool
@@ -194,6 +227,10 @@ class CompanyPatchRequest(BaseModel):
     actividad_economica_id: UUID | None = None
     fecha_constitucion: date | None = None
     numero_empleados: int | None = Field(default=None, ge=0, le=10_000_000)
+    ventas_anuales: Decimal | None = Field(
+        default=None, ge=Decimal("0"), max_digits=14, decimal_places=2
+    )
+    periodo_ventas_anuales: int | None = Field(default=None, ge=2000, le=2100)
     lleva_contabilidad: bool | None = None
     agente_retencion: bool | None = None
     correo_empresarial: EmailStr | None = None
@@ -209,6 +246,11 @@ class CompanyPatchRequest(BaseModel):
     @classmethod
     def _website_is_a_web_url(cls, value: object) -> object:
         return normalize_company_website(value) if isinstance(value, str) else value
+
+    @field_validator("correo_empresarial", mode="before")
+    @classmethod
+    def _business_email_is_valid_in_spanish(cls, value: object) -> object:
+        return _validate_business_email(value)
 
 
 class CompanyDemoResponse(BaseModel):

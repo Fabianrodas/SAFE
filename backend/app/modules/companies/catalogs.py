@@ -110,13 +110,18 @@ def _tax_regimes(
         "RIMPE_EMPRENDEDOR": "RIMPE Emprendedor",
         "RIMPE_NEGOCIO_POPULAR": "RIMPE Negocio Popular",
     }
+    codes = {
+        "RIMPE_EMPRENDEDOR": "RIMPE_EMPRENDEDOR",
+        "RIMPE_EMPRENDEDOR_SOCIEDAD": "RIMPE_EMPRENDEDOR",
+        "RIMPE_NEGOCIO_POPULAR": "RIMPE_NEGOCIO_POPULAR",
+    }
     regimes: set[str] = set()
     for row in rows:
         regime = row["regimen_tributario"]
         if regime is None:
             continue
         code = str(row["codigo"])
-        regimes.add(code if regime == "RIMPE" and code in labels else str(regime))
+        regimes.add(codes.get(code, str(regime)) if regime == "RIMPE" else str(regime))
     return [
         {"codigo": code, "nombre": labels.get(code, code.replace("_", " ").title())}
         for code in sorted(regimes)
@@ -138,4 +143,7 @@ def validate_ruc_format(value: str) -> RucFormatValidation:
         return RucFormatValidation(False, normalized, code)
     if not normalized.endswith("001"):
         return RucFormatValidation(False, normalized, "RUC_ESTABLISHMENT_INVALID")
+    province = int(normalized[:2])
+    if not 1 <= province <= len(_PROVINCES):
+        return RucFormatValidation(False, normalized, "RUC_PROVINCE_INVALID")
     return RucFormatValidation(True, normalized)

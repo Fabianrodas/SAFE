@@ -17,6 +17,12 @@ function ReviewGroup({ titulo, items }: { titulo: string; items: { label: string
 }
 
 export function PasoRevision({ draft }: { draft: FormDraft }) {
+  const sales = draft.general.ventasAnuales.trim()
+  const salesDeclared = sales !== ''
+  const normalizedSales = sales.replace(',', '.')
+  const criterioTamano = salesDeclared && Number(normalizedSales) > 0
+    ? `Ventas declaradas del ejercicio ${draft.general.periodoVentasAnuales}`
+    : 'Personal registrado (ventas vacías o en cero)'
   return (
     <div className="mt-4 flex flex-col gap-4">
       <ReviewGroup
@@ -28,6 +34,8 @@ export function PasoRevision({ draft }: { draft: FormDraft }) {
           { label: 'Tipo de contribuyente', valor: draft.general.tipoContribuyente },
           { label: 'Fecha de constitución', valor: draft.general.fechaConstitucion },
           { label: 'Número de empleados', valor: draft.general.numeroEmpleados },
+          { label: 'Ventas anuales', valor: salesDeclared ? `USD ${normalizedSales} · ${draft.general.periodoVentasAnuales}` : 'No registradas' },
+          { label: 'Base del tamaño estimado', valor: criterioTamano },
         ]}
       />
       <ReviewGroup

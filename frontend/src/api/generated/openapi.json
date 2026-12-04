@@ -6407,6 +6407,19 @@
             ],
             "title": "Numero Empleados"
           },
+          "periodo_ventas_anuales": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 2000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodo Ventas Anuales"
+          },
           "provincia": {
             "anyOf": [
               {
@@ -6480,6 +6493,21 @@
               }
             ],
             "title": "Telefono Empresarial"
+          },
+          "ventas_anuales": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ventas Anuales"
           }
         },
         "title": "CompanyPatchRequest",
@@ -6571,6 +6599,14 @@
             ],
             "title": "Fecha Constitucion"
           },
+          "fuente_clasificacion_tamano": {
+            "enum": [
+              "VENTAS_ANUALES_DECLARADAS",
+              "PERSONAL_REGISTRADO"
+            ],
+            "title": "Fuente Clasificacion Tamano",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6598,6 +6634,17 @@
               }
             ],
             "title": "Numero Empleados"
+          },
+          "periodo_ventas_anuales": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodo Ventas Anuales"
           },
           "provincia": {
             "anyOf": [
@@ -6641,6 +6688,12 @@
             "title": "Sitio Web"
           },
           "tamano_empresa": {
+            "enum": [
+              "MICRO",
+              "PEQUENA",
+              "MEDIANA",
+              "GRANDE"
+            ],
             "title": "Tamano Empresa",
             "type": "string"
           },
@@ -6662,6 +6715,17 @@
             ],
             "title": "Tipo Persona",
             "type": "string"
+          },
+          "ventas_anuales": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ventas Anuales"
           }
         },
         "required": [
@@ -6681,6 +6745,9 @@
           "fecha_constitucion",
           "numero_empleados",
           "tamano_empresa",
+          "ventas_anuales",
+          "periodo_ventas_anuales",
+          "fuente_clasificacion_tamano",
           "etapa_negocio",
           "lleva_contabilidad",
           "agente_retencion",
@@ -6751,6 +6818,19 @@
             "title": "Numero Empleados",
             "type": "integer"
           },
+          "periodo_ventas_anuales": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 2000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodo Ventas Anuales"
+          },
           "provincia": {
             "maxLength": 100,
             "minLength": 1,
@@ -6802,6 +6882,21 @@
             ],
             "title": "Tipo Persona",
             "type": "string"
+          },
+          "ventas_anuales": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ventas Anuales"
           }
         },
         "required": [
@@ -6846,6 +6941,14 @@
             "title": "Etapa Negocio",
             "type": "string"
           },
+          "fuente_clasificacion_tamano": {
+            "enum": [
+              "VENTAS_ANUALES_DECLARADAS",
+              "PERSONAL_REGISTRADO"
+            ],
+            "title": "Fuente Clasificacion Tamano",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6855,8 +6958,28 @@
             "title": "Nombre Comercial",
             "type": "string"
           },
+          "periodo_ventas_anuales": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodo Ventas Anuales"
+          },
           "razon_social": {
             "title": "Razon Social",
+            "type": "string"
+          },
+          "regimen_tributario": {
+            "enum": [
+              "GENERAL",
+              "RIMPE_EMPRENDEDOR",
+              "RIMPE_NEGOCIO_POPULAR"
+            ],
+            "title": "Regimen Tributario",
             "type": "string"
           },
           "representante": {
@@ -6871,8 +6994,25 @@
             "type": "string"
           },
           "tamano_empresa": {
+            "enum": [
+              "MICRO",
+              "PEQUENA",
+              "MEDIANA",
+              "GRANDE"
+            ],
             "title": "Tamano Empresa",
             "type": "string"
+          },
+          "ventas_anuales": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ventas Anuales"
           }
         },
         "required": [
@@ -6881,7 +7021,11 @@
           "razon_social",
           "nombre_comercial",
           "estado",
+          "regimen_tributario",
           "tamano_empresa",
+          "ventas_anuales",
+          "periodo_ventas_anuales",
+          "fuente_clasificacion_tamano",
           "etapa_negocio",
           "created_at",
           "representante",

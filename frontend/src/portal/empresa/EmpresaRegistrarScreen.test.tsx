@@ -34,7 +34,11 @@ const catalogos: CompanyOnboardingCatalogs = {
     { codigo: 'NATURAL', nombre: 'Persona Natural' },
     { codigo: 'JURIDICA', nombre: 'Persona Jurídica' },
   ],
-  regimenes_tributarios: [{ codigo: 'GENERAL', nombre: 'Régimen General' }],
+  regimenes_tributarios: [
+    { codigo: 'GENERAL', nombre: 'Régimen General' },
+    { codigo: 'RIMPE_EMPRENDEDOR', nombre: 'RIMPE Emprendedor' },
+    { codigo: 'RIMPE_NEGOCIO_POPULAR', nombre: 'RIMPE Negocio Popular' },
+  ],
   actividades_economicas: [
     { id: 'act-1', codigo: 'M6920', nombre: 'Actividades de contabilidad', sector: null, categoria: null },
   ],
@@ -42,7 +46,13 @@ const catalogos: CompanyOnboardingCatalogs = {
     { id: 'est-1', codigo: 'PN', nombre: 'Persona natural con negocio', tipo_persona: 'NATURAL' },
     { id: 'est-2', codigo: 'SAS', nombre: 'Sociedad por acciones simplificada', tipo_persona: 'JURIDICA' },
   ],
-  tipos_contribuyente: [],
+  tipos_contribuyente: [
+    { id: 'tax-natural-general', codigo: 'PERSONA_NATURAL_GENERAL', nombre: 'Persona natural - Régimen General', tipo_persona: 'NATURAL', regimen_tributario: 'GENERAL' },
+    { id: 'tax-society-general', codigo: 'SOCIEDAD_GENERAL', nombre: 'Sociedad - Régimen General', tipo_persona: 'JURIDICA', regimen_tributario: 'GENERAL' },
+    { id: 'tax-rimpe-natural', codigo: 'RIMPE_EMPRENDEDOR', nombre: 'RIMPE Emprendedor', tipo_persona: 'NATURAL', regimen_tributario: 'RIMPE' },
+    { id: 'tax-rimpe-society', codigo: 'RIMPE_EMPRENDEDOR_SOCIEDAD', nombre: 'RIMPE Emprendedor - Sociedad', tipo_persona: 'JURIDICA', regimen_tributario: 'RIMPE' },
+    { id: 'tax-popular', codigo: 'RIMPE_NEGOCIO_POPULAR', nombre: 'RIMPE Negocio Popular', tipo_persona: 'NATURAL', regimen_tributario: 'RIMPE' },
+  ],
   provincias: ['Pichincha', 'Guayas'],
   opciones_booleanas: [],
 }
@@ -122,7 +132,9 @@ describe('EmpresaRegistrarScreen', () => {
     })
     vi.mocked(registerCompany).mockResolvedValue({
       id: 'emp-1', ruc: '1790012345001', razon_social: 'Andes Contables S.A.S.',
-      nombre_comercial: 'Andes Contables', estado: 'ACTIVA', tamano_empresa: 'MICRO', etapa_negocio: 'INICIAL',
+      nombre_comercial: 'Andes Contables', estado: 'ACTIVA', regimen_tributario: 'GENERAL',
+      tamano_empresa: 'MICRO', etapa_negocio: 'INICIAL',
+      ventas_anuales: null, periodo_ventas_anuales: null, fuente_clasificacion_tamano: 'PERSONAL_REGISTRADO',
       created_at: '2026-10-04', representante: { nombre: 'Ana Andrade' }, active_company_id: 'emp-1',
     } satisfies CompanyRegistrationResponse)
   })
@@ -187,9 +199,11 @@ describe('EmpresaRegistrarScreen', () => {
     expect(validateCompanyRuc).not.toHaveBeenCalled()
   })
 
-  it('recorre los cuatro pasos y registra la empresa con los datos ingresados', async () => {
+  it('recorre los cuatro pasos y registra la empresa con las ventas declaradas y su ejercicio', async () => {
     const user = await montarConCatalogos()
     await completarPaso1(user)
+    fireEvent.change(screen.getByLabelText('Ventas del último ejercicio (opcional)'), { target: { value: '120000' } })
+    fireEvent.change(screen.getByLabelText('Año de esas ventas'), { target: { value: '2025' } })
     await siguiente(user, 'Datos fiscales')
     await completarPaso2(user)
     await siguiente(user, 'Contacto y representante')
@@ -212,6 +226,8 @@ describe('EmpresaRegistrarScreen', () => {
       actividad_economica_id: 'act-1',
       fecha_constitucion: '2020-05-04',
       numero_empleados: 12,
+      ventas_anuales: 120000,
+      periodo_ventas_anuales: 2025,
       lleva_contabilidad: true,
       agente_retencion: false,
       correo_empresarial: 'info@andes.ec',
@@ -227,6 +243,53 @@ describe('EmpresaRegistrarScreen', () => {
     )
     expect(portal.setEmpresaActiva).toHaveBeenCalledWith('emp-1')
     expect(sessionStorage.length).toBe(0)
+  }, 15_000)
+
+  it('rechaza empleados negativos o fraccionarios antes de validar el RUC', async () => {
+    const user = await montarConCatalogos()
+    await completarPaso1(user)
+    fireEvent.change(screen.getByLabelText('Número de empleados'), { target: { value: '-1' } })
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(await screen.findByText('Ingresa un número entero de empleados igual o mayor a cero.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Datos generales' })).toBeInTheDocument()
+    expect(validateCompanyRuc).not.toHaveBeenCalled()
+  })
+
+  it('oculta Negocio Popular para sociedades y fija contabilidad en Sí', async () => {
+    const user = await montarConCatalogos()
+    await user.click(screen.getByRole('combobox', { name: 'Tipo de contribuyente' }))
+    await user.click(await screen.findByRole('option', { name: 'Persona Jurídica' }))
+    await user.type(screen.getByLabelText('Razón social'), 'Andes S.A.S.')
+    await user.type(screen.getByLabelText('Nombre comercial'), 'Andes')
+    await user.type(screen.getByLabelText('RUC'), '1792146739001')
+    await elegir(user, 'Estructura societaria', 'Sociedad por acciones simplificada')
+    fireEvent.change(screen.getByLabelText('Fecha de constitución'), { target: { value: '2020-05-04' } })
+    await user.type(screen.getByLabelText('Número de empleados'), '2')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(await screen.findByRole('heading', { name: 'Datos fiscales' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('combobox', { name: 'Régimen tributario' }))
+    expect(screen.queryByRole('option', { name: 'RIMPE Negocio Popular' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('option', { name: 'RIMPE Emprendedor' }))
+    expect(screen.getAllByRole('button', { name: 'Sí' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button', { name: 'No' })[0]).toBeDisabled()
+  }, 15_000)
+
+  it('avisa y enfoca un correo incompleto antes de cambiar al paso siguiente', async () => {
+    const user = await montarConCatalogos()
+    await completarPaso1(user)
+    await siguiente(user, 'Datos fiscales')
+    await completarPaso2(user)
+    await siguiente(user, 'Contacto y representante')
+    await completarPaso3(user)
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'correo-incompleto' } })
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(await screen.findByText('Ingresa un correo electrónico válido.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Contacto y representante' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Correo')).toHaveFocus()
+    expect(registerCompany).not.toHaveBeenCalled()
   }, 15_000)
 
   it('recupera el borrador en la misma cuenta, lo separa por cuenta y permite descartarlo', async () => {

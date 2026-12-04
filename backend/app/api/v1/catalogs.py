@@ -44,6 +44,9 @@ async def validate_company_ruc(
         "RUC_FORMAT_INVALID": "El RUC solo puede contener dígitos.",
         "RUC_LENGTH_INVALID": "El RUC debe tener 13 dígitos.",
         "RUC_ESTABLISHMENT_INVALID": "El establecimiento principal debe terminar en 001.",
+        "RUC_PROVINCE_INVALID": (
+            "Los dos primeros dígitos deben identificar una provincia válida del Ecuador."
+        ),
     }
     return RucFormatValidationResponse(
         is_valid=result.is_valid,

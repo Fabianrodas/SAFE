@@ -1,7 +1,10 @@
 """Caso de uso atómico para registrar una empresa desde el asistente."""
 
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -33,13 +36,15 @@ _INSERT_COMPANY = text(
         tipo_contribuyente_id, ruc, razon_social, nombre_comercial,
         correo_empresarial, telefono_empresarial, direccion, ciudad, provincia,
         sitio_web, fecha_constitucion, tamano_empresa, etapa_negocio,
-        numero_empleados, lleva_contabilidad, declara_impuestos, agente_retencion,
-        estado
+        numero_empleados, ventas_anuales, periodo_ventas_anuales,
+        fuente_clasificacion_tamano, lleva_contabilidad, declara_impuestos,
+        agente_retencion, estado
     ) VALUES (
         :user_id, :activity_id, :cluster_id, :structure_id, :taxpayer_type_id,
         :ruc, :razon_social, :nombre_comercial, :email, :phone, :address,
         :city, :province, :website, :incorporated, CAST(:size AS public.tamano_empresa_enum),
-        'INICIO', :employees, :accounting, :declares_taxes, :withholding_agent, 'ACTIVA'
+        'INICIO', :employees, :annual_sales, :sales_period, :size_source,
+        :accounting, :declares_taxes, :withholding_agent, 'ACTIVA'
     )
     RETURNING empresa_id, ruc, razon_social, nombre_comercial, estado,
               tamano_empresa::text AS tamano_empresa,
@@ -71,7 +76,7 @@ _FIND_STRUCTURE = text(
 )
 _FIND_TAXPAYER = text(
     """
-    SELECT tipo_contribuyente_id, declara_renta
+    SELECT tipo_contribuyente_id, declara_renta, obligado_contabilidad
     FROM public.tipo_contribuyente
     WHERE activo AND tipo_persona=CAST(:person_type AS public.tipo_persona_enum)
       AND codigo=:code
@@ -100,12 +105,15 @@ _LIST_COMPANIES = text(
            ) AS is_active,
            CASE taxpayer.codigo
              WHEN 'RIMPE_EMPRENDEDOR' THEN 'RIMPE_EMPRENDEDOR'
+             WHEN 'RIMPE_EMPRENDEDOR_SOCIEDAD' THEN 'RIMPE_EMPRENDEDOR'
              WHEN 'RIMPE_NEGOCIO_POPULAR' THEN 'RIMPE_NEGOCIO_POPULAR'
              ELSE 'GENERAL'
            END AS regimen_tributario,
            activity.codigo_ciiu AS actividad_economica_codigo,
            activity.nombre AS actividad_economica_nombre,
            company.fecha_constitucion, company.numero_empleados,
+           company.ventas_anuales, company.periodo_ventas_anuales,
+           company.fuente_clasificacion_tamano,
            company.tamano_empresa::text AS tamano_empresa,
            company.etapa_negocio::text AS etapa_negocio,
            COALESCE(company.lleva_contabilidad, false) AS lleva_contabilidad,
@@ -130,14 +138,51 @@ _LIST_COMPANIES = text(
 )
 
 
-def _company_size(employee_count: int) -> str:
+_ECUADOR_TIMEZONE = ZoneInfo("America/Guayaquil")
+
+
+@dataclass(frozen=True)
+class CompanySizeClassification:
+    tamano_empresa: str
+    criterio: str
+    periodo: int | None
+
+
+def _today_in_ecuador(now: datetime | None = None) -> date:
+    """Business dates follow Ecuador mainland time, not the API server's UTC day."""
+    return (now or datetime.now(UTC)).astimezone(_ECUADOR_TIMEZONE).date()
+
+
+def _classify_company_size(
+    employee_count: int,
+    annual_sales: Decimal | None = None,
+    sales_period: int | None = None,
+) -> CompanySizeClassification:
+    """Prefer latest declared annual sales; use headcount only when sales are unavailable/zero."""
+    if annual_sales is not None and annual_sales > 0:
+        if annual_sales <= Decimal("100000"):
+            size = "MICRO"
+        elif annual_sales <= Decimal("1000000"):
+            size = "PEQUENA"
+        elif annual_sales <= Decimal("5000000"):
+            size = "MEDIANA"
+        else:
+            size = "GRANDE"
+        return CompanySizeClassification(size, "VENTAS_ANUALES_DECLARADAS", sales_period)
     if employee_count <= 9:
-        return "MICRO"
-    if employee_count <= 49:
-        return "PEQUENA"
-    if employee_count <= 199:
-        return "MEDIANA"
-    return "GRANDE"
+        size = "MICRO"
+    elif employee_count <= 49:
+        size = "PEQUENA"
+    elif employee_count <= 199:
+        size = "MEDIANA"
+    else:
+        size = "GRANDE"
+    return CompanySizeClassification(size, "PERSONAL_REGISTRADO", sales_period)
+
+
+def _company_size(employee_count: int) -> str:
+    """Compatibility helper for existing code that only has headcount."""
+    return _classify_company_size(employee_count).tamano_empresa
 
 
 def _taxpayer_code(regime: str, person_type: str) -> str:
@@ -147,11 +192,13 @@ def _taxpayer_code(regime: str, person_type: str) -> str:
         raise UnprocessableError(
             "ONBOARDING_SELECTION_INVALID", "Selecciona un régimen tributario disponible."
         )
-    if person_type != "NATURAL":
+    if regime == "RIMPE_NEGOCIO_POPULAR" and person_type != "NATURAL":
         raise UnprocessableError(
             "ONBOARDING_SELECTION_INVALID",
             "El régimen seleccionado no está disponible para este tipo de persona.",
         )
+    if regime == "RIMPE_EMPRENDEDOR" and person_type == "JURIDICA":
+        return "RIMPE_EMPRENDEDOR_SOCIEDAD"
     return regime
 
 
@@ -197,6 +244,9 @@ async def list_owned_companies(
             fecha_constitucion=row["fecha_constitucion"],
             numero_empleados=row["numero_empleados"],
             tamano_empresa=row["tamano_empresa"],
+            ventas_anuales=row["ventas_anuales"],
+            periodo_ventas_anuales=row["periodo_ventas_anuales"],
+            fuente_clasificacion_tamano=row["fuente_clasificacion_tamano"],
             etapa_negocio=row["etapa_negocio"],
             lleva_contabilidad=row["lleva_contabilidad"],
             agente_retencion=row["agente_retencion"],
@@ -224,9 +274,24 @@ async def register_company(
     session_id: UUID,
     ip: str | None,
 ) -> CompanyRegistrationResponse:
-    if payload.fecha_constitucion > datetime.now(UTC).date():
+    if payload.fecha_constitucion > _today_in_ecuador():
         raise UnprocessableError(
-            "COMPANY_DATE_IN_FUTURE", "La fecha de constitución no puede ser futura."
+            "COMPANY_DATE_IN_FUTURE",
+            "La fecha de constitución no puede ser futura en Ecuador.",
+            field_errors={
+                "fecha_constitucion": ["La fecha de constitución no puede ser futura en Ecuador."]
+            },
+        )
+    if (
+        payload.periodo_ventas_anuales is not None
+        and payload.periodo_ventas_anuales > _today_in_ecuador().year
+    ):
+        raise UnprocessableError(
+            "COMPANY_SALES_PERIOD_IN_FUTURE",
+            "El ejercicio de ventas no puede ser un año futuro.",
+            field_errors={
+                "periodo_ventas_anuales": ["El ejercicio de ventas no puede ser un año futuro."]
+            },
         )
     actor = (await session.execute(_FIND_ACTOR, {"user_id": user_id})).mappings().one_or_none()
     if actor is None or actor["role"] != "EMPRESA":
@@ -269,6 +334,12 @@ async def register_company(
         raise UnprocessableError(
             "ONBOARDING_SELECTION_INVALID", "La combinación tributaria no está disponible."
         )
+    if taxpayer["obligado_contabilidad"] and not payload.lleva_contabilidad:
+        raise UnprocessableError(
+            "COMPANY_ACCOUNTING_REQUIRED",
+            "Las sociedades deben llevar contabilidad.",
+            field_errors={"lleva_contabilidad": ["Las sociedades deben llevar contabilidad."]},
+        )
     activity = (
         (await session.execute(_FIND_ACTIVITY, {"activity_id": payload.actividad_economica_id}))
         .mappings()
@@ -279,6 +350,9 @@ async def register_company(
             "ONBOARDING_SELECTION_INVALID", "La actividad económica ya no está disponible."
         )
 
+    classification = _classify_company_size(
+        payload.numero_empleados, payload.ventas_anuales, payload.periodo_ventas_anuales
+    )
     try:
         company = (
             (
@@ -300,8 +374,11 @@ async def register_company(
                         "province": payload.provincia.strip(),
                         "website": str(payload.sitio_web).strip() if payload.sitio_web else None,
                         "incorporated": payload.fecha_constitucion,
-                        "size": _company_size(payload.numero_empleados),
+                        "size": classification.tamano_empresa,
                         "employees": payload.numero_empleados,
+                        "annual_sales": payload.ventas_anuales,
+                        "sales_period": payload.periodo_ventas_anuales,
+                        "size_source": classification.criterio,
                         "accounting": payload.lleva_contabilidad,
                         "declares_taxes": taxpayer["declara_renta"],
                         "withholding_agent": payload.agente_retencion,
@@ -339,7 +416,8 @@ async def register_company(
                 "razon_social": payload.razon_social,
                 "nombre_comercial": payload.nombre_comercial,
                 "actividad_economica_id": str(activity["actividad_economica_id"]),
-                "tamano_empresa": _company_size(payload.numero_empleados),
+                "tamano_empresa": classification.tamano_empresa,
+                "fuente_clasificacion_tamano": classification.criterio,
             },
         )
         await record_change(
@@ -371,7 +449,11 @@ async def register_company(
         razon_social=company["razon_social"],
         nombre_comercial=company["nombre_comercial"],
         estado=company["estado"],
+        regimen_tributario=payload.regimen_tributario,
         tamano_empresa=company["tamano_empresa"],
+        ventas_anuales=payload.ventas_anuales,
+        periodo_ventas_anuales=payload.periodo_ventas_anuales,
+        fuente_clasificacion_tamano=classification.criterio,
         etapa_negocio=company["etapa_negocio"],
         created_at=company["created_at"],
         representante={"nombre": payload.representante.nombre.strip()},
@@ -430,6 +512,8 @@ async def update_company(
         "actividad_economica_id",
         "fecha_constitucion",
         "numero_empleados",
+        "ventas_anuales",
+        "periodo_ventas_anuales",
         "lleva_contabilidad",
         "agente_retencion",
         "representante",
@@ -442,10 +526,12 @@ async def update_company(
                     "(SELECT tipo_persona::text FROM public.estructura_societaria "
                     "WHERE estructura_societaria_id=empresa.estructura_societaria_id) "
                     "AS tipo_persona,"
-                    "(SELECT CASE WHEN codigo IN ('RIMPE_EMPRENDEDOR','RIMPE_NEGOCIO_POPULAR') "
+                    "(SELECT CASE WHEN codigo IN ('RIMPE_EMPRENDEDOR',"
+                    "'RIMPE_EMPRENDEDOR_SOCIEDAD','RIMPE_NEGOCIO_POPULAR') "
                     "THEN codigo ELSE regimen_tributario END FROM public.tipo_contribuyente "
                     "WHERE tipo_contribuyente_id=empresa.tipo_contribuyente_id) AS regimen_actual,"
                     "actividad_economica_id,fecha_constitucion,numero_empleados,"
+                    "ventas_anuales,periodo_ventas_anuales,fuente_clasificacion_tamano,"
                     "lleva_contabilidad,agente_retencion,correo_empresarial,"
                     "telefono_empresarial,sitio_web,provincia,ciudad,direccion "
                     "FROM public.empresa WHERE empresa_id=:id AND usuario_id=:user_id"
@@ -466,9 +552,15 @@ async def update_company(
     if (
         "fecha_constitucion" in values
         and values["fecha_constitucion"] is not None
-        and values["fecha_constitucion"] > datetime.now(UTC).date()
+        and values["fecha_constitucion"] > _today_in_ecuador()
     ):
-        raise UnprocessableError("COMPANY_DATE_IN_FUTURE", "La fecha no puede ser futura.")
+        raise UnprocessableError(
+            "COMPANY_DATE_IN_FUTURE",
+            "La fecha de constitución no puede ser futura en Ecuador.",
+            field_errors={
+                "fecha_constitucion": ["La fecha de constitución no puede ser futura en Ecuador."]
+            },
+        )
     person_type = current["tipo_persona"]
     if "estructura_societaria_id" in values:
         selected_structure = (
@@ -506,7 +598,13 @@ async def update_company(
                 "ONBOARDING_SELECTION_INVALID", "La actividad no está disponible."
             )
     taxpayer = None
-    if "regimen_tributario" in values or "estructura_societaria_id" in values:
+    if (
+        "regimen_tributario" in values
+        or "estructura_societaria_id" in values
+        or "lleva_contabilidad" in values
+        or "ventas_anuales" in values
+        or "periodo_ventas_anuales" in values
+    ):
         taxpayer = (
             (
                 await session.execute(
@@ -527,6 +625,12 @@ async def update_company(
             raise UnprocessableError(
                 "ONBOARDING_SELECTION_INVALID", "La combinación tributaria no está disponible."
             )
+        if taxpayer["obligado_contabilidad"] and values.get("lleva_contabilidad") is False:
+            raise UnprocessableError(
+                "COMPANY_ACCOUNTING_REQUIRED",
+                "Las sociedades deben llevar contabilidad.",
+                field_errors={"lleva_contabilidad": ["Las sociedades deben llevar contabilidad."]},
+            )
     fields = {
         "razon_social": "razon_social",
         "nombre_comercial": "nombre_comercial",
@@ -534,6 +638,8 @@ async def update_company(
         "actividad_economica_id": "actividad_economica_id",
         "fecha_constitucion": "fecha_constitucion",
         "numero_empleados": "numero_empleados",
+        "ventas_anuales": "ventas_anuales",
+        "periodo_ventas_anuales": "periodo_ventas_anuales",
         "lleva_contabilidad": "lleva_contabilidad",
         "agente_retencion": "agente_retencion",
         "correo_empresarial": "correo_empresarial",
@@ -543,8 +649,38 @@ async def update_company(
         "ciudad": "ciudad",
         "direccion": "direccion",
     }
+    if (
+        taxpayer is not None
+        and taxpayer["obligado_contabilidad"]
+        and current["lleva_contabilidad"] is False
+        and "lleva_contabilidad" not in values
+    ):
+        values["lleva_contabilidad"] = True
     assignments = [f"{column}=:{key}" for key, column in fields.items() if key in values]
     params = {key: value for key, value in values.items() if key in fields}
+    next_sales = values.get("ventas_anuales", current["ventas_anuales"])
+    next_sales_period = values.get("periodo_ventas_anuales", current["periodo_ventas_anuales"])
+    if (next_sales is None) != (next_sales_period is None):
+        raise UnprocessableError(
+            "COMPANY_SALES_PERIOD_REQUIRED",
+            "Indica el ejercicio junto con las ventas, o deja ambos datos vacíos.",
+            field_errors={
+                "ventas_anuales": [
+                    "Indica el ejercicio junto con las ventas, o deja ambos vacíos."
+                ],
+                "periodo_ventas_anuales": [
+                    "Indica el ejercicio junto con las ventas, o deja ambos vacíos."
+                ],
+            },
+        )
+    if next_sales_period is not None and next_sales_period > _today_in_ecuador().year:
+        raise UnprocessableError(
+            "COMPANY_SALES_PERIOD_IN_FUTURE",
+            "El ejercicio de ventas no puede ser un año futuro.",
+            field_errors={
+                "periodo_ventas_anuales": ["El ejercicio de ventas no puede ser un año futuro."]
+            },
+        )
     if activity_update is not None:
         assignments.append("cluster_id=:cluster_id")
         params["cluster_id"] = activity_update["cluster_predeterminado_id"]
@@ -596,16 +732,20 @@ async def update_company(
         )
         values["representante"] = {"nombre": rep.nombre}
     if assignments:
-        if "numero_empleados" in values:
-            count = values["numero_empleados"]
-            size = _company_size(count)
+        if {"numero_empleados", "ventas_anuales", "periodo_ventas_anuales"}.intersection(values):
+            classification = _classify_company_size(
+                values.get("numero_empleados", current["numero_empleados"] or 0),
+                next_sales,
+                next_sales_period,
+            )
             assignments.extend(
                 [
                     "tamano_empresa=CAST(:size AS public.tamano_empresa_enum)",
-                    "etapa_negocio='INICIO'",
+                    "fuente_clasificacion_tamano=:size_source",
                 ]
             )
-            params["size"] = size
+            params["size"] = classification.tamano_empresa
+            params["size_source"] = classification.criterio
         params.update({"id": company_id, "user_id": user_id})
         # Column names come only from the static allowlist above; user input stays bound.
         await session.execute(
@@ -624,11 +764,19 @@ async def update_company(
                 if isinstance(value, UUID)
                 else (value.isoformat() if hasattr(value, "isoformat") else value)
             )
-    if "numero_empleados" in values:
-        after["tamano_empresa"] = _company_size(values["numero_empleados"])
+    if {"numero_empleados", "ventas_anuales", "periodo_ventas_anuales"}.intersection(values):
+        classification = _classify_company_size(
+            values.get("numero_empleados", current["numero_empleados"] or 0),
+            next_sales,
+            next_sales_period,
+        )
+        after["tamano_empresa"] = classification.tamano_empresa
+        after["fuente_clasificacion_tamano"] = classification.criterio
 
     def audit_value(value: object) -> object:
         if isinstance(value, UUID):
+            return str(value)
+        if isinstance(value, Decimal):
             return str(value)
         if hasattr(value, "isoformat"):
             return value.isoformat()

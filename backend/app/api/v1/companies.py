@@ -195,10 +195,19 @@ async def create_company(
 ) -> CompanyRegistrationResponse:
     validation = validate_ruc_format(payload.ruc)
     if not validation.is_valid:
+        messages = {
+            "RUC_FORMAT_INVALID": "El RUC solo puede contener dígitos.",
+            "RUC_LENGTH_INVALID": "El RUC debe tener 13 dígitos.",
+            "RUC_ESTABLISHMENT_INVALID": "El establecimiento principal debe terminar en 001.",
+            "RUC_PROVINCE_INVALID": (
+                "Los dos primeros dígitos deben identificar una provincia válida del Ecuador."
+            ),
+        }
+        message = messages.get(validation.code or "", "Revisa el formato del RUC.")
         raise UnprocessableError(
             validation.code or "RUC_FORMAT_INVALID",
-            "El RUC debe contener 13 dígitos y terminar en 001.",
-            field_errors={"ruc": ["El RUC no cumple el formato requerido."]},
+            message,
+            field_errors={"ruc": [message]},
         )
     result = await register_company(
         uow.session,

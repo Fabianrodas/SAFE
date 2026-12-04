@@ -35,6 +35,13 @@ async def test_company_catalogs_are_seeded_and_exclude_inactive_options(
                 "RIMPE_EMPRENDEDOR",
                 "RIMPE_NEGOCIO_POPULAR",
             }
+            taxpayer_types = {
+                item["codigo"]: item for item in baseline.json()["tipos_contribuyente"]
+            }
+            assert taxpayer_types["RIMPE_EMPRENDEDOR_SOCIEDAD"]["tipo_persona"] == "JURIDICA"
+            assert taxpayer_types["RIMPE_EMPRENDEDOR_SOCIEDAD"]["regimen_tributario"] == "RIMPE"
+            assert taxpayer_types["RIMPE_EMPRENDEDOR"]["tipo_persona"] == "NATURAL"
+            assert taxpayer_types["RIMPE_NEGOCIO_POPULAR"]["tipo_persona"] == "NATURAL"
 
             await db_session.execute(
                 text(
@@ -91,6 +98,11 @@ async def test_ruc_preflight_requires_session_csrf_and_uses_only_format_rules(
                 json={"ruc": "1792146739002"},
                 headers={"X-CSRF-Token": csrf},
             )
+            invalid_province = await client.post(
+                "/api/v1/catalogs/company-onboarding/validate-ruc",
+                json={"ruc": "0099999999001"},
+                headers={"X-CSRF-Token": csrf},
+            )
             extra_payload = await client.post(
                 "/api/v1/catalogs/company-onboarding/validate-ruc",
                 json={"ruc": "1792146739001", "valid": True},
@@ -106,6 +118,9 @@ async def test_ruc_preflight_requires_session_csrf_and_uses_only_format_rules(
         assert malformed.status_code == 200
         assert malformed.json()["is_valid"] is False
         assert malformed.json()["code"] == "RUC_ESTABLISHMENT_INVALID"
+        assert invalid_province.status_code == 200
+        assert invalid_province.json()["is_valid"] is False
+        assert invalid_province.json()["code"] == "RUC_PROVINCE_INVALID"
         assert extra_payload.status_code == 422
     finally:
         await db_session.execute(

@@ -7,6 +7,8 @@ export const AYUDA_EMPRESA: Record<string, string> = {
   estructuraSocietaria: 'Describe cómo está organizada legalmente la empresa, por ejemplo como compañía o persona natural con negocio.',
   fechaConstitucion: 'Es la fecha en que la empresa empezó a existir legalmente, según su documento de constitución.',
   numeroEmpleados: 'Registra cuántas personas trabajan actualmente en la empresa para completar su perfil.',
+  ventasAnuales: 'Puedes declarar las ventas del último ejercicio cerrado para estimar el tamaño con un criterio más útil. Si no las registras o son cero, SAFE usa el número de empleados; esta estimación no es una clasificación oficial.',
+  periodoVentasAnuales: 'Selecciona el último ejercicio fiscal cerrado del que declaras ventas. SAFE conserva el año para que se entienda a qué periodo corresponde la estimación.',
   regimenTributario: 'Es el régimen bajo el que la empresa cumple sus obligaciones tributarias. Elige el que aparece en tu información del SRI.',
   actividadEconomica: 'Describe la actividad principal que realiza la empresa y ayuda a identificar sus obligaciones.',
   correo: 'Usa un correo que la empresa revise con frecuencia para recibir comunicaciones relacionadas con SAFE.',

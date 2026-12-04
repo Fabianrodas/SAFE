@@ -75,6 +75,30 @@ function buildCampos(empresa: Empresa, tab: TabKey): { label: string; valor: str
 
 const SIN_DATO = new Set(['', '—', 'No registrado'])
 const vacio = (valor: string | undefined) => SIN_DATO.has((valor ?? '').trim())
+const TAMANO_LABELS: Record<string, string> = {
+  MICRO: 'Microempresa', PEQUENA: 'Pequeña', MEDIANA: 'Mediana', GRANDE: 'Grande',
+}
+
+function clasificacionEmpresa(empresa: Empresa) {
+  if (empresa.clasificacionTamano) return empresa.clasificacionTamano
+  const employees = Number(empresa.general.numeroEmpleados) || 0
+  const tamano = employees <= 9 ? 'MICRO' : employees <= 49 ? 'PEQUENA' : employees <= 199 ? 'MEDIANA' : 'GRANDE'
+  return { tamano, fuente: 'PERSONAL_REGISTRADO' as const, periodoVentasAnuales: null, ventasAnuales: null }
+}
+
+function resumenClasificacion(empresa: Empresa): string {
+  const classification = clasificacionEmpresa(empresa)
+  if (classification.fuente === 'VENTAS_ANUALES_DECLARADAS' && classification.periodoVentasAnuales) {
+    const sales = Number(classification.ventasAnuales ?? 0).toLocaleString('es-EC', {
+      style: 'currency', currency: 'USD', minimumFractionDigits: 2,
+    })
+    return `Estimación basada en ventas declaradas de ${sales} para ${classification.periodoVentasAnuales}.`
+  }
+  if (classification.ventasAnuales !== null && classification.periodoVentasAnuales) {
+    return `Declaraste ventas de USD 0 para ${classification.periodoVentasAnuales}; por eso SAFE estima el tamaño con el personal registrado.`
+  }
+  return 'Estimación basada en el personal registrado; agrega ventas de un ejercicio cerrado para usar ese criterio cuando estén disponibles.'
+}
 
 /** Fracción de campos del perfil con valor, los campos que faltan y en qué pestaña están. */
 function completitud(empresa: Empresa): { fraccion: number; faltantes: string[]; tabsPendientes: Set<TabKey> } {
@@ -332,6 +356,14 @@ export function EmpresaScreen() {
             )
           })}
         </div>
+        {tab === 'general' ? (
+          <aside className="border-b border-line bg-surface/60 px-4 py-3.5 sm:px-6" aria-label="Tamaño estimado de empresa">
+            <h3 className="text-sm font-semibold text-ink-900">
+              Tamaño estimado: {TAMANO_LABELS[clasificacionEmpresa(empresaActiva).tamano] ?? 'Sin clasificar'}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-ink-600">{resumenClasificacion(empresaActiva)}</p>
+          </aside>
+        ) : null}
         <dl
           key={tab}
           role="tabpanel"

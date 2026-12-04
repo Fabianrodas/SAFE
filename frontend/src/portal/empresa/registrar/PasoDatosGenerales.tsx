@@ -6,7 +6,7 @@ import { FieldError } from '@/portal/components/FieldError'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import type { Empresa } from '@/portal/types'
 import { AYUDA_EMPRESA } from '../ayudas-campos'
-import type { FormDraft } from './wizard'
+import { fechaActualEcuadorIso, type FormDraft } from './wizard'
 
 export function PasoDatosGenerales({
   draft,
@@ -103,6 +103,7 @@ export function PasoDatosGenerales({
         <Input
           id="reg-fecha-constitucion"
           type="date"
+          max={fechaActualEcuadorIso()}
           value={draft.general.fechaConstitucion}
           onChange={(e) => onGeneralChange({ fechaConstitucion: e.target.value })}
           className="mt-1.5"
@@ -115,11 +116,42 @@ export function PasoDatosGenerales({
           id="reg-num-empleados"
           type="number"
           min="0"
+          max="10000000"
+          step="1"
           value={draft.general.numeroEmpleados}
           onChange={(e) => onGeneralChange({ numeroEmpleados: e.target.value })}
           className="mt-1.5"
         />
         <FieldError message={errors.numeroEmpleados} />
+      </div>
+      <div>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-ventas-anuales">Ventas del último ejercicio (opcional)</Label><AyudaInfo tema="Ventas anuales" texto={AYUDA_EMPRESA.ventasAnuales} /></div>
+        <Input
+          id="reg-ventas-anuales"
+          type="number"
+          min="0"
+          max="999999999999.99"
+          step="0.01"
+          value={draft.general.ventasAnuales}
+          onChange={(e) => onGeneralChange({ ventasAnuales: e.target.value })}
+          className="mt-1.5"
+        />
+        <FieldError message={errors.ventasAnuales} />
+      </div>
+      <div>
+        <div className="flex items-center gap-1.5"><Label htmlFor="reg-periodo-ventas">Año de esas ventas</Label><AyudaInfo tema="Año de las ventas" texto={AYUDA_EMPRESA.periodoVentasAnuales} /></div>
+        <Input
+          id="reg-periodo-ventas"
+          type="number"
+          min="2000"
+          max={fechaActualEcuadorIso().slice(0, 4)}
+          step="1"
+          value={draft.general.periodoVentasAnuales}
+          onChange={(e) => onGeneralChange({ periodoVentasAnuales: e.target.value })}
+          className="mt-1.5"
+        />
+        <FieldError message={errors.periodoVentasAnuales} />
+        <p className="mt-1.5 text-xs text-ink-600">Si no registras ventas o declaras cero, el tamaño se estima con el personal registrado.</p>
       </div>
     </div>
   )

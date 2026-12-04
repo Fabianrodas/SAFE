@@ -1,6 +1,6 @@
 import { EMPTY_DRAFT, type FormDraft, type WizardStep } from './wizard'
 
-const VERSION = 1
+const VERSION = 2
 const TIEMPO_VIDA_MS = 24 * 60 * 60 * 1000
 const PREFIJO_CLAVE = 'safe.portal.empresa-registro-borrador.v1:'
 
@@ -12,6 +12,10 @@ export type BorradorRegistroEmpresa = {
 }
 
 type RegistroGuardado = BorradorRegistroEmpresa & { version: number }
+type DraftPersistido = Omit<FormDraft, 'general'> & {
+  general: Omit<FormDraft['general'], 'ventasAnuales' | 'periodoVentasAnuales'>
+    & Partial<Pick<FormDraft['general'], 'ventasAnuales' | 'periodoVentasAnuales'>>
+}
 
 export function claveBorradorRegistroEmpresa(userId: string): string {
   return `${PREFIJO_CLAVE}${encodeURIComponent(userId)}`
@@ -25,15 +29,29 @@ function sonTextos(value: unknown, keys: readonly string[]): value is Record<str
   return esObjeto(value) && keys.every((key) => typeof value[key] === 'string')
 }
 
-function esDraft(value: unknown): value is FormDraft {
-  return esObjeto(value)
-    && typeof value.nombre === 'string'
-    && typeof value.ruc === 'string'
-    && sonTextos(value.general, ['razonSocial', 'tipoContribuyente', 'fechaConstitucion', 'numeroEmpleados'])
-    && sonTextos(value.fiscal, ['regimenTributario', 'actividadEconomica', 'obligadoContabilidad', 'agenteRetencion'])
+function esDraft(value: unknown): value is DraftPersistido {
+  if (!esObjeto(value) || typeof value.nombre !== 'string' || typeof value.ruc !== 'string') return false
+  if (!sonTextos(value.general, ['razonSocial', 'tipoContribuyente', 'fechaConstitucion', 'numeroEmpleados'])) {
+    return false
+  }
+  if ((value.general.ventasAnuales !== undefined && typeof value.general.ventasAnuales !== 'string')
+    || (value.general.periodoVentasAnuales !== undefined
+      && typeof value.general.periodoVentasAnuales !== 'string')) return false
+  return sonTextos(value.fiscal, ['regimenTributario', 'actividadEconomica', 'obligadoContabilidad', 'agenteRetencion'])
     && sonTextos(value.contacto, ['correo', 'telefono', 'sitioWeb'])
     && sonTextos(value.representante, ['nombre', 'cedula'])
     && sonTextos(value.ubicacion, ['provincia', 'ciudad', 'direccion'])
+}
+
+function normalizarDraft(draft: DraftPersistido): FormDraft {
+  return {
+    ...draft,
+    general: {
+      ...draft.general,
+      ventasAnuales: draft.general.ventasAnuales ?? '',
+      periodoVentasAnuales: draft.general.periodoVentasAnuales ?? '',
+    },
+  }
 }
 
 function tieneDatosUtiles(draft: FormDraft): boolean {
@@ -108,7 +126,7 @@ export function leerBorradorRegistroEmpresa(
     const parsed: unknown = JSON.parse(raw)
     if (!esObjeto(parsed)) throw new Error('Borrador inválido')
     const { version, savedAt, step, structureId, draft } = parsed
-    const valido = version === VERSION
+    const valido = (version === VERSION || version === 1)
       && typeof savedAt === 'number'
       && Number.isFinite(savedAt)
       && savedAt <= now
@@ -117,8 +135,19 @@ export function leerBorradorRegistroEmpresa(
       && typeof structureId === 'string'
       && esDraft(draft)
     if (!valido) throw new Error('Borrador inválido o vencido')
+    const normalized = normalizarDraft(draft)
+    if (version === 1) {
+      const migrated: RegistroGuardado = {
+        version: VERSION,
+        draft: minimizarDatos(normalized),
+        step,
+        structureId,
+        savedAt,
+      }
+      sessionStorage.setItem(key, JSON.stringify(migrated))
+    }
     return {
-      draft: { ...draft, ruc: '', representante: { ...draft.representante, cedula: '' } },
+      draft: { ...normalized, ruc: '', representante: { ...normalized.representante, cedula: '' } },
       step,
       structureId,
       savedAt,

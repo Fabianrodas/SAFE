@@ -1,6 +1,7 @@
 """Registro transaccional de empresa desde el onboarding autenticado."""
 
 import uuid
+from datetime import date
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,7 +39,7 @@ async def _registration_payload(session: AsyncSession, *, ruc: str | None = None
     )
     assert activity_id is not None and structure_id is not None
     return {
-        "ruc": ruc or f"{uuid.uuid4().int % 10**10:010d}001",
+        "ruc": ruc or f"179{uuid.uuid4().int % 10**7:07d}001",
         "razon_social": "Acme Ecuador Cia. Ltda.",
         "nombre_comercial": "Acme",
         "tipo_persona": "JURIDICA",
@@ -170,6 +171,71 @@ async def test_registration_rejects_extra_sensitive_fields_and_invalid_ruc(
         await _cleanup_registration(db_session, user_id, None)
 
 
+async def test_registration_rejects_future_constitution_date_in_ecuador_timezone(
+    migrated_database: str,
+    db_session: AsyncSession,
+    monkeypatch,
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    payload = await _registration_payload(db_session)
+    payload["fecha_constitucion"] = "2026-12-05"
+    monkeypatch.setattr(
+        "app.modules.companies.registration._today_in_ecuador",
+        lambda now=None: date(2026, 12, 4),
+    )
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email)
+            response = await client.post(
+                "/api/v1/companies", json=payload, headers={"X-CSRF-Token": csrf}
+            )
+        assert response.status_code == 422
+        error = response.json()["error"]
+        assert error["code"] == "COMPANY_DATE_IN_FUTURE"
+        assert error["field_errors"]["fecha_constitucion"] == [
+            "La fecha de constitución no puede ser futura en Ecuador."
+        ]
+        assert (
+            await db_session.scalar(
+                text("SELECT COUNT(*) FROM public.empresa WHERE usuario_id=:id"), {"id": user_id}
+            )
+            == 0
+        )
+    finally:
+        await _cleanup_registration(db_session, user_id, None)
+
+
+async def test_registration_email_error_is_specific_and_in_spanish(
+    migrated_database: str,
+    db_session: AsyncSession,
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    payload = await _registration_payload(db_session)
+    payload["correo_empresarial"] = "correo-incompleto"
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email)
+            response = await client.post(
+                "/api/v1/companies", json=payload, headers={"X-CSRF-Token": csrf}
+            )
+        assert response.status_code == 422
+        error = response.json()["error"]
+        assert "correo_empresarial" in error["field_errors"]
+        assert (
+            "Ingresa un correo electrónico válido." in error["field_errors"]["correo_empresarial"]
+        )
+        assert (
+            await db_session.scalar(
+                text("SELECT COUNT(*) FROM public.empresa WHERE usuario_id=:id"), {"id": user_id}
+            )
+            == 0
+        )
+    finally:
+        await _cleanup_registration(db_session, user_id, None)
+
+
 async def test_company_registration_persists_summary_and_representative_atomically(
     migrated_database: str,
     db_session: AsyncSession,
@@ -191,6 +257,9 @@ async def test_company_registration_persists_summary_and_representative_atomical
         assert body["ruc"] == payload["ruc"]
         assert body["razon_social"] == payload["razon_social"]
         assert body["tamano_empresa"] == "PEQUENA"
+        assert body["fuente_clasificacion_tamano"] == "PERSONAL_REGISTRADO"
+        assert body["ventas_anuales"] is None
+        assert body["periodo_ventas_anuales"] is None
         assert body["representante"]["nombre"] == "Ada Lovelace"
         assert "cedula" not in body["representante"]
         assert owned.status_code == 200
@@ -222,6 +291,128 @@ async def test_company_registration_persists_summary_and_representative_atomical
             )
         ).scalar_one()
         assert payload["representante"]["cedula"] not in str(audit)
+    finally:
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def test_society_can_register_rimpe_emprendedor_and_size_uses_declared_sales(
+    migrated_database: str,
+    db_session: AsyncSession,
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    payload = await _registration_payload(db_session)
+    payload.update(
+        {
+            "regimen_tributario": "RIMPE_EMPRENDEDOR",
+            "ventas_anuales": 120000,
+            "periodo_ventas_anuales": 2025,
+        }
+    )
+    company_id: str | None = None
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email)
+            response = await client.post(
+                "/api/v1/companies", json=payload, headers={"X-CSRF-Token": csrf}
+            )
+        assert response.status_code == 201, response.text
+        body = response.json()
+        company_id = body["id"]
+        assert body["regimen_tributario"] == "RIMPE_EMPRENDEDOR"
+        assert body["tamano_empresa"] == "PEQUENA"
+        assert body["ventas_anuales"] == "120000.00"
+        assert body["periodo_ventas_anuales"] == 2025
+        assert body["fuente_clasificacion_tamano"] == "VENTAS_ANUALES_DECLARADAS"
+        stored = (
+            (
+                await db_session.execute(
+                    text(
+                        "SELECT ventas_anuales,periodo_ventas_anuales,"
+                        "fuente_clasificacion_tamano,tamano_empresa::text AS tamano "
+                        "FROM public.empresa WHERE empresa_id=:id"
+                    ),
+                    {"id": company_id},
+                )
+            )
+            .mappings()
+            .one()
+        )
+        assert str(stored["ventas_anuales"]) == "120000.00"
+        assert stored["periodo_ventas_anuales"] == 2025
+        assert stored["tamano"] == "PEQUENA"
+    finally:
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def test_society_cannot_register_as_rimpe_negocio_popular_or_skip_accounting(
+    migrated_database: str,
+    db_session: AsyncSession,
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    payload = await _registration_payload(db_session)
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email)
+            headers = {"X-CSRF-Token": csrf}
+            popular = await client.post(
+                "/api/v1/companies",
+                json={**payload, "regimen_tributario": "RIMPE_NEGOCIO_POPULAR"},
+                headers=headers,
+            )
+            no_accounting = await client.post(
+                "/api/v1/companies", json={**payload, "lleva_contabilidad": False}, headers=headers
+            )
+        assert popular.status_code == 422
+        assert popular.json()["error"]["code"] == "ONBOARDING_SELECTION_INVALID"
+        assert no_accounting.status_code == 422
+        assert no_accounting.json()["error"]["code"] == "COMPANY_ACCOUNTING_REQUIRED"
+        assert (
+            await db_session.scalar(
+                text("SELECT COUNT(*) FROM public.empresa WHERE usuario_id=:id"), {"id": user_id}
+            )
+            == 0
+        )
+    finally:
+        await _cleanup_registration(db_session, user_id, None)
+
+
+async def test_natural_company_with_zero_employees_uses_headcount_fallback(
+    migrated_database: str,
+    db_session: AsyncSession,
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    payload = await _registration_payload(db_session)
+    natural_structure = await db_session.scalar(
+        text(
+            "SELECT estructura_societaria_id FROM public.estructura_societaria "
+            "WHERE activo AND tipo_persona='NATURAL' LIMIT 1"
+        )
+    )
+    assert natural_structure is not None
+    payload.update(
+        {
+            "tipo_persona": "NATURAL",
+            "estructura_societaria_id": str(natural_structure),
+            "regimen_tributario": "GENERAL",
+            "numero_empleados": 0,
+            "lleva_contabilidad": False,
+        }
+    )
+    company_id: str | None = None
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email)
+            response = await client.post(
+                "/api/v1/companies", json=payload, headers={"X-CSRF-Token": csrf}
+            )
+        assert response.status_code == 201, response.text
+        body = response.json()
+        company_id = body["id"]
+        assert body["tamano_empresa"] == "MICRO"
+        assert body["fuente_clasificacion_tamano"] == "PERSONAL_REGISTRADO"
     finally:
         await _cleanup_registration(db_session, user_id, company_id)
 

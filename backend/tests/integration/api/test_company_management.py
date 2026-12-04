@@ -1,6 +1,7 @@
 """Contexto activo por sesion, aislamiento de propiedad y edicion de empresas."""
 
 import uuid
+from datetime import date
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -236,3 +237,49 @@ async def _cleanup_company_and_user(
     )
     await session.commit()
     await cleanup_user(session, user_id)
+
+
+async def test_company_edit_uses_ecuador_date_and_accepts_contact_only_changes(
+    migrated_database: str,
+    db_session: AsyncSession,
+    monkeypatch,
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    payload = await _registration_payload(db_session)
+    company_id: str | None = None
+    monkeypatch.setattr(
+        "app.modules.companies.registration._today_in_ecuador",
+        lambda now=None: date(2026, 12, 4),
+    )
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email)
+            headers = {"X-CSRF-Token": csrf}
+            created = await client.post("/api/v1/companies", json=payload, headers=headers)
+            assert created.status_code == 201, created.text
+            company_id = created.json()["id"]
+            future = await client.patch(
+                f"/api/v1/companies/{company_id}",
+                json={"fecha_constitucion": "2026-12-05", "confirmar_datos_sensibles": True},
+                headers=headers,
+            )
+            current_local_day = await client.patch(
+                f"/api/v1/companies/{company_id}",
+                json={"fecha_constitucion": "2026-12-04", "confirmar_datos_sensibles": True},
+                headers=headers,
+            )
+            contact = await client.patch(
+                f"/api/v1/companies/{company_id}",
+                json={"correo_empresarial": "nuevo@acme.example"},
+                headers=headers,
+            )
+        assert future.status_code == 422
+        assert future.json()["error"]["field_errors"]["fecha_constitucion"] == [
+            "La fecha de constitución no puede ser futura en Ecuador."
+        ]
+        assert current_local_day.status_code == 200, current_local_day.text
+        assert contact.status_code == 200, contact.text
+        assert contact.json()["correo_empresarial"] == "nuevo@acme.example"
+    finally:
+        await _cleanup_company_and_user(db_session, user_id, company_id)
