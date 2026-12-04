@@ -30,14 +30,11 @@ async def _login(client, email: str) -> str:
     return response.cookies["safe_csrf"]
 
 
-async def _create_user_at_stage(
-    session: AsyncSession, state: str
-) -> tuple[uuid.UUID, str]:
+async def _create_user_at_stage(session: AsyncSession, state: str) -> tuple[uuid.UUID, str]:
     user_id, email = await create_user(session)
     await session.execute(
         text(
-            "INSERT INTO public.onboarding_empresa (usuario_id, estado) "
-            "VALUES (:user_id, :state)"
+            "INSERT INTO public.onboarding_empresa (usuario_id, estado) VALUES (:user_id, :state)"
         ),
         {"user_id": user_id, "state": state},
     )
@@ -116,8 +113,14 @@ async def test_onboarding_persists_across_logout_and_grants_every_company_module
             assert access.status_code == 200
             assert access.json()["has_entitlements"] is True
             assert set(access.json()["modules"]) == {
-                "EMPRESAS", "FINANZAS", "OBLIGACIONES", "SIMULADOR",
-                "MARKETPLACE", "TUTORIALES", "NOTIFICACIONES", "SUSCRIPCIONES",
+                "EMPRESAS",
+                "FINANZAS",
+                "OBLIGACIONES",
+                "SIMULADOR",
+                "MARKETPLACE",
+                "TUTORIALES",
+                "NOTIFICACIONES",
+                "SUSCRIPCIONES",
             }
             assert access.json()["plan"]["codigo"] == "CORPORATIVO"
 

@@ -31,8 +31,7 @@ _INSERT_USER = text(
     """
 )
 _INSERT_COMPANY_ONBOARDING = text(
-    "INSERT INTO public.onboarding_empresa (usuario_id,estado) "
-    "VALUES (:user_id,'PENDIENTE_TOUR')"
+    "INSERT INTO public.onboarding_empresa (usuario_id,estado) VALUES (:user_id,'PENDIENTE_TOUR')"
 )
 _INSERT_LEGAL_ACCEPTANCE = text(
     """

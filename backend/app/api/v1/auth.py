@@ -310,9 +310,7 @@ async def company_onboarding_mock_checkout(
     authenticated: Annotated[AuthenticatedSession, Depends(require_current_session)],
     _csrf: CsrfProtected,
 ) -> CompanyOnboardingResponse:
-    result = await simulate_company_checkout(
-        uow.session, authenticated.user_id, payload.plan_code
-    )
+    result = await simulate_company_checkout(uow.session, authenticated.user_id, payload.plan_code)
     await uow.commit()
     return CompanyOnboardingResponse(**result)
 

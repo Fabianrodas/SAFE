@@ -112,9 +112,7 @@ async def ensure_company_registration_allowed(session: AsyncSession, user_id: UU
     )
 
 
-async def mark_company_registered(
-    session: AsyncSession, user_id: UUID, company_id: UUID
-) -> None:
+async def mark_company_registered(session: AsyncSession, user_id: UUID, company_id: UUID) -> None:
     await session.execute(
         text(
             "UPDATE public.onboarding_empresa SET estado='COMPLETADO',"
