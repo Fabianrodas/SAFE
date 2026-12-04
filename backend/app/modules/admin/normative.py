@@ -20,6 +20,9 @@ from app.modules.admin.normative_schemas import (
     AdminNormativeNormWrite,
     AdminNormativeObligationWrite,
     AdminNormativeParameterWrite,
+    AdminNormativeRulePublish,
+    AdminNormativeRuleReviewRequest,
+    AdminNormativeRuleReviewWrite,
     AdminNormativeRuleWrite,
 )
 
@@ -37,6 +40,7 @@ _PROFILE_FIELDS = (
     "tamano_empresa",
     "requiere_contabilidad",
     "requiere_declaracion_impuestos",
+    "requiere_agente_retencion",
 )
 _PARAMETER_COLUMNS = (
     "norma_legal_id,codigo,nombre,categoria,descripcion,tipo_valor,valor,unidad,fuente,"
@@ -45,7 +49,7 @@ _PARAMETER_COLUMNS = (
 _RULE_COLUMNS = (
     "obligacion_id,norma_legal_id,nombre,descripcion,tipo_contribuyente_id,"
     "estructura_societaria_id,actividad_economica_id,cluster_id,tamano_empresa,"
-    "requiere_contabilidad,requiere_declaracion_impuestos,noveno_digito_desde,"
+    "requiere_contabilidad,requiere_declaracion_impuestos,requiere_agente_retencion,noveno_digito_desde,"
     "noveno_digito_hasta,formula_fecha,formula_fecha_validada,formula_monto,"
     "formula_monto_validada,prioridad,vigente_desde,vigente_hasta,activo"
 )
@@ -55,17 +59,41 @@ _RULE_INSERT = text(
       regla_obligacion_id, obligacion_id, norma_legal_id, nombre, descripcion,
       tipo_contribuyente_id, estructura_societaria_id, actividad_economica_id,
       cluster_id, tamano_empresa, requiere_contabilidad,
-      requiere_declaracion_impuestos, noveno_digito_desde, noveno_digito_hasta,
+      requiere_declaracion_impuestos, requiere_agente_retencion,
+      noveno_digito_desde, noveno_digito_hasta,
       formula_fecha, formula_fecha_validada, formula_monto, formula_monto_validada,
-      prioridad, vigente_desde, vigente_hasta, activo, created_by, updated_by
+      prioridad, vigente_desde, vigente_hasta, activo, estado_publicacion,
+      created_by, updated_by
     ) VALUES (
       :id, :obligacion_id, :norma_legal_id, :nombre, :descripcion,
       :tipo_contribuyente_id, :estructura_societaria_id, :actividad_economica_id,
       :cluster_id, :tamano_empresa, :requiere_contabilidad,
-      :requiere_declaracion_impuestos, :noveno_digito_desde, :noveno_digito_hasta,
+      :requiere_declaracion_impuestos, :requiere_agente_retencion,
+      :noveno_digito_desde, :noveno_digito_hasta,
       :formula_fecha, :formula_fecha_validada, :formula_monto, :formula_monto_validada,
-      :prioridad, :vigente_desde, :vigente_hasta, :activo, :actor, :actor
+      :prioridad, :vigente_desde, :vigente_hasta, :activo, 'BORRADOR', :actor, :actor
     )
+    """
+)
+_RULE_DRAFT_UPDATE = text(
+    """
+    UPDATE public.regla_obligacion SET
+      obligacion_id=:obligacion_id,norma_legal_id=:norma_legal_id,nombre=:nombre,
+      descripcion=:descripcion,tipo_contribuyente_id=:tipo_contribuyente_id,
+      estructura_societaria_id=:estructura_societaria_id,
+      actividad_economica_id=:actividad_economica_id,cluster_id=:cluster_id,
+      tamano_empresa=:tamano_empresa,requiere_contabilidad=:requiere_contabilidad,
+      requiere_declaracion_impuestos=:requiere_declaracion_impuestos,
+      requiere_agente_retencion=:requiere_agente_retencion,
+      noveno_digito_desde=:noveno_digito_desde,noveno_digito_hasta=:noveno_digito_hasta,
+      formula_fecha=:formula_fecha,formula_fecha_validada=:formula_fecha_validada,
+      formula_monto=:formula_monto,formula_monto_validada=:formula_monto_validada,
+      prioridad=:prioridad,vigente_desde=:vigente_desde,vigente_hasta=:vigente_hasta,
+      activo=:activo,estado_publicacion='BORRADOR',revision_solicitada_por=NULL,
+      revision_solicitada_en=NULL,revisada_por=NULL,revisada_en=NULL,
+      revision_aprobada=false,motivo_revision=NULL,publicada_por=NULL,
+      publicada_en=NULL,motivo_publicacion=NULL,updated_by=:actor
+    WHERE regla_obligacion_id=:id RETURNING *
     """
 )
 _PARAMETER_INSERT = text(
@@ -249,9 +277,33 @@ async def list_admin_normative_catalog(session: AsyncSession) -> dict[str, objec
         .mappings()
         .all()
     )
+    rules_by_obligation: dict[UUID, list[Any]] = {}
+    for rule in rules:
+        rules_by_obligation.setdefault(rule["obligacion_id"], []).append(rule)
+    obligation_records: list[dict[str, Any]] = []
+    for raw_obligation in obligations:
+        obligation = dict(raw_obligation)
+        related = rules_by_obligation.get(obligation["obligacion_id"], [])
+        published_count = sum(
+            row["estado_publicacion"] == "PUBLICADA" and row["activo"] is True for row in related
+        )
+        pending_count = sum(
+            row["estado_publicacion"] in {"BORRADOR", "EN_REVISION"} and row["activo"] is True
+            for row in related
+        )
+        obligation["reglas_publicadas"] = published_count
+        obligation["reglas_pendientes"] = pending_count
+        obligation["estado_reglas"] = (
+            "PUBLICADA"
+            if published_count
+            else "PENDIENTE_REVISION"
+            if pending_count
+            else "SIN_REGLA_PUBLICADA"
+        )
+        obligation_records.append(obligation)
     return {
         "norms": [_normalize_row(row, "norma_legal_id") for row in norms],
-        "obligations": [_normalize_row(row, "obligacion_id") for row in obligations],
+        "obligations": [_normalize_row(row, "obligacion_id") for row in obligation_records],
         "rules": [_normalize_row(row, "regla_obligacion_id") for row in rules],
         "parameters": [_normalize_row(row, "parametro_normativo_id") for row in parameters],
         "audits": [_to_json(dict(row)) for row in audits],
@@ -667,9 +719,13 @@ def _rule_values(payload: AdminNormativeRuleWrite) -> dict[str, Any]:
         **{field: getattr(payload, field) for field in _PROFILE_FIELDS},
         "noveno_digito_desde": payload.noveno_digito_desde,
         "noveno_digito_hasta": payload.noveno_digito_hasta,
-        "formula_fecha": payload.formula_fecha.strip() if payload.formula_fecha else None,
+        "formula_fecha": payload.formula_fecha.strip()
+        if payload.formula_fecha and payload.formula_fecha.strip()
+        else None,
         "formula_fecha_validada": False,
-        "formula_monto": payload.formula_monto.strip() if payload.formula_monto else None,
+        "formula_monto": payload.formula_monto.strip()
+        if payload.formula_monto and payload.formula_monto.strip()
+        else None,
         "formula_monto_validada": False,
         "prioridad": payload.prioridad,
         "vigente_desde": payload.vigente_desde,
@@ -703,6 +759,71 @@ def _rule_conditions_overlap(
     )
 
 
+def _rule_conditions_identical(left: Any, right: dict[str, Any]) -> bool:
+    return (
+        all(left[field] == right[field] for field in _PROFILE_FIELDS)
+        and left["noveno_digito_desde"] == right["noveno_digito_desde"]
+        and left["noveno_digito_hasta"] == right["noveno_digito_hasta"]
+        and left["prioridad"] == right["prioridad"]
+    )
+
+
+_RULE_AUDIT_FIELDS = tuple(_RULE_COLUMNS.split(",")) + (
+    "estado_publicacion",
+    "revision_solicitada_por",
+    "revision_solicitada_en",
+    "revisada_por",
+    "revisada_en",
+    "revision_aprobada",
+    "motivo_revision",
+    "publicada_por",
+    "publicada_en",
+    "motivo_publicacion",
+    "created_by",
+    "updated_by",
+)
+
+
+def _rule_audit_snapshot(row: Any) -> dict[str, Any]:
+    values = dict(row)
+    return _snapshot({key: values[key] for key in _RULE_AUDIT_FIELDS if key in values})
+
+
+def _publication_predecessor(rows: list[Any], values: dict[str, Any]) -> dict[str, Any] | None:
+    """Find a contiguous published predecessor or reject ambiguity and gaps."""
+    start = values["vigente_desde"]
+    earlier: list[dict[str, Any]] = []
+    for raw_row in rows:
+        row = dict(raw_row)
+        if row.get("estado_publicacion") != "PUBLICADA" or row.get("activo") is not True:
+            continue
+        identical = _rule_conditions_identical(row, values)
+        if identical:
+            if row["vigente_desde"] >= start:
+                raise ConflictError(
+                    "ADMIN_NORMATIVE_VERSION_ORDER_INVALID",
+                    "La regla publicada debe tener una vigencia posterior a la versión anterior.",
+                )
+            earlier.append(row)
+        elif _rule_conditions_overlap(row, values, start, values["vigente_hasta"]):
+            raise ConflictError(
+                "ADMIN_NORMATIVE_RULE_OVERLAP",
+                "La publicación se solapa con otra regla de prioridad y criterios compatibles.",
+            )
+
+    if not earlier:
+        return None
+    previous = max(earlier, key=lambda row: row["vigente_desde"] or date.min)
+    previous_end = previous["vigente_hasta"]
+    required_end = start - timedelta(days=1)
+    if previous_end is not None and previous_end < required_end:
+        raise ConflictError(
+            "ADMIN_NORMATIVE_RULE_GAP",
+            "La regla dejaría días sin cobertura. Revisa la vigencia anterior antes de publicar.",
+        )
+    return previous
+
+
 async def _lock_rule_bucket(session: AsyncSession, obligation_id: UUID) -> None:
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:bucket,0))"),
@@ -710,8 +831,8 @@ async def _lock_rule_bucket(session: AsyncSession, obligation_id: UUID) -> None:
     )
 
 
-async def _save_rule_version(
-    session: AsyncSession, values: dict[str, Any], *, actor_id: UUID, rule_id: UUID | None = None
+async def _create_rule_draft(
+    session: AsyncSession, values: dict[str, Any], *, actor_id: UUID
 ) -> tuple[UUID, dict[str, Any]]:
     await _future_date(session, values["vigente_desde"])
     await _lock_rule_bucket(session, values["obligacion_id"])
@@ -720,88 +841,64 @@ async def _save_rule_version(
         {"id": values["obligacion_id"]},
     )
     await _validate_rule_relations(session, AdminNormativeRuleWrite.model_validate(values))
-    rows = (
-        (
-            await session.execute(
-                text(
-                    "SELECT * FROM public.regla_obligacion WHERE obligacion_id=:id AND activo "
-                    "ORDER BY vigente_desde DESC NULLS FIRST FOR UPDATE"
-                ),
-                {"id": values["obligacion_id"]},
-            )
-        )
-        .mappings()
-        .all()
-    )
-    previous = None
-    for row in rows:
-        if rule_id is not None and row["regla_obligacion_id"] == rule_id:
-            previous = row
-            continue
-        if not _rule_conditions_overlap(
-            row, values, values["vigente_desde"], values["vigente_hasta"]
-        ):
-            continue
-        matching = (
-            all(row[field] == values[field] for field in _PROFILE_FIELDS)
-            and row["noveno_digito_desde"] == values["noveno_digito_desde"]
-            and row["noveno_digito_hasta"] == values["noveno_digito_hasta"]
-            and row["prioridad"] == values["prioridad"]
-        )
-        if not matching or (
-            row["vigente_desde"] is not None and row["vigente_desde"] >= values["vigente_desde"]
-        ):
-            raise ConflictError(
-                "ADMIN_NORMATIVE_RULE_OVERLAP",
-                "La regla se solapa con otra regla de igual prioridad y condiciones compatibles.",
-            )
-        if previous is None or (row["vigente_desde"] or date.min) > (
-            previous["vigente_desde"] or date.min
-        ):
-            previous = row
-    if previous is not None and (
-        previous["vigente_hasta"] is None or previous["vigente_hasta"] >= values["vigente_desde"]
-    ):
-        prior_end = values["vigente_desde"] - timedelta(days=1)
-        before_previous = {key: previous[key] for key in _RULE_COLUMNS.split(",")}
-        await session.execute(
-            text(
-                "UPDATE public.regla_obligacion SET vigente_hasta=:end,updated_by=:actor "
-                "WHERE regla_obligacion_id=:id"
-            ),
-            {"id": previous["regla_obligacion_id"], "end": prior_end, "actor": actor_id},
-        )
-        after_previous = dict(before_previous) | {"vigente_hasta": prior_end}
-        await record_change(
-            session,
-            table="regla_obligacion",
-            record_id=previous["regla_obligacion_id"],
-            action="UPDATE",
-            before=_snapshot(before_previous),
-            after=_snapshot(after_previous),
-            actor_id=actor_id,
-        )
     created_id = uuid4()
     params = {field: values[field] for field in _RULE_COLUMNS.split(",")}
     params.update({"id": created_id, "actor": actor_id})
     await session.execute(_RULE_INSERT, params)
+    after = values | {
+        "estado_publicacion": "BORRADOR",
+        "created_by": actor_id,
+        "updated_by": actor_id,
+    }
     await record_change(
         session,
         table="regla_obligacion",
         record_id=created_id,
         action="INSERT",
-        after=_snapshot(values),
+        after=_snapshot(after),
         actor_id=actor_id,
     )
     return created_id, values
+
+
+async def _update_rule_draft(
+    session: AsyncSession,
+    row: Any,
+    values: dict[str, Any],
+    *,
+    actor_id: UUID,
+) -> dict[str, Any]:
+    await _future_date(session, values["vigente_desde"])
+    await _lock_rule_bucket(session, values["obligacion_id"])
+    await _validate_rule_relations(session, AdminNormativeRuleWrite.model_validate(values))
+    updated = (
+        (
+            await session.execute(
+                _RULE_DRAFT_UPDATE,
+                values | {"actor": actor_id, "id": row["regla_obligacion_id"]},
+            )
+        )
+        .mappings()
+        .one()
+    )
+    await record_change(
+        session,
+        table="regla_obligacion",
+        record_id=row["regla_obligacion_id"],
+        action="UPDATE",
+        before=_rule_audit_snapshot(row),
+        after=_rule_audit_snapshot(updated),
+        actor_id=actor_id,
+    )
+    return _normalize_row(updated, "regla_obligacion_id")
 
 
 async def create_admin_normative_rule(
     session: AsyncSession, payload: AdminNormativeRuleWrite, *, actor_id: UUID
 ) -> dict[str, Any]:
     values = _rule_values(payload)
-    rule_id, saved = await _save_rule_version(session, values, actor_id=actor_id)
-    return {"id": str(rule_id), **_snapshot(saved)}
+    rule_id, saved = await _create_rule_draft(session, values, actor_id=actor_id)
+    return {"id": str(rule_id), **_snapshot(saved), "estado_publicacion": "BORRADOR"}
 
 
 async def update_admin_normative_rule(
@@ -826,18 +923,287 @@ async def update_admin_normative_rule(
             "ADMIN_NORMATIVE_RULE_OBLIGATION_IMMUTABLE",
             "Una versión de regla no puede cambiar de obligación.",
         )
-    if (
-        row["activo"]
-        and row["vigente_desde"] is not None
-        and payload.vigente_desde <= row["vigente_desde"]
-    ):
+    values = _rule_values(payload)
+    state = row["estado_publicacion"]
+    if state == "BORRADOR":
+        return await _update_rule_draft(session, row, values, actor_id=actor_id)
+    if state != "PUBLICADA":
+        raise ConflictError(
+            "ADMIN_NORMATIVE_RULE_REVIEW_IN_PROGRESS",
+            "La regla está en revisión. Finaliza o devuelve esa revisión antes de crear "
+            "otra versión.",
+        )
+    if row["vigente_desde"] is not None and payload.vigente_desde <= row["vigente_desde"]:
         raise ConflictError(
             "ADMIN_NORMATIVE_VERSION_ORDER_INVALID",
-            "La nueva versión de regla debe iniciar después de la versión existente.",
+            "La nueva versión de regla debe iniciar después de la versión publicada.",
         )
-    values = _rule_values(payload)
-    new_id, saved = await _save_rule_version(session, values, actor_id=actor_id, rule_id=rule_id)
-    return {"id": str(new_id), **_snapshot(saved)}
+    new_id, saved = await _create_rule_draft(session, values, actor_id=actor_id)
+    return {"id": str(new_id), **_snapshot(saved), "estado_publicacion": "BORRADOR"}
+
+
+async def _get_rule_for_update(session: AsyncSession, rule_id: UUID) -> Any:
+    row = (
+        (
+            await session.execute(
+                text(
+                    "SELECT * FROM public.regla_obligacion WHERE regla_obligacion_id=:id FOR UPDATE"
+                ),
+                {"id": rule_id},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise NotFoundError("ADMIN_NORMATIVE_RULE_NOT_FOUND", "No encontramos la regla solicitada.")
+    return row
+
+
+async def submit_admin_normative_rule_for_review(
+    session: AsyncSession,
+    rule_id: UUID,
+    payload: AdminNormativeRuleReviewRequest,
+    *,
+    actor_id: UUID,
+) -> dict[str, Any]:
+    row = await _get_rule_for_update(session, rule_id)
+    if row["estado_publicacion"] != "BORRADOR":
+        raise ConflictError(
+            "ADMIN_NORMATIVE_RULE_STATE_INVALID",
+            "Solo se puede enviar a revisión una regla guardada como borrador.",
+        )
+    if not row["activo"]:
+        raise UnprocessableError(
+            "ADMIN_NORMATIVE_RULE_INACTIVE",
+            "Activa la regla antes de enviarla a revisión.",
+            field_errors={"activo": ["Una regla inactiva no puede pasar a revisión."]},
+        )
+    updated = (
+        (
+            await session.execute(
+                text(
+                    "UPDATE public.regla_obligacion SET estado_publicacion='EN_REVISION',"
+                    "revision_solicitada_por=:actor,revision_solicitada_en=now(),"
+                    "revisada_por=NULL,revisada_en=NULL,revision_aprobada=false,"
+                    "motivo_revision=:reason,formula_fecha_validada=false,"
+                    "formula_monto_validada=false,updated_by=:actor "
+                    "WHERE regla_obligacion_id=:id RETURNING *"
+                ),
+                {"actor": actor_id, "reason": payload.motivo, "id": rule_id},
+            )
+        )
+        .mappings()
+        .one()
+    )
+    await record_change(
+        session,
+        table="regla_obligacion",
+        record_id=rule_id,
+        action="UPDATE",
+        before=_rule_audit_snapshot(row),
+        after=_rule_audit_snapshot(updated),
+        actor_id=actor_id,
+    )
+    return _normalize_row(updated, "regla_obligacion_id")
+
+
+async def review_admin_normative_rule(
+    session: AsyncSession,
+    rule_id: UUID,
+    payload: AdminNormativeRuleReviewWrite,
+    *,
+    actor_id: UUID,
+) -> dict[str, Any]:
+    row = await _get_rule_for_update(session, rule_id)
+    if row["estado_publicacion"] != "EN_REVISION":
+        raise ConflictError(
+            "ADMIN_NORMATIVE_RULE_STATE_INVALID",
+            "Solo se puede resolver una regla que está en revisión.",
+        )
+    errors: dict[str, list[str]] = {}
+    if payload.decision == "APROBAR":
+        if row["formula_fecha"] and not payload.formula_fecha_validada:
+            errors["formula_fecha_validada"] = [
+                "Debes confirmar la revisión de la fórmula de fecha."
+            ]
+        if row["formula_monto"] and not payload.formula_monto_validada:
+            errors["formula_monto_validada"] = [
+                "Debes confirmar la revisión de la fórmula de monto."
+            ]
+    if errors:
+        raise UnprocessableError(
+            "ADMIN_NORMATIVE_FORMULA_REVIEW_REQUIRED",
+            "Revisa por separado cada fórmula antes de aprobar la regla.",
+            field_errors=errors,
+        )
+
+    approved = payload.decision == "APROBAR"
+    updated = (
+        (
+            await session.execute(
+                text(
+                    "UPDATE public.regla_obligacion SET estado_publicacion=:state,"
+                    "revisada_por=:actor,revisada_en=now(),revision_aprobada=:approved,"
+                    "motivo_revision=:reason,formula_fecha_validada=:date_valid,"
+                    "formula_monto_validada=:amount_valid,updated_by=:actor "
+                    "WHERE regla_obligacion_id=:id RETURNING *"
+                ),
+                {
+                    "state": "EN_REVISION" if approved else "BORRADOR",
+                    "actor": actor_id,
+                    "approved": approved,
+                    "reason": payload.motivo,
+                    "date_valid": bool(row["formula_fecha"] and payload.formula_fecha_validada),
+                    "amount_valid": bool(row["formula_monto"] and payload.formula_monto_validada),
+                    "id": rule_id,
+                },
+            )
+        )
+        .mappings()
+        .one()
+    )
+    await record_change(
+        session,
+        table="regla_obligacion",
+        record_id=rule_id,
+        action="UPDATE",
+        before=_rule_audit_snapshot(row),
+        after=_rule_audit_snapshot(updated),
+        actor_id=actor_id,
+    )
+    return _normalize_row(updated, "regla_obligacion_id")
+
+
+async def publish_admin_normative_rule(
+    session: AsyncSession,
+    rule_id: UUID,
+    payload: AdminNormativeRulePublish,
+    *,
+    actor_id: UUID,
+) -> dict[str, Any]:
+    row = await _get_rule_for_update(session, rule_id)
+    if row["estado_publicacion"] != "EN_REVISION" or not row["revision_aprobada"]:
+        raise ConflictError(
+            "ADMIN_NORMATIVE_RULE_NOT_REVIEWED",
+            "La regla necesita una revisión aprobada antes de publicarse.",
+        )
+    if not row["activo"]:
+        raise UnprocessableError(
+            "ADMIN_NORMATIVE_RULE_INACTIVE",
+            "Activa la regla antes de publicarla.",
+            field_errors={"activo": ["Una regla inactiva no puede publicarse."]},
+        )
+    await _future_date(session, row["vigente_desde"])
+    source_id = row["norma_legal_id"]
+    source = None
+    if source_id is not None:
+        source = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT estado,url_fuente,fecha_vigencia FROM public.norma_legal "
+                        "WHERE norma_legal_id=:id FOR SHARE"
+                    ),
+                    {"id": source_id},
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+    parsed_source = urlparse(str(source["url_fuente"] or "")) if source else None
+    if (
+        source is None
+        or source["estado"] != "VIGENTE"
+        or parsed_source is None
+        or parsed_source.scheme != "https"
+        or not parsed_source.netloc
+        or source["fecha_vigencia"] is None
+        or source["fecha_vigencia"] > row["vigente_desde"]
+    ):
+        raise UnprocessableError(
+            "ADMIN_NORMATIVE_RULE_SOURCE_REQUIRED",
+            "Vincula una norma publicada con fuente segura y vigente para la fecha de la regla.",
+            field_errors={
+                "norma_legal_id": ["Selecciona una norma vigente y aplicable a esta fecha."]
+            },
+        )
+
+    await _lock_rule_bucket(session, row["obligacion_id"])
+    await session.execute(
+        text("SELECT obligacion_id FROM public.obligacion WHERE obligacion_id=:id FOR UPDATE"),
+        {"id": row["obligacion_id"]},
+    )
+    active_rows = (
+        (
+            await session.execute(
+                text(
+                    "SELECT * FROM public.regla_obligacion WHERE obligacion_id=:id "
+                    "AND activo ORDER BY vigente_desde DESC FOR UPDATE"
+                ),
+                {"id": row["obligacion_id"]},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    previous = _publication_predecessor(list(active_rows), dict(row))
+    if previous is not None:
+        previous_end = row["vigente_desde"] - timedelta(days=1)
+        if previous["vigente_hasta"] != previous_end:
+            before_previous = dict(previous)
+            closed = (
+                (
+                    await session.execute(
+                        text(
+                            "UPDATE public.regla_obligacion "
+                            "SET vigente_hasta=:end,updated_by=:actor "
+                            "WHERE regla_obligacion_id=:id RETURNING *"
+                        ),
+                        {
+                            "id": previous["regla_obligacion_id"],
+                            "end": previous_end,
+                            "actor": actor_id,
+                        },
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            await record_change(
+                session,
+                table="regla_obligacion",
+                record_id=previous["regla_obligacion_id"],
+                action="UPDATE",
+                before=_rule_audit_snapshot(before_previous),
+                after=_rule_audit_snapshot(closed),
+                actor_id=actor_id,
+            )
+
+    published = (
+        (
+            await session.execute(
+                text(
+                    "UPDATE public.regla_obligacion SET estado_publicacion='PUBLICADA',"
+                    "publicada_por=:actor,publicada_en=now(),motivo_publicacion=:reason,"
+                    "updated_by=:actor WHERE regla_obligacion_id=:id RETURNING *"
+                ),
+                {"actor": actor_id, "reason": payload.motivo, "id": rule_id},
+            )
+        )
+        .mappings()
+        .one()
+    )
+    await record_change(
+        session,
+        table="regla_obligacion",
+        record_id=rule_id,
+        action="UPDATE",
+        before=_rule_audit_snapshot(row),
+        after=_rule_audit_snapshot(published),
+        actor_id=actor_id,
+    )
+    return _normalize_row(published, "regla_obligacion_id")
 
 
 def _parameter_values(payload: AdminNormativeParameterWrite) -> dict[str, Any]:

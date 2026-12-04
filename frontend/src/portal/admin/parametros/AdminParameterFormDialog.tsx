@@ -78,7 +78,7 @@ function Field({ field, value, data, error, id, onChange }: {
     const options = field.optionsFrom
       ? relationOptions(data, field.optionsFrom, field.labelKey)
       : fieldOptions(field.options)
-    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><EtiquetaCampo field={field} id={id} /><select id={id} required={field.required} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>{field.nullable ? <option value="">Sin relación</option> : <option value="">Seleccionar</option>}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
+    return <div className={field.full ? 'form-field md:col-span-2' : 'form-field'}><EtiquetaCampo field={field} id={id} /><select id={id} required={field.required} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>{field.nullable ? <option value="">{field.nullableLabel ?? 'Sin relación'}</option> : <option value="">Seleccionar</option>}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error ? <p id={errorId} role="alert">{error}</p> : null}</div>
   }
   if (field.type === 'textarea' || field.type === 'json') {
     const shown = field.type === 'json' && typeof value === 'object' && value !== null
@@ -138,6 +138,7 @@ export function AdminParameterFormDialog({
       if (field.type === 'json' && typeof value === 'string') {
         try { value = value.trim() ? JSON.parse(value) : null } catch { nextErrors[field.key] = `${field.label} debe contener JSON válido.` }
       }
+      if (field.valueAs === 'boolean' && value !== '') value = value === 'true'
       if (field.nullable && value === '') value = null
       nextValues[field.key] = value
     }

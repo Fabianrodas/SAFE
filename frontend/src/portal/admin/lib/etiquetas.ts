@@ -5,6 +5,10 @@
  */
 const ETIQUETAS: Record<string, string> = {
   EN_REVISION: 'En revisión',
+  BORRADOR: 'Borrador',
+  PUBLICADA: 'Publicada',
+  PENDIENTE_REVISION: 'Pendiente de revisión',
+  SIN_REGLA_PUBLICADA: 'Sin regla publicada',
   REVISION: 'Revisión',
   PRUEBA: 'En prueba',
   SIN_SUSCRIPCION: 'Sin suscripción',

@@ -222,13 +222,37 @@ async def test_admin_normative_rules_create_future_versions_and_reject_overlaps(
     assert isinstance(today, date) and obligation_id is not None
     first_start = today + timedelta(days=3)
     next_start = today + timedelta(days=18)
-    first_id: UUID | None = None
-    next_id: UUID | None = None
+    third_start = today + timedelta(days=33)
+    norm_id: UUID | None = None
+    rule_ids: list[UUID] = []
     try:
         async with api_client(settings) as admin:
             csrf = await _login_admin(admin, email, secret)
+            await db_session.execute(
+                text(
+                    "UPDATE public.sesion_usuario SET admin_step_up_at=now() WHERE usuario_id=:id"
+                ),
+                {"id": admin_id},
+            )
+            await db_session.commit()
+            norm = await admin.post(
+                f"{_CATALOG}/norms",
+                json={
+                    "nombre": "Norma de prueba para versiones",
+                    "tipo": "RESOLUCION",
+                    "institucion": "SRI",
+                    "url_fuente": "https://www.sri.gob.ec/normativa",
+                    "fecha_publicacion": today.isoformat(),
+                    "fecha_vigencia": today.isoformat(),
+                    "estado": "VIGENTE",
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert norm.status_code == 201, norm.text
+            norm_id = UUID(norm.json()["id"])
             payload = {
                 "obligacion_id": str(obligation_id),
+                "norma_legal_id": str(norm_id),
                 "nombre": "Regla de noveno dígito",
                 "descripcion": "Calendario de vencimientos de prueba.",
                 "noveno_digito_desde": 0,
@@ -244,64 +268,246 @@ async def test_admin_normative_rules_create_future_versions_and_reject_overlaps(
             )
             assert first.status_code == 201, first.text
             first_id = UUID(first.json()["id"])
-            second = await admin.post(
-                f"{_CATALOG}/rules",
-                json={**payload, "vigente_desde": next_start.isoformat()},
+            rule_ids.append(first_id)
+            assert first.json()["estado_publicacion"] == "BORRADOR"
+
+            review_request = await admin.post(
+                f"{_CATALOG}/rules/{first_id}/submit-review",
+                json={"motivo": "Confirmar la fuente y el criterio tributario"},
                 headers={"X-CSRF-Token": csrf},
             )
-            assert second.status_code == 201, second.text
-            next_id = UUID(second.json()["id"])
-            overlap = await admin.post(
-                f"{_CATALOG}/rules",
-                json={**payload, "vigente_desde": first_start.isoformat()},
+            assert review_request.status_code == 200, review_request.text
+            assert review_request.json()["estado_publicacion"] == "EN_REVISION"
+            missing_amount_review = await admin.post(
+                f"{_CATALOG}/rules/{first_id}/review",
+                json={
+                    "decision": "APROBAR",
+                    "formula_fecha_validada": True,
+                    "formula_monto_validada": False,
+                    "motivo": "La fórmula de monto aún debe comprobarse",
+                },
                 headers={"X-CSRF-Token": csrf},
             )
             reviewed = await admin.post(
-                f"{_CATALOG}/rules",
+                f"{_CATALOG}/rules/{first_id}/review",
                 json={
-                    **payload,
-                    "nombre": "Intento de aprobar fórmula",
+                    "decision": "APROBAR",
                     "formula_fecha_validada": True,
-                    "vigente_desde": (today + timedelta(days=25)).isoformat(),
+                    "formula_monto_validada": True,
+                    "motivo": "Se validaron por separado fecha y monto",
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert reviewed.status_code == 200, reviewed.text
+            assert reviewed.json()["estado_publicacion"] == "EN_REVISION"
+            assert reviewed.json()["revision_aprobada"] is True
+            published = await admin.post(
+                f"{_CATALOG}/rules/{first_id}/publish",
+                json={"motivo": "Publicación aprobada para el siguiente periodo"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert published.status_code == 200, published.text
+            assert published.json()["estado_publicacion"] == "PUBLICADA"
+
+            second = await admin.put(
+                f"{_CATALOG}/rules/{first_id}",
+                json={**payload, "vigente_desde": next_start.isoformat()},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert second.status_code == 200, second.text
+            second_id = UUID(second.json()["id"])
+            rule_ids.append(second_id)
+            assert second_id != first_id
+            assert second.json()["estado_publicacion"] == "BORRADOR"
+            previous_before_publish = await db_session.scalar(
+                text(
+                    "SELECT vigente_hasta FROM public.regla_obligacion "
+                    "WHERE regla_obligacion_id=:id"
+                ),
+                {"id": first_id},
+            )
+            assert previous_before_publish is None
+
+            await admin.post(
+                f"{_CATALOG}/rules/{second_id}/submit-review",
+                json={"motivo": "Revisar la continuidad de la vigencia"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            await admin.post(
+                f"{_CATALOG}/rules/{second_id}/review",
+                json={
+                    "decision": "APROBAR",
+                    "formula_fecha_validada": True,
+                    "formula_monto_validada": True,
+                    "motivo": "Vigencia y fórmulas revisadas",
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+            second_published = await admin.post(
+                f"{_CATALOG}/rules/{second_id}/publish",
+                json={"motivo": "Publicación de la siguiente versión"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert second_published.status_code == 200, second_published.text
+
+            third = await admin.put(
+                f"{_CATALOG}/rules/{second_id}",
+                json={**payload, "vigente_desde": third_start.isoformat()},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert third.status_code == 200, third.text
+            third_id = UUID(third.json()["id"])
+            rule_ids.append(third_id)
+            await admin.post(
+                f"{_CATALOG}/rules/{third_id}/submit-review",
+                json={"motivo": "Revisar la vigencia posterior"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            await admin.post(
+                f"{_CATALOG}/rules/{third_id}/review",
+                json={
+                    "decision": "APROBAR",
+                    "formula_fecha_validada": True,
+                    "formula_monto_validada": True,
+                    "motivo": "La versión posterior está revisada",
                 },
                 headers={"X-CSRF-Token": csrf},
             )
 
+            await db_session.execute(
+                text(
+                    "UPDATE public.regla_obligacion SET vigente_hasta=:end "
+                    "WHERE regla_obligacion_id=:id"
+                ),
+                {"id": second_id, "end": third_start - timedelta(days=3)},
+            )
+            await db_session.commit()
+            gap = await admin.post(
+                f"{_CATALOG}/rules/{third_id}/publish",
+                json={"motivo": "Intento con un hueco intencional"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert gap.status_code == 409
+            assert gap.json()["error"]["code"] == "ADMIN_NORMATIVE_RULE_GAP"
+            previous_after_gap = await db_session.scalar(
+                text(
+                    "SELECT vigente_hasta FROM public.regla_obligacion "
+                    "WHERE regla_obligacion_id=:id"
+                ),
+                {"id": second_id},
+            )
+            assert previous_after_gap == third_start - timedelta(days=3)
+            await db_session.execute(
+                text(
+                    "UPDATE public.regla_obligacion SET vigente_hasta=NULL "
+                    "WHERE regla_obligacion_id=:id"
+                ),
+                {"id": second_id},
+            )
+            await db_session.commit()
+            third_published = await admin.post(
+                f"{_CATALOG}/rules/{third_id}/publish",
+                json={"motivo": "Publicación contigua después de corregir vigencia"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert third_published.status_code == 200, third_published.text
+
+            conflicting = await admin.post(
+                f"{_CATALOG}/rules",
+                json={
+                    **payload,
+                    "nombre": "Regla solapada",
+                    "requiere_contabilidad": True,
+                    "vigente_desde": (third_start + timedelta(days=8)).isoformat(),
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert conflicting.status_code == 201, conflicting.text
+            conflict_id = UUID(conflicting.json()["id"])
+            rule_ids.append(conflict_id)
+            await admin.post(
+                f"{_CATALOG}/rules/{conflict_id}/submit-review",
+                json={"motivo": "Revisar posible solapamiento"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            await admin.post(
+                f"{_CATALOG}/rules/{conflict_id}/review",
+                json={
+                    "decision": "APROBAR",
+                    "formula_fecha_validada": True,
+                    "formula_monto_validada": True,
+                    "motivo": "Criterio revisado para detectar solapamientos",
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+            overlap = await admin.post(
+                f"{_CATALOG}/rules/{conflict_id}/publish",
+                json={"motivo": "Intento de publicar una regla solapada"},
+                headers={"X-CSRF-Token": csrf},
+            )
+
+        assert missing_amount_review.status_code == 422
+        assert (
+            missing_amount_review.json()["error"]["code"]
+            == "ADMIN_NORMATIVE_FORMULA_REVIEW_REQUIRED"
+        )
+        assert missing_amount_review.json()["error"]["field_errors"] == {
+            "formula_monto_validada": ["Debes confirmar la revisión de la fórmula de monto."]
+        }
         assert overlap.status_code == 409
         assert overlap.json()["error"]["code"] == "ADMIN_NORMATIVE_RULE_OVERLAP"
-        assert reviewed.status_code == 422
-        assert reviewed.json()["error"]["code"] == "VALIDATION_ERROR"
         rows = (
             (
                 await db_session.execute(
                     text(
-                        "SELECT regla_obligacion_id,vigente_hasta,formula_fecha_validada,"
-                        "formula_monto_validada FROM public.regla_obligacion "
-                        "WHERE regla_obligacion_id IN (:first,:second) ORDER BY vigente_desde"
+                        "SELECT regla_obligacion_id,vigente_desde,vigente_hasta,estado_publicacion,"
+                        "formula_fecha_validada,formula_monto_validada,revision_solicitada_por,"
+                        "revisada_por,revision_aprobada,publicada_por,publicada_en,motivo_publicacion,"
+                        "norma_legal_id,created_by FROM public.regla_obligacion "
+                        "WHERE regla_obligacion_id IN (:first,:second,:third) "
+                        "ORDER BY vigente_desde"
                     ),
-                    {"first": first_id, "second": next_id},
+                    {"first": first_id, "second": second_id, "third": third_id},
                 )
             )
             .mappings()
             .all()
         )
-        assert len(rows) == 2
+        assert len(rows) == 3
+        assert rows[0]["vigente_desde"] == first_start
         assert rows[0]["vigente_hasta"] == next_start - timedelta(days=1)
-        assert rows[0]["formula_fecha_validada"] is False
-        assert rows[0]["formula_monto_validada"] is False
-        assert rows[1]["formula_fecha_validada"] is False
-        assert rows[1]["formula_monto_validada"] is False
+        assert rows[1]["vigente_hasta"] == third_start - timedelta(days=1)
+        assert rows[2]["vigente_desde"] == third_start
+        assert rows[2]["vigente_hasta"] is None
+        assert all(row["estado_publicacion"] == "PUBLICADA" for row in rows)
+        assert all(row["formula_fecha_validada"] is True for row in rows)
+        assert all(row["formula_monto_validada"] is True for row in rows)
+        assert all(row["revision_solicitada_por"] == admin_id for row in rows)
+        assert all(row["revisada_por"] == admin_id and row["revision_aprobada"] for row in rows)
+        assert all(row["publicada_por"] == admin_id and row["publicada_en"] for row in rows)
+        assert all(
+            row["norma_legal_id"] == norm_id and row["created_by"] == admin_id for row in rows
+        )
+        assert rows[0]["motivo_publicacion"] == "Publicación aprobada para el siguiente periodo"
     finally:
-        await db_session.execute(
-            text("DELETE FROM public.auditoria_cambio WHERE registro_id IN (:first,:second)"),
-            {"first": first_id, "second": next_id},
-        )
-        await db_session.execute(
-            text(
-                "DELETE FROM public.regla_obligacion WHERE regla_obligacion_id IN (:first,:second)"
-            ),
-            {"first": first_id, "second": next_id},
-        )
+        for rule_id in rule_ids:
+            await db_session.execute(
+                text("DELETE FROM public.auditoria_cambio WHERE registro_id=:id"),
+                {"id": str(rule_id)},
+            )
+            await db_session.execute(
+                text("DELETE FROM public.regla_obligacion WHERE regla_obligacion_id=:id"),
+                {"id": rule_id},
+            )
+        if norm_id:
+            await db_session.execute(
+                text("DELETE FROM public.auditoria_cambio WHERE registro_id=:id"),
+                {"id": str(norm_id)},
+            )
+            await db_session.execute(
+                text("DELETE FROM public.norma_legal WHERE norma_legal_id=:id"),
+                {"id": norm_id},
+            )
         await db_session.commit()
         await cleanup_user(db_session, admin_id)
 
@@ -550,6 +756,7 @@ async def test_concurrent_parameter_versions_use_a_consistent_lock_order(
                 actor_id=admin_id,
             )
         )
+        created: dict[str, object] | Exception
         try:
             created = await asyncio.wait_for(create_task, timeout=8)
         except Exception as exc:
@@ -558,6 +765,7 @@ async def test_concurrent_parameter_versions_use_a_consistent_lock_order(
             await create_session.rollback()
         else:
             await create_session.commit()
+        updated: dict[str, object] | Exception
         try:
             updated = await asyncio.wait_for(update_task, timeout=8)
         except Exception as exc:

@@ -25,6 +25,8 @@ export interface FormFieldSchema {
   optionsFrom?: ParameterEntityId | 'modules'
   labelKey?: string
   nullable?: boolean
+  nullableLabel?: string
+  valueAs?: 'boolean'
   defaultValue?: unknown
 }
 
@@ -72,7 +74,7 @@ const obligations: ParameterEntitySchema = {
   id:'obligations', title:'Obligaciones', singular:'obligación', description:'Obligaciones tributarias, laborales, societarias y municipales.', searchKeys:['codigo','nombre','institucion','categoria'],
   columns:[
     {key:'codigo',label:'Código'}, {key:'nombre',label:'Obligación',secondaryKey:'descripcion'}, {key:'categoria',label:'Categoría'}, {key:'institucion',label:'Institución'},
-    {key:'periodicidad',label:'Periodicidad'}, {key:'usa_noveno_digito',label:'Noveno dígito',type:'boolean'}, {key:'permite_monto_estimado',label:'Monto estimado',type:'boolean'}, {key:'activo',label:'Estado',type:'status'},
+    {key:'periodicidad',label:'Periodicidad'}, {key:'usa_noveno_digito',label:'Noveno dígito',type:'boolean'}, {key:'permite_monto_estimado',label:'Monto estimado',type:'boolean'}, {key:'estado_reglas',label:'Reglas de cálculo',type:'status'}, {key:'activo',label:'Obligación activa',type:'status'},
   ],
   fields:[
     {key:'codigo',label:'Código',required:true}, {key:'nombre',label:'Nombre',required:true}, {key:'categoria',label:'Categoría',type:'select',options:['TRIBUTARIA','LABORAL','SOCIETARIA','MUNICIPAL'],defaultValue:'TRIBUTARIA'},
@@ -87,15 +89,18 @@ const obligationRules: ParameterEntitySchema = {
   columns:[
     {key:'nombre',label:'Regla',secondaryKey:'descripcion'}, {key:'obligacion_id',label:'Obligación',type:'relation',relationTo:'obligations',labelKey:'nombre'},
     {key:'norma_legal_id',label:'Norma',type:'relation',relationTo:'norms',labelKey:'nombre'}, {key:'tipo_contribuyente_id',label:'Contribuyente',type:'relation',relationTo:'taxpayerTypes',labelKey:'nombre'},
-    {key:'prioridad',label:'Prioridad',type:'number'}, {key:'vigente_desde',label:'Desde',type:'date'}, {key:'activo',label:'Estado',type:'status'},
+    {key:'prioridad',label:'Prioridad',type:'number'}, {key:'vigente_desde',label:'Desde',type:'date'}, {key:'estado_publicacion',label:'Publicación',type:'status'}, {key:'activo',label:'Activa',type:'status'},
   ],
   fields:[
     {key:'obligacion_id',label:'Obligación',type:'select',optionsFrom:'obligations',labelKey:'nombre',required:true}, {key:'norma_legal_id',label:'Norma legal',type:'select',optionsFrom:'norms',labelKey:'nombre',nullable:true},
     {key:'nombre',label:'Nombre',required:true}, {key:'descripcion',label:'Descripción',type:'textarea',full:true}, {key:'tipo_contribuyente_id',label:'Tipo de contribuyente',type:'select',optionsFrom:'taxpayerTypes',labelKey:'nombre',nullable:true},
     {key:'estructura_societaria_id',label:'Estructura societaria',type:'select',optionsFrom:'corporateStructures',labelKey:'nombre',nullable:true}, {key:'actividad_economica_id',label:'Actividad económica',type:'select',optionsFrom:'economicActivities',labelKey:'nombre',nullable:true},
     {key:'cluster_id',label:'Cluster',type:'select',optionsFrom:'industryClusters',labelKey:'nombre',nullable:true}, {key:'tamano_empresa',label:'Tamaño de empresa',type:'select',options:COMPANY_SIZE_OPTIONS,nullable:true},
-    {key:'noveno_digito_desde',label:'Noveno dígito desde',type:'number'}, {key:'noveno_digito_hasta',label:'Noveno dígito hasta',type:'number'}, {key:'requiere_contabilidad',label:'Requiere contabilidad',type:'checkbox'},
-    {key:'requiere_declaracion_impuestos',label:'Requiere declaración de impuestos',type:'checkbox'}, {key:'formula_fecha',label:'Fórmula de fecha',type:'textarea',full:true},
+    {key:'noveno_digito_desde',label:'Noveno dígito desde',type:'number'}, {key:'noveno_digito_hasta',label:'Noveno dígito hasta',type:'number'},
+    {key:'requiere_contabilidad',label:'Requiere contabilidad',type:'select',options:[{value:'true',label:'Sí'},{value:'false',label:'No'}],nullable:true,nullableLabel:'Cualquiera',valueAs:'boolean'},
+    {key:'requiere_declaracion_impuestos',label:'Requiere declaración de impuestos',type:'select',options:[{value:'true',label:'Sí'},{value:'false',label:'No'}],nullable:true,nullableLabel:'Cualquiera',valueAs:'boolean'},
+    {key:'requiere_agente_retencion',label:'Requiere agente de retención',type:'select',options:[{value:'true',label:'Sí'},{value:'false',label:'No'}],nullable:true,nullableLabel:'Cualquiera',valueAs:'boolean'},
+    {key:'formula_fecha',label:'Fórmula de fecha',type:'textarea',full:true},
     {key:'formula_monto',label:'Fórmula de monto',type:'textarea',full:true},
     {key:'prioridad',label:'Prioridad',type:'number',defaultValue:1}, {key:'vigente_desde',label:'Vigente desde',type:'date',required:true}, {key:'vigente_hasta',label:'Vigente hasta',type:'date',nullable:true}, {key:'activo',label:'Activo',type:'checkbox',defaultValue:true},
   ],

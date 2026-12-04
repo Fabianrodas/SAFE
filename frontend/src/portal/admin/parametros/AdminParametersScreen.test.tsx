@@ -12,7 +12,10 @@ import {
   updateAdminFinancialRecord,
   createAdminNormativeRecord,
   getAdminNormativeCatalog,
+  publishAdminNormativeRule,
+  reviewAdminNormativeRule,
   stepUpAdminAuthorization,
+  submitAdminNormativeRuleReview,
   updateAdminSimulationRecord,
 } from '@/api/public'
 import { AdminParametersScreen } from './AdminParametersScreen'
@@ -34,7 +37,10 @@ vi.mock('@/api/public', async (importOriginal) => {
     updateAdminSimulationRecord: vi.fn(),
     createAdminNormativeRecord: vi.fn(),
     getAdminNormativeCatalog: vi.fn(),
+    publishAdminNormativeRule: vi.fn(),
+    reviewAdminNormativeRule: vi.fn(),
     stepUpAdminAuthorization: vi.fn(),
+    submitAdminNormativeRuleReview: vi.fn(),
     updateAdminNormativeRecord: vi.fn(),
     getAdminAuthorization: authorizationApi.getAdminAuthorization,
   }
@@ -453,6 +459,131 @@ describe('AdminParametersScreen', () => {
     )
     expect(await screen.findByText('Obligación de prueba UI')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows draft rule status and submits it to review with step-up authorization', async () => {
+    const draft = {
+      id: 'rule-draft-1', obligacion_id: 'obligation-1', nombre: 'IVA de ejemplo',
+      descripcion: 'Regla para contribuyentes que declaran IVA', prioridad: 1,
+      vigente_desde: '2026-11-01', vigente_hasta: null, activo: true,
+      estado_publicacion: 'BORRADOR', formula_fecha: 'SRI_NOVENO_DIGITO', formula_monto: null,
+      requiere_contabilidad: null, requiere_declaracion_impuestos: true, requiere_agente_retencion: null,
+    }
+    const inReview = { ...draft, estado_publicacion: 'EN_REVISION' }
+    vi.mocked(getAdminNormativeCatalog)
+      .mockResolvedValueOnce({ ...emptyCatalog, rules: [draft] })
+      .mockResolvedValueOnce({ ...emptyCatalog, rules: [inReview] })
+    vi.mocked(submitAdminNormativeRuleReview).mockResolvedValue(inReview)
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2026-10-02T18:00:00Z',
+    })
+    authorizationApi.getAdminAuthorization.mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: null,
+    })
+    const user = userEvent.setup()
+    renderScreen()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Reglas de obligación')
+
+    const row = await screen.findByRole('row', { name: /IVA de ejemplo/ })
+    expect(within(row).getByText('Borrador')).toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: 'Editar borrador de regla de obligación' }))
+    const editDialog = screen.getByRole('dialog', { name: 'Editar borrador de regla de obligación' })
+    expect(within(editDialog).getByLabelText('Vigente desde')).toHaveValue('2026-11-01')
+    await user.click(within(editDialog).getByRole('button', { name: 'Cancelar' }))
+    await user.click(within(row).getByRole('button', { name: 'Enviar regla a revisión' }))
+    const dialog = screen.getByRole('dialog', { name: 'Enviar regla a revisión' })
+    await user.type(within(dialog).getByLabelText('Qué debe revisarse'), 'Confirmar fuente normativa y fórmula vigente')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar a revisión' }))
+
+    await waitFor(() => expect(submitAdminNormativeRuleReview).toHaveBeenCalledWith('rule-draft-1', {
+      motivo: 'Confirmar fuente normativa y fórmula vigente',
+    }))
+    expect(stepUpAdminAuthorization).toHaveBeenCalledWith('123456')
+    expect(await screen.findByText('En revisión')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enviar regla a revisión' })).not.toBeInTheDocument()
+  })
+
+  it('reviews formulas separately and publishes a rule only after approval', async () => {
+    const draft = {
+      id: 'rule-workflow-1', obligacion_id: 'obligation-1', nombre: 'Regla con fecha',
+      descripcion: 'Versión para revisar', prioridad: 1, vigente_desde: '2027-01-01',
+      vigente_hasta: null, activo: true, estado_publicacion: 'BORRADOR',
+      formula_fecha: 'FECHA_SEGUN_NOVENO_DIGITO(periodo, noveno_digito)', formula_monto: null,
+      requiere_contabilidad: null, requiere_declaracion_impuestos: null, requiere_agente_retencion: null,
+    }
+    const inReview = { ...draft, estado_publicacion: 'EN_REVISION' }
+    const approved = { ...inReview, revision_aprobada: true }
+    const published = { ...approved, estado_publicacion: 'PUBLICADA' }
+    vi.mocked(getAdminNormativeCatalog)
+      .mockResolvedValueOnce({ ...emptyCatalog, rules: [draft] })
+      .mockResolvedValueOnce({ ...emptyCatalog, rules: [inReview] })
+      .mockResolvedValueOnce({ ...emptyCatalog, rules: [approved] })
+      .mockResolvedValueOnce({ ...emptyCatalog, rules: [published] })
+    vi.mocked(submitAdminNormativeRuleReview).mockResolvedValue(inReview)
+    vi.mocked(reviewAdminNormativeRule).mockResolvedValue(approved)
+    vi.mocked(publishAdminNormativeRule).mockResolvedValue(published)
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2099-10-02T18:00:00Z',
+    })
+    const user = userEvent.setup()
+    renderScreen()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Reglas de obligación')
+    const row = await screen.findByRole('row', { name: /Regla con fecha/ })
+
+    await user.click(within(row).getByRole('button', { name: 'Enviar regla a revisión' }))
+    let dialog = screen.getByRole('dialog', { name: 'Enviar regla a revisión' })
+    await user.type(within(dialog).getByLabelText('Qué debe revisarse'), 'Revisar la fórmula de fecha')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar a revisión' }))
+    expect(await screen.findByText('En revisión')).toBeInTheDocument()
+
+    let currentRow = await screen.findByRole('row', { name: /Regla con fecha/ })
+    await user.click(within(currentRow).getByRole('button', { name: 'Revisar' }))
+    dialog = screen.getByRole('dialog', { name: 'Revisar regla tributaria' })
+    expect(within(dialog).getByLabelText('Confirmo que revisé la fórmula de fecha')).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Confirmo que revisé la fórmula de monto')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByLabelText('Confirmo que revisé la fórmula de fecha'))
+    await user.type(within(dialog).getByLabelText('Motivo de la decisión'), 'Fecha comprobada con el calendario')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Aprobar revisión' }))
+    await waitFor(() => expect(reviewAdminNormativeRule).toHaveBeenCalledWith('rule-workflow-1', {
+      decision: 'APROBAR', formula_fecha_validada: true, formula_monto_validada: false,
+      motivo: 'Fecha comprobada con el calendario',
+    }))
+    expect(await screen.findByRole('button', { name: 'Publicar' })).toBeInTheDocument()
+
+    currentRow = await screen.findByRole('row', { name: /Regla con fecha/ })
+    await user.click(within(currentRow).getByRole('button', { name: 'Publicar' }))
+    dialog = screen.getByRole('dialog', { name: 'Publicar regla tributaria' })
+    expect(within(dialog).queryByLabelText(/Confirmo que revisé/)).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Motivo de la decisión'), 'Publicar desde la fecha aprobada')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar regla' }))
+
+    await waitFor(() => expect(publishAdminNormativeRule).toHaveBeenCalledWith('rule-workflow-1', {
+      motivo: 'Publicar desde la fecha aprobada',
+    }))
+    currentRow = await screen.findByRole('row', { name: /Regla con fecha/ })
+    expect(within(currentRow).getByText('Publicada')).toBeInTheDocument()
+    expect(within(currentRow).queryByRole('button', { name: 'Revisar' })).not.toBeInTheDocument()
+  })
+
+  it('flags obligations that have no published application rule', async () => {
+    vi.mocked(getAdminNormativeCatalog).mockResolvedValue({
+      ...emptyCatalog,
+      obligations: [{
+        id: 'obligation-no-rule', codigo: 'NO_RULE', nombre: 'Obligación sin cobertura',
+        categoria: 'TRIBUTARIA', periodicidad: 'MENSUAL', estado_reglas: 'SIN_REGLA_PUBLICADA',
+        activo: true,
+      }],
+    })
+    const user = userEvent.setup()
+    renderScreen()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'Obligaciones')
+
+    const row = await screen.findByRole('row', { name: /Obligación sin cobertura/ })
+    expect(within(row).getByText('Sin regla publicada')).toBeInTheDocument()
   })
 
   it('shows validation and keeps the editor open when the server rejects a save', async () => {

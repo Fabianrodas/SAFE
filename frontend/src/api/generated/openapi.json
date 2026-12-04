@@ -2679,6 +2679,73 @@
         "title": "AdminNormativeParameterWrite",
         "type": "object"
       },
+      "AdminNormativeRulePublish": {
+        "additionalProperties": false,
+        "properties": {
+          "motivo": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ],
+        "title": "AdminNormativeRulePublish",
+        "type": "object"
+      },
+      "AdminNormativeRuleReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "motivo": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ],
+        "title": "AdminNormativeRuleReviewRequest",
+        "type": "object"
+      },
+      "AdminNormativeRuleReviewWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "APROBAR",
+              "DEVOLVER"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "formula_fecha_validada": {
+            "default": false,
+            "title": "Formula Fecha Validada",
+            "type": "boolean"
+          },
+          "formula_monto_validada": {
+            "default": false,
+            "title": "Formula Monto Validada",
+            "type": "boolean"
+          },
+          "motivo": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "motivo"
+        ],
+        "title": "AdminNormativeRuleReviewWrite",
+        "type": "object"
+      },
       "AdminNormativeRuleWrite": {
         "additionalProperties": false,
         "properties": {
@@ -2849,6 +2916,17 @@
             "minimum": 0.0,
             "title": "Prioridad",
             "type": "integer"
+          },
+          "requiere_agente_retencion": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requiere Agente Retencion"
           },
           "requiere_contabilidad": {
             "anyOf": [
@@ -14330,6 +14408,171 @@
           }
         },
         "summary": "Crear una nueva versión de regla",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/normative-catalog/rules/{rule_id}/publish": {
+      "post": {
+        "operationId": "post_admin_normative_rule_publish_api_v1_admin_normative_catalog_rules__rule_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminNormativeRulePublish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Admin Normative Rule Publish Api V1 Admin Normative Catalog Rules  Rule Id  Publish Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publicar una regla revisada con su vigencia",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/normative-catalog/rules/{rule_id}/review": {
+      "post": {
+        "operationId": "post_admin_normative_rule_review_api_v1_admin_normative_catalog_rules__rule_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminNormativeRuleReviewWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Admin Normative Rule Review Api V1 Admin Normative Catalog Rules  Rule Id  Review Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Aprobar una revisión de regla o devolverla a borrador",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/normative-catalog/rules/{rule_id}/submit-review": {
+      "post": {
+        "operationId": "post_admin_normative_rule_review_request_api_v1_admin_normative_catalog_rules__rule_id__submit_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminNormativeRuleReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Admin Normative Rule Review Request Api V1 Admin Normative Catalog Rules  Rule Id  Submit Review Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enviar un borrador de regla a revisión",
         "tags": [
           "admin"
         ]

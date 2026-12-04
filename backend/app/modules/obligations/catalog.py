@@ -20,7 +20,7 @@ _COMPANY_CONTEXT = text(
     " company.tipo_contribuyente_id, company.estructura_societaria_id,"
     " company.actividad_economica_id, company.cluster_id,"
     " company.tamano_empresa::text AS tamano_empresa, company.lleva_contabilidad,"
-    " company.declara_impuestos FROM public.usuario account"
+    " company.declara_impuestos,company.agente_retencion FROM public.usuario account"
     " JOIN public.rol account_role ON account_role.rol_id=account.rol_id AND account_role.activo"
     " JOIN public.empresa company ON company.usuario_id=account.usuario_id"
     " AND company.empresa_id=:company_id AND company.estado='ACTIVA'"
@@ -36,6 +36,7 @@ _CATALOG_AND_RULES = text(
     " rule.tipo_contribuyente_id,rule.estructura_societaria_id,rule.actividad_economica_id,"
     " rule.cluster_id,rule.tamano_empresa::text AS tamano_empresa,"
     " rule.requiere_contabilidad,rule.requiere_declaracion_impuestos,"
+    " rule.requiere_agente_retencion,rule.estado_publicacion,"
     " rule.noveno_digito_desde,rule.noveno_digito_hasta,rule.formula_fecha,"
     " rule.formula_fecha_validada,rule.formula_monto,rule.formula_monto_validada,"
     " rule.prioridad,rule.vigente_desde,rule.vigente_hasta,rule.activo AS rule_active"
@@ -59,6 +60,7 @@ _RULE_FIELDS = (
     "tamano_empresa",
     "requiere_contabilidad",
     "requiere_declaracion_impuestos",
+    "requiere_agente_retencion",
     "noveno_digito_desde",
     "noveno_digito_hasta",
     "formula_fecha",
@@ -83,8 +85,24 @@ def _rule_evaluation(
             "rule_id": None,
         }
 
+    pending = [
+        row
+        for row in rule_rows
+        if row.get("rule_active") is True
+        and row.get("estado_publicacion", "PUBLICADA") in {"BORRADOR", "EN_REVISION"}
+    ]
+    published = [
+        row
+        for row in rule_rows
+        if row.get("estado_publicacion", "PUBLICADA") == "PUBLICADA"
+        and row.get("rule_active") is True
+    ]
+    if not published:
+        reason = "RULE_PENDING_REVIEW" if pending else "NO_PUBLISHED_RULE"
+        return {"state": Applicability.UNDETERMINED, "reason": reason, "rule_id": None}
+
     evaluated: list[tuple[int, dict[str, Any], Any]] = []
-    for row in rule_rows:
+    for row in [*published, *pending]:
         rule = {key: row[key] for key in _RULE_FIELDS}
         rule["activo"] = row["rule_active"]
         parameters = {
@@ -106,6 +124,12 @@ def _rule_evaluation(
     candidates.sort(key=lambda item: item[0], reverse=True)
     highest_priority = candidates[0][0]
     top = [item for item in candidates if item[0] == highest_priority]
+    if any(item[1].get("estado_publicacion", "PUBLICADA") != "PUBLICADA" for item in top):
+        return {
+            "state": Applicability.UNDETERMINED,
+            "reason": "RULE_PENDING_REVIEW",
+            "rule_id": None,
+        }
     if len(top) != 1:
         return {
             "state": Applicability.UNDETERMINED,

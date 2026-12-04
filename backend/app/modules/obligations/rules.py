@@ -106,6 +106,7 @@ def evaluate_rule(
         ("tamano_empresa", "tamano_empresa"),
         ("requiere_contabilidad", "lleva_contabilidad"),
         ("requiere_declaracion_impuestos", "declara_impuestos"),
+        ("requiere_agente_retencion", "agente_retencion"),
     )
     missing_company_fields: list[str] = []
     for rule_key, company_key in predicates:

@@ -2609,6 +2609,68 @@ export async function updateAdminNormativeRecord(
   )
 }
 
+export async function submitAdminNormativeRuleReview(
+  id: string,
+  input: { motivo: string },
+): Promise<AdminNormativeRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminNormativeRecord>(
+    `/admin/normative-catalog/rules/${encodeURIComponent(id)}/submit-review`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(input),
+    },
+  )
+}
+
+export async function reviewAdminNormativeRule(
+  id: string,
+  input: {
+    decision: 'APROBAR' | 'DEVOLVER'
+    formula_fecha_validada: boolean
+    formula_monto_validada: boolean
+    motivo: string
+  },
+): Promise<AdminNormativeRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminNormativeRecord>(
+    `/admin/normative-catalog/rules/${encodeURIComponent(id)}/review`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(input),
+    },
+  )
+}
+
+export async function publishAdminNormativeRule(
+  id: string,
+  input: { motivo: string },
+): Promise<AdminNormativeRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminNormativeRecord>(
+    `/admin/normative-catalog/rules/${encodeURIComponent(id)}/publish`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(input),
+    },
+  )
+}
+
 export async function createAdminPlan(input: AdminPlanWrite): Promise<AdminPlanDto> {
   const csrfToken = await getCsrfToken()
   return request<AdminPlanDto>('/admin/plans', {

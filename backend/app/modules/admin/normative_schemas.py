@@ -50,6 +50,7 @@ class AdminNormativeRuleWrite(_NormativeWrite):
     tamano_empresa: Literal["MICRO", "PEQUENA", "MEDIANA", "GRANDE"] | None = None
     requiere_contabilidad: bool | None = None
     requiere_declaracion_impuestos: bool | None = None
+    requiere_agente_retencion: bool | None = None
     noveno_digito_desde: int | None = Field(default=None, ge=0, le=9)
     noveno_digito_hasta: int | None = Field(default=None, ge=0, le=9)
     formula_fecha: str | None = Field(default=None, max_length=2000)
@@ -60,6 +61,27 @@ class AdminNormativeRuleWrite(_NormativeWrite):
     vigente_desde: date
     vigente_hasta: date | None = None
     activo: bool = True
+
+
+class AdminNormativeRuleReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    motivo: str = Field(min_length=10, max_length=2000)
+
+
+class AdminNormativeRuleReviewWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    decision: Literal["APROBAR", "DEVOLVER"]
+    formula_fecha_validada: bool = False
+    formula_monto_validada: bool = False
+    motivo: str = Field(min_length=10, max_length=2000)
+
+
+class AdminNormativeRulePublish(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    motivo: str = Field(min_length=10, max_length=2000)
 
 
 class AdminNormativeParameterWrite(_NormativeWrite):

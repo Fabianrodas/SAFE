@@ -762,6 +762,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/normative-catalog/rules/{rule_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar una regla revisada con su vigencia */
+        post: operations["post_admin_normative_rule_publish_api_v1_admin_normative_catalog_rules__rule_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/normative-catalog/rules/{rule_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aprobar una revisión de regla o devolverla a borrador */
+        post: operations["post_admin_normative_rule_review_api_v1_admin_normative_catalog_rules__rule_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/normative-catalog/rules/{rule_id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enviar un borrador de regla a revisión */
+        post: operations["post_admin_normative_rule_review_request_api_v1_admin_normative_catalog_rules__rule_id__submit_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/operations-audit": {
         parameters: {
             query?: never;
@@ -3609,6 +3660,36 @@ export interface components {
             /** Vigente Hasta */
             vigente_hasta?: string | null;
         };
+        /** AdminNormativeRulePublish */
+        AdminNormativeRulePublish: {
+            /** Motivo */
+            motivo: string;
+        };
+        /** AdminNormativeRuleReviewRequest */
+        AdminNormativeRuleReviewRequest: {
+            /** Motivo */
+            motivo: string;
+        };
+        /** AdminNormativeRuleReviewWrite */
+        AdminNormativeRuleReviewWrite: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "APROBAR" | "DEVOLVER";
+            /**
+             * Formula Fecha Validada
+             * @default false
+             */
+            formula_fecha_validada: boolean;
+            /**
+             * Formula Monto Validada
+             * @default false
+             */
+            formula_monto_validada: boolean;
+            /** Motivo */
+            motivo: string;
+        };
         /** AdminNormativeRuleWrite */
         AdminNormativeRuleWrite: {
             /** Actividad Economica Id */
@@ -3662,6 +3743,8 @@ export interface components {
              * @default 1
              */
             prioridad: number;
+            /** Requiere Agente Retencion */
+            requiere_agente_retencion?: boolean | null;
             /** Requiere Contabilidad */
             requiere_contabilidad?: boolean | null;
             /** Requiere Declaracion Impuestos */
@@ -8396,6 +8479,117 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminNormativeRuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_admin_normative_rule_publish_api_v1_admin_normative_catalog_rules__rule_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminNormativeRulePublish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_admin_normative_rule_review_api_v1_admin_normative_catalog_rules__rule_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminNormativeRuleReviewWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_admin_normative_rule_review_request_api_v1_admin_normative_catalog_rules__rule_id__submit_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminNormativeRuleReviewRequest"];
             };
         };
         responses: {

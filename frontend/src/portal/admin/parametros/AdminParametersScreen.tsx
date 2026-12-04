@@ -9,7 +9,10 @@ import {
   getAdminFinancialCatalog,
   getAdminNormativeCatalog,
   getAdminSimulationCatalog,
+  publishAdminNormativeRule,
+  reviewAdminNormativeRule,
   stepUpAdminAuthorization,
+  submitAdminNormativeRuleReview,
   updateAdminFinancialRecord,
   updateAdminNormativeRecord,
   updateAdminSimulationRecord,
@@ -36,6 +39,7 @@ import { displayValue, formatCompanySize, formatDate } from '@/portal/admin/lib/
 import { etiqueta } from '@/portal/admin/lib/etiquetas'
 import type { AdminData, AuditRecord, EntityRecord } from '@/portal/admin/types'
 import { AdminParameterFormDialog } from './AdminParameterFormDialog'
+import { AdminRuleWorkflowDialog, type RuleWorkflowAction } from './AdminRuleWorkflowDialog'
 import { HealthMethodologyPanel } from './HealthMethodologyPanel'
 import { getCollectionKey, getParameterRows } from './parameterUtils'
 import { parameterGroups, type ColumnSchema, type ParameterEntityId, type ParameterEntitySchema } from './schemas'
@@ -94,7 +98,8 @@ function nextDatabaseVersionDate(catalog: AdminNormativeCatalog | null, entityId
     dates.push(...related.map((item) => String(item.vigente_desde ?? '')).filter(Boolean))
   } else if (entityId === 'obligationRules') {
     const related = active(catalog.rules).filter((item) =>
-      !row || (item.obligacion_id === row.obligacion_id && item.prioridad === row.prioridad),
+      item.estado_publicacion === 'PUBLICADA'
+      && (!row || (item.obligacion_id === row.obligacion_id && item.prioridad === row.prioridad)),
     )
     dates.push(...related.map((item) => String(item.vigente_desde ?? '')).filter(Boolean))
   }
@@ -164,6 +169,7 @@ export function AdminParametersScreen() {
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
   const [editing, setEditing] = useState<EntityRecord | null | undefined>()
+  const [ruleWorkflow, setRuleWorkflow] = useState<{ row: EntityRecord; action: RuleWorkflowAction } | null>(null)
   const [auditSearch, setAuditSearch] = useState('')
   const deferredAuditSearch = useDeferredValue(auditSearch)
   const [auditAction, setAuditAction] = useState('Todos')
@@ -377,8 +383,12 @@ export function AdminParametersScreen() {
     ? { vigente_desde: nextDatabaseVersionDate(normativeCatalog, schema.id) }
     : {}, [isVersionedEntity, normativeCatalog, schema.id])
   const openRecord = (record: EntityRecord) => {
+    if (schema.id === 'obligationRules' && record.estado_publicacion === 'EN_REVISION') return
     const nextVersion = nextDatabaseVersionDate(normativeCatalog, schema.id, record)
-    setEditing(isVersionedEntity ? { ...record, vigente_desde: nextVersion } : record)
+    const publishedRule = schema.id === 'obligationRules' && record.estado_publicacion === 'PUBLICADA'
+    setEditing(publishedRule || (schema.id !== 'obligationRules' && isVersionedEntity)
+      ? { ...record, vigente_desde: nextVersion }
+      : record)
   }
   const ensureAdminStepUp = async (totpCode?: string) => {
     const authorization = await getAdminAuthorization()
@@ -437,6 +447,30 @@ export function AdminParametersScreen() {
     }
     else { const key = getCollectionKey(schema.id); if (key) upsertEntity(key, record) }
     setEditing(undefined)
+  }
+  const submitRuleWorkflow = async (payload: {
+    decision?: 'APROBAR' | 'DEVOLVER'
+    formula_fecha_validada?: boolean
+    formula_monto_validada?: boolean
+    motivo: string
+    totpCode?: string
+  }) => {
+    if (!ruleWorkflow) return
+    await ensureAdminStepUp(payload.totpCode)
+    if (ruleWorkflow.action === 'request') {
+      await submitAdminNormativeRuleReview(ruleWorkflow.row.id, { motivo: payload.motivo })
+    } else if (ruleWorkflow.action === 'review' && payload.decision) {
+      await reviewAdminNormativeRule(ruleWorkflow.row.id, {
+        decision: payload.decision,
+        formula_fecha_validada: payload.formula_fecha_validada ?? false,
+        formula_monto_validada: payload.formula_monto_validada ?? false,
+        motivo: payload.motivo,
+      })
+    } else if (ruleWorkflow.action === 'publish') {
+      await publishAdminNormativeRule(ruleWorkflow.row.id, { motivo: payload.motivo })
+    }
+    setRuleWorkflow(null)
+    await reloadNormativeCatalog()
   }
   const exportRows = rows.map((row) => schema.columns.map((column) => column.type === 'relation'
     ? relationLabel(data, column.relationTo, row[column.key], column.labelKey)
@@ -507,9 +541,21 @@ export function AdminParametersScreen() {
               pageSize={7}
               itemLabel="registros configurados"
               renderActions={(row) => (
-                <AdminButton size="icon" variant="ghost" onClick={() => openRecord(row)} aria-label={isVersionedEntity ? `Nueva versión de ${schema.singular}` : `Editar ${schema.singular}`}>
-                  <Edit3 aria-hidden="true" size={16} />
-                </AdminButton>
+                <div className="admin-table-actions__group">
+                  {!(schema.id === 'obligationRules' && row.estado_publicacion === 'EN_REVISION') ? (
+                    <AdminButton size="icon" variant="ghost" onClick={() => openRecord(row)} aria-label={schema.id === 'obligationRules' && row.estado_publicacion !== 'PUBLICADA' ? `Editar borrador de ${schema.singular}` : isVersionedEntity ? `Nueva versión de ${schema.singular}` : `Editar ${schema.singular}`}>
+                      <Edit3 aria-hidden="true" size={16} />
+                    </AdminButton>
+                  ) : null}
+                  {schema.id === 'obligationRules' && row.estado_publicacion === 'BORRADOR' ? (
+                    <AdminButton size="sm" variant="secondary" onClick={() => setRuleWorkflow({ row, action: 'request' })}>Enviar regla a revisión</AdminButton>
+                  ) : null}
+                  {schema.id === 'obligationRules' && row.estado_publicacion === 'EN_REVISION' ? (
+                    <AdminButton size="sm" variant={row.revision_aprobada === true ? 'primary' : 'secondary'} onClick={() => setRuleWorkflow({ row, action: row.revision_aprobada === true ? 'publish' : 'review' })}>
+                      {row.revision_aprobada === true ? 'Publicar' : 'Revisar'}
+                    </AdminButton>
+                  ) : null}
+                </div>
               )}
               actionsLabel="Acciones"
             />
@@ -535,9 +581,19 @@ export function AdminParametersScreen() {
         data={dialogData}
         requiresStepUp={area.id === 'tax' || area.id === 'indicators' || area.id === 'simulator'}
         defaultValues={defaultValues}
-        titleOverride={isVersionedEntity && editing ? `Nueva versión de ${schema.singular}` : undefined}
+        titleOverride={schema.id === 'obligationRules' && editing && editing.estado_publicacion !== 'PUBLICADA'
+          ? `Editar borrador de ${schema.singular}`
+          : isVersionedEntity && editing ? `Nueva versión de ${schema.singular}` : undefined}
         onSave={save}
       />
+      {ruleWorkflow ? (
+        <AdminRuleWorkflowDialog
+          rule={ruleWorkflow.row as never}
+          action={ruleWorkflow.action}
+          onClose={() => setRuleWorkflow(null)}
+          onSubmit={submitRuleWorkflow}
+        />
+      ) : null}
     </>
   )
 }

@@ -75,6 +75,9 @@ from app.modules.admin.normative import (
     create_admin_normative_parameter,
     create_admin_normative_rule,
     list_admin_normative_catalog,
+    publish_admin_normative_rule,
+    review_admin_normative_rule,
+    submit_admin_normative_rule_for_review,
     update_admin_normative_norm,
     update_admin_normative_obligation,
     update_admin_normative_parameter,
@@ -84,6 +87,9 @@ from app.modules.admin.normative_schemas import (
     AdminNormativeNormWrite,
     AdminNormativeObligationWrite,
     AdminNormativeParameterWrite,
+    AdminNormativeRulePublish,
+    AdminNormativeRuleReviewRequest,
+    AdminNormativeRuleReviewWrite,
     AdminNormativeRuleWrite,
 )
 from app.modules.admin.operations import (
@@ -769,6 +775,63 @@ async def put_admin_normative_rule(
     _csrf: CsrfProtected,
 ) -> dict[str, object]:
     result = await update_admin_normative_rule(
+        uow.session, rule_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/normative-catalog/rules/{rule_id}/submit-review",
+    summary="Enviar un borrador de regla a revisión",
+)
+async def post_admin_normative_rule_review_request(
+    rule_id: UUID,
+    payload: AdminNormativeRuleReviewRequest,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await submit_admin_normative_rule_for_review(
+        uow.session, rule_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/normative-catalog/rules/{rule_id}/review",
+    summary="Aprobar una revisión de regla o devolverla a borrador",
+)
+async def post_admin_normative_rule_review(
+    rule_id: UUID,
+    payload: AdminNormativeRuleReviewWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await review_admin_normative_rule(
+        uow.session, rule_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/normative-catalog/rules/{rule_id}/publish",
+    summary="Publicar una regla revisada con su vigencia",
+)
+async def post_admin_normative_rule_publish(
+    rule_id: UUID,
+    payload: AdminNormativeRulePublish,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, object]:
+    result = await publish_admin_normative_rule(
         uow.session, rule_id, payload, actor_id=authenticated.user_id
     )
     await uow.commit()

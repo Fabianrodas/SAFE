@@ -69,6 +69,29 @@ def test_unknown_required_company_value_is_undetermined() -> None:
     assert result.reason == "MISSING_COMPANY_DATA"
 
 
+@pytest.mark.parametrize(
+    ("expected", "actual", "state"),
+    [
+        (True, True, Applicability.APPLIES),
+        (True, False, Applicability.DOES_NOT_APPLY),
+        (False, False, Applicability.APPLIES),
+        (False, True, Applicability.DOES_NOT_APPLY),
+        (True, None, Applicability.UNDETERMINED),
+        (None, False, Applicability.APPLIES),
+    ],
+)
+def test_rule_can_filter_by_withholding_agent_without_collapsing_unknown(
+    expected: bool | None, actual: bool | None, state: Applicability
+) -> None:
+    result = evaluate_rule(
+        {"activo": True, "requiere_agente_retencion": expected},
+        {"agente_retencion": actual},
+        date(2026, 6, 1),
+    )
+
+    assert result.state is state
+
+
 def test_missing_normative_parameter_makes_rule_undetermined() -> None:
     rule = {
         "activo": True,
