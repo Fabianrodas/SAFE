@@ -12,6 +12,8 @@ export type ResumenSolicitudProps = {
   horaInicio: string
   horaFin: string
   descripcion: string
+  zonaHoraria?: string
+  fechaEnvio?: string
 }
 
 export function ResumenSolicitud({
@@ -22,7 +24,17 @@ export function ResumenSolicitud({
   horaInicio,
   horaFin,
   descripcion,
+  zonaHoraria = colaborador.zonaHoraria,
+  fechaEnvio,
 }: ResumenSolicitudProps) {
+  const enviadoEl = fechaEnvio
+    ? new Intl.DateTimeFormat('es-EC', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: zonaHoraria,
+      }).format(new Date(fechaEnvio))
+    : null
+
   return (
     <div className="space-y-4">
       <dl className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line/70 bg-surface/50">
@@ -53,7 +65,7 @@ export function ResumenSolicitud({
           <div className="min-w-0">
             <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">Horario preferido</dt>
             <dd className="mt-0.5 text-sm font-medium text-ink-900">
-              {formatRangoHorario({ horaInicio, horaFin })} · {colaborador.zonaHoraria}
+              {formatRangoHorario({ horaInicio, horaFin })} · {zonaHoraria}
             </dd>
             <dd className="text-xs text-ink-500">
               {formatDuracion(servicio.duracionEstimadaMinutos)} · {formatModalidad(servicio.modalidad)}
@@ -66,6 +78,12 @@ export function ResumenSolicitud({
             {formatUSD(servicio.tarifaReferencial)}
           </dd>
         </div>
+        {enviadoEl && (
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <dt className="text-sm text-ink-500">Solicitud enviada</dt>
+            <dd className="text-right text-sm font-medium text-ink-900">{enviadoEl} · {zonaHoraria}</dd>
+          </div>
+        )}
       </dl>
 
       <div className="rounded-xl border border-line/70 bg-card px-4 py-3">

@@ -319,6 +319,41 @@ async def test_removing_last_schedule_while_available_hides_marketplace_profile(
 
 
 @pytest.mark.asyncio
+async def test_cannot_publish_when_no_schedule_fits_an_active_service(
+    own_profile: tuple[uuid.UUID, str, uuid.UUID, str],
+) -> None:
+    _, email, _, database_url = own_profile
+    settings = Settings(_env_file=None, database_url=database_url, cookie_secure_override=False)
+    async with api_client(settings) as client:
+        csrf = await _login(client, email)
+        service = await client.post(
+            "/api/v1/collaborators/me/services",
+            json={
+                "nombre": "Asesoría de una hora",
+                "duracion_estimada_minutos": 60,
+                "tarifa_referencial": "75.00",
+                "modalidad": "VIRTUAL",
+            },
+            headers={"X-CSRF-Token": csrf, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert service.status_code == 201, service.text
+
+        response = await _patch(
+            client,
+            {
+                "estado_disponibilidad": "DISPONIBLE",
+                "disponibilidad_version": 0,
+                "horarios_disponibilidad": [
+                    _window("09:00", "09:30", day=1, mode="VIRTUAL"),
+                ],
+            },
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "COLLABORATOR_BOOKABLE_SERVICE_REQUIRED"
+
+
+@pytest.mark.asyncio
 async def test_database_exclusion_is_a_last_defense_for_direct_writes(
     own_profile: tuple[uuid.UUID, str, uuid.UUID, str], db_session: AsyncSession
 ) -> None:

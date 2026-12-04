@@ -197,6 +197,44 @@ async def test_reservation_uses_server_price_and_temporarily_occupies_slot(
 
 
 @pytest.mark.asyncio
+async def test_free_reservation_is_sent_without_payment_or_expiring_hold(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    async with _prepared_marketplace(migrated_database, db_session) as fixture:
+        await db_session.execute(
+            text(
+                "UPDATE public.servicio_profesional SET tarifa_referencial=0 "
+                "WHERE servicio_id=:service_id"
+            ),
+            {"service_id": fixture["service_id"]},
+        )
+        await db_session.commit()
+
+        response = await _create(fixture["client"], fixture)
+
+        assert response.status_code == 201, response.text
+        reservation = response.json()
+        assert reservation["estado"] == "ENVIADA"
+        assert reservation["monto_cotizado"] == "0.00"
+        assert reservation["hold_expira_at"] is None
+        payment_count = await db_session.scalar(
+            text("SELECT count(*) FROM public.pago WHERE solicitud_contacto_id=:request_id"),
+            {"request_id": UUID(reservation["id"])},
+        )
+        assert payment_count == 0
+        availability = await fixture["client"].get(
+            f"/api/v1/marketplace/professionals/{fixture['professional_id']}/availability",
+            params={
+                "service_id": str(fixture["service_id"]),
+                "fecha_desde": fixture["booking_date"].isoformat(),
+                "dias": 1,
+            },
+        )
+        assert availability.status_code == 200, availability.text
+        assert availability.json()["dias"][0]["slots"][0]["ocupado"] is True
+
+
+@pytest.mark.asyncio
 async def test_reservation_rejects_tampered_price_foreign_company_and_missing_csrf(
     migrated_database: str, db_session: AsyncSession
 ) -> None:

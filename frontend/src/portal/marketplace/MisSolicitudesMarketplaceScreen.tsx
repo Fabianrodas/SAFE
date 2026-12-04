@@ -446,7 +446,7 @@ function RequestDetail({ request, onPaymentUpdated }: {
             <div>
               <dt className="text-xs text-ink-500">Inicio</dt>
               <dd className="font-medium text-ink-900">
-                {formatAppointmentDate(request.cita.fecha_inicio, request.profesional.zona_horaria)}
+                {formatAppointmentDate(request.cita.fecha_inicio, request.cita.zona_horaria)} · {request.cita.zona_horaria}
               </dd>
             </div>
             <div>

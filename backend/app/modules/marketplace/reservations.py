@@ -12,6 +12,8 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
+from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
+from app.modules.collaborators.notifications import create_collaborator_notification
 from app.modules.marketplace.availability import lock_marketplace_date
 from app.modules.marketplace.profiles import (
     _public_profile_row,
@@ -85,6 +87,11 @@ def _reservation_response(row: RowMapping) -> MarketplaceReservationResponse:
             "descripcion": row["descripcion"],
             "monto_cotizado": row["monto_cotizado"],
             "moneda": "USD",
+            "nombre_servicio": row["servicio_nombre_cotizado"],
+            "descripcion_servicio": row["servicio_descripcion_cotizada"],
+            "duracion_estimada_minutos": row["duracion_cotizada_minutos"],
+            "modalidad": row["modalidad_cotizada"],
+            "zona_horaria": row["zona_horaria_cotizada"],
             "hold_expira_at": row["hold_expira_at"],
             "created_at": row["created_at"],
         }
@@ -115,7 +122,9 @@ async def create_marketplace_reservation(
                 text(
                     "SELECT solicitud_contacto_id,servicio_id,estado,fecha_preferida,"
                     "hora_preferida,descripcion,monto_cotizado,hold_expira_at,created_at,"
-                    "hash_solicitud FROM public.solicitud_contacto "
+                    "servicio_nombre_cotizado,servicio_descripcion_cotizada,"
+                    "duracion_cotizada_minutos,modalidad_cotizada::text AS modalidad_cotizada,"
+                    "zona_horaria_cotizada,hash_solicitud FROM public.solicitud_contacto "
                     "WHERE empresa_id=:company_id AND clave_idempotencia=:idempotency_key"
                 ),
                 {"company_id": company_id, "idempotency_key": idempotency_key},
@@ -164,7 +173,8 @@ async def create_marketplace_reservation(
         (
             await session.execute(
                 text(
-                    "SELECT tarifa_referencial,duracion_estimada_minutos "
+                    "SELECT nombre,descripcion,duracion_estimada_minutos,tarifa_referencial,"
+                    "modalidad::text AS modalidad "
                     "FROM public.servicio_profesional WHERE servicio_id=:service_id "
                     "AND colaborador_id=:professional_id AND activo "
                     "AND modalidad IN ('VIRTUAL','PRESENCIAL') FOR SHARE"
@@ -229,13 +239,23 @@ async def create_marketplace_reservation(
                     "INSERT INTO public.solicitud_contacto "
                     "(empresa_id,colaborador_id,servicio_id,fecha_preferida,hora_preferida,"
                     "descripcion,estado,fecha_slot_inicio,fecha_slot_fin,monto_cotizado,"
+                    "servicio_nombre_cotizado,servicio_descripcion_cotizada,"
+                    "duracion_cotizada_minutos,modalidad_cotizada,zona_horaria_cotizada,"
                     "hold_expira_at,clave_idempotencia,hash_solicitud) "
                     "VALUES (:company_id,:professional_id,:service_id,:booking_date,:start_time,"
-                    ":description,'PENDIENTE_PAGO',:slot_start,:slot_end,:quote,"
-                    "clock_timestamp()+make_interval(mins => :hold_minutes),:idempotency_key,"
+                    ":description,CASE WHEN CAST(:quote AS numeric)=0 "
+                    "THEN 'ENVIADA' ELSE 'PENDIENTE_PAGO' END,"
+                    ":slot_start,:slot_end,:quote,:service_name,:service_description,"
+                    ":service_duration,CAST(:service_modality AS public.modalidad_atencion_enum),"
+                    ":timezone_name,"
+                    "CASE WHEN CAST(:quote AS numeric)=0 THEN NULL ELSE "
+                    "clock_timestamp()+make_interval(mins => :hold_minutes) END,:idempotency_key,"
                     ":request_hash) "
                     "RETURNING solicitud_contacto_id,servicio_id,estado,fecha_preferida,"
-                    "hora_preferida,descripcion,monto_cotizado,hold_expira_at,created_at"
+                    "hora_preferida,descripcion,monto_cotizado,servicio_nombre_cotizado,"
+                    "servicio_descripcion_cotizada,duracion_cotizada_minutos,"
+                    "modalidad_cotizada::text AS modalidad_cotizada,zona_horaria_cotizada,"
+                    "hold_expira_at,created_at"
                 ),
                 {
                     "company_id": company_id,
@@ -247,6 +267,11 @@ async def create_marketplace_reservation(
                     "slot_start": slot_start,
                     "slot_end": slot_end,
                     "quote": service["tarifa_referencial"],
+                    "service_name": service["nombre"],
+                    "service_description": service["descripcion"],
+                    "service_duration": service["duracion_estimada_minutos"],
+                    "service_modality": service["modalidad"],
+                    "timezone_name": timezone_name,
                     "hold_minutes": RESERVATION_HOLD_MINUTES,
                     "idempotency_key": idempotency_key,
                     "request_hash": request_hash,
@@ -256,4 +281,16 @@ async def create_marketplace_reservation(
         .mappings()
         .one()
     )
+    if service["tarifa_referencial"] == 0:
+        await create_collaborator_notification(
+            session,
+            collaborator_id=professional_id,
+            category=CollaboratorNotificationCategory.NEW_REQUEST,
+            title="Nueva solicitud de servicio",
+            message=(
+                "Tienes una nueva solicitud de servicio. Revisa tu bandeja para ver los detalles."
+            ),
+            priority="ALTA",
+            destination="/app/solicitudes",
+        )
     return _reservation_response(row)

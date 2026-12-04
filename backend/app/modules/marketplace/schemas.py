@@ -161,13 +161,18 @@ class MarketplaceReservationResponse(BaseModel):
 
     id: UUID
     servicio_id: UUID
-    estado: Literal["PENDIENTE_PAGO"]
+    estado: Literal["PENDIENTE_PAGO", "ENVIADA"]
     fecha_preferida: date
     hora_preferida: time
     descripcion: str
     monto_cotizado: Decimal
     moneda: Literal["USD"]
-    hold_expira_at: datetime
+    nombre_servicio: str
+    descripcion_servicio: str | None
+    duracion_estimada_minutos: int
+    modalidad: Literal["VIRTUAL", "PRESENCIAL"]
+    zona_horaria: str
+    hold_expira_at: datetime | None
     created_at: datetime
 
 
@@ -233,6 +238,7 @@ class MarketplaceCompanyRequestAppointment(BaseModel):
     id: UUID
     fecha_inicio: datetime
     fecha_fin: datetime
+    zona_horaria: str
     modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"]
     estado: Literal["PROGRAMADA", "CONFIRMADA", "COMPLETADA", "CANCELADA"]
     enlace_reunion: str | None
@@ -262,6 +268,9 @@ class MarketplaceRequestService(BaseModel):
 
     id: UUID | None
     nombre: str | None
+    descripcion: str | None
+    duracion_estimada_minutos: int | None
+    modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"] | None
 
 
 class MarketplaceCompanyRequestPayment(BaseModel):

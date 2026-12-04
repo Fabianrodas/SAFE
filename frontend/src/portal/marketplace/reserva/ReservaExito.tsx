@@ -9,6 +9,8 @@ export function ReservaExito({
   tituloRef: RefObject<HTMLHeadingElement>
   resumen: ResumenSolicitudProps
 }) {
+  const gratuita = resumen.servicio.tarifaReferencial === 0
+
   return (
     <section role="status" aria-live="polite" aria-labelledby="reserva-exito-titulo">
       <div className="mb-5 text-center">
@@ -22,10 +24,12 @@ export function ReservaExito({
           Solicitud enviada al profesional
         </h3>
         <span className="mt-2 inline-flex rounded-full bg-emerald-soft px-3 py-1 text-xs font-semibold text-emerald-deep">
-          PAGO CONFIRMADO · SOLICITUD ENVIADA
+          {gratuita ? 'SOLICITUD GRATUITA · ENVIADA' : 'PAGO CONFIRMADO · SOLICITUD ENVIADA'}
         </span>
         <p className="mt-3 text-sm leading-6 text-ink-500">
-          El pago quedó confirmado y la solicitud se envió. La fecha y hora siguen siendo preferidas; todavía no constituyen una cita confirmada.
+          {gratuita
+            ? 'La solicitud se envió sin costo. La fecha y hora siguen siendo preferidas; el profesional debe confirmarlas para que exista una cita.'
+            : 'El pago quedó confirmado y la solicitud se envió. La fecha y hora siguen siendo preferidas; todavía no constituyen una cita confirmada.'}
         </p>
       </div>
 

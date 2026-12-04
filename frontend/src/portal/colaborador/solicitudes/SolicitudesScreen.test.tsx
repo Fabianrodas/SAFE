@@ -85,6 +85,7 @@ describe('SolicitudesScreen backend integration', () => {
       empresa: { nombre: 'Acme Ecuador', contacto: { correo: 'contacto@acme.example', telefono: null } },
       cita: {
         id: 'appointment-1', fecha_inicio: '2030-04-05T09:30:00Z', fecha_fin: '2030-04-05T10:30:00Z',
+        zona_horaria: 'America/Guayaquil',
         modalidad: 'VIRTUAL', estado: 'CONFIRMADA', enlace_reunion: 'https://meet.example/session', ubicacion: null,
       },
     })
@@ -124,6 +125,7 @@ describe('SolicitudesScreen backend integration', () => {
       empresa: { nombre: 'Acme Ecuador', contacto: { correo: null, telefono: null } },
       cita: {
         id: 'appointment-1', fecha_inicio: '2030-04-05T09:30:00Z', fecha_fin: '2030-04-05T10:30:00Z',
+        zona_horaria: 'America/Guayaquil',
         modalidad: 'VIRTUAL', estado: 'CONFIRMADA', enlace_reunion: 'http://meet.example/session', ubicacion: null,
       },
     })
@@ -150,7 +152,7 @@ describe('SolicitudesScreen backend integration', () => {
     expect(await screen.findByRole('dialog', { name: 'Aceptar solicitud' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
     expect(await screen.findByText('Contacto liberado')).toBeInTheDocument()
-    expect(acceptMyCollaboratorRequest).toHaveBeenCalledWith('request-1')
+    expect(acceptMyCollaboratorRequest).toHaveBeenCalledWith('request-1', undefined)
     expect(getMyCollaboratorRequests).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Solicitud aceptada' })).not.toBeInTheDocument())
@@ -167,6 +169,27 @@ describe('SolicitudesScreen backend integration', () => {
     await screen.findByText('Contacto liberado')
     expect(acceptMyCollaboratorRequest).toHaveBeenCalledWith('request-1', {
       enlace_reunion: 'https://meet.example/safe-session',
+    })
+  })
+
+  it('requires a meeting location when accepting an in-person service', async () => {
+    const presencial: CollaboratorRequestDto = {
+      ...request,
+      servicio: { ...request.servicio, modalidad: 'PRESENCIAL' },
+    }
+    vi.mocked(getMyCollaboratorRequests).mockResolvedValueOnce({ ...page, items: [presencial] })
+    vi.mocked(getMyCollaboratorRequest).mockResolvedValueOnce(presencial)
+    vi.mocked(acceptMyCollaboratorRequest).mockResolvedValueOnce(presencial)
+    renderRoute()
+    await screen.findByRole('button', { name: 'Aceptar solicitud' })
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar solicitud' }))
+    const location = await screen.findByLabelText('Lugar de encuentro (obligatorio)')
+    fireEvent.change(location, { target: { value: 'Av. Amazonas y Naciones Unidas, Quito' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await screen.findByText('Contacto liberado')
+    expect(acceptMyCollaboratorRequest).toHaveBeenCalledWith('request-1', {
+      ubicacion: 'Av. Amazonas y Naciones Unidas, Quito',
     })
   })
 

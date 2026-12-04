@@ -19,6 +19,7 @@ export type CollaboratorRequest = {
     solicitudContactoId: string
     fechaInicio: string
     fechaFin: string
+    zonaHoraria: string
     modalidad: NonNullable<CollaboratorRequestDto['cita']>['modalidad']
     estado: NonNullable<CollaboratorRequestDto['cita']>['estado']
     enlaceReunion: string | null
@@ -47,6 +48,7 @@ export function mapCollaboratorRequest(dto: CollaboratorRequestDto): Collaborato
           solicitudContactoId: dto.id,
           fechaInicio: dto.cita.fecha_inicio,
           fechaFin: dto.cita.fecha_fin,
+          zonaHoraria: dto.cita.zona_horaria,
           modalidad: dto.cita.modalidad,
           estado: dto.cita.estado,
           enlaceReunion: dto.cita.enlace_reunion,

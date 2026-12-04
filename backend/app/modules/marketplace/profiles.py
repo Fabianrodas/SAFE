@@ -387,10 +387,10 @@ async def get_marketplace_availability(
             "FROM public.solicitud_contacto request "
             "WHERE request.colaborador_id=:professional_id "
             "AND ((request.estado='PENDIENTE_PAGO' AND request.hold_expira_at>:now) "
-            "OR (request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS ("
+            "OR (request.estado IN ('ENVIADA','ACEPTADA') AND (request.monto_cotizado=0 OR EXISTS ("
             "SELECT 1 FROM public.pago payment "
             "WHERE payment.solicitud_contacto_id=request.solicitud_contacto_id "
-            "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO'))) "
+            "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO')))) "
             "AND request.fecha_slot_inicio<:range_end "
             "AND request.fecha_slot_fin>:range_start"
         ),

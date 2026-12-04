@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -18,9 +18,6 @@ from app.modules.collaborators.request_schemas import (
 )
 from app.modules.collaborators.requests import get_own_request
 from app.modules.marketplace.availability import (
-    AvailabilityWindow,
-    BusyInterval,
-    build_service_availability,
     lock_marketplace_date,
 )
 
@@ -39,15 +36,28 @@ async def _request_row(
     collaborator_id: UUID,
     lock: bool,
 ) -> dict[str, Any]:
-    suffix = " FOR UPDATE" if lock else ""
+    suffix = " FOR UPDATE OF request" if lock else ""
     row = (
         (
             await session.execute(
                 text(
-                    "SELECT solicitud_contacto_id,colaborador_id,servicio_id,estado,"
-                    "fecha_preferida,hora_preferida,fecha_slot_inicio,fecha_slot_fin "
-                    "FROM public.solicitud_contacto WHERE solicitud_contacto_id=:request_id "
-                    "AND colaborador_id=:collaborator_id" + suffix
+                    "SELECT request.solicitud_contacto_id,request.colaborador_id,"
+                    "request.servicio_id,"
+                    "request.estado,request.fecha_preferida,request.hora_preferida,"
+                    "request.fecha_slot_inicio,request.fecha_slot_fin,request.monto_cotizado,"
+                    "COALESCE(request.duracion_cotizada_minutos,service.duracion_estimada_minutos) "
+                    "AS duracion_estimada_minutos,"
+                    "COALESCE(request.modalidad_cotizada::text,service.modalidad::text) "
+                    "AS modalidad,"
+                    "COALESCE(request.zona_horaria_cotizada,professional.zona_horaria,"
+                    "'America/Guayaquil') AS zona_horaria "
+                    "FROM public.solicitud_contacto request "
+                    "LEFT JOIN public.servicio_profesional service "
+                    "ON service.servicio_id=request.servicio_id "
+                    "JOIN public.colaborador professional "
+                    "ON professional.colaborador_id=request.colaborador_id "
+                    "WHERE request.solicitud_contacto_id=:request_id "
+                    "AND request.colaborador_id=:collaborator_id" + suffix
                 ),
                 {"request_id": request_id, "collaborator_id": collaborator_id},
             )
@@ -71,6 +81,7 @@ async def accept_own_request(
     user_id: UUID,
     request_id: UUID,
     meeting_link: str | None = None,
+    meeting_location: str | None = None,
 ) -> CollaboratorRequest:
     profile = await _require_own_profile(session, user_id)
     collaborator_id = profile["id"]
@@ -113,7 +124,6 @@ async def accept_own_request(
             "El horario de esta solicitud cambió. Recarga e inténtalo de nuevo.",
         )
 
-    await _require_own_profile(session, user_id)
     collaborator = (
         (
             await session.execute(
@@ -132,163 +142,124 @@ async def accept_own_request(
             "COLLABORATOR_PROFILE_UNAVAILABLE",
             "El perfil ya no está disponible para confirmar esta solicitud.",
         )
-    service = (
-        (
-            await session.execute(
-                text(
-                    "SELECT modalidad::text AS modalidad,duracion_estimada_minutos "
-                    "FROM public.servicio_profesional WHERE servicio_id=:service_id "
-                    "AND colaborador_id=:collaborator_id AND activo "
-                    "AND modalidad IN ('VIRTUAL','PRESENCIAL') FOR SHARE"
-                ),
-                {
-                    "service_id": request["servicio_id"],
-                    "collaborator_id": collaborator_id,
-                },
-            )
-        )
-        .mappings()
-        .one_or_none()
-    )
-    if service is None or service["duracion_estimada_minutos"] is None:
+    duration = request["duracion_estimada_minutos"]
+    modality = request["modalidad"]
+    if duration is None or modality not in ("VIRTUAL", "PRESENCIAL"):
         raise ConflictError(
             "COLLABORATOR_REQUEST_SLOT_UNAVAILABLE",
-            "El servicio ya no tiene una duración y modalidad reservables.",
+            "Esta solicitud antigua no conserva la duración y modalidad necesarias para confirmar.",
         )
-    if meeting_link is not None and service["modalidad"] != "VIRTUAL":
+    if meeting_link is not None and modality != "VIRTUAL":
         raise UnprocessableError(
             "COLLABORATOR_MEETING_LINK_REQUIRES_VIRTUAL",
             "El enlace de reunión solo se puede guardar para citas virtuales.",
             field_errors={"enlace_reunion": ["Elige una modalidad virtual para usar este enlace."]},
         )
-
-    timezone_name = str(collaborator["zona_horaria"] or "America/Guayaquil")
+    if meeting_location is not None and modality != "PRESENCIAL":
+        raise UnprocessableError(
+            "COLLABORATOR_MEETING_LOCATION_REQUIRES_IN_PERSON",
+            "El lugar de encuentro solo se puede guardar para citas presenciales.",
+            field_errors={"ubicacion": ["Elige una modalidad presencial para indicar un lugar."]},
+        )
+    if modality == "PRESENCIAL" and not meeting_location:
+        raise UnprocessableError(
+            "COLLABORATOR_MEETING_LOCATION_REQUIRED",
+            "Indica el lugar donde se realizará la cita presencial.",
+            field_errors={"ubicacion": ["Ingresa una dirección o lugar de encuentro."]},
+        )
+    timezone_name = str(
+        request["zona_horaria"] or collaborator["zona_horaria"] or "America/Guayaquil"
+    )
     try:
-        timezone = ZoneInfo(timezone_name)
+        ZoneInfo(timezone_name)
     except ZoneInfoNotFoundError as error:
         raise UnprocessableError(
             "COLLABORATOR_TIMEZONE_INVALID",
             "La zona horaria del perfil no es válida.",
         ) from error
 
-    now = datetime.now(UTC)
-    day_start = datetime.combine(booking_date, time.min, tzinfo=timezone).astimezone(UTC)
-    day_end = datetime.combine(
-        booking_date + timedelta(days=1), time.min, tzinfo=timezone
-    ).astimezone(UTC)
-    windows_result = await session.execute(
-        text(
-            "SELECT dia_semana,hora_inicio,hora_fin,modalidad::text AS modalidad,activo "
-            "FROM public.horario_disponibilidad WHERE colaborador_id=:id AND activo"
-        ),
-        {"id": collaborator_id},
-    )
-    windows = [
-        AvailabilityWindow(
-            dia_semana=row["dia_semana"],
-            hora_inicio=row["hora_inicio"],
-            hora_fin=row["hora_fin"],
-            modalidad=row["modalidad"],
-            activo=row["activo"],
+    slot_start = request["fecha_slot_inicio"]
+    slot_end = request["fecha_slot_fin"]
+    if slot_start <= datetime.now(UTC):
+        raise ConflictError(
+            "COLLABORATOR_REQUEST_SLOT_UNAVAILABLE",
+            "La fecha preferida ya pasó. Rechaza la solicitud para liberar el turno.",
         )
-        for row in windows_result.mappings()
-    ]
-    appointments = await session.execute(
+
+    appointment_conflict = await session.scalar(
         text(
-            "SELECT fecha_inicio,fecha_fin FROM public.cita "
-            "WHERE colaborador_id=:id AND estado<>'CANCELADA' "
-            "AND fecha_inicio<:day_end AND fecha_fin>:day_start"
-        ),
-        {"id": collaborator_id, "day_start": day_start, "day_end": day_end},
-    )
-    busy = [
-        BusyInterval(fecha_inicio=row["fecha_inicio"], fecha_fin=row["fecha_fin"])
-        for row in appointments.mappings()
-    ]
-    holds = await session.execute(
-        text(
-            "SELECT request.fecha_slot_inicio,request.fecha_slot_fin "
-            "FROM public.solicitud_contacto request "
-            "WHERE request.colaborador_id=:id "
-            "AND request.solicitud_contacto_id<>:request_id "
-            "AND ((request.estado='PENDIENTE_PAGO' "
-            "AND request.hold_expira_at>clock_timestamp()) "
-            "OR (request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS ("
-            "SELECT 1 FROM public.pago payment "
-            "WHERE payment.solicitud_contacto_id=request.solicitud_contacto_id "
-            "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO'))) "
-            "AND request.fecha_slot_inicio<:day_end "
-            "AND request.fecha_slot_fin>:day_start"
+            "SELECT EXISTS(SELECT 1 FROM public.cita appointment "
+            "WHERE appointment.colaborador_id=:collaborator_id "
+            "AND appointment.solicitud_contacto_id<>:request_id "
+            "AND appointment.estado<>'CANCELADA' "
+            "AND appointment.fecha_inicio<:slot_end AND appointment.fecha_fin>:slot_start)"
         ),
         {
-            "id": collaborator_id,
+            "collaborator_id": collaborator_id,
             "request_id": request_id,
-            "day_start": day_start,
-            "day_end": day_end,
+            "slot_start": slot_start,
+            "slot_end": slot_end,
         },
     )
-    busy.extend(
-        BusyInterval(fecha_inicio=row["fecha_slot_inicio"], fecha_fin=row["fecha_slot_fin"])
-        for row in holds.mappings()
-    )
-    slots = build_service_availability(
-        timezone_name=timezone_name,
-        duration_minutes=service["duracion_estimada_minutos"],
-        service_modality=service["modalidad"],
-        start_date=booking_date,
-        days=1,
-        now=now,
-        windows=windows,
-        busy_intervals=busy,
-    )
-    chosen = next(
-        (
-            slot
-            for slot in slots
-            if slot.fecha == booking_date
-            and slot.hora_inicio == request["hora_preferida"]
-            and not slot.ocupado
+    request_conflict = await session.scalar(
+        text(
+            "SELECT EXISTS(SELECT 1 FROM public.solicitud_contacto other "
+            "WHERE other.colaborador_id=:collaborator_id "
+            "AND other.solicitud_contacto_id<>:request_id "
+            "AND other.fecha_slot_inicio<:slot_end AND other.fecha_slot_fin>:slot_start "
+            "AND ((other.estado='PENDIENTE_PAGO' "
+            "AND other.hold_expira_at>clock_timestamp()) "
+            "OR (other.estado IN ('ENVIADA','ACEPTADA') AND (other.monto_cotizado=0 OR EXISTS ("
+            "SELECT 1 FROM public.pago payment "
+            "WHERE payment.solicitud_contacto_id=other.solicitud_contacto_id "
+            "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO')))))"
         ),
-        None,
+        {
+            "collaborator_id": collaborator_id,
+            "request_id": request_id,
+            "slot_start": slot_start,
+            "slot_end": slot_end,
+        },
     )
-    if chosen is None:
+    if appointment_conflict or request_conflict:
         raise ConflictError(
             "COLLABORATOR_REQUEST_SLOT_UNAVAILABLE",
-            "Ese horario ya no está disponible. Contacta a la empresa para acordar otro.",
+            "Ese horario ya está ocupado. Contacta a la empresa para acordar otro.",
         )
-    expected_start = (
-        datetime.combine(booking_date, chosen.hora_inicio).replace(tzinfo=timezone).astimezone(UTC)
-    )
-    expected_end = expected_start + timedelta(minutes=service["duracion_estimada_minutos"])
-    if (
-        expected_start != request["fecha_slot_inicio"]
-        or expected_end != request["fecha_slot_fin"]
-        or chosen.hora_fin
-        != (
-            datetime.combine(booking_date, chosen.hora_inicio)
-            + timedelta(minutes=service["duracion_estimada_minutos"])
-        ).time()
-    ):
-        raise ConflictError(
-            "COLLABORATOR_REQUEST_SLOT_UNAVAILABLE",
-            "El horario, zona o duración cambió desde que se creó la solicitud.",
+
+    if request["monto_cotizado"] is not None and request["monto_cotizado"] > 0:
+        paid = await session.scalar(
+            text(
+                "SELECT EXISTS(SELECT 1 FROM public.pago payment "
+                "WHERE payment.solicitud_contacto_id=:request_id "
+                "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO')"
+            ),
+            {"request_id": request_id},
         )
+        if not paid:
+            raise ConflictError(
+                "COLLABORATOR_REQUEST_PAYMENT_REQUIRED",
+                "La empresa aún no tiene un pago confirmado para esta solicitud.",
+            )
 
     await session.execute(
         text(
             "INSERT INTO public.cita "
-            "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,modalidad,estado,"
-            "enlace_reunion) "
-            "VALUES (:request_id,:collaborator_id,:start,:end,"
-            "CAST(:modality AS public.modalidad_atencion_enum),'CONFIRMADA',:meeting_link)"
+            "(solicitud_contacto_id,colaborador_id,fecha_inicio,fecha_fin,zona_horaria,"
+            "modalidad,estado,enlace_reunion,ubicacion) "
+            "VALUES (:request_id,:collaborator_id,:start,:end,:timezone,"
+            "CAST(:modality AS public.modalidad_atencion_enum),'CONFIRMADA',"
+            ":meeting_link,:location)"
         ),
         {
             "request_id": request_id,
             "collaborator_id": collaborator_id,
-            "start": expected_start,
-            "end": expected_end,
-            "modality": service["modalidad"],
+            "start": slot_start,
+            "end": slot_end,
+            "timezone": timezone_name,
+            "modality": modality,
             "meeting_link": meeting_link,
+            "location": meeting_location,
         },
     )
     updated = await session.scalar(

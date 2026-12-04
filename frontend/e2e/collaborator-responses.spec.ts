@@ -104,14 +104,14 @@ test('accept and reject persist through the API with recoverable errors and one 
   await rejectedCard.getByRole('button', { name: 'Rechazar solicitud' }).click()
   const rejectDialog = page.getByRole('dialog', { name: 'Rechazar solicitud' })
   const reason = 'No puedo atender durante ese horario.'
-  await rejectDialog.getByLabel(/Motivo de rechazo/).fill(reason)
+  await rejectDialog.getByRole('textbox', { name: /Motivo de rechazo/ }).fill(reason)
   const conflictResponse = page.waitForResponse(
     (response) => response.url().endsWith(`/requests/${rejectedRequestId}/reject`),
   )
   await rejectDialog.getByRole('button', { name: 'Confirmar' }).click()
   expect((await conflictResponse).status()).toBe(409)
   await expect(rejectDialog.getByRole('alert')).toContainText('El horario cambió.')
-  await expect(rejectDialog.getByLabel(/Motivo de rechazo/)).toHaveValue(reason)
+  await expect(rejectDialog.getByRole('textbox', { name: /Motivo de rechazo/ })).toHaveValue(reason)
 
   const rejectResponse = page.waitForResponse(
     (response) => response.url().endsWith(`/requests/${rejectedRequestId}/reject`),

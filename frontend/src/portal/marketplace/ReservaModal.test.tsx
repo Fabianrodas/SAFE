@@ -60,6 +60,8 @@ const disponibilidad: MarketplaceAvailabilityResponse = {
 const reserva: MarketplaceReservationResponse = {
   id: 'sol-1', servicio_id: 'srv-1', estado: 'PENDIENTE_PAGO', fecha_preferida: '2026-10-06',
   hora_preferida: '09:00:00', descripcion: 'Necesito revisar mi IVA.', monto_cotizado: '50.00', moneda: 'USD',
+  nombre_servicio: 'Revisión tributaria', descripcion_servicio: 'Revisión de declaraciones.',
+  duracion_estimada_minutos: 60, modalidad: 'VIRTUAL', zona_horaria: 'America/Guayaquil',
   hold_expira_at: '2026-10-04T15:10:00Z', created_at: '2026-10-04T15:00:00Z',
 }
 
@@ -70,7 +72,7 @@ const pago = {
 }
 
 const pendiente: MarketplacePaymentStatusResponse = {
-  solicitud_id: 'sol-1', solicitud_estado: 'PENDIENTE_PAGO', hold_expira_at: reserva.hold_expira_at,
+  solicitud_id: 'sol-1', solicitud_estado: 'PENDIENTE_PAGO', hold_expira_at: reserva.hold_expira_at ?? '',
   hold_vigente: true, simulacion_permitida: true, pago,
 }
 
@@ -166,6 +168,25 @@ describe('ReservaModal', () => {
     expect(await screen.findByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(onCerrar).toHaveBeenCalledTimes(1)
+  })
+
+  it('envía una solicitud gratuita sin abrir un cobro', async () => {
+    vi.mocked(createMarketplaceReservation).mockResolvedValueOnce({
+      ...reserva,
+      estado: 'ENVIADA',
+      monto_cotizado: '0.00',
+      hold_expira_at: null,
+    } as unknown as MarketplaceReservationResponse)
+    const user = userEvent.setup()
+    montar()
+    await irAAgenda(user)
+    await completarAgenda(user)
+    await user.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
+
+    expect(await screen.findByRole('heading', { name: 'Solicitud enviada al profesional' })).toBeInTheDocument()
+    expect(screen.getByText('SOLICITUD GRATUITA · ENVIADA')).toBeInTheDocument()
+    expect(createMarketplaceCheckoutIntent).not.toHaveBeenCalled()
+    expect(simulateMarketplacePaymentEvent).not.toHaveBeenCalled()
   })
 
   it('explica que un pago tardío se devolvió y no ofrece repetirlo', async () => {

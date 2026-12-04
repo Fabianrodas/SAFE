@@ -31,17 +31,36 @@ async def _insert_decision_request(
     start_time: time,
     state: str = "ENVIADA",
 ) -> UUID:
-    local_start = datetime.combine(booking_date, start_time).replace(
-        tzinfo=ZoneInfo("America/Guayaquil")
+    service = (
+        (
+            await session.execute(
+                text(
+                    "SELECT service.nombre,service.descripcion,service.duracion_estimada_minutos,"
+                    "service.modalidad::text AS modalidad,professional.zona_horaria "
+                    "FROM public.servicio_profesional service "
+                    "JOIN public.colaborador professional USING (colaborador_id) "
+                    "WHERE service.servicio_id=:service_id"
+                ),
+                {"service_id": service_id},
+            )
+        )
+        .mappings()
+        .one()
     )
+    timezone_name = service["zona_horaria"] or "America/Guayaquil"
+    local_start = datetime.combine(booking_date, start_time).replace(tzinfo=ZoneInfo(timezone_name))
     slot_start = local_start.astimezone(UTC)
     request_id = await session.scalar(
         text(
             "INSERT INTO public.solicitud_contacto "
             "(empresa_id,colaborador_id,servicio_id,fecha_preferida,hora_preferida,"
-            "descripcion,estado,fecha_slot_inicio,fecha_slot_fin,monto_cotizado) "
+            "descripcion,estado,fecha_slot_inicio,fecha_slot_fin,monto_cotizado,"
+            "servicio_nombre_cotizado,servicio_descripcion_cotizada,duracion_cotizada_minutos,"
+            "modalidad_cotizada,zona_horaria_cotizada) "
             "VALUES (:company,:collaborator,:service,:booking_date,:start_time,"
-            "'Solicitud de prueba con horario reservado',:state,:slot_start,:slot_end,67.25) "
+            "'Solicitud de prueba con horario reservado',:state,:slot_start,:slot_end,67.25,"
+            ":service_name,:service_description,:duration,"
+            "CAST(:modality AS public.modalidad_atencion_enum),:timezone) "
             "RETURNING solicitud_contacto_id"
         ),
         {
@@ -52,7 +71,12 @@ async def _insert_decision_request(
             "start_time": start_time,
             "state": state,
             "slot_start": slot_start,
-            "slot_end": slot_start + timedelta(minutes=60),
+            "slot_end": slot_start + timedelta(minutes=service["duracion_estimada_minutos"]),
+            "service_name": service["nombre"],
+            "service_description": service["descripcion"],
+            "duration": service["duracion_estimada_minutos"],
+            "modality": service["modalidad"],
+            "timezone": timezone_name,
         },
     )
     assert request_id is not None
@@ -273,6 +297,13 @@ async def test_accept_rejects_meeting_link_for_in_person_service(
         text("UPDATE public.servicio_profesional SET modalidad='PRESENCIAL' WHERE servicio_id=:id"),
         {"id": fixture["service_id"]},
     )
+    await db_session.execute(
+        text(
+            "UPDATE public.solicitud_contacto SET modalidad_cotizada='PRESENCIAL' "
+            "WHERE solicitud_contacto_id=:id"
+        ),
+        {"id": fixture["accepted_request"]},
+    )
     await db_session.commit()
 
     response = await fixture["client"].post(
@@ -294,13 +325,64 @@ async def test_accept_rejects_meeting_link_for_in_person_service(
 
 
 @pytest.mark.asyncio
-async def test_accept_rejects_slot_that_is_no_longer_in_current_schedule(
+async def test_accept_requires_and_saves_the_in_person_meeting_location(
     collaborator_responses: dict[str, object], db_session: AsyncSession
 ) -> None:
     fixture = collaborator_responses
+    request_id = fixture["accepted_request"]
+    await db_session.execute(
+        text(
+            "UPDATE public.solicitud_contacto SET modalidad_cotizada='PRESENCIAL' "
+            "WHERE solicitud_contacto_id=:id"
+        ),
+        {"id": request_id},
+    )
+    await db_session.commit()
+
+    missing_location = await fixture["client"].post(
+        f"{BASE_PATH}/{request_id}/accept", headers=_headers(fixture)
+    )
+    assert missing_location.status_code == 422
+    assert missing_location.json()["error"]["code"] == "COLLABORATOR_MEETING_LOCATION_REQUIRED"
+    assert missing_location.json()["error"]["field_errors"]["ubicacion"]
+
+    accepted = await fixture["client"].post(
+        f"{BASE_PATH}/{request_id}/accept",
+        json={"ubicacion": "Av. Amazonas y Naciones Unidas, Quito"},
+        headers=_headers(fixture),
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["cita"]["ubicacion"] == "Av. Amazonas y Naciones Unidas, Quito"
+    assert accepted.json()["cita"]["zona_horaria"] == "America/Guayaquil"
+
+
+@pytest.mark.asyncio
+async def test_accept_honors_a_paid_slot_after_the_collaborator_changes_schedule(
+    collaborator_responses: dict[str, object], db_session: AsyncSession
+) -> None:
+    fixture = collaborator_responses
+    original_service_name = await db_session.scalar(
+        text("SELECT nombre FROM public.servicio_profesional WHERE servicio_id=:id"),
+        {"id": fixture["service_id"]},
+    )
     await db_session.execute(
         text("UPDATE public.horario_disponibilidad SET activo=false WHERE colaborador_id=:id"),
         {"id": fixture["professional_id"]},
+    )
+    await db_session.execute(
+        text(
+            "UPDATE public.colaborador SET zona_horaria='America/Mexico_City' "
+            "WHERE colaborador_id=:id"
+        ),
+        {"id": fixture["professional_id"]},
+    )
+    await db_session.execute(
+        text(
+            "UPDATE public.servicio_profesional SET nombre='Servicio editado',"
+            "duracion_estimada_minutos=90,modalidad='PRESENCIAL',activo=false "
+            "WHERE servicio_id=:id"
+        ),
+        {"id": fixture["service_id"]},
     )
     await db_session.commit()
 
@@ -308,13 +390,25 @@ async def test_accept_rejects_slot_that_is_no_longer_in_current_schedule(
         f"{BASE_PATH}/{fixture['accepted_request']}/accept", headers=_headers(fixture)
     )
 
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "COLLABORATOR_REQUEST_SLOT_UNAVAILABLE"
+    assert response.status_code == 200, response.text
+    assert response.json()["estado"] == "CONTACTO_LIBERADO"
+    assert response.json()["cita"]["estado"] == "CONFIRMADA"
+    assert response.json()["servicio"]["nombre"] == original_service_name
+    assert response.json()["servicio"]["duracion_estimada_minutos"] == 60
+    assert response.json()["servicio"]["modalidad"] == "VIRTUAL"
+    assert response.json()["cita"]["zona_horaria"] == "America/Guayaquil"
+    assert response.json()["cita"]["fecha_fin"] > response.json()["cita"]["fecha_inicio"]
+    company_view = await fixture["company_client"].get(
+        f"/api/v1/marketplace/requests/{fixture['accepted_request']}"
+    )
+    assert company_view.status_code == 200, company_view.text
+    assert company_view.json()["servicio"]["nombre"] == original_service_name
+    assert company_view.json()["cita"]["zona_horaria"] == "America/Guayaquil"
     state = await db_session.scalar(
         text("SELECT estado FROM public.solicitud_contacto WHERE solicitud_contacto_id=:id"),
         {"id": fixture["accepted_request"]},
     )
-    assert state == "ENVIADA"
+    assert state == "CONTACTO_LIBERADO"
 
 
 @pytest.mark.asyncio
@@ -391,7 +485,7 @@ async def test_accept_rejects_another_paid_request_for_the_same_slot(
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "COLLABORATOR_REQUEST_SLOT_UNAVAILABLE"
     assert response.json()["error"]["message"] == (
-        "Ese horario ya no está disponible. Contacta a la empresa para acordar otro."
+        "Ese horario ya está ocupado. Contacta a la empresa para acordar otro."
     )
 
     rejection = await fixture["client"].post(

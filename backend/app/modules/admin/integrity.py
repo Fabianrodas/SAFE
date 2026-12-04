@@ -127,9 +127,9 @@ INVARIANTS: tuple[Invariant, ...] = (
         "FROM public.solicitud_contacto request "
         "WHERE request.estado IN ('ENVIADA','ACEPTADA') "
         "AND request.fecha_slot_inicio IS NOT NULL AND request.fecha_slot_fin IS NOT NULL "
-        "AND EXISTS (SELECT 1 FROM public.pago payment "
+        "AND (request.monto_cotizado=0 OR EXISTS (SELECT 1 FROM public.pago payment "
         "WHERE payment.solicitud_contacto_id=request.solicitud_contacto_id "
-        "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO') "
+        "AND payment.tipo_pago='CONTACTO_PROFESIONAL' AND payment.estado='APROBADO')) "
         "AND (EXISTS (SELECT 1 FROM public.cita appointment "
         "WHERE appointment.colaborador_id=request.colaborador_id "
         "AND appointment.solicitud_contacto_id<>request.solicitud_contacto_id "
@@ -142,11 +142,11 @@ INVARIANTS: tuple[Invariant, ...] = (
         "AND other.fecha_slot_inicio<request.fecha_slot_fin "
         "AND other.fecha_slot_fin>request.fecha_slot_inicio "
         "AND ((other.estado='PENDIENTE_PAGO' AND other.hold_expira_at>clock_timestamp()) "
-        "OR (other.estado IN ('ENVIADA','ACEPTADA') AND EXISTS ("
+        "OR (other.estado IN ('ENVIADA','ACEPTADA') AND (other.monto_cotizado=0 OR EXISTS ("
         "SELECT 1 FROM public.pago other_payment "
         "WHERE other_payment.solicitud_contacto_id=other.solicitud_contacto_id "
         "AND other_payment.tipo_pago='CONTACTO_PROFESIONAL' "
-        "AND other_payment.estado='APROBADO')))))",
+        "AND other_payment.estado='APROBADO'))))))",
     ),
     Invariant(
         "REQ_REVIEW_BEFORE_FINISH",

@@ -47,6 +47,7 @@ describe('mapCollaboratorRequest', () => {
       empresa: { nombre: 'Acme', contacto: { correo: 'contacto@acme.example', telefono: null } },
       cita: {
         id: 'appointment-1', fecha_inicio: '2030-04-05T09:30:00Z', fecha_fin: '2030-04-05T10:30:00Z',
+        zona_horaria: 'America/Guayaquil',
         modalidad: 'VIRTUAL', estado: 'CONFIRMADA', enlace_reunion: 'https://meet.example/session', ubicacion: null,
       },
     })

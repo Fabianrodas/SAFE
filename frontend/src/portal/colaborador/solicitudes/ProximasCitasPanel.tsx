@@ -6,11 +6,9 @@ import type { CollaboratorRequest } from './request-mapping'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_SOLICITUDES } from './ayudas-campos'
 
-const ZONA_HORARIA = 'America/Guayaquil'
-
-function fechaCita(iso: string): { dia: string; mes: string } {
+function fechaCita(iso: string, zonaHoraria: string): { dia: string; mes: string } {
   const partes = new Intl.DateTimeFormat('es-EC', {
-    timeZone: ZONA_HORARIA,
+    timeZone: zonaHoraria,
     day: '2-digit',
     month: 'short',
   }).formatToParts(new Date(iso))
@@ -21,9 +19,9 @@ function fechaCita(iso: string): { dia: string; mes: string } {
   }
 }
 
-function rangoHorario(inicio: string, fin: string): string {
+function rangoHorario(inicio: string, fin: string, zonaHoraria: string): string {
   const formato = new Intl.DateTimeFormat('es-EC', {
-    timeZone: ZONA_HORARIA,
+    timeZone: zonaHoraria,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -81,7 +79,7 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
       ) : (
         <ol className="mt-4 divide-y divide-line/70">
           {proximasCitas.map(({ cita, solicitud }) => {
-            const fecha = fechaCita(cita.fechaInicio)
+            const fecha = fechaCita(cita.fechaInicio, cita.zonaHoraria)
             const enlaceReunion = cita.enlaceReunion && esEnlaceSeguro(cita.enlaceReunion) ? cita.enlaceReunion : null
 
             return (
@@ -96,7 +94,9 @@ export function ProximasCitasPanel({ solicitudes }: { solicitudes: CollaboratorR
                   </time>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                      <p className="num text-[13px] font-semibold text-ink-900">{rangoHorario(cita.fechaInicio, cita.fechaFin)}</p>
+                      <p className="num text-[13px] font-semibold text-ink-900">
+                        {rangoHorario(cita.fechaInicio, cita.fechaFin, cita.zonaHoraria)} · {cita.zonaHoraria}
+                      </p>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
                           cita.estado === 'CONFIRMADA'

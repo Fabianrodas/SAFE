@@ -632,10 +632,18 @@ async def run(
                         "INSERT INTO public.pago "
                         "(solicitud_contacto_id,tipo_pago,monto,moneda,proveedor,"
                         "referencia_transaccion,estado,fecha_confirmacion,comision_porcentaje,"
-                        "comision,neto_profesional) VALUES (:request,'CONTACTO_PROFESIONAL',"
-                        "75,'USD','SAFE_MOCK',:reference,'APROBADO',clock_timestamp(),0,0,75)"
+                        "comision,neto_profesional) VALUES "
+                        "(:accepted,'CONTACTO_PROFESIONAL',75,'USD','SAFE_MOCK',"
+                        ":accepted_reference,'APROBADO',clock_timestamp(),0,0,75),"
+                        "(:rejected,'CONTACTO_PROFESIONAL',75,'USD','SAFE_MOCK',"
+                        ":rejected_reference,'APROBADO',clock_timestamp(),0,0,75)"
                     ),
-                    {"request": rejected_id, "reference": f"browser-reject-{uuid4().hex}"},
+                    {
+                        "accepted": accepted_id,
+                        "accepted_reference": f"browser-accept-{uuid4().hex}",
+                        "rejected": rejected_id,
+                        "rejected_reference": f"browser-reject-{uuid4().hex}",
+                    },
                 )
                 await session.execute(
                     text(

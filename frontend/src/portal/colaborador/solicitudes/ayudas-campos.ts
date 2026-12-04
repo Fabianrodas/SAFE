@@ -11,6 +11,8 @@ export const AYUDA_SOLICITUDES = {
   pagoVerificado: 'SAFE ya confirmó el pago de la empresa: puedes aceptar sin riesgo de no cobrar.',
   enlaceReunion:
     'Si atiendes por videollamada, pega aquí el enlace (Meet, Zoom, Teams). Debe empezar con https:// y la empresa lo verá al confirmarse la cita.',
+  lugarEncuentro:
+    'Escribe la dirección o referencia clara para que la empresa sepa dónde será la cita presencial.',
   motivoRechazo:
     'La empresa leerá este motivo. Sé breve y concreto, por ejemplo: "No tengo disponibilidad esa semana; puedo atender desde el 10 de diciembre."',
   completar: 'Márcalo cuando la cita ya ocurrió. Así la empresa puede dejarte una reseña.',

@@ -598,13 +598,18 @@ export type MarketplaceReservationRequest = {
 export type MarketplaceReservationResponse = {
   id: string
   servicio_id: string
-  estado: 'PENDIENTE_PAGO'
+  estado: 'PENDIENTE_PAGO' | 'ENVIADA'
   fecha_preferida: string
   hora_preferida: string
   descripcion: string
   monto_cotizado: string
   moneda: 'USD'
-  hold_expira_at: string
+  nombre_servicio: string
+  descripcion_servicio: string | null
+  duracion_estimada_minutos: number
+  modalidad: 'VIRTUAL' | 'PRESENCIAL'
+  zona_horaria: string
+  hold_expira_at: string | null
   created_at: string
 }
 
@@ -682,6 +687,7 @@ export type MarketplaceCompanyRequestDto = {
     fecha_inicio: string
     fecha_fin: string
     modalidad: 'VIRTUAL' | 'PRESENCIAL' | 'AMBAS'
+    zona_horaria: string
     estado: 'PROGRAMADA' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA'
     enlace_reunion: string | null
     ubicacion: string | null
@@ -1910,6 +1916,7 @@ export type CollaboratorRequestDto = {
     estado: 'PROGRAMADA' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA'
     enlace_reunion: string | null
     ubicacion: string | null
+    zona_horaria: string
   } | null
 }
 

@@ -47,13 +47,14 @@ SELECT request.solicitud_contacto_id, request.estado, request.fecha_preferida,
                  AND (
                      (conflicting_request.estado='PENDIENTE_PAGO'
                       AND conflicting_request.hold_expira_at>clock_timestamp())
-                     OR (conflicting_request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS (
+                     OR (conflicting_request.estado IN ('ENVIADA','ACEPTADA') AND (
+                         conflicting_request.monto_cotizado=0 OR EXISTS (
                          SELECT 1 FROM public.pago conflicting_payment
                          WHERE conflicting_payment.solicitud_contacto_id=
                                conflicting_request.solicitud_contacto_id
                            AND conflicting_payment.tipo_pago='CONTACTO_PROFESIONAL'
                            AND conflicting_payment.estado='APROBADO'
-                     ))
+                     )))
                  )
            )
        )) AS conflicto_horario,
@@ -65,7 +66,12 @@ SELECT request.solicitud_contacto_id, request.estado, request.fecha_preferida,
        professional.profesion AS profesional_profesion,
        professional.area_especializacion AS profesional_area,
        professional.zona_horaria AS profesional_zona_horaria,
-       service.servicio_id, service.nombre AS servicio_nombre,
+       service.servicio_id,
+       COALESCE(request.servicio_nombre_cotizado,service.nombre) AS servicio_nombre,
+       COALESCE(request.servicio_descripcion_cotizada,service.descripcion) AS servicio_descripcion,
+       COALESCE(request.duracion_cotizada_minutos,service.duracion_estimada_minutos)
+           AS servicio_duracion,
+       COALESCE(request.modalidad_cotizada::text,service.modalidad::text) AS servicio_modalidad,
        payment.pago_id, payment.estado AS pago_estado, payment.monto AS pago_monto,
        payment.moneda AS pago_moneda, payment.proveedor AS pago_proveedor,
        payment.fecha_intento AS pago_fecha_intento,
@@ -78,6 +84,8 @@ SELECT request.solicitud_contacto_id, request.estado, request.fecha_preferida,
             THEN appointment.fecha_inicio END AS cita_fecha_inicio,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.fecha_fin END AS cita_fecha_fin,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.zona_horaria END AS cita_zona_horaria,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.modalidad::text END AS cita_modalidad,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
@@ -142,6 +150,7 @@ def _request_projection(row: RowMapping) -> MarketplaceCompanyRequest:
             id=row["cita_id"],
             fecha_inicio=row["cita_fecha_inicio"],
             fecha_fin=row["cita_fecha_fin"],
+            zona_horaria=row["cita_zona_horaria"],
             modalidad=row["cita_modalidad"],
             estado=row["cita_estado"],
             enlace_reunion=row["cita_enlace_reunion"],
@@ -188,7 +197,13 @@ def _request_projection(row: RowMapping) -> MarketplaceCompanyRequest:
             area_especializacion=row["profesional_area"],
             zona_horaria=row["profesional_zona_horaria"],
         ),
-        servicio=MarketplaceRequestService(id=row["servicio_id"], nombre=row["servicio_nombre"]),
+        servicio=MarketplaceRequestService(
+            id=row["servicio_id"],
+            nombre=row["servicio_nombre"],
+            descripcion=row["servicio_descripcion"],
+            duracion_estimada_minutos=row["servicio_duracion"],
+            modalidad=row["servicio_modalidad"],
+        ),
         pago=payment,
         cita=appointment,
         contacto_profesional=contact,

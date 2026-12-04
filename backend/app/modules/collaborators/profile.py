@@ -1,6 +1,6 @@
 """Use cases for the profile owned by the authenticated collaborator."""
 
-from datetime import time
+from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -368,17 +368,41 @@ async def update_own_collaborator_profile(
                     "COLLABORATOR_AVAILABILITY_REQUIRED",
                     "Configura al menos un horario antes de recibir solicitudes.",
                 )
-            has_active_service = await session.scalar(
-                text(
-                    "SELECT EXISTS(SELECT 1 FROM public.servicio_profesional "
-                    "WHERE colaborador_id=:collaborator_id AND activo)"
-                ),
-                {"collaborator_id": current["id"]},
-            )
-            if not has_active_service:
+            active_services = (
+                await session.execute(
+                    text(
+                        "SELECT duracion_estimada_minutos,modalidad::text AS modalidad "
+                        "FROM public.servicio_profesional "
+                        "WHERE colaborador_id=:collaborator_id AND activo"
+                    ),
+                    {"collaborator_id": current["id"]},
+                )
+            ).mappings()
+            services = list(active_services)
+            if not services:
                 raise UnprocessableError(
                     "COLLABORATOR_SERVICE_REQUIRED",
                     "Activa al menos un servicio antes de recibir solicitudes.",
+                )
+            has_bookable_service = any(
+                service["duracion_estimada_minutos"] is not None
+                and service["modalidad"] in ("VIRTUAL", "PRESENCIAL")
+                and any(
+                    window.modalidad in (None, "AMBAS", service["modalidad"])
+                    and (
+                        datetime.combine(date.min, window.hora_fin)
+                        - datetime.combine(date.min, window.hora_inicio)
+                    ).total_seconds()
+                    >= service["duracion_estimada_minutos"] * 60
+                    for window in schedule_windows
+                )
+                for service in services
+            )
+            if not has_bookable_service:
+                raise UnprocessableError(
+                    "COLLABORATOR_BOOKABLE_SERVICE_REQUIRED",
+                    "Ajusta la modalidad y duración de tus horarios para que al menos uno coincida "
+                    "con un servicio activo.",
                 )
         collaborator_updates["visible_marketplace"] = requested_availability_state == "DISPONIBLE"
 

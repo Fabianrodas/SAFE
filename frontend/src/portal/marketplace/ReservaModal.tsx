@@ -314,7 +314,14 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
   const errorHora = intentoPasoDos && !slotSeleccionado
   const errorDescripcion = intentoPasoDos && !descripcionLimpia
   const servicioResumen = servicioSeleccionado && solicitudCreada
-    ? { ...servicioSeleccionado, tarifaReferencial: Number(solicitudCreada.monto_cotizado) }
+    ? {
+        ...servicioSeleccionado,
+        nombre: solicitudCreada.nombre_servicio,
+        descripcion: solicitudCreada.descripcion_servicio ?? servicioSeleccionado.descripcion,
+        duracionEstimadaMinutos: solicitudCreada.duracion_estimada_minutos,
+        tarifaReferencial: Number(solicitudCreada.monto_cotizado),
+        modalidad: solicitudCreada.modalidad,
+      }
     : servicioSeleccionado
   const pagoMarketplace = estadoPago?.pago ?? null
   const retencionVencida = Boolean(estadoPago && !estadoPago.hold_vigente)
@@ -407,6 +414,10 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
         )
         setSolicitudCreada(reservaActual)
         setEmpresaOrigenNombre(empresaActiva.nombre)
+      }
+      if (reservaActual.estado === 'ENVIADA') {
+        setPaso('EXITO')
+        return
       }
       setPaso('PAGO')
       const pago = await createMarketplaceCheckoutIntent(reservaActual.id, clavePago)
@@ -610,6 +621,8 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                 horaInicio: horaResumen,
                 horaFin: horaFinResumen,
                 descripcion: descripcionResumen,
+                zonaHoraria: solicitudCreada.zona_horaria,
+                fechaEnvio: solicitudCreada.created_at,
               }}
             />
           )}
@@ -660,11 +673,11 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
                 </div>
                 <div className="px-4 py-3 text-xs leading-5 text-ink-500">
                   Retención hasta las{' '}
-                  {new Intl.DateTimeFormat('es-EC', {
+                  {solicitudCreada.hold_expira_at ? new Intl.DateTimeFormat('es-EC', {
                     timeZone: availability?.zona_horaria ?? colaborador.zonaHoraria,
                     hour: '2-digit',
                     minute: '2-digit',
-                  }).format(new Date(solicitudCreada.hold_expira_at))}{' '}
+                  }).format(new Date(solicitudCreada.hold_expira_at)) : '—'}{' '}
                   ({availability?.zona_horaria ?? colaborador.zonaHoraria}). La reserva no confirma una cita.
                 </div>
               </dl>

@@ -4092,6 +4092,8 @@ export interface components {
         CollaboratorRequestAcceptRequest: {
             /** Enlace Reunion */
             enlace_reunion?: string | null;
+            /** Ubicacion */
+            ubicacion?: string | null;
         };
         /** CollaboratorRequestAppointment */
         CollaboratorRequestAppointment: {
@@ -4124,6 +4126,8 @@ export interface components {
             modalidad: "VIRTUAL" | "PRESENCIAL" | "AMBAS";
             /** Ubicacion */
             ubicacion: string | null;
+            /** Zona Horaria */
+            zona_horaria: string;
         };
         /** CollaboratorRequestCompany */
         CollaboratorRequestCompany: {
@@ -5258,6 +5262,8 @@ export interface components {
             modalidad: "VIRTUAL" | "PRESENCIAL" | "AMBAS";
             /** Ubicacion */
             ubicacion: string | null;
+            /** Zona Horaria */
+            zona_horaria: string;
         };
         /** MarketplaceCompanyRequestPayment */
         MarketplaceCompanyRequestPayment: {
@@ -5575,8 +5581,14 @@ export interface components {
         };
         /** MarketplaceRequestService */
         MarketplaceRequestService: {
+            /** Descripcion */
+            descripcion: string | null;
+            /** Duracion Estimada Minutos */
+            duracion_estimada_minutos: number | null;
             /** Id */
             id: string | null;
+            /** Modalidad */
+            modalidad: ("VIRTUAL" | "PRESENCIAL" | "AMBAS") | null;
             /** Nombre */
             nombre: string | null;
         };
@@ -5609,21 +5621,22 @@ export interface components {
             created_at: string;
             /** Descripcion */
             descripcion: string;
+            /** Descripcion Servicio */
+            descripcion_servicio: string | null;
+            /** Duracion Estimada Minutos */
+            duracion_estimada_minutos: number;
             /**
              * Estado
-             * @constant
+             * @enum {string}
              */
-            estado: "PENDIENTE_PAGO";
+            estado: "PENDIENTE_PAGO" | "ENVIADA";
             /**
              * Fecha Preferida
              * Format: date
              */
             fecha_preferida: string;
-            /**
-             * Hold Expira At
-             * Format: date-time
-             */
-            hold_expira_at: string;
+            /** Hold Expira At */
+            hold_expira_at: string | null;
             /**
              * Hora Preferida
              * Format: time
@@ -5635,17 +5648,26 @@ export interface components {
              */
             id: string;
             /**
+             * Modalidad
+             * @enum {string}
+             */
+            modalidad: "VIRTUAL" | "PRESENCIAL";
+            /**
              * Moneda
              * @constant
              */
             moneda: "USD";
             /** Monto Cotizado */
             monto_cotizado: string;
+            /** Nombre Servicio */
+            nombre_servicio: string;
             /**
              * Servicio Id
              * Format: uuid
              */
             servicio_id: string;
+            /** Zona Horaria */
+            zona_horaria: string;
         };
         /** MarketplaceReview */
         MarketplaceReview: {

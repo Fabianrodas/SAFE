@@ -42,6 +42,7 @@ export function AceptarSolicitudDialog({
   const [paso, setPaso] = useState<'CONFIRMAR' | 'EXITO'>('CONFIRMAR')
   const [error, setError] = useState<string | null>(null)
   const [meetingLink, setMeetingLink] = useState('')
+  const [meetingLocation, setMeetingLocation] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submittingRef = useRef(false)
 
@@ -63,16 +64,24 @@ export function AceptarSolicitudDialog({
       setError('Ingresa un enlace HTTPS válido, sin usuario ni contraseña.')
       return
     }
+    const cleanMeetingLocation = meetingLocation.trim()
+    if (servicio.modalidad === 'PRESENCIAL' && !cleanMeetingLocation) {
+      setError('Indica el lugar donde se realizará la cita presencial.')
+      return
+    }
     if (submittingRef.current) return
     submittingRef.current = true
     setIsSubmitting(true)
     setError(null)
     try {
-      if (cleanMeetingLink) {
-        await acceptMyCollaboratorRequest(solicitud.id, { enlace_reunion: cleanMeetingLink })
-      } else {
-        await acceptMyCollaboratorRequest(solicitud.id)
+      const details = {
+        ...(cleanMeetingLink ? { enlace_reunion: cleanMeetingLink } : {}),
+        ...(cleanMeetingLocation ? { ubicacion: cleanMeetingLocation } : {}),
       }
+      await acceptMyCollaboratorRequest(
+        solicitud.id,
+        Object.keys(details).length ? details : undefined,
+      )
       onActualizado()
       setPaso('EXITO')
     } catch (cause) {
@@ -161,6 +170,30 @@ export function AceptarSolicitudDialog({
                   </p>
                 </div>
               )}
+              {servicio.modalidad === 'PRESENCIAL' && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor="accept-meeting-location" className="block text-sm font-medium text-ink-800">
+                      Lugar de encuentro (obligatorio)
+                    </label>
+                    <AyudaInfo tema="Lugar de encuentro" texto={AYUDA_SOLICITUDES.lugarEncuentro} />
+                  </div>
+                  <input
+                    id="accept-meeting-location"
+                    type="text"
+                    autoComplete="street-address"
+                    maxLength={500}
+                    value={meetingLocation}
+                    onChange={(event) => setMeetingLocation(event.target.value)}
+                    placeholder="Dirección, oficina o punto de referencia"
+                    className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
+                    aria-describedby="accept-meeting-location-help"
+                  />
+                  <p id="accept-meeting-location-help" className="text-xs leading-5 text-ink-500">
+                    La empresa verá este lugar cuando confirmes la cita.
+                  </p>
+                </div>
+              )}
               {error && (
                 <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-destructive">
                   {error}
@@ -177,6 +210,11 @@ export function AceptarSolicitudDialog({
               {meetingLink.trim() && (
                 <p className="mt-2 text-sm leading-6 text-ink-500">
                   El enlace de reunión quedó disponible en el seguimiento de la empresa.
+                </p>
+              )}
+              {meetingLocation.trim() && (
+                <p className="mt-2 text-sm leading-6 text-ink-500">
+                  El lugar de encuentro quedó disponible en el seguimiento de la empresa.
                 </p>
               )}
             </div>

@@ -11,6 +11,7 @@ test('requests stay private before release and the owned deep link survives refr
   const pageErrors: string[] = []
   let failFirstList = true
   let listCalls = 0
+  const listStatuses: number[] = []
   let pendingDetailCalls = 0
   const detailStatuses: number[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
@@ -33,6 +34,10 @@ test('requests stay private before release and the owned deep link survives refr
     await route.continue()
   })
   page.on('response', (response) => {
+    const url = new URL(response.url())
+    if (url.pathname.endsWith('/api/v1/collaborators/me/requests')) {
+      listStatuses.push(response.status())
+    }
     if (response.url().includes('/api/v1/collaborators/me/requests/')) detailStatuses.push(response.status())
   })
 
@@ -76,7 +81,9 @@ test('requests stay private before release and the owned deep link survives refr
   await page.reload()
   await expect(page.getByRole('dialog').getByText('contacto@acme.example')).toBeVisible()
 
-  expect(listCalls).toBe(4)
+  expect(listCalls).toBeGreaterThanOrEqual(4)
+  expect(listStatuses[0]).toBe(503)
+  expect(listStatuses.slice(1).every((status) => status === 200)).toBe(true)
   expect(pendingDetailCalls).toBe(1)
   expect(detailStatuses).toEqual([200, 200, 200])
   expect(pageErrors).toEqual([])

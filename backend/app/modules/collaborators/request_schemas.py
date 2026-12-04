@@ -17,6 +17,7 @@ class CollaboratorRequestAcceptRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     enlace_reunion: str | None = Field(default=None, max_length=2048)
+    ubicacion: str | None = Field(default=None, max_length=500)
 
     @field_validator("enlace_reunion")
     @classmethod
@@ -74,6 +75,7 @@ class CollaboratorRequestAppointment(BaseModel):
     id: UUID
     fecha_inicio: datetime
     fecha_fin: datetime
+    zona_horaria: str
     modalidad: Literal["VIRTUAL", "PRESENCIAL", "AMBAS"]
     estado: Literal["PROGRAMADA", "CONFIRMADA", "COMPLETADA", "CANCELADA"]
     enlace_reunion: str | None

@@ -104,11 +104,11 @@ function Recorrido({ estado }: { estado: CollaboratorRequest['estado'] }) {
   )
 }
 
-function formatCitaLarga(iso: string): string {
+function formatCitaLarga(iso: string, zonaHoraria: string): string {
   const fecha = new Date(iso)
   if (Number.isNaN(fecha.getTime())) return iso
   return new Intl.DateTimeFormat('es-EC', {
-    timeZone: 'America/Guayaquil',
+    timeZone: zonaHoraria,
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -331,7 +331,10 @@ export function DetalleSolicitudPanel({
 
                 {solicitud.cita && (
                   <Bloque id="detalle-cita-titulo" titulo="Cita confirmada" icono={CalendarClock} tono="positivo">
-                    <p className="text-[15px] font-bold text-ink-900 first-letter:uppercase">{formatCitaLarga(solicitud.cita.fechaInicio)}</p>
+                    <p className="text-[15px] font-bold text-ink-900 first-letter:uppercase">
+                      {formatCitaLarga(solicitud.cita.fechaInicio, solicitud.cita.zonaHoraria)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-500">Hora local: {solicitud.cita.zonaHoraria}</p>
                     <p className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] font-semibold">
                       <span className="rounded-full bg-emerald-brand/15 px-2 py-0.5 text-emerald-deep dark:text-emerald-brand">
                         {solicitud.cita.estado === 'CONFIRMADA' ? 'Confirmada' : ESTADO_CITA[solicitud.cita.estado]}

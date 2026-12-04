@@ -55,13 +55,14 @@ SELECT request.solicitud_contacto_id AS id,
                  AND (
                      (conflicting_request.estado='PENDIENTE_PAGO'
                       AND conflicting_request.hold_expira_at>clock_timestamp())
-                     OR (conflicting_request.estado IN ('ENVIADA','ACEPTADA') AND EXISTS (
+                     OR (conflicting_request.estado IN ('ENVIADA','ACEPTADA') AND (
+                         conflicting_request.monto_cotizado=0 OR EXISTS (
                          SELECT 1 FROM public.pago conflicting_payment
                          WHERE conflicting_payment.solicitud_contacto_id=
                                conflicting_request.solicitud_contacto_id
                            AND conflicting_payment.tipo_pago='CONTACTO_PROFESIONAL'
                            AND conflicting_payment.estado='APROBADO'
-                     ))
+                     )))
                  )
            )
        )) AS conflicto_horario,
@@ -72,16 +73,19 @@ SELECT request.solicitud_contacto_id AS id,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN company.telefono_empresarial END AS empresa_telefono,
        service.servicio_id AS servicio_id,
-       service.nombre AS servicio_nombre,
-       service.descripcion AS servicio_descripcion,
-       service.duracion_estimada_minutos AS servicio_duracion,
-       service.modalidad::text AS servicio_modalidad,
+       COALESCE(request.servicio_nombre_cotizado,service.nombre) AS servicio_nombre,
+       COALESCE(request.servicio_descripcion_cotizada,service.descripcion) AS servicio_descripcion,
+       COALESCE(request.duracion_cotizada_minutos,service.duracion_estimada_minutos)
+           AS servicio_duracion,
+       COALESCE(request.modalidad_cotizada::text,service.modalidad::text) AS servicio_modalidad,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.cita_id END AS cita_id,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.fecha_inicio END AS cita_fecha_inicio,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.fecha_fin END AS cita_fecha_fin,
+       CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
+            THEN appointment.zona_horaria END AS cita_zona_horaria,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
             THEN appointment.modalidad::text END AS cita_modalidad,
        CASE WHEN request.estado IN ('CONTACTO_LIBERADO','FINALIZADA')
@@ -114,6 +118,7 @@ def _project_request(row: RowMapping) -> CollaboratorRequest:
             id=row["cita_id"],
             fecha_inicio=row["cita_fecha_inicio"],
             fecha_fin=row["cita_fecha_fin"],
+            zona_horaria=row["cita_zona_horaria"],
             modalidad=row["cita_modalidad"],
             estado=row["cita_estado"],
             enlace_reunion=row["cita_enlace_reunion"],
