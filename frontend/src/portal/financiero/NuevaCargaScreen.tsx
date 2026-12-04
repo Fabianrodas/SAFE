@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
 import { activoTotal, BALANCE_TOLERANCE_USD, balanceCuadrado, descuadreBalance, pasivoTotal, patrimonio, utilidadNeta } from './calculo'
-import { formatPeriodo, formatUSD } from './formato'
+import { formatPeriodo, formatUSD, periodoEsElegible, periodoEstaCerrado, ultimoMesCerrado } from './formato'
 import {
   camposPorEsquema,
   crearRegistroVacio,
@@ -29,6 +29,13 @@ import {
 import { Card } from '@/portal/components/Card'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_CAMPO } from './ayudas-campos'
+
+const CODIGOS_MOVIMIENTO_SIN_ACTIVIDAD = new Set([
+  'INGRESOS_OPERACIONALES', 'OTROS_INGRESOS', 'COSTO_VENTAS', 'GASTOS_ADMINISTRACION',
+  'GASTOS_VENTAS', 'OTROS_GASTOS_OPERACIONALES', 'GASTOS_FINANCIEROS', 'IMPUESTO_RENTA',
+  'FLUJO_OPERACION', 'FLUJO_INVERSION', 'FLUJO_FINANCIAMIENTO', 'COMPRAS_PERIODO',
+  'CAPEX', 'DEPRECIACION', 'COSTO_LABORAL', 'GASTO_ID', 'UNIDADES_VENDIDAS',
+])
 
 function validarPaso(
   paso: WizardStep,
@@ -198,7 +205,12 @@ export function NuevaCargaScreen() {
       .then((rows) => {
         if (!vigente) return
         const registros = rows.map(registroDesdeBorrador)
-        setPeriodosGuardados(registros.map((r) => r.periodo).sort())
+        setPeriodosGuardados(
+          registros
+            .filter((r) => r.estado === 'VIGENTE' && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado))
+            .map((r) => r.periodo)
+            .sort(),
+        )
         setBorradorPendiente(
           [...registros].filter((r) => r.estado === 'BORRADOR').sort((a, b) => b.periodo.localeCompare(a.periodo))[0] ?? null,
         )
@@ -251,6 +263,7 @@ export function NuevaCargaScreen() {
       return {
         ...d,
         valores: values,
+        ...(CODIGOS_MOVIMIENTO_SIN_ACTIVIDAD.has(code) && value !== '' && parsed !== 0 ? { sinActividad: false } : {}),
         ...(campo.tipoDato !== 'TEXTO' && Number.isFinite(parsed)
           ? { [campo.key]: parsed }
           : value === '' && campo.tipoDato !== 'TEXTO'
@@ -302,6 +315,7 @@ export function NuevaCargaScreen() {
         periodo: draft.periodo,
         valores: valoresDesdeRegistro(draft, schema.conceptos),
         eliminar: conceptosEliminados,
+        sin_actividad: draft.sinActividad ?? false,
         ...(esEdicion && draft.revisionBorrador
           ? { revision_borrador: draft.revisionBorrador }
           : {}),
@@ -318,17 +332,19 @@ export function NuevaCargaScreen() {
     }
   }
 
-  // Periodo sugerido: el mes siguiente al último periodo guardado, sin pasar del mes actual.
+  // Periodo sugerido: el siguiente al último cierre, solo si ese mes ya terminó en Ecuador.
   // Si ya hay un borrador pendiente, se ofrece retomarlo en lugar de duplicar la carga.
   const periodoSugerido = (() => {
     if (!periodosGuardados || borradorPendiente) return null
     const base = periodosGuardados[periodosGuardados.length - 1]
-    const d = base ? new Date(`${base.slice(0, 7)}-01T00:00:00`) : new Date()
-    d.setMonth(d.getMonth() + (base ? 1 : -1))
-    const hoy = new Date()
-    if (d.getFullYear() * 12 + d.getMonth() > hoy.getFullYear() * 12 + hoy.getMonth()) return null
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+    const referencia = base ?? ultimoMesCerrado()
+    const [anio, mes] = referencia.slice(0, 7).split('-').map(Number)
+    const siguiente = new Date(Date.UTC(anio!, mes! - 1 + (base ? 1 : 0), 1))
+    const candidato = `${siguiente.getUTCFullYear()}-${String(siguiente.getUTCMonth() + 1).padStart(2, '0')}-01`
+    return periodoEstaCerrado(candidato) ? candidato : null
   })()
+
+  const periodoCerrado = draft.periodo ? periodoEsElegible(draft.periodo, undefined) : false
 
   const descuadre = descuadreBalance(draft)
   const cuadrado = balanceCuadrado(draft)
@@ -403,6 +419,7 @@ export function NuevaCargaScreen() {
           periodo: draft.periodo,
           valores: valoresDesdeRegistro(draft, schema.conceptos),
           eliminar: conceptosEliminados,
+          sin_actividad: draft.sinActividad ?? false,
           ...(esEdicion && draft.revisionBorrador
             ? { revision_borrador: draft.revisionBorrador }
             : {}),
@@ -527,6 +544,13 @@ export function NuevaCargaScreen() {
                   {errores.periodo}
                 </p>
               )}
+              {draft.periodo && (
+                <p role="status" className={`mt-1.5 text-[12px] ${periodoCerrado ? 'text-ink-500' : 'font-medium text-amber-deep dark:text-amber-brand'}`}>
+                  {periodoCerrado
+                    ? 'Este mes ya terminó en Ecuador y puede confirmarse cuando el balance esté completo.'
+                    : 'Este mes sigue abierto en Ecuador. Puedes guardar el borrador y confirmarlo desde el primer día del mes siguiente.'}
+                </p>
+              )}
               {!draft.periodo && periodoSugerido && (
                 <button
                   type="button"
@@ -621,6 +645,46 @@ export function NuevaCargaScreen() {
                 ? `El balance está dentro de la tolerancia de USD ${BALANCE_TOLERANCE_USD.toFixed(2)}.`
                 : `El balance no cuadra. Diferencia de ${formatUSD(Math.abs(descuadre))} — revisa los pasos anteriores antes de finalizar.`}
             </p>
+            <p className="rounded-lg border border-line bg-surface p-3.5 text-[12.5px] leading-relaxed text-ink-700">
+              Para confirmar un mes con actividad, completa todos los saldos del balance y los ingresos, costos y gastos. Si un rubro no aplica, registra USD 0.00; los flujos y datos complementarios pueden quedar vacíos si no tienes esa información.
+            </p>
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-3.5 text-[13px] leading-relaxed text-ink-700">
+              <input
+                type="checkbox"
+                checked={draft.sinActividad ?? false}
+                onChange={(event) => {
+                  const confirmado = event.target.checked
+                  setPendingConfirmationId(null)
+                  setDraft((actual) => {
+                    const values = { ...(actual.valores ?? {}) }
+                    if (confirmado) {
+                      for (const concept of financialSchema.conceptos) {
+                        if (CODIGOS_MOVIMIENTO_SIN_ACTIVIDAD.has(concept.codigo) && values[concept.codigo] === undefined) {
+                          values[concept.codigo] = '0'
+                        }
+                      }
+                    }
+                    return { ...actual, sinActividad: confirmado, valores: values }
+                  })
+                  if (confirmado) {
+                    const codigosMovimiento = financialSchema.conceptos
+                      .filter((concept) => CODIGOS_MOVIMIENTO_SIN_ACTIVIDAD.has(concept.codigo))
+                      .map((concept) => concept.codigo)
+                    setConceptosEliminados((current) => current.filter((codigo) => !codigosMovimiento.includes(codigo)))
+                  }
+                }}
+                className="mt-0.5 size-4 shrink-0 accent-navy-600"
+              />
+              <span>
+                <span className="block font-semibold text-ink-900">Confirmo que este mes no hubo actividad</span>
+                Si marcas esta opción, los ingresos, costos, gastos, compras, inversiones, ventas y flujos se registran en 0. Completa también todos los saldos del balance, aunque alguno sea cero.
+              </span>
+            </label>
+            {!periodoCerrado && (
+              <p role="status" className="rounded-lg border border-amber-brand/40 bg-amber-soft p-3.5 text-[13px] font-medium text-amber-deep dark:text-amber-brand">
+                El mes todavía no está cerrado en Ecuador. Puedes guardar este borrador, pero estará disponible para confirmar desde el primer día del siguiente mes.
+              </p>
+            )}
           </div>
         )}
 
@@ -654,7 +718,7 @@ export function NuevaCargaScreen() {
             <button
               type="button"
               onClick={handleFinalizar}
-              disabled={!cuadrado || confirmingDraft}
+              disabled={!cuadrado || !periodoCerrado || confirmingDraft}
               className="min-h-11 rounded-lg bg-emerald-brand px-4.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-deep disabled:opacity-50"
             >
               {confirmingDraft ? 'Confirmando…' : 'Finalizar carga'}

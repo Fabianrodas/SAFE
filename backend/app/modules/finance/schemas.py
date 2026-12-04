@@ -98,6 +98,7 @@ class CompanyDashboardFinancial(BaseModel):
 
     has_data: bool
     latest_period: date | None
+    latest_data_quality: Literal["CIERRE_CONFIRMADO", "SIN_ACTIVIDAD_CONFIRMADA"] | None
     trend: list[CompanyDashboardTrendPoint]
 
 

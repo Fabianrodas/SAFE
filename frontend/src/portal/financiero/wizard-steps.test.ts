@@ -64,6 +64,30 @@ describe('financial wizard schema mapping', () => {
     ])).toEqual({ EFECTIVO: '1234.50', CAPEX: '1.2500' })
   })
 
+  it('preserves closed-period and no-activity quality metadata from the server', () => {
+    const record = registroDesdeBorrador({
+      id: 'closed-no-activity', periodo: '2026-10-01', version: 1, observaciones: null,
+      valores: { EFECTIVO: '100.00' }, periodo_cerrado: true,
+      sin_actividad: true, calidad_datos: 'SIN_ACTIVIDAD_CONFIRMADA',
+      cierre_completo: true,
+    })
+    expect(record.periodoCerrado).toBe(true)
+    expect(record.sinActividad).toBe(true)
+    expect(record.cierreCompleto).toBe(true)
+    expect(record.calidadDatos).toBe('SIN_ACTIVIDAD_CONFIRMADA')
+  })
+
+  it('preserves an incomplete legacy close marker from the server', () => {
+    const record = registroDesdeBorrador({
+      id: 'legacy-incomplete', periodo: '2026-10-01', version: 1, observaciones: null,
+      valores: { EFECTIVO: '100.00' }, periodo_cerrado: true,
+      cierre_completo: false, calidad_datos: 'CIERRE_INCOMPLETO',
+    })
+
+    expect(record.cierreCompleto).toBe(false)
+    expect(record.calidadDatos).toBe('CIERRE_INCOMPLETO')
+  })
+
   it('preserves retired concept codes and maps all advertised input types', () => {
     const fields = camposPorEsquema([
       concept({

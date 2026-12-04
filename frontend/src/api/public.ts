@@ -1099,6 +1099,10 @@ export type FinancialDraftRecord = {
   balance_cuadrado: boolean
   observaciones: string | null
   valores: Record<string, string>
+  periodo_cerrado?: boolean
+  sin_actividad?: boolean
+  cierre_completo?: boolean
+  calidad_datos?: 'BORRADOR' | 'PERIODO_ABIERTO' | 'CIERRE_INCOMPLETO' | 'SIN_ACTIVIDAD_CONFIRMADA' | 'CIERRE_CONFIRMADO'
 }
 
 export type PersistedFinancialIndicator = {
@@ -1221,6 +1225,7 @@ export type SaveFinancialDraft = {
   eliminar?: string[]
   revision_borrador?: number
   observaciones: string | null
+  sin_actividad?: boolean
 }
 
 let financialDraftListRequest: Promise<FinancialDraftRecord[]> | null = null

@@ -13,6 +13,7 @@ from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration
 from tests.integration.api.test_financial_confirmation import (
+    _active_close_values,
     _cleanup_confirmed,
     _confirm,
     _register_company,
@@ -61,24 +62,26 @@ async def test_confirmed_record_persists_formula_version_and_calculated_indicato
                 client,
                 company_id,
                 csrf,
-                {
-                    "EFECTIVO": "100.00",
-                    "CUENTAS_COBRAR": "50.00",
-                    "INVENTARIOS": "20.00",
-                    "OTROS_ACTIVOS_CORRIENTES": "30.00",
-                    "ACTIVO_FIJO_NETO": "100.00",
-                    "CUENTAS_PAGAR": "40.00",
-                    "DEUDA_CORTO_PLAZO": "10.00",
-                    "DEUDA_LARGO_PLAZO": "50.00",
-                    "CAPITAL_SOCIAL": "100.00",
-                    "RESULTADOS_ACUMULADOS": "100.00",
-                    "INGRESOS_OPERACIONALES": "1000.00",
-                    "COSTO_VENTAS": "500.00",
-                    "GASTOS_ADMINISTRACION": "100.00",
-                    "GASTOS_VENTAS": "50.00",
-                    "GASTOS_FINANCIEROS": "20.00",
-                    "IMPUESTO_RENTA": "30.00",
-                },
+                _active_close_values(
+                    {
+                        "EFECTIVO": "100.00",
+                        "CUENTAS_COBRAR": "50.00",
+                        "INVENTARIOS": "20.00",
+                        "OTROS_ACTIVOS_CORRIENTES": "30.00",
+                        "ACTIVO_FIJO_NETO": "100.00",
+                        "CUENTAS_PAGAR": "40.00",
+                        "DEUDA_CORTO_PLAZO": "10.00",
+                        "DEUDA_LARGO_PLAZO": "50.00",
+                        "CAPITAL_SOCIAL": "100.00",
+                        "RESULTADOS_ACUMULADOS": "100.00",
+                        "INGRESOS_OPERACIONALES": "1000.00",
+                        "COSTO_VENTAS": "500.00",
+                        "GASTOS_ADMINISTRACION": "100.00",
+                        "GASTOS_VENTAS": "50.00",
+                        "GASTOS_FINANCIEROS": "20.00",
+                        "IMPUESTO_RENTA": "30.00",
+                    }
+                ),
             )
             record_id = draft.json()["id"]
             unavailable_until_confirmed = await client.get(
@@ -160,7 +163,19 @@ async def test_zero_denominators_are_persisted_as_unavailable_not_zero(
         async with api_client(settings) as client:
             company_id, csrf = await _register_company(db_session, client, email)
             await _use_services_cluster(db_session, company_id)
-            draft = await _save_draft(client, company_id, csrf, {})
+            draft = await _save_draft(
+                client,
+                company_id,
+                csrf,
+                _active_close_values(
+                    {
+                        "EFECTIVO": "0.00",
+                        "CAPITAL_SOCIAL": "0.00",
+                        "INGRESOS_OPERACIONALES": "0.00",
+                        "CAPEX": "1.00",
+                    }
+                ),
+            )
             confirmed = await _confirm(client, company_id, draft.json()["id"], csrf)
 
         assert confirmed.status_code == 200, confirmed.text

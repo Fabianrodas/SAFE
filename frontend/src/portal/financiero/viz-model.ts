@@ -2,10 +2,13 @@
 import type { RegistroFinanciero } from '@/portal/types'
 import type { Delta, WaterfallPaso } from '@/portal/viz'
 import { activoCorriente, pasivoCorriente, utilidadNeta } from './calculo'
+import { periodoEsElegible } from './formato'
 
 /** Periodos vigentes, del más antiguo al más reciente (uno por mes). */
 export function vigentesOrdenados(registros: RegistroFinanciero[]): RegistroFinanciero[] {
-  return registros.filter((r) => r.estado === 'VIGENTE').sort((a, b) => a.periodo.localeCompare(b.periodo))
+  return registros
+    .filter((r) => r.estado === 'VIGENTE' && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado))
+    .sort((a, b) => a.periodo.localeCompare(b.periodo))
 }
 
 /** De los ingresos a la utilidad neta del periodo. */

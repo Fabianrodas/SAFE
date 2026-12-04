@@ -23,7 +23,7 @@ import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 import { formatPeriodo, formatUSD } from './formato'
-import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
+import { CODIGO_POR_CAMPO, PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
 
 const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
   VERDE: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
@@ -51,6 +51,10 @@ const RATIOS_DESTACADOS = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 type Paso = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 type TabKey = 'balance' | 'resultados' | 'flujo' | 'indicadores' | 'diagnostico'
 
+function cierreUtilizable(registro: RegistroFinanciero): boolean {
+  return registro.estado !== 'BORRADOR' && registro.cierreCompleto !== false && registro.periodoCerrado !== false
+}
+
 /** Bloque de cuentas con su total opcional al pie. */
 function Bloque({
   titulo,
@@ -71,12 +75,14 @@ function Bloque({
           <div key={campo.key} className="flex items-baseline justify-between gap-3 py-1.5">
             <dt className="text-[13px] text-ink-700">{campo.label}</dt>
             <dd className={`num text-[13.5px] font-semibold ${(registro[campo.key] as number) < 0 ? 'text-destructive' : 'text-ink-900'}`}>
-              {formatUSD(registro[campo.key] as number)}
+              {registro.cierreCompleto === false && registro.valores?.[CODIGO_POR_CAMPO[campo.key]] === undefined
+                ? 'Sin dato'
+                : formatUSD(registro[campo.key] as number)}
             </dd>
           </div>
         ))}
       </dl>
-      {total && (
+      {total && cierreUtilizable(registro) && (
         <div className="flex items-baseline justify-between gap-3 rounded-b-xl border-t border-line bg-surface/60 px-4 py-2.5">
           <span className="text-[13px] font-semibold text-ink-900">{total.label}</span>
           <span className={`num text-[15px] font-bold ${total.valor < 0 ? 'text-destructive' : 'text-ink-900'}`}>{formatUSD(total.valor)}</span>
@@ -196,18 +202,21 @@ export function DetalleRegistroScreen() {
     )
   }
 
-  const indicadores = calcularIndicadores(registro)
-  const diagnostico = calcularDiagnostico(registro)
+  const usable = cierreUtilizable(registro)
+  const indicadores = usable ? calcularIndicadores(registro) : []
+  const diagnostico = usable
+    ? calcularDiagnostico(registro)
+    : ['Este registro tiene datos faltantes o corresponde a un periodo abierto; no se calcularon indicadores.']
   const otrasVersiones = registros
     .filter((r) => r.periodo === registro.periodo && r.id !== registro.id)
     .sort((a, b) => b.version - a.version)
 
-  const cuadrado = balanceCuadrado(registro)
+  const cuadrado = usable && balanceCuadrado(registro)
   const resumen = [
-    { label: 'Activo total', valor: activoTotal(registro) },
-    { label: 'Pasivo total', valor: pasivoTotal(registro) },
-    { label: 'Patrimonio', valor: patrimonio(registro) },
-    { label: 'Utilidad neta', valor: utilidadNeta(registro) },
+    { label: 'Activo total', valor: usable ? activoTotal(registro) : null },
+    { label: 'Pasivo total', valor: usable ? pasivoTotal(registro) : null },
+    { label: 'Patrimonio', valor: usable ? patrimonio(registro) : null },
+    { label: 'Utilidad neta', valor: usable ? utilidadNeta(registro) : null },
   ]
   const enRiesgo = indicadores.filter((i) => i.semaforo === 'ROJO').length
   const TABS: { key: TabKey; label: string }[] = [
@@ -238,13 +247,16 @@ export function DetalleRegistroScreen() {
               {registro.estado}
             </span>
             <span className="text-[13px] text-ink-500">v{registro.version} · solo lectura</span>
+            {registro.estado !== 'BORRADOR' && registro.cierreCompleto === false && (
+              <Badge className="bg-amber-brand/15 text-amber-deep dark:text-amber-brand">Datos incompletos</Badge>
+            )}
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${
-                cuadrado ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand' : 'bg-destructive/12 text-destructive'
+                !usable ? 'bg-surface text-ink-500' : cuadrado ? 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand' : 'bg-destructive/12 text-destructive'
               }`}
             >
-              {cuadrado ? <CircleCheck className="size-3.5" aria-hidden="true" /> : <TriangleAlert className="size-3.5" aria-hidden="true" />}
-              {cuadrado ? 'Balance cuadrado' : 'Balance descuadrado'}
+              {usable && (cuadrado ? <CircleCheck className="size-3.5" aria-hidden="true" /> : <TriangleAlert className="size-3.5" aria-hidden="true" />)}
+              {!usable ? 'Sin validar' : cuadrado ? 'Balance cuadrado' : 'Balance descuadrado'}
             </span>
           </div>
         </div>
@@ -259,12 +271,20 @@ export function DetalleRegistroScreen() {
         )}
       </div>
 
+      {!usable && (
+        <p role="status" className="rounded-xl border border-amber-brand/40 bg-amber-brand/10 px-4 py-3.5 text-[13.5px] leading-relaxed text-ink-900">
+          {registro.cierreCompleto === false
+            ? 'Este registro antiguo tiene información faltante. SAFE lo conserva en el historial, pero no lo usa para calcular indicadores ni resumir tu situación financiera.'
+            : 'Este periodo todavía no es un cierre utilizable. Puedes guardar los datos, pero SAFE no los usará en los cálculos hasta que el mes cierre y se complete la información.'}
+        </p>
+      )}
+
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {resumen.map((item) => (
           <div key={item.label} className="rounded-2xl border border-line bg-card px-4 py-3.5">
             <dt className="text-[12.5px] font-semibold text-ink-500">{item.label}</dt>
-            <dd className={`num mt-1 font-display text-[22px] font-bold leading-tight ${item.valor < 0 ? 'text-destructive' : 'text-ink-900'}`}>
-              {formatUSD(item.valor)}
+            <dd className={`num mt-1 font-display text-[22px] font-bold leading-tight ${item.valor !== null && item.valor < 0 ? 'text-destructive' : 'text-ink-900'}`}>
+              {item.valor === null ? 'Sin dato' : formatUSD(item.valor)}
             </dd>
           </div>
         ))}
@@ -316,6 +336,7 @@ export function DetalleRegistroScreen() {
                   <h3 id="composicion-titulo" className="text-[14px] font-semibold text-ink-900">Composición del balance</h3>
                   <AyudaInfo tema="Composición del balance" texto={AYUDA_FINANCIERO_VISTAS.composicionBalance} />
                 </div>
+                {usable ? <>
                 <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-2">
                   <StackedBar100
                     titulo="Activos"
@@ -347,6 +368,7 @@ export function DetalleRegistroScreen() {
                       </div>
                     ))}
                 </dl>
+                </> : <p className="mt-3 text-[13px] text-ink-700">La composición y los indicadores aparecerán cuando el cierre tenga datos completos.</p>}
               </section>
               <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
                 <Bloque titulo="Activo" pasos={[2]} registro={registro} total={{ label: 'Activo total', valor: activoTotal(registro) }} />
@@ -362,8 +384,8 @@ export function DetalleRegistroScreen() {
                 <Bloque titulo="Gastos" pasos={[7]} registro={registro} total={{ label: 'Gastos totales', valor: sumar(registro, [7]) }} />
                 <section className="flex flex-col justify-center gap-1 rounded-xl border border-line bg-surface/60 px-4 py-4">
                   <span className="text-[13px] font-semibold text-ink-500">Utilidad neta del periodo</span>
-                  <span className={`num font-display text-[28px] font-bold ${utilidadNeta(registro) < 0 ? 'text-destructive' : 'text-ink-900'}`}>
-                    {formatUSD(utilidadNeta(registro))}
+                  <span className={`num font-display text-[28px] font-bold ${usable && utilidadNeta(registro) < 0 ? 'text-destructive' : 'text-ink-900'}`}>
+                    {usable ? formatUSD(utilidadNeta(registro)) : 'Sin dato'}
                   </span>
                 </section>
               </div>
@@ -409,6 +431,7 @@ export function DetalleRegistroScreen() {
                         </td>
                       </tr>
                     ))}
+                    {!usable && <tr className="border-t border-line"><td colSpan={4} className="px-4 py-4 text-center text-ink-700">Los indicadores no están disponibles hasta completar este cierre.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -426,7 +449,7 @@ export function DetalleRegistroScreen() {
                   </ul>
                   <p className="mt-3 border-t border-line pt-3 text-[13px] text-ink-700">
                     Pasivo + patrimonio:{' '}
-                    <span className="num font-semibold text-ink-900">{formatUSD(pasivoTotal(registro) + patrimonio(registro))}</span>
+                    <span className="num font-semibold text-ink-900">{usable ? formatUSD(pasivoTotal(registro) + patrimonio(registro)) : 'Sin dato'}</span>
                   </p>
                 </section>
                 <section className="rounded-xl border border-line bg-card p-4">

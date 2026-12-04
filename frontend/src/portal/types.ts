@@ -106,6 +106,11 @@ export type RegistroFinanciero = {
   valores?: Record<string, string>
   estado: EstadoRegistroFinanciero
   observaciones: string
+  /** Metadata del backend: los datos de un mes abierto no son un cierre utilizable. */
+  periodoCerrado?: boolean
+  sinActividad?: boolean
+  cierreCompleto?: boolean
+  calidadDatos?: 'BORRADOR' | 'PERIODO_ABIERTO' | 'CIERRE_INCOMPLETO' | 'SIN_ACTIVIDAD_CONFIRMADA' | 'CIERRE_CONFIRMADO'
   // Activo
   efectivoEquivalentes: number
   cuentasPorCobrar: number

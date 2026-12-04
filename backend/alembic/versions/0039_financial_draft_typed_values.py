@@ -63,10 +63,18 @@ def upgrade() -> None:
         schema="public",
     )
     codes = json.dumps(FIXED_CODES, separators=(",", ":"))
+    # The backfill changes metadata only. Keep the financial-value guard
+    # disabled for this update so legacy confirmed records remain immutable.
+    op.execute(
+        "ALTER TABLE public.registro_financiero DISABLE TRIGGER trg_registro_financiero_preparar"
+    )
     op.execute(
         sa.text(
             "UPDATE public.registro_financiero SET conceptos_ingresados=CAST(:codes AS jsonb)"
         ).bindparams(codes=codes)
+    )
+    op.execute(
+        "ALTER TABLE public.registro_financiero ENABLE TRIGGER trg_registro_financiero_preparar"
     )
     op.create_check_constraint(
         "draft_metadata",

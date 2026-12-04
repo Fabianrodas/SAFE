@@ -17,6 +17,7 @@ const dashboard: CompanyDashboard = {
   financial: {
     has_data: true,
     latest_period: '2026-10-01',
+    latest_data_quality: 'CIERRE_CONFIRMADO',
     trend: [
       { period: '2026-10-01', income: '52200.00', expenses: '37200.00', net_income: '15500.00' },
       { period: '2026-09-01', income: '51000.00', expenses: '36700.00', net_income: '14800.00' },
@@ -87,7 +88,7 @@ describe('kpisDashboard', () => {
   it('sin datos no inventa valores', () => {
     const vacio = {
       ...dashboard,
-      financial: { has_data: false, latest_period: null, trend: [] },
+      financial: { has_data: false, latest_period: null, latest_data_quality: null, trend: [] },
       kpis: { monthly_income: null, income_change_percent: null, working_capital: null, next_obligation: null },
     } as CompanyDashboard
     const k = kpisDashboard(vacio, HOY)

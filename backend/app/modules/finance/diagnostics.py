@@ -22,6 +22,8 @@ from app.modules.finance.schemas import CompanyDiagnosticResponse
 _LATEST_CONFIRMED_RECORD = text(
     "SELECT registro_financiero_id,periodo,version "
     "FROM public.registro_financiero WHERE empresa_id=:company_id AND estado='VIGENTE' "
+    "AND cierre_completo "
+    "AND periodo < date_trunc('month',CURRENT_TIMESTAMP AT TIME ZONE 'America/Guayaquil')::date "
     "ORDER BY periodo DESC,version DESC LIMIT 1"
 )
 _RECORD_EVIDENCE = text(

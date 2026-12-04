@@ -63,6 +63,11 @@ async def get_company_financial_record_comparison(
             "FINANCIAL_COMPARISON_REQUIRES_CONFIRMED_RECORDS",
             "Confirma ambos registros antes de comparar sus indicadores.",
         )
+    if not record_a["cierre_completo"] or not record_b["cierre_completo"]:
+        raise ConflictError(
+            "FINANCIAL_COMPARISON_REQUIRES_COMPLETE_RECORDS",
+            "Completa los datos faltantes antes de comparar estos cierres.",
+        )
     return await compare_indicator_records(uow.session, record_a_id, record_b_id)
 
 
@@ -89,6 +94,7 @@ class FinancialDraftRequest(BaseModel):
     eliminar: list[StrictStr] = Field(default_factory=list, max_length=100)
     revision_borrador: int | None = Field(default=None, ge=1)
     observaciones: StrictStr | None = Field(default=None, max_length=2000)
+    sin_actividad: bool = False
 
     @model_validator(mode="after")
     def no_editar_y_eliminar_el_mismo_concepto(self) -> "FinancialDraftRequest":
@@ -120,6 +126,7 @@ async def put_financial_draft(
         payload.observaciones,
         deleted_codes=payload.eliminar,
         expected_revision=payload.revision_borrador,
+        sin_actividad=payload.sin_actividad,
     )
     await uow.commit()
     return result
@@ -182,6 +189,11 @@ async def get_company_financial_indicators(
         raise ConflictError(
             "FINANCIAL_INDICATORS_NOT_AVAILABLE",
             "Confirma el registro financiero antes de consultar sus indicadores.",
+        )
+    if not record["cierre_completo"]:
+        raise ConflictError(
+            "FINANCIAL_INDICATORS_NOT_AVAILABLE",
+            "Completa los datos faltantes antes de consultar los indicadores de este registro.",
         )
     return await get_persisted_indicators(uow.session, record_id)
 

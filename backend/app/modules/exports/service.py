@@ -25,7 +25,8 @@ MAX_EXPORT_BYTES = 4 * 1024 * 1024
 
 _FINANCIAL_RECORDS = text(
     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
-    "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+    "record.version,record.estado,record.sin_actividad,record.cierre_completo,"
+    "record.utilidad_neta,record.descuadre_balance,"
     "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
     "cluster.codigo AS cluster "
     "FROM public.registro_financiero record JOIN public.cluster_industria cluster "

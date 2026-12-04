@@ -4397,6 +4397,8 @@ export interface components {
         CompanyDashboardFinancial: {
             /** Has Data */
             has_data: boolean;
+            /** Latest Data Quality */
+            latest_data_quality: ("CIERRE_CONFIRMADO" | "SIN_ACTIVIDAD_CONFIRMADA") | null;
             /** Latest Period */
             latest_period: string | null;
             /** Trend */
@@ -5125,6 +5127,11 @@ export interface components {
             periodo: string;
             /** Revision Borrador */
             revision_borrador?: number | null;
+            /**
+             * Sin Actividad
+             * @default false
+             */
+            sin_actividad: boolean;
             /** Valores */
             valores: {
                 [key: string]: string;

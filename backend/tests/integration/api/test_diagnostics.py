@@ -12,6 +12,7 @@ from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration
 from tests.integration.api.test_financial_confirmation import (
+    _active_close_values,
     _cleanup_confirmed,
     _confirm,
     _register_company,
@@ -34,7 +35,7 @@ async def test_latest_diagnostic_returns_coverage_evidence_and_open_decision_fla
             )
             company_id, csrf = await _register_company(db_session, client, email)
             await _use_services_cluster(db_session, company_id)
-            draft = await _save_draft(client, company_id, csrf, {})
+            draft = await _save_draft(client, company_id, csrf, _active_close_values())
             record_id = UUID(draft.json()["id"])
             confirmed = await _confirm(client, company_id, str(record_id), csrf)
             diagnostic = await client.get(f"/api/v1/companies/{company_id}/diagnostic")
@@ -49,9 +50,11 @@ async def test_latest_diagnostic_returns_coverage_evidence_and_open_decision_fla
         assert payload["financial_record"]["id"] == str(record_id)
         assert payload["coverage"]["total_indicators"] == 23
         assert payload["coverage"]["available_indicators"] < 23
-        assert Decimal(payload["coverage"]["percentage"]) == Decimal(
-            payload["coverage"]["available_indicators"] * 100
-        ) / Decimal(payload["coverage"]["total_indicators"])
+        expected_coverage = (
+            Decimal(payload["coverage"]["available_indicators"] * 100)
+            / Decimal(payload["coverage"]["total_indicators"])
+        ).quantize(Decimal("0.01"))
+        assert Decimal(payload["coverage"]["percentage"]) == expected_coverage
         assert payload["score"] is None
         assert payload["score_label"] is None
         assert payload["status"] == "REGLAS_NO_VALIDADA"
@@ -109,15 +112,20 @@ _VALUES = {
     "INVENTARIOS": "20.00",
     "OTROS_ACTIVOS_CORRIENTES": "30.00",
     "ACTIVO_FIJO_NETO": "100.00",
+    "OTROS_ACTIVOS_NO_CORRIENTES": "0.00",
     "CUENTAS_PAGAR": "40.00",
     "DEUDA_CORTO_PLAZO": "10.00",
+    "OTROS_PASIVOS_CORRIENTES": "0.00",
     "DEUDA_LARGO_PLAZO": "50.00",
+    "OTROS_PASIVOS_NO_CORRIENTES": "0.00",
     "CAPITAL_SOCIAL": "100.00",
     "RESULTADOS_ACUMULADOS": "100.00",
     "INGRESOS_OPERACIONALES": "1000.00",
+    "OTROS_INGRESOS": "0.00",
     "COSTO_VENTAS": "500.00",
     "GASTOS_ADMINISTRACION": "100.00",
     "GASTOS_VENTAS": "50.00",
+    "OTROS_GASTOS_OPERACIONALES": "0.00",
     "GASTOS_FINANCIEROS": "20.00",
     "IMPUESTO_RENTA": "30.00",
 }

@@ -1,16 +1,19 @@
 """Company dashboard aggregate API contract and query budget."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import event, text
-from sqlalchemy.ext.asyncio import AsyncSession
+from alembic import command
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.core.config import Settings
-from tests.conftest import api_client
+from app.core.config import Settings, to_async_url
+from tests.conftest import alembic_config, api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration
 from tests.integration.api.test_financial_confirmation import (
+    _active_close_values,
     _cleanup_confirmed,
     _confirm,
 )
@@ -22,14 +25,16 @@ async def _save_record(client, company_id: str, csrf: str, period: str, income: 
         f"/api/v1/companies/{company_id}/financial-drafts",
         json={
             "periodo": period,
-            "valores": {
-                "EFECTIVO": "1000.00",
-                "CAPITAL_SOCIAL": "1000.00",
-                "INGRESOS_OPERACIONALES": income,
-                "COSTO_VENTAS": "400.00",
-                "GASTOS_ADMINISTRACION": "100.00",
-                "IMPUESTO_RENTA": "0.00",
-            },
+            "valores": _active_close_values(
+                {
+                    "EFECTIVO": "1000.00",
+                    "CAPITAL_SOCIAL": "1000.00",
+                    "INGRESOS_OPERACIONALES": income,
+                    "COSTO_VENTAS": "400.00",
+                    "GASTOS_ADMINISTRACION": "100.00",
+                    "IMPUESTO_RENTA": "0.00",
+                }
+            ),
         },
         headers={"X-CSRF-Token": csrf},
     )
@@ -157,3 +162,213 @@ async def test_company_dashboard_uses_saved_financials_and_obligations(
             await db_session.commit()
         await _cleanup_confirmed(db_session, company_id)
         await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def test_dashboard_and_diagnostic_ignore_legacy_records_from_open_month(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    latest_record_id: str | None = None
+    triggers_disabled = False
+    current_month = datetime.now(ZoneInfo("America/Guayaquil")).date().replace(day=1)
+    latest_closed = current_month - timedelta(days=1)
+    latest_closed = latest_closed.replace(day=1)
+    previous_closed = latest_closed - timedelta(days=1)
+    previous_closed = previous_closed.replace(day=1)
+    try:
+        async with api_client(settings) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            await _use_services_cluster(db_session, company_id)
+            older = await _save_record(
+                client, company_id, csrf, previous_closed.isoformat(), "900.00"
+            )
+            latest = await _save_record(
+                client, company_id, csrf, latest_closed.isoformat(), "1200.00"
+            )
+            assert older.status_code == latest.status_code == 200
+            assert (await _confirm(client, company_id, older.json()["id"], csrf)).status_code == 200
+            assert (
+                await _confirm(client, company_id, latest.json()["id"], csrf)
+            ).status_code == 200
+            latest_record_id = latest.json()["id"]
+
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero DISABLE TRIGGER USER")
+            )
+            triggers_disabled = True
+            await db_session.execute(
+                text(
+                    "UPDATE public.registro_financiero SET periodo=:periodo "
+                    "WHERE registro_financiero_id=:record_id"
+                ),
+                {"periodo": current_month, "record_id": UUID(latest_record_id)},
+            )
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero ENABLE TRIGGER USER")
+            )
+            triggers_disabled = False
+            await db_session.commit()
+
+            dashboard = await client.get(f"/api/v1/companies/{company_id}/dashboard")
+            diagnostic = await client.get(f"/api/v1/companies/{company_id}/diagnostic")
+            records = await client.get("/api/v1/me/financial-records")
+
+        assert dashboard.status_code == 200, dashboard.text
+        assert dashboard.json()["financial"]["latest_period"] == previous_closed.isoformat()
+        assert dashboard.json()["kpis"]["monthly_income"] == "900.00"
+        assert diagnostic.status_code == 200, diagnostic.text
+        assert diagnostic.json()["financial_record"]["periodo"] == previous_closed.isoformat()
+        assert records.status_code == 200, records.text
+        open_record = next(row for row in records.json() if row["id"] == latest_record_id)
+        assert open_record["periodo_cerrado"] is False
+        assert open_record["estado"] == "VIGENTE"
+    finally:
+        if triggers_disabled:
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero ENABLE TRIGGER USER")
+            )
+            await db_session.commit()
+        await _cleanup_confirmed(db_session, company_id)
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def test_dashboard_and_financial_history_ignore_legacy_incomplete_closes(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    record_id: str | None = None
+    triggers_disabled = False
+    current_month = datetime.now(ZoneInfo("America/Guayaquil")).date().replace(day=1)
+    closed_period = (current_month - timedelta(days=1)).replace(day=1)
+    try:
+        async with api_client(settings) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            await _use_services_cluster(db_session, company_id)
+            saved = await client.put(
+                f"/api/v1/companies/{company_id}/financial-drafts",
+                json={"periodo": closed_period.isoformat(), "valores": {"EFECTIVO": "1000.00"}},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert saved.status_code == 200, saved.text
+            record_id = saved.json()["id"]
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero DISABLE TRIGGER USER")
+            )
+            triggers_disabled = True
+            await db_session.execute(
+                text(
+                    "UPDATE public.registro_financiero SET estado='VIGENTE' "
+                    "WHERE registro_financiero_id=:record_id"
+                ),
+                {"record_id": UUID(record_id)},
+            )
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero ENABLE TRIGGER USER")
+            )
+            triggers_disabled = False
+            await db_session.commit()
+
+            dashboard = await client.get(f"/api/v1/companies/{company_id}/dashboard")
+            diagnostic = await client.get(f"/api/v1/companies/{company_id}/diagnostic")
+            records = await client.get("/api/v1/me/financial-records")
+
+        assert dashboard.status_code == 200, dashboard.text
+        assert dashboard.json()["financial"]["has_data"] is False
+        assert diagnostic.status_code == 200, diagnostic.text
+        assert diagnostic.json()["status"] == "NO_FINANCIAL_DATA"
+        assert records.status_code == 200, records.text
+        legacy_record = next(row for row in records.json() if row["id"] == record_id)
+        assert legacy_record["estado"] == "VIGENTE"
+        assert legacy_record["cierre_completo"] is False
+        assert legacy_record["calidad_datos"] == "CIERRE_INCOMPLETO"
+    finally:
+        if triggers_disabled:
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero ENABLE TRIGGER USER")
+            )
+            await db_session.commit()
+        await _cleanup_confirmed(db_session, company_id)
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def test_financial_close_quality_migration_classifies_existing_records(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    _user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    complete_record_id: str | None = None
+    incomplete_record_id: str | None = None
+    triggers_disabled = False
+    try:
+        async with api_client(settings) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            await _use_services_cluster(db_session, company_id)
+            complete = await _save_record(client, company_id, csrf, "2026-07-01", "1000.00")
+            assert complete.status_code == 200, complete.text
+            complete_record_id = complete.json()["id"]
+            confirmed = await _confirm(client, company_id, complete_record_id, csrf)
+            assert confirmed.status_code == 200, confirmed.text
+
+            incomplete = await client.put(
+                f"/api/v1/companies/{company_id}/financial-drafts",
+                json={"periodo": "2026-08-01", "valores": {"EFECTIVO": "1000.00"}},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert incomplete.status_code == 200, incomplete.text
+            incomplete_record_id = incomplete.json()["id"]
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero DISABLE TRIGGER USER")
+            )
+            triggers_disabled = True
+            await db_session.execute(
+                text(
+                    "UPDATE public.registro_financiero SET estado='VIGENTE' "
+                    "WHERE registro_financiero_id=:record_id"
+                ),
+                {"record_id": UUID(incomplete_record_id)},
+            )
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero ENABLE TRIGGER USER")
+            )
+            triggers_disabled = False
+            await db_session.commit()
+
+        await db_session.close()
+        config = alembic_config(migrated_database)
+        command.downgrade(config, "0042_marketplace_lifecycle")
+        command.upgrade(config, "head")
+        engine = create_engine(migrated_database)
+        try:
+            with engine.connect() as connection:
+                rows = connection.execute(
+                    text(
+                        "SELECT registro_financiero_id::text,cierre_completo "
+                        "FROM public.registro_financiero "
+                        "WHERE registro_financiero_id IN (:complete,:incomplete)"
+                    ),
+                    {"complete": complete_record_id, "incomplete": incomplete_record_id},
+                ).all()
+        finally:
+            engine.dispose()
+
+        assert dict(rows) == {complete_record_id: True, incomplete_record_id: False}
+    finally:
+        if triggers_disabled:
+            await db_session.execute(
+                text("ALTER TABLE public.registro_financiero ENABLE TRIGGER USER")
+            )
+            await db_session.commit()
+        cleanup_engine = create_async_engine(to_async_url(migrated_database))
+        try:
+            async with async_sessionmaker(
+                cleanup_engine, expire_on_commit=False
+            )() as cleanup_session:
+                await _cleanup_confirmed(cleanup_session, company_id)
+                await _cleanup_registration(cleanup_session, _user_id, company_id)
+        finally:
+            await cleanup_engine.dispose()

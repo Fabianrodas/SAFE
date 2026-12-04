@@ -5,7 +5,7 @@ import { ArrowRight, CircleCheck, Eye, GitCompareArrows, Landmark, Lock, Plus, S
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
 import { balanceCuadrado, gastosTotales, utilidadNeta } from './calculo'
-import { formatPeriodo, formatUSD } from './formato'
+import { formatPeriodo, formatUSD, periodoEsElegible } from './formato'
 import { Badge } from '@/portal/components/Badge'
 import { Pagination } from '@/portal/components/Pagination'
 import { DesempenoFinanciero, KpiTile, RangeTabs, WaterfallChart, formatMesLargo } from '@/portal/viz'
@@ -90,7 +90,9 @@ export function FinancieroScreen() {
   }, [empresaActiva.id, empresaBorradoresApi, registrosApi, registrosLocales])
   const errorBorradores =
     errorEmpresaBorradores === empresaActiva.id && errorRevisionBorradores === reintentoBorradores
-  const elegiblesComparar = registros.filter((r) => r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO')
+  const elegiblesComparar = registros.filter(
+    (r) => (r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO') && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado),
+  )
   const vigentes = vigentesOrdenados(registros)
   const ultimoVigente = vigentes[vigentes.length - 1]
   const anteriorVigente = vigentes[vigentes.length - 2]
@@ -118,7 +120,9 @@ export function FinancieroScreen() {
   const borradores = [...registros]
     .filter((r) => r.estado === 'BORRADOR')
     .sort((a, b) => b.periodo.localeCompare(a.periodo))
-  const descuadrados = registros.filter((r) => r.estado === 'VIGENTE' && !balanceCuadrado(r))
+  const descuadrados = registros.filter(
+    (r) => r.estado === 'VIGENTE' && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado) && !balanceCuadrado(r),
+  )
 
   return (
     <section className="flex flex-col gap-5">
@@ -179,7 +183,11 @@ export function FinancieroScreen() {
                 ? `${formatPeriodo(borradores[0]!.periodo)} está en borrador`
                 : `Tienes ${borradores.length} cargas en borrador sin finalizar`}
             </p>
-            <p className="text-[13px] text-ink-700">Finalízala para que cuente en tus indicadores y en el dashboard.</p>
+            <p className="text-[13px] text-ink-700">
+              {periodoEsElegible(borradores[0]!.periodo, borradores[0]!.periodoCerrado)
+                ? 'Finalízala para que cuente en tus indicadores y en el dashboard.'
+                : 'El mes sigue abierto en Ecuador. Puedes guardar los datos y confirmarlos desde el primer día del mes siguiente.'}
+            </p>
           </div>
           <button
             type="button"
@@ -314,9 +322,14 @@ export function FinancieroScreen() {
                     <span className="num ml-2 rounded bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-500">v{r.version}</span>
                   </td>
                   <td className="px-3.5 py-2.5">
-                    <Badge className={ESTADO_BADGE[r.estado]}>
-                      {ESTADO_REGISTRO[r.estado]}
-                    </Badge>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge className={ESTADO_BADGE[r.estado]}>
+                        {ESTADO_REGISTRO[r.estado]}
+                      </Badge>
+                      {!periodoEsElegible(r.periodo, r.periodoCerrado) && <Badge className="bg-amber-brand/15 text-amber-deep dark:text-amber-brand">Periodo abierto</Badge>}
+                      {r.estado !== 'BORRADOR' && r.cierreCompleto === false && <Badge className="bg-amber-brand/15 text-amber-deep dark:text-amber-brand">Datos incompletos</Badge>}
+                      {r.sinActividad && <Badge className="bg-navy-100 text-navy-700 dark:bg-navy-600/30 dark:text-white">Sin actividad</Badge>}
+                    </div>
                   </td>
                   <td className="num px-3.5 py-2.5 text-right">{formatUSD(r.ingresosOperacionales)}</td>
                   <td className="num px-3.5 py-2.5 text-right">{formatUSD(gastosTotales(r))}</td>

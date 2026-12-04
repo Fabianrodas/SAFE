@@ -30,7 +30,12 @@ export function dashboardTour(hoy: Date): CompanyDashboard {
   }
   return {
     company_id: 'tour',
-    financial: { has_data: true, latest_period: trend[trend.length - 1]!.period, trend },
+    financial: {
+      has_data: true,
+      latest_period: trend[trend.length - 1]!.period,
+      latest_data_quality: 'CIERRE_CONFIRMADO',
+      trend,
+    },
     kpis: {
       monthly_income: '48230.00',
       income_change_percent: '4.17',

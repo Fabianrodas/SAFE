@@ -26,6 +26,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-03` · Verificado | `safe_test`: 62 pruebas; frontend: 570 pruebas, 13 E2E Marketplace, TypeScript, lint, build y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-03` | Iniciar `SAFE-04`. |
 | 2026-12-04 | `SAFE-04` · Verificado | `safe_test`: 79 pruebas de Marketplace y colaborador, 19 de migración; E2E de cancelación y reprogramación: 1 aprobado; auditoría de navegador: 20 invariantes sin errores; frontend: 581 pruebas, build, lint y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-04` | Iniciar `SAFE-05`. |
 | 2026-12-04 | `SAFE-05` · Verificado | `safe_test`: 39 pruebas API de Marketplace; frontend: 582 pruebas, TypeScript y lint; Playwright Marketplace: 14 aprobadas; auditoría E2E: 20 invariantes, 0 errores ni advertencias; `python check.py`: 755 pruebas backend y 7 controles aprobados; `SAFE-Plan: SAFE-05` | Iniciar `SAFE-06`. |
+| 2026-12-04 | `SAFE-06` · Verificado | `safe_test`: 762 pruebas backend y 7 controles aprobados; Alembic en 0043. Frontend: 588 pruebas, TypeScript, lint, OpenAPI y build aprobados; Playwright financiero: 6 aprobadas. Se verificó la migración de cierres incompletos y la limpieza de la base al terminar pruebas; `SAFE-Plan: SAFE-06`. | Iniciar `SAFE-07`. |
 
 ### Comprobaciones comunes
 
@@ -115,7 +116,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 ### SAFE-06. Validar cierres mensuales y proteger el periodo de referencia
 
-- [ ] Distinguir un borrador, un cierre sin actividad confirmado y un cierre completo.
+- [x] Distinguir un borrador, un cierre sin actividad confirmado y un cierre completo.
 
 **Hallazgos.** Se puede finalizar un periodo futuro o vacío y desplazar con él el resumen. Las MIPYMES necesitan saber qué datos mínimos hacen útil una carga y cómo registrar un mes realmente sin operación.
 
@@ -124,6 +125,12 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 1. Reproduce un periodo futuro y otro vacío. Construye cierres para comercio y servicios con 0 explícito, dato faltante, un balance descuadrado, pérdida y pasivo cero. Define el mes de referencia según la fecha local de Ecuador y la política aprobada de mes cerrado.
 2. Separa guardado parcial y finalización. En finalización valida periodo, rubros mínimos del sector y consistencia contable, con guía concreta junto a cada campo. Permite un mes sin actividad mediante confirmación expresa y saldos de balance requeridos por el contrato. Representa faltantes como datos faltantes.
 3. Elige para cada empresa el último cierre elegible y vigente. Identifica los registros futuros o incompletos anteriores como tales y protege el historial. Verifica que Dashboard, Financiero e Indicadores comparten el periodo de referencia y muestran fecha y calidad de los datos. Commit sugerido `fix: validar cierres y evitar periodos futuros en el dashboard`.
+
+**Cierre verificado (2026-12-04).** En Ecuador un mes se puede confirmar desde el primer día del mes siguiente; antes de esa fecha se permite guardar o retomar el borrador, pero no finalizarlo. Un cierre con actividad exige los 13 saldos del balance y los ocho rubros de ingresos, costos y gastos con valores explícitos; cuando un rubro no aplica, se ingresa cero. Para declarar un mes sin actividad se exige confirmación expresa, saldos explícitos en todo el balance y cero en todos los movimientos; flujos y datos complementarios pueden quedar vacíos en un cierre con actividad. La API expone la calidad del registro y rechaza faltantes con nombres comprensibles. Dashboard, Financiero, Indicadores, Comparaciones y Simulador omiten del periodo de referencia los cierres abiertos, futuros e incompletos. Los cierres antiguos incompletos permanecen en el historial con su calidad visible; los metadatos de migración se completan sin modificar los valores financieros protegidos.
+
+**Correcciones de cierre.** El backfill de 0039 desactiva el trigger de inmutabilidad solo durante la actualización de metadatos y lo reactiva al terminar. La exportación financiera incluye la calidad de cierre que su conversor consume. La regresión de migración limpia los resultados de indicadores que crea para no interferir con el control de retroceso completo.
+
+**Verificación.** Backend `python check.py` sobre `safe_test`: 762 pruebas y 7 controles aprobados (Ruff, formato, mypy, compileall, pytest, Alembic heads/current; revisión 0043). Frontend: `npx tsc -b`, `npm run lint -- --quiet`, `npm run test:run:ci` (588 pruebas), `npm run build` y `npm run api:check` aprobados. Playwright `financial-drafts.spec.ts`: 6 pruebas aprobadas, incluidos borrador de mes abierto, declaración sin actividad, cierre, recarga y exclusión de periodo futuro. La primera ejecución de Playwright encontró otro servidor en el puerto 15173; se repitió en un puerto libre y probó la compilación del worktree. El build conserva el aviso del paquete principal sobre 500 kB y el backend dos avisos deprecados de dependencias/prueba.
 
 ### SAFE-07. Mostrar versiones reales y comparar cierres elegibles
 

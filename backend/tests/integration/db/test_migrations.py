@@ -149,10 +149,31 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
             text(
                 "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
                 "AND table_name='registro_financiero' "
-                "AND column_name IN ('conceptos_ingresados','revision_borrador')"
+                "AND column_name IN ('conceptos_ingresados','revision_borrador','sin_actividad',"
+                "'cierre_completo')"
             )
         ).scalar_one()
-        == 2
+        == 4
+    )
+    assert (
+        sync_connection.execute(
+            text(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+                "AND table_name='registro_financiero' AND column_name='sin_actividad' "
+                "AND is_nullable='NO' AND column_default LIKE 'false%'"
+            )
+        ).scalar_one()
+        == 1
+    )
+    assert (
+        sync_connection.execute(
+            text(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+                "AND table_name='registro_financiero' AND column_name='cierre_completo' "
+                "AND is_nullable='NO' AND column_default LIKE 'false%'"
+            )
+        ).scalar_one()
+        == 1
     )
     assert sync_connection.execute(
         text("SELECT true FROM pg_constraint WHERE conname='ck_registro_financiero_draft_metadata'")

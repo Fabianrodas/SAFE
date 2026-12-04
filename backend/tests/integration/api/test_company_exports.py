@@ -14,6 +14,7 @@ from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration
 from tests.integration.api.test_financial_confirmation import (
+    _active_close_values,
     _cleanup_confirmed,
     _confirm,
     _register_company,
@@ -163,7 +164,7 @@ async def test_financial_export_contains_persisted_values_and_indicators(
         async with api_client(settings) as client:
             company_id, csrf = await _register_company(db_session, client, email)
             await _use_services_cluster(db_session, company_id)
-            draft = await _save_draft(client, company_id, csrf, {})
+            draft = await _save_draft(client, company_id, csrf, _active_close_values())
             record_id = UUID(draft.json()["id"])
             confirmed = await _confirm(client, company_id, str(record_id), csrf)
             export = await client.get(f"/api/v1/companies/{company_id}/exports/financial")
@@ -175,6 +176,8 @@ async def test_financial_export_contains_persisted_values_and_indicators(
         record = records[0]
         assert record["id"] == str(record_id)
         assert record["estado"] == "VIGENTE"
+        assert record["sin_actividad"] is False
+        assert isinstance(record["periodo_cerrado"], bool)
         assert isinstance(record["utilidad_neta"], str)
         assert isinstance(record["valores"], dict)
         assert isinstance(record["indicadores"], list)

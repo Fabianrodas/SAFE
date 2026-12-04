@@ -103,6 +103,153 @@ test('crea borrador, recupera error, lo lista tras refresh y permite editar URL 
   expect(consoleErrors).toEqual([])
 })
 
+test('permite guardar el mes abierto y bloquea su confirmación hasta el cierre en Ecuador', async ({ page }) => {
+  const localParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Guayaquil', year: 'numeric', month: '2-digit',
+  }).formatToParts(new Date())
+  const year = Number(localParts.find((part) => part.type === 'year')?.value)
+  const month = Number(localParts.find((part) => part.type === 'month')?.value)
+  const openMonthDate = new Date(Date.UTC(year, month, 1))
+  const openMonth = `${openMonthDate.getUTCFullYear()}-${String(openMonthDate.getUTCMonth() + 1).padStart(2, '0')}`
+  let saved: Record<string, unknown> | null = null
+  let submitted: Record<string, unknown> | null = null
+
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/companies') return route.fulfill({ json: [company] })
+    if (url.pathname === '/api/v1/me/financial-input-schema') {
+      return route.fulfill({ json: { empresa_id: company.id, cluster: 'SERVICIOS', conceptos: concepts } })
+    }
+    if (url.pathname === '/api/v1/security/csrf-token') {
+      return route.fulfill({ json: { csrf_token: 'csrf-open-period' } })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts` && request.method() === 'PUT') {
+      submitted = request.postDataJSON() as Record<string, unknown>
+      saved = {
+        id: 'draft-open-period', empresa_id: company.id, periodo: submitted.periodo, version: 1,
+        revision_borrador: 1, estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00',
+        descuadre_balance: '0.00', balance_cuadrado: true, observaciones: submitted.observaciones,
+        valores: submitted.valores, periodo_cerrado: false, sin_actividad: false,
+        calidad_datos: 'PERIODO_ABIERTO',
+      }
+      return route.fulfill({ json: saved })
+    }
+    if (url.pathname === '/api/v1/me/financial-records') return route.fulfill({ json: saved ? [saved] : [] })
+    if (url.pathname === '/api/v1/me/financial-drafts') return route.fulfill({ json: saved ? [saved] : [] })
+    return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+  })
+
+  await page.goto('/app/financiero/nuevo')
+  await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
+  await page.locator('#nc-periodo').fill(openMonth)
+  await expect(page.getByRole('status')).toContainText('sigue abierto en Ecuador')
+  for (let step = 1; step < 10; step += 1) await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.getByRole('button', { name: 'Finalizar carga' })).toBeDisabled()
+  await expect(page.getByRole('status').last()).toContainText('todavía no está cerrado en Ecuador')
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+
+  await expect(page).toHaveURL(/\/app\/financiero$/)
+  expect(submitted?.periodo).toBe(`${openMonth}-01`)
+  expect(submitted?.sin_actividad).toBe(false)
+  await expect(page.getByRole('row', { name: /Periodo abierto/ })).toBeVisible()
+})
+
+test('declara sin actividad con balance explícito y registra en cero todos los movimientos', async ({ page }) => {
+  const monthParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Guayaquil', year: 'numeric', month: '2-digit',
+  }).formatToParts(new Date())
+  const year = Number(monthParts.find((part) => part.type === 'year')?.value)
+  const month = Number(monthParts.find((part) => part.type === 'month')?.value)
+  const lastClosedDate = new Date(Date.UTC(year, month - 1, 1))
+  lastClosedDate.setUTCMonth(lastClosedDate.getUTCMonth() - 1)
+  const closedMonth = `${lastClosedDate.getUTCFullYear()}-${String(lastClosedDate.getUTCMonth() + 1).padStart(2, '0')}`
+  const noActivityCodes: [string, string][] = [
+    ['EFECTIVO', 'ACTIVO'], ['CUENTAS_COBRAR', 'ACTIVO'], ['INVENTARIOS', 'ACTIVO'],
+    ['OTROS_ACTIVOS_CORRIENTES', 'ACTIVO'], ['ACTIVO_FIJO_NETO', 'ACTIVO'], ['OTROS_ACTIVOS_NO_CORRIENTES', 'ACTIVO'],
+    ['CUENTAS_PAGAR', 'PASIVO'], ['DEUDA_CORTO_PLAZO', 'PASIVO'], ['OTROS_PASIVOS_CORRIENTES', 'PASIVO'],
+    ['DEUDA_LARGO_PLAZO', 'PASIVO'], ['OTROS_PASIVOS_NO_CORRIENTES', 'PASIVO'],
+    ['CAPITAL_SOCIAL', 'PATRIMONIO'], ['RESULTADOS_ACUMULADOS', 'PATRIMONIO'],
+    ['INGRESOS_OPERACIONALES', 'INGRESO'], ['OTROS_INGRESOS', 'INGRESO'], ['COSTO_VENTAS', 'COSTO'],
+    ['GASTOS_ADMINISTRACION', 'GASTO'], ['GASTOS_VENTAS', 'GASTO'], ['OTROS_GASTOS_OPERACIONALES', 'GASTO'],
+    ['GASTOS_FINANCIEROS', 'GASTO'], ['IMPUESTO_RENTA', 'GASTO'],
+    ['FLUJO_OPERACION', 'FLUJO_EFECTIVO'], ['FLUJO_INVERSION', 'FLUJO_EFECTIVO'],
+    ['FLUJO_FINANCIAMIENTO', 'FLUJO_EFECTIVO'], ['COMPRAS_PERIODO', 'COMPLEMENTARIO'],
+    ['CAPEX', 'COMPLEMENTARIO'], ['DEPRECIACION', 'COMPLEMENTARIO'],
+    ['COSTO_LABORAL', 'COMPLEMENTARIO'], ['GASTO_ID', 'COMPLEMENTARIO'],
+    ['UNIDADES_VENDIDAS', 'COMPLEMENTARIO'],
+  ]
+  const fullConceptSchema = noActivityCodes.map(([codigo, bloque], index) => ({
+    id: `concept-no-activity-${index}`, codigo, nombre: codigo.replaceAll('_', ' '), descripcion: null,
+    bloque, tipo_dato: 'NUMERICO', unidad: 'USD', obligatorio: false,
+    regla_validacion: { min: 0 }, orden_visualizacion: index * 10,
+  }))
+  const recordId = 'no-activity-closed-period'
+  let submitted: Record<string, unknown> | null = null
+  let saved: Record<string, unknown> | null = null
+
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/companies') return route.fulfill({ json: [company] })
+    if (url.pathname === '/api/v1/me/financial-input-schema') {
+      return route.fulfill({ json: { empresa_id: company.id, cluster: 'SERVICIOS', conceptos: fullConceptSchema } })
+    }
+    if (url.pathname === '/api/v1/security/csrf-token') {
+      return route.fulfill({ json: { csrf_token: 'csrf-no-activity' } })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts` && request.method() === 'PUT') {
+      submitted = request.postDataJSON() as Record<string, unknown>
+      saved = {
+        id: recordId, empresa_id: company.id, periodo: submitted.periodo, version: 1,
+        revision_borrador: 1, estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00',
+        descuadre_balance: '0.00', balance_cuadrado: true, observaciones: submitted.observaciones,
+        valores: submitted.valores, periodo_cerrado: true, sin_actividad: submitted.sin_actividad,
+        calidad_datos: 'SIN_ACTIVIDAD_CONFIRMADA',
+      }
+      return route.fulfill({ json: saved })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts/${recordId}/confirm` && request.method() === 'POST') {
+      saved = { ...saved, estado: 'VIGENTE' }
+      return route.fulfill({ json: saved })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-records/${recordId}`) {
+      return route.fulfill(saved ? { json: saved } : { status: 404, json: { error: { code: 'NOT_FOUND' } } })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-records/${recordId}/indicators`) return route.fulfill({ json: [] })
+    if (url.pathname === '/api/v1/me/financial-records') return route.fulfill({ json: saved ? [saved] : [] })
+    return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+  })
+
+  await page.goto('/app/financiero/nuevo')
+  await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
+  await page.locator('#nc-periodo').fill(closedMonth)
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  for (const [codigo] of noActivityCodes.filter(([, bloque]) => bloque === 'ACTIVO')) {
+    await page.locator(`#nc-${codigo.toLowerCase()}`).fill('0')
+  }
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  for (const [codigo] of noActivityCodes.filter(([, bloque]) => bloque === 'PASIVO')) {
+    await page.locator(`#nc-${codigo.toLowerCase()}`).fill('0')
+  }
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  for (const [codigo] of noActivityCodes.filter(([, bloque]) => bloque === 'PATRIMONIO')) {
+    await page.locator(`#nc-${codigo.toLowerCase()}`).fill('0')
+  }
+  for (let step = 4; step < 10; step += 1) await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('checkbox', { name: /Confirmo que este mes no hubo actividad/ }).check()
+  await expect(page.getByText(/Para confirmar un mes con actividad, completa todos los saldos del balance y los ingresos, costos y gastos/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Finalizar carga' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Finalizar carga' }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/app/financiero/${recordId}$`))
+  expect(submitted?.sin_actividad).toBe(true)
+  const values = submitted?.valores as Record<string, string>
+  for (const [codigo] of noActivityCodes) expect(values[codigo]).toBe('0')
+})
+
 test('confirma un registro, recupera un error y conserva su estado al recargar el detalle', async ({ page }) => {
   let saved: Record<string, unknown> | null = null
   let confirmationAttempts = 0
@@ -240,8 +387,18 @@ test('compara resultados financieros guardados y percentiles sectoriales vigente
   const recordA = '822f2d4d-9e40-471a-8ae2-29185474eb33'
   const recordB = '8f864f74-8e29-4f6b-ae6e-d9593b13c6e9'
   const records = [
-    { id: recordB, empresa_id: company.id, periodo: '2026-10-01', version: 1, estado: 'VIGENTE' },
-    { id: recordA, empresa_id: company.id, periodo: '2026-07-01', version: 1, estado: 'REEMPLAZADO' },
+    { id: 'open-period-record', empresa_id: company.id, periodo: '2099-12-01', version: 1, estado: 'VIGENTE',
+      revision_borrador: 1, cluster: 'SERVICIOS', utilidad_neta: '99000.00', descuadre_balance: '0.00',
+      balance_cuadrado: true, observaciones: null, valores: {}, periodo_cerrado: false, sin_actividad: false,
+      calidad_datos: 'PERIODO_ABIERTO' },
+    { id: recordB, empresa_id: company.id, periodo: '2026-10-01', version: 1, estado: 'VIGENTE',
+      revision_borrador: 1, cluster: 'SERVICIOS', utilidad_neta: '5.00', descuadre_balance: '0.00',
+      balance_cuadrado: true, observaciones: null, valores: {}, periodo_cerrado: true, sin_actividad: false,
+      calidad_datos: 'CIERRE_CONFIRMADO' },
+    { id: recordA, empresa_id: company.id, periodo: '2026-07-01', version: 1, estado: 'REEMPLAZADO',
+      revision_borrador: 1, cluster: 'SERVICIOS', utilidad_neta: '2.00', descuadre_balance: '0.00',
+      balance_cuadrado: true, observaciones: null, valores: {}, periodo_cerrado: true, sin_actividad: false,
+      calidad_datos: 'CIERRE_CONFIRMADO' },
   ]
   const comparison = {
     periodo_a: { id: recordA, periodo: '2026-07-01', version: 1 },
@@ -288,6 +445,7 @@ test('compara resultados financieros guardados y percentiles sectoriales vigente
 
   await page.goto('/app/indicadores/comparar')
   await expect(page.getByRole('heading', { name: 'Comparar indicadores' })).toBeVisible()
+  await expect(page.getByLabel('Periodo A').locator('option').filter({ hasText: '2099' })).toHaveCount(0)
   await expect(page.getByRole('table').getByText('Liquidez corriente', { exact: true })).toBeVisible()
   await expect(page.getByText('P90.0 · muestra 100', { exact: true })).toBeVisible()
   await expect(page.getByText('Muestra verificada · Agosto de 2026', { exact: true })).toBeVisible()
@@ -303,6 +461,7 @@ type TypedFinancialDraftWrite = {
   eliminar?: string[]
   revision_borrador?: number
   observaciones: string | null
+  sin_actividad?: boolean
 }
 
 type TypedFinancialDraftResponse = {
@@ -318,6 +477,9 @@ type TypedFinancialDraftResponse = {
   balance_cuadrado: boolean
   observaciones: string | null
   valores: Record<string, string>
+  periodo_cerrado?: boolean
+  sin_actividad?: boolean
+  calidad_datos?: 'BORRADOR' | 'PERIODO_ABIERTO' | 'SIN_ACTIVIDAD_CONFIRMADA' | 'CIERRE_CONFIRMADO'
 }
 
 test('guarda, retoma y actualiza rubros personalizados tipados sin perder valores', async ({ page }) => {

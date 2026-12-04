@@ -2,10 +2,11 @@
 
 import json
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.engine import RowMapping
@@ -20,6 +21,57 @@ from app.core.errors import (
 from app.modules.finance.indicators import calculate_and_persist_indicators
 
 BALANCE_TOLERANCE_USD = Decimal("1.00")
+ECUADOR_TIMEZONE = ZoneInfo("America/Guayaquil")
+NO_ACTIVITY_BALANCE_CODES = frozenset(
+    {
+        "EFECTIVO",
+        "CUENTAS_COBRAR",
+        "INVENTARIOS",
+        "OTROS_ACTIVOS_CORRIENTES",
+        "ACTIVO_FIJO_NETO",
+        "OTROS_ACTIVOS_NO_CORRIENTES",
+        "CUENTAS_PAGAR",
+        "DEUDA_CORTO_PLAZO",
+        "OTROS_PASIVOS_CORRIENTES",
+        "DEUDA_LARGO_PLAZO",
+        "OTROS_PASIVOS_NO_CORRIENTES",
+        "CAPITAL_SOCIAL",
+        "RESULTADOS_ACUMULADOS",
+    }
+)
+NO_ACTIVITY_MOVEMENT_CODES = frozenset(
+    {
+        "INGRESOS_OPERACIONALES",
+        "OTROS_INGRESOS",
+        "COSTO_VENTAS",
+        "GASTOS_ADMINISTRACION",
+        "GASTOS_VENTAS",
+        "OTROS_GASTOS_OPERACIONALES",
+        "GASTOS_FINANCIEROS",
+        "IMPUESTO_RENTA",
+        "FLUJO_OPERACION",
+        "FLUJO_INVERSION",
+        "FLUJO_FINANCIAMIENTO",
+        "COMPRAS_PERIODO",
+        "CAPEX",
+        "DEPRECIACION",
+        "COSTO_LABORAL",
+        "GASTO_ID",
+        "UNIDADES_VENDIDAS",
+    }
+)
+FINANCIAL_CLOSE_REQUIRED_CODES = NO_ACTIVITY_BALANCE_CODES | frozenset(
+    {
+        "INGRESOS_OPERACIONALES",
+        "OTROS_INGRESOS",
+        "COSTO_VENTAS",
+        "GASTOS_ADMINISTRACION",
+        "GASTOS_VENTAS",
+        "OTROS_GASTOS_OPERACIONALES",
+        "GASTOS_FINANCIEROS",
+        "IMPUESTO_RENTA",
+    }
+)
 
 FIXED_COLUMNS: dict[str, str] = {
     "EFECTIVO": "efectivo_equivalentes",
@@ -153,7 +205,8 @@ async def _input_concepts(session: AsyncSession, cluster_id: UUID) -> dict[str, 
     rows = (
         await session.execute(
             text(
-                "SELECT concept.concepto_financiero_id,concept.codigo,concept.tipo_dato,"
+                "SELECT concept.concepto_financiero_id,concept.codigo,concept.nombre,"
+                "concept.tipo_dato,"
                 "concept.regla_validacion,(concept.obligatorio OR "
                 "COALESCE(cluster_concept.obligatorio,false)) AS obligatorio "
                 "FROM public.concepto_financiero concept "
@@ -224,10 +277,30 @@ async def _draft_response(session: AsyncSession, row: RowMapping) -> dict[str, o
     record_id = row["registro_financiero_id"]
     if not isinstance(record_id, UUID):
         raise RuntimeError("El identificador del registro financiero no es UUID")
+    period = row["periodo"]
+    current_month = datetime.now(ECUADOR_TIMEZONE).date().replace(day=1)
+    period_closed = period < current_month
+    no_activity = bool(row["sin_actividad"])
+    close_complete = bool(row["cierre_completo"])
+    quality = (
+        "BORRADOR"
+        if row["estado"] == "BORRADOR"
+        else "PERIODO_ABIERTO"
+        if not period_closed
+        else "CIERRE_INCOMPLETO"
+        if not close_complete
+        else "SIN_ACTIVIDAD_CONFIRMADA"
+        if no_activity
+        else "CIERRE_CONFIRMADO"
+    )
     return {
         "id": str(record_id),
         "empresa_id": str(row["empresa_id"]),
-        "periodo": row["periodo"].isoformat(),
+        "periodo": period.isoformat(),
+        "periodo_cerrado": period_closed,
+        "sin_actividad": no_activity,
+        "cierre_completo": close_complete,
+        "calidad_datos": quality,
         "version": row["version"],
         "revision_borrador": row["revision_borrador"],
         "estado": row["estado"],
@@ -245,7 +318,9 @@ async def _load_draft(session: AsyncSession, draft_id: UUID, company_id: UUID) -
         (
             await session.execute(
                 text(
-                    "SELECT registro_financiero_id,empresa_id,periodo,version,estado,utilidad_neta,"
+                    "SELECT registro_financiero_id,empresa_id,periodo,version,estado,sin_actividad,"
+                    "cierre_completo,"
+                    "utilidad_neta,"
                     "descuadre_balance,balance_cuadrado,observaciones,revision_borrador,"
                     "cluster.codigo AS cluster "
                     "FROM public.registro_financiero record "
@@ -272,6 +347,7 @@ async def save_financial_draft(
     *,
     deleted_codes: list[str] | None = None,
     expected_revision: int | None = None,
+    sin_actividad: bool = False,
 ) -> dict[str, object]:
     if period.day != 1:
         raise UnprocessableError(
@@ -437,7 +513,8 @@ async def save_financial_draft(
             await session.execute(
                 text(
                     "INSERT INTO public.registro_financiero "
-                    "(empresa_id,cluster_id_snapshot,periodo,estado,utilidad_neta,observaciones,"
+                    "(empresa_id,cluster_id_snapshot,periodo,estado,sin_actividad,utilidad_neta,"
+                    "observaciones,"
                     "efectivo_equivalentes,cuentas_por_cobrar,inventarios,otros_activos_corrientes,"
                     "activo_fijo_neto,otros_activos_no_corrientes,cuentas_por_pagar,deuda_corto_plazo,"
                     "otros_pasivos_corrientes,deuda_largo_plazo,otros_pasivos_no_corrientes,capital_social,"
@@ -446,7 +523,8 @@ async def save_financial_draft(
                     "gastos_financieros,"
                     "impuesto_renta,flujo_operacion,flujo_inversion,flujo_financiamiento,"
                     "compras_periodo,conceptos_ingresados,revision_borrador) "
-                    "VALUES (:company_id,:cluster_id,:period,'BORRADOR',:net_income,:observations,"
+                    "VALUES (:company_id,:cluster_id,:period,'BORRADOR',:sin_actividad,:net_income,"
+                    ":observations,"
                     ":efectivo_equivalentes,:cuentas_por_cobrar,:inventarios,:otros_activos_corrientes,"
                     ":activo_fijo_neto,:otros_activos_no_corrientes,:cuentas_por_pagar,:deuda_corto_plazo,"
                     ":otros_pasivos_corrientes,:deuda_largo_plazo,:otros_pasivos_no_corrientes,:capital_social,"
@@ -462,6 +540,7 @@ async def save_financial_draft(
                     "period": period,
                     "net_income": net_income,
                     "observations": observations,
+                    "sin_actividad": sin_actividad,
                     **normalized_fixed,
                     "fixed_codes": fixed_codes_json,
                     "revision": next_revision,
@@ -474,6 +553,7 @@ async def save_financial_draft(
         await session.execute(
             text(
                 "UPDATE public.registro_financiero SET cluster_id_snapshot=:cluster_id,"
+                "sin_actividad=:sin_actividad,"
                 "utilidad_neta=:net_income,"
                 "observaciones=:observations,"
                 "efectivo_equivalentes=:efectivo_equivalentes,cuentas_por_cobrar=:cuentas_por_cobrar,"
@@ -496,6 +576,7 @@ async def save_financial_draft(
                 "cluster_id": cluster_id,
                 "net_income": net_income,
                 "observations": observations,
+                "sin_actividad": sin_actividad,
                 "fixed_codes": fixed_codes_json,
                 "revision": next_revision,
                 **normalized_fixed,
@@ -582,7 +663,8 @@ async def list_financial_drafts(
             text(
                 "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
                 "record.version,"
-                "record.estado,record.utilidad_neta,record.descuadre_balance,record.balance_cuadrado,"
+                "record.estado,record.sin_actividad,record.cierre_completo,record.utilidad_neta,"
+                "record.descuadre_balance,record.balance_cuadrado,"
                 "record.observaciones,record.revision_borrador,cluster.codigo AS cluster "
                 "FROM public.registro_financiero record "
                 "JOIN public.cluster_industria cluster "
@@ -630,7 +712,9 @@ async def list_financial_records(
         await session.execute(
             text(
                 "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
-                "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+                "record.version,record.estado,record.sin_actividad,record.cierre_completo,"
+                "record.utilidad_neta,"
+                "record.descuadre_balance,"
                 "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
                 "cluster.codigo AS cluster "
                 "FROM public.registro_financiero record "
@@ -657,6 +741,9 @@ async def list_company_financial_indicator_history(
                 "SELECT registro_financiero_id,periodo,version,estado "
                 "FROM public.registro_financiero WHERE empresa_id=:company_id "
                 "AND estado IN ('VIGENTE','REEMPLAZADO') "
+                "AND cierre_completo "
+                "AND periodo < date_trunc('month',CURRENT_TIMESTAMP AT TIME ZONE "
+                "'America/Guayaquil')::date "
                 "ORDER BY periodo DESC,version DESC LIMIT :limit) "
                 "SELECT record.registro_financiero_id,record.periodo,record.version,"
                 "record.estado,indicator.codigo,result.valor,result.semaforo::text AS semaforo "
@@ -714,7 +801,9 @@ async def get_financial_record(
             await session.execute(
                 text(
                     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
-                    "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+                    "record.version,record.estado,record.sin_actividad,record.cierre_completo,"
+                    "record.utilidad_neta,"
+                    "record.descuadre_balance,"
                     "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
                     "record.cluster_id_snapshot,"
                     "cluster.codigo AS cluster "
@@ -757,7 +846,9 @@ async def confirm_financial_record(
             await session.execute(
                 text(
                     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
-                    "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+                    "record.version,record.estado,record.sin_actividad,record.cierre_completo,"
+                    "record.utilidad_neta,"
+                    "record.descuadre_balance,"
                     "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
                     "record.cluster_id_snapshot,"
                     "cluster.codigo AS cluster "
@@ -777,6 +868,12 @@ async def confirm_financial_record(
         raise NotFoundError("FINANCIAL_DRAFT_NOT_FOUND", "No encontramos el borrador solicitado.")
     state = current["estado"]
     if state == "VIGENTE":
+        if not current["cierre_completo"]:
+            raise ConflictError(
+                "FINANCIAL_RECORD_INCOMPLETE",
+                "Este registro antiguo conserva datos incompletos y no se puede usar como cierre. "
+                "Registra los datos faltantes en una nueva carga.",
+            )
         indicators = await calculate_and_persist_indicators(
             session, record_id, current["cluster_id_snapshot"]
         )
@@ -787,6 +884,80 @@ async def confirm_financial_record(
         )
     if state != "BORRADOR":
         raise ConflictError("FINANCIAL_DRAFT_STATE_INVALID", "El borrador no se puede confirmar.")
+    current_month = datetime.now(ECUADOR_TIMEZONE).date().replace(day=1)
+    if current["periodo"] >= current_month:
+        raise UnprocessableError(
+            "FINANCIAL_PERIOD_NOT_CLOSED",
+            "El mes todavía está abierto en Ecuador. Guarda el borrador y confirma el cierre "
+            "cuando termine el mes.",
+            field_errors={"periodo": ["not_closed"]},
+        )
+
+    values = await _record_values(session, record_id)
+    concepts = await _input_concepts(session, current["cluster_id_snapshot"])
+    missing_required = [
+        code for code, concept in concepts.items() if concept["obligatorio"] and code not in values
+    ]
+    if missing_required:
+        raise UnprocessableError(
+            "FINANCIAL_REQUIRED_INPUT_MISSING",
+            "Completa los rubros obligatorios antes de confirmar este cierre.",
+            field_errors={code: ["required"] for code in missing_required},
+        )
+
+    if not current["sin_actividad"]:
+        missing_close_inputs = sorted(FINANCIAL_CLOSE_REQUIRED_CODES - values.keys())
+        if missing_close_inputs:
+            labels = [
+                str(concepts[code]["nombre"])
+                if code in concepts
+                else code.replace("_", " ").lower()
+                for code in missing_close_inputs
+            ]
+            raise UnprocessableError(
+                "FINANCIAL_CLOSE_INPUTS_INCOMPLETE",
+                "Completa estos rubros para confirmar el cierre: "
+                f"{', '.join(labels)}. Si alguno no aplica, registra USD 0.00.",
+                field_errors={code: ["required"] for code in missing_close_inputs},
+            )
+        has_activity = any(
+            code in values and Decimal(values[code]) != 0 for code in NO_ACTIVITY_MOVEMENT_CODES
+        )
+        if not has_activity:
+            raise UnprocessableError(
+                "FINANCIAL_NO_ACTIVITY_DECLARATION_REQUIRED",
+                "Todos los movimientos están en cero. Si este mes no hubo actividad, marca esa "
+                "opción y confirma los saldos; si sí hubo, registra el movimiento correspondiente.",
+                field_errors={"sin_actividad": ["required"]},
+            )
+
+    if current["sin_actividad"]:
+        missing_balance = sorted(NO_ACTIVITY_BALANCE_CODES - values.keys())
+        if missing_balance:
+            raise UnprocessableError(
+                "FINANCIAL_NO_ACTIVITY_BALANCE_INCOMPLETE",
+                "Para declarar un mes sin actividad, completa todos los saldos del balance, "
+                "también los que sean USD 0.00.",
+                field_errors={code: ["required"] for code in missing_balance},
+            )
+        missing_movements = sorted(NO_ACTIVITY_MOVEMENT_CODES - values.keys())
+        if missing_movements:
+            raise UnprocessableError(
+                "FINANCIAL_NO_ACTIVITY_MOVEMENTS_INCOMPLETE",
+                "Registra en 0 los ingresos, costos, gastos, compras, inversiones, ventas y flujos "
+                "para confirmar que no hubo actividad durante el mes.",
+                field_errors={code: ["required"] for code in missing_movements},
+            )
+        nonzero_movements = sorted(
+            code for code in NO_ACTIVITY_MOVEMENT_CODES if Decimal(values[code]) != 0
+        )
+        if nonzero_movements:
+            raise UnprocessableError(
+                "FINANCIAL_NO_ACTIVITY_HAS_MOVEMENTS",
+                "No puedes declarar este mes sin actividad: un ingreso, costo, gasto, compra, "
+                "inversión, venta o flujo tiene un valor distinto de cero.",
+                field_errors={code: ["must_be_zero"] for code in nonzero_movements},
+            )
     discrepancy = current["descuadre_balance"]
     if not isinstance(discrepancy, Decimal):
         discrepancy = Decimal(str(discrepancy))
@@ -798,7 +969,7 @@ async def confirm_financial_record(
         )
     await session.execute(
         text(
-            "UPDATE public.registro_financiero SET estado='VIGENTE' "
+            "UPDATE public.registro_financiero SET estado='VIGENTE',cierre_completo=true "
             "WHERE registro_financiero_id=:record_id AND empresa_id=:company_id "
             "AND estado='BORRADOR'"
         ),
@@ -809,7 +980,9 @@ async def confirm_financial_record(
             await session.execute(
                 text(
                     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
-                    "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
+                    "record.version,record.estado,record.sin_actividad,record.cierre_completo,"
+                    "record.utilidad_neta,"
+                    "record.descuadre_balance,"
                     "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
                     "cluster.codigo AS cluster "
                     "FROM public.registro_financiero record "

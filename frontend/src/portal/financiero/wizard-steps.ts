@@ -5,7 +5,8 @@ export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
 
 export type CampoFinancieroKey = keyof Omit<
   RegistroFinanciero,
-  'id' | 'periodo' | 'version' | 'revisionBorrador' | 'valores' | 'estado' | 'observaciones' | 'createdAt' | 'updatedAt'
+  'id' | 'periodo' | 'version' | 'revisionBorrador' | 'valores' | 'estado' | 'observaciones'
+  | 'periodoCerrado' | 'sinActividad' | 'cierreCompleto' | 'calidadDatos' | 'createdAt' | 'updatedAt'
 >
 
 export type CampoDefinicion = {
@@ -80,6 +81,10 @@ export function registroDesdeBorrador(remoto: {
   revision_borrador?: number
   observaciones: string | null
   valores: Record<string, string>
+  periodo_cerrado?: boolean
+  sin_actividad?: boolean
+  cierre_completo?: boolean
+  calidad_datos?: RegistroFinanciero['calidadDatos']
 }): RegistroFinanciero {
   const registro = crearRegistroVacio()
   const values = { ...registro }
@@ -96,6 +101,10 @@ export function registroDesdeBorrador(remoto: {
     valores: { ...remoto.valores },
     estado: remoto.estado ?? 'BORRADOR',
     observaciones: remoto.observaciones ?? '',
+    ...(remoto.periodo_cerrado !== undefined ? { periodoCerrado: remoto.periodo_cerrado } : {}),
+    ...(remoto.sin_actividad !== undefined ? { sinActividad: remoto.sin_actividad } : {}),
+    ...(remoto.cierre_completo !== undefined ? { cierreCompleto: remoto.cierre_completo } : {}),
+    ...(remoto.calidad_datos !== undefined ? { calidadDatos: remoto.calidad_datos } : {}),
   }
 }
 

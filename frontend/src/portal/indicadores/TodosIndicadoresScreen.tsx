@@ -11,7 +11,7 @@ import {
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { FactorIndicador, IndicadorCalculado, SemaforoIndicador } from '@/portal/types'
 import { calcularIndicadores } from '@/portal/financiero/calculo'
-import { formatPeriodo } from '@/portal/financiero/formato'
+import { formatPeriodo, periodoEsElegible } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { DataTable, Sparkline, formatValor, type DataTableColumna } from '@/portal/viz'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
@@ -67,7 +67,9 @@ export function TodosIndicadoresScreen() {
   const registros = registrosPersistidos?.companyId === empresaActiva.id
     ? registrosPersistidos.rows
     : registrosFinancieros[empresaActiva.id] ?? []
-  const registro = [...registros].filter((r) => r.estado === 'VIGENTE').sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
+  const registro = [...registros]
+    .filter((r) => r.estado === 'VIGENTE' && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado))
+    .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
   const currentRecordId = registro?.id
 
   useEffect(() => {

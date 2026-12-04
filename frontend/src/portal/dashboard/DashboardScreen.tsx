@@ -16,11 +16,13 @@ function Saludo({
   nombre,
   empresa,
   periodo,
+  calidadDatos,
   acciones = false,
 }: {
   nombre: string
   empresa: string
   periodo?: string | null
+  calidadDatos?: CompanyDashboard['financial']['latest_data_quality']
   acciones?: boolean
 }) {
   const navigate = useNavigate()
@@ -32,6 +34,9 @@ function Saludo({
           {periodo
             ? <>Así está {empresa} al cierre de <span className="font-medium text-ink-900">{formatMesLargo(periodo)}</span>.</>
             : <>Este es el estado financiero y tributario de {empresa} hoy.</>}
+          {calidadDatos && (
+            <> <span className="font-medium text-ink-500">{calidadDatos === 'SIN_ACTIVIDAD_CONFIRMADA' ? 'Mes sin actividad declarado.' : 'Cierre confirmado.'}</span></>
+          )}
         </p>
       </div>
       {acciones && (
@@ -314,7 +319,7 @@ export function DashboardScreen() {
   if (tour) {
     return (
       <section data-motion="propio" className="flex flex-col gap-6">
-        <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={tour.dashboard.financial.latest_period} />
+        <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={tour.dashboard.financial.latest_period} calidadDatos={tour.dashboard.financial.latest_data_quality} />
         <AvisoVencidas dashboard={tour.dashboard} hoy={hoy} />
         <BloqueSalud diagnostico={tour.diagnostico} cargando={false} />
         <Contenido dashboard={tour.dashboard} diagnostico={tour.diagnostico} diagnosticoCargando={false} hoy={hoy} />
@@ -331,7 +336,7 @@ export function DashboardScreen() {
 
   return (
     <section data-motion="propio" className="flex flex-col gap-6">
-      <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={current?.financial.latest_period} acciones />
+      <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={current?.financial.latest_period} calidadDatos={current?.financial.latest_data_quality} acciones />
       {!failed && current && <AvisoVencidas dashboard={current} hoy={hoy} />}
 
       {diagnosticFailed && (

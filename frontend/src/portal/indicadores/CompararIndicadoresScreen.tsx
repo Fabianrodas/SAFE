@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import {
   getCompanyFinancialRecordComparison,
   getMyFinancialRecords,
-  type FinancialDraftRecord,
   type FinancialIndicatorComparison,
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { formatPeriodo } from '@/portal/financiero/formato'
+import { formatPeriodo, periodoEsElegible } from '@/portal/financiero/formato'
+import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
+import type { RegistroFinanciero } from '@/portal/types'
 import { Card } from '@/portal/components/Card'
 import { DataTable, DumbbellChart, formatDelta, formatValor, type DataTableColumna } from '@/portal/viz'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
@@ -33,7 +34,7 @@ export function CompararIndicadoresScreen() {
   const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
   const [persistedRecords, setPersistedRecords] = useState<{
     companyId: string
-    rows: FinancialDraftRecord[]
+    rows: RegistroFinanciero[]
   } | null>(null)
   const [recordsApiError, setRecordsApiError] = useState(false)
   const [recordsRetry, setRecordsRetry] = useState(0)
@@ -51,7 +52,7 @@ export function CompararIndicadoresScreen() {
     getMyFinancialRecords()
       .then((rows) => {
         if (cancelled) return
-        setPersistedRecords({ companyId: empresaActiva.id, rows })
+        setPersistedRecords({ companyId: empresaActiva.id, rows: rows.map(registroDesdeBorrador) })
         setRecordsApiError(false)
       })
       .catch(() => {
@@ -69,7 +70,7 @@ export function CompararIndicadoresScreen() {
       ? persistedRecords.rows
       : fallbackRecords
     return records
-      .filter((record) => record.estado === 'VIGENTE' || record.estado === 'REEMPLAZADO')
+      .filter((record) => (record.estado === 'VIGENTE' || record.estado === 'REEMPLAZADO') && record.cierreCompleto !== false && periodoEsElegible(record.periodo, record.periodoCerrado))
       .sort((a, b) => b.periodo.localeCompare(a.periodo) || b.version - a.version)
   }, [empresaActiva.id, registrosFinancieros, persistedRecords])
 

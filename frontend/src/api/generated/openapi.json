@@ -5408,6 +5408,21 @@
             "title": "Has Data",
             "type": "boolean"
           },
+          "latest_data_quality": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CIERRE_CONFIRMADO",
+                  "SIN_ACTIVIDAD_CONFIRMADA"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Data Quality"
+          },
           "latest_period": {
             "anyOf": [
               {
@@ -5431,6 +5446,7 @@
         "required": [
           "has_data",
           "latest_period",
+          "latest_data_quality",
           "trend"
         ],
         "title": "CompanyDashboardFinancial",
@@ -7531,6 +7547,11 @@
               }
             ],
             "title": "Revision Borrador"
+          },
+          "sin_actividad": {
+            "default": false,
+            "title": "Sin Actividad",
+            "type": "boolean"
           },
           "valores": {
             "additionalProperties": {

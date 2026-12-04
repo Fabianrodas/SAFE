@@ -106,6 +106,22 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     expect(screen.queryByText(/Riesgo/)).not.toBeInTheDocument()
   })
 
+  it('no usa un periodo abierto como base de una simulación', async () => {
+    vi.mocked(getMyFinancialRecords).mockResolvedValue([
+      {
+        id: 'closed-record', periodo: '2026-10-01', version: 1, estado: 'VIGENTE', observaciones: null,
+        valores: { INGRESOS_OPERACIONALES: '20000', COSTO_VENTAS: '8000' }, periodo_cerrado: true,
+      },
+      {
+        id: 'open-record', periodo: '2099-12-01', version: 1, estado: 'VIGENTE', observaciones: null,
+        valores: { INGRESOS_OPERACIONALES: '99000', COSTO_VENTAS: '0' }, periodo_cerrado: false,
+      },
+    ] as never)
+    renderScreen()
+    fireEvent.click(await screen.findByRole('button', { name: /Aumento de ventas/ }))
+    expect(await screen.findByLabelText('Ingresos mensuales actuales')).toHaveValue(20000)
+  })
+
   it('ejecuta en el servidor, muestra sus resultados y recarga el historial', async () => {
     vi.mocked(runCompanySimulation).mockResolvedValue(resultado)
     renderScreen()

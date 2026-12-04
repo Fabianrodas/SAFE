@@ -52,4 +52,40 @@ describe('FinancieroScreen', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(getMyFinancialRecords).not.toHaveBeenCalled()
   })
+
+  it('excludes records from an open period from the latest financial KPI', async () => {
+    vi.mocked(getMyFinancialRecords).mockResolvedValue([
+      {
+        id: 'closed', empresa_id: 'company-1', periodo: '2026-11-01', version: 1,
+        revision_borrador: 1, estado: 'VIGENTE', cluster: 'SERVICIOS', utilidad_neta: '900.00',
+        descuadre_balance: '0.00', balance_cuadrado: true, observaciones: null,
+        valores: { INGRESOS_OPERACIONALES: '900.00', EFECTIVO: '1000.00', CAPITAL_SOCIAL: '1000.00' },
+        periodo_cerrado: true, sin_actividad: false, cierre_completo: true, calidad_datos: 'CIERRE_CONFIRMADO',
+      },
+      {
+        id: 'legacy-incomplete', empresa_id: 'company-1', periodo: '2026-10-01', version: 1,
+        revision_borrador: 1, estado: 'VIGENTE', cluster: 'SERVICIOS', utilidad_neta: '50000.00',
+        descuadre_balance: '0.00', balance_cuadrado: true, observaciones: null,
+        valores: { INGRESOS_OPERACIONALES: '50000.00', EFECTIVO: '1000.00' },
+        periodo_cerrado: true, sin_actividad: false, cierre_completo: false, calidad_datos: 'CIERRE_INCOMPLETO',
+      },
+      {
+        id: 'open', empresa_id: 'company-1', periodo: '2099-12-01', version: 1,
+        revision_borrador: 1, estado: 'VIGENTE', cluster: 'SERVICIOS', utilidad_neta: '99000.00',
+        descuadre_balance: '0.00', balance_cuadrado: true, observaciones: null,
+        valores: { INGRESOS_OPERACIONALES: '99000.00', EFECTIVO: '1000.00', CAPITAL_SOCIAL: '1000.00' },
+        periodo_cerrado: false, sin_actividad: false, calidad_datos: 'PERIODO_ABIERTO',
+      },
+    ])
+    render(<MemoryRouter><FinancieroScreen /></MemoryRouter>)
+
+    const incomeKpi = (await screen.findByText('Ingresos del último periodo')).closest('li')
+    expect(await screen.findByText('Noviembre de 2026')).toBeInTheDocument()
+    expect(incomeKpi).toHaveTextContent(/noviembre de 2026/i)
+    expect(incomeKpi).not.toHaveTextContent('99.000')
+    expect(screen.getByText('Periodo abierto')).toBeInTheDocument()
+    const legacyRow = screen.getByText('Octubre de 2026').closest('tr')
+    expect(legacyRow).toHaveTextContent('Datos incompletos')
+    expect(incomeKpi).not.toHaveTextContent('50.000')
+  })
 })

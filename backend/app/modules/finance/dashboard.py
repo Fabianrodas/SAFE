@@ -22,13 +22,16 @@ _DASHBOARD_COMPANY_ACCESS = text(
 _DASHBOARD_SQL = text(
     "WITH recent_records AS ("
     " SELECT record.registro_financiero_id,record.periodo,record.version,"
+    " record.sin_actividad,"
     " record.efectivo_equivalentes,record.cuentas_por_cobrar,record.inventarios,"
     " record.otros_activos_corrientes,record.cuentas_por_pagar,record.deuda_corto_plazo,"
     " record.otros_pasivos_corrientes,record.ingresos_operacionales,record.costo_ventas,"
     " record.gastos_administracion,record.gastos_ventas,record.otros_gastos_operacionales,"
     " record.gastos_financieros,record.impuesto_renta,record.utilidad_neta "
     " FROM public.registro_financiero record WHERE record.empresa_id=:company_id "
-    " AND record.estado='VIGENTE' ORDER BY record.periodo DESC,record.version DESC LIMIT 12"
+    " AND record.estado='VIGENTE' AND record.cierre_completo AND record.periodo < "
+    " date_trunc('month',CURRENT_TIMESTAMP AT TIME ZONE 'America/Guayaquil')::date "
+    " ORDER BY record.periodo DESC,record.version DESC LIMIT 12"
     "), latest AS ("
     " SELECT * FROM recent_records ORDER BY periodo DESC,version DESC LIMIT 1"
     "), previous AS ("
@@ -53,6 +56,7 @@ _DASHBOARD_SQL = text(
     " ) listed) AS items FROM obligation_rows"
     ") SELECT "
     " (SELECT jsonb_build_object('period',periodo::text,"
+    " 'no_activity',sin_actividad,"
     " 'income',ingresos_operacionales::text,"
     " 'expenses',(costo_ventas+gastos_administracion+gastos_ventas+"
     " otros_gastos_operacionales+gastos_financieros+impuesto_renta)::text,"
@@ -135,6 +139,13 @@ async def get_company_dashboard(
         "financial": {
             "has_data": latest is not None,
             "latest_period": latest["period"] if latest is not None else None,
+            "latest_data_quality": (
+                "SIN_ACTIVIDAD_CONFIRMADA"
+                if latest is not None and latest["no_activity"]
+                else "CIERRE_CONFIRMADO"
+                if latest is not None
+                else None
+            ),
             "trend": trend,
         },
         "kpis": {

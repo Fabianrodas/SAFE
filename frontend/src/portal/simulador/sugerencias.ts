@@ -1,5 +1,6 @@
 import type { SimulationScenarioDetail } from '@/api/public'
 import type { RegistroFinanciero } from '@/portal/types'
+import { periodoEsElegible } from '@/portal/financiero/formato'
 
 /**
  * Valores con los que arranca el formulario (D65). Son solo sugerencias de la UI:
@@ -26,7 +27,7 @@ const SUGERENCIAS: Record<string, Record<string, number>> = {
 
 export function ultimoRegistroVigente(registros: RegistroFinanciero[]): RegistroFinanciero | undefined {
   return [...registros]
-    .filter((registro) => registro.estado === 'VIGENTE')
+    .filter((registro) => registro.estado === 'VIGENTE' && registro.cierreCompleto !== false && periodoEsElegible(registro.periodo, registro.periodoCerrado))
     .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
 }
 

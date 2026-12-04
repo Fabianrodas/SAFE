@@ -6,7 +6,7 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import type { IndicadorCalculado, RegistroFinanciero } from '@/portal/types'
 import { activoTotal, calcularIndicadores, gastosTotales, utilidadNeta } from './calculo'
 import { Card } from '@/portal/components/Card'
-import { formatPeriodo, formatUSD } from './formato'
+import { formatPeriodo, formatUSD, periodoEsElegible } from './formato'
 import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
 import { getMyFinancialRecords } from '@/api/public'
 import { DivergingBars } from '@/portal/viz'
@@ -60,7 +60,7 @@ export function CompararPeriodosScreen() {
 
   const fuente = remotos?.companyId === empresaActiva.id ? remotos.rows : registrosFinancieros[empresaActiva.id] ?? []
   const opciones = fuente
-    .filter((r) => r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO')
+    .filter((r) => (r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO') && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado))
     .sort((a, b) => b.periodo.localeCompare(a.periodo) || b.version - a.version)
 
   const valida = seleccion?.companyId === empresaActiva.id

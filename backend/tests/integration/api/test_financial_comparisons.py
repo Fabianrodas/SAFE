@@ -11,7 +11,11 @@ from app.core.config import Settings
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration
-from tests.integration.api.test_financial_confirmation import _cleanup_confirmed, _confirm
+from tests.integration.api.test_financial_confirmation import (
+    _active_close_values,
+    _cleanup_confirmed,
+    _confirm,
+)
 from tests.integration.api.test_financial_drafts import (
     _register_company,
     _use_services_cluster,
@@ -44,14 +48,14 @@ async def test_comparison_uses_saved_results_and_benchmark_valid_for_record_peri
                 company_id,
                 csrf,
                 "2026-07-01",
-                {"EFECTIVO": "100.00", "CUENTAS_PAGAR": "50.00", "CAPITAL_SOCIAL": "50.00"},
+                _active_close_values({"CUENTAS_PAGAR": "50.00", "CAPITAL_SOCIAL": "50.00"}),
             )
             second = await _save_record(
                 client,
                 company_id,
                 csrf,
                 "2026-10-01",
-                {"EFECTIVO": "100.00", "CUENTAS_PAGAR": "20.00", "CAPITAL_SOCIAL": "80.00"},
+                _active_close_values({"CUENTAS_PAGAR": "20.00", "CAPITAL_SOCIAL": "80.00"}),
             )
             first_confirmed = await _confirm(client, company_id, first.json()["id"], csrf)
             second_confirmed = await _confirm(client, company_id, second.json()["id"], csrf)
