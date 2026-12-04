@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, model_validator
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
@@ -86,7 +86,18 @@ class FinancialDraftRequest(BaseModel):
 
     periodo: date
     valores: dict[StrictStr, StrictStr] = Field(max_length=100)
+    eliminar: list[StrictStr] = Field(default_factory=list, max_length=100)
+    revision_borrador: int | None = Field(default=None, ge=1)
     observaciones: StrictStr | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def no_editar_y_eliminar_el_mismo_concepto(self) -> "FinancialDraftRequest":
+        if len(self.eliminar) != len(set(self.eliminar)):
+            raise ValueError("No repitas códigos en eliminar.")
+        overlap = set(self.valores) & set(self.eliminar)
+        if overlap:
+            raise ValueError("Un concepto no se puede guardar y eliminar en la misma solicitud.")
+        return self
 
 
 @router.put(
@@ -107,6 +118,8 @@ async def put_financial_draft(
         payload.periodo,
         payload.valores,
         payload.observaciones,
+        deleted_codes=payload.eliminar,
+        expected_revision=payload.revision_borrador,
     )
     await uow.commit()
     return result

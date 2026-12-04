@@ -4962,6 +4962,8 @@ export interface components {
         };
         /** FinancialDraftRequest */
         FinancialDraftRequest: {
+            /** Eliminar */
+            eliminar?: string[];
             /** Observaciones */
             observaciones?: string | null;
             /**
@@ -4969,6 +4971,8 @@ export interface components {
              * Format: date
              */
             periodo: string;
+            /** Revision Borrador */
+            revision_borrador?: number | null;
             /** Valores */
             valores: {
                 [key: string]: string;

@@ -1028,6 +1028,7 @@ export type FinancialDraftRecord = {
   empresa_id: string
   periodo: string
   version: number
+  revision_borrador?: number
   estado: 'BORRADOR' | 'VIGENTE' | 'REEMPLAZADO'
   cluster: string
   utilidad_neta: string
@@ -1154,6 +1155,8 @@ export type CollaboratorDashboard = components['schemas']['CollaboratorDashboard
 export type SaveFinancialDraft = {
   periodo: string
   valores: Record<string, string>
+  eliminar?: string[]
+  revision_borrador?: number
   observaciones: string | null
 }
 

@@ -126,8 +126,9 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     # 0023/0027 add paired idempotency constraints and bounded step-up attempts;
     # 0030 adds formula revision checks, 0033 adds two outbox state checks and
     # 0034 adds two deletion-request state checks, 0036 a main-indicator position check
-    # and 0037 three health-methodology checks (version, yellow points, approval).
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 39
+    # and 0037 three health-methodology checks (version, yellow points, approval),
+    # while 0039 adds one financial-draft metadata check.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 40
     assert set(
         sync_connection.execute(
             text(
@@ -142,6 +143,19 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
         "ck_onboarding_empresa_plan_pago",
         "ck_onboarding_empresa_tour",
     }
+    assert (
+        sync_connection.execute(
+            text(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
+                "AND table_name='registro_financiero' "
+                "AND column_name IN ('conceptos_ingresados','revision_borrador')"
+            )
+        ).scalar_one()
+        == 2
+    )
+    assert sync_connection.execute(
+        text("SELECT true FROM pg_constraint WHERE conname='ck_registro_financiero_draft_metadata'")
+    ).scalar_one_or_none()
     # 0024 availability and 0029 normative versioning add exclusion constraints.
     assert count_constraints(sync_connection, "x") == BASELINE_EXCLUSION_CONSTRAINTS + 2
     assert sync_connection.execute(

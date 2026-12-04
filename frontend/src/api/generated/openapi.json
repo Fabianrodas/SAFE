@@ -7419,6 +7419,14 @@
       "FinancialDraftRequest": {
         "additionalProperties": false,
         "properties": {
+          "eliminar": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Eliminar",
+            "type": "array"
+          },
           "observaciones": {
             "anyOf": [
               {
@@ -7435,6 +7443,18 @@
             "format": "date",
             "title": "Periodo",
             "type": "string"
+          },
+          "revision_borrador": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Borrador"
           },
           "valores": {
             "additionalProperties": {

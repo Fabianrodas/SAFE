@@ -1,5 +1,6 @@
 """Create and update owned financial drafts with exact decimal validation."""
 
+import json
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -180,7 +181,7 @@ async def _record_values(session: AsyncSession, record_id: UUID) -> dict[str, st
                     "resultados_acumulados,ingresos_operacionales,otros_ingresos,costo_ventas,"
                     "gastos_administracion,gastos_ventas,otros_gastos_operacionales,gastos_financieros,"
                     "impuesto_renta,flujo_operacion,flujo_inversion,flujo_financiamiento,"
-                    "compras_periodo "
+                    "compras_periodo,conceptos_ingresados "
                     "FROM public.registro_financiero WHERE registro_financiero_id=:id"
                 ),
                 {"id": record_id},
@@ -189,15 +190,16 @@ async def _record_values(session: AsyncSession, record_id: UUID) -> dict[str, st
         .mappings()
         .one()
     )
+    entered_codes = set(record["conceptos_ingresados"] or ())
     values = {
         code: format(record[column], "f")
         for code, column in FIXED_COLUMNS.items()
-        if record[column] is not None
+        if code in entered_codes and record[column] is not None
     }
     extra_rows = (
         await session.execute(
             text(
-                "SELECT concept.codigo,financial_value.valor_numerico "
+                "SELECT concept.codigo,financial_value.valor_numerico,financial_value.valor_texto "
                 "FROM public.valor_financiero financial_value "
                 "JOIN public.concepto_financiero concept USING (concepto_financiero_id) "
                 "WHERE financial_value.registro_financiero_id=:id"
@@ -205,7 +207,16 @@ async def _record_values(session: AsyncSession, record_id: UUID) -> dict[str, st
             {"id": record_id},
         )
     ).mappings()
-    values.update({str(item["codigo"]): format(item["valor_numerico"], "f") for item in extra_rows})
+    values.update(
+        {
+            str(item["codigo"]): (
+                str(item["valor_texto"])
+                if item["valor_texto"] is not None
+                else format(item["valor_numerico"], "f")
+            )
+            for item in extra_rows
+        }
+    )
     return values
 
 
@@ -218,6 +229,7 @@ async def _draft_response(session: AsyncSession, row: RowMapping) -> dict[str, o
         "empresa_id": str(row["empresa_id"]),
         "periodo": row["periodo"].isoformat(),
         "version": row["version"],
+        "revision_borrador": row["revision_borrador"],
         "estado": row["estado"],
         "cluster": row["cluster"],
         "utilidad_neta": format(row["utilidad_neta"], "f"),
@@ -234,7 +246,8 @@ async def _load_draft(session: AsyncSession, draft_id: UUID, company_id: UUID) -
             await session.execute(
                 text(
                     "SELECT registro_financiero_id,empresa_id,periodo,version,estado,utilidad_neta,"
-                    "descuadre_balance,balance_cuadrado,observaciones,cluster.codigo AS cluster "
+                    "descuadre_balance,balance_cuadrado,observaciones,revision_borrador,"
+                    "cluster.codigo AS cluster "
                     "FROM public.registro_financiero record "
                     "JOIN public.cluster_industria cluster "
                     "ON cluster.cluster_id=record.cluster_id_snapshot "
@@ -256,6 +269,9 @@ async def save_financial_draft(
     period: date,
     values: dict[str, str],
     observations: str | None,
+    *,
+    deleted_codes: list[str] | None = None,
+    expected_revision: int | None = None,
 ) -> dict[str, object]:
     if period.day != 1:
         raise UnprocessableError(
@@ -273,20 +289,114 @@ async def save_financial_draft(
     if not isinstance(cluster_id, UUID):
         raise RuntimeError("La empresa no tiene un cluster financiero válido")
     concepts = await _input_concepts(session, cluster_id)
-    normalized: dict[str, Decimal] = {}
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+        {"key": f"financial-draft:{company_id}:{period.isoformat()}"},
+    )
+    current = (
+        (
+            await session.execute(
+                text(
+                    "SELECT registro_financiero_id,revision_borrador "
+                    "FROM public.registro_financiero "
+                    "WHERE empresa_id=:company_id AND periodo=:period "
+                    "AND estado='BORRADOR' FOR UPDATE"
+                ),
+                {"company_id": company_id, "period": period},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+
+    if current is not None and expected_revision is not None:
+        if int(current["revision_borrador"]) != expected_revision:
+            raise ConflictError(
+                "FINANCIAL_DRAFT_VERSION_CONFLICT",
+                "Este borrador cambió desde que lo abriste. Recárgalo para conservar "
+                "la versión más reciente.",
+            )
+        record_id = current["registro_financiero_id"]
+        existing_values = await _record_values(session, record_id)
+        next_revision = expected_revision + 1
+    elif current is not None:
+        record_id = current["registro_financiero_id"]
+        existing_values = await _record_values(session, record_id)
+        next_revision = int(current["revision_borrador"]) + 1
+    else:
+        if expected_revision is not None:
+            raise ConflictError(
+                "FINANCIAL_DRAFT_VERSION_CONFLICT",
+                "El borrador ya no está disponible. Recarga los periodos financieros "
+                "antes de continuar.",
+            )
+        record_id = None
+        existing_values = {}
+        next_revision = 1
+
+    delete_set = set(deleted_codes or ())
+    if delete_set & set(values):
+        raise UnprocessableError(
+            "FINANCIAL_VALUE_CHANGE_CONFLICT",
+            "Un concepto no se puede guardar y eliminar a la vez.",
+        )
+
+    normalized: dict[str, Decimal | str] = {}
     for code, raw in values.items():
         concept = concepts.get(code)
-        if concept is None or concept["tipo_dato"] not in ("NUMERICO", "ENTERO"):
+        if concept is None:
+            # A code absent from the active schema may only travel unchanged
+            # with an older draft; it cannot be introduced or silently edited.
+            if existing_values.get(code) == raw:
+                continue
             raise UnprocessableError(
                 "FINANCIAL_CONCEPT_INVALID",
                 "El concepto no está disponible para esta empresa.",
                 field_errors={code: ["not_available"]},
             )
-        normalized[code] = _decimal_value(code, raw, concept, fixed_column=code in FIXED_COLUMNS)
+        data_type = str(concept["tipo_dato"])
+        if code in FIXED_COLUMNS and data_type != "NUMERICO":
+            raise UnprocessableError(
+                "FINANCIAL_CONCEPT_INVALID",
+                "Este rubro forma parte de los cálculos contables y debe tener unidad monetaria.",
+                field_errors={code: ["incompatible_type"]},
+            )
+        if data_type == "TEXTO":
+            content = raw.strip()
+            rules = concept["regla_validacion"]
+            rules = rules if isinstance(rules, dict) else {}
+            configured_limit = rules.get("max_length", 2000)
+            maximum_length = (
+                min(configured_limit, 2000)
+                if isinstance(configured_limit, int) and not isinstance(configured_limit, bool)
+                else 2000
+            )
+            if not content or len(content) > maximum_length:
+                raise UnprocessableError(
+                    "FINANCIAL_VALUE_OUT_OF_RANGE",
+                    "El texto debe tener entre 1 y 2000 caracteres, según el límite del rubro.",
+                    field_errors={code: ["out_of_range"]},
+                )
+            normalized[code] = content
+        elif data_type in ("NUMERICO", "ENTERO", "PORCENTAJE"):
+            normalized[code] = _decimal_value(
+                code, raw, concept, fixed_column=code in FIXED_COLUMNS
+            )
+        else:
+            raise UnprocessableError(
+                "FINANCIAL_CONCEPT_INVALID",
+                "El tipo de este rubro no es compatible con la carga financiera.",
+                field_errors={code: ["unsupported_type"]},
+            )
+
+    final_values = dict(existing_values)
+    for code in delete_set:
+        final_values.pop(code, None)
+    final_values.update({code: str(value) for code, value in normalized.items()})
     missing = [
         code
         for code, concept in concepts.items()
-        if concept["obligatorio"] and code not in normalized
+        if concept["obligatorio"] and code not in final_values
     ]
     if missing:
         raise UnprocessableError(
@@ -295,40 +405,34 @@ async def save_financial_draft(
             field_errors={code: ["required"] for code in missing},
         )
 
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
-        {"key": f"financial-draft:{company_id}:{period.isoformat()}"},
-    )
-    current = (
-        await session.execute(
-            text(
-                "SELECT registro_financiero_id FROM public.registro_financiero "
-                "WHERE empresa_id=:company_id AND periodo=:period AND estado='BORRADOR' FOR UPDATE"
-            ),
-            {"company_id": company_id, "period": period},
-        )
-    ).scalar_one_or_none()
-
-    fixed_values: dict[str, Decimal | None] = {
-        column: normalized.get(
-            code,
-            Decimal(0)
-            if column not in {"flujo_operacion", "flujo_inversion", "flujo_financiamiento"}
-            else None,
-        )
-        for code, column in FIXED_COLUMNS.items()
-    }
+    normalized_fixed: dict[str, Decimal | None] = {}
+    for code, column in FIXED_COLUMNS.items():
+        if code in final_values:
+            try:
+                normalized_fixed[column] = Decimal(final_values[code])
+            except InvalidOperation as exc:
+                raise RuntimeError(
+                    f"El valor contable guardado para {code} no es numérico"
+                ) from exc
+        else:
+            normalized_fixed[column] = (
+                None
+                if column in {"flujo_operacion", "flujo_inversion", "flujo_financiamiento"}
+                else Decimal(0)
+            )
+    fixed_codes = sorted(set(FIXED_COLUMNS) & set(final_values))
+    fixed_codes_json = json.dumps(fixed_codes, separators=(",", ":"))
     net_income = (
-        (fixed_values["ingresos_operacionales"] or Decimal(0))
-        + (fixed_values["otros_ingresos"] or Decimal(0))
-        - (fixed_values["costo_ventas"] or Decimal(0))
-        - (fixed_values["gastos_administracion"] or Decimal(0))
-        - (fixed_values["gastos_ventas"] or Decimal(0))
-        - (fixed_values["otros_gastos_operacionales"] or Decimal(0))
-        - (fixed_values["gastos_financieros"] or Decimal(0))
-        - (fixed_values["impuesto_renta"] or Decimal(0))
+        (normalized_fixed["ingresos_operacionales"] or Decimal(0))
+        + (normalized_fixed["otros_ingresos"] or Decimal(0))
+        - (normalized_fixed["costo_ventas"] or Decimal(0))
+        - (normalized_fixed["gastos_administracion"] or Decimal(0))
+        - (normalized_fixed["gastos_ventas"] or Decimal(0))
+        - (normalized_fixed["otros_gastos_operacionales"] or Decimal(0))
+        - (normalized_fixed["gastos_financieros"] or Decimal(0))
+        - (normalized_fixed["impuesto_renta"] or Decimal(0))
     )
-    if current is None:
+    if record_id is None:
         record_id = (
             await session.execute(
                 text(
@@ -341,7 +445,7 @@ async def save_financial_draft(
                     "gastos_administracion,gastos_ventas,otros_gastos_operacionales,"
                     "gastos_financieros,"
                     "impuesto_renta,flujo_operacion,flujo_inversion,flujo_financiamiento,"
-                    "compras_periodo) "
+                    "compras_periodo,conceptos_ingresados,revision_borrador) "
                     "VALUES (:company_id,:cluster_id,:period,'BORRADOR',:net_income,:observations,"
                     ":efectivo_equivalentes,:cuentas_por_cobrar,:inventarios,:otros_activos_corrientes,"
                     ":activo_fijo_neto,:otros_activos_no_corrientes,:cuentas_por_pagar,:deuda_corto_plazo,"
@@ -349,7 +453,7 @@ async def save_financial_draft(
                     ":resultados_acumulados,:ingresos_operacionales,:otros_ingresos,:costo_ventas,"
                     ":gastos_administracion,:gastos_ventas,:otros_gastos_operacionales,:gastos_financieros,"
                     ":impuesto_renta,:flujo_operacion,:flujo_inversion,:flujo_financiamiento,"
-                    ":compras_periodo) "
+                    ":compras_periodo,CAST(:fixed_codes AS jsonb),:revision) "
                     "RETURNING registro_financiero_id"
                 ),
                 {
@@ -358,12 +462,14 @@ async def save_financial_draft(
                     "period": period,
                     "net_income": net_income,
                     "observations": observations,
-                    **fixed_values,
+                    **normalized_fixed,
+                    "fixed_codes": fixed_codes_json,
+                    "revision": next_revision,
                 },
             )
         ).scalar_one()
     else:
-        record_id = current
+        record_id = current["registro_financiero_id"]
         await session.execute(
             text(
                 "UPDATE public.registro_financiero SET cluster_id_snapshot=:cluster_id,"
@@ -381,36 +487,56 @@ async def save_financial_draft(
                 "otros_gastos_operacionales=:otros_gastos_operacionales,gastos_financieros=:gastos_financieros,"
                 "impuesto_renta=:impuesto_renta,flujo_operacion=:flujo_operacion,"
                 "flujo_inversion=:flujo_inversion,flujo_financiamiento=:flujo_financiamiento,"
-                "compras_periodo=:compras_periodo WHERE registro_financiero_id=:record_id"
+                "compras_periodo=:compras_periodo,conceptos_ingresados=CAST(:fixed_codes AS jsonb),"
+                "revision_borrador=:revision WHERE registro_financiero_id=:record_id"
             ),
             {
                 "record_id": record_id,
                 "cluster_id": cluster_id,
                 "net_income": net_income,
                 "observations": observations,
-                **fixed_values,
+                "fixed_codes": fixed_codes_json,
+                "revision": next_revision,
+                **normalized_fixed,
             },
         )
+    if delete_set and record_id is not None:
         await session.execute(
-            text("DELETE FROM public.valor_financiero WHERE registro_financiero_id=:record_id"),
-            {"record_id": record_id},
+            text(
+                "DELETE FROM public.valor_financiero financial_value "
+                "USING public.concepto_financiero concept "
+                "WHERE financial_value.concepto_financiero_id=concept.concepto_financiero_id "
+                "AND financial_value.registro_financiero_id=:record_id "
+                "AND concept.codigo=ANY(CAST(:codes AS varchar[]))"
+            ),
+            {"record_id": record_id, "codes": list(delete_set - set(FIXED_COLUMNS))},
         )
-
-    complementary = [
-        {
-            "record_id": record_id,
-            "concept_id": concept["concepto_financiero_id"],
-            "value": normalized[code],
-        }
-        for code, concept in concepts.items()
-        if code in normalized and code not in FIXED_COLUMNS
-    ]
+    complementary = []
+    for code, value in normalized.items():
+        if code in FIXED_COLUMNS:
+            continue
+        concept_id = concepts[code]["concepto_financiero_id"]
+        await session.execute(
+            text(
+                "DELETE FROM public.valor_financiero WHERE registro_financiero_id=:record_id "
+                "AND concepto_financiero_id=:concept_id"
+            ),
+            {"record_id": record_id, "concept_id": concept_id},
+        )
+        complementary.append(
+            {
+                "record_id": record_id,
+                "concept_id": concept_id,
+                "numeric_value": value if isinstance(value, Decimal) else None,
+                "text_value": value if isinstance(value, str) else None,
+            }
+        )
     if complementary:
         await session.execute(
             text(
                 "INSERT INTO public.valor_financiero "
-                "(registro_financiero_id,concepto_financiero_id,valor_numerico) "
-                "VALUES (:record_id,:concept_id,:value)"
+                "(registro_financiero_id,concepto_financiero_id,valor_numerico,valor_texto) "
+                "VALUES (:record_id,:concept_id,:numeric_value,:text_value)"
             ),
             complementary,
         )
@@ -456,7 +582,7 @@ async def list_financial_drafts(
                 "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
                 "record.version,"
                 "record.estado,record.utilidad_neta,record.descuadre_balance,record.balance_cuadrado,"
-                "record.observaciones,cluster.codigo AS cluster "
+                "record.observaciones,record.revision_borrador,cluster.codigo AS cluster "
                 "FROM public.registro_financiero record "
                 "JOIN public.cluster_industria cluster "
                 "ON cluster.cluster_id=record.cluster_id_snapshot "
@@ -504,7 +630,8 @@ async def list_financial_records(
             text(
                 "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
                 "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
-                "record.balance_cuadrado,record.observaciones,cluster.codigo AS cluster "
+                "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
+                "cluster.codigo AS cluster "
                 "FROM public.registro_financiero record "
                 "JOIN public.cluster_industria cluster "
                 "ON cluster.cluster_id=record.cluster_id_snapshot "
@@ -587,7 +714,8 @@ async def get_financial_record(
                 text(
                     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
                     "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
-                    "record.balance_cuadrado,record.observaciones,record.cluster_id_snapshot,"
+                    "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
+                    "record.cluster_id_snapshot,"
                     "cluster.codigo AS cluster "
                     "FROM public.registro_financiero record "
                     "JOIN public.cluster_industria cluster "
@@ -680,7 +808,8 @@ async def confirm_financial_record(
                 text(
                     "SELECT record.registro_financiero_id,record.empresa_id,record.periodo,"
                     "record.version,record.estado,record.utilidad_neta,record.descuadre_balance,"
-                    "record.balance_cuadrado,record.observaciones,cluster.codigo AS cluster "
+                    "record.balance_cuadrado,record.observaciones,record.revision_borrador,"
+                    "cluster.codigo AS cluster "
                     "FROM public.registro_financiero record "
                     "JOIN public.cluster_industria cluster "
                     "ON cluster.cluster_id=record.cluster_id_snapshot "

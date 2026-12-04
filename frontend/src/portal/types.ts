@@ -102,6 +102,8 @@ export type RegistroFinanciero = {
   id: string
   periodo: string // ISO, primer día del mes: '2026-07-01'
   version: number
+  revisionBorrador?: number
+  valores?: Record<string, string>
   estado: EstadoRegistroFinanciero
   observaciones: string
   // Activo

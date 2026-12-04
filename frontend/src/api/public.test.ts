@@ -1439,7 +1439,10 @@ describe('financial drafts API', () => {
   })
 
   it('saves exact decimal strings with CSRF protection', async () => {
-    const draft = { id: 'draft-1', estado: 'BORRADOR', valores: { CAPEX: '1.2500' } }
+    const draft = {
+      id: 'draft-1', estado: 'BORRADOR', revision_borrador: 3,
+      valores: { CAPEX: '1.2500' },
+    }
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-finance' }), { status: 200 }))
@@ -1447,7 +1450,8 @@ describe('financial drafts API', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(saveCompanyFinancialDraft('company-1', {
-      periodo: '2026-08-01', valores: { CAPEX: '1.2500' }, observaciones: null,
+      periodo: '2026-08-01', valores: { EFECTIVO: '0.00' }, eliminar: ['CAPEX'],
+      revision_borrador: 2, observaciones: null,
     })).resolves.toEqual(draft)
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
@@ -1458,7 +1462,10 @@ describe('financial drafts API', () => {
           'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-finance',
         },
         credentials: 'include',
-        body: JSON.stringify({ periodo: '2026-08-01', valores: { CAPEX: '1.2500' }, observaciones: null }),
+        body: JSON.stringify({
+          periodo: '2026-08-01', valores: { EFECTIVO: '0.00' }, eliminar: ['CAPEX'],
+          revision_borrador: 2, observaciones: null,
+        }),
       },
     )
   })

@@ -5,14 +5,20 @@ export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
 
 export type CampoFinancieroKey = keyof Omit<
   RegistroFinanciero,
-  'id' | 'periodo' | 'version' | 'estado' | 'observaciones' | 'createdAt' | 'updatedAt'
+  'id' | 'periodo' | 'version' | 'revisionBorrador' | 'valores' | 'estado' | 'observaciones' | 'createdAt' | 'updatedAt'
 >
 
 export type CampoDefinicion = {
   key: CampoFinancieroKey
   label: string
+  codigo?: string
+  tipoDato?: FinancialConceptInput['tipo_dato']
+  unidad?: string | null
+  obligatorio?: boolean
   hint?: string
   min?: number
+  max?: number
+  maxLength?: number
 }
 
 export const CODIGO_POR_CAMPO: Record<CampoFinancieroKey, string> = {
@@ -71,6 +77,7 @@ export function registroDesdeBorrador(remoto: {
   periodo: string
   version: number
   estado?: RegistroFinanciero['estado']
+  revision_borrador?: number
   observaciones: string | null
   valores: Record<string, string>
 }): RegistroFinanciero {
@@ -85,6 +92,8 @@ export function registroDesdeBorrador(remoto: {
     id: remoto.id,
     periodo: remoto.periodo,
     version: remoto.version,
+    revisionBorrador: remoto.revision_borrador ?? 1,
+    valores: { ...remoto.valores },
     estado: remoto.estado ?? 'BORRADOR',
     observaciones: remoto.observaciones ?? '',
   }
@@ -94,6 +103,7 @@ export function valoresDesdeRegistro(
   registro: RegistroFinanciero,
   conceptos: FinancialConceptInput[],
 ): Record<string, string> {
+  if (registro.valores) return { ...registro.valores }
   const values: Record<string, string> = {}
   for (const concept of conceptos) {
     const key = campoKeyDeConcepto(concept.codigo)
@@ -116,11 +126,19 @@ export function camposPorEsquema(conceptos: FinancialConceptInput[]): Record<2 |
     const template = plantillaPorCodigo.get(concept.codigo)
     const key = template?.key ?? campoKeyDeConcepto(concept.codigo)
     const min = concept.regla_validacion.min
+    const max = concept.regla_validacion.max
+    const maxLength = concept.regla_validacion.max_length
     result[PASO_POR_BLOQUE[concept.bloque]].push({
       key,
+      codigo: concept.codigo,
       label: concept.nombre,
+      tipoDato: concept.tipo_dato,
+      unidad: concept.unidad,
+      obligatorio: concept.obligatorio,
       ...(template?.hint ? { hint: template.hint } : {}),
       ...(typeof min === 'number' ? { min } : {}),
+      ...(typeof max === 'number' ? { max } : {}),
+      ...(typeof maxLength === 'number' ? { maxLength } : {}),
     })
   }
   return result
@@ -192,6 +210,8 @@ export function crearRegistroVacio(): RegistroFinanciero {
     id: crypto.randomUUID(),
     periodo: '',
     version: 1,
+    revisionBorrador: 1,
+    valores: {},
     estado: 'BORRADOR',
     observaciones: '',
     efectivoEquivalentes: 0,

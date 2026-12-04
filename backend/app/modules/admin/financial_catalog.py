@@ -386,6 +386,17 @@ async def _validate_references(
             )
 
 
+def _validate_concept_storage_type(collection: FinancialCollection, values: dict[str, Any]) -> None:
+    if collection != "concepts":
+        return
+    if values["codigo"] in FINANCIAL_INPUT_CODES and values["tipo_dato"] != "NUMERICO":
+        raise UnprocessableError(
+            "ADMIN_FINANCIAL_CONCEPT_TYPE_INCOMPATIBLE",
+            "Este rubro alimenta los cálculos contables y debe conservar el tipo numérico en USD.",
+            field_errors={"tipo_dato": ["incompatible_with_financial_calculations"]},
+        )
+
+
 async def _validate_formula_references(
     session: AsyncSession,
     collection: FinancialCollection,
@@ -479,6 +490,7 @@ async def create_admin_financial_record(
     _ensure_payload_type(collection, payload)
     spec = _SPECS[collection]
     values = payload.model_dump(mode="python")
+    _validate_concept_storage_type(collection, values)
     await _validate_references(session, collection, values)
     await _validate_formula_references(session, collection, values)
     record_id = uuid4()
@@ -551,6 +563,7 @@ async def update_admin_financial_record(
             "El código identifica registros y fórmulas existentes; "
             "crea otro código para cambiarlo.",
         )
+    _validate_concept_storage_type(collection, values)
     await _validate_references(session, collection, values)
     await _validate_formula_references(session, collection, values)
     await _ensure_formula_dependencies_survive(session, collection, previous, values)

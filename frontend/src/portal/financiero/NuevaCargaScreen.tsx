@@ -23,6 +23,7 @@ import {
   valoresDesdeRegistro,
   PASOS,
   type CampoDefinicion,
+  type CampoFinancieroKey,
   type WizardStep,
 } from './wizard-steps'
 import { Card } from '@/portal/components/Card'
@@ -42,9 +43,29 @@ function validarPaso(
   if (paso === 10) return errores
   const campos = camposPorPaso[paso as 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9] ?? []
   for (const campo of campos) {
-    const valor = Number(draft[campo.key])
-    if (typeof campo.min === 'number' && valor < campo.min) {
-      errores[campo.key] = `${campo.label} no puede ser menor a ${campo.min}.`
+    const codigo = campo.codigo ?? campo.key
+    const raw = draft.valores?.[codigo]
+      ?? (!draft.valores ? String(draft[campo.key]) : '')
+    if (campo.obligatorio && raw.trim() === '') {
+      errores[codigo] = `${campo.label} es obligatorio.`
+      continue
+    }
+    if (raw.trim() === '') continue
+    if (campo.tipoDato === 'TEXTO') {
+      if (campo.maxLength && raw.length > campo.maxLength) {
+        errores[codigo] = `${campo.label} admite hasta ${campo.maxLength} caracteres.`
+      }
+      continue
+    }
+    const valor = Number(raw)
+    if (!Number.isFinite(valor)) {
+      errores[codigo] = `${campo.label} debe ser un número válido.`
+    } else if (typeof campo.min === 'number' && valor < campo.min) {
+      errores[codigo] = `${campo.label} no puede ser menor a ${campo.min}.`
+    } else if (typeof campo.max === 'number' && valor > campo.max) {
+      errores[codigo] = `${campo.label} no puede ser mayor a ${campo.max}.`
+    } else if (campo.tipoDato === 'ENTERO' && !Number.isInteger(valor)) {
+      errores[codigo] = `${campo.label} debe ser un número entero.`
     }
   }
   return errores
@@ -59,31 +80,47 @@ function CamposPaso({
   campos: CampoDefinicion[]
   draft: RegistroFinanciero
   errores: Record<string, string>
-  onChange: (key: CampoDefinicion['key'], value: number) => void
+  onChange: (campo: CampoDefinicion, value: string) => void
 }) {
   return (
     <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
       {campos.map((campo) => (
-        <div key={campo.key}>
+        <div key={campo.codigo ?? campo.key}>
+          {(() => {
+            const codigo = campo.codigo ?? campo.key
+            const valor = draft.valores?.[codigo]
+              ?? (!draft.valores && typeof draft[campo.key] === 'number' ? String(draft[campo.key]) : '')
+            const esTexto = campo.tipoDato === 'TEXTO'
+            const step = campo.tipoDato === 'ENTERO' ? '1' : '0.01'
+            return (
+              <>
           <div className="flex items-center gap-1.5">
-            <Label htmlFor={`nc-${campo.key}`}>{campo.label}</Label>
-            {AYUDA_CAMPO[campo.key] && <AyudaInfo tema={campo.label} texto={AYUDA_CAMPO[campo.key]!} />}
+            <Label htmlFor={`nc-${codigo.toLowerCase()}`}>{campo.label}</Label>
+            {campo.obligatorio && <span className="text-[11px] text-ink-500">(obligatorio)</span>}
+            {campo.unidad && <span className="text-[11px] text-ink-500">· {campo.unidad}</span>}
+            {AYUDA_CAMPO[campo.key as CampoFinancieroKey] && <AyudaInfo tema={campo.label} texto={AYUDA_CAMPO[campo.key as CampoFinancieroKey]!} />}
           </div>
           <Input
-            id={`nc-${campo.key}`}
-            type="number"
-            step="0.01"
-            min={campo.min}
-            value={typeof draft[campo.key] === 'number' ? draft[campo.key] : 0}
-            onChange={(e) => onChange(campo.key, Number(e.target.value))}
+            id={`nc-${codigo.toLowerCase()}`}
+            type={esTexto ? 'text' : 'number'}
+            step={esTexto ? undefined : step}
+            min={esTexto ? undefined : campo.min}
+            max={esTexto ? undefined : campo.max}
+            maxLength={esTexto ? campo.maxLength : undefined}
+            required={campo.obligatorio}
+            value={valor}
+            onChange={(e) => onChange(campo, e.target.value)}
             className="mt-1.5"
           />
           {campo.hint && <p className="mt-1.5 text-[11.5px] text-ink-500">{campo.hint}</p>}
-          {errores[campo.key] && (
+          {errores[codigo] && (
             <p role="alert" className="mt-1.5 text-xs font-semibold text-destructive">
-              {errores[campo.key]}
+              {errores[codigo]}
             </p>
           )}
+              </>
+            )
+          })()}
         </div>
       ))}
     </div>
@@ -127,6 +164,7 @@ export function NuevaCargaScreen() {
   const [step, setStep] = useState<WizardStep>(1)
   const [maxStepReached, setMaxStepReached] = useState<WizardStep>(1)
   const [errores, setErrores] = useState<Record<string, string>>({})
+  const [conceptosEliminados, setConceptosEliminados] = useState<string[]>([])
   const camposPorPaso = useMemo(
     () => camposPorEsquema(financialSchema?.conceptos ?? []),
     [financialSchema],
@@ -196,14 +234,33 @@ export function NuevaCargaScreen() {
     setStep(1)
     setMaxStepReached(1)
     setErrores({})
+    setConceptosEliminados([])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [empresaActiva.id, id, registroRemoto])
 
   const esEdicion = Boolean(registroExistente)
 
-  const actualizarCampo = (key: CampoDefinicion['key'], value: number) => {
+  const actualizarCampo = (campo: CampoDefinicion, value: string) => {
+    const code = campo.codigo ?? campo.key
     setPendingConfirmationId(null)
-    setDraft((d) => ({ ...d, [key]: value }))
+    setDraft((d) => {
+      const values = { ...(d.valores ?? {}) }
+      if (value === '') delete values[code]
+      else values[code] = value
+      const parsed = Number(value)
+      return {
+        ...d,
+        valores: values,
+        ...(campo.tipoDato !== 'TEXTO' && Number.isFinite(parsed)
+          ? { [campo.key]: parsed }
+          : value === '' && campo.tipoDato !== 'TEXTO'
+            ? { [campo.key]: 0 }
+            : {}),
+      }
+    })
+    setConceptosEliminados((current) => value === ''
+      ? current.includes(code) ? current : [...current, code]
+      : current.filter((item) => item !== code))
   }
 
   const handleContinuar = () => {
@@ -244,6 +301,10 @@ export function NuevaCargaScreen() {
       const remote = await saveCompanyFinancialDraft(empresaActiva.id, {
         periodo: draft.periodo,
         valores: valoresDesdeRegistro(draft, schema.conceptos),
+        eliminar: conceptosEliminados,
+        ...(esEdicion && draft.revisionBorrador
+          ? { revision_borrador: draft.revisionBorrador }
+          : {}),
         observaciones: draft.observaciones || null,
       })
       const saved = registroDesdeBorrador(remote)
@@ -341,6 +402,10 @@ export function NuevaCargaScreen() {
         const saved = await saveCompanyFinancialDraft(empresaActiva.id, {
           periodo: draft.periodo,
           valores: valoresDesdeRegistro(draft, schema.conceptos),
+          eliminar: conceptosEliminados,
+          ...(esEdicion && draft.revisionBorrador
+            ? { revision_borrador: draft.revisionBorrador }
+            : {}),
           observaciones: draft.observaciones || null,
         })
         recordId = saved.id

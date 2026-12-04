@@ -91,10 +91,10 @@ test('crea borrador, recupera error, lo lista tras refresh y permite editar URL 
   await expect(page.getByRole('alert')).toContainText('Intenta de nuevo.')
   await page.getByRole('button', { name: 'Guardar borrador' }).click()
   await expect(page).toHaveURL(/\/app\/financiero$/)
-  await expect(page.locator('tbody').getByText('BORRADOR', { exact: true })).toBeVisible()
+  await expect(page.locator('tbody').getByText('Borrador', { exact: true })).toBeVisible()
 
   await page.reload()
-  await expect(page.locator('tbody').getByText('BORRADOR', { exact: true })).toBeVisible()
+  await expect(page.locator('tbody').getByText('Borrador', { exact: true })).toBeVisible()
   await page.goto('/app/financiero/draft-period-1/editar')
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
   await expect(page.locator('#nc-periodo')).toHaveValue('2026-08')
@@ -226,10 +226,10 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
   await expect(page.getByText('VIGENTE', { exact: true })).toBeVisible()
   await page.goto('/app/indicadores')
   await expect(page.getByRole('heading', { name: 'Indicadores financieros' })).toBeVisible()
-  await expect(page.getByText('2.00', { exact: true })).toBeVisible()
+  await expect(page.getByText('2,00 veces', { exact: true }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Ver todos los indicadores' }).click()
   await expect(page.getByRole('heading', { name: 'Todos los indicadores' })).toBeVisible()
-  await expect(page.getByText('2.00', { exact: true })).toBeVisible()
+  await expect(page.getByRole('table').getByText('2,00 veces', { exact: true })).toBeVisible()
   expect(indicatorReads.length).toBeGreaterThan(0)
   expect(confirmationAttempts).toBe(2)
   expect(pageErrors).toEqual([])
@@ -288,11 +288,156 @@ test('compara resultados financieros guardados y percentiles sectoriales vigente
 
   await page.goto('/app/indicadores/comparar')
   await expect(page.getByRole('heading', { name: 'Comparar indicadores' })).toBeVisible()
-  await expect(page.getByText('Liquidez corriente', { exact: true })).toBeVisible()
+  await expect(page.getByRole('table').getByText('Liquidez corriente', { exact: true })).toBeVisible()
   await expect(page.getByText('P90.0 · muestra 100', { exact: true })).toBeVisible()
   await expect(page.getByText('Muestra verificada · Agosto de 2026', { exact: true })).toBeVisible()
   await page.getByLabel('Periodo A').selectOption(recordB)
   await page.getByLabel('Periodo B').selectOption(recordA)
-  await expect(page.getByText('Sin benchmark aplicable', { exact: true })).toBeVisible()
+  await expect(page.getByRole('table').getByRole('columnheader', { name: 'Referencia sectorial B' })).toHaveCount(0)
   expect(calls.length).toBeGreaterThan(0)
+})
+
+type TypedFinancialDraftWrite = {
+  periodo: string
+  valores: Record<string, string>
+  eliminar?: string[]
+  revision_borrador?: number
+  observaciones: string | null
+}
+
+type TypedFinancialDraftResponse = {
+  id: string
+  empresa_id: string
+  periodo: string
+  version: number
+  revision_borrador: number
+  estado: 'BORRADOR'
+  cluster: string
+  utilidad_neta: string
+  descuadre_balance: string
+  balance_cuadrado: boolean
+  observaciones: string | null
+  valores: Record<string, string>
+}
+
+test('guarda, retoma y actualiza rubros personalizados tipados sin perder valores', async ({ page }) => {
+  const typedConcepts = [
+    { id: 'concept-cash', codigo: 'EFECTIVO', nombre: 'Efectivo', descripcion: null,
+      bloque: 'ACTIVO', tipo_dato: 'NUMERICO', unidad: 'USD', obligatorio: true,
+      regla_validacion: { min: 0 }, orden_visualizacion: 10 },
+    { id: 'concept-tools', codigo: 'CAPEX', nombre: 'Rubro para equipos', descripcion: null,
+      bloque: 'COMPLEMENTARIO', tipo_dato: 'NUMERICO', unidad: 'USD', obligatorio: false,
+      regla_validacion: { min: 0 }, orden_visualizacion: 720 },
+    { id: 'concept-margin', codigo: 'MARGEN_PRUEBA', nombre: 'Margen de contribucion', descripcion: null,
+      bloque: 'COMPLEMENTARIO', tipo_dato: 'PORCENTAJE', unidad: '%', obligatorio: false,
+      regla_validacion: { min: 0, max: 100 }, orden_visualizacion: 721 },
+    { id: 'concept-note', codigo: 'NOTA_PRUEBA', nombre: 'Detalle de la inversion', descripcion: null,
+      bloque: 'COMPLEMENTARIO', tipo_dato: 'TEXTO', unidad: null, obligatorio: true,
+      regla_validacion: { max_length: 120 }, orden_visualizacion: 722 },
+  ]
+  let saved: TypedFinancialDraftResponse | null = null
+  const payloads: TypedFinancialDraftWrite[] = []
+  const pageErrors: string[] = []
+  const consoleErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
+      consoleErrors.push(message.text())
+    }
+  })
+
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
+    if (url.pathname === '/api/v1/companies') return route.fulfill({ json: [company] })
+    if (url.pathname === '/api/v1/me/financial-input-schema') {
+      return route.fulfill({ json: { empresa_id: company.id, cluster: 'SERVICIOS', conceptos: typedConcepts } })
+    }
+    if (url.pathname === '/api/v1/security/csrf-token') {
+      return route.fulfill({ json: { csrf_token: 'csrf-typed-drafts' } })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts`
+      && request.method() === 'PUT') {
+      const body = request.postDataJSON() as TypedFinancialDraftWrite
+      payloads.push(body)
+      const nextValues = { ...(saved?.valores ?? {}), ...body.valores }
+      for (const [code, value] of Object.entries(body.valores as Record<string, string>)) {
+        if (code === 'EFECTIVO') nextValues[code] = Number(value).toFixed(2)
+        else if (code === 'NOTA_PRUEBA') nextValues[code] = value
+        else nextValues[code] = Number(value).toFixed(4)
+      }
+      for (const code of body.eliminar ?? []) delete nextValues[code]
+      saved = {
+        id: 'draft-typed-1', empresa_id: company.id, periodo: body.periodo,
+        version: 1, revision_borrador: (saved?.revision_borrador ?? 0) + 1,
+        estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00',
+        descuadre_balance: '0.00', balance_cuadrado: true,
+        observaciones: body.observaciones, valores: nextValues,
+      }
+      return route.fulfill({ json: saved })
+    }
+    if (url.pathname === '/api/v1/me/financial-drafts' || url.pathname === '/api/v1/me/financial-records') {
+      return route.fulfill({ json: saved ? [saved] : [] })
+    }
+    if (url.pathname === `/api/v1/companies/${company.id}/financial-drafts/draft-typed-1`) {
+      return saved
+        ? route.fulfill({ json: saved })
+        : route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+    }
+    return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
+  })
+
+  await page.goto('/app/financiero/nuevo')
+  await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
+  await page.locator('#nc-periodo').fill('2026-08')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('spinbutton', { name: 'Efectivo' }).fill('0')
+  for (let step = 0; step < 7; step += 1) {
+    await page.getByRole('button', { name: 'Continuar' }).click()
+  }
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.getByRole('alert')).toContainText('Detalle de la inversion es obligatorio.')
+  await page.getByRole('spinbutton', { name: 'Rubro para equipos' }).fill('300')
+  await page.getByRole('spinbutton', { name: 'Margen de contribucion' }).fill('12.5')
+  await page.getByRole('textbox', { name: 'Detalle de la inversion' }).fill('Equipo para atender nuevos pedidos')
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page).toHaveURL(/\/app\/financiero$/)
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Continuar carga del periodo/ })).toBeVisible()
+  await page.getByRole('button', { name: /Continuar carga del periodo/ }).click()
+  await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
+  await page.locator('#nc-periodo').fill('2026-08')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Efectivo' })).toHaveValue('0.00')
+  for (let step = 0; step < 7; step += 1) {
+    await page.getByRole('button', { name: 'Continuar' }).click()
+  }
+  await expect(page.getByRole('spinbutton', { name: 'Rubro para equipos' })).toHaveValue('300.0000')
+  await expect(page.getByRole('spinbutton', { name: 'Margen de contribucion' })).toHaveValue('12.5000')
+  await expect(page.getByRole('textbox', { name: 'Detalle de la inversion' })).toHaveValue('Equipo para atender nuevos pedidos')
+
+  await page.getByRole('spinbutton', { name: 'Margen de contribucion' }).fill('0')
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page).toHaveURL(/\/app\/financiero$/)
+  expect(payloads[1].revision_borrador).toBe(1)
+  expect(payloads[1].valores.CAPEX).toBe('300.0000')
+  expect(payloads[1].valores.MARGEN_PRUEBA).toBe('0')
+
+  await page.getByRole('button', { name: /Continuar carga del periodo/ }).click()
+  await page.locator('#nc-periodo').fill('2026-08')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  for (let step = 0; step < 7; step += 1) {
+    await page.getByRole('button', { name: 'Continuar' }).click()
+  }
+  await page.getByRole('spinbutton', { name: 'Rubro para equipos' }).fill('')
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page).toHaveURL(/\/app\/financiero$/)
+  expect(payloads[2].eliminar).toContain('CAPEX')
+  expect(saved?.valores.CAPEX).toBeUndefined()
+  expect(saved?.valores.MARGEN_PRUEBA).toBe('0.0000')
+  expect(saved?.valores.EFECTIVO).toBe('0.00')
+  expect(pageErrors).toEqual([])
+  expect(consoleErrors).toEqual([])
 })

@@ -22,6 +22,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 |---|---|---|---|
 | 2026-12-02 | Plan registrado | Base de la auditoría `9d74241` | Empezar `SAFE-01`. |
 | 2026-12-04 | `SAFE-01` · Verificado | `safe_test`: 737 pruebas aprobadas; 30 focales; recorrido API autenticado de reseñas; Ruff limpio; `SAFE-Plan: SAFE-01` | Iniciar `SAFE-02`. |
+| 2026-12-04 | `SAFE-02` · Verificado | `safe_test`: 41 pruebas; frontend: 565 pruebas, 4 E2E financieros, build, lint y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-02` | Iniciar `SAFE-03`. |
 
 ### Comprobaciones comunes
 
@@ -48,7 +49,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 ### SAFE-02. Impedir pérdida de rubros y hacer compatibles los tipos del catálogo financiero
 
-- [ ] Garantizar ida y vuelta de cada tipo de rubro y el guardado atómico de borradores.
+- [x] Garantizar ida y vuelta de cada tipo de rubro y el guardado atómico de borradores.
 
 **Hallazgos.** Un rubro adicional guardado por USD 300 vuelve como cero al reabrir y se pierde al guardar otra vez. Administración permite publicar conceptos de texto o porcentaje que la carga no puede almacenar. Una cuenta obligatoria incompatible puede bloquear a todo un sector.
 

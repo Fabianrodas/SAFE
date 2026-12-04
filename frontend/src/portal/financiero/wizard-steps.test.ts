@@ -19,14 +19,23 @@ describe('financial wizard schema mapping', () => {
   it('groups backend concepts by block and applies server labels and validation rules', () => {
     const fields = camposPorEsquema([
       concept({ codigo: 'CAPEX', nombre: 'CAPEX ajustado', bloque: 'COMPLEMENTARIO', regla_validacion: { min: 0 } }),
-      concept({ codigo: 'INVENTARIOS', nombre: 'Inventarios', bloque: 'ACTIVO', obligatorio: true }),
+      concept({ codigo: 'INVENTARIOS', nombre: 'Inventarios', bloque: 'ACTIVO', obligatorio: true, regla_validacion: { min: 0 } }),
       concept({ codigo: 'GASTO_ID', nombre: 'I+D configurado', bloque: 'COMPLEMENTARIO' }),
     ])
 
-    expect(fields[2]).toEqual([{ key: 'inventarios', label: 'Inventarios' }])
+    expect(fields[2]).toEqual([{
+      key: 'inventarios', codigo: 'INVENTARIOS', label: 'Inventarios',
+      tipoDato: 'NUMERICO', unidad: 'USD', obligatorio: true, min: 0,
+    }])
     expect(fields[9]).toEqual([
-      { key: 'capex', label: 'CAPEX ajustado', min: 0 },
-      { key: 'gastoID', label: 'I+D configurado' },
+      {
+        key: 'capex', codigo: 'CAPEX', label: 'CAPEX ajustado', tipoDato: 'NUMERICO',
+        unidad: 'USD', obligatorio: false, min: 0,
+      },
+      {
+        key: 'gastoID', codigo: 'GASTO_ID', label: 'I+D configurado', tipoDato: 'NUMERICO',
+        unidad: 'USD', obligatorio: false,
+      },
     ])
   })
 
@@ -34,7 +43,10 @@ describe('financial wizard schema mapping', () => {
     const fields = camposPorEsquema([
       concept({ codigo: 'EFECTIVO', nombre: 'Efectivo desde DB', bloque: 'ACTIVO' }),
     ])
-    expect(fields[2]).toEqual([{ key: 'efectivoEquivalentes', label: 'Efectivo desde DB' }])
+    expect(fields[2]).toEqual([{
+      key: 'efectivoEquivalentes', codigo: 'EFECTIVO', label: 'Efectivo desde DB',
+      tipoDato: 'NUMERICO', unidad: 'USD', obligatorio: false,
+    }])
     expect(fields[9]).toEqual([])
   })
 
@@ -49,6 +61,71 @@ describe('financial wizard schema mapping', () => {
     expect(valoresDesdeRegistro(record, [
       concept({ codigo: 'EFECTIVO', nombre: 'Efectivo', bloque: 'ACTIVO' }),
       concept({ codigo: 'CAPEX', nombre: 'CAPEX', bloque: 'COMPLEMENTARIO' }),
-    ])).toEqual({ EFECTIVO: '1234.5', CAPEX: '1.25' })
+    ])).toEqual({ EFECTIVO: '1234.50', CAPEX: '1.2500' })
+  })
+
+  it('preserves retired concept codes and maps all advertised input types', () => {
+    const fields = camposPorEsquema([
+      concept({
+        codigo: 'TASA_PERSONALIZADA',
+        nombre: 'Tasa personalizada',
+        bloque: 'COMPLEMENTARIO',
+        tipo_dato: 'PORCENTAJE',
+        unidad: '%',
+        obligatorio: true,
+        regla_validacion: { min: 0, max: 100 },
+      }),
+      concept({
+        codigo: 'NOTA_INTERNA',
+        nombre: 'Nota del periodo',
+        bloque: 'COMPLEMENTARIO',
+        tipo_dato: 'TEXTO',
+        unidad: null,
+        regla_validacion: { max_length: 120 },
+      }),
+    ])
+    expect(fields[9]).toEqual([
+      {
+        key: 'tasaPersonalizada',
+        codigo: 'TASA_PERSONALIZADA',
+        label: 'Tasa personalizada',
+        tipoDato: 'PORCENTAJE',
+        unidad: '%',
+        obligatorio: true,
+        min: 0,
+        max: 100,
+      },
+      {
+        key: 'notaInterna',
+        codigo: 'NOTA_INTERNA',
+        label: 'Nota del periodo',
+        tipoDato: 'TEXTO',
+        unidad: null,
+        obligatorio: false,
+        maxLength: 120,
+      },
+    ])
+
+    const record = registroDesdeBorrador({
+      id: 'draft-retired',
+      periodo: '2026-08-01',
+      version: 1,
+      revision_borrador: 4,
+      observaciones: null,
+      valores: {
+        EFECTIVO: '0.00',
+        TASA_RETIRADA: '8.5',
+        NOTA_RETIRADA: 'Valor historico',
+      },
+    })
+    expect(record.valores).toEqual({
+      EFECTIVO: '0.00',
+      TASA_RETIRADA: '8.5',
+      NOTA_RETIRADA: 'Valor historico',
+    })
+    expect(record.revisionBorrador).toBe(4)
+    expect(valoresDesdeRegistro(record, [
+      concept({ codigo: 'EFECTIVO', nombre: 'Efectivo', bloque: 'ACTIVO' }),
+    ])).toEqual(record.valores)
   })
 })

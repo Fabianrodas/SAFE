@@ -7,8 +7,11 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.core.errors import ConflictError
-from app.modules.admin.financial_catalog import _ensure_formula_dependencies_survive
+from app.core.errors import ConflictError, UnprocessableError
+from app.modules.admin.financial_catalog import (
+    _ensure_formula_dependencies_survive,
+    _validate_concept_storage_type,
+)
 from app.modules.admin.financial_catalog_schemas import (
     AdminFinancialBenchmarkWrite,
     AdminFinancialConceptWrite,
@@ -96,6 +99,21 @@ def test_concept_validation_rules_are_bounded_by_json_bytes_and_reject_nan():
         AdminFinancialConceptWrite.model_validate(_concept(regla_validacion={"texto": "ñ" * 4000}))
     with pytest.raises(ValidationError):
         AdminFinancialConceptWrite.model_validate(_concept(regla_validacion={"min": float("nan")}))
+
+
+def test_admin_can_publish_supported_text_and_percentage_but_cannot_retype_calculation_inputs():
+    for data_type in ("PORCENTAJE", "TEXTO"):
+        AdminFinancialConceptWrite.model_validate(_concept(tipo_dato=data_type))
+    _validate_concept_storage_type(
+        "concepts", {"codigo": "TASA_PERSONALIZADA", "tipo_dato": "PORCENTAJE"}
+    )
+    _validate_concept_storage_type(
+        "concepts", {"codigo": "NOTA_PERSONALIZADA", "tipo_dato": "TEXTO"}
+    )
+    _validate_concept_storage_type("concepts", {"codigo": "EFECTIVO", "tipo_dato": "NUMERICO"})
+
+    with pytest.raises(UnprocessableError, match="cálculos contables"):
+        _validate_concept_storage_type("concepts", {"codigo": "EFECTIVO", "tipo_dato": "TEXTO"})
 
 
 async def test_deactivating_a_reference_fails_closed_when_an_active_formula_is_invalid():
