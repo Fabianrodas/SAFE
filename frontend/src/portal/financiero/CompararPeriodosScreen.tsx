@@ -8,8 +8,8 @@ import { activoTotal, calcularIndicadores, gastosTotales, utilidadNeta } from '.
 import { Card } from '@/portal/components/Card'
 import { formatPeriodo, formatUSD } from './formato'
 import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
-import { getMyFinancialRecords } from '@/api/public'
-import { DivergingBars } from '@/portal/viz'
+import { getCompanyFinancialRecordComparison, getMyFinancialRecords, type FinancialIndicatorComparison } from '@/api/public'
+import { DivergingBars, formatValor } from '@/portal/viz'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 import { vigentesPorPeriodo } from './viz-model'
@@ -17,11 +17,11 @@ import { vigentesPorPeriodo } from './viz-model'
 const INDICADORES_PRINCIPALES = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
 // paso 2 = Activo, paso 5 = Ingreso -> un aumento es positivo
-// paso 3 = Pasivo, paso 7 = Gasto -> un aumento es negativo
-const SECCIONES_CONCEPTO: { titulo: string; pasos: (2 | 3 | 5 | 7)[] }[] = [
+// paso 3 = Pasivo, pasos 6 y 7 = Costos y gastos -> un aumento no es favorable
+const SECCIONES_CONCEPTO: { titulo: string; pasos: (2 | 3 | 5 | 6 | 7)[] }[] = [
   { titulo: 'Activo', pasos: [2] },
   { titulo: 'Pasivo', pasos: [3] },
-  { titulo: 'Ingresos y gastos', pasos: [5, 7] },
+  { titulo: 'Ingresos, costos y gastos', pasos: [5, 6, 7] },
 ]
 
 function variacion(a: number, b: number, mejorSiMayor = true): { dif: number; pct: number; fg: string } {
@@ -46,9 +46,12 @@ function formatVariacionIndicador(dif: number, unidad: IndicadorCalculado['unida
 
 export function CompararPeriodosScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
+  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable, isReadOnlyTour } = usePortalData()
   const [remotos, setRemotos] = useState<{ companyId: string; rows: RegistroFinanciero[] } | null>(null)
   const [seleccion, setSeleccion] = useState<{ companyId: string; idA: string; idB: string } | null>(null)
+  const [comparacion, setComparacion] = useState<{ key: string; value: FinancialIndicatorComparison } | null>(null)
+  const [comparacionError, setComparacionError] = useState(false)
+  const [retryComparacion, setRetryComparacion] = useState(0)
 
   useEffect(() => {
     if (companyContextLoading || companyContextUnavailable) return
@@ -67,8 +70,41 @@ export function CompararPeriodosScreen() {
     && opciones.some((r) => r.id === seleccion.idB)
   const idA = valida ? seleccion.idA : opciones[1]?.id ?? opciones[0]?.id ?? ''
   const idB = valida ? seleccion.idB : opciones[0]?.id ?? ''
+  const comparisonKey = `${empresaActiva.id}:${idA}:${idB}`
   const setIdA = (id: string) => setSeleccion({ companyId: empresaActiva.id, idA: id, idB })
   const setIdB = (id: string) => setSeleccion({ companyId: empresaActiva.id, idA, idB: id })
+
+  useEffect(() => {
+    if (isReadOnlyTour || !idA || !idB || idA === idB || companyContextLoading || companyContextUnavailable) {
+      setComparacion(null)
+      setComparacionError(false)
+      return
+    }
+    let cancelled = false
+    getCompanyFinancialRecordComparison(empresaActiva.id, idA, idB)
+      .then((value) => {
+        if (!cancelled) {
+          setComparacion({ key: comparisonKey, value })
+          setComparacionError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setComparacion(null)
+          setComparacionError(true)
+        }
+      })
+    return () => { cancelled = true }
+  }, [
+    empresaActiva.id,
+    idA,
+    idB,
+    comparisonKey,
+    retryComparacion,
+    isReadOnlyTour,
+    companyContextLoading,
+    companyContextUnavailable,
+  ])
 
   const registroA = opciones.find((r) => r.id === idA)
   const registroB = opciones.find((r) => r.id === idB)
@@ -93,22 +129,49 @@ export function CompararPeriodosScreen() {
 
   const etiqueta = (r: RegistroFinanciero) => `${formatPeriodo(r.periodo)} (v${r.version})`
   const mismoRegistro = idA === idB
+  const comparison = comparacion?.key === comparisonKey ? comparacion.value : null
 
   const kpisResumen = [
     { titulo: 'Ingresos', icon: TrendingUp, a: registroA.ingresosOperacionales, b: registroB.ingresosOperacionales, mejorSiMayor: true },
-    { titulo: 'Gastos totales', icon: Receipt, a: gastosTotales(registroA), b: gastosTotales(registroB), mejorSiMayor: false },
+    { titulo: 'Costos y gastos', icon: Receipt, a: gastosTotales(registroA), b: gastosTotales(registroB), mejorSiMayor: false },
     { titulo: 'Utilidad neta', icon: Wallet, a: utilidadNeta(registroA), b: utilidadNeta(registroB), mejorSiMayor: true },
     { titulo: 'Activo total', icon: Landmark, a: activoTotal(registroA), b: activoTotal(registroB), mejorSiMayor: true },
   ]
 
   const indicadoresA = calcularIndicadores(registroA)
   const indicadoresB = calcularIndicadores(registroB)
-  const filasIndicadores = INDICADORES_PRINCIPALES.map((codigo) => {
-    const iA = indicadoresA.find((i) => i.codigo === codigo)!
-    const iB = indicadoresB.find((i) => i.codigo === codigo)!
-    const { dif, fg } = variacion(iA.valor, iB.valor, iA.mejorSiMayor)
-    return { nombre: iA.nombre, a: iA.valorFormateado, b: iB.valorFormateado, dif: formatVariacionIndicador(dif, iA.unidad), fg }
-  })
+  const filasIndicadores = isReadOnlyTour
+    ? INDICADORES_PRINCIPALES.flatMap((codigo) => {
+        const iA = indicadoresA.find((item) => item.codigo === codigo)
+        const iB = indicadoresB.find((item) => item.codigo === codigo)
+        if (!iA || !iB || iA.valor === null || iB.valor === null) return []
+        const { dif, fg } = variacion(iA.valor, iB.valor, iA.mejorSiMayor)
+        return [{ nombre: iA.nombre, a: iA.valorFormateado, b: iB.valorFormateado, dif: formatVariacionIndicador(dif, iA.unidad), fg }]
+      })
+    : comparison?.indicadores
+        .filter((row) => INDICADORES_PRINCIPALES.includes(row.codigo))
+        .map((row) => {
+          const a = row.a.estado_calculo === 'CALCULADO' ? Number(row.a.valor) : null
+          const b = row.b.estado_calculo === 'CALCULADO' ? Number(row.b.valor) : null
+          if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) {
+            return {
+              nombre: row.nombre,
+              a: row.a.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato',
+              b: row.b.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato',
+              dif: '—',
+              fg: 'text-ink-500',
+            }
+          }
+          const unidad = row.unidad ?? 'RATIO'
+          const { dif, fg } = variacion(a, b, row.mejor_si_mayor ?? true)
+          return {
+            nombre: row.nombre,
+            a: formatValor(a, unidad === 'DIAS' ? 'DIAS' : unidad === 'PORCENTAJE' ? 'PORCENTAJE' : 'VECES'),
+            b: formatValor(b, unidad === 'DIAS' ? 'DIAS' : unidad === 'PORCENTAJE' ? 'PORCENTAJE' : 'VECES'),
+            dif: formatVariacionIndicador(dif, unidad),
+            fg,
+          }
+        }) ?? []
 
   return (
     <section className="flex flex-col gap-5">
@@ -186,6 +249,16 @@ export function CompararPeriodosScreen() {
           <h2 className="text-[16px] font-semibold">Indicadores principales</h2>
           <AyudaInfo tema="Comparar periodos" texto={AYUDA_FINANCIERO_VISTAS.compararPeriodos} />
         </div>
+        {!isReadOnlyTour && !comparison && (
+          <p className="mt-2 text-[13px] text-ink-700">
+            {comparacionError ? (
+              <span role="alert" className="flex flex-wrap items-center gap-2">
+                No pudimos cargar los indicadores guardados de estos periodos.
+                <button type="button" onClick={() => setRetryComparacion((attempt) => attempt + 1)} className="font-semibold text-navy-600 underline">Reintentar</button>
+              </span>
+            ) : <span role="status">Cargando indicadores guardados…</span>}
+          </p>
+        )}
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-[13px]">
             <thead>

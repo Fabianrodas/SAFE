@@ -34,6 +34,7 @@ class DiagnosticEvidenceItem(BaseModel):
     unidad: str | None
     valor: Decimal | None
     semaforo: str | None
+    estado_calculo: Literal["CALCULADO", "SIN_DATO", "NO_INTERPRETABLE"]
     formula_version: str
     formula: str
 
@@ -53,6 +54,7 @@ class DiagnosticSemaphoreCounts(BaseModel):
     amarillo: int
     rojo: int
     no_disponible: int
+    no_interpretable: int
 
 
 class DiagnosticMethodology(BaseModel):
@@ -122,6 +124,7 @@ class CompanyDashboardIndicator(BaseModel):
     unit: str | None
     better_if_higher: bool | None
     semaphore: Literal["VERDE", "AMARILLO", "ROJO", "NO_DISPONIBLE"] | None
+    calculation_status: Literal["CALCULADO", "SIN_DATO", "NO_INTERPRETABLE"]
     trend: Literal["up", "down"] | None
 
 

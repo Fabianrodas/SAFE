@@ -4,6 +4,7 @@ export type FormulaErrorCode =
   | 'FORMULA_TOO_COMPLEX'
   | 'UNKNOWN_VARIABLE'
   | 'INVALID_VARIABLE_VALUE'
+  | 'DIVISION_BY_ZERO'
   | 'FORMULA_RESULT_NOT_FINITE'
 
 export class FormulaError extends Error {
@@ -178,7 +179,12 @@ export function evaluateFormula(
     }
     const left = evaluate(node.left)
     const right = evaluate(node.right)
-    if (node.operator === '/') return right === 0 ? 0 : left / right
+    if (node.operator === '/') {
+      if (right === 0) {
+        throw new FormulaError('DIVISION_BY_ZERO', 'La fórmula no se puede interpretar porque divide para cero.')
+      }
+      return left / right
+    }
     if (node.operator === '*') return left * right
     if (node.operator === '+') return left + right
     return left - right

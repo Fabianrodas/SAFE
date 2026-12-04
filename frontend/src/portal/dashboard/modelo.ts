@@ -65,7 +65,7 @@ export function tendenciaFinanciera(dashboard: CompanyDashboard): { periodos: st
     periodos: puntos.map((p) => p.period),
     series: [
       { id: 'ingresos', nombre: 'Ingresos', color: 'series-1', valores: puntos.map((p) => aNumero(p.income)) },
-      { id: 'gastos', nombre: 'Gastos', color: 'series-2', valores: puntos.map((p) => aNumero(p.expenses)) },
+      { id: 'gastos', nombre: 'Costos y gastos', color: 'series-2', valores: puntos.map((p) => aNumero(p.expenses)) },
       { id: 'utilidad', nombre: 'Utilidad neta', color: 'series-3', valores: puntos.map((p) => aNumero(p.net_income)) },
     ],
   }
@@ -149,7 +149,9 @@ export function celdasSemaforo(diagnostico: CompanyDiagnostic | null): SemaforoC
       codigo: item.codigo,
       nombre: item.nombre,
       factor,
-      semaforo: aSemaforo(item.valor === null ? null : item.semaforo),
+      semaforo: item.estado_calculo === 'NO_INTERPRETABLE'
+        ? 'NO_INTERPRETABLE'
+        : aSemaforo(item.valor === null ? null : item.semaforo),
       valorFormateado: formatValor(aNumero(item.valor), aUnidad(item.unidad)),
     }]
   })
@@ -163,13 +165,14 @@ const ETIQUETAS_PUNTAJE = ['Saludable', 'Estable', 'En riesgo', 'Crítico'] as c
  * respuesta no trae `semaphore_counts`.
  */
 export function saludFinanciera(diagnostico: CompanyDiagnostic | null): HealthHeroProps {
-  const conteo: ConteoSemaforo = { VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0 }
+  const conteo: ConteoSemaforo = { VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0, NO_INTERPRETABLE: 0 }
   const delBackend = diagnostico?.semaphore_counts
   if (delBackend) {
     conteo.VERDE = delBackend.verde
     conteo.AMARILLO = delBackend.amarillo
     conteo.ROJO = delBackend.rojo
     conteo.NO_DISPONIBLE = delBackend.no_disponible
+    conteo.NO_INTERPRETABLE = delBackend.no_interpretable
   } else {
     for (const celda of celdasSemaforo(diagnostico)) conteo[celda.semaforo] += 1
   }

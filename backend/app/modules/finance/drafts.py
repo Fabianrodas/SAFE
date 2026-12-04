@@ -747,7 +747,8 @@ async def list_company_financial_indicator_history(
                 "SELECT registro_financiero_id,periodo,version,estado "
                 "FROM current_records ORDER BY periodo DESC LIMIT :limit) "
                 "SELECT record.registro_financiero_id,record.periodo,record.version,"
-                "record.estado,indicator.codigo,result.valor,result.semaforo::text AS semaforo "
+                "record.estado,indicator.codigo,result.valor,result.semaforo::text AS semaforo,"
+                "result.estado_calculo "
                 "FROM recent_records record "
                 "LEFT JOIN public.resultado_indicador result "
                 "USING (registro_financiero_id) "
@@ -778,6 +779,7 @@ async def list_company_financial_indicator_history(
                         "codigo": str(row["codigo"]),
                         "valor": str(row["valor"]) if row["valor"] is not None else None,
                         "semaforo": row["semaforo"],
+                        "estado_calculo": row["estado_calculo"],
                     }
                 )
     return list(history.values())

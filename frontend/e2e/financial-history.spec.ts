@@ -67,8 +67,28 @@ const history = [
     reemplazado_en: null, sustituido_por_version: null },
 ]
 
+const uninterpretableLiquidity = {
+  id: '00000000-0000-0000-0000-000000000044',
+  registro_financiero_id: versions[0],
+  codigo: 'LIQ_01',
+  factor: 'LIQUIDEZ',
+  nombre: 'Liquidez corriente',
+  unidad: 'RATIO',
+  valor: null,
+  semaforo: 'NO_DISPONIBLE',
+  estado_calculo: 'NO_INTERPRETABLE',
+  version_formula: '1.0',
+  formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE',
+  magnitudes: [],
+  umbral_bueno: '1.5',
+  umbral_regular: '1.0',
+  mejor_si_mayor: true,
+}
+
 test('muestra el historial de un enlace antiguo tras recargar y compara meses actuales distintos', async ({ page }) => {
   const historyReads: string[] = []
+  const indicatorReads: string[] = []
+  const comparisonReads: string[] = []
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
 
@@ -77,6 +97,25 @@ test('muestra el historial de un enlace antiguo tras recargar y compara meses ac
     if (url.pathname === '/api/v1/auth/me') return route.fulfill({ json: { user } })
     if (url.pathname === '/api/v1/companies') return route.fulfill({ json: [company] })
     if (url.pathname === '/api/v1/me/financial-records') return route.fulfill({ json: records })
+    const indicatorsMatch = url.pathname.match(/\/api\/v1\/companies\/([^/]+)\/financial-records\/([0-9a-f-]{36})\/indicators$/i)
+    if (indicatorsMatch) {
+      indicatorReads.push(indicatorsMatch[2]!)
+      return route.fulfill({ json: [uninterpretableLiquidity] })
+    }
+    if (url.pathname === '/api/v1/companies/draft-company-1/financial-record-comparison') {
+      comparisonReads.push(url.search)
+      return route.fulfill({ json: {
+        periodo_a: { id: septemberId, periodo: '2026-09-01', version: 1 },
+        periodo_b: { id: versions[2], periodo: '2026-10-01', version: 3 },
+        indicadores: [{
+          codigo: 'LIQ_01', factor: 'LIQUIDEZ', nombre: 'Liquidez corriente', unidad: 'RATIO',
+          mejor_si_mayor: true,
+          a: { valor: '2.000000', semaforo: 'VERDE', estado_calculo: 'CALCULADO' },
+          b: { valor: null, semaforo: 'NO_DISPONIBLE', estado_calculo: 'NO_INTERPRETABLE' },
+          variacion: null, variacion_porcentual: null, benchmark: null,
+        }],
+      } })
+    }
     const match = url.pathname.match(/\/financial-records\/([0-9a-f-]{36})(?:\/(history))?$/i)
     if (match?.[2] === 'history') {
       historyReads.push(match[1]!)
@@ -93,6 +132,9 @@ test('muestra el historial de un enlace antiguo tras recargar y compara meses ac
 
   await page.goto(`/app/financiero/${versions[0]}`)
   await expect(page.getByRole('heading', { name: 'Octubre de 2026' })).toBeVisible()
+  await page.getByRole('tab', { name: /Indicadores/ }).click()
+  await expect(page.getByText('No interpretable').first()).toBeVisible()
+  await expect.poll(() => indicatorReads).toContain(versions[0])
   await page.getByRole('tab', { name: /Diagnóstico y versiones/ }).click()
   const historyCard = page.getByRole('heading', { name: 'Historial de versiones' }).locator('..')
   await expect(historyCard.getByText('v2', { exact: true })).toBeVisible()
@@ -119,6 +161,8 @@ test('muestra el historial de un enlace antiguo tras recargar y compara meses ac
   await expect(selectors.nth(1)).toHaveValue(versions[2]!)
   await expect(selectors.nth(0).getByRole('option')).toHaveCount(2)
   await expect(selectors.nth(0).locator('option', { hasText: /Octubre de 2026 \(v[12]\)/ })).toHaveCount(0)
+  await expect(page.getByText('No interpretable').first()).toBeVisible()
+  expect(comparisonReads.length).toBeGreaterThan(0)
   expect(historyReads).toContain(versions[0])
   expect(historyReads).toContain(versions[2])
   expect(pageErrors).toEqual([])

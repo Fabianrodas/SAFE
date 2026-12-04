@@ -153,14 +153,14 @@ export type RegistroFinanciero = {
 }
 
 export type FactorIndicador = 'LIQUIDEZ' | 'SOLVENCIA' | 'GESTION' | 'RENTABILIDAD'
-export type SemaforoIndicador = 'VERDE' | 'AMARILLO' | 'ROJO' | 'NO_DISPONIBLE'
+export type SemaforoIndicador = 'VERDE' | 'AMARILLO' | 'ROJO' | 'NO_DISPONIBLE' | 'NO_INTERPRETABLE'
 
 export type IndicadorCalculado = {
   codigo: string
   factor: FactorIndicador
   nombre: string
   unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS'
-  valor: number
+  valor: number | null
   valorFormateado: string
   semaforo: SemaforoIndicador
   mejorSiMayor: boolean

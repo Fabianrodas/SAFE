@@ -223,7 +223,7 @@ function ResultadoComparacion({
         )
       },
     },
-    { id: 'semaforo', titulo: 'Semáforo B', render: (row) => <SemaforoChip semaforo={semaforoDe(row.b.valor, row.b.semaforo)} /> },
+    { id: 'semaforo', titulo: 'Semáforo B', render: (row) => <SemaforoChip semaforo={semaforoDe(row.b.valor, row.b.semaforo, row.b.estado_calculo)} /> },
   ]
   if (hayBenchmark) {
     columnas.push({
@@ -254,8 +254,8 @@ function ResultadoComparacion({
             filas={FACTORES.flatMap((factor) => comparison.indicadores.filter((row) => row.factor === factor)).map((row) => ({
               id: row.codigo,
               nombre: row.nombre,
-              a: numeroDe(row.a.valor),
-              b: numeroDe(row.b.valor),
+              a: row.a.estado_calculo === 'CALCULADO' ? numeroDe(row.a.valor) : null,
+              b: row.b.estado_calculo === 'CALCULADO' ? numeroDe(row.b.valor) : null,
               unidad: unidadViz(row.unidad),
               mejorSiMayor: row.mejor_si_mayor,
             }))}

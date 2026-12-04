@@ -104,17 +104,32 @@ async def test_confirmed_record_persists_formula_version_and_calculated_indicato
         assert len(indicators) == 23
         assert Decimal(str(indicators["LIQ_01"]["valor"])) == Decimal("4.000000")
         assert indicators["LIQ_01"]["semaforo"] == "VERDE"
-        assert Decimal(str(indicators["GES_04"]["valor"])) == Decimal("18.250000")
+        assert indicators["LIQ_01"]["estado_calculo"] == "CALCULADO"
+        assert Decimal(str(indicators["GES_04"]["valor"])) == Decimal("1.500000")
+        assert indicators["GES_04"]["version_formula"] == "2.0"
+        assert indicators["GES_04"]["formula"] == "CUENTAS_COBRAR * 30 / INGRESOS_OPERACIONALES"
         assert indicators["LIQ_01"]["version_formula"] == "1.0"
         assert indicators["LIQ_01"]["formula"] == "ACTIVO_CORRIENTE / PASIVO_CORRIENTE"
         assert len(indicators["LIQ_01"]["magnitudes"]) == 12
         assert repeated.status_code == 200
         repeated_by_code = {row["codigo"]: row for row in repeated.json()["indicadores"]}
         assert {
-            code: (row["valor"], row["semaforo"], row["version_formula"], row["formula"])
+            code: (
+                row["valor"],
+                row["semaforo"],
+                row["estado_calculo"],
+                row["version_formula"],
+                row["formula"],
+            )
             for code, row in repeated_by_code.items()
         } == {
-            code: (row["valor"], row["semaforo"], row["version_formula"], row["formula"])
+            code: (
+                row["valor"],
+                row["semaforo"],
+                row["estado_calculo"],
+                row["version_formula"],
+                row["formula"],
+            )
             for code, row in indicators.items()
         }
 
@@ -153,7 +168,7 @@ async def test_confirmed_record_persists_formula_version_and_calculated_indicato
         await _cleanup_registration(db_session, user_id, company_id)
 
 
-async def test_zero_denominators_are_persisted_as_unavailable_not_zero(
+async def test_zero_denominators_are_persisted_as_uninterpretable_not_zero(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
     user_id, email = await create_company_user(db_session)
@@ -184,12 +199,13 @@ async def test_zero_denominators_are_persisted_as_unavailable_not_zero(
         for code in ("LIQ_01", "LIQ_02", "SOL_01", "GES_04", "REN_04"):
             assert indicators[code]["valor"] is None
             assert indicators[code]["semaforo"] == "NO_DISPONIBLE"
+            assert indicators[code]["estado_calculo"] == "NO_INTERPRETABLE"
 
         row = (
             (
                 await db_session.execute(
                     text(
-                        "SELECT valor,semaforo::text AS semaforo "
+                        "SELECT valor,semaforo::text AS semaforo,estado_calculo "
                         "FROM public.resultado_indicador result "
                         "JOIN public.indicador indicator USING (indicador_id) "
                         "WHERE result.registro_financiero_id=:record_id "
@@ -203,6 +219,54 @@ async def test_zero_denominators_are_persisted_as_unavailable_not_zero(
         )
         assert row["valor"] is None
         assert row["semaforo"] == "NO_DISPONIBLE"
+        assert row["estado_calculo"] == "NO_INTERPRETABLE"
+    finally:
+        await _cleanup_confirmed(db_session, company_id)
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def test_negative_equity_ratios_are_not_presented_as_positive_health(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    try:
+        async with api_client(settings) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            await _use_services_cluster(db_session, company_id)
+            draft = await _save_draft(
+                client,
+                company_id,
+                csrf,
+                _active_close_values(
+                    {
+                        "EFECTIVO": "100.00",
+                        "CUENTAS_PAGAR": "150.00",
+                        "CAPITAL_SOCIAL": "10.00",
+                        "RESULTADOS_ACUMULADOS": "-60.00",
+                        "INGRESOS_OPERACIONALES": "1000.00",
+                        "GASTOS_ADMINISTRACION": "100.00",
+                    }
+                ),
+            )
+            record_id = draft.json()["id"]
+            await _confirm(client, company_id, record_id, csrf)
+            response = await client.get(
+                f"/api/v1/companies/{company_id}/financial-records/{record_id}/indicators"
+            )
+            diagnostic = await client.get(f"/api/v1/companies/{company_id}/diagnostic")
+
+        assert response.status_code == 200, response.text
+        rows = {row["codigo"]: row for row in response.json()}
+        for code in ("SOL_02", "SOL_07", "REN_05", "REN_08"):
+            assert rows[code]["valor"] is None
+            assert rows[code]["semaforo"] == "NO_DISPONIBLE"
+            assert rows[code]["estado_calculo"] == "NO_INTERPRETABLE"
+        diagnostic_payload = diagnostic.json()
+        assert diagnostic.status_code == 200, diagnostic.text
+        assert diagnostic_payload["semaphore_counts"]["no_interpretable"] >= 4
+        assert sum(diagnostic_payload["semaphore_counts"].values()) == 23
     finally:
         await _cleanup_confirmed(db_session, company_id)
         await _cleanup_registration(db_session, user_id, company_id)

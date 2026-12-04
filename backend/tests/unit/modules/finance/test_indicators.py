@@ -10,6 +10,8 @@ from app.modules.finance.indicators import (
     _resolve_variables,
     _select_applicable_magnitudes,
     evaluate_formula,
+    evaluate_formula_with_status,
+    evaluate_indicator_formula,
 )
 
 
@@ -58,6 +60,36 @@ def test_rejects_syntax_outside_the_financial_grammar(expression):
 def test_missing_variable_and_division_by_zero_are_unavailable_not_zero():
     assert evaluate_formula("A + MISSING", {"A": Decimal("5")}) is None
     assert evaluate_formula("A / B", {"A": Decimal("5"), "B": Decimal("0")}) is None
+
+
+def test_calculation_status_distinguishes_missing_denominator_and_measured_zero():
+    assert evaluate_formula_with_status("A + MISSING", {"A": Decimal("5")}) == (
+        None,
+        "SIN_DATO",
+    )
+    assert evaluate_formula_with_status("A / B", {"A": Decimal("5"), "B": Decimal("0")}) == (
+        None,
+        "NO_INTERPRETABLE",
+    )
+    assert evaluate_formula_with_status("A", {"A": Decimal("0")}) == (
+        Decimal("0.000000"),
+        "CALCULADO",
+    )
+
+
+def test_known_zero_denominator_takes_precedence_over_missing_numerator():
+    assert evaluate_formula_with_status("MISSING / B", {"B": Decimal("0")}) == (
+        None,
+        "NO_INTERPRETABLE",
+    )
+
+
+@pytest.mark.parametrize("equity", [Decimal("0"), Decimal("-50")])
+def test_equity_ratios_are_not_interpretable_with_nonpositive_equity(equity):
+    assert evaluate_indicator_formula(
+        "UTILIDAD_NETA / PATRIMONIO",
+        {"UTILIDAD_NETA": Decimal("20"), "PATRIMONIO": equity},
+    ) == (None, "NO_INTERPRETABLE")
 
 
 def test_formula_input_and_token_limits_are_enforced():

@@ -10,7 +10,7 @@ import type { LucideIcon } from 'lucide-react'
 
 /* ── Tipos base ─────────────────────────────────────────────────────────── */
 
-export type Semaforo = 'VERDE' | 'AMARILLO' | 'ROJO' | 'NO_DISPONIBLE'
+export type Semaforo = 'VERDE' | 'AMARILLO' | 'ROJO' | 'NO_DISPONIBLE' | 'NO_INTERPRETABLE'
 
 export type Factor = 'LIQUIDEZ' | 'SOLVENCIA' | 'GESTION' | 'RENTABILIDAD'
 

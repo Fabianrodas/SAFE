@@ -76,7 +76,7 @@ _DASHBOARD_SQL = text(
     " (SELECT COALESCE(jsonb_agg(jsonb_build_object('code',indicator.codigo,"
     " 'name',indicator.nombre,'value',result.valor::text,'unit',indicator.unidad,"
     " 'better_if_higher',indicator.mejor_si_mayor,"
-    " 'semaphore',result.semaforo::text,'trend',CASE "
+    " 'semaphore',result.semaforo::text,'calculation_status',result.estado_calculo,'trend',CASE "
     " WHEN previous_result.valor IS NULL OR result.valor=previous_result.valor THEN NULL "
     " WHEN result.valor>previous_result.valor THEN 'up' ELSE 'down' END) "
     " ORDER BY indicator.factor,indicator.codigo),"

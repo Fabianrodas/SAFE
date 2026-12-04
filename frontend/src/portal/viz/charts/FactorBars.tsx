@@ -9,7 +9,7 @@ const FACTOR_LABEL: Record<Factor, string> = {
   GESTION: 'Gestión',
   RENTABILIDAD: 'Rentabilidad',
 }
-const ORDEN: Semaforo[] = ['VERDE', 'AMARILLO', 'ROJO', 'NO_DISPONIBLE']
+const ORDEN: Semaforo[] = ['VERDE', 'AMARILLO', 'ROJO', 'NO_DISPONIBLE', 'NO_INTERPRETABLE']
 
 /** Por factor: barra apilada con el conteo por color y, si existe, el puntaje del backend. */
 export function FactorBars({ factores }: FactorBarsProps) {

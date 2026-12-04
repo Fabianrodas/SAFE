@@ -135,7 +135,7 @@ function DashboardCargando({ nombre }: { nombre: string }) {
   return (
     <section data-motion="propio" role="status" aria-label="Cargando el resumen" className="flex flex-col gap-6">
       <Saludo nombre={nombre} empresa="tu empresa" />
-      <HealthHero estado="SIN_DATOS" puntaje={null} conteo={{ VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0 }} cargando />
+      <HealthHero estado="SIN_DATOS" puntaje={null} conteo={{ VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0, NO_INTERPRETABLE: 0 }} cargando />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => <KpiTile key={i} titulo="indicador" valor={null} unidad="MONEDA" cargando />)}
       </div>

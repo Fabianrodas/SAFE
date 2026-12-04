@@ -12,6 +12,7 @@ const COLOR: Record<NonNullable<ProgressRingProps['tono']>, string> = {
   AMARILLO: 'var(--color-amber-brand)',
   ROJO: 'var(--color-destructive)',
   NO_DISPONIBLE: 'var(--color-ink-500)',
+  NO_INTERPRETABLE: 'var(--color-ink-500)',
   neutro: 'var(--color-series-1)',
 }
 

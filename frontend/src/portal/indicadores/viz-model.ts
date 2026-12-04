@@ -39,10 +39,15 @@ export function umbralesDe(codigo: string, fila?: Pick<PersistedFinancialIndicat
 }
 
 export function conteoVacio(): ConteoSemaforo {
-  return { VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0 }
+  return { VERDE: 0, AMARILLO: 0, ROJO: 0, NO_DISPONIBLE: 0, NO_INTERPRETABLE: 0 }
 }
 
-export function semaforoDe(valor: string | null, semaforo: string | null): Semaforo {
+export function semaforoDe(
+  valor: string | null,
+  semaforo: string | null,
+  estadoCalculo?: PersistedFinancialIndicator['estado_calculo'],
+): Semaforo {
+  if (estadoCalculo === 'NO_INTERPRETABLE' || semaforo === 'NO_INTERPRETABLE') return 'NO_INTERPRETABLE'
   return valor === null || semaforo === null || !['VERDE', 'AMARILLO', 'ROJO'].includes(semaforo)
     ? 'NO_DISPONIBLE'
     : (semaforo as Semaforo)
@@ -54,7 +59,9 @@ export function factoresDesdeDiagnostico(diagnostico: CompanyDiagnostic) {
   return FACTORES.map((factor) => {
     const conteo = conteoVacio()
     for (const item of diagnostico.evidence) {
-      if (item.factor === factor) conteo[semaforoDe(item.valor, item.semaforo)] += 1
+      if (item.factor === factor) {
+        conteo[semaforoDe(item.valor, item.semaforo, item.estado_calculo)] += 1
+      }
     }
     return { factor, puntaje: puntajes.get(factor) ?? null, conteo }
   })

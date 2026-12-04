@@ -29,6 +29,7 @@ _LATEST_CONFIRMED_RECORD = text(
 _RECORD_EVIDENCE = text(
     "SELECT result.resultado_indicador_id,indicator.codigo,indicator.factor::text AS factor,"
     "indicator.nombre,indicator.unidad,result.valor,result.semaforo::text AS semaforo,"
+    "result.estado_calculo,"
     "result.version_formula,result.formula_snapshot,indicator.peso_salud_financiera "
     "FROM public.resultado_indicador result JOIN public.indicador indicator USING (indicador_id) "
     "WHERE result.registro_financiero_id=:record_id ORDER BY indicator.factor,indicator.codigo"
@@ -112,7 +113,13 @@ async def get_company_diagnostic(
         "validated": methodology.validated,
         "approved_at": methodology.approved_at,
     }
-    counts = {"verde": 0, "amarillo": 0, "rojo": 0, "no_disponible": 0}
+    counts = {
+        "verde": 0,
+        "amarillo": 0,
+        "rojo": 0,
+        "no_disponible": 0,
+        "no_interpretable": 0,
+    }
     record = (
         (await session.execute(_LATEST_CONFIRMED_RECORD, {"company_id": company_id}))
         .mappings()
@@ -155,7 +162,14 @@ async def get_company_diagnostic(
             strengths.append(str(row["codigo"]))
         elif color == "ROJO":
             risks.append(str(row["codigo"]))
-        counts[color.lower() if color else "no_disponible"] += 1
+        count_key = (
+            "no_interpretable"
+            if row["estado_calculo"] == "NO_INTERPRETABLE"
+            else color.lower()
+            if color
+            else "no_disponible"
+        )
+        counts[count_key] += 1
         scoring_items.append((str(row["factor"]), color, row["peso_salud_financiera"]))
         evidence.append(
             {
@@ -166,6 +180,7 @@ async def get_company_diagnostic(
                 "unidad": row["unidad"],
                 "valor": str(value) if value is not None else None,
                 "semaforo": str(semaforo) if semaforo is not None else None,
+                "estado_calculo": str(row["estado_calculo"]),
                 "formula_version": str(row["version_formula"]),
                 "formula": str(row["formula_snapshot"]),
             }

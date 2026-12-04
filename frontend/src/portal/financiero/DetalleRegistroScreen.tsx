@@ -1,7 +1,13 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { ArrowLeft, CircleCheck, TriangleAlert } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getCompanyFinancialRecord, getCompanyFinancialRecordHistory, type FinancialRecordVersion } from '@/api/public'
+import {
+  getCompanyFinancialIndicators,
+  getCompanyFinancialRecord,
+  getCompanyFinancialRecordHistory,
+  type FinancialRecordVersion,
+  type PersistedFinancialIndicator,
+} from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Badge } from '@/portal/components/Badge'
 import type { FactorIndicador, RegistroFinanciero, SemaforoIndicador } from '@/portal/types'
@@ -12,24 +18,27 @@ import {
   balanceCuadrado,
   calcularDiagnostico,
   calcularIndicadores,
+  gastosTotales,
   pasivoCorriente,
   pasivoNoCorriente,
   patrimonio,
   pasivoTotal,
   utilidadNeta,
 } from './calculo'
-import { StackedBar100 } from '@/portal/viz'
+import { StackedBar100, formatValor } from '@/portal/viz'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 import { formatPeriodo, formatUSD } from './formato'
 import { CODIGO_POR_CAMPO, PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
+import { numeroDe, semaforoDe, unidadViz } from '@/portal/indicadores/viz-model'
 
 const SEMAFORO_BADGE: Record<SemaforoIndicador, string> = {
   VERDE: 'bg-emerald-brand/15 text-emerald-deep dark:text-emerald-brand',
   AMARILLO: 'bg-amber-brand/15 text-amber-deep dark:text-amber-brand',
   ROJO: 'bg-destructive/12 text-destructive',
   NO_DISPONIBLE: 'bg-surface text-ink-500',
+  NO_INTERPRETABLE: 'bg-surface text-ink-500',
 }
 
 const SEMAFORO_LABEL: Record<SemaforoIndicador, string> = {
@@ -37,6 +46,7 @@ const SEMAFORO_LABEL: Record<SemaforoIndicador, string> = {
   AMARILLO: 'Atención',
   ROJO: 'En riesgo',
   NO_DISPONIBLE: 'No disponible',
+  NO_INTERPRETABLE: 'No interpretable',
 }
 
 const ESTADO_BADGE: Record<RegistroFinanciero['estado'], string> = {
@@ -112,6 +122,30 @@ function sumar(registro: RegistroFinanciero, pasos: Paso[]): number {
   return pasos.flatMap((paso) => PASOS_CAMPOS[paso]).reduce((acc, campo) => acc + (Number(registro[campo.key]) || 0), 0)
 }
 
+function FinanciamientoPatrimonioNegativo({ registro }: { registro: RegistroFinanciero }) {
+  const equity = patrimonio(registro)
+  const liabilities = pasivoTotal(registro)
+  const assets = activoTotal(registro)
+
+  return (
+    <section role="group" aria-label="Financiamiento con patrimonio negativo" className="flex flex-col gap-2.5 rounded-xl border border-line bg-surface/60 p-3.5">
+      <p className="text-[12.5px] leading-relaxed text-ink-700">
+        El patrimonio es negativo; se muestra con su signo para que el gráfico no lo presente como una fuente positiva de financiamiento.
+      </p>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
+        <dt className="text-ink-700">Pasivos</dt>
+        <dd className="num text-right font-semibold text-ink-900">{formatUSD(liabilities)}</dd>
+        <dt className="text-ink-700">Patrimonio (déficit)</dt>
+        <dd className="num text-right font-semibold text-destructive">{formatUSD(equity)}</dd>
+        <dt className="font-semibold text-ink-900">Pasivos + patrimonio</dt>
+        <dd className="num text-right font-semibold text-ink-900">{formatUSD(liabilities + equity)}</dd>
+        <dt className="font-semibold text-ink-900">Activo total</dt>
+        <dd className="num text-right font-semibold text-ink-900">{formatUSD(assets)}</dd>
+      </dl>
+    </section>
+  )
+}
+
 function Panel({ id, labelledBy, children }: { id: string; labelledBy: string; children: ReactNode }) {
   return (
     <div role="tabpanel" id={id} aria-labelledby={labelledBy} className="animate-safe-step">
@@ -145,6 +179,12 @@ export function DetalleRegistroScreen() {
   const [historialCargando, setHistorialCargando] = useState(false)
   const [historialError, setHistorialError] = useState(false)
   const [historialRetry, setHistorialRetry] = useState(0)
+  const [indicadoresGuardados, setIndicadoresGuardados] = useState<{
+    recordId: string
+    rows: PersistedFinancialIndicator[]
+  } | null>(null)
+  const [indicadoresError, setIndicadoresError] = useState(false)
+  const [indicadoresRetry, setIndicadoresRetry] = useState(0)
   const registro = local ?? (remoto?.id === id ? remoto : undefined)
   const [tab, setTab] = useState<TabKey>('balance')
   const tabsId = useId()
@@ -193,6 +233,46 @@ export function DetalleRegistroScreen() {
     companyContextUnavailable,
     isReadOnlyTour,
     historialRetry,
+  ])
+
+  useEffect(() => {
+    if (
+      !registro
+      || !cierreUtilizable(registro)
+      || isReadOnlyTour
+      || companyContextLoading
+      || companyContextUnavailable
+      || !/^[0-9a-f-]{36}$/i.test(registro.id)
+    ) {
+      setIndicadoresGuardados(null)
+      setIndicadoresError(false)
+      return
+    }
+    let cancelled = false
+    getCompanyFinancialIndicators(empresaActiva.id, registro.id)
+      .then((rows) => {
+        if (!cancelled) {
+          setIndicadoresGuardados({ recordId: registro.id, rows })
+          setIndicadoresError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIndicadoresGuardados(null)
+          setIndicadoresError(true)
+        }
+      })
+    return () => { cancelled = true }
+  }, [
+    registro?.id,
+    registro?.estado,
+    registro?.cierreCompleto,
+    registro?.periodoCerrado,
+    empresaActiva.id,
+    isReadOnlyTour,
+    companyContextLoading,
+    companyContextUnavailable,
+    indicadoresRetry,
   ])
 
   if (companyContextLoading) {
@@ -259,10 +339,43 @@ export function DetalleRegistroScreen() {
   }
 
   const usable = cierreUtilizable(registro)
-  const indicadores = usable ? calcularIndicadores(registro) : []
-  const diagnostico = usable
-    ? calcularDiagnostico(registro)
-    : ['Este registro tiene datos faltantes o corresponde a un periodo abierto; no se calcularon indicadores.']
+  const indicadoresLocales = usable ? calcularIndicadores(registro) : []
+  const filasGuardadas = indicadoresGuardados?.recordId === registro.id ? indicadoresGuardados.rows : null
+  const indicadores = !usable
+    ? []
+    : isReadOnlyTour
+      ? indicadoresLocales
+      : filasGuardadas?.flatMap((row) => {
+          const local = indicadoresLocales.find((item) => item.codigo === row.codigo)
+          if (!local) return []
+          const valor = numeroDe(row.valor)
+          return [{
+            ...local,
+            nombre: row.nombre,
+            unidad: row.unidad ?? local.unidad,
+            valor,
+            valorFormateado: valor === null
+              ? row.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato'
+              : formatValor(valor, unidadViz(row.unidad)),
+            semaforo: semaforoDe(row.valor, row.semaforo, row.estado_calculo),
+          }]
+        }) ?? []
+  const rojos = indicadores.filter((item) => item.semaforo === 'ROJO')
+  const verdes = indicadores.filter((item) => item.semaforo === 'VERDE')
+  const diagnostico = !usable
+    ? ['Este registro tiene datos faltantes o corresponde a un periodo abierto; no se calcularon indicadores.']
+    : isReadOnlyTour
+      ? calcularDiagnostico(registro)
+      : filasGuardadas === null
+        ? [indicadoresError
+            ? 'No pudimos cargar los indicadores guardados de este cierre.'
+            : 'Cargando los indicadores guardados de este cierre…']
+        : [
+            `Resumen del cierre: ${rojos.length === 0 ? 'ningún indicador está en zona de riesgo.' : `${rojos.length} indicador(es) están en zona de riesgo.`}`,
+            ...(verdes.length > 0 ? [`Principal fortaleza: ${verdes[0]!.nombre} en ${verdes[0]!.valorFormateado}.`] : []),
+            ...(rojos.length > 0 ? [`Principal riesgo: ${rojos[0]!.nombre} en ${rojos[0]!.valorFormateado}.`] : []),
+            ...(!balanceCuadrado(registro) ? ['El balance de este registro no cuadra; revisa los valores cargados.'] : []),
+          ]
   const versionesLocales = registros
     .filter((r) => r.periodo === registro.periodo)
     .sort((a, b) => a.version - b.version)
@@ -420,14 +533,18 @@ export function DetalleRegistroScreen() {
                       { id: 'no-corriente', etiqueta: 'Activo no corriente', valor: activoNoCorriente(registro) },
                     ]}
                   />
-                  <StackedBar100
-                    titulo="Cómo se financian"
-                    segmentos={[
-                      { id: 'pasivo-corriente', etiqueta: 'Pasivo corriente', valor: pasivoCorriente(registro) },
-                      { id: 'pasivo-no-corriente', etiqueta: 'Pasivo no corriente', valor: pasivoNoCorriente(registro) },
-                      { id: 'patrimonio', etiqueta: 'Patrimonio', valor: patrimonio(registro) },
-                    ]}
-                  />
+                  {patrimonio(registro) < 0 ? (
+                    <FinanciamientoPatrimonioNegativo registro={registro} />
+                  ) : (
+                    <StackedBar100
+                      titulo="Cómo se financian"
+                      segmentos={[
+                        { id: 'pasivo-corriente', etiqueta: 'Pasivo corriente', valor: pasivoCorriente(registro) },
+                        { id: 'pasivo-no-corriente', etiqueta: 'Pasivo no corriente', valor: pasivoNoCorriente(registro) },
+                        { id: 'patrimonio', etiqueta: 'Patrimonio', valor: patrimonio(registro) },
+                      ]}
+                    />
+                  )}
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3.5 lg:grid-cols-4">
                   {RATIOS_DESTACADOS
@@ -455,8 +572,8 @@ export function DetalleRegistroScreen() {
           {tab === 'resultados' && (
             <Panel id={panelId('resultados')} labelledBy={tabId('resultados')}>
               <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
-                <Bloque titulo="Ingresos y costos" pasos={[5, 6]} registro={registro} />
-                <Bloque titulo="Gastos" pasos={[7]} registro={registro} total={{ label: 'Gastos totales', valor: sumar(registro, [7]) }} />
+                <Bloque titulo="Ingresos" pasos={[5]} registro={registro} />
+                <Bloque titulo="Costos y gastos" pasos={[6, 7]} registro={registro} total={{ label: 'Costos y gastos totales', valor: gastosTotales(registro) }} />
                 <section className="flex flex-col justify-center gap-1 rounded-xl border border-line bg-surface/60 px-4 py-4">
                   <span className="text-[13px] font-semibold text-ink-500">Utilidad neta del periodo</span>
                   <span className={`num font-display text-[28px] font-bold ${usable && utilidadNeta(registro) < 0 ? 'text-destructive' : 'text-ink-900'}`}>
@@ -507,6 +624,25 @@ export function DetalleRegistroScreen() {
                       </tr>
                     ))}
                     {!usable && <tr className="border-t border-line"><td colSpan={4} className="px-4 py-4 text-center text-ink-700">Los indicadores no están disponibles hasta completar este cierre.</td></tr>}
+                    {usable && !isReadOnlyTour && filasGuardadas === null && (
+                      <tr className="border-t border-line">
+                        <td colSpan={4} className="px-4 py-4 text-center text-ink-700">
+                          {indicadoresError ? (
+                            <span role="alert" className="inline-flex flex-wrap items-center justify-center gap-2">
+                              No pudimos cargar los indicadores guardados.
+                              <button type="button" onClick={() => setIndicadoresRetry((attempt) => attempt + 1)} className="font-semibold text-navy-600 underline">
+                                Reintentar
+                              </button>
+                            </span>
+                          ) : (
+                            <span role="status">Cargando los resultados guardados de este cierre…</span>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                    {usable && !isReadOnlyTour && filasGuardadas?.length === 0 && (
+                      <tr className="border-t border-line"><td colSpan={4} className="px-4 py-4 text-center text-ink-700">Este cierre todavía no tiene resultados de indicadores guardados.</td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>

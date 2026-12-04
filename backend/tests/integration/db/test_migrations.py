@@ -128,8 +128,9 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     # 0034 adds two deletion-request state checks, 0036 a main-indicator position check
     # and 0037 three health-methodology checks (version, yellow points, approval).
     # 0039 adds one financial-draft check; 0041 adds three snapshot checks; and
-    # 0042 adds seven cancellation, expiry and appointment-rescheduling checks.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 50
+    # 0042 adds seven cancellation, expiry and appointment-rescheduling checks;
+    # 0044 adds the persisted calculation-status consistency check.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 51
     assert set(
         sync_connection.execute(
             text(
@@ -155,6 +156,19 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
         ).scalar_one()
         == 4
     )
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM pg_constraint WHERE conname="
+            "'ck_resultado_indicador_calculation_status'"
+        )
+    ).scalar_one_or_none()
+    assert sync_connection.execute(
+        text(
+            "SELECT true FROM information_schema.columns WHERE table_schema='public' "
+            "AND table_name='resultado_indicador' AND column_name='estado_calculo' "
+            "AND is_nullable='NO' AND column_default LIKE '%SIN_DATO%'"
+        )
+    ).scalar_one_or_none()
     assert (
         sync_connection.execute(
             text(

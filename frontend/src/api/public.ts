@@ -1123,6 +1123,7 @@ export type PersistedFinancialIndicator = {
   unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS' | null
   valor: string | null
   semaforo: 'VERDE' | 'AMARILLO' | 'ROJO' | 'NO_DISPONIBLE' | null
+  estado_calculo: 'CALCULADO' | 'SIN_DATO' | 'NO_INTERPRETABLE'
   version_formula: string
   formula: string
   magnitudes: { codigo: string; version: string; expresion: string }[]
@@ -1141,8 +1142,16 @@ export type FinancialIndicatorComparison = {
     nombre: string
     unidad: PersistedFinancialIndicator['unidad']
     mejor_si_mayor: boolean | null
-    a: { valor: string | null; semaforo: PersistedFinancialIndicator['semaforo'] }
-    b: { valor: string | null; semaforo: PersistedFinancialIndicator['semaforo'] }
+    a: {
+      valor: string | null
+      semaforo: PersistedFinancialIndicator['semaforo']
+      estado_calculo: PersistedFinancialIndicator['estado_calculo']
+    }
+    b: {
+      valor: string | null
+      semaforo: PersistedFinancialIndicator['semaforo']
+      estado_calculo: PersistedFinancialIndicator['estado_calculo']
+    }
     variacion: string | null
     variacion_porcentual: string | null
     benchmark: {
@@ -1166,6 +1175,7 @@ export type FinancialIndicatorHistoryRecord = {
     codigo: string
     valor: string | null
     semaforo: PersistedFinancialIndicator['semaforo']
+    estado_calculo: PersistedFinancialIndicator['estado_calculo']
   }[]
 }
 

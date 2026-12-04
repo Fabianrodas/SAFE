@@ -4425,6 +4425,11 @@ export interface components {
         CompanyDashboardIndicator: {
             /** Better If Higher */
             better_if_higher: boolean | null;
+            /**
+             * Calculation Status
+             * @enum {string}
+             */
+            calculation_status: "CALCULADO" | "SIN_DATO" | "NO_INTERPRETABLE";
             /** Code */
             code: string;
             /** Name */
@@ -5010,6 +5015,11 @@ export interface components {
         DiagnosticEvidenceItem: {
             /** Codigo */
             codigo: string;
+            /**
+             * Estado Calculo
+             * @enum {string}
+             */
+            estado_calculo: "CALCULADO" | "SIN_DATO" | "NO_INTERPRETABLE";
             /** Factor */
             factor: string;
             /** Formula */
@@ -5069,6 +5079,8 @@ export interface components {
             amarillo: number;
             /** No Disponible */
             no_disponible: number;
+            /** No Interpretable */
+            no_interpretable: number;
             /** Rojo */
             rojo: number;
             /** Verde */

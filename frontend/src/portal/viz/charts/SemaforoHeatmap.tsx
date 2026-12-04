@@ -12,7 +12,7 @@ const FACTORES: { id: Factor; nombre: string }[] = [
   { id: 'RENTABILIDAD', nombre: 'Rentabilidad' },
 ]
 
-const PRIORIDAD = { ROJO: 0, AMARILLO: 1, NO_DISPONIBLE: 2, VERDE: 3 } as const
+const PRIORIDAD = { ROJO: 0, AMARILLO: 1, NO_INTERPRETABLE: 2, NO_DISPONIBLE: 3, VERDE: 4 } as const
 
 function Celda({ celda, orden, onSeleccionar }: { celda: SemaforoCelda; orden: number; onSeleccionar?: (codigo: string) => void }) {
   const reducir = useReducedMotion()

@@ -145,12 +145,18 @@ async def test_comparison_uses_saved_results_and_benchmark_valid_for_record_peri
         assert len(history.json()) == 2
         assert history.json()[0]["id"] == second.json()["id"]
         assert any(item["codigo"] == "LIQ_01" for item in history.json()[0]["indicadores"])
+        history_liquidity = next(
+            item for item in history.json()[0]["indicadores"] if item["codigo"] == "LIQ_01"
+        )
+        assert history_liquidity["estado_calculo"] == "CALCULADO"
         payload = compare.json()
         assert payload["periodo_a"]["id"] == first.json()["id"]
         assert payload["periodo_b"]["id"] == second.json()["id"]
         liquidity = next(row for row in payload["indicadores"] if row["codigo"] == "LIQ_01")
         assert Decimal(liquidity["a"]["valor"]) == Decimal("2.000000")
         assert Decimal(liquidity["b"]["valor"]) == Decimal("5.000000")
+        assert liquidity["a"]["estado_calculo"] == "CALCULADO"
+        assert liquidity["b"]["estado_calculo"] == "CALCULADO"
         assert Decimal(liquidity["variacion"]) == Decimal("3.000000")
         assert Decimal(liquidity["variacion_porcentual"]) == Decimal("1.5")
         assert liquidity["benchmark"]["periodo_referencia"] == "2026-08-01"

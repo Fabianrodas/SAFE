@@ -16,17 +16,17 @@ import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { DataTable, Sparkline, formatValor, type DataTableColumna } from '@/portal/viz'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { SEMAFORO_META } from '@/portal/viz/charts/semaforo-meta'
-import { FACTOR_LABEL, numeroDe, umbralesDe, unidadViz } from './viz-model'
+import { FACTOR_LABEL, numeroDe, semaforoDe, umbralesDe, unidadViz } from './viz-model'
 import { MiniBullet } from './MiniBullet'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
 
-const SEMAFOROS: SemaforoIndicador[] = ['ROJO', 'AMARILLO', 'VERDE', 'NO_DISPONIBLE']
-const RANGO_SEMAFORO: Record<SemaforoIndicador, number> = { ROJO: 0, AMARILLO: 1, VERDE: 2, NO_DISPONIBLE: 3 }
+const SEMAFOROS: SemaforoIndicador[] = ['ROJO', 'AMARILLO', 'VERDE', 'NO_DISPONIBLE', 'NO_INTERPRETABLE']
+const RANGO_SEMAFORO: Record<SemaforoIndicador, number> = { ROJO: 0, AMARILLO: 1, VERDE: 2, NO_DISPONIBLE: 3, NO_INTERPRETABLE: 4 }
 type Fila = IndicadorCalculado & { disponible: boolean }
 
 export function TodosIndicadoresScreen() {
-  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
+  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable, isReadOnlyTour } = usePortalData()
   const [busqueda, setBusqueda] = useState('')
   const [factorFiltro, setFactorFiltro] = useState<'todos' | FactorIndicador>('todos')
   const [semaforoFiltro, setSemaforoFiltro] = useState<'todos' | SemaforoIndicador>('todos')
@@ -43,6 +43,11 @@ export function TodosIndicadoresScreen() {
 
 
   useEffect(() => {
+    if (isReadOnlyTour) {
+      setRegistrosPersistidos(null)
+      setRecordsApiError(false)
+      return
+    }
     if (companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getMyFinancialRecords()
@@ -62,7 +67,7 @@ export function TodosIndicadoresScreen() {
         }
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, recordsRetry, companyContextLoading, companyContextUnavailable])
+  }, [empresaActiva.id, recordsRetry, companyContextLoading, companyContextUnavailable, isReadOnlyTour])
 
   const registros = registrosPersistidos?.companyId === empresaActiva.id
     ? registrosPersistidos.rows
@@ -73,6 +78,11 @@ export function TodosIndicadoresScreen() {
   const currentRecordId = registro?.id
 
   useEffect(() => {
+    if (isReadOnlyTour) {
+      setPersistidos(null)
+      setApiError(false)
+      return
+    }
     if (companyContextLoading || companyContextUnavailable) return
     if (!currentRecordId || !/^[0-9a-f-]{36}$/i.test(currentRecordId)) return
     let cancelled = false
@@ -90,38 +100,52 @@ export function TodosIndicadoresScreen() {
         }
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, currentRecordId, retry, companyContextLoading, companyContextUnavailable])
+  }, [empresaActiva.id, currentRecordId, retry, companyContextLoading, companyContextUnavailable, isReadOnlyTour])
 
   const hayRegistro = Boolean(currentRecordId)
   useEffect(() => {
+    if (isReadOnlyTour) {
+      setHistorial(null)
+      return
+    }
     if (!hayRegistro || companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getCompanyFinancialIndicatorHistory(empresaActiva.id)
       .then((rows) => { if (!cancelled) setHistorial({ companyId: empresaActiva.id, rows }) })
       .catch(() => { if (!cancelled) setHistorial(null) })
     return () => { cancelled = true }
-  }, [empresaActiva.id, hayRegistro, companyContextLoading, companyContextUnavailable])
+  }, [empresaActiva.id, hayRegistro, companyContextLoading, companyContextUnavailable, isReadOnlyTour])
 
   // Memoize calcularIndicadores result on registro (MUST be unconditional, before early return)
   const indicadores = useMemo(() => {
     if (!registro) return []
     const locales = calcularIndicadores(registro)
-    if (persistidos?.recordId !== registro.id) return locales
+    if (isReadOnlyTour) return locales
+    if (persistidos?.recordId !== registro.id) {
+      return locales.map((item) => ({
+        ...item,
+        valor: null,
+        valorFormateado: 'Sin dato',
+        semaforo: 'NO_DISPONIBLE' as const,
+      }))
+    }
     return persistidos.rows.flatMap((row) => {
       const local = locales.find((item) => item.codigo === row.codigo)
       if (!local) return []
       const unavailable = row.valor === null
-      const value = unavailable ? 0 : Number(row.valor)
-      const formatted = unavailable ? 'No disponible' : formatValor(value, unidadViz(row.unidad))
+      const value = unavailable ? null : Number(row.valor)
+      const formatted = unavailable
+        ? row.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato'
+        : formatValor(value, unidadViz(row.unidad))
       return [{
         ...local,
         nombre: row.nombre,
         valor: value,
         valorFormateado: formatted,
-        semaforo: unavailable || row.semaforo === null ? 'NO_DISPONIBLE' as const : row.semaforo,
+        semaforo: semaforoDe(row.valor, row.semaforo, row.estado_calculo),
       }]
     })
-  }, [registro, persistidos])
+  }, [registro, persistidos, isReadOnlyTour])
 
   // Memoize filtrados with stable indicadores reference (MUST be unconditional, before early return)
   const filtrados = useMemo(() => {
@@ -185,7 +209,7 @@ export function TodosIndicadoresScreen() {
         <MiniBullet
           valor={i.disponible ? i.valor : null}
           umbrales={umbralesDe(i.codigo, filaGuardada(i.codigo))}
-          etiqueta={`${i.nombre}: ${i.disponible ? i.valorFormateado : 'sin dato'}`}
+          etiqueta={`${i.nombre}: ${i.disponible ? i.valorFormateado : i.semaforo === 'NO_INTERPRETABLE' ? 'no interpretable' : 'sin dato'}`}
         />
       ),
     },
@@ -275,7 +299,7 @@ export function TodosIndicadoresScreen() {
         <DataTable
           caption={`Indicadores de ${formatPeriodo(registro.periodo)}`}
           columnas={columnas}
-          filas={filtrados.map((i) => ({ ...i, disponible: i.semaforo !== 'NO_DISPONIBLE' }))}
+          filas={filtrados.map((i) => ({ ...i, disponible: i.semaforo !== 'NO_DISPONIBLE' && i.semaforo !== 'NO_INTERPRETABLE' }))}
           claveFila={(i) => i.codigo}
           ordenInicial={{ columna: 'semaforo', direccion: 'asc' }}
           vacio="Ningún indicador coincide con los filtros."

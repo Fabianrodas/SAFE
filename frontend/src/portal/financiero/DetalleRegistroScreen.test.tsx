@@ -87,4 +87,30 @@ describe('DetalleRegistroScreen', () => {
     expect(within(history).getByText(/Sustituida por v2/)).toBeInTheDocument()
     expect(within(history).getByText(/Sustituida por v3/)).toBeInTheDocument()
   })
+
+  it('shows signed negative equity and reconciles liabilities plus equity to assets', async () => {
+    vi.mocked(getCompanyFinancialRecord).mockResolvedValue({
+      ...registroActual(),
+      valores: {
+        EFECTIVO: '100.00',
+        CUENTAS_PAGAR: '150.00',
+        CAPITAL_SOCIAL: '10.00',
+        RESULTADOS_ACUMULADOS: '-60.00',
+        INGRESOS_OPERACIONALES: '100.00',
+      },
+    })
+    render(
+      <MemoryRouter initialEntries={['/app/financiero/00000000-0000-0000-0000-000000000003']}>
+        <Routes>
+          <Route path="/app/financiero/:id" element={<DetalleRegistroScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const breakdown = await screen.findByRole('group', { name: 'Financiamiento con patrimonio negativo' })
+    expect(within(breakdown).getByText('Patrimonio (déficit)')).toBeInTheDocument()
+    expect(within(breakdown).getByText('-$50')).toBeInTheDocument()
+    expect(within(breakdown).getByText('Pasivos + patrimonio')).toBeInTheDocument()
+    expect(within(breakdown).getByText('Activo total')).toBeInTheDocument()
+  })
 })

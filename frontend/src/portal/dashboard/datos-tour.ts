@@ -83,6 +83,7 @@ export function diagnosticoTour(hoy: Date): CompanyDiagnostic {
       amarillo: EVIDENCIA.filter((e) => e[5] === 'AMARILLO').length,
       rojo: EVIDENCIA.filter((e) => e[5] === 'ROJO').length,
       no_disponible: 0,
+      no_interpretable: 0,
     },
     methodology: { version: 1, validated: false, approved_at: null },
     coverage: { available_indicators: EVIDENCIA.length, total_indicators: EVIDENCIA.length, percentage: '100.00' },
@@ -92,7 +93,7 @@ export function diagnosticoTour(hoy: Date): CompanyDiagnostic {
     professional_review_required: null,
     professional_review_status: 'NOT_CONFIGURED',
     evidence: EVIDENCIA.map(([codigo, factor, nombre, unidad, valor, semaforo]) => ({
-      id: `tour-${codigo}`, codigo, factor, nombre, unidad, valor, semaforo, formula_version: '1.0', formula: 'Datos ficticios del modo Tour',
+      id: `tour-${codigo}`, codigo, factor, nombre, unidad, valor, semaforo, estado_calculo: 'CALCULADO', formula_version: '1.0', formula: 'Datos ficticios del modo Tour',
     })),
     disclaimer: 'Datos ficticios y referenciales del modo Tour; no sustituye asesoría profesional.',
   } as CompanyDiagnostic

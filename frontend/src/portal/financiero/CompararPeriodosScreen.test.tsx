@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getMyFinancialRecords } from '@/api/public'
+import { getCompanyFinancialRecordComparison, getMyFinancialRecords } from '@/api/public'
 import type { FinancialDraftRecord } from '@/api/public'
 import { CompararPeriodosScreen } from './CompararPeriodosScreen'
 
@@ -19,6 +19,7 @@ vi.mock('@/portal/PortalDataContext', () => ({
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
   getMyFinancialRecords: vi.fn(),
+  getCompanyFinancialRecordComparison: vi.fn(),
 }))
 
 function registro(
@@ -60,6 +61,7 @@ describe('CompararPeriodosScreen', () => {
       registro('october-v3', '2026-10-01', 3, 'VIGENTE'),
       registro('september-v1', '2026-09-01', 1, 'VIGENTE'),
     ])
+    vi.mocked(getCompanyFinancialRecordComparison).mockResolvedValue({ indicadores: [] } as never)
   })
 
   it('starts with two different months and only their current versions', async () => {

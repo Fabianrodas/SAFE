@@ -7,9 +7,12 @@ export const SEMAFORO_META: Record<Semaforo, { texto: string; icono: LucideIcon;
   AMARILLO: { texto: 'Atención', icono: TriangleAlert, chip: 'bg-amber-soft text-amber-deep', solido: 'bg-amber-brand', tinta: 'text-amber-deep' },
   ROJO: { texto: 'En riesgo', icono: OctagonAlert, chip: 'bg-danger-soft text-destructive', solido: 'bg-destructive', tinta: 'text-destructive' },
   NO_DISPONIBLE: { texto: 'Sin dato', icono: CircleHelp, chip: 'bg-surface text-ink-700', solido: 'bg-ink-500/40', tinta: 'text-ink-500' },
+  NO_INTERPRETABLE: { texto: 'No interpretable', icono: CircleHelp, chip: 'bg-surface text-ink-700', solido: 'bg-ink-500/40', tinta: 'text-ink-500' },
 }
 
 /** Normaliza el semáforo que llega de la API (puede ser null o un texto inesperado). */
 export function aSemaforo(valor: string | null | undefined): Semaforo {
-  return valor === 'VERDE' || valor === 'AMARILLO' || valor === 'ROJO' ? valor : 'NO_DISPONIBLE'
+  return valor === 'VERDE' || valor === 'AMARILLO' || valor === 'ROJO' || valor === 'NO_INTERPRETABLE'
+    ? valor
+    : 'NO_DISPONIBLE'
 }

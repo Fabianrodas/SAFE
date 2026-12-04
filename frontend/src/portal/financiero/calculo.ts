@@ -5,7 +5,7 @@ import type {
   SemaforoIndicador,
 } from '@/portal/types'
 import { formatValor } from '@/portal/viz/format'
-import { evaluateFormula } from './formula'
+import { evaluateFormula, FormulaError } from './formula'
 
 export const BALANCE_TOLERANCE_USD = 1
 
@@ -149,7 +149,7 @@ const CATALOGO_INDICADORES: DefinicionIndicador[] = [
   { codigo: 'GES_01', factor: 'GESTION', nombre: 'Rotación de cartera', unidad: 'VECES', formula: 'INGRESOS_OPERACIONALES / CUENTAS_COBRAR', bueno: 8, regular: 4, mejorSiMayor: true },
   { codigo: 'GES_02', factor: 'GESTION', nombre: 'Rotación de activo fijo', unidad: 'VECES', formula: 'INGRESOS_OPERACIONALES / ACTIVO_FIJO_NETO', bueno: 2, regular: 1, mejorSiMayor: true },
   { codigo: 'GES_03', factor: 'GESTION', nombre: 'Rotación de ventas', unidad: 'VECES', formula: 'INGRESOS_OPERACIONALES / ACTIVO_TOTAL', bueno: 1, regular: 0.5, mejorSiMayor: true },
-  { codigo: 'GES_04', factor: 'GESTION', nombre: 'Periodo medio de cobranza', unidad: 'DIAS', formula: 'CUENTAS_COBRAR * 365 / INGRESOS_OPERACIONALES', bueno: 30, regular: 60, mejorSiMayor: false },
+  { codigo: 'GES_04', factor: 'GESTION', nombre: 'Periodo medio de cobranza', unidad: 'DIAS', formula: 'CUENTAS_COBRAR * 30 / INGRESOS_OPERACIONALES', bueno: 30, regular: 60, mejorSiMayor: false },
   { codigo: 'GES_06', factor: 'GESTION', nombre: 'Impacto de gastos de administración y ventas', unidad: 'PORCENTAJE', formula: '(GASTOS_ADMINISTRACION + GASTOS_VENTAS) / INGRESOS_OPERACIONALES', bueno: 0.2, regular: 0.35, mejorSiMayor: false },
   { codigo: 'GES_07', factor: 'GESTION', nombre: 'Impacto de la carga financiera', unidad: 'PORCENTAJE', formula: 'GASTOS_FINANCIEROS / INGRESOS_OPERACIONALES', bueno: 0.05, regular: 0.1, mejorSiMayor: false },
   // Rentabilidad (MVP: REN_01-05, 07-09; REN_06 queda marcado FASE_2 en el dump)
@@ -217,7 +217,8 @@ function variablesFormula(r: RegistroFinanciero): Record<string, number> {
   return variables
 }
 
-function calcularSemaforo(valor: number, def: DefinicionIndicador): SemaforoIndicador {
+function calcularSemaforo(valor: number | null, def: DefinicionIndicador): SemaforoIndicador {
+  if (valor === null) return 'NO_INTERPRETABLE'
   if (def.mejorSiMayor) {
     if (valor >= def.bueno) return 'VERDE'
     if (valor >= def.regular) return 'AMARILLO'
@@ -228,14 +229,25 @@ function calcularSemaforo(valor: number, def: DefinicionIndicador): SemaforoIndi
   return 'ROJO'
 }
 
-function formatearValor(unidad: IndicadorCalculado['unidad'], valor: number): string {
+function formatearValor(unidad: IndicadorCalculado['unidad'], valor: number | null): string {
+  if (valor === null) return 'No interpretable'
   return formatValor(valor, unidad === 'RATIO' ? 'VECES' : unidad)
 }
 
 export function calcularIndicadores(r: RegistroFinanciero): IndicadorCalculado[] {
   const variables = variablesFormula(r)
   return CATALOGO_INDICADORES.map((def) => {
-    const valor = evaluateFormula(def.formula, variables)
+    let valor: number | null
+    if (['SOL_02', 'SOL_07', 'REN_05', 'REN_08'].includes(def.codigo) && variables.PATRIMONIO <= 0) {
+      valor = null
+    } else {
+      try {
+        valor = evaluateFormula(def.formula, variables)
+      } catch (error) {
+        if (!(error instanceof FormulaError) || error.code !== 'DIVISION_BY_ZERO') throw error
+        valor = null
+      }
+    }
     return {
       codigo: def.codigo,
       factor: def.factor,

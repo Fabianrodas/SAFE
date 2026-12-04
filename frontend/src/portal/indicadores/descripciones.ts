@@ -11,7 +11,7 @@ export const DESCRIPCION_INDICADOR: Record<string, string> = {
   GES_01: 'Veces que rota la cartera',
   GES_02: 'Ventas generadas por activo fijo',
   GES_03: 'Eficiencia de los activos',
-  GES_04: 'Días promedio de cobranza',
+  GES_04: 'Estimación con cuentas por cobrar al cierre y ventas del mes, sobre una base de 30 días; si tus ventas incluyen ventas al contado, el resultado es referencial.',
   GES_06: 'Peso de gastos operativos',
   GES_07: 'Peso de gastos financieros',
   REN_01: 'Capacidad de activos para producir utilidad',

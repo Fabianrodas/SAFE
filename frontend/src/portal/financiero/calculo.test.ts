@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balanceCuadrado, calcularIndicadores } from './calculo'
+import { balanceCuadrado, calcularIndicadores, gastosTotales } from './calculo'
 import { crearRegistroVacio } from './wizard-steps'
 
 describe('financial balance tolerance', () => {
@@ -52,7 +52,52 @@ describe('financial balance tolerance', () => {
 
     expect(values.LIQ_01).toBe(3.5)
     expect(values.SOL_01).toBe(0.25)
-    expect(values.GES_04).toBe(36.5)
+    expect(values.GES_04).toBe(3)
     expect(values.REN_04).toBe(0.3)
+  })
+
+  it('uses a 30-day monthly basis for receivables collection', () => {
+    const record = crearRegistroVacio()
+    record.cuentasPorCobrar = 1000
+    record.ingresosOperacionales = 10000
+
+    const collectionDays = calcularIndicadores(record).find(({ codigo }) => codigo === 'GES_04')
+
+    expect(collectionDays?.valor).toBe(3)
+    expect(collectionDays?.valorFormateado).toContain('3')
+  })
+
+  it('does not score ratios with zero or negative equity denominators', () => {
+    const record = crearRegistroVacio()
+    Object.assign(record, {
+      efectivoEquivalentes: 100,
+      cuentasPorPagar: 150,
+      capitalSocial: 10,
+      resultadosAcumulados: -60,
+      ingresosOperacionales: 1000,
+    })
+
+    const indicators = calcularIndicadores(record)
+    const byCode = Object.fromEntries(indicators.map((indicator) => [indicator.codigo, indicator]))
+
+    for (const code of ['SOL_02', 'SOL_07', 'REN_05', 'REN_08']) {
+      expect(byCode[code]?.valor).toBeNull()
+      expect(byCode[code]?.valorFormateado).toBe('No interpretable')
+      expect(byCode[code]?.semaforo).toBe('NO_INTERPRETABLE')
+    }
+  })
+
+  it('keeps cost of sales inside the single total costs and expenses measure', () => {
+    const record = crearRegistroVacio()
+    Object.assign(record, {
+      costoVentas: 100,
+      gastosAdministracion: 20,
+      gastosVentas: 30,
+      otrosGastosOperacionales: 10,
+      gastosFinancieros: 5,
+      impuestoRenta: 7,
+    })
+
+    expect(gastosTotales(record)).toBe(172)
   })
 })

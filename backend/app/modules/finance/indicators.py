@@ -6,7 +6,7 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from decimal import Decimal, DecimalException, localcontext
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -57,6 +57,8 @@ _RECORD_COLUMNS = {
     "COMPRAS_PERIODO": "compras_periodo",
 }
 FINANCIAL_INPUT_CODES = frozenset(_RECORD_COLUMNS)
+
+type CalculationStatus = Literal["CALCULADO", "SIN_DATO", "NO_INTERPRETABLE"]
 
 
 def _tokens(expression: str) -> list[tuple[str, str]]:
@@ -195,6 +197,71 @@ def _formula_variables(node: tuple[Any, ...]) -> set[str]:
     return set()
 
 
+def _unavailable_status(
+    node: tuple[Any, ...], variables: Mapping[str, Decimal]
+) -> Literal["SIN_DATO", "NO_INTERPRETABLE"] | None:
+    kind = node[0]
+    if kind == "variable":
+        return "SIN_DATO" if node[1] not in variables else None
+    if kind == "unary":
+        return _unavailable_status(node[2], variables)
+    if kind == "binary":
+        if node[1] == "/":
+            denominator_status = _unavailable_status(node[3], variables)
+            if denominator_status == "NO_INTERPRETABLE":
+                return denominator_status
+            denominator = _evaluate(node[3], variables)
+            if denominator == 0:
+                return "NO_INTERPRETABLE"
+        left = _unavailable_status(node[2], variables)
+        if left is not None:
+            return left
+        right = _unavailable_status(node[3], variables)
+        if right is not None:
+            return right
+    return None
+
+
+def evaluate_formula_with_status(
+    expression: str, variables: Mapping[str, Decimal]
+) -> tuple[Decimal | None, CalculationStatus]:
+    """Return a measured value or an explicit missing/uninterpretable status."""
+    tree = _Parser(_tokens(expression)).parse()
+    value = _evaluate(tree, variables)
+    if value is None:
+        return None, _unavailable_status(tree, variables) or "NO_INTERPRETABLE"
+    if not value.is_finite() or abs(value) > MAX_RESULT_ABS:
+        return None, "NO_INTERPRETABLE"
+    try:
+        return value.quantize(RESULT_QUANTUM), "CALCULADO"
+    except DecimalException:
+        return None, "NO_INTERPRETABLE"
+
+
+def _nonpositive_equity_denominator(
+    node: tuple[Any, ...], variables: Mapping[str, Decimal]
+) -> bool:
+    if node[0] != "binary":
+        return node[0] == "unary" and _nonpositive_equity_denominator(node[2], variables)
+    if node[1] == "/" and "PATRIMONIO" in _formula_variables(node[3]):
+        denominator = _evaluate(node[3], variables)
+        if denominator is not None and denominator <= 0:
+            return True
+    return _nonpositive_equity_denominator(node[2], variables) or _nonpositive_equity_denominator(
+        node[3], variables
+    )
+
+
+def evaluate_indicator_formula(
+    expression: str, variables: Mapping[str, Decimal]
+) -> tuple[Decimal | None, CalculationStatus]:
+    """Keep equity-based ratios from implying health when book equity is zero or negative."""
+    tree = _Parser(_tokens(expression)).parse()
+    if _nonpositive_equity_denominator(tree, variables):
+        return None, "NO_INTERPRETABLE"
+    return evaluate_formula_with_status(expression, variables)
+
+
 def compile_financial_formula(expression: str) -> frozenset[str]:
     """Parse the safe financial grammar and return its identifier references.
 
@@ -212,14 +279,7 @@ def evaluate_formula(expression: str, variables: Mapping[str, Decimal]) -> Decim
     Missing variables, division by zero, and non-finite arithmetic are explicitly
     unavailable. The database stores at most six fractional digits.
     """
-    tree = _Parser(_tokens(expression)).parse()
-    try:
-        value = _evaluate(tree, variables)
-        if value is None or not value.is_finite() or abs(value) > MAX_RESULT_ABS:
-            return None
-        return value.quantize(RESULT_QUANTUM)
-    except DecimalException:
-        return None
+    return evaluate_formula_with_status(expression, variables)[0]
 
 
 async def _record_variables(session: AsyncSession, record_id: UUID) -> dict[str, Decimal]:
@@ -403,16 +463,16 @@ async def calculate_and_persist_indicators(
     results: list[dict[str, object]] = []
     for indicator in indicators:
         expression = str(indicator["formula"])
-        value = evaluate_formula(expression, variables)
+        value, calculation_status = evaluate_indicator_formula(expression, variables)
         semaforo = _traffic_light(value, indicator)
         result_id = await session.scalar(
             text(
                 "INSERT INTO public.resultado_indicador "
                 "(registro_financiero_id,indicador_id,valor,semaforo,interpretacion,version_formula,"
-                "formula_snapshot,magnitudes_snapshot) "
+                "formula_snapshot,magnitudes_snapshot,estado_calculo) "
                 "VALUES (:record_id,:indicator_id,:value,CAST(:semaforo AS public.semaforo_enum),"
-                ":interpretacion,:version,"
-                ":formula,CAST(:magnitudes AS jsonb)) RETURNING resultado_indicador_id"
+                ":interpretacion,:version,:formula,CAST(:magnitudes AS jsonb),:calculation_status) "
+                "RETURNING resultado_indicador_id"
             ),
             {
                 "record_id": record_id,
@@ -423,6 +483,7 @@ async def calculate_and_persist_indicators(
                 "version": indicator["version_formula"],
                 "formula": expression,
                 "magnitudes": json.dumps(derived_snapshot),
+                "calculation_status": calculation_status,
             },
         )
         results.append(
@@ -435,6 +496,7 @@ async def calculate_and_persist_indicators(
                 "unidad": indicator["unidad"],
                 "valor": value,
                 "semaforo": semaforo,
+                "estado_calculo": calculation_status,
                 "version_formula": str(indicator["version_formula"]),
                 "formula": expression,
                 "magnitudes": derived_snapshot,
@@ -462,6 +524,7 @@ def _result_response(row: RowMapping) -> dict[str, object]:
         "unidad": row["unidad"],
         "valor": row["valor"],
         "semaforo": str(row["semaforo"]),
+        "estado_calculo": str(row["estado_calculo"]),
         "version_formula": str(row["version_formula"]),
         "formula": str(row["formula_snapshot"]),
         "magnitudes": row["magnitudes_snapshot"],
@@ -478,8 +541,9 @@ async def get_persisted_indicators(
                 "SELECT result.resultado_indicador_id,result.registro_financiero_id,"
                 "indicator.codigo,indicator.factor::text AS factor,indicator.nombre,"
                 "indicator.unidad,result.valor,result.semaforo::text AS semaforo,"
-                "result.version_formula,result.formula_snapshot,result.magnitudes_snapshot,"
-                "indicator.umbral_bueno,indicator.umbral_regular,indicator.mejor_si_mayor "
+                "result.estado_calculo,result.version_formula,result.formula_snapshot,"
+                "result.magnitudes_snapshot,indicator.umbral_bueno,indicator.umbral_regular,"
+                "indicator.mejor_si_mayor "
                 "FROM public.resultado_indicador result "
                 "JOIN public.indicador indicator USING (indicador_id) "
                 "WHERE result.registro_financiero_id=:record_id "

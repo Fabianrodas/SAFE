@@ -117,7 +117,7 @@ describe('semáforo y salud', () => {
     const salud = saludFinanciera(diagnostico({ score: '89' }))
     expect(salud.estado).toBe('REGLAS_NO_VALIDADA')
     expect(salud.puntaje).toBeNull()
-    expect(salud.conteo).toEqual({ VERDE: 1, AMARILLO: 1, ROJO: 1, NO_DISPONIBLE: 1 })
+    expect(salud.conteo).toEqual({ VERDE: 1, AMARILLO: 1, ROJO: 1, NO_DISPONIBLE: 1, NO_INTERPRETABLE: 0 })
   })
 
   it('muestra el puntaje, la etiqueta y los factores solo cuando el backend lo calculó', () => {
@@ -132,8 +132,8 @@ describe('semáforo y salud', () => {
   })
 
   it('usa el conteo del semáforo que calcula el backend', () => {
-    const salud = saludFinanciera(diagnostico({ semaphore_counts: { verde: 17, amarillo: 5, rojo: 1, no_disponible: 0 } }))
-    expect(salud.conteo).toEqual({ VERDE: 17, AMARILLO: 5, ROJO: 1, NO_DISPONIBLE: 0 })
+    const salud = saludFinanciera(diagnostico({ semaphore_counts: { verde: 17, amarillo: 5, rojo: 1, no_disponible: 0, no_interpretable: 0 } }))
+    expect(salud.conteo).toEqual({ VERDE: 17, AMARILLO: 5, ROJO: 1, NO_DISPONIBLE: 0, NO_INTERPRETABLE: 0 })
     expect(salud.factores).toEqual([])
   })
 

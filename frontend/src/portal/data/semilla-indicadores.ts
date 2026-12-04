@@ -7,14 +7,15 @@ import type { CompanyDiagnostic } from '@/api/public'
 import type { IndicadorCalculado } from '@/portal/types'
 
 export function diagnosticoTour(companyId: string, periodo: string, indicadores: IndicadorCalculado[]): CompanyDiagnostic {
-  const conteo = { verde: 0, amarillo: 0, rojo: 0, no_disponible: 0 }
+  const conteo = { verde: 0, amarillo: 0, rojo: 0, no_disponible: 0, no_interpretable: 0 }
   for (const i of indicadores) {
     if (i.semaforo === 'VERDE') conteo.verde += 1
     else if (i.semaforo === 'AMARILLO') conteo.amarillo += 1
     else if (i.semaforo === 'ROJO') conteo.rojo += 1
+    else if (i.semaforo === 'NO_INTERPRETABLE') conteo.no_interpretable += 1
     else conteo.no_disponible += 1
   }
-  const disponibles = indicadores.length - conteo.no_disponible
+  const disponibles = indicadores.length - conteo.no_disponible - conteo.no_interpretable
   return {
     company_id: companyId,
     status: 'REGLAS_NO_VALIDADA',
@@ -40,8 +41,11 @@ export function diagnosticoTour(companyId: string, periodo: string, indicadores:
       factor: i.factor,
       nombre: i.nombre,
       unidad: i.unidad,
-      valor: i.semaforo === 'NO_DISPONIBLE' ? null : String(i.valor),
+      valor: i.valor === null ? null : String(i.valor),
       semaforo: i.semaforo,
+      estado_calculo: i.semaforo === 'NO_INTERPRETABLE'
+        ? 'NO_INTERPRETABLE'
+        : i.valor === null ? 'SIN_DATO' : 'CALCULADO',
       formula_version: '1.0',
       formula: '',
     })),

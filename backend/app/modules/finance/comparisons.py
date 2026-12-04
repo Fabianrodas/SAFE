@@ -142,10 +142,12 @@ async def compare_indicator_records(
                 "a": {
                     "valor": str(value_a) if value_a is not None else None,
                     "semaforo": previous["semaforo"],
+                    "estado_calculo": previous["estado_calculo"],
                 },
                 "b": {
                     "valor": str(value_b) if value_b is not None else None,
                     "semaforo": current["semaforo"],
+                    "estado_calculo": current["estado_calculo"],
                 },
                 "variacion": str(difference) if difference is not None else None,
                 "variacion_porcentual": str(percentage) if percentage is not None else None,

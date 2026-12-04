@@ -25,7 +25,7 @@ import { BulletIndicator, SmallMultiples, formatValor } from '@/portal/viz'
 import { SeverityIcon } from '@/portal/components/SeverityIcon'
 import { Card } from '@/portal/components/Card'
 import { SaludFinancieraCard } from './SaludFinancieraCard'
-import { numeroDe, umbralesDe, unidadViz } from './viz-model'
+import { numeroDe, semaforoDe, umbralesDe, unidadViz } from './viz-model'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
 
 const ESPECIALIDAD_POR_FACTOR: Record<FactorIndicador, string> = {
@@ -226,23 +226,31 @@ export function IndicadoresScreen() {
 
   const indicadoresLocales = calcularIndicadores(registro)
   const persistedRows = indicadoresPersistidos?.recordId === registro.id ? indicadoresPersistidos.rows : null
-  const indicadores = persistedRows !== null && persistedRows !== undefined
+  const indicadoresTour = isReadOnlyTour
+    ? indicadoresLocales
+    : indicadoresLocales.map((item) => ({
+        ...item,
+        valor: null,
+        valorFormateado: 'Sin dato',
+        semaforo: 'NO_DISPONIBLE' as const,
+      }))
+  const indicadores = isReadOnlyTour
+    ? indicadoresTour
+    : persistedRows !== null && persistedRows !== undefined
     ? persistedRows.flatMap((row) => {
         const local = indicadoresLocales.find((item) => item.codigo === row.codigo)
         if (!local) return []
-        const valor = row.valor === null ? local.valor : Number(row.valor)
-        const valorFormateado = row.valor === null ? 'No disponible' : formatValor(valor, unidadViz(row.unidad))
+        const valor = row.valor === null ? null : Number(row.valor)
+        const valorFormateado = valor === null ? (row.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato') : formatValor(valor, unidadViz(row.unidad))
         return [{
           ...local,
           valor,
           valorFormateado,
-          semaforo: row.valor === null || row.semaforo === null
-            ? 'NO_DISPONIBLE' as const
-            : row.semaforo,
+          semaforo: semaforoDe(row.valor, row.semaforo, row.estado_calculo),
           nombre: row.nombre,
         }]
       })
-    : indicadoresLocales
+    : indicadoresTour
   const principales = codigosPrincipales
     .map((codigo) => indicadores.find((i) => i.codigo === codigo))
     .filter((i): i is NonNullable<typeof i> => Boolean(i))

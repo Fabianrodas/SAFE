@@ -32,9 +32,13 @@ describe('safe financial formula evaluator', () => {
     expect(evaluateFormula('(ACTIVO_CORRIENTE - INVENTARIOS) / PASIVO_CORRIENTE', variables)).toBe(1.4)
   })
 
-  it('preserves the existing zero result for division by zero', () => {
-    expect(evaluateFormula('10 / 0', {})).toBe(0)
-    expect(evaluateFormula('0 / 0', {})).toBe(0)
+  it('marks division by zero as not interpretable instead of a measured zero', () => {
+    expect(() => evaluateFormula('10 / 0', {})).toThrow(
+      expect.objectContaining({ code: 'DIVISION_BY_ZERO' }),
+    )
+    expect(() => evaluateFormula('0 / 0', {})).toThrow(
+      expect.objectContaining({ code: 'DIVISION_BY_ZERO' }),
+    )
   })
 
   it('rejects unknown identifiers with a stable formula error', () => {

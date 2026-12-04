@@ -5466,6 +5466,15 @@
             ],
             "title": "Better If Higher"
           },
+          "calculation_status": {
+            "enum": [
+              "CALCULADO",
+              "SIN_DATO",
+              "NO_INTERPRETABLE"
+            ],
+            "title": "Calculation Status",
+            "type": "string"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -5536,6 +5545,7 @@
           "unit",
           "better_if_higher",
           "semaphore",
+          "calculation_status",
           "trend"
         ],
         "title": "CompanyDashboardIndicator",
@@ -7167,6 +7177,15 @@
             "title": "Codigo",
             "type": "string"
           },
+          "estado_calculo": {
+            "enum": [
+              "CALCULADO",
+              "SIN_DATO",
+              "NO_INTERPRETABLE"
+            ],
+            "title": "Estado Calculo",
+            "type": "string"
+          },
           "factor": {
             "title": "Factor",
             "type": "string"
@@ -7230,6 +7249,7 @@
           "unidad",
           "valor",
           "semaforo",
+          "estado_calculo",
           "formula_version",
           "formula"
         ],
@@ -7329,6 +7349,10 @@
             "title": "No Disponible",
             "type": "integer"
           },
+          "no_interpretable": {
+            "title": "No Interpretable",
+            "type": "integer"
+          },
           "rojo": {
             "title": "Rojo",
             "type": "integer"
@@ -7342,7 +7366,8 @@
           "verde",
           "amarillo",
           "rojo",
-          "no_disponible"
+          "no_disponible",
+          "no_interpretable"
         ],
         "title": "DiagnosticSemaphoreCounts",
         "type": "object"

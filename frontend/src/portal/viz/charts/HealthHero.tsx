@@ -9,12 +9,13 @@ import { Skeleton } from '../core/Skeleton'
 import { ProgressRing } from './ProgressRing'
 import { SEMAFORO_META } from '../core/semaforo'
 
-const ORDEN: Semaforo[] = ['VERDE', 'AMARILLO', 'ROJO', 'NO_DISPONIBLE']
+const ORDEN: Semaforo[] = ['VERDE', 'AMARILLO', 'ROJO', 'NO_DISPONIBLE', 'NO_INTERPRETABLE']
 const PLURAL: Record<Semaforo, string> = {
   VERDE: 'saludables',
   AMARILLO: 'en atención',
   ROJO: 'en riesgo',
   NO_DISPONIBLE: 'sin dato',
+  NO_INTERPRETABLE: 'no interpretables',
 }
 const FACTOR: Record<Factor, string> = {
   LIQUIDEZ: 'Liquidez',
