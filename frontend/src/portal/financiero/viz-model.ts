@@ -4,11 +4,24 @@ import type { Delta, WaterfallPaso } from '@/portal/viz'
 import { activoCorriente, pasivoCorriente, utilidadNeta } from './calculo'
 import { periodoEsElegible } from './formato'
 
+/** Cierres vigentes, del más reciente al más antiguo y con una sola versión por mes. */
+export function vigentesPorPeriodo(registros: RegistroFinanciero[]): RegistroFinanciero[] {
+  const porPeriodo = new Map<string, RegistroFinanciero>()
+  for (const registro of registros) {
+    if (
+      registro.estado !== 'VIGENTE'
+      || registro.cierreCompleto === false
+      || !periodoEsElegible(registro.periodo, registro.periodoCerrado)
+    ) continue
+    const anterior = porPeriodo.get(registro.periodo)
+    if (!anterior || registro.version > anterior.version) porPeriodo.set(registro.periodo, registro)
+  }
+  return [...porPeriodo.values()].sort((a, b) => b.periodo.localeCompare(a.periodo))
+}
+
 /** Periodos vigentes, del más antiguo al más reciente (uno por mes). */
 export function vigentesOrdenados(registros: RegistroFinanciero[]): RegistroFinanciero[] {
-  return registros
-    .filter((r) => r.estado === 'VIGENTE' && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado))
-    .sort((a, b) => a.periodo.localeCompare(b.periodo))
+  return vigentesPorPeriodo(registros).reverse()
 }
 
 /** De los ingresos a la utilidad neta del periodo. */

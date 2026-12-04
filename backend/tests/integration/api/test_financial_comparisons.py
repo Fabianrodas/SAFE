@@ -177,3 +177,84 @@ async def test_comparison_uses_saved_results_and_benchmark_valid_for_record_peri
         await _cleanup_registration(db_session, user_id, company_id)
         await _cleanup_confirmed(db_session, other_company_id)
         await _cleanup_registration(db_session, other_user_id, other_company_id)
+
+
+async def test_history_keeps_every_revision_but_monthly_views_use_latest_current_record(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    july_id: str | None = None
+    october_ids: list[str] = []
+    try:
+        async with api_client(settings) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            await _use_services_cluster(db_session, company_id)
+
+            july = await _save_record(
+                client,
+                company_id,
+                csrf,
+                "2026-07-01",
+                _active_close_values({"INGRESOS_OPERACIONALES": "800.00"}),
+            )
+            assert july.status_code == 200, july.text
+            july_id = july.json()["id"]
+            assert (await _confirm(client, company_id, july_id, csrf)).status_code == 200
+
+            for income in ("1000.00", "1100.00", "1200.00"):
+                draft = await _save_record(
+                    client,
+                    company_id,
+                    csrf,
+                    "2026-10-01",
+                    _active_close_values({"INGRESOS_OPERACIONALES": income}),
+                )
+                assert draft.status_code == 200, draft.text
+                october_ids.append(draft.json()["id"])
+                confirmed = await _confirm(client, company_id, draft.json()["id"], csrf)
+                assert confirmed.status_code == 200, confirmed.text
+
+            history = await client.get(
+                f"/api/v1/companies/{company_id}/financial-records/{october_ids[0]}/history"
+            )
+            indicator_history = await client.get(
+                f"/api/v1/companies/{company_id}/financial-indicator-history",
+                params={"limit": 2},
+            )
+            compare_same_month = await client.get(
+                f"/api/v1/companies/{company_id}/financial-record-comparison",
+                params={"record_a_id": october_ids[0], "record_b_id": october_ids[2]},
+            )
+            compare_distinct_months = await client.get(
+                f"/api/v1/companies/{company_id}/financial-record-comparison",
+                params={"record_a_id": july_id, "record_b_id": october_ids[2]},
+            )
+
+        assert history.status_code == 200, history.text
+        assert [row["version"] for row in history.json()] == [1, 2, 3]
+        assert [row["estado"] for row in history.json()] == [
+            "REEMPLAZADO",
+            "REEMPLAZADO",
+            "VIGENTE",
+        ]
+        assert [row["sustituido_por_version"] for row in history.json()] == [2, 3, None]
+        assert all(row["reemplazado_en"] for row in history.json()[:2])
+        assert history.json()[2]["reemplazado_en"] is None
+
+        assert indicator_history.status_code == 200, indicator_history.text
+        assert [
+            (row["periodo"], row["version"], row["estado"]) for row in indicator_history.json()
+        ] == [
+            ("2026-10-01", 3, "VIGENTE"),
+            ("2026-07-01", 1, "VIGENTE"),
+        ]
+        assert compare_same_month.status_code == 422
+        assert compare_same_month.json()["error"]["code"] == (
+            "FINANCIAL_COMPARISON_PERIODS_MUST_DIFFER"
+        )
+        assert compare_distinct_months.status_code == 200, compare_distinct_months.text
+    finally:
+        await _cleanup_confirmed(db_session, company_id)
+        await _cleanup_registration(db_session, user_id, company_id)

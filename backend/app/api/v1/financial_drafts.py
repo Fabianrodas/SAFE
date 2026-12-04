@@ -16,6 +16,7 @@ from app.modules.finance.drafts import (
     confirm_financial_record,
     get_financial_draft,
     get_financial_record,
+    get_financial_record_history,
     list_company_financial_indicator_history,
     list_financial_drafts,
     list_financial_records,
@@ -58,10 +59,25 @@ async def get_company_financial_record_comparison(
     record_b = await get_financial_record(
         uow.session, authenticated.user_id, company_id, record_b_id
     )
+    if record_a["periodo"] == record_b["periodo"]:
+        raise UnprocessableError(
+            "FINANCIAL_COMPARISON_PERIODS_MUST_DIFFER",
+            "Selecciona dos meses distintos para comparar.",
+        )
     if record_a["estado"] == "BORRADOR" or record_b["estado"] == "BORRADOR":
         raise ConflictError(
             "FINANCIAL_COMPARISON_REQUIRES_CONFIRMED_RECORDS",
             "Confirma ambos registros antes de comparar sus indicadores.",
+        )
+    if record_a["estado"] != "VIGENTE" or record_b["estado"] != "VIGENTE":
+        raise ConflictError(
+            "FINANCIAL_COMPARISON_REQUIRES_CURRENT_RECORDS",
+            "Solo puedes comparar la versión vigente de cada mes.",
+        )
+    if not record_a["periodo_cerrado"] or not record_b["periodo_cerrado"]:
+        raise ConflictError(
+            "FINANCIAL_COMPARISON_REQUIRES_CLOSED_PERIODS",
+            "Espera a que cierre el mes para comparar sus datos.",
         )
     if not record_a["cierre_completo"] or not record_b["cierre_completo"]:
         raise ConflictError(
@@ -172,6 +188,21 @@ async def get_company_financial_record(
     authenticated: CurrentSession,
 ) -> dict[str, object]:
     return await get_financial_record(uow.session, authenticated.user_id, company_id, record_id)
+
+
+@router.get(
+    "/companies/{company_id}/financial-records/{record_id}/history",
+    summary="Consultar las versiones confirmadas de un mes financiero",
+)
+async def get_company_financial_record_history(
+    company_id: UUID,
+    record_id: UUID,
+    uow: Uow,
+    authenticated: CurrentSession,
+) -> list[dict[str, object]]:
+    return await get_financial_record_history(
+        uow.session, authenticated.user_id, company_id, record_id
+    )
 
 
 @router.get(

@@ -27,6 +27,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-04` · Verificado | `safe_test`: 79 pruebas de Marketplace y colaborador, 19 de migración; E2E de cancelación y reprogramación: 1 aprobado; auditoría de navegador: 20 invariantes sin errores; frontend: 581 pruebas, build, lint y OpenAPI; Ruff limpio; `SAFE-Plan: SAFE-04` | Iniciar `SAFE-05`. |
 | 2026-12-04 | `SAFE-05` · Verificado | `safe_test`: 39 pruebas API de Marketplace; frontend: 582 pruebas, TypeScript y lint; Playwright Marketplace: 14 aprobadas; auditoría E2E: 20 invariantes, 0 errores ni advertencias; `python check.py`: 755 pruebas backend y 7 controles aprobados; `SAFE-Plan: SAFE-05` | Iniciar `SAFE-06`. |
 | 2026-12-04 | `SAFE-06` · Verificado | `safe_test`: 762 pruebas backend y 7 controles aprobados; Alembic en 0043. Frontend: 588 pruebas, TypeScript, lint, OpenAPI y build aprobados; Playwright financiero: 6 aprobadas. Se verificó la migración de cierres incompletos y la limpieza de la base al terminar pruebas; `SAFE-Plan: SAFE-06`. | Iniciar `SAFE-07`. |
+| 2026-12-04 | `SAFE-07` · Verificado | `safe_test`: 763 pruebas backend y 7 controles aprobados; Alembic en 0043. Frontend: 590 pruebas, TypeScript, lint, OpenAPI y build aprobados; Playwright de historial: 1 aprobado; `SAFE-Plan: SAFE-07`. | Iniciar `SAFE-08`. |
 
 ### Comprobaciones comunes
 
@@ -134,7 +135,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 
 ### SAFE-07. Mostrar versiones reales y comparar cierres elegibles
 
-- [ ] Validar historial tras correcciones y coherencia del comparador.
+- [x] Validar historial tras correcciones y coherencia del comparador.
 
 **Hallazgos.** El detalle oculta una versión reemplazada que sí está en el listado. El comparador preselecciona v1 y v2 del mismo mes bajo un rótulo de vigentes. Un mes corregido varias veces puede desplazar meses de la evolución.
 
@@ -143,6 +144,10 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 1. Genera dos meses vigentes, corrige uno dos veces y abre el detalle antes y después de recargar. Incluye un enlace directo a una versión reemplazada.
 2. Devuelve el historial completo del periodo y señala la versión vigente, la reemplazada y la fecha de sustitución. Para comparar meses o mostrar evolución usa una versión vigente por periodo antes de aplicar el límite. Si se ofrece comparar correcciones, muestra un modo explícito con número de versión y estado.
 3. Verifica las dos versiones tras recarga, valores históricos intactos y selección por defecto de dos meses distintos. Identifica claramente los huecos de tiempo. Commit sugerido `fix: mostrar el historial financiero y comparar periodos vigentes`.
+
+**Cierre verificado (2026-12-04).** El detalle consulta las versiones confirmadas de todo el periodo incluso cuando se abre directamente una versión reemplazada o se recarga la página; cada versión muestra su estado, fecha de sustitución y número de la siguiente versión. Las consultas de evolución eliminan las revisiones históricas y aplican el límite después de escoger el último cierre completo y vigente de cada mes. Los dos comparadores solo admiten meses diferentes y cierres completos, cerrados y vigentes, y abren con dos meses distintos. No se ofrecía una comparación de correcciones como función separada, así que el alcance conserva el historial en el detalle y no agrega una modalidad paralela.
+
+**Verificación.** Backend `python check.py` sobre `safe_test`: 763 pruebas y 7 controles aprobados; Alembic en `0043_financial_close_quality`. Frontend: `npx tsc -b`, `npm run lint -- --quiet`, `npm run test:run:ci` (590 pruebas), `npm run build` y `npm run api:check` aprobados. Playwright `financial-history.spec.ts`: 1 prueba aprobada; abre una versión reemplazada por enlace directo, recarga y verifica todo el historial, navega a la vigente y comprueba dos meses distintos en el comparador. Persisten únicamente las advertencias conocidas del tamaño del paquete frontend y dos deprecaciones de pruebas/dependencias backend.
 
 ### SAFE-08. Unificar cálculos, explicaciones y datos de referencia
 

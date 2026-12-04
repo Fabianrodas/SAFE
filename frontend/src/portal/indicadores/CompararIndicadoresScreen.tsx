@@ -7,8 +7,9 @@ import {
   type FinancialIndicatorComparison,
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { formatPeriodo, periodoEsElegible } from '@/portal/financiero/formato'
+import { formatPeriodo } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
+import { vigentesPorPeriodo } from '@/portal/financiero/viz-model'
 import type { RegistroFinanciero } from '@/portal/types'
 import { Card } from '@/portal/components/Card'
 import { DataTable, DumbbellChart, formatDelta, formatValor, type DataTableColumna } from '@/portal/viz'
@@ -69,9 +70,7 @@ export function CompararIndicadoresScreen() {
     const records = persistedRecords?.companyId === empresaActiva.id
       ? persistedRecords.rows
       : fallbackRecords
-    return records
-      .filter((record) => (record.estado === 'VIGENTE' || record.estado === 'REEMPLAZADO') && record.cierreCompleto !== false && periodoEsElegible(record.periodo, record.periodoCerrado))
-      .sort((a, b) => b.periodo.localeCompare(a.periodo) || b.version - a.version)
+    return vigentesPorPeriodo(records)
   }, [empresaActiva.id, registrosFinancieros, persistedRecords])
 
   const defaultA = opciones[1]?.id ?? opciones[0]?.id ?? ''

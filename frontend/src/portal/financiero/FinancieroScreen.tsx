@@ -10,7 +10,7 @@ import { Badge } from '@/portal/components/Badge'
 import { Pagination } from '@/portal/components/Pagination'
 import { DesempenoFinanciero, KpiTile, RangeTabs, WaterfallChart, formatMesLargo } from '@/portal/viz'
 import { registroDesdeBorrador } from './wizard-steps'
-import { capitalTrabajo, deltaContra, pasosCascada, vigentesOrdenados } from './viz-model'
+import { capitalTrabajo, deltaContra, pasosCascada, vigentesOrdenados, vigentesPorPeriodo } from './viz-model'
 import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 
 type Rango = '6' | '12' | 'todo'
@@ -90,9 +90,7 @@ export function FinancieroScreen() {
   }, [empresaActiva.id, empresaBorradoresApi, registrosApi, registrosLocales])
   const errorBorradores =
     errorEmpresaBorradores === empresaActiva.id && errorRevisionBorradores === reintentoBorradores
-  const elegiblesComparar = registros.filter(
-    (r) => (r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO') && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado),
-  )
+  const elegiblesComparar = vigentesPorPeriodo(registros)
   const vigentes = vigentesOrdenados(registros)
   const ultimoVigente = vigentes[vigentes.length - 1]
   const anteriorVigente = vigentes[vigentes.length - 2]

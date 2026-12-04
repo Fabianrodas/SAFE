@@ -17,8 +17,9 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import { useIndicadoresPrincipales } from './useIndicadoresPrincipales'
 import type { FactorIndicador } from '@/portal/types'
 import { calcularIndicadores } from '@/portal/financiero/calculo'
-import { formatPeriodo, periodoEsElegible } from '@/portal/financiero/formato'
+import { formatPeriodo } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
+import { vigentesPorPeriodo } from '@/portal/financiero/viz-model'
 import { diagnosticoTour } from '@/portal/data/semilla-indicadores'
 import { BulletIndicator, SmallMultiples, formatValor } from '@/portal/viz'
 import { SeverityIcon } from '@/portal/components/SeverityIcon'
@@ -111,16 +112,12 @@ export function IndicadoresScreen() {
   const registros = registrosPersistidos?.companyId === empresaActiva.id
     ? registrosPersistidos.rows
     : registrosFinancieros[empresaActiva.id] ?? []
-  const elegibles = [...registros]
-    .filter((r) => (r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO') && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado))
-    .sort((a, b) => b.periodo.localeCompare(a.periodo) || b.version - a.version)
+  const elegibles = vigentesPorPeriodo(registros)
 
   const [periodoId, setPeriodoId] = useState(elegibles[0]?.id ?? '')
   const registro = elegibles.find((r) => r.id === periodoId) ?? elegibles[0]
   const anterior = registro
-    ? [...registros]
-        .filter((r) => r.estado === 'VIGENTE' && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado) && r.periodo < registro.periodo)
-        .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
+    ? vigentesPorPeriodo(registros).find((r) => r.periodo < registro.periodo)
     : undefined
   const [indicadoresPersistidos, setIndicadoresPersistidos] = useState<{
     recordId: string

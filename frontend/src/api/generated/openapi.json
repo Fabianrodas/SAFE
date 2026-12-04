@@ -16899,6 +16899,64 @@
         ]
       }
     },
+    "/api/v1/companies/{company_id}/financial-records/{record_id}/history": {
+      "get": {
+        "operationId": "get_company_financial_record_history_api_v1_companies__company_id__financial_records__record_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Company Financial Record History Api V1 Companies  Company Id  Financial Records  Record Id  History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consultar las versiones confirmadas de un mes financiero",
+        "tags": [
+          "financial-drafts"
+        ]
+      }
+    },
     "/api/v1/companies/{company_id}/financial-records/{record_id}/indicators": {
       "get": {
         "operationId": "get_company_financial_indicators_api_v1_companies__company_id__financial_records__record_id__indicators_get",

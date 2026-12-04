@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { ArrowLeft, CircleCheck, TriangleAlert } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getCompanyFinancialRecord } from '@/api/public'
+import { getCompanyFinancialRecord, getCompanyFinancialRecordHistory, type FinancialRecordVersion } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Badge } from '@/portal/components/Badge'
 import type { FactorIndicador, RegistroFinanciero, SemaforoIndicador } from '@/portal/types'
@@ -50,6 +50,22 @@ const RATIOS_DESTACADOS = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
 type Paso = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 type TabKey = 'balance' | 'resultados' | 'flujo' | 'indicadores' | 'diagnostico'
+type VersionHistorial = {
+  id: string
+  version: number
+  estado: RegistroFinanciero['estado']
+  observaciones?: string
+  reemplazadoEn: string | null
+  sustituidoPorVersion: number | null
+}
+
+function fechaSustitucion(value: string): string {
+  return new Date(value).toLocaleString('es-EC', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'America/Guayaquil',
+  })
+}
 
 function cierreUtilizable(registro: RegistroFinanciero): boolean {
   return registro.estado !== 'BORRADOR' && registro.cierreCompleto !== false && registro.periodoCerrado !== false
@@ -115,13 +131,20 @@ const FACTOR_LABEL: Record<FactorIndicador, string> = {
 export function DetalleRegistroScreen() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
-  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable } = usePortalData()
+  const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable, isReadOnlyTour } = usePortalData()
 
   const registros = registrosFinancieros[empresaActiva.id] ?? []
   const local = registros.find((r) => r.id === id)
   const [remoto, setRemoto] = useState<RegistroFinanciero | null>(null)
   const [error, setError] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
+  const [historialRemoto, setHistorialRemoto] = useState<{
+    recordId: string
+    rows: FinancialRecordVersion[]
+  } | null>(null)
+  const [historialCargando, setHistorialCargando] = useState(false)
+  const [historialError, setHistorialError] = useState(false)
+  const [historialRetry, setHistorialRetry] = useState(0)
   const registro = local ?? (remoto?.id === id ? remoto : undefined)
   const [tab, setTab] = useState<TabKey>('balance')
   const tabsId = useId()
@@ -138,6 +161,39 @@ export function DetalleRegistroScreen() {
       })
     return () => { cancelled = true }
   }, [id, empresaActiva.id, local, retryCount, companyContextLoading, companyContextUnavailable])
+
+  useEffect(() => {
+    if (
+      !registro
+      || registro.estado === 'BORRADOR'
+      || isReadOnlyTour
+      || companyContextLoading
+      || companyContextUnavailable
+      || !/^[0-9a-f-]{36}$/i.test(registro.id)
+    ) return
+    let cancelled = false
+    setHistorialCargando(true)
+    setHistorialError(false)
+    getCompanyFinancialRecordHistory(empresaActiva.id, registro.id)
+      .then((rows) => {
+        if (!cancelled) setHistorialRemoto({ recordId: registro.id, rows })
+      })
+      .catch(() => {
+        if (!cancelled) setHistorialError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setHistorialCargando(false)
+      })
+    return () => { cancelled = true }
+  }, [
+    registro?.id,
+    registro?.estado,
+    empresaActiva.id,
+    companyContextLoading,
+    companyContextUnavailable,
+    isReadOnlyTour,
+    historialRetry,
+  ])
 
   if (companyContextLoading) {
     return <p role="status" className="py-6 text-sm text-ink-500">Verificando empresa activa…</p>
@@ -207,9 +263,28 @@ export function DetalleRegistroScreen() {
   const diagnostico = usable
     ? calcularDiagnostico(registro)
     : ['Este registro tiene datos faltantes o corresponde a un periodo abierto; no se calcularon indicadores.']
-  const otrasVersiones = registros
-    .filter((r) => r.periodo === registro.periodo && r.id !== registro.id)
-    .sort((a, b) => b.version - a.version)
+  const versionesLocales = registros
+    .filter((r) => r.periodo === registro.periodo)
+    .sort((a, b) => a.version - b.version)
+  const versionesHistorial: VersionHistorial[] = historialRemoto?.recordId === registro.id
+    ? historialRemoto.rows.map((version) => ({
+        id: version.id,
+        version: version.version,
+        estado: version.estado,
+        reemplazadoEn: version.reemplazado_en,
+        sustituidoPorVersion: version.sustituido_por_version,
+      }))
+    : versionesLocales.map((version, index) => ({
+        id: version.id,
+        version: version.version,
+        estado: version.estado,
+        observaciones: version.observaciones,
+        reemplazadoEn: version.estado === 'REEMPLAZADO' ? version.updatedAt : null,
+        sustituidoPorVersion: version.estado === 'REEMPLAZADO'
+          ? versionesLocales[index + 1]?.version ?? null
+          : null,
+      }))
+  const otrasVersiones = versionesHistorial.filter((version) => version.id !== registro.id)
 
   const cuadrado = usable && balanceCuadrado(registro)
   const resumen = [
@@ -454,7 +529,20 @@ export function DetalleRegistroScreen() {
                 </section>
                 <section className="rounded-xl border border-line bg-card p-4">
                   <h3 className="text-[14px] font-semibold">Historial de versiones</h3>
-                  {otrasVersiones.length === 0 ? (
+                  {historialCargando && otrasVersiones.length === 0 ? (
+                    <p role="status" className="mt-2.5 text-[13px] text-ink-500">Cargando historial de versiones…</p>
+                  ) : historialError && otrasVersiones.length === 0 ? (
+                    <div role="alert" className="mt-2.5 flex flex-col items-start gap-2 text-[13px] text-destructive">
+                      <span>No pudimos cargar el historial de este periodo.</span>
+                      <button
+                        type="button"
+                        onClick={() => setHistorialRetry((attempt) => attempt + 1)}
+                        className="font-semibold text-navy-600 underline"
+                      >
+                        Reintentar historial
+                      </button>
+                    </div>
+                  ) : otrasVersiones.length === 0 ? (
                     <p className="mt-2.5 text-[13px] text-ink-500">No hay otras versiones para este periodo.</p>
                   ) : (
                     <ol className="mt-2.5 flex flex-col gap-2">
@@ -471,6 +559,13 @@ export function DetalleRegistroScreen() {
                               Ver
                             </button>
                           </div>
+                          {v.reemplazadoEn && (
+                            <p className="mt-1.5 text-[12.5px] text-ink-700">
+                              {v.sustituidoPorVersion
+                                ? `Sustituida por v${v.sustituidoPorVersion}`
+                                : 'Sustituida'} el {fechaSustitucion(v.reemplazadoEn)}.
+                            </p>
+                          )}
                           {v.observaciones && (
                             <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-700">{v.observaciones}</p>
                           )}

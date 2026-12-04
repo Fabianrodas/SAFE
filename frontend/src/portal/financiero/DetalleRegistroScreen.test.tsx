@@ -1,0 +1,90 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getCompanyFinancialRecord } from '@/api/public'
+import type { FinancialDraftRecord } from '@/api/public'
+import { DetalleRegistroScreen } from './DetalleRegistroScreen'
+
+const portal = vi.hoisted(() => ({ companyId: 'company-1' }))
+const history = vi.hoisted(() => ({ rows: [
+  {
+    id: '00000000-0000-0000-0000-000000000001', version: 1, estado: 'REEMPLAZADO', creado_en: '2026-11-01T12:00:00Z',
+    reemplazado_en: '2026-12-01T12:00:00Z', sustituido_por_version: 2,
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000002', version: 2, estado: 'REEMPLAZADO', creado_en: '2026-12-01T12:01:00Z',
+    reemplazado_en: '2026-12-02T12:00:00Z', sustituido_por_version: 3,
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000003', version: 3, estado: 'VIGENTE', creado_en: '2026-12-02T12:01:00Z',
+    reemplazado_en: null, sustituido_por_version: null,
+  },
+]}))
+
+vi.mock('@/portal/PortalDataContext', () => ({
+  usePortalData: () => ({
+    empresaActiva: { id: portal.companyId, nombre: 'Acme' },
+    registrosFinancieros: {},
+    companyContextLoading: false,
+    companyContextUnavailable: false,
+    isReadOnlyTour: false,
+  }),
+}))
+
+vi.mock('@/api/public', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/public')>()),
+  getCompanyFinancialRecord: vi.fn(),
+  getCompanyFinancialRecordHistory: vi.fn().mockResolvedValue(history.rows),
+}))
+
+function registroActual(): FinancialDraftRecord {
+  return {
+    id: '00000000-0000-0000-0000-000000000003',
+    empresa_id: 'company-1',
+    periodo: '2026-10-01',
+    version: 3,
+    revision_borrador: 1,
+    estado: 'VIGENTE',
+    cluster: 'SERVICIOS',
+    utilidad_neta: '100.00',
+    descuadre_balance: '0.00',
+    balance_cuadrado: true,
+    observaciones: null,
+    valores: {
+      EFECTIVO: '1000.00',
+      CAPITAL_SOCIAL: '1000.00',
+      INGRESOS_OPERACIONALES: '100.00',
+    },
+    periodo_cerrado: true,
+    sin_actividad: false,
+    cierre_completo: true,
+    calidad_datos: 'CIERRE_CONFIRMADO',
+  }
+}
+
+describe('DetalleRegistroScreen', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(getCompanyFinancialRecord).mockResolvedValue(registroActual())
+  })
+
+  it('loads every confirmed version and the replacement dates from a direct record link', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/financiero/00000000-0000-0000-0000-000000000003']}>
+        <Routes>
+          <Route path="/app/financiero/:id" element={<DetalleRegistroScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const heading = await screen.findByRole('heading', { name: 'Octubre de 2026' })
+    expect(heading).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /Diagnóstico y versiones/ }))
+    const historyHeading = screen.getByRole('heading', { name: 'Historial de versiones' })
+    const history = historyHeading.parentElement!
+    expect(within(history).getByText('v1')).toBeInTheDocument()
+    expect(within(history).getByText('v2')).toBeInTheDocument()
+    expect(within(history).getByText(/Sustituida por v2/)).toBeInTheDocument()
+    expect(within(history).getByText(/Sustituida por v3/)).toBeInTheDocument()
+  })
+})

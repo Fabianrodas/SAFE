@@ -6,12 +6,13 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import type { IndicadorCalculado, RegistroFinanciero } from '@/portal/types'
 import { activoTotal, calcularIndicadores, gastosTotales, utilidadNeta } from './calculo'
 import { Card } from '@/portal/components/Card'
-import { formatPeriodo, formatUSD, periodoEsElegible } from './formato'
+import { formatPeriodo, formatUSD } from './formato'
 import { PASOS_CAMPOS, registroDesdeBorrador } from './wizard-steps'
 import { getMyFinancialRecords } from '@/api/public'
 import { DivergingBars } from '@/portal/viz'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
+import { vigentesPorPeriodo } from './viz-model'
 
 const INDICADORES_PRINCIPALES = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
@@ -59,9 +60,7 @@ export function CompararPeriodosScreen() {
   }, [empresaActiva.id, companyContextLoading, companyContextUnavailable])
 
   const fuente = remotos?.companyId === empresaActiva.id ? remotos.rows : registrosFinancieros[empresaActiva.id] ?? []
-  const opciones = fuente
-    .filter((r) => (r.estado === 'VIGENTE' || r.estado === 'REEMPLAZADO') && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado))
-    .sort((a, b) => b.periodo.localeCompare(a.periodo) || b.version - a.version)
+  const opciones = vigentesPorPeriodo(fuente)
 
   const valida = seleccion?.companyId === empresaActiva.id
     && opciones.some((r) => r.id === seleccion.idA)

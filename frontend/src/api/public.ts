@@ -1105,6 +1105,15 @@ export type FinancialDraftRecord = {
   calidad_datos?: 'BORRADOR' | 'PERIODO_ABIERTO' | 'CIERRE_INCOMPLETO' | 'SIN_ACTIVIDAD_CONFIRMADA' | 'CIERRE_CONFIRMADO'
 }
 
+export type FinancialRecordVersion = {
+  id: string
+  version: number
+  estado: 'VIGENTE' | 'REEMPLAZADO'
+  creado_en: string
+  reemplazado_en: string | null
+  sustituido_por_version: number | null
+}
+
 export type PersistedFinancialIndicator = {
   id: string
   registro_financiero_id: string
@@ -1231,6 +1240,7 @@ export type SaveFinancialDraft = {
 let financialDraftListRequest: Promise<FinancialDraftRecord[]> | null = null
 let financialRecordListRequest: Promise<FinancialDraftRecord[]> | null = null
 const financialDraftRequests = new Map<string, Promise<FinancialDraftRecord>>()
+const financialRecordHistoryRequests = new Map<string, Promise<FinancialRecordVersion[]>>()
 
 export function getMyFinancialDrafts(): Promise<FinancialDraftRecord[]> {
   if (!financialDraftListRequest) {
@@ -1267,6 +1277,20 @@ export function getCompanyFinancialRecord(companyId: string, recordId: string): 
     `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}`,
   ).finally(() => { financialDraftRequests.delete(key) })
   financialDraftRequests.set(key, pending)
+  return pending
+}
+
+export function getCompanyFinancialRecordHistory(
+  companyId: string,
+  recordId: string,
+): Promise<FinancialRecordVersion[]> {
+  const key = `${companyId}:${recordId}`
+  const existing = financialRecordHistoryRequests.get(key)
+  if (existing) return existing
+  const pending = request<FinancialRecordVersion[]>(
+    `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}/history`,
+  ).finally(() => { financialRecordHistoryRequests.delete(key) })
+  financialRecordHistoryRequests.set(key, pending)
   return pending
 }
 

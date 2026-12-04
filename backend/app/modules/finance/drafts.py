@@ -737,14 +737,15 @@ async def list_company_financial_indicator_history(
     rows = (
         await session.execute(
             text(
-                "WITH recent_records AS ("
-                "SELECT registro_financiero_id,periodo,version,estado "
+                "WITH current_records AS ("
+                "SELECT DISTINCT ON (periodo) registro_financiero_id,periodo,version,estado "
                 "FROM public.registro_financiero WHERE empresa_id=:company_id "
-                "AND estado IN ('VIGENTE','REEMPLAZADO') "
-                "AND cierre_completo "
+                "AND estado='VIGENTE' AND cierre_completo "
                 "AND periodo < date_trunc('month',CURRENT_TIMESTAMP AT TIME ZONE "
                 "'America/Guayaquil')::date "
-                "ORDER BY periodo DESC,version DESC LIMIT :limit) "
+                "ORDER BY periodo DESC,version DESC), recent_records AS ("
+                "SELECT registro_financiero_id,periodo,version,estado "
+                "FROM current_records ORDER BY periodo DESC LIMIT :limit) "
                 "SELECT record.registro_financiero_id,record.periodo,record.version,"
                 "record.estado,indicator.codigo,result.valor,result.semaforo::text AS semaforo "
                 "FROM recent_records record "
@@ -780,6 +781,56 @@ async def list_company_financial_indicator_history(
                     }
                 )
     return list(history.values())
+
+
+async def get_financial_record_history(
+    session: AsyncSession, user_id: UUID, company_id: UUID, record_id: UUID
+) -> list[dict[str, object]]:
+    """Return every confirmed version of the month containing this record."""
+    await _company_context(session, user_id, company_id)
+    period = await session.scalar(
+        text(
+            "SELECT periodo FROM public.registro_financiero "
+            "WHERE registro_financiero_id=:record_id AND empresa_id=:company_id"
+        ),
+        {"record_id": record_id, "company_id": company_id},
+    )
+    if period is None:
+        raise NotFoundError("FINANCIAL_RECORD_NOT_FOUND", "No encontramos el registro solicitado.")
+
+    rows = (
+        await session.execute(
+            text(
+                "SELECT record.registro_financiero_id,record.version,record.estado,"
+                "record.created_at,record.updated_at,next.version AS replaced_by_version "
+                "FROM public.registro_financiero record "
+                "LEFT JOIN public.registro_financiero next "
+                "ON next.empresa_id=record.empresa_id AND next.periodo=record.periodo "
+                "AND next.version=record.version+1 "
+                "AND next.estado IN ('VIGENTE','REEMPLAZADO') "
+                "WHERE record.empresa_id=:company_id AND record.periodo=:period "
+                "AND record.estado IN ('VIGENTE','REEMPLAZADO') "
+                "ORDER BY record.version"
+            ),
+            {"company_id": company_id, "period": period},
+        )
+    ).mappings()
+
+    return [
+        {
+            "id": str(row["registro_financiero_id"]),
+            "version": row["version"],
+            "estado": row["estado"],
+            "creado_en": row["created_at"].isoformat(),
+            "reemplazado_en": (
+                row["updated_at"].isoformat() if row["estado"] == "REEMPLAZADO" else None
+            ),
+            "sustituido_por_version": (
+                row["replaced_by_version"] if row["estado"] == "REEMPLAZADO" else None
+            ),
+        }
+        for row in rows
+    ]
 
 
 async def get_financial_draft(
