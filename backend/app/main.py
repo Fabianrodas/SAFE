@@ -174,7 +174,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(professional_applications_router, prefix=settings.api_v1_prefix)
     app.include_router(plans_router, prefix=settings.api_v1_prefix)
     # Sin proveedor de correo, el enlace de verificación se lee del buzón local (solo `local`).
-    if settings.environment == "local" and settings.effective_email_backend == "sink":
+    if settings.environment == "local" and settings.effective_email_backend in (None, "sink"):
         app.include_router(dev_email_router, prefix=settings.api_v1_prefix)
     if settings.payment_provider == "SAFE_MOCK" and settings.environment in ("local", "test"):
         app.include_router(payment_methods_router, prefix=settings.api_v1_prefix)

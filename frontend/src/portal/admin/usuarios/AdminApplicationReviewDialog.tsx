@@ -28,12 +28,14 @@ export function AdminApplicationReviewDialog({
   application,
   onClose,
   onReview,
+  onResendActivation,
   saving,
   error,
 }: {
   application: AdminApplicationDetail | null
   onClose: () => void
   onReview: (input: AdminApplicationReviewInput, totpCode: string) => Promise<void>
+  onResendActivation: (applicationId: string, totpCode: string) => Promise<void>
   saving: boolean
   error: string
 }) {
@@ -70,6 +72,16 @@ export function AdminApplicationReviewDialog({
     await onReview(input, totpCode)
   }
 
+  const resendActivation = async () => {
+    if (!application || !application.activation_pending || saving) return
+    if (!/^\d{6,8}$/.test(totpCode)) {
+      setFormError('Ingresa el código MFA de seis a ocho dígitos.')
+      return
+    }
+    setFormError('')
+    await onResendActivation(application.id, totpCode)
+  }
+
   return <AdminDialog
     open={Boolean(application)}
     title={application ? `${application.nombres} ${application.apellidos}` : 'Solicitud profesional'}
@@ -80,6 +92,11 @@ export function AdminApplicationReviewDialog({
       {application.estado === 'PENDIENTE' ? <AdminButton disabled={saving} onClick={() => { void submit('EN_REVISION') }}>Marcar en revisión</AdminButton> : null}
       <AdminButton variant="danger" disabled={saving} onClick={() => { void submit('RECHAZADA') }}>Rechazar</AdminButton>
       <AdminButton variant="success" disabled={saving} onClick={() => { void submit('APROBADA') }}>{saving ? 'Guardando…' : 'Aprobar profesional'}</AdminButton>
+    </> : application?.activation_pending ? <>
+      <AdminButton disabled={saving} onClick={() => { void resendActivation() }}>
+        {saving ? 'Preparando…' : 'Reenviar enlace de activación'}
+      </AdminButton>
+      <AdminButton onClick={onClose}>Cerrar</AdminButton>
     </> : <AdminButton onClick={onClose}>Cerrar</AdminButton>}
   >
     {application ? <div className="application-review">
@@ -119,6 +136,14 @@ export function AdminApplicationReviewDialog({
       </section>
       {application.evidencia_revision ? <section className="review-section"><h3>Evidencia de revisión registrada</h3><p>{application.evidencia_revision}</p></section> : null}
       {application.motivo_rechazo ? <section className="review-section"><h3>Motivo de rechazo</h3><p>{application.motivo_rechazo}</p></section> : null}
+      {application.activation_pending ? <section className="review-section">
+        <h3>Activación pendiente</h3>
+        <p>La cuenta aprobada todavía no se activa. Si el enlace venció o no llegó, puedes generar uno nuevo; el anterior dejará de funcionar.</p>
+      </section> : null}
+      {application.activation_pending ? <div className="form-field">
+        <label htmlFor={totpId}>Código de autenticación MFA</label>
+        <input id={totpId} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} value={totpCode} onChange={(event) => { setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 8)); setFormError('') }} />
+      </div> : null}
       {pending ? <>
         <div className="form-field">
           <label htmlFor={reasonId}>Motivo de rechazo</label>

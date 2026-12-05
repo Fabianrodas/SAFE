@@ -16,6 +16,7 @@ from app.core.csrf import require_csrf_token
 from app.core.errors import ForbiddenError, RateLimitedError, ServiceUnavailableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.admin.application_schemas import (
+    AdminApplicationActivationResendResponse,
     AdminApplicationDetail,
     AdminApplicationReviewRequest,
     AdminApplicationReviewResponse,
@@ -144,10 +145,14 @@ from app.modules.identity.deletion_requests import (
     list_deletion_requests,
     resolve_deletion_request,
 )
+from app.modules.identity.email import LocalFileEmailAdapter
 from app.modules.identity.schemas import MfaCodeRequest
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.professional_applications.files import PrivateObjectStorage
-from app.modules.professional_applications.lifecycle import review_professional_application
+from app.modules.professional_applications.lifecycle import (
+    resend_collaborator_activation,
+    review_professional_application,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1120,12 +1125,16 @@ async def post_admin_application_review(
     _csrf: CsrfProtected,
 ) -> AdminApplicationReviewResponse:
     email_adapter = getattr(request.app.state, "email_adapter", None)
+    settings = request.app.state.settings
+    if email_adapter is None and settings.environment == "local":
+        email_adapter = LocalFileEmailAdapter(settings)
     if payload.estado == "APROBADA" and email_adapter is None:
         raise ServiceUnavailableError(
             "EMAIL_DELIVERY_NOT_CONFIGURED",
             "El envío del enlace de activación no está configurado.",
         )
 
+    application = await get_admin_application(uow.session, application_id)
     result = await review_professional_application(
         uow.session,
         application_id,
@@ -1133,7 +1142,7 @@ async def post_admin_application_review(
         target_status=payload.estado,
         reason=payload.motivo_rechazo,
         review_evidence=payload.evidencia_revision,
-        activation_ttl_minutes=request.app.state.settings.collaborator_activation_ttl_minutes,
+        activation_ttl_minutes=settings.collaborator_activation_ttl_minutes,
     )
     if result.activation is not None:
         if email_adapter is None:
@@ -1157,12 +1166,96 @@ async def post_admin_application_review(
                 "No se pudo enviar el enlace de activación; la revisión no se guardó.",
             ) from exc
 
+    decision_notice_delivery = "NOT_APPLICABLE"
+    if result.estado == "RECHAZADA" and email_adapter is not None:
+        try:
+            await email_adapter.send_notification_once(
+                email=application.correo,
+                title="Resultado de tu postulación a SAFE",
+                message=(
+                    "Tu postulación profesional a SAFE fue revisada y no fue aprobada.\n\n"
+                    f"Motivo registrado: {payload.motivo_rechazo.strip()}\n\n"
+                    "Si consideras que hay un error, comunícate con el equipo de SAFE."
+                ),
+                idempotency_key=f"postulacion:{application_id}:RECHAZADA",
+            )
+            decision_notice_delivery = (
+                "SMTP_REQUESTED" if settings.effective_email_backend == "smtp" else "LOCAL_SINK"
+            )
+        except Exception as exc:
+            logger.warning(
+                "La decisión de postulación se guardará sin confirmar el aviso",
+                extra={"application_id": str(application_id)},
+                exc_info=exc,
+            )
+            decision_notice_delivery = "NOT_AVAILABLE"
+
     await uow.commit()
     return AdminApplicationReviewResponse(
         id=result.application_id,
         estado=result.estado,
         reviewed_at=result.reviewed_at,
-        activation_email_sent=result.activation is not None,
+        activation_delivery=(
+            "NOT_APPLICABLE"
+            if result.activation is None
+            else "SMTP_REQUESTED"
+            if settings.effective_email_backend == "smtp"
+            else "LOCAL_SINK"
+        ),
+        decision_notice_delivery=decision_notice_delivery,
+    )
+
+
+@router.post(
+    "/applications/{application_id}/activation/resend",
+    response_model=AdminApplicationActivationResendResponse,
+)
+async def post_admin_application_activation_resend(
+    application_id: UUID,
+    request: Request,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> AdminApplicationActivationResendResponse:
+    settings = request.app.state.settings
+    email_adapter = getattr(request.app.state, "email_adapter", None)
+    if email_adapter is None and settings.environment == "local":
+        email_adapter = LocalFileEmailAdapter(settings)
+    if email_adapter is None:
+        raise ServiceUnavailableError(
+            "EMAIL_DELIVERY_NOT_CONFIGURED",
+            "No hay un canal disponible para generar el enlace de activación.",
+        )
+
+    activation = await resend_collaborator_activation(
+        uow.session,
+        application_id,
+        actor_id=authenticated.user_id,
+        activation_ttl_minutes=settings.collaborator_activation_ttl_minutes,
+    )
+    try:
+        await email_adapter.send_collaborator_activation(
+            email=activation.email,
+            token=activation.token,
+        )
+    except Exception as exc:
+        logger.error(
+            "No se pudo preparar el nuevo enlace de activación de colaborador",
+            extra={"application_id": str(application_id)},
+            exc_info=exc,
+        )
+        raise ServiceUnavailableError(
+            "COLLABORATOR_ACTIVATION_EMAIL_FAILED",
+            "No se pudo preparar el nuevo enlace; el cambio no se guardó.",
+        ) from exc
+
+    await uow.commit()
+    return AdminApplicationActivationResendResponse(
+        id=application_id,
+        activation_delivery=(
+            "SMTP_REQUESTED" if settings.effective_email_backend == "smtp" else "LOCAL_SINK"
+        ),
     )
 
 

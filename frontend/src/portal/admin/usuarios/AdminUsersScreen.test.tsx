@@ -18,6 +18,9 @@ const api = vi.hoisted(() => ({
   applications: vi.fn(),
   applicationDetail: vi.fn(),
   reviewApplication: vi.fn(),
+  resendActivation: vi.fn(),
+  localActivation: vi.fn(),
+  localNotice: vi.fn(),
   stepUp: vi.fn(),
   updateState: vi.fn(),
 }))
@@ -32,6 +35,9 @@ vi.mock('@/api/public', async (importOriginal) => {
     getAdminApplications: api.applications,
     getAdminApplication: api.applicationDetail,
     reviewAdminApplication: api.reviewApplication,
+    resendAdminApplicationActivation: api.resendActivation,
+    getLocalEmailRoute: api.localActivation,
+    getLocalProfessionalApplicationNotice: api.localNotice,
     stepUpAdminAuthorization: api.stepUp,
     updateAdminManagedUserState: api.updateState,
   }
@@ -94,8 +100,11 @@ describe('AdminUsersScreen', () => {
     api.applicationDetail.mockReset().mockResolvedValue(applicationDetail)
     api.reviewApplication.mockReset().mockResolvedValue({
       id: 'application-1', estado: 'APROBADA', reviewed_at: '2026-10-02T12:00:00Z',
-      activation_email_sent: true,
+      activation_delivery: 'LOCAL_SINK', decision_notice_delivery: 'NOT_APPLICABLE',
     })
+    api.resendActivation.mockReset().mockResolvedValue({ id: 'application-1', activation_delivery: 'LOCAL_SINK' })
+    api.localActivation.mockReset().mockResolvedValue({ ruta: '/activate-account#token=local-token' })
+    api.localNotice.mockReset().mockResolvedValue({ asunto: 'Resultado de tu postulación a SAFE', mensaje: 'Motivo registrado: falta validar la credencial.' })
     api.stepUp.mockReset().mockResolvedValue({ permissions: ['ADMIN_ACCESS'], step_up_valid_until: null })
     api.updateState.mockReset().mockResolvedValue({ id: 'user-1', estado: 'SUSPENDIDO' })
   })
@@ -248,7 +257,7 @@ describe('AdminUsersScreen', () => {
     await waitFor(() => expect(api.reviewApplication).toHaveBeenCalledWith('application-1', {
       estado: 'APROBADA', evidencia_revision: 'Registro público consultado; nombre y vigencia coinciden.',
     }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/enlace de activación se envió/i)
+    expect(await screen.findByRole('status')).toHaveTextContent(/enlace quedó en el buzón local/i)
     // Las llamadas con pageSize 1 son los conteos de las tarjetas; el panel recarga su lista una vez.
     expect(api.applications.mock.calls.filter(([query]) => query?.pageSize !== 1)).toHaveLength(2)
   })
@@ -276,7 +285,7 @@ describe('AdminUsersScreen', () => {
       .mockResolvedValueOnce(page([{ ...application, estado: 'RECHAZADA' }]))
     api.reviewApplication.mockResolvedValueOnce({
       id: 'application-1', estado: 'RECHAZADA', reviewed_at: '2026-10-02T12:00:00Z',
-      activation_email_sent: false,
+      activation_delivery: 'NOT_APPLICABLE', decision_notice_delivery: 'LOCAL_SINK',
     })
     renderScreen('/portal/admin/users?tab=applications')
 
@@ -293,6 +302,25 @@ describe('AdminUsersScreen', () => {
     await waitFor(() => expect(api.reviewApplication).toHaveBeenCalledWith('application-1', {
       estado: 'RECHAZADA', motivo_rechazo: 'La credencial no coincide con la fuente consultada.',
     }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/rechazada/i)
+    expect(await screen.findByRole('status')).toHaveTextContent(/motivo quedó en un aviso del buzón local/i)
+    await user.click(screen.getByRole('button', { name: 'Ver aviso del buzón local' }))
+    expect(await screen.findByRole('dialog', { name: 'Resultado de tu postulación a SAFE' })).toHaveTextContent('falta validar la credencial')
+  })
+
+  it('renews an activation link only for an approved account still pending activation', async () => {
+    const user = userEvent.setup()
+    api.applications.mockResolvedValue(page([{ ...application, estado: 'APROBADA' }]))
+    api.applicationDetail.mockResolvedValue({ ...applicationDetail, estado: 'APROBADA', activation_pending: true })
+    renderScreen('/portal/admin/users?tab=applications')
+
+    await user.click(await screen.findByRole('button', { name: 'Revisar' }))
+    expect(await screen.findByText('Activación pendiente')).toBeVisible()
+    await user.type(screen.getByLabelText(/MFA$/), '123456')
+    await user.click(screen.getByRole('button', { name: 'Reenviar enlace de activación' }))
+
+    await waitFor(() => expect(api.stepUp).toHaveBeenCalledWith('123456'))
+    await waitFor(() => expect(api.resendActivation).toHaveBeenCalledWith('application-1'))
+    expect(await screen.findByRole('status')).toHaveTextContent(/enlace anterior quedó invalidado/i)
+    expect(screen.getByRole('button', { name: 'Abrir enlace de activación local' })).toBeVisible()
   })
 })

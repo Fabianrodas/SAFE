@@ -338,6 +338,7 @@ export type AdminApplicationDetail = Omit<AdminApplicationListItem, 'tiene_cv' |
   acepta_terminos: boolean
   acepta_validacion: boolean
   archivos: AdminApplicationFile[]
+  activation_pending?: boolean
 }
 export type AdminApplicationReviewInput = {
   estado: 'EN_REVISION' | 'APROBADA' | 'RECHAZADA'
@@ -348,7 +349,12 @@ export type AdminApplicationReviewResult = {
   id: string
   estado: AdminApplicationState
   reviewed_at: string
-  activation_email_sent: boolean
+  activation_delivery: 'LOCAL_SINK' | 'SMTP_REQUESTED' | 'NOT_APPLICABLE'
+  decision_notice_delivery: 'LOCAL_SINK' | 'SMTP_REQUESTED' | 'NOT_AVAILABLE' | 'NOT_APPLICABLE'
+}
+export type AdminApplicationActivationResendResult = {
+  id: string
+  activation_delivery: 'LOCAL_SINK' | 'SMTP_REQUESTED'
 }
 
 export type ProfessionalApplicationInput = {
@@ -1764,7 +1770,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
  * (no hay proveedor de correo todavía). El backend solo expone esta ruta con SAFE_ENVIRONMENT=local.
  */
 export function getLocalVerificationLink(correo: string): Promise<{ ruta: string }> {
-  return request<{ ruta: string }>(`/dev/correos/verificacion?${new URLSearchParams({ correo }).toString()}`)
+  return getLocalEmailRoute(correo, 'verificacion')
+}
+
+export type LocalEmailRouteKind = 'verificacion' | 'activacion-colaborador' | 'restablecimiento'
+
+export function getLocalEmailRoute(
+  correo: string,
+  kind: LocalEmailRouteKind,
+): Promise<{ ruta: string }> {
+  return request<{ ruta: string }>(`/dev/correos/${kind}?${new URLSearchParams({ correo }).toString()}`)
+}
+
+export function getLocalProfessionalApplicationNotice(
+  correo: string,
+): Promise<{ asunto: string; mensaje: string }> {
+  return request<{ asunto: string; mensaje: string }>(
+    `/dev/correos/aviso-postulacion?${new URLSearchParams({ correo }).toString()}`,
+  )
 }
 
 export function getCurrentLegalDocuments(): Promise<LegalDocument[]> {
@@ -2297,6 +2320,15 @@ export async function reviewAdminApplication(
   return getCompanyOpenApiResponse(() => apiClient.POST(
     '/api/v1/admin/applications/{application_id}/review',
     { params: { path: { application_id: id } }, body: input },
+  ))
+}
+
+export async function resendAdminApplicationActivation(
+  id: string,
+): Promise<AdminApplicationActivationResendResult> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/admin/applications/{application_id}/activation/resend',
+    { params: { path: { application_id: id } } },
   ))
 }
 

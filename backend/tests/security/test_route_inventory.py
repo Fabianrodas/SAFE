@@ -74,7 +74,12 @@ ROUTES = [
 
 
 def test_local_email_verification_route_is_only_mounted_in_local() -> None:
-    route = ("GET", "/api/v1/dev/correos/verificacion")
+    routes = {
+        ("GET", "/api/v1/dev/correos/verificacion"),
+        ("GET", "/api/v1/dev/correos/activacion-colaborador"),
+        ("GET", "/api/v1/dev/correos/restablecimiento"),
+        ("GET", "/api/v1/dev/correos/aviso-postulacion"),
+    }
     local_routes = {
         (method, path)
         for path, route in _routes(Settings(_env_file=None, environment="local"))
@@ -86,8 +91,8 @@ def test_local_email_verification_route_is_only_mounted_in_local() -> None:
         for method in sorted(route.methods or [])
     }
 
-    assert route in local_routes
-    assert route not in test_routes
+    assert routes <= local_routes
+    assert routes.isdisjoint(test_routes)
 
 
 def test_inventory_is_not_empty() -> None:

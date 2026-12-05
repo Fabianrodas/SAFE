@@ -88,6 +88,7 @@ import {
   getAdminApplications,
   getAdminApplication,
   reviewAdminApplication,
+  resendAdminApplicationActivation,
   updateAdminManagedUserState,
   getAdminPlans,
   getAdminDashboardMetrics,
@@ -375,15 +376,21 @@ describe('admin user management API', () => {
     const detail = { id: 'application-1', archivos: [] }
     const reviewed = {
       id: 'application-1', estado: 'APROBADA', reviewed_at: '2026-10-02T12:00:00Z',
-      activation_email_sent: true,
+      activation_delivery: 'LOCAL_SINK', decision_notice_delivery: 'NOT_APPLICABLE',
     }
+    const resent = { id: 'application-1', activation_delivery: 'LOCAL_SINK' }
     const getSpy = vi.spyOn(apiClient, 'GET')
       .mockResolvedValueOnce({ data: page, response: new Response(JSON.stringify(page), { status: 200 }) } as never)
       .mockResolvedValueOnce({ data: detail, response: new Response(JSON.stringify(detail), { status: 200 }) } as never)
-    const postSpy = vi.spyOn(apiClient, 'POST').mockResolvedValue({
-      data: reviewed,
-      response: new Response(JSON.stringify(reviewed), { status: 200 }),
-    } as never)
+    const postSpy = vi.spyOn(apiClient, 'POST')
+      .mockResolvedValueOnce({
+        data: reviewed,
+        response: new Response(JSON.stringify(reviewed), { status: 200 }),
+      } as never)
+      .mockResolvedValueOnce({
+        data: resent,
+        response: new Response(JSON.stringify(resent), { status: 200 }),
+      } as never)
 
     await expect(getAdminApplications({ page: 2, pageSize: 20, q: ' Ada ', state: 'PENDIENTE' }))
       .resolves.toEqual(page)
@@ -391,6 +398,7 @@ describe('admin user management API', () => {
     await expect(reviewAdminApplication('application-1', {
       estado: 'APROBADA', evidencia_revision: 'Registro público consultado y coincidencia confirmada.',
     })).resolves.toEqual(reviewed)
+    await expect(resendAdminApplicationActivation('application-1')).resolves.toEqual(resent)
 
     expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/admin/applications', {
       params: { query: { page: 2, page_size: 20, q: 'Ada', estado: 'PENDIENTE', orden: undefined } },
@@ -403,6 +411,9 @@ describe('admin user management API', () => {
       body: {
         estado: 'APROBADA', evidencia_revision: 'Registro público consultado y coincidencia confirmada.',
       },
+    })
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/admin/applications/{application_id}/activation/resend', {
+      params: { path: { application_id: 'application-1' } },
     })
   })
 })

@@ -58,6 +58,20 @@ _INSERT_ACTIVATION_TOKEN = text(
     "VALUES (:user_id,'ACTIVACION_COLABORADOR',:token_hash,"
     "now()+make_interval(mins=>:ttl_minutes))"
 )
+_FIND_PENDING_ACTIVATION = text(
+    "SELECT u.usuario_id,p.correo FROM public.postulacion_profesional p "
+    "JOIN public.usuario u ON lower(u.correo)=lower(p.correo) "
+    "JOIN public.rol r USING(rol_id) "
+    "JOIN public.colaborador c ON c.usuario_id=u.usuario_id "
+    "AND c.postulacion_id=p.postulacion_id "
+    "WHERE p.postulacion_id=:id AND p.estado='APROBADA' AND r.codigo='COLABORADOR' "
+    "AND r.activo AND u.estado='INACTIVO' AND u.correo_verificado=false "
+    "AND u.deleted_at IS NULL AND c.estado='INACTIVO' FOR UPDATE OF u,c"
+)
+_REVOKE_ACTIVATION_TOKENS = text(
+    "UPDATE public.token_usuario SET used_at=now() WHERE usuario_id=:user_id "
+    "AND tipo='ACTIVACION_COLABORADOR' AND used_at IS NULL"
+)
 _UPDATE_APPLICATION = text(
     "UPDATE public.postulacion_profesional SET estado=:status,motivo_rechazo=:reason,"
     "reviewed_at=now() WHERE postulacion_id=:id RETURNING reviewed_at"
@@ -76,6 +90,51 @@ class ApplicationReviewResult:
     estado: str
     reviewed_at: datetime
     activation: ActivationEmail | None
+
+
+async def resend_collaborator_activation(
+    session: AsyncSession,
+    application_id: UUID,
+    *,
+    actor_id: UUID,
+    activation_ttl_minutes: int,
+) -> ActivationEmail:
+    """Issue a fresh activation link only for an approved, still inactive collaborator."""
+    is_admin = await session.scalar(_ADMIN_ACTOR, {"actor_id": actor_id})
+    if is_admin is None:
+        raise ForbiddenError("ADMIN_REQUIRED", "Solo Administración puede reenviar activaciones.")
+    if not 5 <= activation_ttl_minutes <= 1440:
+        raise ValueError("activation_ttl_minutes must be between 5 and 1440")
+
+    result = await session.execute(_FIND_PENDING_ACTIVATION, {"id": application_id})
+    account = result.mappings().one_or_none()
+    if account is None:
+        raise ConflictError(
+            "COLLABORATOR_ACTIVATION_NOT_PENDING",
+            "La postulación no tiene una cuenta pendiente de activación.",
+        )
+
+    user_id = account["usuario_id"]
+    await session.execute(_REVOKE_ACTIVATION_TOKENS, {"user_id": user_id})
+    token = secrets.token_urlsafe(32)
+    await session.execute(
+        _INSERT_ACTIVATION_TOKEN,
+        {
+            "user_id": user_id,
+            "token_hash": hashlib.sha256(token.encode()).hexdigest(),
+            "ttl_minutes": activation_ttl_minutes,
+        },
+    )
+    await record_change(
+        session,
+        table="usuario",
+        record_id=user_id,
+        action="UPDATE",
+        before={"estado": "INACTIVO"},
+        after={"activation_link_resent": True},
+        actor_id=actor_id,
+    )
+    return ActivationEmail(email=account["correo"], token=token)
 
 
 async def review_professional_application(

@@ -395,11 +395,13 @@ async def test_admin_can_mark_review_and_reject_without_provisioning_portal_acce
 
         assert marked.status_code == 200, marked.text
         assert marked.json()["estado"] == "EN_REVISION"
-        assert marked.json()["activation_email_sent"] is False
+        assert marked.json()["activation_delivery"] == "NOT_APPLICABLE"
+        assert marked.json()["decision_notice_delivery"] == "NOT_APPLICABLE"
         assert missing_reason.status_code == 422
         assert rejected.status_code == 200, rejected.text
         assert rejected.json()["estado"] == "RECHAZADA"
-        assert rejected.json()["activation_email_sent"] is False
+        assert rejected.json()["activation_delivery"] == "NOT_APPLICABLE"
+        assert rejected.json()["decision_notice_delivery"] == "LOCAL_SINK"
 
         for application_id, applicant_email, expected_status in (
             (review_id, review_email, "EN_REVISION"),
@@ -441,10 +443,86 @@ async def test_admin_can_mark_review_and_reject_without_provisioning_portal_acce
         rejected_audit = next(row for row in audit if row["registro_id"] == rejection_id)
         assert rejected_audit["valores_nuevos"]["motivo_rechazo"] == reason
         assert rejected_audit["valores_nuevos"]["evidencia_revision"] is None
-        assert list((tmp_path / "mail").glob("*.json")) == []
+        notices = list((tmp_path / "mail").glob("*.json"))
+        assert len(notices) == 1
+        notice = json.loads(notices[0].read_text(encoding="utf-8"))
+        assert notice["to"] == rejection_email
+        assert notice["subject"] == "Resultado de tu postulación a SAFE"
+        assert reason in notice["notification"]
     finally:
         await cleanup_application(db_session, application_id=review_id, actor_ids=[admin_id])
         await cleanup_application(db_session, application_id=rejection_id, actor_ids=[])
+
+
+@pytest.mark.asyncio
+async def test_admin_resend_invalidates_old_activation_link_and_keeps_profile_pending(
+    migrated_database: str, db_session: AsyncSession, tmp_path: Path
+) -> None:
+    application_id, applicant_email = await _create_application(db_session)
+    admin_id, admin_email, secret, settings = await _admin(
+        migrated_database, db_session, tmp_path / "mail"
+    )
+    await db_session.commit()
+    evidence = "Registro público consultado; nombre y vigencia coinciden."
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, admin_email, secret)
+            approved = await client.post(
+                f"{_APPLICATIONS}/{application_id}/review",
+                json={"estado": "APROBADA", "evidencia_revision": evidence},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert approved.status_code == 200, approved.text
+            assert approved.json()["activation_delivery"] == "LOCAL_SINK"
+
+            detail = await client.get(f"{_APPLICATIONS}/{application_id}")
+            assert detail.status_code == 200
+            assert detail.json()["activation_pending"] is True
+
+            resent = await client.post(
+                f"{_APPLICATIONS}/{application_id}/activation/resend",
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert resent.status_code == 200, resent.text
+            assert resent.json()["activation_delivery"] == "LOCAL_SINK"
+
+        messages = sorted(
+            (tmp_path / "mail").glob("*.json"), key=lambda path: path.stat().st_mtime_ns
+        )
+        activation_urls = [
+            json.loads(path.read_text(encoding="utf-8"))["activation_url"] for path in messages
+        ]
+        assert len(activation_urls) == 2
+        old_token = activation_urls[0].split("#token=", 1)[1]
+        new_token = activation_urls[1].split("#token=", 1)[1]
+        assert old_token != new_token
+
+        token_states = (
+            await db_session.execute(
+                text(
+                    "SELECT token_hash,used_at FROM public.token_usuario "
+                    "WHERE token_hash=ANY(:hashes)"
+                ),
+                {
+                    "hashes": [
+                        hashlib.sha256(old_token.encode()).hexdigest(),
+                        hashlib.sha256(new_token.encode()).hexdigest(),
+                    ]
+                },
+            )
+        ).mappings().all()
+        assert sum(row["used_at"] is not None for row in token_states) == 1
+        assert sum(row["used_at"] is None for row in token_states) == 1
+        assert len(token_states) == 2
+        assert await db_session.scalar(
+            text(
+                "SELECT count(*) FROM public.usuario u JOIN public.colaborador c USING(usuario_id) "
+                "WHERE lower(u.correo)=:email AND u.estado='INACTIVO' AND c.estado='INACTIVO'"
+            ),
+            {"email": applicant_email},
+        ) == 1
+    finally:
+        await cleanup_application(db_session, application_id=application_id, actor_ids=[admin_id])
 
 
 @pytest.mark.asyncio

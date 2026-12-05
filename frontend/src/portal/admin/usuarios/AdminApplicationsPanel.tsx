@@ -3,7 +3,10 @@ import {
   getAdminApplication,
   getAdminApplications,
   reviewAdminApplication,
+  resendAdminApplicationActivation,
   stepUpAdminAuthorization,
+  getLocalEmailRoute,
+  getLocalProfessionalApplicationNotice,
   type AdminApplicationDetail,
   type AdminApplicationListItem,
   type AdminApplicationReviewInput,
@@ -46,6 +49,10 @@ export function AdminApplicationsPanel() {
   const [saving, setSaving] = useState(false)
   const [reviewError, setReviewError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+  const [localActivationEmail, setLocalActivationEmail] = useState('')
+  const [localNoticeEmail, setLocalNoticeEmail] = useState('')
+  const [localNotice, setLocalNotice] = useState<{ asunto: string; mensaje: string } | null>(null)
+  const [localMailError, setLocalMailError] = useState('')
   const queryKey = JSON.stringify([page, deferredSearch, status, reloadNonce])
   const loading = loadedQueryKey !== queryKey
 
@@ -100,16 +107,73 @@ export function AdminApplicationsPanel() {
     try {
       await stepUpAdminAuthorization(totpCode)
       const response = await reviewAdminApplication(selectedApplication.id, input)
+      setLocalActivationEmail(response.activation_delivery === 'LOCAL_SINK' ? selectedApplication.correo : '')
+      setLocalNoticeEmail(response.decision_notice_delivery === 'LOCAL_SINK' ? selectedApplication.correo : '')
+      setLocalNotice(null)
+      setLocalMailError('')
       setSelectedId('')
       setSelectedApplication(null)
-      setSuccessMessage(response.activation_email_sent
-        ? 'Revisión registrada. El enlace de activación se envió al correo de la persona.'
-        : `Revisión registrada: ${response.estado.toLocaleLowerCase('es').replace('_', ' ')}.`)
+      setSuccessMessage(response.activation_delivery === 'LOCAL_SINK'
+        ? 'Aprobación registrada. El enlace quedó en el buzón local de este equipo; no se envió correo externo.'
+        : response.activation_delivery === 'SMTP_REQUESTED'
+          ? 'Aprobación registrada. Se solicitó al proveedor configurado enviar el enlace de activación.'
+          : response.decision_notice_delivery === 'LOCAL_SINK'
+            ? 'Rechazo registrado. El motivo quedó en un aviso del buzón local de este equipo.'
+            : response.decision_notice_delivery === 'SMTP_REQUESTED'
+              ? 'Rechazo registrado. Se solicitó al proveedor configurado enviar el motivo.'
+              : response.decision_notice_delivery === 'NOT_AVAILABLE'
+                ? 'Rechazo registrado. No se pudo preparar el aviso; el motivo permanece en el expediente.'
+                : `Revisión registrada: ${response.estado.toLocaleLowerCase('es').replace('_', ' ')}.`)
       setReloadNonce((value) => value + 1)
     } catch (error) {
       setReviewError(messageFor(error))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const openLocalActivation = async () => {
+    if (!localActivationEmail) return
+    setLocalMailError('')
+    try {
+      const { ruta } = await getLocalEmailRoute(localActivationEmail, 'activacion-colaborador')
+      window.location.assign(ruta)
+    } catch (error) {
+      setLocalMailError(messageFor(error))
+    }
+  }
+
+  const resendActivation = async (applicationId: string, totpCode: string) => {
+    if (!selectedApplication || saving) return
+    setSaving(true)
+    setReviewError('')
+    try {
+      await stepUpAdminAuthorization(totpCode)
+      const response = await resendAdminApplicationActivation(applicationId)
+      setLocalActivationEmail(response.activation_delivery === 'LOCAL_SINK' ? selectedApplication.correo : '')
+      setLocalNoticeEmail('')
+      setLocalNotice(null)
+      setLocalMailError('')
+      setSuccessMessage(response.activation_delivery === 'LOCAL_SINK'
+        ? 'Nuevo enlace preparado en el buzón local. El enlace anterior quedó invalidado.'
+        : 'Se solicitó un nuevo enlace al canal de correo configurado; el anterior quedó invalidado.')
+      setSelectedId('')
+      setSelectedApplication(null)
+      setReloadNonce((value) => value + 1)
+    } catch (error) {
+      setReviewError(messageFor(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const readLocalNotice = async () => {
+    if (!localNoticeEmail) return
+    setLocalMailError('')
+    try {
+      setLocalNotice(await getLocalProfessionalApplicationNotice(localNoticeEmail))
+    } catch (error) {
+      setLocalMailError(messageFor(error))
     }
   }
 
@@ -134,7 +198,12 @@ export function AdminApplicationsPanel() {
     >
       <AdminSelectFilter label="Estado" value={status} options={statuses} onChange={(value) => { setStatus(value); setPage(1) }} />
     </AdminFilterBar>
-    {successMessage ? <p className="mb-3" role="status">{successMessage}</p> : null}
+    {successMessage ? <div className="mb-3 space-y-2" role="status">
+      <p>{successMessage}</p>
+      {localActivationEmail ? <AdminButton size="sm" onClick={() => { void openLocalActivation() }}>Abrir enlace de activación local</AdminButton> : null}
+      {localNoticeEmail ? <AdminButton size="sm" onClick={() => { void readLocalNotice() }}>Ver aviso del buzón local</AdminButton> : null}
+      {localMailError ? <p role="alert">{localMailError}</p> : null}
+    </div> : null}
     {loading ? <p role="status">Cargando postulaciones…</p> : loadError ? <div role="alert"><p>{loadError}</p><AdminButton onClick={() => setReloadNonce((value) => value + 1)}>Reintentar</AdminButton></div> : <AdminDataTable
       rows={result?.items ?? []}
       columns={columns}
@@ -169,8 +238,17 @@ export function AdminApplicationsPanel() {
       application={selectedApplication}
       onClose={closeApplication}
       onReview={submitReview}
+      onResendActivation={resendActivation}
       saving={saving}
       error={reviewError}
     />
+    <AdminDialog
+      open={Boolean(localNotice)}
+      title={localNotice?.asunto ?? 'Aviso local'}
+      description="Vista del buzón local de desarrollo. Este aviso no se envió por correo externo."
+      onClose={() => setLocalNotice(null)}
+    >
+      {localNotice ? <p className="whitespace-pre-wrap">{localNotice.mensaje}</p> : null}
+    </AdminDialog>
   </>
 }

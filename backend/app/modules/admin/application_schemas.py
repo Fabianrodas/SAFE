@@ -81,6 +81,7 @@ class AdminApplicationDetail(BaseModel):
     acepta_terminos: bool
     acepta_validacion: bool
     archivos: list[AdminApplicationAttachment]
+    activation_pending: bool = False
 
 
 class AdminApplicationReviewRequest(BaseModel):
@@ -114,4 +115,14 @@ class AdminApplicationReviewResponse(BaseModel):
     id: UUID
     estado: ApplicationState
     reviewed_at: datetime
-    activation_email_sent: bool
+    activation_delivery: Literal["LOCAL_SINK", "SMTP_REQUESTED", "NOT_APPLICABLE"]
+    decision_notice_delivery: Literal[
+        "LOCAL_SINK", "SMTP_REQUESTED", "NOT_AVAILABLE", "NOT_APPLICABLE"
+    ]
+
+
+class AdminApplicationActivationResendResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    activation_delivery: Literal["LOCAL_SINK", "SMTP_REQUESTED"]

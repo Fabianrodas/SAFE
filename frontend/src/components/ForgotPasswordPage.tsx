@@ -11,15 +11,18 @@ export function ForgotPasswordPage({
   onVolver,
   onIrInicio,
   onSolicitar,
+  onAbrirCorreoLocal,
 }: {
   onVolver: () => void
   onIrInicio?: () => void
   onSolicitar: (email: string) => Promise<void>
+  onAbrirCorreoLocal?: (email: string) => Promise<void>
 }) {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [localMailError, setLocalMailError] = useState('')
 
   async function requestReset() {
     setSubmitting(true)
@@ -31,6 +34,20 @@ export function ForgotPasswordPage({
       setError(requestError instanceof Error ? requestError.message : 'No pudimos procesar la solicitud.')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function openLocalReset() {
+    if (!onAbrirCorreoLocal) return
+    setLocalMailError('')
+    try {
+      await onAbrirCorreoLocal(email)
+    } catch (requestError) {
+      setLocalMailError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Todavía no hay un enlace de recuperación en el buzón local.',
+      )
     }
   }
 
@@ -100,9 +117,21 @@ export function ForgotPasswordPage({
                 Revisa tu correo
               </h1>
               <p className="mt-2 text-sm text-ink-700">
-                Si <span className="font-semibold text-navy-900">{email || 'tu correo'}</span> está
-                registrado en SAFE, enviamos un enlace para restablecer tu contraseña.
+                SAFE procesó la solicitud para cambiar la contraseña. Si el correo está registrado,
+                el enlace estará disponible por el canal configurado; en desarrollo puedes abrirlo
+                en el buzón local.
               </p>
+              {onAbrirCorreoLocal ? (
+                <div className="mt-4 rounded-lg border border-line bg-surface/60 p-3">
+                  <p className="text-sm text-ink-700">
+                    En desarrollo, el enlace se consulta en el buzón local de este equipo; no se envía correo externo.
+                  </p>
+                  {localMailError ? <p role="alert" className="mt-2 text-sm text-red-700">{localMailError}</p> : null}
+                  <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => { void openLocalReset() }}>
+                    Abrir enlace del buzón local
+                  </Button>
+                </div>
+              ) : null}
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <Button

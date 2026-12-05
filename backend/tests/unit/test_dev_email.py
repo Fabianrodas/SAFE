@@ -33,7 +33,7 @@ def test_devuelve_el_ultimo_enlace_de_verificacion_del_buzon_local(tmp_path: Pat
     (tmp_path / "b.json").write_text(
         json.dumps({"to": "otra@safe.ec", "title": "Aviso"}), encoding="utf-8"
     )
-    client = TestClient(_app(tmp_path))
+    client = TestClient(_app(tmp_path), client=("127.0.0.1", 12345))
 
     respuesta = client.get(RUTA, params={"correo": "Nueva@safe.ec"})
     assert respuesta.status_code == 200
@@ -45,3 +45,98 @@ def test_la_ruta_no_existe_fuera_de_local(tmp_path: Path) -> None:
     client = TestClient(_app(tmp_path, environment="test"))
     assert client.get(RUTA, params={"correo": "nueva@safe.ec"}).status_code == 404
     assert "/api/v1/dev/correos/verificacion" not in client.app.openapi()["paths"]
+
+
+def test_devuelve_enlaces_locales_de_activacion_y_recuperacion(tmp_path: Path) -> None:
+    (tmp_path / "activation.json").write_text(
+        json.dumps(
+            {
+                "to": "colaborador@safe.ec",
+                "activation_url": "http://localhost:5173/activate-account#token=activation-token",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "reset.json").write_text(
+        json.dumps(
+            {
+                "to": "colaborador@safe.ec",
+                "password_reset_url": "http://localhost:5173/reset-password?token=reset-token",
+            }
+        ),
+        encoding="utf-8",
+    )
+    client = TestClient(_app(tmp_path), client=("127.0.0.1", 12345))
+
+    activation = client.get(
+        "/api/v1/dev/correos/activacion-colaborador",
+        params={"correo": "COLABORADOR@safe.ec"},
+    )
+    reset = client.get(
+        "/api/v1/dev/correos/restablecimiento",
+        params={"correo": "colaborador@safe.ec"},
+    )
+
+    assert activation.status_code == 200
+    assert activation.json() == {"ruta": "/activate-account#token=activation-token"}
+    assert reset.status_code == 200
+    assert reset.json() == {"ruta": "/reset-password?token=reset-token"}
+
+
+def test_buzon_local_no_expone_enlaces_a_clientes_remotos(tmp_path: Path) -> None:
+    (tmp_path / "a.json").write_text(
+        json.dumps(
+            {
+                "to": "persona@safe.ec",
+                "verification_url": "http://localhost:5173/signup?token=secret",
+            }
+        ),
+        encoding="utf-8",
+    )
+    client = TestClient(_app(tmp_path), client=("192.0.2.10", 12345))
+
+    respuesta = client.get(RUTA, params={"correo": "persona@safe.ec"})
+
+    assert respuesta.status_code == 403
+
+
+def test_consulta_aviso_de_postulacion_solo_en_el_buzon_local(tmp_path: Path) -> None:
+    (tmp_path / "decision.json").write_text(
+        json.dumps(
+            {
+                "to": "postulante@safe.ec",
+                "subject": "Resultado de tu postulación a SAFE",
+                "notification": "La revisión fue realizada. Motivo: falta validar la credencial.",
+            }
+        ),
+        encoding="utf-8",
+    )
+    client = TestClient(_app(tmp_path), client=("127.0.0.1", 12345))
+
+    respuesta = client.get(
+        "/api/v1/dev/correos/aviso-postulacion",
+        params={"correo": "postulante@safe.ec"},
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {
+        "asunto": "Resultado de tu postulación a SAFE",
+        "mensaje": "La revisión fue realizada. Motivo: falta validar la credencial.",
+    }
+
+
+def test_no_devuelve_rutas_de_correo_que_intentan_salir_del_mismo_origen(tmp_path: Path) -> None:
+    (tmp_path / "a.json").write_text(
+        json.dumps(
+            {
+                "to": "persona@safe.ec",
+                "verification_url": "https://safe.ec//sitio-externo.example/ruta?token=privado",
+            }
+        ),
+        encoding="utf-8",
+    )
+    client = TestClient(_app(tmp_path), client=("127.0.0.1", 12345))
+
+    respuesta = client.get(RUTA, params={"correo": "persona@safe.ec"})
+
+    assert respuesta.status_code == 404

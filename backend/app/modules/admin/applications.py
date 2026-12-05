@@ -63,7 +63,17 @@ _DETAIL_APPLICATION = text(
            p.dias_disponibles,p.hora_inicio_referencial,p.hora_fin_referencial,p.estado,
            p.created_at,p.reviewed_at,p.motivo_rechazo,p.acepta_terminos,p.acepta_validacion,
            review.usuario_id AS reviewed_by,
-           review.valores_nuevos->>'evidencia_revision' AS evidencia_revision
+           review.valores_nuevos->>'evidencia_revision' AS evidencia_revision,
+           (p.estado='APROBADA' AND EXISTS (
+               SELECT 1 FROM public.usuario u
+               JOIN public.rol r USING(rol_id)
+               JOIN public.colaborador c USING(usuario_id)
+               WHERE lower(u.correo)=lower(p.correo)
+                 AND c.postulacion_id=p.postulacion_id
+                 AND r.codigo='COLABORADOR' AND r.activo
+                 AND u.estado='INACTIVO' AND u.correo_verificado=false
+                 AND u.deleted_at IS NULL AND c.estado='INACTIVO'
+           )) AS activation_pending
     FROM public.postulacion_profesional p
     LEFT JOIN LATERAL (
         SELECT a.usuario_id,a.valores_nuevos

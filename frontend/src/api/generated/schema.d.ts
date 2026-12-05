@@ -200,6 +200,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/applications/{application_id}/activation/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Admin Application Activation Resend */
+        post: operations["post_admin_application_activation_resend_api_v1_admin_applications__application_id__activation_resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/applications/{application_id}/files/{kind}": {
         parameters: {
             query?: never;
@@ -2855,6 +2872,19 @@ export interface components {
              */
             tipo: "Tarjeta de crédito" | "Tarjeta de débito";
         };
+        /** AdminApplicationActivationResendResponse */
+        AdminApplicationActivationResendResponse: {
+            /**
+             * Activation Delivery
+             * @enum {string}
+             */
+            activation_delivery: "LOCAL_SINK" | "SMTP_REQUESTED";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** AdminApplicationAttachment */
         AdminApplicationAttachment: {
             /** Content Type */
@@ -2879,6 +2909,11 @@ export interface components {
             acepta_terminos: boolean;
             /** Acepta Validacion */
             acepta_validacion: boolean;
+            /**
+             * Activation Pending
+             * @default false
+             */
+            activation_pending: boolean;
             /** Apellidos */
             apellidos: string;
             /** Archivos */
@@ -2989,8 +3024,16 @@ export interface components {
         };
         /** AdminApplicationReviewResponse */
         AdminApplicationReviewResponse: {
-            /** Activation Email Sent */
-            activation_email_sent: boolean;
+            /**
+             * Activation Delivery
+             * @enum {string}
+             */
+            activation_delivery: "LOCAL_SINK" | "SMTP_REQUESTED" | "NOT_APPLICABLE";
+            /**
+             * Decision Notice Delivery
+             * @enum {string}
+             */
+            decision_notice_delivery: "LOCAL_SINK" | "SMTP_REQUESTED" | "NOT_AVAILABLE" | "NOT_APPLICABLE";
             /**
              * Estado
              * @enum {string}
@@ -7526,6 +7569,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminApplicationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_admin_application_activation_resend_api_v1_admin_applications__application_id__activation_resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminApplicationActivationResendResponse"];
                 };
             };
             /** @description Validation Error */

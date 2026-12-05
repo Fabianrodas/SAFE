@@ -15,6 +15,7 @@ import {
   resetPassword,
   activateCollaboratorAccount,
   verifyEmail,
+  getLocalEmailRoute,
   type RegistrationRequest,
 } from '@/api/public'
 import { mapSessionUser, useAuth } from '@/auth/AuthContext'
@@ -171,6 +172,12 @@ export function PublicLayout() {
                   onVolver={() => handleNavigate('login')}
                   onIrInicio={() => handleNavigate('inicio')}
                   onSolicitar={requestPasswordReset}
+                  onAbrirCorreoLocal={import.meta.env.DEV
+                    ? async (email) => {
+                      const response = await getLocalEmailRoute(email, 'restablecimiento')
+                      navigate(response.ruta)
+                    }
+                    : undefined}
                 />
               }
             />

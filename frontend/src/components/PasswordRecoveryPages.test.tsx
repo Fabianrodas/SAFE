@@ -18,6 +18,25 @@ describe('Password recovery pages', () => {
     expect(onSolicitar).toHaveBeenCalledWith('ana@example.org')
   })
 
+  it('offers the local recovery link without changing the generic confirmation', async () => {
+    const user = userEvent.setup()
+    const onSolicitar = vi.fn().mockResolvedValue(undefined)
+    const onAbrirCorreoLocal = vi.fn().mockResolvedValue(undefined)
+    render(
+      <ForgotPasswordPage
+        onVolver={vi.fn()}
+        onSolicitar={onSolicitar}
+        onAbrirCorreoLocal={onAbrirCorreoLocal}
+      />,
+    )
+    await user.type(document.querySelector<HTMLInputElement>('#recovery-email')!, 'ana@example.org')
+    await user.click(screen.getByRole('button', { name: /Enviar enlace/ }))
+    await user.click(await screen.findByRole('button', { name: 'Abrir enlace del buzón local' }))
+
+    expect(onAbrirCorreoLocal).toHaveBeenCalledWith('ana@example.org')
+    expect(screen.getByText(/no se envía correo externo/i)).toBeVisible()
+  })
+
   it('resets with the single-use token from the URL', async () => {
     const user = userEvent.setup()
     const onRestablecer = vi.fn().mockResolvedValue(undefined)

@@ -221,6 +221,30 @@
         "title": "AddPaymentMethodRequest",
         "type": "object"
       },
+      "AdminApplicationActivationResendResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activation_delivery": {
+            "enum": [
+              "LOCAL_SINK",
+              "SMTP_REQUESTED"
+            ],
+            "title": "Activation Delivery",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "activation_delivery"
+        ],
+        "title": "AdminApplicationActivationResendResponse",
+        "type": "object"
+      },
       "AdminApplicationAttachment": {
         "additionalProperties": false,
         "properties": {
@@ -274,6 +298,11 @@
           },
           "acepta_validacion": {
             "title": "Acepta Validacion",
+            "type": "boolean"
+          },
+          "activation_pending": {
+            "default": false,
+            "title": "Activation Pending",
             "type": "boolean"
           },
           "apellidos": {
@@ -663,9 +692,24 @@
       "AdminApplicationReviewResponse": {
         "additionalProperties": false,
         "properties": {
-          "activation_email_sent": {
-            "title": "Activation Email Sent",
-            "type": "boolean"
+          "activation_delivery": {
+            "enum": [
+              "LOCAL_SINK",
+              "SMTP_REQUESTED",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Activation Delivery",
+            "type": "string"
+          },
+          "decision_notice_delivery": {
+            "enum": [
+              "LOCAL_SINK",
+              "SMTP_REQUESTED",
+              "NOT_AVAILABLE",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Decision Notice Delivery",
+            "type": "string"
           },
           "estado": {
             "enum": [
@@ -692,7 +736,8 @@
           "id",
           "estado",
           "reviewed_at",
-          "activation_email_sent"
+          "activation_delivery",
+          "decision_notice_delivery"
         ],
         "title": "AdminApplicationReviewResponse",
         "type": "object"
@@ -13170,6 +13215,49 @@
           }
         },
         "summary": "Get Admin Application Detail",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/applications/{application_id}/activation/resend": {
+      "post": {
+        "operationId": "post_admin_application_activation_resend_api_v1_admin_applications__application_id__activation_resend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminApplicationActivationResendResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Admin Application Activation Resend",
         "tags": [
           "admin"
         ]
