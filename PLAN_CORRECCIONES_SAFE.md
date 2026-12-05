@@ -34,7 +34,8 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-10` · Verificado | Frontend: 614 pruebas, TypeScript, lint, OpenAPI y build; onboarding Playwright 1 aprobado; backend `safe_test`: 774 pruebas; `SAFE-Plan: SAFE-10`, commit `3957bcb`. | Iniciar `SAFE-11`. |
 | 2026-12-04 | `SAFE-11` · Verificado | En `safe_test`: 18 integraciones de registro, catálogos y edición más upgrade/downgrade de `0046` con una empresa previa (19/19). Registro real de interfaz en escritorio y móvil: 2/2; TypeScript, lint y Vitest 639/639. Se corrigió el downgrade de restricciones con nombres heredados. `SAFE-Plan: SAFE-11`. | Iniciar `SAFE-12`. |
 | 2026-12-04 | `SAFE-12` · Verificado | En `safe_test`: cinco integraciones administrativas y una migración `0047` con regla heredada (6/6); conserva fórmula y vigencia al bajar/subir, y bloquea downgrade con revisión pendiente. E2E de revisión/publicación 1/1; frontend 639 pruebas. `SAFE-Plan: SAFE-12`. | Iniciar `SAFE-13`. |
-| 2026-12-04 | `SAFE-13` · Verificado | `safe_test`: generación, aplicabilidad, recordatorios, reconciliación y migraciones `0047/0048` con datos heredados, 9/9; backend 43 pruebas unitarias y `check.py --fast` 4/4. Frontend: 639 pruebas, TypeScript, lint, OpenAPI y build; dashboard y obligaciones Playwright 13/13. Se corrigió el ID de revisión `0049` para el límite de Alembic. `SAFE-Plan: SAFE-13`. | Iniciar `SAFE-14`. |
+| 2026-12-04 | `SAFE-13` · Verificado | Ejecución integrada SAFE-13/14 en `safe_test`: generación, aplicabilidad, recordatorios, reconciliación y migraciones `0047/0048` con datos heredados, 9/9; backend 43 pruebas unitarias y `check.py --fast` 4/4. Frontend: 639 pruebas, TypeScript, lint, OpenAPI y build; dashboard y obligaciones Playwright 13/13. Se corrigió el ID de revisión `0049` para el límite de Alembic. `SAFE-Plan: SAFE-13`. | Iniciar `SAFE-14`. |
+| 2026-12-04 | `SAFE-14` · Verificado | Backend `check.py --fast` 4/4; integración SAFE-13/14 en `safe_test`, 9/9; frontend 639 pruebas, TypeScript, lint, OpenAPI y build; Playwright dashboard/obligaciones 13/13. Se probaron periodos distintos con el mismo vencimiento, conciliación de perfil, auditoría, idempotencia y desactivación del recordatorio retirado. `SAFE-Plan: SAFE-14`. | Iniciar `SAFE-15`. |
 
 ### Comprobaciones comunes
 
@@ -254,7 +255,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-14. Conciliar cambios del perfil y mostrar obligaciones por fecha límite
 
-- [ ] Alinear dashboard, calendario, detalle y correcciones del perfil con el mismo conjunto de obligaciones.
+- [x] Alinear dashboard, calendario, detalle y correcciones del perfil con el mismo conjunto de obligaciones.
 
 **Hallazgos.** Dos obligaciones con el mismo vencimiento pueden aparecer en el dashboard y faltar en el calendario o detalle si el mes fiscal es anterior. Un cambio de perfil deja como próxima una obligación cuya regla dejó de coincidir. Aparecen porcentajes de cumplimiento como 100 % con 0 de 0.
 
@@ -266,9 +267,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 **Checkpoint parcial (2026-12-04).** La lista consulta por fecha límite y permite navegar fuera de la ventana inicial de doce meses con carga del mes solicitado; el detalle carga por identidad y empresa. Los cambios confirmados del perfil pueden retirar instancias abiertas afectadas, conservan periodos cumplidos o ya terminados, guardan una revisión mínima auditable y desactivan avisos; el calendario y los totales excluyen las retiradas sin borrar su historial. El detalle muestra el motivo y el KPI vacío ya no representa 100 %.
 
-**Evidencia disponible.** Frontend: `npx tsc -b`, `npm run api:check`, `npm run lint -- --quiet`, `npm run build:ci` y Vitest (`639/639`, 120 archivos); Playwright de obligaciones (`9/9`), incluida la navegación a un mes fuera del rango cargado. Backend: `check.py --fast` (`4/4`) y SQL offline de `0048→0049`, con el índice parcial y las restricciones de retiro presentes.
-
-**Verificación pendiente antes de cerrar SAFE-14.** La prueba API de dos periodos con el mismo vencimiento, la actualización de perfil, la escritura de auditoría y la repetición idempotente no llegó a conectarse a PostgreSQL: las pruebas se omitieron porque `SAFE_TEST_DATABASE_URL` no está configurada. La migración solo se revisó en modo offline. Ejecutar ambas pruebas sobre una base nueva que cumpla la fixture desechable de `backend/tests/conftest.py`; nunca usar `safe_dev`. La casilla permanece abierta hasta obtener esa evidencia transaccional.
+**Evidencia final (2026-12-04).** La prueba transaccional en `safe_test` confirma que dos obligaciones con distinto periodo fiscal y el mismo vencimiento se conservan como registros independientes, se abren por identidad desde dashboard y calendario, y muestran el periodo correcto en detalle. Cambiar un dato sensible del perfil evalúa la misma regla publicada que originó cada instancia, retira solo obligaciones pendientes que ya no aplican, guarda el motivo y la fecha en auditoría, desactiva su recordatorio y mantiene intactos periodos cumplidos y anteriores; repetir la actualización no crea eventos duplicados. La suite conjunta de generación, aplicabilidad, notificaciones, reconciliación y migraciones terminó 9/9 en la base temporal. Backend `check.py --fast`: 4/4. Frontend: TypeScript, `api:check`, lint, build y Vitest 639/639; el build conserva un aviso de bundle principal mayor a 500 KB. Playwright de dashboard y obligaciones: 13/13, incluida la apertura de dos detalles con el mismo vencimiento y navegación a meses fuera del rango inicial. `safe_dev` no se utilizó.
 
 ### SAFE-15. Calcular montos trazables y programar recordatorios que sí puedan salir
 

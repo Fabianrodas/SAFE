@@ -21,7 +21,14 @@ from app.modules.obligations.catalog import (
     _PARAMETERS,
     _rule_evaluation,
 )
-from app.modules.obligations.rules import effective_parameter, effective_parameter_row, ninth_digit
+from app.modules.obligations.rules import (
+    Applicability,
+    effective_parameter,
+    effective_parameter_row,
+    evaluate_rule,
+    ninth_digit,
+    referenced_parameter_codes,
+)
 from app.modules.obligations.schemas import (
     CompleteObligationRequest,
     CompleteObligationResponse,
@@ -417,10 +424,38 @@ async def reconcile_company_obligations(
         elif periodicity != candidate["periodicidad_aplicada"]:
             reason = "PROFILE_PERIODICITY_CHANGED"
         else:
-            rules = [row for row in catalog if row["regla_obligacion_id"] is not None]
-            evaluation = _rule_evaluation(rules, company, candidate["periodo"], parameter_rows)
-            if evaluation["state"] == "NO_APLICA" and evaluation["reason"] == "PROFILE_MISMATCH":
-                reason = "PROFILE_MISMATCH"
+            selected_rule = next(
+                (
+                    row
+                    for row in catalog
+                    if row["regla_obligacion_id"] == candidate["regla_obligacion_id"]
+                ),
+                None,
+            )
+            if (
+                selected_rule is not None
+                and selected_rule["rule_active"] is True
+                and selected_rule["estado_publicacion"] == "PUBLICADA"
+            ):
+                rule = dict(selected_rule)
+                rule["activo"] = rule["rule_active"]
+                parameters = {
+                    code: value
+                    for code in referenced_parameter_codes(rule)
+                    if (value := effective_parameter(parameter_rows, code, candidate["periodo"]))
+                    is not None
+                }
+                evaluation = evaluate_rule(
+                    rule,
+                    company,
+                    candidate["periodo"],
+                    parameters=parameters,
+                )
+                if (
+                    evaluation.state is Applicability.DOES_NOT_APPLY
+                    and evaluation.reason == "PROFILE_MISMATCH"
+                ):
+                    reason = "PROFILE_MISMATCH"
         if reason is None:
             continue
         instance_id = (

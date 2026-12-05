@@ -120,7 +120,25 @@ test('no muestra cumplimiento total cuando no hay obligaciones y agrupa vencimie
     { ...obligation, id: 'due-cycle-december', periodo: currentPeriod, fecha_limite: dueDate },
   ])
   await page.goto('/app/obligaciones')
-  await expect(page.getByRole('button', { name: /Declaración de IVA, Próxima; Declaración de IVA, Próxima/ })).toBeVisible()
+  const sharedDueDate = page.getByRole('button', { name: /Declaración de IVA, Próxima; Declaración de IVA, Próxima/ })
+  await expect(sharedDueDate).toBeVisible()
+  await sharedDueDate.click()
+  const duePanel = page.getByText(/^Vencen el /).locator('..')
+  const detailButtons = duePanel.getByRole('button', { name: 'Ver detalle' })
+  await expect(detailButtons).toHaveCount(2)
+  for (const [index, id] of ['due-cycle-november', 'due-cycle-december'].entries()) {
+    await detailButtons.nth(index).click()
+    await expect(page).toHaveURL(new RegExp(`/app/obligaciones/${id}$`))
+    await expect(page.getByRole('heading', {
+      name: index === 0
+        ? /Declaración de IVA — noviembre de 2026/i
+        : /Declaración de IVA — diciembre de 2026/i,
+    })).toBeVisible()
+    if (index === 0) {
+      await page.goto('/app/obligaciones')
+      await page.getByRole('button', { name: /Declaración de IVA, Próxima; Declaración de IVA, Próxima/ }).click()
+    }
+  }
   expect(groupedDiagnostics.pageErrors).toEqual([])
   expect(groupedDiagnostics.consoleErrors).toEqual([])
 })

@@ -60,7 +60,11 @@ export function ObligacionesPanel({ obligaciones }: { obligaciones: ObligacionVi
             const Icono = estilo.icono
             return (
               <Reveal as="li" key={o.id} orden={i}>
-                <div className="flex items-center gap-3 rounded-lg border border-line/70 p-3">
+                <Link
+                  to={`/app/obligaciones/${o.id}`}
+                  aria-label={`Ver detalle: ${o.nombre}, periodo ${o.periodo}`}
+                  className="flex items-center gap-3 rounded-lg border border-line/70 p-3 transition-colors hover:border-navy-300 hover:bg-background/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
                   <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${estilo.punto}`}>
                     <Icono className="h-4 w-4" aria-hidden="true" />
                   </span>
@@ -72,7 +76,7 @@ export function ObligacionesPanel({ obligaciones }: { obligaciones: ObligacionVi
                     <span className="num text-[14px] font-semibold text-ink-900">{formatValor(o.monto, 'MONEDA')}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${estilo.chip}`}>{plazo(o.dias)}</span>
                   </div>
-                </div>
+                </Link>
               </Reveal>
             )
           })}
