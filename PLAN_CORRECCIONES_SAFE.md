@@ -1,4 +1,4 @@
-# Plan secuencial de correcciones de SAFE
+# Plan de correcciones de SAFE
 
 **Objetivo.** Resolver los hallazgos de la auditoría y dejar a Empresa, Colaborador y Administración con flujos verificables, datos consistentes y resultados que una MIPYME pueda usar para decidir.
 
@@ -6,17 +6,20 @@
 
 **Arquitectura.** React, TypeScript y Vite consumen la API FastAPI. PostgreSQL, Alembic y las transacciones del backend resguardan los estados que deben persistir. Se conserva el historial de cierres, reglas, pagos y acciones administrativas. El orden prioriza pruebas confiables, integridad de datos, cobros y vencimientos antes de agregar funciones de caja.
 
+
+**Estado consolidado en main (2026-12-05; antes de este cambio, commit `b4208a5`).** `SAFE-01` a `SAFE-15` están implementados y verificados según la bitácora; no se reabren salvo regresión. `SAFE-16` ya tiene implementados sus cambios funcionales y evidencia focalizada, pero sigue abierto solo por las verificaciones indicadas abajo. El rediseño del perfil de Administración está terminado y ya no es trabajo pendiente. Quedan `SAFE-17` a `SAFE-29`; su asignación, dependencias y reglas de integración están en «Reparto paralelo».
+
 ## Cómo ejecutar y retomar el plan
 
 1. Lee esta página en `main` y sincroniza tu rama con el remoto antes de empezar. Revisa `git status --short --branch` y `git log -10 --oneline`. Al reanudar, evita repetir cambios que otra persona ya integró. Si un hallazgo se resolvió antes de llegar a su paso, reproduce el criterio de aceptación y registra el commit que contiene la solución.
-2. Empieza en el primer paso pendiente. Cada paso tiene un resultado comprobable y los siguientes se ejecutan en orden. Si falta una dependencia externa, registra el bloqueo y el alcance exacto afectado en el progreso. Se puede avanzar en pruebas locales independientes dejando explícito qué falta para cerrar el paso.
+2. Trabaja en la persona y los pasos asignados en «Reparto paralelo». Empieza por un paso sin dependencias pendientes, coordina los contratos antes de cruzar dominios y respeta el orden indicado dentro de tu frente. Si falta un servicio externo, registra el bloqueo y su alcance; puedes avanzar en trabajo independiente dejando claro qué falta para cerrar.
 3. Añade una regresión para el fallo o registra un caso manual reproducible cuando la prueba automatizada existente ya ejerce el contrato. Ejecuta el caso antes y después del cambio. Usa una base desechable para cada batería que escribe datos o cambia migraciones. En la UI, prueba desde la ruta de entrada habitual y recarga después de guardar.
 4. Cierra cada paso con un commit en español que incluya el código, las pruebas y la actualización de su casilla y del registro de avance en este archivo. Usa el identificador como tráiler, por ejemplo `SAFE-Plan: SAFE-03`. Si hay que pausar dentro de un paso, guarda el trabajo coherente en la rama de trabajo, deja su casilla pendiente y escribe el siguiente archivo, acción y prueba concretos. Conserva los commits de otras personas.
 5. Para encontrar los commits de un paso, usa `git log --all --oneline --grep="SAFE-Plan: SAFE-03"`. El identificador se mantiene al hacer cherry-pick. El registro puede identificar un commit previo por su SHA. Para el commit que actualiza la misma línea basta el tráiler, que evita una referencia circular.
 
 ### Estado y bitácora
 
-Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las condiciones de su sección. Usa estados `En curso`, `Bloqueado` o `Verificado` en la bitácora. Añade una fila por cambio de estado y deja visibles las anteriores. Un paso con un componente local terminado y un servicio externo pendiente conserva ese desglose.
+Las casillas reflejan el estado actual: una casilla marcada significa que todos los criterios de esa sección se verificaron y quedó evidencia; conserva el historial aunque cambie el estado. Usa `En curso`, `Bloqueado` o `Verificado` en la bitácora. Añade una fila por cambio de estado y deja visibles las anteriores. Si un componente local termina mientras un servicio externo sigue pendiente, conserva ambos estados por separado.
 
 | Fecha | Paso y estado | Evidencia o referencia Git | Para continuar |
 |---|---|---|---|
@@ -37,7 +40,8 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-13` · Verificado | Ejecución integrada SAFE-13/14 en `safe_test`: generación, aplicabilidad, recordatorios, reconciliación y migraciones `0047/0048` con datos heredados, 9/9; backend 43 pruebas unitarias y `check.py --fast` 4/4. Frontend: 639 pruebas, TypeScript, lint, OpenAPI y build; dashboard y obligaciones Playwright 13/13. Se corrigió el ID de revisión `0049` para el límite de Alembic. `SAFE-Plan: SAFE-13`. | Iniciar `SAFE-14`. |
 | 2026-12-04 | `SAFE-14` · Verificado | Backend `check.py --fast` 4/4; integración SAFE-13/14 en `safe_test`, 9/9; frontend 639 pruebas, TypeScript, lint, OpenAPI y build; Playwright dashboard/obligaciones 13/13. Se probaron periodos distintos con el mismo vencimiento, conciliación de perfil, auditoría, idempotencia y desactivación del recordatorio retirado. `SAFE-Plan: SAFE-14`. | Iniciar `SAFE-15`. |
 | 2026-12-04 | `SAFE-15` · Verificado | En `safe_test`: backend `check.py` 7/7 y 869 pruebas; migraciones/integridad 20/20, regresiones de dashboard y limpieza demo 6/6. Frontend: Vitest 643, TypeScript, lint, OpenAPI y build; Playwright de obligaciones 10/10. Se validaron montos con y sin trazabilidad, estimaciones, periodo y recordatorios. `SAFE-Plan: SAFE-15`. | Iniciar `SAFE-16`. |
-| 2026-12-05 | `SAFE-16` · Punto seguro | Se implementaron snapshots y vigencia de parámetros laborales, cálculo de fondos de reserva desde el mes 13 para nuevas contrataciones, validación de fórmulas, resultados e historial paginado. Pasaron pruebas focalizadas de backend y frontend, estáticos y E2E; queda pendiente completar la suite frontend total y `backend/check.py` antes de cerrar la fase. | Reanudar verificación de `SAFE-16`; luego iniciar `SAFE-17`. |
+| 2026-12-05 | `SAFE-16` · Implementación completa; verificación pendiente | Cambios funcionales guardados en `main` (`SAFE-Plan: SAFE-16`): snapshots/vigencia de parámetros laborales, SBU 2026, fondos de reserva desde mes 13, validación de entradas/fórmulas, resultados y exportación/historial paginado. En `safe_test`: 9 pruebas focalizadas backend/migración; E2E simulador 1/1 (20 invariantes, cero errores/avisos); frontend focalizado 29/29; TypeScript, lint, OpenAPI y build aprobados en la ejecución registrada. No cierra toda la fase. | C repite TypeScript, lint y pruebas frontend en un entorno que complete la ejecución; ejecuta `backend/check.py` en `safe_test` y registra resultados. La suite frontend total anterior se interrumpió sin salida; no usar `safe_dev`. |
+| 2026-12-05 | Rediseño del perfil de Administración · Completado | El usuario confirma que el rediseño ya se realizó. No queda trabajo pendiente de rediseño; las correcciones administrativas nuevas están delimitadas en SAFE-23–26. | No reabrir el rediseño; validar solo SAFE-23–26 y la regresión SAFE-29. |
 
 ### Comprobaciones comunes
 
@@ -46,6 +50,65 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 - En `frontend/`, ejecuta `npx tsc -b`, `npm run lint` y `npx vitest run <rutas>` para el paso. Al cerrar una fase, usa `npm run test:run:ci` y `npm run build`. Si cambia el contrato de API, actualiza los tipos con `npm run api:generate` y ejecuta `npm run api:check`. Corre las pruebas de navegador pertinentes con `npm run test:e2e -- <archivo.spec.ts>` según la preparación del repositorio.
 - Registra cada resultado con el comando o la ruta, perfil, datos sintéticos, resultado observado y commit. Para temas y accesibilidad, anota ancho, tema y operación con teclado. Añade una captura redactada cuando explique una diferencia visual. El plan contiene ejemplos suficientes para reproducirlos sin acceso a los archivos temporales de la auditoría.
 - Las afirmaciones tributarias, laborales y contables necesitan referencia, vigencia y casos aprobados para los perfiles soportados. Mantén identificables los datos de Tour. Conserva alertas de incertidumbre, datos incompletos y estados de integración en la interfaz.
+
+## Reparto paralelo para tres personas
+
+El trabajo pendiente SAFE-17–28 se divide por dominio en cuatro pasos funcionales por persona, con una carga de implementación comparable. El cierre de verificaciones de SAFE-16 y la coordinación de SAFE-29 son tareas transversales de prueba, no pasos extra de implementación. Cada persona conserva los criterios completos en las secciones SAFE-16–29.
+
+### Reglas para evitar pérdida de cambios y conflictos
+
+1. **Base y ramas.** Después de integrar estos dos commits documentales, cada persona sincroniza `origin/main`, anota el SHA base y crea una rama propia desde ese punto. Usa una copia de trabajo distinta; no compartan directorio ni trabajen directamente en `main`. Ramas sugeridas: `codex/safe-a-colaborador-publico`, `codex/safe-b-avisos-admin-servicios` y `codex/safe-c-plan-admin-caja`.
+2. **Datos y ejecución.** Cada persona configura una base desechable propia en `SAFE_TEST_DATABASE_URL`, verifica la URL antes de cualquier prueba que escriba o limpie datos y nunca usa `safe_dev`. Usen cuentas ficticias. Las pruebas E2E que requieren el mismo servidor, puerto o cuenta se ejecutan secuencialmente.
+3. **Archivos compartidos.** Cada quien modifica solo su dominio y sus pruebas. C es el único responsable de registrar routers en `backend/app/main.py`, ordenar/crear revisiones Alembic y actualizar esta bitácora. A y B entregan routers/modelos y requisitos de esquema en sus ramas; C integra cada cambio de base uno por uno, verifica instalación nueva y actualización desde la revisión de `main`, y regenera una sola vez los tipos/OpenAPI compartidos. Así no hay migraciones concurrentes ni sobrescritura de archivos generados.
+4. **Contratos antes de cruces.** B entrega con SAFE-20 el contrato de evento: nombre, transición persistida que lo emite, destinatario, destino interno, preferencias/canales, idempotencia y reintentos. A y C lo consumen; nadie crea una cola alternativa. C entrega con SAFE-21 el contrato de plan: sin plan, onboarding simulado, prueba/real vigente, vencido/cancelado, permisos efectivos y acciones disponibles. A lo usa en SAFE-22 y B en SAFE-28. Registrar ejemplos de estados y commit en la bitácora.
+5. **Cierre de paso.** Añadir/ajustar regresiones, ejecutar comprobaciones comunes y pruebas E2E indicadas por el paso. Actualizar casilla y bitácora con commit, comandos, perfil, datos ficticios, resultado y limitaciones. Cada commit funcional lleva el tráiler `SAFE-Plan: SAFE-XX`; compilar por sí solo no basta para marcar verificado.
+6. **Integración serial.** C integra una rama a la vez, después de que su responsable la sincronice con `main` actualizado. Preservar commits ajenos y resolver conflictos manteniendo la intención de ambos cambios. Ejecutar controles del dominio tras cada integración. No iniciar SAFE-29 hasta que los pasos aplicables estén verificados o tengan un bloqueo externo concreto documentado.
+
+### Persona A — Colaborador y entrada pública
+
+**Pasos:** SAFE-17, SAFE-18, SAFE-19 y SAFE-22.
+
+**Alcance:** postulación; validación por paso; revisión y vuelta desde documentos legales; conservación temporal de datos/archivos; aprobación/rechazo; activación y recuperación local; perfil aprobado y editable; contacto persistido; CTAs públicos de registro, ingreso y planes. Aplicar todos los casos de esos pasos: formularios vacíos, archivos incorrectos, escáner indisponible, reintentos, tokens vencidos/usados y navegación móvil.
+
+**Archivos de referencia:** `frontend/src/components/PostulacionPage.tsx` y pruebas; páginas públicas de Privacidad, contacto, alta e ingreso y `frontend/src/routes/public.tsx`; `frontend/src/portal/colaborador/perfil/` y edición de cuenta; `backend/app/modules/professional_applications/`, identidad y perfil Colaborador; API de contacto persistido siguiendo la estructura existente.
+
+**Límites y orden:** A es dueño del ciclo identidad/postulación/perfil y rutas públicas; no modifica `backend/app/modules/notifications/` ni crea un buzón alternativo. Emite eventos usando el contrato de B y consume el plan de C; no implementa permisos de facturación. SAFE-17 puede comenzar ya; SAFE-18 consume eventos de B; SAFE-19 verifica la transferencia después de aprobación; SAFE-22 integra el CTA de planes una vez publicado SAFE-21.
+
+**Evidencia de cierre:** registrar y completar desde frontend postulaciones aprobadas y rechazadas, volver de Privacidad sin pérdida, recargar/editar perfil autorizado y recorrer contacto/contratación con y sin sesión. Repetir errores recuperables y confirmar rol/dashboard correctos. Ningún mensaje local afirma entrega externa.
+
+### Persona B — Avisos, operación administrativa, contenido e integraciones
+
+**Pasos:** SAFE-20, SAFE-25, SAFE-26 y SAFE-28.
+
+**Alcance:** contrato/preferencias/destinos/paginación de avisos; auditoría, incidencias y alertas de seguridad; publicación/consumo de tutoriales y comunicaciones; comprobación de correo/pagos por entorno. Cubrir eventos duplicados, fallos/reintentos, cursores/páginas intermedias, redacción de datos, recursos inválidos, audiencias, sandbox y ausencia de proveedores.
+
+**Archivos de referencia:** componentes topbar/bandeja/panel y ajustes Colaborador/Admin; vistas Admin de auditoría/incidencias/alertas y contenido/tutoriales; `backend/app/modules/notifications/`, operaciones administrativas y tutoriales; para SAFE-28, configuración y adaptadores de proveedor en `backend/app/core/config.py`, `backend/app/modules/billing/payment_gateway.py`, `payment_checkout.py` y `backend/app/modules/marketplace/payments.py`.
+
+**Límites y orden:** B es dueño del transporte, preferencias, avisos y contenido/operaciones administrativas. Define SAFE-20 para que A emita eventos; no cambia identidad/postulaciones de A. Usa entitlements de C. SAFE-28 no inicia cobros reales ni expone secretos: prueba solo entornos autorizados y, si faltan credenciales, registra el bloqueo y demuestra el comportamiento local/simulado. No cambia `entitlements.py` ni `subscriptions.py`, que pertenecen a C; si una prueba descubre allí un defecto, C lo corrige. SAFE-25 puede avanzar desde el inicio; SAFE-26/28 avanzan tras los contratos pertinentes.
+
+**Evidencia de cierre:** generar avisos desde transiciones guardadas de Empresa, Colaborador y Administración; confirmar destino incluso leído, preferencias, contador, paginación e idempotencia; publicar/consumir tutoriales por audiencia; probar local/sandbox sin afirmar entregas o cargos no observados.
+
+### Persona C — Simulador, plan, catálogos, métricas y caja
+
+**Pasos:** terminar verificación SAFE-16 y ejecutar SAFE-21, SAFE-23, SAFE-24 y SAFE-27.
+
+**Alcance:** cerrar solo las puertas pendientes del simulador; definir estado común de plan/permisos; persistir catálogos administrativos; corregir métricas comerciales; implementar caja ligera y trazable para MIPYMES. Aplicar criterios completos de las secciones correspondientes. El plan de onboarding sigue claramente simulado y no aparenta un cobro real.
+
+**Archivos de referencia:** simulador/parámetros laborales; `backend/app/modules/billing/entitlements.py` y `subscriptions.py`, onboarding Empresa y `frontend/src/portal/plan/`; módulos de catálogos/parámetros; métricas/dashboard/planes Admin; módulos financieros y futura vista de caja.
+
+**Límites y orden:** C es dueño de planes/entitlements, catálogos, métricas y caja; B conserva avisos, tutoriales y auditoría. C publica SAFE-21 para A/B. Mantiene separado saldo real, proyección y movimientos pendientes. SAFE-27 no inicia hasta cerrar SAFE-16 y definir cómo obligaciones llevan origen/certeza para no duplicar egresos.
+
+**Evidencia de cierre:** en `safe_test`, ejecutar `backend/check.py` y completar controles frontend SAFE-16; probar coherencia plan/permisos en Plan y Configuración; crear/editar/recargar catálogos; contrastar métricas con la cohorte manual SAFE-24; recorrer SAFE-27 con el ejemplo, pago parcial, atraso, corrección y obligación sin monto.
+
+### Dependencias y orden
+
+- **Inicio:** A empieza SAFE-17; B inicia SAFE-20 y acuerda contrato de avisos; C cierra SAFE-16 y publica contrato SAFE-21. B puede avanzar SAFE-25 en paralelo.
+- **Tras los contratos:** A avanza SAFE-18/19/22; B avanza SAFE-25/26/28; C avanza SAFE-21/23/24. SAFE-18 consume avisos; SAFE-22 consume el plan; SAFE-28 valida ese estado y proveedores.
+- **Fase final:** C inicia SAFE-27 tras cerrar SAFE-16. Cada responsable aporta evidencia a SAFE-29. Los defectos vuelven al dueño del paso; no se combinan arreglos de dominios distintos.
+
+### SAFE-29 compartido — regresión final
+
+SAFE-29 no es un cuarto frente de implementación. A entrega evidencia de público/Colaborador; B, de avisos, Administración operativa, contenido e integraciones; C, de Empresa, simulador, plan, catálogos, métricas y caja. C coordina la matriz completa y las puertas `frontend/e2e/`, `backend/tests/`, `backend/check.py`, `npm run test:run:ci`, TypeScript, lint, OpenAPI y build según «Comprobaciones comunes». Ejecutar los E2E secuencialmente con un servidor y una base por corrida. Registrar resultados y límites externos antes de marcar SAFE-29.
 
 ## Fase 1. Integridad y confiabilidad de las pruebas
 
@@ -460,7 +523,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 1. En una base nueva, registra una Empresa desde el frontend, recorre Tour, selecciona plan, vuelve a ingresar y registra empresa. Completa dos cierres, una corrección, indicadores, obligaciones, recordatorios, simulación, caja, reserva y configuración. Ejecuta también cuenta sin empresa, empresa sin datos y cuenta ya poblada.
 2. Postula un Colaborador con archivos ficticios, revísalo como Administrador, activa la cuenta, completa y publica el perfil, acepta y finaliza una cita, prueba rechazo y reembolso, y verifica reseñas, notificaciones, tutoriales y preferencias. Como Admin revisa usuarios y cierres de cuenta, catálogos, planes, contenido, incidencias, auditoría y seguridad con sus estados vacíos y poblados.
-3. Por cada superficie de la matriz, comprueba carga, error recuperable, vacío, éxito real, persistencia y acceso por el rol correspondiente cuando aplique. Recorre formularios, filtros, tablas densas, gráficos, errores, modales y detalles. Verifica tema claro y oscuro, escritorio y móvil a 390 px, foco visible, teclado, etiquetas y contraste de textos relevantes. Revalida cualquier parte aplicable de `PLAN_REDISENO_ADMINISTRADOR.md` sin deshacer mejoras posteriores. [W3C, WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+3. Por cada superficie de la matriz, comprueba carga, error recuperable, vacío, éxito real, persistencia y acceso por el rol correspondiente cuando aplique. Recorre formularios, filtros, tablas densas, gráficos, errores, modales y detalles. Verifica tema claro y oscuro, escritorio y móvil a 390 px, foco visible, teclado, etiquetas y contraste de textos relevantes. Revalida los criterios pendientes de Administración enumerados en SAFE-23–26 sin deshacer mejoras integradas. No reabre el rediseño completado. [W3C, WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 4. Ejecuta las puertas completas de ambos proyectos. Registra alcance y resultados por rol, limitaciones externas de SAFE-28, regresiones pendientes y responsable de cualquier bloqueo. Cierra los pasos únicamente con evidencia. Commit sugerido `test: verificar los flujos completos de los tres perfiles`.
 
 ## Matriz de trazabilidad
