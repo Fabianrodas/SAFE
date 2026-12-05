@@ -32,7 +32,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-09` · En curso | Iniciado desde `3ee0d75`; inspección del catálogo, su publicación, cálculo, historial y vistas. | Validar contratos y agregar regresiones antes de cambiar la implementación. |
 | 2026-12-04 | `SAFE-09` · Verificado | Backend `safe_test`: 774 pruebas, 7/7 controles; frontend: TypeScript, lint, OpenAPI, build y 601 pruebas; E2E de indicador sectorial 1 aprobado; `SAFE-Plan: SAFE-09`, commit `b7b92f5`. | Iniciar `SAFE-10`. |
 | 2026-12-04 | `SAFE-10` · Verificado | Frontend: 614 pruebas, TypeScript, lint, OpenAPI y build; onboarding Playwright 1 aprobado; backend `safe_test`: 774 pruebas; `SAFE-Plan: SAFE-10`, commit `3957bcb`. | Iniciar `SAFE-11`. |
-| 2026-12-04 | `SAFE-11` · En curso | Reglas compartidas de registro/edición y E2E escritorio/móvil implementados; DB de integración y upgrade de `0046` pendientes por falta de `safe_test`; commit `374e89f`. | Ejecutar las 18 integraciones y migración `0046` en una base desechable. |
+| 2026-12-04 | `SAFE-11` · Verificado | En `safe_test`: 18 integraciones de registro, catálogos y edición más upgrade/downgrade de `0046` con una empresa previa (19/19). Registro real de interfaz en escritorio y móvil: 2/2; TypeScript, lint y Vitest 639/639. Se corrigió el downgrade de restricciones con nombres heredados. `SAFE-Plan: SAFE-11`. | Iniciar `SAFE-12`. |
 | 2026-12-04 | `SAFE-12` · En curso | Flujo de borrador/revisión/publicación implementado; 30 pruebas unitarias, `check.py --fast` 4/4, frontend 631 pruebas y E2E admin aprobados. API de reglas y upgrade/downgrade de `0047` pendientes por falta de `safe_test`; commit `f85d4a4`. | Probar 0047 y reglas versionadas en `safe_test` antes de verificar el paso. |
 | 2026-12-04 | `SAFE-13` · En curso | 43 pruebas unitarias; frontend 636 pruebas, TypeScript, lint, OpenAPI y build; obligaciones Playwright 6/6; offline SQL `0047→0048` con UUID correcto; cinco pruebas API omitidas por falta de `safe_test`. | Aplicar `0048` y ejecutar generaciones, calendarios y recordatorios contra `safe_test`; no usar `safe_dev`. |
 
@@ -207,7 +207,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-11. Validar el perfil de Empresa en el paso correcto y con la fecha de Ecuador
 
-- [ ] Hacer consistente el registro y la edición de datos generales, fiscales y de contacto.
+- [x] Hacer consistente el registro y la edición de datos generales, fiscales y de contacto.
 
 **Hallazgos.** Un RUC con prefijo provincial `00` se guardó. Los controles dejan avanzar con plantilla negativa, fecha futura o correo incompleto. El error de correo aparece en inglés. A las 20:00 de Ecuador, un día que ya era corriente en UTC se aceptó como fecha de constitución futura local. Una sociedad elegible no puede registrar RIMPE Emprendedor, mientras que Negocio Popular se ofrece a sociedades antes de rechazarlas. La clasificación interna de tamaño solo usa empleados.
 
@@ -217,6 +217,8 @@ La primera integración reveló dos defectos de la migración: el identificador 
 2. Valida número entero mayor o igual a cero, correo y fecha antes de avanzar. Repite en el backend. Compara la fecha con el día de `America/Guayaquil` tanto al crear como al editar. Traduce errores del servidor a etiquetas de campo, enfoca el primer error y anuncia el resumen visible, conservando valores y el paso adecuado.
 3. Identifica el tamaño actual como una estimación por personal. Si esa clasificación alimenta reglas o comparaciones que requieren ventas, usa una clasificación separada con periodo, fuente y ventas anuales cuando estén disponibles. En las vistas, explica cuándo el dato de ventas falta. [INEC, tamaño por ventas y personal ocupado](https://www.ecuadorencifras.gob.ec/documentos/web-inec/Estadisticas_Economicas/Encuesta_Estructural_Empresarial/2024/2024_ENESEM_Boletin_tecnico.pdf#page=14)
 4. Valida empresa natural con cero empleados, sociedad RIMPE Emprendedor, sociedad Negocio Popular, duplicado, RUC de formato imposible y un caso justo después del cambio de fecha UTC. Repite el flujo de cuatro pasos en móvil y escritorio y comprueba el dashboard al finalizar. Commit sugerido `fix: validar el registro tributario y los datos de empresa por paso`.
+
+**Evidencia final (2026-12-04).** En PostgreSQL `safe_test` aprobaron las 18 integraciones de registro, edición y catálogos, incluida fecha de Ecuador, perfiles naturales y societarios, RIMPE, duplicados y RUC inválido. El upgrade de `0046` con una empresa previa preserva personal, tamaño, RUC y ventas ausentes; el downgrade preserva la empresa y el reupgrade restaura la fuente de clasificación. Las dos pruebas E2E completan los cuatro pasos y abren el dashboard tanto en escritorio como en móvil sin depender del correo. TypeScript, lint y Vitest (639/639) aprobaron en el checkpoint actual. La integración numérica compara ventas como `Decimal`, sin depender de ceros de representación.
 
 ## Fase 3. Vencimientos, montos y simulaciones
 

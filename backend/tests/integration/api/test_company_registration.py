@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date
+from decimal import Decimal
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -321,7 +322,7 @@ async def test_society_can_register_rimpe_emprendedor_and_size_uses_declared_sal
         company_id = body["id"]
         assert body["regimen_tributario"] == "RIMPE_EMPRENDEDOR"
         assert body["tamano_empresa"] == "PEQUENA"
-        assert body["ventas_anuales"] == "120000.00"
+        assert Decimal(body["ventas_anuales"]) == Decimal("120000.00")
         assert body["periodo_ventas_anuales"] == 2025
         assert body["fuente_clasificacion_tamano"] == "VENTAS_ANUALES_DECLARADAS"
         stored = (

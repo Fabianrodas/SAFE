@@ -82,9 +82,31 @@ def downgrade() -> None:
         """
     )
     op.execute("DELETE FROM public.tipo_contribuyente WHERE codigo='RIMPE_EMPRENDEDOR_SOCIEDAD'")
-    op.drop_constraint("ck_empresa_fuente_clasificacion_tamano", "empresa", schema="public")
-    op.drop_constraint("ck_empresa_ventas_periodo_juntos", "empresa", schema="public")
-    op.drop_constraint("ck_empresa_ventas_anuales_no_negativas", "empresa", schema="public")
+    bind = op.get_bind()
+    for constraint in (
+        "ck_empresa_fuente_clasificacion_tamano",
+        "ck_empresa_ventas_periodo_juntos",
+        "ck_empresa_ventas_anuales_no_negativas",
+    ):
+        # This revision's original create_check_constraint calls passed an
+        # already-prefixed name through the metadata convention, which added
+        # `ck_empresa_` again. Accept both forms so existing upgraded databases
+        # can still downgrade safely.
+        for existing_name in (constraint, f"ck_empresa_{constraint}"):
+            exists = bind.scalar(
+                sa.text(
+                    "SELECT EXISTS (SELECT 1 FROM pg_constraint "
+                    "WHERE conrelid='public.empresa'::regclass AND conname=:name)"
+                ),
+                {"name": existing_name},
+            )
+            if exists:
+                op.drop_constraint(
+                    op.f(existing_name),
+                    "empresa",
+                    type_="check",
+                    schema="public",
+                )
     op.drop_column("empresa", "fuente_clasificacion_tamano", schema="public")
     op.drop_column("empresa", "periodo_ventas_anuales", schema="public")
     op.drop_column("empresa", "ventas_anuales", schema="public")
