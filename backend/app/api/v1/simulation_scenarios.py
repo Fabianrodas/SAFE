@@ -1,11 +1,12 @@
 """Authenticated, entitlement-aware simulation scenario catalog."""
 
+from datetime import date
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StrictStr
 
 from app.api.v1.auth import require_current_session
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
@@ -56,9 +57,22 @@ class SimulationResultDefinition(BaseModel):
     orden_visualizacion: int
 
 
+class SimulationSystemParameter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    codigo: str
+    nombre: str
+    valor: StrictStr
+    unidad: str | None
+    fuente: str
+    vigente_desde: date | None
+    vigente_hasta: date | None
+
+
 class SimulationScenarioDetail(SimulationScenarioSummary):
     variables: list[SimulationVariable]
     resultados: list[SimulationResultDefinition]
+    parametros_sistema: list[SimulationSystemParameter]
 
 
 @router.get("", response_model=list[SimulationScenarioSummary])

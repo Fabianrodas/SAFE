@@ -20,6 +20,12 @@ from app.modules.admin.simulation_catalog_schemas import (
 )
 from app.modules.simulations.catalog import PUBLISHED_FILTER_SQL
 from app.modules.simulations.formulas import SimulationFormulaError, compile_formula
+from app.modules.simulations.parameters import (
+    RESERVE_FORMULA_CODE,
+    RESERVE_MONTHS_FORMULA_CODE,
+    SBU_FORMULA_CODE,
+    get_current_sbu,
+)
 
 _NUMERIC_INPUT_TYPES = frozenset({"NUMERO", "PORCENTAJE", "MONEDA"})
 _NUMERIC_RESULT_TYPES = frozenset({"NUMERO", "PORCENTAJE", "MONEDA"})
@@ -156,16 +162,47 @@ async def _references_are_supported(
 ) -> bool:
     if not references:
         return True
-    supported = set(
-        await session.scalars(
+    row = (
+        await session.execute(
             text(
-                "SELECT codigo FROM public.variable_escenario WHERE escenario_id=:id "
-                "AND activo AND tipo_dato::text = ANY(:types)"
+                "SELECT scenario.codigo AS scenario_code,variable.codigo,variable.obligatoria "
+                "FROM public.escenario_simulacion scenario "
+                "JOIN public.variable_escenario variable USING (escenario_id) "
+                "WHERE scenario.escenario_id=:id "
+                "AND variable.activo "
+                "AND variable.tipo_dato::text = ANY(:types)"
             ),
             {"id": scenario_id, "types": list(_NUMERIC_INPUT_TYPES)},
         )
+    ).mappings()
+    variables = list(row)
+    required = {str(item["codigo"]) for item in variables if item["obligatoria"]}
+    scenario_code = (
+        str(variables[0]["scenario_code"])
+        if variables
+        else str(
+            await session.scalar(
+                text("SELECT codigo FROM public.escenario_simulacion WHERE escenario_id=:id"),
+                {"id": scenario_id},
+            )
+            or ""
+        )
     )
-    return references <= supported
+    supported_system: set[str] = set()
+    if scenario_code == "CONTRATACION_PERSONAL":
+        supported_system = {
+            SBU_FORMULA_CODE,
+            RESERVE_FORMULA_CODE,
+            RESERVE_MONTHS_FORMULA_CODE,
+        }
+        reserve_refs = {RESERVE_FORMULA_CODE, RESERVE_MONTHS_FORMULA_CODE}
+        if references & reserve_refs and not reserve_refs <= references:
+            return False
+        if references & reserve_refs and not {"salarioMensual", "mesesSimular"} <= required:
+            return False
+        if SBU_FORMULA_CODE in references and await get_current_sbu(session) is None:
+            return False
+    return references <= required | supported_system
 
 
 async def _formula_is_valid(

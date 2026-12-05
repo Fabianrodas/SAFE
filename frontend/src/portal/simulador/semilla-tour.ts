@@ -13,6 +13,7 @@ export const ESCENARIOS_SIMULADOR_TOUR: SimulationScenarioSummary[] = [
 
 export const DETALLE_ESCENARIO_VENTAS_TOUR: SimulationScenarioDetail = {
   ...ESCENARIOS_SIMULADOR_TOUR[0]!,
+  parametros_sistema: [],
   variables: [
     {
       id: 'tour-variable-ingresos',

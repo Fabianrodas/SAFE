@@ -6,7 +6,6 @@ export const AYUDA_SIMULADOR = {
     mesesSimular: 'Define cuántos meses quieres incluir en la proyección.',
     costoReclutamiento: 'Incluye el gasto estimado para buscar y seleccionar a cada nueva persona.',
     otrosBeneficios: 'Suma otros beneficios mensuales que entregarás a cada persona, además del sueldo.',
-    porcentajeFondosReserva: 'Indica qué parte del sueldo se considera para el fondo de reserva, según tu caso.',
     ingresoAdicionalEsperado: 'Es el ingreso extra que esperas obtener gracias a las nuevas contrataciones.',
     mesesProductividadPlena: 'Estima cuántos meses tardará cada nueva persona en alcanzar su ritmo normal de trabajo.',
     ingresosMensualesBase: 'Registra las ventas mensuales actuales de tu actividad principal, sin incluir el IVA.',

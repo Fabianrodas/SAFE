@@ -9,11 +9,9 @@ import { periodoEsElegible } from '@/portal/financiero/formato'
 const SUGERENCIAS: Record<string, Record<string, number>> = {
   CONTRATACION_PERSONAL: {
     numeroContrataciones: 1,
-    salarioMensual: 460,
     mesesSimular: 12,
     costoReclutamiento: 300,
     otrosBeneficios: 0,
-    porcentajeFondosReserva: 0,
     ingresoAdicionalEsperado: 0,
     mesesProductividadPlena: 3,
   },
@@ -37,12 +35,14 @@ export function valoresIniciales(
   registroBase: RegistroFinanciero | undefined,
 ): Record<string, string> {
   const sugeridos: Record<string, number> = { ...(SUGERENCIAS[escenario.codigo] ?? {}) }
-  if (registroBase && registroBase.ingresosOperacionales > 0) {
+  if (registroBase && Number.isFinite(registroBase.ingresosOperacionales) && registroBase.ingresosOperacionales >= 0) {
     sugeridos.ingresosMensualesBase = registroBase.ingresosOperacionales
-    sugeridos.pctCostoVariable = Math.min(
-      100,
-      Math.max(0, Math.round((registroBase.costoVentas / registroBase.ingresosOperacionales) * 100)),
-    )
+    sugeridos.pctCostoVariable = registroBase.ingresosOperacionales === 0
+      ? 0
+      : Math.min(
+          100,
+          Math.max(0, Math.round((registroBase.costoVentas / registroBase.ingresosOperacionales) * 100)),
+        )
   }
   const valores: Record<string, string> = {}
   for (const variable of escenario.variables) {

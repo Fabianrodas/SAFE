@@ -376,6 +376,15 @@ async def test_invalid_inputs_and_formula_failures_leave_no_partial_simulation(
                 json={"scenario_id": str(scenario_id), "inputs": {"AMOUNT": 10, "DIVISOR": 0}},
                 headers={"X-CSRF-Token": csrf},
             )
+            invalid_financial_base = await client.post(
+                base_url,
+                json={
+                    "scenario_id": str(scenario_id),
+                    "inputs": {"AMOUNT": 10, "DIVISOR": 2},
+                    "registro_financiero_base_id": str(uuid4()),
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
             await db_session.execute(
                 text(
                     "UPDATE public.resultado_escenario SET formula='__import__(1)' "
@@ -393,6 +402,8 @@ async def test_invalid_inputs_and_formula_failures_leave_no_partial_simulation(
         assert out_of_bounds.json()["error"]["code"] == "SIMULATION_INPUT_INVALID"
         assert division_by_zero.status_code == 422
         assert division_by_zero.json()["error"]["code"] == "SIMULATION_FORMULA_INVALID"
+        assert invalid_financial_base.status_code == 422
+        assert invalid_financial_base.json()["error"]["code"] == "SIMULATION_BASE_RECORD_INVALID"
         assert unsafe_formula.status_code == 422
         assert unsafe_formula.json()["error"]["code"] == "SIMULATION_FORMULA_INVALID"
         assert await db_session.scalar(text("SELECT count(*) FROM public.simulacion")) == 0

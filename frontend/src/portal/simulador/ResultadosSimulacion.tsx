@@ -3,9 +3,11 @@ import { CalendarRange, Download, Info, TrendingDown, TrendingUp } from 'lucide-
 import type { CompanySimulation } from '@/api/public'
 import { Card } from '@/portal/components/Card'
 import { formatUSD } from '@/portal/financiero/formato'
+import { formatFecha } from '@/portal/obligaciones/formato'
 import { cn } from '@/lib/utils'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_SIMULADOR } from './ayudas-campos'
+import { ResultadosBarras } from './ResultadosBarras'
 
 type Resultado = CompanySimulation['results'][number]
 
@@ -23,14 +25,14 @@ function elegirPrincipal(results: Resultado[]): Resultado | undefined {
 }
 
 /** Parte del ingreso que se lleva el costo, solo si ambos existen y el ingreso es positivo. */
-function proporcionCosto(results: Resultado[]): { ingreso: Resultado; costo: Resultado; pct: number } | null {
+export function proporcionCosto(results: Resultado[]): { ingreso: Resultado; costo: Resultado; pct: number } | null {
   const ingreso = results.find((r) => r.codigo === 'INGRESO_ADICIONAL')
   const costo = results.find((r) => r.codigo === 'COSTO_TOTAL')
   if (!ingreso || !costo) return null
   const i = Number(ingreso.value)
   const c = Number(costo.value)
-  if (!Number.isFinite(i) || !Number.isFinite(c) || i <= 0 || c < 0) return null
-  return { ingreso, costo, pct: Math.min(100, (c / i) * 100) }
+  if (!Number.isFinite(i) || !Number.isFinite(c) || i <= 0 || c < 0 || c > i) return null
+  return { ingreso, costo, pct: (c / i) * 100 }
 }
 
 /** Meses que cubre la simulación, si el escenario los pide como entrada. */
@@ -196,10 +198,61 @@ export function ResultadosSimulacion({
               <span className="num font-display text-[48px] font-bold tracking-tight">{meses}</span>
               <span className="text-xl font-semibold text-white/85">{meses === 1 ? 'mes' : 'meses'}</span>
             </p>
-            <p className="text-[13px] text-white/75">Todos los montos cubren este periodo.</p>
+            <p className="text-[13px] text-white/75">Los montos con «total» acumulan este periodo; los valores mensuales se muestran por mes.</p>
           </Card>
         )}
       </div>
+
+      <ResultadosBarras simulacion={simulacion} />
+
+      {simulacion.parametros_sistema.length > 0 ? (
+        <Card as="section" padding="lg">
+          <h2 className="text-lg font-semibold">Parámetros vigentes usados</h2>
+          <ul className="mt-3 flex flex-col gap-3">
+            {simulacion.parametros_sistema.map((parametro) => (
+              <li key={parametro.codigo} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 pb-3 last:border-0 last:pb-0">
+                <div>
+                  <p className="text-sm font-semibold text-ink-900">{parametro.nombre}</p>
+                  <p className="text-xs text-ink-500">
+                    {parametro.codigo === 'MESES_FONDO_RESERVA'
+                      ? 'Se aplica después de los primeros 12 meses de trabajo.'
+                      : parametro.codigo === 'FONDO_RESERVA_PCT'
+                        ? 'Tasa legal usada para los meses que corresponden.'
+                        : parametro.vigente_desde
+                      ? `Vigente del ${parametro.vigente_desde}${parametro.vigente_hasta ? ` al ${parametro.vigente_hasta}` : ''}`
+                      : 'Regla aplicada al escenario'}
+                  </p>
+                </div>
+                <span className="num font-semibold text-ink-900">
+                  {parametro.codigo === 'SBU_VIGENTE'
+                    ? formatUSD(Number(parametro.valor))
+                    : parametro.codigo === 'MESES_FONDO_RESERVA'
+                      ? `${Number(parametro.valor)} meses`
+                      : `${Number(parametro.valor).toFixed(2)}${parametro.unidad ?? ''}`}
+                </span>
+                <a href={parametro.fuente} target="_blank" rel="noreferrer" className="text-xs font-semibold text-navy-700 underline">
+                  Ver fuente oficial
+                </a>
+              </li>
+            ))}
+          </ul>
+          {simulacion.codigo_escenario === 'CONTRATACION_PERSONAL' && (
+            <p role="note" className="mt-3 rounded-lg bg-surface px-3 py-2 text-xs leading-relaxed text-ink-600">
+              Se mantiene el sueldo básico vigente al ejecutar la simulación durante todo el periodo; SAFE no anticipa cambios futuros ni mínimos sectoriales.
+            </p>
+          )}
+        </Card>
+      ) : simulacion.codigo_escenario === 'CONTRATACION_PERSONAL' ? (
+        <p role="note" className="rounded-lg border border-amber-brand/30 bg-amber-brand/8 p-3 text-sm text-ink-700">
+          Esta simulación anterior no guardó los parámetros normativos utilizados; consérvala solo como referencia histórica.
+        </p>
+      ) : null}
+
+      {simulacion.base_financiera && (
+        <p role="note" className="rounded-lg border border-line bg-surface p-3 text-sm text-ink-700">
+          Los valores iniciales de esta simulación se sugirieron con el cierre de {formatFecha(simulacion.base_financiera.periodo)} (versión {simulacion.base_financiera.version}).
+        </p>
+      )}
 
       {secundarios.length > 0 && (
         <div

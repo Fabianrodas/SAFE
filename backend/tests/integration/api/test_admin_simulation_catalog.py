@@ -177,7 +177,7 @@ async def test_admin_can_manage_draft_and_publish_only_valid_scenarios(
                 "unidad": "USD",
                 "valor_minimo": "0",
                 "valor_maximo": "1000",
-                "obligatoria": True,
+                "obligatoria": False,
                 "orden_visualizacion": 1,
                 "activo": True,
             }
@@ -209,8 +209,27 @@ async def test_admin_can_manage_draft_and_publish_only_valid_scenarios(
             result = await admin.post(f"{_CATALOG}/results", json=result_payload, headers=headers)
             assert result.status_code == 201, result.text
             result_id = UUID(result.json()["id"])
-            assert result.json()["formula_validada"] is True
+            assert result.json()["formula_validada"] is False
             assert result.json()["version_formula"] == 1
+            optional_publish = await admin.put(
+                f"{_CATALOG}/scenarios/{scenario_id}",
+                json=scenario_payload | {"activo": True},
+                headers=headers,
+            )
+            assert optional_publish.status_code == 409
+
+            required_variable = await admin.put(
+                f"{_CATALOG}/variables/{variable_id}",
+                json=variable_payload | {"obligatoria": True},
+                headers=headers,
+            )
+            assert required_variable.status_code == 200, required_variable.text
+            assert required_variable.json()["obligatoria"] is True
+            validated_result = await admin.put(
+                f"{_CATALOG}/results/{result_id}", json=result_payload, headers=headers
+            )
+            assert validated_result.status_code == 200
+            assert validated_result.json()["formula_validada"] is True
             client_owned_validation = await admin.put(
                 f"{_CATALOG}/results/{result_id}",
                 json=result_payload | {"formula_validada": True},

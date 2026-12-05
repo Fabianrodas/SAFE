@@ -11610,6 +11610,18 @@
             "title": "Inputs",
             "type": "object"
           },
+          "registro_financiero_base_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registro Financiero Base Id"
+          },
           "scenario_id": {
             "format": "uuid",
             "title": "Scenario Id",
@@ -11621,6 +11633,27 @@
           "inputs"
         ],
         "title": "SimulationCreateRequest",
+        "type": "object"
+      },
+      "SimulationFinancialBase": {
+        "additionalProperties": false,
+        "properties": {
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "periodo",
+          "version"
+        ],
+        "title": "SimulationFinancialBase",
         "type": "object"
       },
       "SimulationHistoryPage": {
@@ -11739,6 +11772,16 @@
       "SimulationResponse": {
         "additionalProperties": false,
         "properties": {
+          "base_financiera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimulationFinancialBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "baseline_comparison": {
             "title": "Baseline Comparison",
             "type": "null"
@@ -11802,6 +11845,13 @@
             "title": "Nombre Escenario",
             "type": "string"
           },
+          "parametros_sistema": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationSystemParameterSnapshot"
+            },
+            "title": "Parametros Sistema",
+            "type": "array"
+          },
           "results": {
             "items": {
               "$ref": "#/components/schemas/SimulationResultSnapshot"
@@ -11821,6 +11871,8 @@
           "completed_at",
           "inputs",
           "results",
+          "parametros_sistema",
+          "base_financiera",
           "baseline_comparison_status",
           "baseline_comparison",
           "disclaimer"
@@ -12010,6 +12062,13 @@
             "title": "Nombre",
             "type": "string"
           },
+          "parametros_sistema": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationSystemParameter"
+            },
+            "title": "Parametros Sistema",
+            "type": "array"
+          },
           "resultados": {
             "items": {
               "$ref": "#/components/schemas/SimulationResultDefinition"
@@ -12033,7 +12092,8 @@
           "descripcion",
           "estado_publicacion",
           "variables",
-          "resultados"
+          "resultados",
+          "parametros_sistema"
         ],
         "title": "SimulationScenarioDetail",
         "type": "object"
@@ -12083,6 +12143,140 @@
           "estado_publicacion"
         ],
         "title": "SimulationScenarioSummary",
+        "type": "object"
+      },
+      "SimulationSystemParameter": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "fuente": {
+            "title": "Fuente",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          },
+          "vigente_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Desde"
+          },
+          "vigente_hasta": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Hasta"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "valor",
+          "unidad",
+          "fuente",
+          "vigente_desde",
+          "vigente_hasta"
+        ],
+        "title": "SimulationSystemParameter",
+        "type": "object"
+      },
+      "SimulationSystemParameterSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "fuente": {
+            "title": "Fuente",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          },
+          "vigente_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Desde"
+          },
+          "vigente_hasta": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Hasta"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "valor",
+          "unidad",
+          "fuente",
+          "vigente_desde",
+          "vigente_hasta"
+        ],
+        "title": "SimulationSystemParameterSnapshot",
         "type": "object"
       },
       "SimulationVariable": {

@@ -9,12 +9,14 @@ import {
   getSimulationScenarios,
   runCompanySimulation,
   type CompanySimulation,
+  type CompanySimulationPage,
   type SimulationScenarioDetail,
   type SimulationScenarioSummary,
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
+import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import type { RegistroFinanciero } from '@/portal/types'
 import { ResultadosSimulacion } from './ResultadosSimulacion'
@@ -53,6 +55,7 @@ function validar(
     const numero = Number(texto)
     const minimo = variable.valor_minimo === null ? null : Number(variable.valor_minimo)
     const maximo = variable.valor_maximo === null ? null : Number(variable.valor_maximo)
+    if (texto === '' && !variable.obligatoria) continue
     if (texto === '' || !Number.isFinite(numero)) {
       errores[variable.codigo] = 'Ingresa un número.'
     } else if ((minimo !== null && numero < minimo) || (maximo !== null && numero > maximo)) {
@@ -85,13 +88,18 @@ export function SimuladorScreen() {
   const [ejecutando, setEjecutando] = useState(false)
   const [resultado, setResultado] = useState<CompanySimulation | null>(null)
   const [registroBase, setRegistroBase] = useState<RegistroFinanciero | undefined>(undefined)
-  const [historial, setHistorial] = useState<CompanySimulation[] | null>(null)
+  const [registroBaseCargando, setRegistroBaseCargando] = useState(true)
+  const [registroBaseError, setRegistroBaseError] = useState('')
+  const [registroBaseIntento, setRegistroBaseIntento] = useState(0)
+  const [baseUsadaId, setBaseUsadaId] = useState<string | undefined>(undefined)
+  const [historial, setHistorial] = useState<CompanySimulationPage | null>(null)
+  const [paginaHistorial, setPaginaHistorial] = useState(1)
   const [errorHistorial, setErrorHistorial] = useState('')
 
   useEffect(() => {
     if (isReadOnlyTour) {
       setCatalogo({ estado: 'listo', escenarios: ESCENARIOS_SIMULADOR_TOUR })
-      setHistorial([])
+      setHistorial({ items: [], total: 0, page: 1, page_size: 10 })
       setErrorHistorial('')
       return
     }
@@ -110,29 +118,42 @@ export function SimuladorScreen() {
     return () => { vigente = false }
   }, [habilitado, isReadOnlyTour, catalogoIntento])
 
-  const cargarHistorial = useCallback(() => {
+  const cargarHistorial = useCallback((page: number) => {
     if (!habilitado) return () => {}
     let vigente = true
-    getCompanySimulations(empresaActiva.id, 1, 10)
-      .then((pagina) => { if (vigente) { setHistorial(pagina.items); setErrorHistorial('') } })
+    setHistorial(null)
+    setErrorHistorial('')
+    getCompanySimulations(empresaActiva.id, page, 10)
+      .then((response) => { if (vigente) { setHistorial(response); setErrorHistorial('') } })
       .catch((error: unknown) => {
         if (vigente) setErrorHistorial(mensajeDe(error, 'No pudimos cargar el historial.'))
       })
     return () => { vigente = false }
   }, [habilitado, empresaActiva.id])
 
-  useEffect(() => cargarHistorial(), [cargarHistorial])
+  useEffect(() => cargarHistorial(paginaHistorial), [cargarHistorial, paginaHistorial])
 
   useEffect(() => {
     if (!habilitado) return
     let vigente = true
+    setRegistroBaseCargando(true)
     getMyFinancialRecords()
       .then((registros) => {
-        if (vigente) setRegistroBase(ultimoRegistroVigente(registros.map(registroDesdeBorrador)))
+        if (vigente) {
+          setRegistroBase(ultimoRegistroVigente(registros.map(registroDesdeBorrador)))
+          setRegistroBaseError('')
+          setRegistroBaseCargando(false)
+        }
       })
-      .catch(() => { if (vigente) setRegistroBase(undefined) })
+      .catch(() => {
+        if (vigente) {
+          setRegistroBase(undefined)
+          setRegistroBaseError('No pudimos revisar tus cierres financieros. Inténtalo de nuevo para usar el simulador con una base confiable.')
+          setRegistroBaseCargando(false)
+        }
+      })
     return () => { vigente = false }
-  }, [habilitado, empresaActiva.id])
+  }, [habilitado, empresaActiva.id, registroBaseIntento])
 
   // Cambiar de empresa reinicia el asistente: el resultado pertenece a la anterior.
   useEffect(() => {
@@ -140,9 +161,12 @@ export function SimuladorScreen() {
     setEscenario(null)
     setResultado(null)
     setErrorAccion('')
+    setBaseUsadaId(undefined)
+    setPaginaHistorial(1)
   }, [empresaActiva.id])
 
   const seleccionar = async (resumen: SimulationScenarioSummary) => {
+    if ((registroBaseCargando || registroBaseError) && !isReadOnlyTour) return
     setCargandoEscenario(true)
     setErrorAccion('')
     if (isReadOnlyTour && resumen.id === DETALLE_ESCENARIO_VENTAS_TOUR.id) {
@@ -158,6 +182,13 @@ export function SimuladorScreen() {
       const detalle = await getSimulationScenario(resumen.id)
       setEscenario(detalle)
       setValores(valoresIniciales(detalle, registroBase))
+      setBaseUsadaId(
+        registroBase && detalle.variables.some((variable) => (
+          variable.codigo === 'ingresosMensualesBase' || variable.codigo === 'pctCostoVariable'
+        ))
+          ? registroBase.id
+          : undefined,
+      )
       setErroresCampo({})
       setResultado(null)
       setStep(2)
@@ -179,10 +210,13 @@ export function SimuladorScreen() {
     setErrorAccion('')
     setEjecutando(true)
     try {
-      const ejecutada = await runCompanySimulation(empresaActiva.id, escenario.id, validacion.entradas)
+      const ejecutada = baseUsadaId
+        ? await runCompanySimulation(empresaActiva.id, escenario.id, validacion.entradas, baseUsadaId)
+        : await runCompanySimulation(empresaActiva.id, escenario.id, validacion.entradas)
       setResultado(ejecutada)
       setStep(3)
-      cargarHistorial()
+      if (paginaHistorial === 1) void cargarHistorial(1)
+      else setPaginaHistorial(1)
     } catch (error) {
       setErrorAccion(
         error instanceof ApiRequestError && error.code === 'PLAN_LIMIT_REACHED'
@@ -198,6 +232,7 @@ export function SimuladorScreen() {
     setEscenario(null)
     setResultado(null)
     setErrorAccion('')
+    setBaseUsadaId(undefined)
     setStep(1)
   }
 
@@ -268,6 +303,27 @@ export function SimuladorScreen() {
             <Card as="section" className="p-5">
               <h2 className="text-lg font-semibold">1. Escenario</h2>
               <p className="mt-1.5 text-[13.5px] text-ink-700">Selecciona el tipo de escenario que deseas simular.</p>
+              {registroBaseCargando && !isReadOnlyTour && (
+                <p role="status" className="mt-3 text-sm text-ink-500">
+                  Esperando el último cierre financiero para sugerir valores correctos…
+                </p>
+              )}
+              {registroBaseError && !isReadOnlyTour && (
+                <p role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-sm text-red-700">
+                  <span>{registroBaseError}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegistroBaseError('')
+                      setRegistroBaseCargando(true)
+                      setRegistroBaseIntento((intento) => intento + 1)
+                    }}
+                    className="min-h-9 rounded-lg border border-line bg-card px-3 font-semibold text-navy-700"
+                  >
+                    Reintentar
+                  </button>
+                </p>
+              )}
               {catalogo.estado === 'cargando' && (
                 <p role="status" className="mt-4 text-sm text-ink-600">Cargando escenarios…</p>
               )}
@@ -304,7 +360,7 @@ export function SimuladorScreen() {
                       <button
                         key={e.id}
                         type="button"
-                        disabled={cargandoEscenario}
+                        disabled={cargandoEscenario || (!isReadOnlyTour && (registroBaseCargando || Boolean(registroBaseError)))}
                         onClick={() => void seleccionar(e)}
                         className="flex flex-col items-center gap-3 card-lift rounded-xl border border-line bg-card p-5 text-center hover:border-navy-600 disabled:cursor-wait"
                       >
@@ -332,10 +388,10 @@ export function SimuladorScreen() {
                   <p role="alert" className="text-sm text-red-700">{errorHistorial}</p>
                 ) : historial === null ? (
                   <p role="status" className="py-6 text-center text-[13px] text-ink-500">Cargando historial…</p>
-                ) : historial.length === 0 ? (
+                ) : historial.items.length === 0 ? (
                   <p className="py-6 text-center text-[13px] text-ink-500">Todavía no has ejecutado ninguna simulación.</p>
                 ) : (
-                  historial.map((s) => (
+                  historial.items.map((s) => (
                     <div key={s.id} className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line/70 p-3">
                       <div className="min-w-0 flex-1 basis-[200px]">
                         <p className="text-[13.5px] font-semibold">{s.nombre_escenario}</p>
@@ -354,6 +410,30 @@ export function SimuladorScreen() {
                   ))
                 )}
               </div>
+              {!isReadOnlyTour && historial && historial.total > historial.page_size && (
+                <nav aria-label="Paginación del historial" className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+                  <button
+                    type="button"
+                    disabled={historial.page <= 1}
+                    onClick={() => setPaginaHistorial((page) => Math.max(1, page - 1))}
+                    className="min-h-9 rounded-lg border border-line bg-card px-3 text-xs font-semibold disabled:opacity-50"
+                  >
+                    Página anterior
+                  </button>
+                  <span className="text-xs text-ink-500">
+                    Página {historial.page} de {Math.ceil(historial.total / historial.page_size)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Siguiente página del historial"
+                    disabled={historial.page >= Math.ceil(historial.total / historial.page_size)}
+                    onClick={() => setPaginaHistorial((page) => page + 1)}
+                    className="min-h-9 rounded-lg border border-line bg-card px-3 text-xs font-semibold disabled:opacity-50"
+                  >
+                    Página siguiente
+                  </button>
+                </nav>
+              )}
             </Card>
           )}
 
@@ -362,6 +442,26 @@ export function SimuladorScreen() {
               <Card as="section" className="p-5">
                 <h2 className="text-lg font-semibold">2. Variables</h2>
                 <p className="mt-1.5 text-[13.5px] text-ink-700">Completa la información requerida para tu simulación.</p>
+                {escenario.parametros_sistema.map((parametro) => (
+                  <p key={parametro.codigo} role="note" className="mt-3 rounded-lg border border-navy-200 bg-navy-50 px-3 py-2 text-xs text-ink-700">
+                    {parametro.nombre}: {parametro.codigo === 'SBU_VIGENTE' ? formatUSD(Number(parametro.valor)) : `${parametro.valor}${parametro.unidad ?? ''}`}
+                    {parametro.vigente_desde && ` · Vigente del ${parametro.vigente_desde}${parametro.vigente_hasta ? ` al ${parametro.vigente_hasta}` : ''}`}
+                    {' · '}
+                    <a href={parametro.fuente} target="_blank" rel="noreferrer" className="font-semibold underline">Ver fuente</a>
+                  </p>
+                ))}
+                {escenario.codigo === 'CONTRATACION_PERSONAL' && !escenario.parametros_sistema.some((p) => p.codigo === 'SBU_VIGENTE') && (
+                  <p role="alert" className="mt-3 text-sm text-red-700">
+                    No hay un salario básico vigente y verificado. Este escenario no está disponible hasta que SAFE publique ese dato.
+                  </p>
+                )}
+                {registroBaseCargando && !isReadOnlyTour ? (
+                  <p role="status" className="mt-3 text-sm text-ink-500">Esperando el último cierre financiero antes de sugerir valores…</p>
+                ) : baseUsadaId && registroBase ? (
+                  <p role="status" className="mt-3 text-sm text-ink-500">
+                    Los valores iniciales se basan en el cierre de {formatFecha(registroBase.periodo)} (versión {registroBase.version}). Puedes cambiarlos antes de ejecutar.
+                  </p>
+                ) : null}
                 <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
                   {escenario.variables.map((v) => (
                     <div key={v.codigo} className="min-w-0">
@@ -399,7 +499,7 @@ export function SimuladorScreen() {
                   <button
                     type="button"
                     onClick={() => void ejecutar()}
-                    disabled={ejecutando || isReadOnlyTour}
+                    disabled={ejecutando || isReadOnlyTour || (escenario.codigo === 'CONTRATACION_PERSONAL' && !escenario.parametros_sistema.some((p) => p.codigo === 'SBU_VIGENTE'))}
                     className="min-h-11 rounded-lg bg-navy-600 px-4.5 text-sm font-semibold text-white disabled:opacity-60"
                   >
                     {isReadOnlyTour ? 'Ejecución no disponible en modo Tour' : ejecutando ? 'Ejecutando…' : 'Ejecutar simulación'}

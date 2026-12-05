@@ -2356,10 +2356,18 @@ export function runCompanySimulation(
   companyId: string,
   scenarioId: string,
   inputs: Record<string, number>,
+  financialBaseRecordId?: string,
 ): Promise<CompanySimulation> {
   return getCompanyOpenApiResponse(() => apiClient.POST(
     '/api/v1/companies/{company_id}/simulations',
-    { params: { path: { company_id: companyId } }, body: { scenario_id: scenarioId, inputs } },
+    {
+      params: { path: { company_id: companyId } },
+      body: {
+        scenario_id: scenarioId,
+        inputs,
+        ...(financialBaseRecordId ? { registro_financiero_base_id: financialBaseRecordId } : {}),
+      },
+    },
   ))
 }
 

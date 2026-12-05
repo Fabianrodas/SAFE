@@ -6750,11 +6750,23 @@ export interface components {
             inputs: {
                 [key: string]: number | string;
             };
+            /** Registro Financiero Base Id */
+            registro_financiero_base_id?: string | null;
             /**
              * Scenario Id
              * Format: uuid
              */
             scenario_id: string;
+        };
+        /** SimulationFinancialBase */
+        SimulationFinancialBase: {
+            /**
+             * Periodo
+             * Format: date
+             */
+            periodo: string;
+            /** Version */
+            version: number;
         };
         /** SimulationHistoryPage */
         SimulationHistoryPage: {
@@ -6796,6 +6808,7 @@ export interface components {
         };
         /** SimulationResponse */
         SimulationResponse: {
+            base_financiera: components["schemas"]["SimulationFinancialBase"] | null;
             /** Baseline Comparison */
             baseline_comparison: null;
             /**
@@ -6841,6 +6854,8 @@ export interface components {
             inputs: components["schemas"]["SimulationInputSnapshot"][];
             /** Nombre Escenario */
             nombre_escenario: string;
+            /** Parametros Sistema */
+            parametros_sistema: components["schemas"]["SimulationSystemParameterSnapshot"][];
             /** Results */
             results: components["schemas"]["SimulationResultSnapshot"][];
         };
@@ -6916,6 +6931,8 @@ export interface components {
             id: string;
             /** Nombre */
             nombre: string;
+            /** Parametros Sistema */
+            parametros_sistema: components["schemas"]["SimulationSystemParameter"][];
             /** Resultados */
             resultados: components["schemas"]["SimulationResultDefinition"][];
             /** Variables */
@@ -6938,6 +6955,40 @@ export interface components {
             id: string;
             /** Nombre */
             nombre: string;
+        };
+        /** SimulationSystemParameter */
+        SimulationSystemParameter: {
+            /** Codigo */
+            codigo: string;
+            /** Fuente */
+            fuente: string;
+            /** Nombre */
+            nombre: string;
+            /** Unidad */
+            unidad: string | null;
+            /** Valor */
+            valor: string;
+            /** Vigente Desde */
+            vigente_desde: string | null;
+            /** Vigente Hasta */
+            vigente_hasta: string | null;
+        };
+        /** SimulationSystemParameterSnapshot */
+        SimulationSystemParameterSnapshot: {
+            /** Codigo */
+            codigo: string;
+            /** Fuente */
+            fuente: string;
+            /** Nombre */
+            nombre: string;
+            /** Unidad */
+            unidad: string | null;
+            /** Valor */
+            valor: string;
+            /** Vigente Desde */
+            vigente_desde: string | null;
+            /** Vigente Hasta */
+            vigente_hasta: string | null;
         };
         /** SimulationVariable */
         SimulationVariable: {

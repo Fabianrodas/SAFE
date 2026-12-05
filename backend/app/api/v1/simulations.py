@@ -1,6 +1,6 @@
 """Company-owned simulation execution and immutable history endpoints."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -29,6 +29,7 @@ class SimulationCreateRequest(BaseModel):
 
     scenario_id: UUID
     inputs: dict[StrictStr, Decimal] = Field(max_length=100)
+    registro_financiero_base_id: UUID | None = None
 
     @field_validator("inputs", mode="before")
     @classmethod
@@ -75,6 +76,25 @@ class SimulationResultSnapshot(BaseModel):
     recomendacion: None
 
 
+class SimulationSystemParameterSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    codigo: str
+    nombre: str
+    valor: StrictStr
+    unidad: str | None
+    fuente: str
+    vigente_desde: date | None
+    vigente_hasta: date | None
+
+
+class SimulationFinancialBase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    periodo: date
+    version: int = Field(ge=1)
+
+
 class SimulationResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -88,6 +108,8 @@ class SimulationResponse(BaseModel):
     completed_at: datetime
     inputs: list[SimulationInputSnapshot]
     results: list[SimulationResultSnapshot]
+    parametros_sistema: list[SimulationSystemParameterSnapshot]
+    base_financiera: SimulationFinancialBase | None
     baseline_comparison_status: Literal["NOT_CONFIGURED"]
     baseline_comparison: None
     disclaimer: str
@@ -112,6 +134,7 @@ async def create_company_simulation(
         company_id,
         payload.scenario_id,
         payload.inputs,
+        registro_financiero_base_id=payload.registro_financiero_base_id,
     )
     response = SimulationResponse.model_validate(result)
     await uow.commit()

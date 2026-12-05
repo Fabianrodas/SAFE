@@ -1,5 +1,6 @@
 """Read-only simulation scenarios whose configuration is safe to publish."""
 
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -7,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ForbiddenError, NotFoundError
 from app.modules.billing.entitlements import get_entitlements
+from app.modules.simulations.parameters import get_current_sbu, public_parameter
 
 _SUPPORTED_INPUT_TYPES = ("NUMERO", "PORCENTAJE", "MONEDA")
 
@@ -118,6 +120,11 @@ async def get_published_scenario(
             {"id": scenario_id},
         )
     ).mappings()
+    parameter: dict[str, object] | None = None
+    if scenario["codigo"] == "CONTRATACION_PERSONAL":
+        current_sbu = await get_current_sbu(session)
+        if current_sbu is not None:
+            parameter = public_parameter(current_sbu)
     results = (
         await session.execute(
             text(
@@ -129,6 +136,29 @@ async def get_published_scenario(
             {"id": scenario_id},
         )
     ).mappings()
+    serialized_variables = [
+        {
+            "id": row["variable_escenario_id"],
+            "codigo": row["codigo"],
+            "nombre": row["nombre"],
+            "descripcion": row["descripcion"],
+            "tipo_dato": row["tipo_dato"],
+            "unidad": row["unidad"],
+            "valor_minimo": row["valor_minimo"],
+            "valor_maximo": row["valor_maximo"],
+            "obligatoria": row["obligatoria"],
+            "orden_visualizacion": row["orden_visualizacion"],
+        }
+        for row in variables
+    ]
+    if parameter is not None:
+        salary = next(
+            (item for item in serialized_variables if item["codigo"] == "salarioMensual"), None
+        )
+        if salary is not None:
+            salary["valor_minimo"] = max(
+                Decimal(str(salary["valor_minimo"] or 0)), Decimal(str(parameter["valor"]))
+            )
     return {
         "id": scenario["escenario_id"],
         "codigo": scenario["codigo"],
@@ -136,21 +166,8 @@ async def get_published_scenario(
         "categoria": scenario["categoria"],
         "descripcion": scenario["descripcion"],
         "estado_publicacion": "PUBLICADO",
-        "variables": [
-            {
-                "id": row["variable_escenario_id"],
-                "codigo": row["codigo"],
-                "nombre": row["nombre"],
-                "descripcion": row["descripcion"],
-                "tipo_dato": row["tipo_dato"],
-                "unidad": row["unidad"],
-                "valor_minimo": row["valor_minimo"],
-                "valor_maximo": row["valor_maximo"],
-                "obligatoria": row["obligatoria"],
-                "orden_visualizacion": row["orden_visualizacion"],
-            }
-            for row in variables
-        ],
+        "variables": serialized_variables,
+        "parametros_sistema": [parameter] if parameter is not None else [],
         "resultados": [
             {
                 "id": row["resultado_escenario_id"],

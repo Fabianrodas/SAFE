@@ -9,6 +9,7 @@ import {
   getSimulationScenarios,
   runCompanySimulation,
   type CompanySimulation,
+  type CompanySimulationPage,
   type SimulationScenarioDetail,
 } from '@/api/public'
 
@@ -41,6 +42,7 @@ const ventas: SimulationScenarioDetail = {
   categoria: 'FINANCIERO',
   descripcion: 'Proyecta el impacto de un incremento sostenido en ventas.',
   estado_publicacion: 'PUBLICADO',
+  parametros_sistema: [],
   variables: [
     { id: 'v1', codigo: 'ingresosMensualesBase', nombre: 'Ingresos mensuales actuales', descripcion: null, tipo_dato: 'MONEDA', unidad: 'USD', valor_minimo: '0', valor_maximo: null, obligatoria: true, orden_visualizacion: 1 },
     { id: 'v2', codigo: 'incrementoPct', nombre: '% de incremento mensual de ventas', descripcion: null, tipo_dato: 'PORCENTAJE', unidad: '%', valor_minimo: '0', valor_maximo: '50', obligatoria: true, orden_visualizacion: 2 },
@@ -64,6 +66,8 @@ const resultado: CompanySimulation = {
   ],
   baseline_comparison_status: 'NOT_CONFIGURED',
   baseline_comparison: null,
+  parametros_sistema: [],
+  base_financiera: null,
   disclaimer: 'Resultado informativo; no sustituye asesoría profesional.',
 } as unknown as CompanySimulation
 
@@ -86,7 +90,7 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     portal.loading = false
     vi.mocked(getSimulationScenarios).mockResolvedValue([ventas])
     vi.mocked(getSimulationScenario).mockResolvedValue(ventas)
-    vi.mocked(getCompanySimulations).mockResolvedValue({ items: [], total: 0, page: 1, page_size: 10 })
+    vi.mocked(getCompanySimulations).mockResolvedValue({ items: [], total: 0, page: 1, page_size: 10 } as CompanySimulationPage)
     vi.mocked(getMyFinancialRecords).mockResolvedValue([
       {
         id: 'rec-1', periodo: '2026-09-01', version: 1, estado: 'VIGENTE', observaciones: null,
@@ -122,6 +126,64 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     expect(await screen.findByLabelText('Ingresos mensuales actuales')).toHaveValue(20000)
   })
 
+  it('espera el cierre antes de abrir un formulario y conserva un cero registrado', async () => {
+    let completar!: (registros: never[]) => void
+    vi.mocked(getMyFinancialRecords).mockReturnValue(new Promise((resolve) => { completar = resolve }) as never)
+    renderScreen()
+
+    const escenario = await screen.findByRole('button', { name: /Aumento de ventas/ })
+    expect(screen.getByText(/Esperando el último cierre financiero/)).toBeInTheDocument()
+    expect(escenario).toBeDisabled()
+
+    completar([
+      {
+        id: 'rec-zero', periodo: '2026-10-01', version: 1, estado: 'VIGENTE', observaciones: null,
+        valores: { INGRESOS_OPERACIONALES: '0', COSTO_VENTAS: '0' }, periodo_cerrado: true,
+      },
+    ] as never[])
+    await waitFor(() => expect(escenario).toBeEnabled())
+    fireEvent.click(escenario)
+    expect(await screen.findByLabelText('Ingresos mensuales actuales')).toHaveValue(0)
+    expect(screen.getByLabelText('% de costo variable')).toHaveValue(0)
+  })
+
+  it('bloquea el escenario si no puede leer el cierre y permite reintentar', async () => {
+    vi.mocked(getMyFinancialRecords)
+      .mockRejectedValueOnce(new Error('Conexión interrumpida'))
+      .mockResolvedValueOnce([] as never)
+    renderScreen()
+
+    const escenario = await screen.findByRole('button', { name: /Aumento de ventas/ })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No pudimos revisar tus cierres/)
+    expect(escenario).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(escenario).toBeEnabled())
+    expect(getMyFinancialRecords).toHaveBeenCalledTimes(2)
+  })
+
+  it('pagina el historial y deja abrir una simulación posterior a la primera página', async () => {
+    const firstPage = Array.from({ length: 10 }, (_, index) => ({
+      ...resultado,
+      id: `sim-${index + 1}`,
+      nombre_escenario: `Escenario ${index + 1}`,
+    })) as CompanySimulation[]
+    const secondPage = [{ ...resultado, id: 'sim-11', nombre_escenario: 'Escenario 11' }] as CompanySimulation[]
+    vi.mocked(getCompanySimulations).mockImplementation(async (_company, page) => (
+      page === 1
+        ? { items: firstPage, total: 11, page: 1, page_size: 10 }
+        : { items: secondPage, total: 11, page: 2, page_size: 10 }
+    ))
+    renderScreen()
+
+    expect(await screen.findByText('Escenario 10')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente página del historial' }))
+    expect(await screen.findByText('Escenario 11')).toBeInTheDocument()
+    expect(getCompanySimulations).toHaveBeenLastCalledWith('company-1', 2, 10)
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }))
+    expect(await screen.findByText('Detalle abierto')).toBeInTheDocument()
+  })
+
   it('ejecuta en el servidor, muestra sus resultados y recarga el historial', async () => {
     vi.mocked(runCompanySimulation).mockResolvedValue(resultado)
     renderScreen()
@@ -131,7 +193,7 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ejecutar simulación' }))
 
     await waitFor(() => expect(runCompanySimulation).toHaveBeenCalledWith(
-      'company-1', 'sc-ventas', { ingresosMensualesBase: 20000, incrementoPct: 5, pctCostoVariable: 40 },
+      'company-1', 'sc-ventas', { ingresosMensualesBase: 20000, incrementoPct: 5, pctCostoVariable: 40 }, 'rec-1',
     ))
     const card = await screen.findByRole('article', { name: 'Impacto neto en utilidad' })
     expect(within(card).getByText(formatUSD(12345.5))).toBeInTheDocument()

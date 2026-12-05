@@ -5,6 +5,9 @@ from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -149,12 +152,22 @@ async def test_tax_fiscal_calendar_upgrade_preserves_legacy_rows_and_guards_down
                 {"company": UUID(company_id), "obligation": rimpe_obligation_id},
             )
 
-        with pytest.raises(RuntimeError, match="Cannot remove fiscal-calendar data"):
-            command.downgrade(config, "0047_tax_rule_review")
+        with pytest.raises(RuntimeError, match="No se puede retirar la trazabilidad"):
+            command.downgrade(config, "0050_obligation_amount_trace")
+        calendar_revision = ScriptDirectory.from_config(config).get_revision(
+            "0048_tax_fiscal_calendar"
+        )
+        assert calendar_revision is not None
+        with (
+            create_engine(to_sync_url(test_database_url)).connect() as connection,
+            Operations.context(MigrationContext.configure(connection)),
+            pytest.raises(RuntimeError, match="Cannot remove fiscal-calendar data"),
+        ):
+            calendar_revision.module.downgrade()
         with create_engine(to_sync_url(test_database_url)).connect() as connection:
             assert connection.execute(
                 text("SELECT version_num FROM alembic_version")
-            ).scalar_one() == ("0050_obligation_amount_trace")
+            ).scalar_one() == ("0051_simulation_parameters")
     finally:
         await engine.dispose()
         reset_public_schema(test_database_url)

@@ -24,15 +24,18 @@ test('la empresa ejecuta una simulación real, la ve en el historial y abre su d
   await page.goto('/app/simulador')
   await expect(page.getByRole('heading', { name: 'Simulador', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: /Contratación de personal/ }).click()
-  await expect(page.getByLabel('Número de contrataciones')).toHaveValue('1')
-  await page.getByLabel('Número de contrataciones').fill('2')
-  await page.getByLabel('Ingreso adicional mensual esperado por contratación').fill('1500')
+  await expect(page.getByRole('spinbutton', { name: 'Número de contrataciones' })).toHaveValue('1')
+  await expect(page.getByRole('spinbutton', { name: 'Salario mensual por persona' })).toHaveValue('482')
+  await expect(page.getByRole('spinbutton', { name: 'Meses completos con este empleador' })).toHaveCount(0)
+  await expect(page.getByText(/Salario básico unificado.*482/)).toBeVisible()
+  await page.getByRole('spinbutton', { name: 'Número de contrataciones' }).fill('2')
+  await page.getByRole('spinbutton', { name: 'Ingreso adicional mensual esperado por contratación' }).fill('1500')
 
   // Fuera de rango: lo frena la UI antes de llamar al servidor.
-  await page.getByLabel('Meses a simular').fill('6')
+  await page.getByRole('spinbutton', { name: 'Meses a simular' }).fill('6')
   await page.getByRole('button', { name: 'Ejecutar simulación' }).click()
   await expect(page.getByText('Debe estar entre 12 y 24.')).toBeVisible()
-  await page.getByLabel('Meses a simular').fill('12')
+  await page.getByRole('spinbutton', { name: 'Meses a simular' }).fill('12')
 
   const run = page.waitForResponse(
     (response) => response.url().includes('/simulations') && response.request().method() === 'POST',
@@ -41,6 +44,12 @@ test('la empresa ejecuta una simulación real, la ve en el historial y abre su d
   expect((await run).status()).toBe(201)
   await expect(page.getByText('Impacto neto en utilidad').first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Cómo se calcula' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Parámetros vigentes usados' })).toBeVisible()
+  await expect(page.getByText('Meses con fondo de reserva aplicables')).toBeVisible()
+  await expect(page.getByText('0 meses')).toBeVisible()
+  await expect(page.locator(
+    'a[href="https://www.trabajo.gob.ec/wp-content/uploads/downloads/2026/01/ACUERDO-MINISTERIAL-MDT-2025-195.pdf#page=3"]',
+  )).toBeVisible()
   await expect(page.getByText(/Riesgo/)).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Nueva simulación' }).click()
@@ -54,6 +63,7 @@ test('la empresa ejecuta una simulación real, la ve en el historial y abre su d
   await expect(page).toHaveURL(/\/app\/simulador\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { name: 'Contratación de personal', level: 1 })).toBeVisible()
   await expect(page.getByText('Valores usados')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Parámetros vigentes usados' })).toBeVisible()
 
   // Enlace directo al detalle tras recargar.
   await page.reload()
