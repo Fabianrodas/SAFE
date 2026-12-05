@@ -38,6 +38,8 @@ _CATALOG_AND_RULES = text(
     " obligation.descripcion,obligation.categoria::text AS categoria,obligation.institucion,"
     " obligation.periodicidad::text AS periodicidad,obligation.usa_noveno_digito,"
     " obligation.permite_monto_estimado,rule.regla_obligacion_id,rule.nombre AS rule_name,"
+    " rule.norma_legal_id,norm.nombre AS norma_nombre,norm.url_fuente AS norma_fuente,"
+    " norm.estado AS norma_estado,"
     " rule.tipo_contribuyente_id,rule.estructura_societaria_id,rule.actividad_economica_id,"
     " rule.cluster_id,rule.tamano_empresa::text AS tamano_empresa,"
     " rule.requiere_contabilidad,rule.requiere_declaracion_impuestos,"
@@ -47,12 +49,14 @@ _CATALOG_AND_RULES = text(
     " rule.prioridad,rule.vigente_desde,rule.vigente_hasta,rule.activo AS rule_active"
     " FROM public.obligacion obligation LEFT JOIN public.regla_obligacion rule"
     " ON rule.obligacion_id=obligation.obligacion_id"
+    " LEFT JOIN public.norma_legal norm ON norm.norma_legal_id=rule.norma_legal_id"
     " WHERE obligation.activo ORDER BY obligation.codigo,rule.prioridad DESC NULLS LAST,"
     " rule.regla_obligacion_id LIMIT 500"
 )
 
 _PARAMETERS = text(
-    "SELECT parametro_normativo_id,codigo,valor,vigente_desde,vigente_hasta,activo,fuente"
+    "SELECT parametro_normativo_id,codigo,nombre,tipo_valor,valor,unidad,vigente_desde,"
+    "vigente_hasta,activo,fuente"
     " FROM public.parametro_normativo WHERE activo"
     " ORDER BY codigo,vigente_desde DESC NULLS LAST LIMIT 500"
 )

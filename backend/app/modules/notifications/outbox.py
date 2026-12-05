@@ -2,13 +2,14 @@
 
 import json
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import text
+from sqlalchemy import Text, bindparam, text
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 logger = logging.getLogger(__name__)
@@ -22,12 +23,14 @@ _ENQUEUE = text(
 _CLAIM = text(
     "WITH candidates AS ("
     " SELECT id FROM public.outbox_event WHERE status='PENDING' AND available_at<=:now "
+    " AND (CAST(:event_types AS text[]) IS NULL "
+    "OR event_type=ANY(CAST(:event_types AS text[]))) "
     " AND (locked_at IS NULL OR locked_at<:lease_expiry) "
     " ORDER BY available_at,occurred_at,id FOR UPDATE SKIP LOCKED LIMIT :limit"
     ") UPDATE public.outbox_event event SET locked_at=:now,attempts=event.attempts+1 "
     "FROM candidates WHERE event.id=candidates.id "
     "RETURNING event.id,event.event_type,event.idempotency_key,event.payload,event.attempts"
-)
+).bindparams(bindparam("event_types", type_=ARRAY(Text)))
 _COMPLETE = text(
     "UPDATE public.outbox_event SET status='PROCESSED',processed_at=:now,locked_at=NULL,"
     "last_error_code=NULL "
@@ -77,7 +80,11 @@ async def enqueue_outbox_event(
 
 
 async def claim_outbox_events(
-    session: AsyncSession, *, limit: int = 25, lease_seconds: int = 300
+    session: AsyncSession,
+    *,
+    limit: int = 25,
+    lease_seconds: int = 300,
+    event_types: Collection[str] | None = None,
 ) -> list[OutboxEvent]:
     """Claim due events with SKIP LOCKED and a lease recoverable after a crash."""
     now = datetime.now(UTC)
@@ -88,6 +95,7 @@ async def claim_outbox_events(
                 "now": now,
                 "lease_expiry": now - timedelta(seconds=lease_seconds),
                 "limit": max(1, min(limit, 100)),
+                "event_types": sorted(event_types) if event_types is not None else None,
             },
         )
     ).mappings()
@@ -166,10 +174,11 @@ async def run_outbox_once(
     handlers: dict[str, OutboxHandler],
     *,
     limit: int = 25,
+    event_types: Collection[str] | None = None,
 ) -> tuple[int, int]:
     """Claim a bounded batch; expired leases recover work after process crashes."""
     async with session_factory() as session:
-        events = await claim_outbox_events(session, limit=limit)
+        events = await claim_outbox_events(session, limit=limit, event_types=event_types)
         await session.commit()
 
     succeeded = 0

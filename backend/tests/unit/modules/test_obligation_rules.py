@@ -111,6 +111,20 @@ def test_missing_normative_parameter_makes_rule_undetermined() -> None:
     assert result.missing_parameters == ("DIA_VENCIMIENTO_RUC",)
 
 
+def test_unreviewed_amount_formula_does_not_block_a_validated_deadline() -> None:
+    rule = {
+        "activo": True,
+        "formula_fecha": "FECHA_SEGUN_NOVENO_DIGITO(periodo, noveno_digito)",
+        "formula_fecha_validada": True,
+        "formula_monto": "${INGRESOS_OPERACIONALES} * ${TASA_PRUEBA}",
+        "formula_monto_validada": False,
+    }
+
+    result = evaluate_rule(rule, {"ruc": "1792146739001"}, date(2026, 6, 1), parameters={})
+
+    assert result.state is Applicability.APPLIES
+
+
 def test_effective_parameter_uses_inclusive_validity_and_newest_version() -> None:
     rows = [
         {

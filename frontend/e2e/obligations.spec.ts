@@ -17,9 +17,17 @@ const company = {
   sitio_web: null, representante: { nombre: 'Ada Lovelace', cedula: '1710034065' },
   provincia: 'Pichincha', ciudad: 'Quito', direccion: 'Av. SAFE 123', created_at: '2026-01-15',
 }
+function fechaEnDias(dias: number): string {
+  const fecha = new Date()
+  fecha.setDate(fecha.getDate() + dias)
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`
+}
+
 const obligation = {
   id: '11111111-1111-4111-8111-111111111111', codigo: 'IVA_MENSUAL', nombre: 'Declaración de IVA',
-  categoria: 'TRIBUTARIA', periodicidad: 'MENSUAL', periodo: '2026-08-01', fecha_limite: '2026-10-26',
+  categoria: 'TRIBUTARIA', periodicidad: 'MENSUAL', periodo: '2026-08-01', fecha_limite: fechaEnDias(5),
+  periodo_hasta: '2026-08-31', fecha_calculada: null, motivo_ajuste: null, version_feriados: 'SRI-2026.1',
+  estado_calculo: 'CALCULADA', estado_monto: 'SIN_DATOS_PARA_ESTIMAR', traza_monto: null,
   base_calculo: null, monto_estimado: null, estado: 'PENDIENTE', fecha_cumplimiento: null,
   notas: null, recordatorio_activo: false,
 }
@@ -189,20 +197,75 @@ test('declara cumplimiento en backend sin atribuir verificación externa', async
   expect(diagnostics.consoleErrors).toEqual([])
 })
 
+test('suma montos confirmados, señala faltantes y deja revisar el origen del cálculo', async ({ page }) => {
+  const dueDate = fechaEnDias(10)
+  const items = [
+    {
+      ...obligation, id: 'estimated-1', monto_estimado: '125.50', estado_monto: 'ESTIMADO',
+      traza_monto: {
+        periodo_desde: '2026-01-01', periodo_hasta: '2026-01-31',
+        regla: { nombre: 'IVA aprobado', revision: 'revision-1', vigente_desde: '2026-01-01', vigente_hasta: null },
+        fuente_normativa: { nombre: 'Normativa de prueba', url: 'https://www.sri.gob.ec/normativa' },
+        datos_financieros: [{ nombre: 'Ventas del mes', valor: '1000', unidad: 'USD', periodo_desde: '2026-01-01', periodo_hasta: '2026-01-01', versiones: [1] }],
+        parametros: [{ nombre: 'Tasa de prueba', valor: '0.1255', unidad: 'proporción', fuente: 'https://www.sri.gob.ec/tasa' }],
+        resultado_sin_redondear: '125.50', redondeo: 'USD a centavos con redondeo comercial',
+      },
+      fecha_limite: dueDate,
+    },
+    { ...obligation, id: 'estimated-zero', monto_estimado: '0.00', estado_monto: 'CERO_COMPROBADO', traza_monto: null, fecha_limite: dueDate },
+    { ...obligation, id: 'no-data', monto_estimado: null, estado_monto: 'SIN_DATOS_PARA_ESTIMAR', traza_monto: null, fecha_limite: dueDate },
+    { ...obligation, id: 'needs-review', monto_estimado: '400.00', estado_monto: 'PENDIENTE_REVISION', traza_monto: null, fecha_limite: dueDate },
+    { ...obligation, id: 'not-applicable', monto_estimado: '30.00', estado_monto: 'NO_APLICA', estado: 'NO_APLICA', traza_monto: null, fecha_limite: dueDate },
+  ]
+  const diagnostics = await setup(page, items)
+  await page.goto('/app/obligaciones')
+  await page.getByRole('button', { name: 'Vista de lista' }).click()
+
+  const summary = page.getByRole('status', { name: 'Resumen de montos visibles' })
+  await expect(summary).toContainText('Subtotal conocido de 4 obligaciones: $125,50')
+  await expect(summary).toContainText('2 sin monto confirmado')
+  await expect(page.getByText('Sin datos para estimar')).toBeVisible()
+  await expect(page.getByText('Pendiente de revisión')).toBeVisible()
+  await expect(page.getByText('No aplica').first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Ver detalle' }).first().click()
+  await expect(page.getByRole('region', { name: 'Origen del monto estimado' })).toContainText(/enero de 2026/i)
+  await expect(page.getByRole('link', { name: 'Normativa de prueba' })).toHaveAttribute('href', 'https://www.sri.gob.ec/normativa')
+  await expect(page.getByText('Ventas del mes')).toBeVisible()
+  await expect(page.getByText('Tasa de prueba')).toBeVisible()
+  expect(diagnostics.pageErrors).toEqual([])
+  expect(diagnostics.consoleErrors).toEqual([])
+})
+
 test('persiste el intervalo del recordatorio desde el detalle de obligación', async ({ page }) => {
   const diagnostics = await setup(page, [obligation])
-  let reminderPayload: unknown
+  const reminderPayloads: { activo: boolean; dias_anticipacion: number }[] = []
   await page.route(`**/api/v1/companies/${companyId}/obligations/${obligation.id}/reminder`, async (route) => {
-    reminderPayload = route.request().postDataJSON()
-    return route.fulfill({ json: { id: obligation.id, activo: true, dias_anticipacion: 5 } })
+    const payload = route.request().postDataJSON() as { activo: boolean; dias_anticipacion: number }
+    reminderPayloads.push(payload)
+    return route.fulfill({ json: { id: obligation.id, ...payload } })
   })
   await page.goto(`/app/obligaciones/${obligation.id}`)
   await page.getByRole('button', { name: 'Configurar recordatorio' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '5 días' }).first().click()
   await page.getByRole('button', { name: 'Activar recordatorio' }).click()
 
-  await expect(page.getByRole('button', { name: 'Recordatorio activado · 5d antes' })).toBeVisible()
-  expect(reminderPayload).toEqual({ activo: true, dias_anticipacion: 5 })
+  await expect(page.getByRole('status')).toContainText('Recordatorio activado · 5d antes')
+  await page.getByRole('button', { name: 'Cambiar anticipación' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel(/número de días personalizado/i)).toHaveAttribute('max', '5')
+  await expect(dialog.getByRole('button', { name: '7 días' })).toHaveCount(0)
+  await dialog.getByLabel(/número de días personalizado/i).fill('3')
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByRole('status')).toContainText('Recordatorio activado · 3d antes')
+  await page.getByRole('button', { name: 'Desactivar recordatorio' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Desactivar' }).click()
+  await expect(page.getByRole('button', { name: 'Configurar recordatorio' })).toBeVisible()
+  expect(reminderPayloads).toEqual([
+    { activo: true, dias_anticipacion: 5 },
+    { activo: true, dias_anticipacion: 3 },
+    { activo: false, dias_anticipacion: 3 },
+  ])
   expect(diagnostics.pageErrors).toEqual([])
   expect(diagnostics.consoleErrors).toEqual([])
 })

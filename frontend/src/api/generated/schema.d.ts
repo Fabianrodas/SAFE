@@ -4733,6 +4733,11 @@ export interface components {
              * @enum {string}
              */
             estado_calculo: "CALCULADA" | "LEGACY_SIN_VERSION";
+            /**
+             * Estado Monto
+             * @enum {string}
+             */
+            estado_monto: "NO_APLICA" | "SIN_DATOS_PARA_ESTIMAR" | "PENDIENTE_REVISION" | "CERO_COMPROBADO" | "ESTIMADO";
             /** Fecha Calculada */
             fecha_calculada: string | null;
             /** Fecha Cumplimiento */
@@ -4776,6 +4781,7 @@ export interface components {
             recordatorio_activo: boolean;
             /** Retirada Perfil En */
             retirada_perfil_en: string | null;
+            traza_monto: components["schemas"]["ObligationAmountTrace"] | null;
             /** Version Feriados */
             version_feriados: string | null;
         };
@@ -5384,6 +5390,27 @@ export interface components {
              * Format: uuid
              */
             empresa_id: string;
+        };
+        /** FinancialValueTrace */
+        FinancialValueTrace: {
+            /** Nombre */
+            nombre: string;
+            /**
+             * Periodo Desde
+             * Format: date
+             */
+            periodo_desde: string;
+            /**
+             * Periodo Hasta
+             * Format: date
+             */
+            periodo_hasta: string;
+            /** Unidad */
+            unidad: string | null;
+            /** Valor */
+            valor: string;
+            /** Versiones */
+            versiones: number[];
         };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
@@ -6264,6 +6291,24 @@ export interface components {
             /** Secret */
             secret: string;
         };
+        /** NormativeParameterTrace */
+        NormativeParameterTrace: {
+            /** Fuente */
+            fuente: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Unidad */
+            unidad: string | null;
+            /** Valor */
+            valor: string;
+        };
+        /** NormativeSourceTrace */
+        NormativeSourceTrace: {
+            /** Nombre */
+            nombre: string;
+            /** Url */
+            url: string;
+        };
         /** NotificationItem */
         NotificationItem: {
             /**
@@ -6293,6 +6338,29 @@ export interface components {
         NotificationListResponse: {
             /** Items */
             items: components["schemas"]["NotificationItem"][];
+        };
+        /** ObligationAmountTrace */
+        ObligationAmountTrace: {
+            /** Datos Financieros */
+            datos_financieros: components["schemas"]["FinancialValueTrace"][];
+            fuente_normativa: components["schemas"]["NormativeSourceTrace"];
+            /** Parametros */
+            parametros: components["schemas"]["NormativeParameterTrace"][];
+            /**
+             * Periodo Desde
+             * Format: date
+             */
+            periodo_desde: string;
+            /**
+             * Periodo Hasta
+             * Format: date
+             */
+            periodo_hasta: string;
+            /** Redondeo */
+            redondeo: string;
+            regla: components["schemas"]["ObligationRuleTrace"];
+            /** Resultado Sin Redondear */
+            resultado_sin_redondear: string;
         };
         /** ObligationCatalogItem */
         ObligationCatalogItem: {
@@ -6324,6 +6392,17 @@ export interface components {
             permite_monto_estimado: boolean;
             /** Usa Noveno Digito */
             usa_noveno_digito: boolean;
+        };
+        /** ObligationRuleTrace */
+        ObligationRuleTrace: {
+            /** Nombre */
+            nombre: string;
+            /** Revision */
+            revision: string;
+            /** Vigente Desde */
+            vigente_desde: string | null;
+            /** Vigente Hasta */
+            vigente_hasta: string | null;
         };
         /** PasswordChangeRequest */
         PasswordChangeRequest: {

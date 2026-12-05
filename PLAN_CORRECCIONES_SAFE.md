@@ -36,6 +36,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-12` · Verificado | En `safe_test`: cinco integraciones administrativas y una migración `0047` con regla heredada (6/6); conserva fórmula y vigencia al bajar/subir, y bloquea downgrade con revisión pendiente. E2E de revisión/publicación 1/1; frontend 639 pruebas. `SAFE-Plan: SAFE-12`. | Iniciar `SAFE-13`. |
 | 2026-12-04 | `SAFE-13` · Verificado | Ejecución integrada SAFE-13/14 en `safe_test`: generación, aplicabilidad, recordatorios, reconciliación y migraciones `0047/0048` con datos heredados, 9/9; backend 43 pruebas unitarias y `check.py --fast` 4/4. Frontend: 639 pruebas, TypeScript, lint, OpenAPI y build; dashboard y obligaciones Playwright 13/13. Se corrigió el ID de revisión `0049` para el límite de Alembic. `SAFE-Plan: SAFE-13`. | Iniciar `SAFE-14`. |
 | 2026-12-04 | `SAFE-14` · Verificado | Backend `check.py --fast` 4/4; integración SAFE-13/14 en `safe_test`, 9/9; frontend 639 pruebas, TypeScript, lint, OpenAPI y build; Playwright dashboard/obligaciones 13/13. Se probaron periodos distintos con el mismo vencimiento, conciliación de perfil, auditoría, idempotencia y desactivación del recordatorio retirado. `SAFE-Plan: SAFE-14`. | Iniciar `SAFE-15`. |
+| 2026-12-04 | `SAFE-15` · Verificado | En `safe_test`: backend `check.py` 7/7 y 869 pruebas; migraciones/integridad 20/20, regresiones de dashboard y limpieza demo 6/6. Frontend: Vitest 643, TypeScript, lint, OpenAPI y build; Playwright de obligaciones 10/10. Se validaron montos con y sin trazabilidad, estimaciones, periodo y recordatorios. `SAFE-Plan: SAFE-15`. | Iniciar `SAFE-16`. |
 
 ### Comprobaciones comunes
 
@@ -271,7 +272,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-15. Calcular montos trazables y programar recordatorios que sí puedan salir
 
-- [ ] Separar calendario y estimación, y hacer recuperable el envío de avisos.
+- [x] Separar calendario y estimación, y hacer recuperable el envío de avisos.
 
 **Hallazgos.** Hay fechas que se omiten por no tener monto validado, fórmulas aprobadas que dejan monto sin calcular y totales que toman solo parte de las obligaciones o convierten desconocidos en cero. Se pueden activar siete días de antelación a dos días del vencimiento. El proceso de recordatorios depende del día exacto.
 
@@ -280,6 +281,10 @@ La primera integración reveló dos defectos de la migración: el identificador 
 1. Genera una fecha validada aunque el monto esté pendiente. Calcula una estimación solo con fórmula aprobada, base identificada y datos requeridos. Distingue «No aplica», «Sin datos para estimar», «Pendiente de revisión» y cero comprobado. Muestra el periodo, base, supuestos y versión de una estimación.
 2. Suma el conjunto completo de vencimientos visibles para el filtro. Si parte del conjunto queda sin estimar, indica cantidad de obligaciones y subtotal conocido. Ejercita más de cuatro vencimientos, montos cero y nulos, y base disponible con resultado pendiente.
 3. Si ya pasó la fecha de disparo normal, informa y ofrece el aviso más próximo viable o impide programarlo. Recupera ejecuciones omitidas sin duplicar. Prueba activar, cambiar, desactivar y cumplir la obligación antes del disparo, con fallo temporal del proceso y eventos duplicados. Verifica el enlace de destino en SAFE-20. Commit sugerido `fix: estimar obligaciones y programar recordatorios confiables`.
+
+**SAFE-15 implementación y criterio final.** La generación del calendario ya no depende de que exista un monto; las fórmulas solo estiman con regla publicada/revisada, fuente HTTPS vigente, parámetros efectivos y datos financieros cerrados requeridos. Cada monto trae estado explícito y traza de periodo, versión, norma, base, parámetros y redondeo; el usuario ve subtotal conocido y cuántas obligaciones siguen sin monto. El dashboard también oculta montos heredados o pendientes de revisión y muestra los que tienen estado estimado/cero comprobado. Los recordatorios limitan la antelación al tiempo disponible, se pueden cambiar/desactivar, se apagan al cumplir o retirar una obligación y el worker recupera ejecuciones omitidas sin duplicar; la cola procesa recordatorios internos sin depender de correo. El seeder reconoce y vacía la auditoría de cambios de perfil de obligaciones.
+
+**SAFE-15 verificación (2026-12-04).** Solo se usó `safe_test`. Backend `python check.py`: Ruff, formato, mypy, compileall, pytest y Alembic 7/7; 869 pruebas aprobadas y dos avisos deprecados de dependencias existentes. Las migraciones/integridad pasaron 20/20; las pruebas del dashboard y reset demo pasaron 6/6, incluida la distinción de estimación validada y monto pendiente. Frontend: Vitest 643/643 (120 archivos), `npx tsc -b`, lint sin errores, `npm run api:check` y `npm run build`; Playwright `e2e/obligations.spec.ts` 10/10. Continúa pendiente en SAFE-20 verificar el destino de enlaces de alertas.
 
 ### SAFE-16. Corregir supuestos, resultados e historial del simulador
 

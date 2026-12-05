@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { formatPeriodoRango, formatUSD } from '@/portal/financiero/formato'
+import { formatPeriodoRango } from '@/portal/financiero/formato'
+import { formatValor } from '@/portal/viz'
 import { obligacionPorCodigo } from './catalogo'
 import { diasHasta, estadoObligacion, hoyObligaciones, novenoDigito } from './calculo'
 import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estilo'
@@ -12,6 +13,7 @@ import { ResumenObligacion } from './ResumenObligacion'
 import { Migas } from '@/portal/components/Migas'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_OBLIGACIONES } from './ayudas-campos'
+import { etiquetaMonto } from './montos'
 
 export function DetalleObligacionScreen() {
   const navigate = useNavigate()
@@ -99,6 +101,10 @@ export function DetalleObligacionScreen() {
     .slice(-12)
   const puedeCumplir = estado !== 'CUMPLIDA' && estado !== 'NO_APLICA'
 
+  const montoAnterior = historial[historial.findIndex((o) => o.id === obligacion.id) - 1]
+  const trazaMonto = obligacion.trazaMonto
+  const puedeCambiarRecordatorio = fechaLimiteValidada && dias > 0
+
   const grupos = [
     {
       titulo: 'Información general',
@@ -138,10 +144,10 @@ export function DetalleObligacionScreen() {
     {
       titulo: 'Monto',
       items: [
-        { label: 'Base de cálculo', valor: obligacion.baseCalculo !== undefined ? formatUSD(obligacion.baseCalculo) : '—' },
+        { label: 'Base de cálculo', valor: obligacion.baseCalculo !== undefined ? formatValor(obligacion.baseCalculo, 'MONEDA', { centavos: true }) : '—' },
         {
           label: 'Monto estimado',
-          valor: catalogo?.permiteMontoEstimado && obligacion.montoEstimado !== undefined ? formatUSD(obligacion.montoEstimado) : 'No aplica',
+          valor: etiquetaMonto(obligacion, catalogo?.permiteMontoEstimado ?? true),
         },
       ],
     },
@@ -186,21 +192,42 @@ export function DetalleObligacionScreen() {
               {marcandoCumplida ? 'Registrando…' : 'Marcar como cumplida'}
             </button>
           )}
-          {puedeCumplir && fechaLimiteValidada && (
+          {puedeCumplir && fechaLimiteValidada && !obligacion.recordatorioActivo && dias > 0 && (
             <button
               type="button"
-              onClick={() => (obligacion.recordatorioActivo ? setDesactivarAbierto(true) : setConfigurarAbierto(true))}
-              aria-pressed={obligacion.recordatorioActivo}
-              className={`min-h-11 rounded-lg border px-4 text-[13.5px] font-semibold ${
-                obligacion.recordatorioActivo
-                  ? 'border-navy-500/30 bg-navy-100 text-navy-700'
-                  : 'border-line bg-card text-ink-700'
-              }`}
+              onClick={() => setConfigurarAbierto(true)}
+              className="min-h-11 rounded-lg border border-line bg-card px-4 text-[13.5px] font-semibold text-ink-700"
             >
-              {obligacion.recordatorioActivo
-                ? `Recordatorio activado · ${obligacion.diasAnticipacion ?? 7}d antes`
-                : 'Configurar recordatorio'}
+              Configurar recordatorio
             </button>
+          )}
+          {puedeCumplir && fechaLimiteValidada && obligacion.recordatorioActivo && (
+            <>
+              <span role="status" className="inline-flex min-h-11 items-center rounded-lg border border-navy-500/30 bg-navy-100 px-4 text-[13.5px] font-semibold text-navy-700">
+                Recordatorio activado · {obligacion.diasAnticipacion ?? 7}d antes
+              </span>
+              {puedeCambiarRecordatorio && (
+                <button
+                  type="button"
+                  onClick={() => setConfigurarAbierto(true)}
+                  className="min-h-11 rounded-lg border border-line bg-card px-4 text-[13.5px] font-semibold text-ink-700"
+                >
+                  Cambiar anticipación
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDesactivarAbierto(true)}
+                className="min-h-11 rounded-lg border border-line bg-card px-4 text-[13.5px] font-semibold text-ink-700"
+              >
+                Desactivar recordatorio
+              </button>
+            </>
+          )}
+          {puedeCumplir && fechaLimiteValidada && !obligacion.recordatorioActivo && dias <= 0 && (
+            <p role="note" className="self-center text-[12.5px] text-ink-500">
+              La fecha límite ya llegó; no se puede programar un aviso previo.
+            </p>
           )}
         </div>
       </div>
@@ -229,7 +256,76 @@ export function DetalleObligacionScreen() {
         </p>
       )}
 
-      <ResumenObligacion obligacion={obligacion} estado={estado} hoy={hoy} anterior={historial[historial.findIndex((o) => o.id === obligacion.id) - 1]} />
+      <ResumenObligacion obligacion={obligacion} estado={estado} hoy={hoy} anterior={montoAnterior} />
+
+      {trazaMonto && (obligacion.estadoMonto === 'ESTIMADO' || obligacion.estadoMonto === 'CERO_COMPROBADO') && (
+        <section aria-label="Origen del monto estimado" className="rounded-xl border border-line bg-card p-5">
+          <h2 className="text-[16px] font-semibold text-ink-900">Cómo se estimó este monto</h2>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-700">
+            Estimación basada en datos cerrados de {formatPeriodoRango(trazaMonto.periodo_desde, trazaMonto.periodo_hasta)}.
+          </p>
+          <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-[12px] font-semibold text-ink-500">Versión de la regla</dt>
+              <dd className="mt-1 text-[13px] text-ink-900">
+                {trazaMonto.regla.nombre}
+                {trazaMonto.regla.vigente_desde && ` · vigente desde ${formatFecha(trazaMonto.regla.vigente_desde)}`}
+                {trazaMonto.regla.vigente_hasta && ` hasta ${formatFecha(trazaMonto.regla.vigente_hasta)}`}
+              </dd>
+            </div>
+            {obligacion.baseCalculo !== undefined && (
+              <div>
+                <dt className="text-[12px] font-semibold text-ink-500">Base identificada</dt>
+                <dd className="mt-1 text-[13px] font-semibold text-ink-900">{formatValor(obligacion.baseCalculo, 'MONEDA', { centavos: true })}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-[12px] font-semibold text-ink-500">Fuente normativa</dt>
+              <dd className="mt-1 text-[13px]">
+                <a href={trazaMonto.fuente_normativa.url} target="_blank" rel="noreferrer" className="font-semibold text-navy-700 underline">
+                  {trazaMonto.fuente_normativa.nombre}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[12px] font-semibold text-ink-500">Redondeo aplicado</dt>
+              <dd className="mt-1 text-[13px] text-ink-900">{trazaMonto.redondeo}</dd>
+            </div>
+          </dl>
+          {trazaMonto.datos_financieros.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-[12px] font-semibold text-ink-500">Datos financieros usados</h3>
+              <ul className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {trazaMonto.datos_financieros.map((dato) => (
+                  <li key={`${dato.nombre}:${dato.periodo_desde}:${dato.periodo_hasta}`} className="rounded-lg bg-surface/60 px-3 py-2 text-[12.5px] text-ink-700">
+                    <span className="font-semibold text-ink-900">{dato.nombre}: </span>
+                    {dato.unidad === 'USD' ? formatValor(Number(dato.valor), 'MONEDA', { centavos: true }) : dato.valor}
+                    {' · '}{formatPeriodoRango(dato.periodo_desde, dato.periodo_hasta)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {trazaMonto.parametros.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-[12px] font-semibold text-ink-500">Parámetros normativos usados</h3>
+              <ul className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {trazaMonto.parametros.map((parametro) => (
+                  <li key={parametro.nombre} className="rounded-lg bg-surface/60 px-3 py-2 text-[12.5px] text-ink-700">
+                    <span className="font-semibold text-ink-900">{parametro.nombre}: </span>
+                    {parametro.valor}{parametro.unidad ? ` ${parametro.unidad}` : ''}
+                    {parametro.fuente && (
+                      <a href={parametro.fuente} target="_blank" rel="noreferrer" className="ml-1 font-semibold text-navy-700 underline">
+                        Ver fuente
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       <section aria-label="Ficha de la obligación" className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-xl border border-line bg-card p-5 md:grid-cols-2 xl:grid-cols-4">
         {grupos.map((g) => (
@@ -255,6 +351,8 @@ export function DetalleObligacionScreen() {
       <ConfigurarRecordatorioDialog
         abierto={configurarAbierto}
         valorInicial={obligacion.diasAnticipacion}
+        maxDays={Math.min(90, dias)}
+        recordatorioActivo={obligacion.recordatorioActivo}
         onCerrar={() => setConfigurarAbierto(false)}
         onGuardar={(dias) => activarRecordatorioObligacion(empresaActiva.id, obligacion.id, dias)}
       />

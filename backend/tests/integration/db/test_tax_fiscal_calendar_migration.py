@@ -154,7 +154,7 @@ async def test_tax_fiscal_calendar_upgrade_preserves_legacy_rows_and_guards_down
         with create_engine(to_sync_url(test_database_url)).connect() as connection:
             assert connection.execute(
                 text("SELECT version_num FROM alembic_version")
-            ).scalar_one() == ("0049_obligation_reconcile")
+            ).scalar_one() == ("0050_obligation_amount_trace")
     finally:
         await engine.dispose()
         reset_public_schema(test_database_url)

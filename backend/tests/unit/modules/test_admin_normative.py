@@ -11,6 +11,7 @@ from app.modules.admin.normative import validate_normative_formula
         "FECHA_SEGUN_NOVENO_DIGITO(periodo, noveno_digito)",
         "${SALARIO_BASICO} * 0.1",
         "(${BASE_IMPONIBLE} - ${DEDUCCION}) * ${TASA_IVA}",
+        "INGRESOS_OPERACIONALES * ${TASA_IVA}",
     ],
 )
 def test_accepts_supported_formula_syntax_without_evaluating_it(formula: str) -> None:

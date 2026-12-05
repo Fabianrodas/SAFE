@@ -6089,6 +6089,17 @@
             "title": "Estado Calculo",
             "type": "string"
           },
+          "estado_monto": {
+            "enum": [
+              "NO_APLICA",
+              "SIN_DATOS_PARA_ESTIMAR",
+              "PENDIENTE_REVISION",
+              "CERO_COMPROBADO",
+              "ESTIMADO"
+            ],
+            "title": "Estado Monto",
+            "type": "string"
+          },
           "fecha_calculada": {
             "anyOf": [
               {
@@ -6214,6 +6225,16 @@
             ],
             "title": "Retirada Perfil En"
           },
+          "traza_monto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObligationAmountTrace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version_feriados": {
             "anyOf": [
               {
@@ -6241,6 +6262,8 @@
           "estado_calculo",
           "base_calculo",
           "monto_estimado",
+          "estado_monto",
+          "traza_monto",
           "estado",
           "retirada_perfil_en",
           "motivo_retiro",
@@ -8051,6 +8074,57 @@
           "conceptos"
         ],
         "title": "FinancialInputSchema",
+        "type": "object"
+      },
+      "FinancialValueTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "periodo_desde": {
+            "format": "date",
+            "title": "Periodo Desde",
+            "type": "string"
+          },
+          "periodo_hasta": {
+            "format": "date",
+            "title": "Periodo Hasta",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          },
+          "versiones": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Versiones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nombre",
+          "valor",
+          "unidad",
+          "periodo_desde",
+          "periodo_hasta",
+          "versiones"
+        ],
+        "title": "FinancialValueTrace",
         "type": "object"
       },
       "ForgotPasswordRequest": {
@@ -10279,6 +10353,68 @@
         "title": "MfaSetupResponse",
         "type": "object"
       },
+      "NormativeParameterTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "valor",
+          "unidad",
+          "fuente"
+        ],
+        "title": "NormativeParameterTrace",
+        "type": "object"
+      },
+      "NormativeSourceTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "url"
+        ],
+        "title": "NormativeSourceTrace",
+        "type": "object"
+      },
       "NotificationItem": {
         "additionalProperties": false,
         "properties": {
@@ -10352,6 +10488,61 @@
           "items"
         ],
         "title": "NotificationListResponse",
+        "type": "object"
+      },
+      "ObligationAmountTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "datos_financieros": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialValueTrace"
+            },
+            "title": "Datos Financieros",
+            "type": "array"
+          },
+          "fuente_normativa": {
+            "$ref": "#/components/schemas/NormativeSourceTrace"
+          },
+          "parametros": {
+            "items": {
+              "$ref": "#/components/schemas/NormativeParameterTrace"
+            },
+            "title": "Parametros",
+            "type": "array"
+          },
+          "periodo_desde": {
+            "format": "date",
+            "title": "Periodo Desde",
+            "type": "string"
+          },
+          "periodo_hasta": {
+            "format": "date",
+            "title": "Periodo Hasta",
+            "type": "string"
+          },
+          "redondeo": {
+            "title": "Redondeo",
+            "type": "string"
+          },
+          "regla": {
+            "$ref": "#/components/schemas/ObligationRuleTrace"
+          },
+          "resultado_sin_redondear": {
+            "title": "Resultado Sin Redondear",
+            "type": "string"
+          }
+        },
+        "required": [
+          "periodo_desde",
+          "periodo_hasta",
+          "regla",
+          "fuente_normativa",
+          "datos_financieros",
+          "parametros",
+          "resultado_sin_redondear",
+          "redondeo"
+        ],
+        "title": "ObligationAmountTrace",
         "type": "object"
       },
       "ObligationCatalogItem": {
@@ -10439,6 +10630,51 @@
           "applicability"
         ],
         "title": "ObligationCatalogItem",
+        "type": "object"
+      },
+      "ObligationRuleTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "vigente_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Desde"
+          },
+          "vigente_hasta": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Hasta"
+          }
+        },
+        "required": [
+          "nombre",
+          "revision",
+          "vigente_desde",
+          "vigente_hasta"
+        ],
+        "title": "ObligationRuleTrace",
         "type": "object"
       },
       "PasswordChangeRequest": {

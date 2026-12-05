@@ -3,6 +3,7 @@
 import json
 from calendar import monthrange
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -10,6 +11,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, UnprocessableError
+from app.modules.finance.drafts import FIXED_COLUMNS
+from app.modules.obligations.amounts import calculate_obligation_amount
 from app.modules.obligations.calendar import (
     compute_obligation_deadline,
     expected_due_month,
@@ -40,22 +43,30 @@ _INSERT_GENERATED = text(
     "INSERT INTO public.obligacion_empresa AS existing "
     "(empresa_id,obligacion_id,regla_obligacion_id,"
     "periodo,periodo_hasta,periodicidad_aplicada,fecha_limite,fecha_calculada,motivo_ajuste,"
-    "parametro_feriados_id,estado_calculo) SELECT item.empresa_id,item.obligacion_id,"
+    "parametro_feriados_id,estado_calculo,base_calculo,monto_estimado,estado_monto,traza_monto) "
+    "SELECT item.empresa_id,item.obligacion_id,"
     "item.regla_obligacion_id,item.periodo,item.periodo_hasta,item.periodicidad_aplicada,"
     "item.fecha_limite,item.fecha_calculada,item.motivo_ajuste,item.parametro_feriados_id,"
-    "'CALCULADA' "
+    "'CALCULADA',item.base_calculo,item.monto_estimado,item.estado_monto,item.traza_monto "
     "FROM jsonb_to_recordset(CAST(:items AS jsonb)) AS item("
     "empresa_id uuid,obligacion_id uuid,regla_obligacion_id uuid,periodo date,periodo_hasta date,"
     "periodicidad_aplicada varchar(20),fecha_limite date,fecha_calculada date,"
-    "motivo_ajuste varchar(100),parametro_feriados_id uuid) "
+    "motivo_ajuste varchar(100),parametro_feriados_id uuid,base_calculo numeric(18,2),"
+    "monto_estimado numeric(18,2),estado_monto varchar(32),traza_monto jsonb) "
     "ON CONFLICT (empresa_id,obligacion_id,periodo,periodicidad_aplicada) "
     "WHERE retirada_perfil_en IS NULL DO UPDATE SET "
     "periodo_hasta=EXCLUDED.periodo_hasta,fecha_limite=EXCLUDED.fecha_limite,"
     "fecha_calculada=EXCLUDED.fecha_calculada,motivo_ajuste=EXCLUDED.motivo_ajuste,"
-    "parametro_feriados_id=EXCLUDED.parametro_feriados_id,estado_calculo='CALCULADA' "
-    "WHERE existing.estado_calculo='LEGACY_SIN_VERSION' "
-    "AND existing.regla_obligacion_id "
-    "IS NOT DISTINCT FROM EXCLUDED.regla_obligacion_id "
+    "parametro_feriados_id=EXCLUDED.parametro_feriados_id,estado_calculo='CALCULADA',"
+    "base_calculo=EXCLUDED.base_calculo,monto_estimado=EXCLUDED.monto_estimado,"
+    "estado_monto=EXCLUDED.estado_monto,traza_monto=EXCLUDED.traza_monto "
+    "WHERE existing.estado<>'CUMPLIDA' AND existing.estado NOT IN ('NO_APLICA') "
+    "AND existing.regla_obligacion_id IS NOT DISTINCT FROM EXCLUDED.regla_obligacion_id "
+    "AND (existing.estado_calculo='LEGACY_SIN_VERSION' "
+    "OR existing.base_calculo IS DISTINCT FROM EXCLUDED.base_calculo "
+    "OR existing.monto_estimado IS DISTINCT FROM EXCLUDED.monto_estimado "
+    "OR existing.estado_monto IS DISTINCT FROM EXCLUDED.estado_monto "
+    "OR existing.traza_monto IS DISTINCT FROM EXCLUDED.traza_monto) "
     "RETURNING obligacion_empresa_id,(xmax=0) AS nueva"
 )
 
@@ -66,7 +77,7 @@ _INSTANCE_SELECT = (
     " instance.periodicidad_aplicada AS periodicidad,instance.fecha_limite,"
     " instance.fecha_calculada,instance.motivo_ajuste,instance.estado_calculo,"
     " holiday_parameter.valor->>'version' AS version_feriados,"
-    " instance.base_calculo,instance.monto_estimado,"
+    " instance.base_calculo,instance.monto_estimado,instance.estado_monto,instance.traza_monto,"
     " instance.estado,instance.fecha_cumplimiento,instance.notas,instance.recordatorio_activo,"
     "instance.retirada_perfil_en,instance.motivo_retiro,"
     "instance.antelacion_dias"
@@ -109,6 +120,7 @@ _INSERT_PROFILE_RECONCILIATION = text(
 
 _COMPLETE_INSTANCE = text(
     "UPDATE public.obligacion_empresa SET estado='CUMPLIDA',"
+    "recordatorio_activo=false,recordatorio_at=NULL,"
     " fecha_cumplimiento=COALESCE(fecha_cumplimiento,:completed_at),"
     " notas=COALESCE(:notes,notas),updated_at=:completed_at"
     " WHERE empresa_id=:company_id AND obligacion_empresa_id=:obligation_id "
@@ -118,6 +130,74 @@ _COMPLETE_INSTANCE = text(
 
 _DAY_TABLE_CODE = "DIA_VENCIMIENTO_RUC"
 _HOLIDAY_CALENDAR_CODE = "CALENDARIO_FERIADOS_EC"
+
+_AMOUNT_CONCEPTS = text(
+    "SELECT codigo,nombre,bloque::text AS bloque,tipo_dato::text AS tipo_dato,unidad "
+    "FROM public.concepto_financiero WHERE activo"
+)
+_AMOUNT_RECORD_VALUE_COLUMNS = ",".join(
+    f'record.{column} AS "{code}"' for code, column in FIXED_COLUMNS.items()
+)
+_AMOUNT_RECORDS = text(
+    "SELECT record.registro_financiero_id,record.periodo,record.version,"
+    "record.conceptos_ingresados," + _AMOUNT_RECORD_VALUE_COLUMNS + " "
+    "FROM public.registro_financiero record WHERE record.empresa_id=:company_id "
+    "AND record.periodo BETWEEN :period_start AND :period_end "
+    "AND record.estado='VIGENTE' AND record.cierre_completo "
+    "ORDER BY record.periodo,record.version"
+)
+_AMOUNT_EXTRA_VALUES = text(
+    "SELECT record.periodo,record.version,concept.codigo,financial_value.valor_numerico,"
+    "financial_value.validado FROM public.registro_financiero record "
+    "JOIN public.valor_financiero financial_value USING (registro_financiero_id) "
+    "JOIN public.concepto_financiero concept USING (concepto_financiero_id) "
+    "WHERE record.empresa_id=:company_id AND record.periodo BETWEEN :period_start AND :period_end "
+    "AND record.estado='VIGENTE' AND record.cierre_completo"
+)
+
+
+def _month_after(value: date, months: int) -> date:
+    index = value.year * 12 + value.month - 1 + months
+    return date(index // 12, index % 12 + 1, 1)
+
+
+async def _load_amount_inputs(
+    session: AsyncSession, company_id: UUID, period_start: date, period_end: date
+) -> tuple[dict[str, dict[str, Any]], dict[date, dict[str, Any]]]:
+    concept_rows = (await session.execute(_AMOUNT_CONCEPTS)).mappings()
+    concepts = {str(row["codigo"]): dict(row) for row in concept_rows}
+    bindings = {
+        "company_id": company_id,
+        "period_start": period_start,
+        "period_end": period_end,
+    }
+    record_rows = (await session.execute(_AMOUNT_RECORDS, bindings)).mappings()
+    records: dict[date, dict[str, Any]] = {}
+    for row in record_rows:
+        record: dict[str, Any] = {
+            "version": int(row["version"] or 1),
+            "values": {},
+            "unverified": set(),
+        }
+        entered = set(row["conceptos_ingresados"] or ())
+        for code, _column in FIXED_COLUMNS.items():
+            value = row[code]
+            if code in entered and value is not None:
+                record["values"][code] = Decimal(str(value))
+        records[row["periodo"]] = record
+
+    extra_rows = (await session.execute(_AMOUNT_EXTRA_VALUES, bindings)).mappings()
+    for row in extra_rows:
+        financial_record = records.get(row["periodo"])
+        if financial_record is None:
+            continue
+        code = str(row["codigo"])
+        value = row["valor_numerico"]
+        if row["validado"] is not True or value is None:
+            financial_record["unverified"].add(code)
+        else:
+            financial_record["values"][code] = Decimal(str(value))
+    return concepts, records
 
 
 async def _company(session: AsyncSession, user_id: UUID, company_id: UUID) -> dict[str, Any]:
@@ -175,7 +255,12 @@ async def generate_company_obligations(
     for row in rows:
         grouped.setdefault(row["obligacion_id"], []).append(row)
 
-    planned: list[dict[str, str | None]] = []
+    amount_period_end = _month_after(request.periodo_hasta, 11)
+    financial_concepts, financial_records = await _load_amount_inputs(
+        session, company_id, request.periodo_desde, amount_period_end
+    )
+
+    planned: list[dict[str, Any]] = []
     skipped: dict[tuple[str, str], None] = {}
     for obligation_rows in grouped.values():
         catalog = obligation_rows[0]
@@ -246,6 +331,15 @@ async def generate_company_obligations(
             if holiday_parameter is None:
                 skipped[(catalog["codigo"], "MISSING_HOLIDAY_CALENDAR")] = None
                 continue
+            amount = calculate_obligation_amount(
+                allowed=bool(catalog["permite_monto_estimado"]),
+                rule=selected_rule,
+                period_start=period,
+                period_end=period_end,
+                parameter_rows=parameter_rows,
+                concepts=financial_concepts,
+                records=financial_records,
+            )
             planned.append(
                 {
                     "empresa_id": str(company_id),
@@ -258,6 +352,10 @@ async def generate_company_obligations(
                     "fecha_calculada": deadline.unadjusted_due_date.isoformat(),
                     "motivo_ajuste": deadline.adjustment_reason,
                     "parametro_feriados_id": str(holiday_parameter["parametro_normativo_id"]),
+                    "base_calculo": str(amount.base) if amount.base is not None else None,
+                    "monto_estimado": str(amount.amount) if amount.amount is not None else None,
+                    "estado_monto": amount.status,
+                    "traza_monto": amount.trace,
                 }
             )
 

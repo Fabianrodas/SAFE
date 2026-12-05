@@ -112,3 +112,51 @@ async def test_worker_logs_batch_counts_without_event_payload(db_session, caplog
     assert "do-not-log" not in summary.getMessage()
     await db_session.execute(text("DELETE FROM public.outbox_event WHERE id=:id"), {"id": event_id})
     await db_session.commit()
+
+
+async def test_worker_can_filter_email_jobs_while_processing_internal_reminders(db_session) -> None:
+    reminder_id = await enqueue_outbox_event(
+        db_session,
+        event_type="notification.reminders_requested",
+        idempotency_key="test:reminders:without-email",
+        payload={"user_id": "00000000-0000-4000-8000-000000000001", "as_of": "2026-12-04"},
+    )
+    email_id = await enqueue_outbox_event(
+        db_session,
+        event_type="notification.email_requested",
+        idempotency_key="test:email:without-transport",
+        payload={"user_id": "00000000-0000-4000-8000-000000000001"},
+    )
+    await db_session.commit()
+    assert reminder_id is not None and email_id is not None
+    handled: list[str] = []
+
+    async def process_reminder(session, event) -> None:
+        handled.append(str(event.id))
+
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    try:
+        assert await run_outbox_once(
+            factory,
+            {"notification.reminders_requested": process_reminder},
+            event_types={"notification.reminders_requested"},
+        ) == (1, 0)
+        states = (
+            await db_session.execute(
+                text(
+                    "SELECT id,status,attempts FROM public.outbox_event "
+                    "WHERE id=ANY(CAST(:ids AS uuid[]))"
+                ),
+                {"ids": [reminder_id, email_id]},
+            )
+        ).all()
+        state_by_id = {row.id: (row.status, row.attempts) for row in states}
+        assert handled == [str(reminder_id)]
+        assert state_by_id[reminder_id] == ("PROCESSED", 1)
+        assert state_by_id[email_id] == ("PENDING", 0)
+    finally:
+        await db_session.execute(
+            text("DELETE FROM public.outbox_event WHERE id=ANY(CAST(:ids AS uuid[]))"),
+            {"ids": [reminder_id, email_id]},
+        )
+        await db_session.commit()

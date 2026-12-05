@@ -1,13 +1,14 @@
 """Use cases for reminder preferences, idempotent notification delivery, and inbox reads."""
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, UnprocessableError
 from app.modules.notifications.outbox import enqueue_outbox_event
 from app.modules.notifications.schemas import (
     MarkNotificationReadResponse,
@@ -16,14 +17,31 @@ from app.modules.notifications.schemas import (
     ReminderResponse,
 )
 
+ECUADOR_TIMEZONE = ZoneInfo("America/Guayaquil")
+
+
+def ecuador_today() -> date:
+    return datetime.now(ECUADOR_TIMEZONE).date()
+
+
 _REMINDER_UPDATE = text(
     "UPDATE public.obligacion_empresa instance SET recordatorio_activo=:active, "
-    "antelacion_dias=:days,updated_at=now() FROM public.empresa company "
+    "antelacion_dias=:days,recordatorio_at=:reminder_at,updated_at=now() "
+    "FROM public.empresa company "
     "WHERE instance.empresa_id=company.empresa_id AND company.usuario_id=:user_id "
     "AND instance.empresa_id=:company_id AND instance.obligacion_empresa_id=:obligation_id "
     "AND instance.estado NOT IN ('CUMPLIDA','NO_APLICA') "
     "AND instance.retirada_perfil_en IS NULL AND instance.estado_calculo='CALCULADA' "
-    "RETURNING instance.obligacion_empresa_id,instance.recordatorio_activo,instance.antelacion_dias"
+    "RETURNING instance.obligacion_empresa_id,instance.recordatorio_activo,"
+    "instance.antelacion_dias,instance.recordatorio_at"
+)
+_REMINDER_CONTEXT = text(
+    "SELECT instance.fecha_limite FROM public.obligacion_empresa instance "
+    "JOIN public.empresa company ON company.empresa_id=instance.empresa_id "
+    "WHERE company.usuario_id=:user_id AND company.estado='ACTIVA' "
+    "AND instance.empresa_id=:company_id AND instance.obligacion_empresa_id=:obligation_id "
+    "AND instance.estado NOT IN ('CUMPLIDA','NO_APLICA') "
+    "AND instance.retirada_perfil_en IS NULL AND instance.estado_calculo='CALCULADA'"
 )
 _LIST_NOTIFICATIONS = text(
     "SELECT notificacion_empresa_id,tipo,titulo,mensaje,prioridad,leida,enlace_destino,created_at "
@@ -50,7 +68,11 @@ _REMINDER_CANDIDATES = text(
     "AND instance.retirada_perfil_en IS NULL "
     "AND instance.estado_calculo='CALCULADA' "
     "AND instance.antelacion_dias BETWEEN 1 AND 90 "
-    "AND instance.fecha_limite - instance.antelacion_dias=:as_of "
+    "AND instance.fecha_limite - instance.antelacion_dias<=:as_of "
+    "AND instance.fecha_limite>=:as_of "
+    "AND NOT EXISTS (SELECT 1 FROM public.notificacion_empresa sent "
+    "WHERE sent.dedupe_key='tax-reminder:'||CAST(:user_id AS text)||':'||"
+    "instance.obligacion_empresa_id::text) "
     "ORDER BY instance.fecha_limite,obligation.codigo LIMIT 100"
 )
 _INSERT_NOTIFICATION = text(
@@ -71,6 +93,43 @@ async def update_reminder(
     obligation_id: UUID,
     payload: ReminderPatchRequest,
 ) -> ReminderResponse:
+    due_date = await session.scalar(
+        _REMINDER_CONTEXT,
+        {
+            "user_id": user_id,
+            "company_id": company_id,
+            "obligation_id": obligation_id,
+        },
+    )
+    if due_date is None:
+        raise NotFoundError(
+            "OBLIGATION_INSTANCE_NOT_FOUND", "No encontramos la obligación solicitada."
+        )
+    if payload.activo:
+        today = ecuador_today()
+        maximum_lead_days = (due_date - today).days
+        if payload.dias_anticipacion > maximum_lead_days:
+            if maximum_lead_days > 0:
+                message = (
+                    f"Con la fecha actual, puedes programar el aviso con hasta "
+                    f"{maximum_lead_days} días de anticipación."
+                )
+            else:
+                message = "La fecha límite ya llegó; no se puede programar un aviso previo."
+            raise UnprocessableError(
+                "OBLIGATION_REMINDER_DATE_PASSED",
+                message,
+                field_errors={"dias_anticipacion": [message]},
+            )
+    reminder_at = (
+        datetime.combine(
+            due_date - timedelta(days=payload.dias_anticipacion),
+            time.min,
+            tzinfo=ECUADOR_TIMEZONE,
+        )
+        if payload.activo
+        else None
+    )
     row = (
         (
             await session.execute(
@@ -81,6 +140,7 @@ async def update_reminder(
                     "obligation_id": obligation_id,
                     "active": payload.activo,
                     "days": payload.dias_anticipacion,
+                    "reminder_at": reminder_at,
                 },
             )
         )

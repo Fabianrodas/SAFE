@@ -77,7 +77,7 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    assert count_tables(sync_connection) == BASELINE_TABLES + 10
+    assert count_tables(sync_connection) == BASELINE_TABLES + 11
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -110,7 +110,7 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 22
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 29
     assert set(
         sync_connection.execute(
             text(
@@ -129,8 +129,9 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     # and 0037 three health-methodology checks (version, yellow points, approval).
     # 0039 adds one financial-draft check; 0041 adds three snapshot checks; and
     # 0042 adds seven cancellation, expiry and appointment-rescheduling checks;
-    # 0044 adds calculation status and 0045 keeps immutable indicator metadata.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 52
+    # The complete migration history adds 66 checks over the imported baseline;
+    # 0049 covers profile retirement and 0050 adds amount status and traceability.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 66
     assert set(
         sync_connection.execute(
             text(
@@ -869,7 +870,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 10
+    assert count_tables(sync_connection) == BASELINE_TABLES + 11
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

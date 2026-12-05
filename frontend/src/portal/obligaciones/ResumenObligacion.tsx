@@ -6,6 +6,7 @@ import { ContadorDias } from './ContadorDias'
 import { formatFecha } from './formato'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_OBLIGACIONES } from './ayudas-campos'
+import { etiquetaMonto, montoConfirmado } from './montos'
 
 const TONO: Record<EstadoObligacion, string> = {
   VENCIDA: 'text-destructive',
@@ -49,10 +50,13 @@ export function ResumenObligacion({
     ...(recordatorio ? [{ id: 'recordatorio', fecha: recordatorio, etiqueta: 'Recordatorio', icon: BellRing }] : []),
     { id: 'limite', fecha: obligacion.fechaLimite, etiqueta: etiquetaFecha, icon: CalendarClock },
   ]
-  const monto = obligacion.montoEstimado
+  const monto = montoConfirmado(obligacion)
   const base = obligacion.baseCalculo
-  const tasa = monto !== undefined && base ? monto / base : null
-  const variacion = monto !== undefined && anterior?.montoEstimado ? (monto - anterior.montoEstimado) / anterior.montoEstimado : null
+  const montoAnterior = anterior ? montoConfirmado(anterior) : undefined
+  const tasa = monto !== undefined && base !== undefined && base > 0 ? monto / base : null
+  const variacion = monto !== undefined && montoAnterior !== undefined && montoAnterior > 0
+    ? (monto - montoAnterior) / montoAnterior
+    : null
 
   return (
     <section aria-label="Resumen de la obligación" className="grid grid-cols-1 overflow-hidden rounded-xl border border-line bg-card lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -103,7 +107,9 @@ export function ResumenObligacion({
 
       <div className="flex flex-col justify-center gap-2 border-t border-line/70 p-5 lg:border-t-0">
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">Monto estimado<AyudaInfo tema="Monto estimado" texto={AYUDA_OBLIGACIONES.monto} /></p>
-        <p className="num font-display text-[28px] font-semibold leading-none text-ink-900">{formatValor(monto ?? null, 'MONEDA', { centavos: true })}</p>
+        <p className="num font-display text-[28px] font-semibold leading-none text-ink-900">
+          {monto === undefined ? etiquetaMonto(obligacion) : formatValor(monto, 'MONEDA', { centavos: true })}
+        </p>
         {tasa !== null && base !== undefined && (
           <>
             <div className="h-2 overflow-hidden rounded-full bg-surface" aria-hidden="true">

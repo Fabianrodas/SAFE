@@ -31,6 +31,7 @@ from app.modules.obligations.calendar import (
 )
 
 _PARAMETER_REFERENCE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
+_FINANCIAL_REFERENCE = re.compile(r"^[A-Z][A-Z0-9_]{1,49}$")
 _SAFE_DATE_FUNCTION = "FECHA_SEGUN_NOVENO_DIGITO"
 _DATE_FORMULA = re.compile(r"^FECHA_SEGUN_NOVENO_DIGITO\s*\(\s*periodo\s*,\s*noveno_digito\s*\)$")
 _FORMULA_NAMES = {"periodo", "noveno_digito"}
@@ -140,7 +141,13 @@ def validate_normative_formula(formula: str) -> None:
             if not math.isfinite(float(node.value)):
                 raise ValueError("NORMATIVE_FORMULA_INVALID")
         elif isinstance(node, ast.Name):
-            if node.id not in _FORMULA_NAMES | parameter_names:
+            # Bare uppercase names bind to financial concepts at calculation
+            # time. Unknown/inactive concepts are kept pending there; parsing a
+            # formula never evaluates or dynamically executes a name.
+            if (
+                node.id not in _FORMULA_NAMES | parameter_names
+                and _FINANCIAL_REFERENCE.fullmatch(node.id) is None
+            ):
                 raise ValueError("NORMATIVE_FORMULA_INVALID")
         elif isinstance(node, ast.BinOp):
             if not isinstance(node.op, _FORMULA_BINARY_OPERATORS):

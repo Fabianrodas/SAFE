@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,22 +11,33 @@ const OPCIONES_ANTICIPACION = [1, 3, 5, 7, 15, 30]
 export function ConfigurarRecordatorioDialog({
   abierto,
   valorInicial,
+  maxDays,
+  recordatorioActivo,
   onCerrar,
   onGuardar,
 }: {
   abierto: boolean
   valorInicial?: number
+  maxDays: number
+  recordatorioActivo: boolean
   onCerrar: () => void
   onGuardar: (dias: number) => void | Promise<void>
 }) {
   const [dias, setDias] = useState(valorInicial ?? 7)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const maximo = Math.max(0, Math.min(90, maxDays))
+
+  useEffect(() => {
+    if (!abierto) return
+    setDias(Math.max(1, Math.min(valorInicial ?? 7, maximo)))
+    setError(null)
+  }, [abierto, maximo, valorInicial])
 
   if (!abierto) return null
 
   const confirmar = async () => {
-    if (!Number.isFinite(dias) || dias < 1 || dias > 90 || guardando) return
+    if (!Number.isFinite(dias) || dias < 1 || dias > maximo || guardando) return
     setGuardando(true)
     setError(null)
     try {
@@ -42,11 +53,11 @@ export function ConfigurarRecordatorioDialog({
   return (
     <Dialog open={abierto} onClose={onCerrar} title="Configurar recordatorio" className="max-w-[420px]">
       <p className="mt-2 text-sm leading-relaxed text-ink-700">
-        Elige con cuántos días de anticipación al vencimiento quieres que te avisemos.
+        Elige con cuántos días de anticipación al vencimiento quieres que te avisemos. Con la fecha actual, puedes programarlo con hasta {maximo} {maximo === 1 ? 'día' : 'días'}.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {OPCIONES_ANTICIPACION.map((opcion) => (
+        {OPCIONES_ANTICIPACION.filter((opcion) => opcion <= maximo).map((opcion) => (
           <button
             key={opcion}
             type="button"
@@ -72,7 +83,7 @@ export function ConfigurarRecordatorioDialog({
           id="recordatorio-dias-custom"
           type="number"
           min={1}
-          max={90}
+          max={maximo}
           value={dias}
           onChange={(e) => setDias(Number(e.target.value))}
           className="mt-1.5"
@@ -83,8 +94,8 @@ export function ConfigurarRecordatorioDialog({
         <Button variant="outline" onClick={onCerrar}>
           Cancelar
         </Button>
-        <Button onClick={() => void confirmar()} disabled={!Number.isFinite(dias) || dias < 1 || dias > 90 || guardando}>
-          {guardando ? 'Guardando…' : 'Activar recordatorio'}
+        <Button onClick={() => void confirmar()} disabled={maximo < 1 || !Number.isFinite(dias) || dias < 1 || dias > maximo || guardando}>
+          {guardando ? 'Guardando…' : recordatorioActivo ? 'Guardar cambios' : 'Activar recordatorio'}
         </Button>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}

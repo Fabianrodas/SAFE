@@ -1,5 +1,6 @@
 """Company dashboard aggregate API contract and query budget."""
 
+from calendar import monthrange
 from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -118,17 +119,45 @@ async def test_company_dashboard_uses_saved_financials_and_obligations(
                     "RETURNING obligacion_id"
                 )
             )
+            fiscal_period = date.today().replace(day=1)
+            fiscal_period_end = fiscal_period.replace(
+                day=monthrange(fiscal_period.year, fiscal_period.month)[1]
+            )
             await db_session.execute(
                 text(
                     "INSERT INTO public.obligacion_empresa "
-                    "(empresa_id,obligacion_id,periodo,fecha_limite,monto_estimado,estado) "
-                    "VALUES (:company,:obligation,:period,:due,125.50,'PROXIMA')"
+                    "(empresa_id,obligacion_id,periodo,periodo_hasta,periodicidad_aplicada,"
+                    "fecha_limite,monto_estimado,estado,estado_monto) "
+                    "VALUES (:company,:obligation,:period,:period_end,'MENSUAL',:due,125.50,"
+                    "'PROXIMA','PENDIENTE_REVISION')"
                 ),
                 {
                     "company": UUID(company_id),
                     "obligation": obligation_id,
-                    "period": date.today().replace(day=1),
+                    "period": fiscal_period,
+                    "period_end": fiscal_period_end,
                     "due": date.today() + timedelta(days=5),
+                },
+            )
+            previous_period = fiscal_period - timedelta(days=1)
+            previous_period = previous_period.replace(day=1)
+            previous_period_end = previous_period.replace(
+                day=monthrange(previous_period.year, previous_period.month)[1]
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion_empresa "
+                    "(empresa_id,obligacion_id,periodo,periodo_hasta,periodicidad_aplicada,"
+                    "fecha_limite,monto_estimado,estado,estado_monto,traza_monto) "
+                    "VALUES (:company,:obligation,:period,:period_end,'MENSUAL',:due,75.25,"
+                    "'PROXIMA','ESTIMADO','{}'::jsonb)"
+                ),
+                {
+                    "company": UUID(company_id),
+                    "obligation": obligation_id,
+                    "period": previous_period,
+                    "period_end": previous_period_end,
+                    "due": date.today() + timedelta(days=7),
                 },
             )
             await db_session.commit()
@@ -146,10 +175,13 @@ async def test_company_dashboard_uses_saved_financials_and_obligations(
         ]
         assert payload["financial"]["trend"][-1]["expenses"] == "500.00"
         assert any(row["code"] == "LIQ_01" for row in payload["indicators"])
-        assert payload["obligations"]["upcoming_count"] == 1
+        assert payload["obligations"]["upcoming_count"] == 2
         assert payload["obligations"]["items"][0]["name"] == "IVA de prueba"
-        assert payload["obligations"]["items"][0]["estimated_amount"] == "125.50"
+        # Un monto histórico sin una fórmula trazable no se presenta como estimación válida.
+        assert payload["obligations"]["items"][0]["estimated_amount"] is None
+        assert payload["obligations"]["items"][1]["estimated_amount"] == "75.25"
     finally:
+        await db_session.rollback()
         if obligation_id is not None and company_id is not None:
             await db_session.execute(
                 text("DELETE FROM public.obligacion_empresa WHERE empresa_id=:company"),

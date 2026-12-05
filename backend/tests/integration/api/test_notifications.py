@@ -1,7 +1,9 @@
 """Durable reminders, preference enforcement, and user-scoped notification inbox."""
 
 import asyncio
+from datetime import timedelta
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -9,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.modules.identity.email import LocalFileEmailAdapter
 from app.modules.notifications.outbox import OutboxEvent, enqueue_outbox_event, run_outbox_once
+from app.modules.notifications.service import ecuador_today
 from app.modules.notifications.worker import _deliver_notification_email
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
@@ -27,8 +30,13 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
     obligation_id = uuid4()
     instance_id = uuid4()
     legacy_instance_id = uuid4()
+    completed_obligation_id = uuid4()
+    completed_instance_id = uuid4()
     holiday_parameter_id = uuid4()
     code = f"NOTICE_{uuid4().hex[:12]}"
+    due_date = ecuador_today() + timedelta(days=14)
+    catch_up_date = due_date - timedelta(days=5)
+    catch_up_query = f"?as_of={catch_up_date.isoformat()}"
     try:
         async with api_client(settings) as client:
             unauthenticated = await client.get("/api/v1/notifications")
@@ -60,13 +68,14 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
                     "periodicidad_aplicada,fecha_limite,fecha_calculada,parametro_feriados_id,"
                     "estado_calculo,recordatorio_activo,antelacion_dias) "
                     "VALUES (:id,:company,:obligation,'2026-08-01','2026-08-31','MENSUAL',"
-                    "'2026-09-29','2026-09-29',:calendar,'CALCULADA',true,7)"
+                    ":due_date,:due_date,:calendar,'CALCULADA',true,7)"
                 ),
                 {
                     "id": instance_id,
                     "company": UUID(company_id),
                     "obligation": obligation_id,
                     "calendar": holiday_parameter_id,
+                    "due_date": due_date,
                 },
             )
             # Legacy dates must never send alerts, even if a prior version had a reminder enabled.
@@ -76,12 +85,38 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
                     "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,periodo_hasta,"
                     "periodicidad_aplicada,fecha_limite,recordatorio_activo,antelacion_dias) "
                     "VALUES (:id,:company,:obligation,'2026-07-01','2026-07-31','MENSUAL',"
-                    "'2026-09-29',true,7)"
+                    ":due_date,true,7)"
                 ),
                 {
                     "id": legacy_instance_id,
                     "company": UUID(company_id),
                     "obligation": obligation_id,
+                    "due_date": due_date,
+                },
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion "
+                    "(obligacion_id,codigo,nombre,categoria,periodicidad) "
+                    "VALUES (:id,:code,'Recordatorio ya cumplido','TRIBUTARIA','MENSUAL')"
+                ),
+                {"id": completed_obligation_id, "code": f"{code}_DONE"},
+            )
+            await db_session.execute(
+                text(
+                    "INSERT INTO public.obligacion_empresa "
+                    "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,periodo_hasta,"
+                    "periodicidad_aplicada,fecha_limite,fecha_calculada,parametro_feriados_id,"
+                    "estado_calculo,recordatorio_activo,antelacion_dias) "
+                    "VALUES (:id,:company,:obligation,'2026-09-01','2026-09-30','MENSUAL',"
+                    ":due_date,:due_date,:calendar,'CALCULADA',false,7)"
+                ),
+                {
+                    "id": completed_instance_id,
+                    "company": UUID(company_id),
+                    "obligation": completed_obligation_id,
+                    "calendar": holiday_parameter_id,
+                    "due_date": due_date,
                 },
             )
             await db_session.commit()
@@ -124,26 +159,78 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
                 json={"activo": True, "dias_anticipacion": 7},
                 headers={"X-CSRF-Token": csrf},
             )
+            changed = await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{instance_id}/reminder",
+                json={"activo": True, "dias_anticipacion": 5},
+                headers={"X-CSRF-Token": csrf},
+            )
+            too_late = await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{instance_id}/reminder",
+                json={"activo": True, "dias_anticipacion": 90},
+                headers={"X-CSRF-Token": csrf},
+            )
+            restored = await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{instance_id}/reminder",
+                json={"activo": True, "dias_anticipacion": 7},
+                headers={"X-CSRF-Token": csrf},
+            )
+            completed_reminder = await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{completed_instance_id}/reminder",
+                json={"activo": True, "dias_anticipacion": 7},
+                headers={"X-CSRF-Token": csrf},
+            )
+            completed_obligation = await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{completed_instance_id}/complete",
+                json={},
+                headers={"X-CSRF-Token": csrf},
+            )
+            completed_reminder_state = await db_session.execute(
+                text(
+                    "SELECT recordatorio_activo,recordatorio_at FROM public.obligacion_empresa "
+                    "WHERE obligacion_empresa_id=:id"
+                ),
+                {"id": completed_instance_id},
+            )
+            completed_reminder_values = completed_reminder_state.mappings().one()
             legacy_reminder_update = await client.patch(
                 f"/api/v1/companies/{company_id}/obligations/{legacy_instance_id}/reminder",
                 json={"activo": True, "dias_anticipacion": 7},
                 headers={"X-CSRF-Token": csrf},
             )
             missing_csrf = await client.post(
-                "/api/v1/notifications/reminders/process?as_of=2026-09-22"
+                f"/api/v1/notifications/reminders/process{catch_up_query}"
             )
             first, concurrent = await asyncio.gather(
                 *(
                     client.post(
-                        "/api/v1/notifications/reminders/process?as_of=2026-09-22",
+                        f"/api/v1/notifications/reminders/process{catch_up_query}",
                         headers={"X-CSRF-Token": csrf},
                     )
                     for _ in range(2)
                 )
             )
             repeated = await client.post(
-                "/api/v1/notifications/reminders/process?as_of=2026-09-22",
+                f"/api/v1/notifications/reminders/process{catch_up_query}",
                 headers={"X-CSRF-Token": csrf},
+            )
+            scheduled_at = await db_session.scalar(
+                text(
+                    "SELECT recordatorio_at FROM public.obligacion_empresa "
+                    "WHERE obligacion_empresa_id=:id"
+                ),
+                {"id": instance_id},
+            )
+            deactivated = await client.patch(
+                f"/api/v1/companies/{company_id}/obligations/{instance_id}/reminder",
+                json={"activo": False, "dias_anticipacion": 7},
+                headers={"X-CSRF-Token": csrf},
+            )
+            unscheduled_at = await db_session.scalar(
+                text(
+                    "SELECT recordatorio_at FROM public.obligacion_empresa "
+                    "WHERE obligacion_empresa_id=:id"
+                ),
+                {"id": instance_id},
             )
             inbox = await client.get("/api/v1/notifications")
             async with api_client(settings) as other_client:
@@ -163,12 +250,31 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
         assert unauthenticated.status_code == 401
         assert missing_csrf.status_code == 403
         assert configured.status_code == 200 and configured.json()["dias_anticipacion"] == 7
+        assert changed.status_code == 200 and changed.json()["dias_anticipacion"] == 5
+        assert too_late.status_code == 422
+        assert too_late.json()["error"]["code"] == "OBLIGATION_REMINDER_DATE_PASSED"
+        assert too_late.json()["error"]["field_errors"]["dias_anticipacion"]
+        assert restored.status_code == 200 and restored.json()["dias_anticipacion"] == 7
+        assert completed_reminder.status_code == 200
+        assert completed_obligation.status_code == 200
+        assert completed_obligation.json()["estado"] == "CUMPLIDA"
+        assert completed_reminder_values["recordatorio_activo"] is False
+        assert completed_reminder_values["recordatorio_at"] is None
+        assert scheduled_at is not None
+        scheduled_day = scheduled_at.astimezone(ZoneInfo("America/Guayaquil")).date()
+        assert scheduled_day == due_date - timedelta(days=7)
+        assert unscheduled_at is None
+        assert deactivated.status_code == 200 and deactivated.json()["activo"] is False
         assert legacy_reminder_update.status_code == 404
         assert first.status_code == concurrent.status_code == 200
         assert first.json()["created_count"] + concurrent.json()["created_count"] == 1
         assert repeated.status_code == 200 and repeated.json()["created_count"] == 0
         assert inbox.status_code == other_inbox.status_code == 200
         assert len(inbox.json()["items"]) == 1
+        assert all(
+            item["enlace_destino"] != f"/app/obligaciones?obligation={completed_instance_id}"
+            for item in inbox.json()["items"]
+        )
         assert other_inbox.json()["items"] == []
         assert foreign_read.status_code == 404
         assert mark_read.status_code == 200 and mark_read.json()["leida"] is True
@@ -177,13 +283,21 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
         await db_session.execute(
             text(
                 "DELETE FROM public.obligacion_empresa "
-                "WHERE obligacion_empresa_id IN (:id,:legacy_id)"
+                "WHERE obligacion_empresa_id IN (:id,:legacy_id,:completed_id)"
             ),
-            {"id": instance_id, "legacy_id": legacy_instance_id},
+            {
+                "id": instance_id,
+                "legacy_id": legacy_instance_id,
+                "completed_id": completed_instance_id,
+            },
         )
         await db_session.execute(
             text("DELETE FROM public.parametro_normativo WHERE parametro_normativo_id=:id"),
             {"id": holiday_parameter_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.obligacion WHERE obligacion_id=:id"),
+            {"id": completed_obligation_id},
         )
         await db_session.execute(
             text("DELETE FROM public.obligacion WHERE obligacion_id=:id"), {"id": obligation_id}
@@ -207,6 +321,8 @@ async def test_notification_email_is_queued_with_durable_inbox_item(
     instance_id = uuid4()
     holiday_parameter_id = uuid4()
     code = f"MAIL_{uuid4().hex[:12]}"
+    due_date = ecuador_today() + timedelta(days=14)
+    reminder_date = due_date - timedelta(days=7)
 
     try:
         async with api_client(settings) as client:
@@ -237,13 +353,14 @@ async def test_notification_email_is_queued_with_durable_inbox_item(
                     "periodicidad_aplicada,fecha_limite,fecha_calculada,parametro_feriados_id,"
                     "estado_calculo,recordatorio_activo,antelacion_dias) "
                     "VALUES (:id,:company,:obligation,'2026-08-01','2026-08-31','MENSUAL',"
-                    "'2026-09-29','2026-09-29',:calendar,'CALCULADA',true,7)"
+                    ":due_date,:due_date,:calendar,'CALCULADA',true,7)"
                 ),
                 {
                     "id": instance_id,
                     "company": UUID(company_id),
                     "obligation": obligation_id,
                     "calendar": holiday_parameter_id,
+                    "due_date": due_date,
                 },
             )
             await db_session.commit()
@@ -258,7 +375,7 @@ async def test_notification_email_is_queued_with_durable_inbox_item(
                 headers={"X-CSRF-Token": csrf},
             )
             processed = await client.post(
-                "/api/v1/notifications/reminders/process?as_of=2026-09-22",
+                f"/api/v1/notifications/reminders/process?as_of={reminder_date.isoformat()}",
                 headers={"X-CSRF-Token": csrf},
             )
             inbox = await client.get("/api/v1/notifications")

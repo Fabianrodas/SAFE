@@ -84,10 +84,11 @@ def effective_parameter_row(
     return latest[0]
 
 
-def referenced_parameter_codes(rule: dict[str, Any]) -> tuple[str, ...]:
-    formula_text = " ".join(
-        str(rule.get(field) or "") for field in ("formula_fecha", "formula_monto")
-    )
+def referenced_parameter_codes(
+    rule: dict[str, Any],
+    formula_fields: tuple[str, ...] = ("formula_fecha", "formula_monto"),
+) -> tuple[str, ...]:
+    formula_text = " ".join(str(rule.get(field) or "") for field in formula_fields)
     return tuple(sorted(set(_PARAMETER_REFERENCE.findall(formula_text))))
 
 
@@ -145,8 +146,12 @@ def evaluate_rule(
         return RuleEvaluation(Applicability.UNDETERMINED, "MISSING_COMPANY_DATA")
 
     available_parameters = parameters or {}
+    # A missing base or parameter for a monetary estimate must never suppress a
+    # deadline that can already be calculated from the reviewed date rule.
     missing_parameters = tuple(
-        code for code in referenced_parameter_codes(rule) if code not in available_parameters
+        code
+        for code in referenced_parameter_codes(rule, ("formula_fecha",))
+        if code not in available_parameters
     )
     if missing_parameters:
         return RuleEvaluation(
@@ -155,11 +160,7 @@ def evaluate_rule(
             missing_parameters,
         )
 
-    for formula_field, validated_field, reason in (
-        ("formula_fecha", "formula_fecha_validada", "DATE_FORMULA_UNVALIDATED"),
-        ("formula_monto", "formula_monto_validada", "AMOUNT_FORMULA_UNVALIDATED"),
-    ):
-        if rule.get(formula_field) and rule.get(validated_field) is not True:
-            return RuleEvaluation(Applicability.UNDETERMINED, reason)
+    if rule.get("formula_fecha") and rule.get("formula_fecha_validada") is not True:
+        return RuleEvaluation(Applicability.UNDETERMINED, "DATE_FORMULA_UNVALIDATED")
 
     return RuleEvaluation(Applicability.APPLIES)

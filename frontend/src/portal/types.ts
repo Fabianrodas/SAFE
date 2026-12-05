@@ -195,6 +195,41 @@ export type ObligacionCatalogo = {
   permiteMontoEstimado: boolean
 }
 
+export type EstadoMontoObligacion =
+  | 'NO_APLICA'
+  | 'SIN_DATOS_PARA_ESTIMAR'
+  | 'PENDIENTE_REVISION'
+  | 'CERO_COMPROBADO'
+  | 'ESTIMADO'
+
+export type TrazaMontoObligacion = {
+  periodo_desde: string
+  periodo_hasta: string
+  regla: {
+    nombre: string
+    revision?: string | null
+    vigente_desde: string | null
+    vigente_hasta: string | null
+  }
+  fuente_normativa: { nombre: string; url: string }
+  datos_financieros: Array<{
+    nombre: string
+    valor: string
+    unidad: string | null
+    periodo_desde: string
+    periodo_hasta: string
+    versiones: number[]
+  }>
+  parametros: Array<{
+    nombre: string
+    valor: string
+    unidad: string | null
+    fuente: string | null
+  }>
+  resultado_sin_redondear: string
+  redondeo: string
+}
+
 export type ObligacionEmpresa = {
   id: string
   obligacionCodigo: string // FK -> ObligacionCatalogo.codigo
@@ -211,6 +246,8 @@ export type ObligacionEmpresa = {
   motivoRetiro?: 'PROFILE_MISMATCH' | 'PROFILE_PERIODICITY_CHANGED' | 'PROFILE_PERIODICITY_NOT_APPLICABLE'
   baseCalculo?: number
   montoEstimado?: number
+  estadoMonto?: EstadoMontoObligacion
+  trazaMonto?: TrazaMontoObligacion | null
   fechaCumplimiento?: string // ISO 'YYYY-MM-DD'; presencia = fue marcada cumplida
   recordatorioActivo: boolean
   diasAnticipacion?: number

@@ -227,6 +227,8 @@ function mapearObligacion(item: CompanyObligationItem): ObligacionEmpresa {
     ...(item.estado === 'NO_APLICA' ? { estadoPersistido: 'NO_APLICA' as const } : {}),
     ...(item.base_calculo === null ? {} : { baseCalculo: Number(item.base_calculo) }),
     ...(item.monto_estimado === null ? {} : { montoEstimado: Number(item.monto_estimado) }),
+    estadoMonto: item.estado_monto,
+    trazaMonto: item.traza_monto,
     ...(item.fecha_cumplimiento === null ? {} : { fechaCumplimiento: item.fecha_cumplimiento.slice(0, 10) }),
     recordatorioActivo: item.recordatorio_activo,
     ...(item.antelacion_dias === null ? {} : { diasAnticipacion: item.antelacion_dias }),

@@ -22,7 +22,7 @@ from app.modules.notifications.outbox import (
     enqueue_outbox_event,
     run_outbox_once,
 )
-from app.modules.notifications.service import process_reminders
+from app.modules.notifications.service import ecuador_today, process_reminders
 
 _NOTIFICATION_EMAIL = text(
     "SELECT account.correo,notification.titulo,notification.mensaje,"
@@ -148,42 +148,53 @@ async def run() -> None:
     engine = create_db_engine(settings)
     session_factory = create_session_factory(engine)
     adapter = build_email_adapter(settings)
-    if adapter is None:
-        raise RuntimeError("El worker necesita un transporte de correo (SAFE_EMAIL_BACKEND).")
     logger.info(
         "Worker de notificaciones iniciado.", extra={"event": "notifications_worker_started"}
     )
 
-    async def deliver(session: AsyncSession, event: OutboxEvent) -> None:
-        await _deliver_notification_email(session, event, adapter)
-
     async def reminders(session: AsyncSession, event: OutboxEvent) -> None:
         await _process_reminder_job(session, event)
 
-    async def digest(session: AsyncSession, event: OutboxEvent) -> None:
-        await deliver_digest(session, event, adapter)
+    handlers: dict[str, OutboxHandler] = {"notification.reminders_requested": reminders}
+    if adapter is not None:
 
-    async def deliver_collaborator(session: AsyncSession, event: OutboxEvent) -> None:
-        await _deliver_collaborator_notification_email(session, event, adapter)
+        async def deliver(session: AsyncSession, event: OutboxEvent) -> None:
+            await _deliver_notification_email(session, event, adapter)
 
-    handlers: dict[str, OutboxHandler] = {
-        "notification.email_requested": deliver,
-        "notification.reminders_requested": reminders,
-        "collaborator.notification_email_requested": deliver_collaborator,
-        DIGEST_EVENT: digest,
-    }
+        async def digest(session: AsyncSession, event: OutboxEvent) -> None:
+            await deliver_digest(session, event, adapter)
+
+        async def deliver_collaborator(session: AsyncSession, event: OutboxEvent) -> None:
+            await _deliver_collaborator_notification_email(session, event, adapter)
+
+        handlers.update(
+            {
+                "notification.email_requested": deliver,
+                "collaborator.notification_email_requested": deliver_collaborator,
+                DIGEST_EVENT: digest,
+            }
+        )
+    else:
+        logger.info(
+            "Worker de avisos internos iniciado sin transporte de correo.",
+            extra={"event": "notifications_worker_email_disabled"},
+        )
     try:
         scheduled_date: date | None = None
         while True:
             try:
-                today = date.today()
+                today = ecuador_today()
                 if today != scheduled_date:
                     await _enqueue_daily_reminder_jobs(session_factory, today)
                     async with session_factory() as session:
                         await enqueue_digest_jobs(session, today)
                         await session.commit()
                     scheduled_date = today
-                await run_outbox_once(session_factory, handlers)
+                await run_outbox_once(
+                    session_factory,
+                    handlers,
+                    event_types=None if adapter is not None else handlers.keys(),
+                )
             except Exception:
                 logger.warning(
                     "Falló una iteración del worker; se reintentará en el siguiente ciclo.",

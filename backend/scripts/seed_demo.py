@@ -122,6 +122,7 @@ RUNTIME_TABLES = (
     "notificacion_colaborador",
     "notificacion_empresa",
     "obligacion_empresa",
+    "obligacion_empresa_revision",
     "outbox_event",
     "pago",
     "parametro_normativo",

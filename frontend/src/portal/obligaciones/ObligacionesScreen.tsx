@@ -4,7 +4,7 @@ import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Info, List, RefreshCw, TriangleAlert } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { EstadoObligacion, ObligacionEmpresa } from '@/portal/types'
-import { formatPeriodoRango, formatUSD } from '@/portal/financiero/formato'
+import { formatPeriodoRango } from '@/portal/financiero/formato'
 import { obligacionPorCodigo } from './catalogo'
 import { diasHasta, estadoObligacion, hoyObligaciones } from './calculo'
 import { ESTADO_OBLIGACION_BADGE, ESTADO_OBLIGACION_LABEL } from './estado-estilo'
@@ -16,6 +16,7 @@ import { Badge } from '@/portal/components/Badge'
 import { ObligacionesTimeline, ProgressRing } from '@/portal/viz'
 import { ContadorDias } from './ContadorDias'
 import { AYUDA_OBLIGACIONES } from './ayudas-campos'
+import { etiquetaMonto, formatoMonto, montoConfirmado, resumirMontos } from './montos'
 
 type ObligacionVista = {
   obligacion: ObligacionEmpresa
@@ -119,7 +120,7 @@ export function ObligacionesScreen() {
   const pasadas = items.filter((i) => i.estado !== 'NO_APLICA' && diasHasta(i.obligacion.fechaLimite, hoy) < 0)
   const cumplidasATiempo = pasadas.filter((i) => i.estado === 'CUMPLIDA')
   const cumplimientoPct = pasadas.length === 0 ? null : Math.round((cumplidasATiempo.length / pasadas.length) * 100)
-  const montoVencido = vencidas.reduce((suma, i) => suma + (i.obligacion.montoEstimado ?? 0), 0)
+  const resumenMontosVencidos = resumirMontos(vencidas.map((item) => item.obligacion))
   const proximaMasCercana = proximas[0]
 
   const notas = [...new Set(items.map((i) => i.obligacion.notas).filter((n): n is string => Boolean(n)))]
@@ -146,7 +147,11 @@ export function ObligacionesScreen() {
     {
       titulo: 'Vencidas',
       valor: String(vencidas.length),
-      sub: vencidas.length === 0 ? 'Sin obligaciones vencidas' : `${formatUSD(montoVencido)} en mora`,
+      sub: vencidas.length === 0
+        ? 'Sin obligaciones vencidas'
+        : resumenMontosVencidos.sinMonto > 0
+          ? `${formatoMonto(resumenMontosVencidos.subtotal)} subtotal conocido · ${resumenMontosVencidos.sinMonto} sin monto confirmado`
+          : `${formatoMonto(resumenMontosVencidos.subtotal)} en obligaciones vencidas`,
     },
   ]
 
@@ -159,6 +164,7 @@ export function ObligacionesScreen() {
   }
 
   const listaFiltrada = filtroLista === 'todas' ? items : items.filter((i) => i.estado === filtroLista)
+  const resumenMontosVisibles = resumirMontos(listaFiltrada.map((item) => item.obligacion))
 
   const alertasVencidas = vencidas
     .map((i) => ({
@@ -337,7 +343,7 @@ export function ObligacionesScreen() {
         <Card className="flex min-h-[122px] flex-col gap-1.5">
           <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">{kpis[2].titulo}<AyudaInfo tema="Obligaciones vencidas" texto={AYUDA_OBLIGACIONES.vencidas} /></p>
           <p className={`num text-[28px] font-semibold leading-tight ${vencidas.length > 0 ? 'text-destructive' : 'text-ink-900'}`}>{kpis[2].valor}</p>
-          <p className="text-[12px] leading-snug text-ink-500">{kpis[2].sub}</p>
+          <p aria-label="Resumen de montos vencidos" className="text-[12px] leading-snug text-ink-500">{kpis[2].sub}</p>
           {vencidas.length > 0 && (
             <button
               type="button"
@@ -491,6 +497,15 @@ export function ObligacionesScreen() {
                   </button>
                 </div>
               )}
+              {listaFiltrada.length > 0 && (
+                <p role="status" aria-label="Resumen de montos visibles" className="rounded-lg border border-line bg-surface/60 px-3.5 py-2.5 text-[12.5px] text-ink-700">
+                  Subtotal conocido de {resumenMontosVisibles.cantidad} obligaciones:{' '}
+                  {formatoMonto(resumenMontosVisibles.subtotal)}.
+                  {resumenMontosVisibles.sinMonto > 0
+                    ? ` ${resumenMontosVisibles.sinMonto} sin monto confirmado.`
+                    : ' Todos los montos aplicables están confirmados.'}
+                </p>
+              )}
               {listaFiltrada.length === 0 ? (
                 <p className="py-6 text-center text-[13px] text-ink-500">
                   {items.length === 0
@@ -512,7 +527,7 @@ export function ObligacionesScreen() {
                       )}
                     </div>
                     <span className="num text-[13.5px] font-semibold">
-                      {i.obligacion.montoEstimado !== undefined ? formatUSD(i.obligacion.montoEstimado) : '—'}
+                      {etiquetaMonto(i.obligacion, obligacionPorCodigo(i.obligacion.obligacionCodigo)?.permiteMontoEstimado ?? true)}
                     </span>
                     <Badge className={ESTADO_OBLIGACION_BADGE[i.estado]}>
                       {ESTADO_OBLIGACION_LABEL[i.estado]}
@@ -547,7 +562,7 @@ export function ObligacionesScreen() {
                     nombre: i.titulo,
                     vence: i.obligacion.fechaLimite,
                     estado: i.estado as 'VENCIDA' | 'PROXIMA' | 'PENDIENTE' | 'CUMPLIDA',
-                    monto: i.obligacion.montoEstimado ?? null,
+                    monto: montoConfirmado(i.obligacion) ?? null,
                     href: `/app/obligaciones/${i.obligacion.id}`,
                   }))}
               />

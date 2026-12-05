@@ -16,6 +16,7 @@ from app.modules.notifications.schemas import (
     ProcessRemindersResponse,
 )
 from app.modules.notifications.service import (
+    ecuador_today,
     list_notifications,
     mark_notification_read,
     process_reminders,
@@ -58,7 +59,7 @@ async def post_process_reminders(
     as_of: date | None = None,
 ) -> ProcessRemindersResponse:
     created, email = await process_reminders(
-        uow.session, authenticated.user_id, as_of or date.today()
+        uow.session, authenticated.user_id, as_of or ecuador_today()
     )
     # Inbox row and email job are committed together. A worker handles delivery
     # after this request returns; a failure can never undo the inbox item.

@@ -73,6 +73,55 @@ class GenerateObligationsResponse(BaseModel):
     skipped: list[SkippedObligation]
 
 
+class NormativeSourceTrace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: str
+    url: str
+
+
+class ObligationRuleTrace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: str
+    revision: str
+    vigente_desde: date | None
+    vigente_hasta: date | None
+
+
+class FinancialValueTrace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: str
+    valor: str
+    unidad: str | None
+    periodo_desde: date
+    periodo_hasta: date
+    versiones: list[int]
+
+
+class NormativeParameterTrace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: str
+    valor: str
+    unidad: str | None
+    fuente: str | None
+
+
+class ObligationAmountTrace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    periodo_desde: date
+    periodo_hasta: date
+    regla: ObligationRuleTrace
+    fuente_normativa: NormativeSourceTrace
+    datos_financieros: list[FinancialValueTrace]
+    parametros: list[NormativeParameterTrace]
+    resultado_sin_redondear: str
+    redondeo: str
+
+
 class CompanyObligationItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -90,6 +139,14 @@ class CompanyObligationItem(BaseModel):
     estado_calculo: Literal["CALCULADA", "LEGACY_SIN_VERSION"]
     base_calculo: Decimal | None
     monto_estimado: Decimal | None
+    estado_monto: Literal[
+        "NO_APLICA",
+        "SIN_DATOS_PARA_ESTIMAR",
+        "PENDIENTE_REVISION",
+        "CERO_COMPROBADO",
+        "ESTIMADO",
+    ]
+    traza_monto: ObligationAmountTrace | None
     estado: Literal["PENDIENTE", "PROXIMA", "VENCIDA", "CUMPLIDA", "NO_APLICA"]
     retirada_perfil_en: date | None
     motivo_retiro: (

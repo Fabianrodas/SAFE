@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComponentProps, ReactNode } from 'react'
 import { ObligacionesScreen } from './ObligacionesScreen'
+import type { ObligacionEmpresa } from '@/portal/types'
 
 const portal = vi.hoisted(() => ({
   value: {
     empresaActiva: { id: 'company-1', ruc: '1790000000001' },
-    obligacionesEmpresa: {} as Record<string, never[]>,
+    obligacionesEmpresa: {} as Record<string, ObligacionEmpresa[]>,
     serverOwnedCompanyIds: new Set(['company-1']),
     obligationsLoading: false,
     obligationsError: null as string | null,
@@ -15,7 +17,13 @@ const portal = vi.hoisted(() => ({
 }))
 
 vi.mock('@/portal/PortalDataContext', () => ({ usePortalData: () => portal.value }))
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => vi.fn(),
+  Link: ({ to, children, ...props }: { to: string; children: ReactNode } & Omit<ComponentProps<'a'>, 'href'>) => (
+    <a href={to} {...props}>{children}</a>
+  ),
+}))
 
 describe('ObligacionesScreen', () => {
   beforeEach(() => {
@@ -56,6 +64,50 @@ describe('ObligacionesScreen', () => {
 
     expect(screen.getByText('Sin obligaciones para el periodo')).toBeInTheDocument()
     expect(screen.queryByText('100%')).not.toBeInTheDocument()
+  })
+
+  it('sums all visible confirmed amounts and counts unknown amounts without treating them as zero', () => {
+    const date = (offset: number) => {
+      const value = new Date()
+      value.setDate(value.getDate() + offset)
+      return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
+    }
+    const makeObligation = (
+      id: string,
+      estadoMonto: ObligacionEmpresa['estadoMonto'],
+      diasHastaVencimiento: number,
+      montoEstimado?: number,
+    ): ObligacionEmpresa => ({
+      id,
+      obligacionCodigo: 'IVA_MENSUAL',
+      periodo: '2026-12-01',
+      fechaLimite: date(diasHastaVencimiento),
+      estadoCalculo: 'CALCULADA',
+      estadoMonto,
+      ...(montoEstimado === undefined ? {} : { montoEstimado }),
+      recordatorioActivo: false,
+    })
+    portal.value.obligacionesEmpresa = {
+      'company-1': [
+        makeObligation('estimated', 'ESTIMADO', -1, 125.5),
+        makeObligation('zero', 'CERO_COMPROBADO', -2, 0),
+        makeObligation('missing', 'SIN_DATOS_PARA_ESTIMAR', -3),
+        makeObligation('review', 'PENDIENTE_REVISION', -4, 400),
+        { ...makeObligation('not-applicable', 'NO_APLICA', -5, 30), estadoPersistido: 'NO_APLICA' },
+      ],
+    }
+
+    render(<ObligacionesScreen />)
+    fireEvent.click(screen.getByRole('button', { name: 'Vista de lista' }))
+
+    expect(screen.getByLabelText('Resumen de montos visibles')).toHaveTextContent('4 obligaciones')
+    expect(screen.getByLabelText('Resumen de montos visibles')).toHaveTextContent('$125,50')
+    expect(screen.getByLabelText('Resumen de montos visibles')).toHaveTextContent('2 sin monto confirmado')
+    expect(screen.getByLabelText('Resumen de montos vencidos')).toHaveTextContent('$125,50')
+    expect(screen.getByLabelText('Resumen de montos vencidos')).toHaveTextContent('2 sin monto confirmado')
+    expect(screen.getByText('Sin datos para estimar')).toBeInTheDocument()
+    expect(screen.getByText('Pendiente de revisión')).toBeInTheDocument()
+    expect(screen.getAllByText('No aplica').length).toBeGreaterThan(0)
   })
 
   it('loads obligations when navigating outside the initially loaded due-date window', async () => {
