@@ -60,6 +60,12 @@ describe('SignupPage', () => {
     })
   })
 
+  it('no ofrece un registro federado que aún no está configurado', () => {
+    render(<SignupPage onIrLogin={vi.fn()} />)
+
+    expect(screen.queryByRole('button', { name: /continuar con google/i })).not.toBeInTheDocument()
+  })
+
   it('submits the complete registration and current legal document IDs', async () => {
     const user = userEvent.setup()
     render(

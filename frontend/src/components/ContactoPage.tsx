@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, CheckCircle2, Mail, MapPin, Phone } from 'lucide-react'
+import { ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useReveal } from '@/hooks/useReveal'
 import { cn } from '@/lib/utils'
+import { useContactoDraft, type ContactoDraft } from './contactoDraftStore'
 
 const INTERESES = [
   'Declaraciones del SRI',
@@ -25,7 +26,13 @@ const MAPS_DIRECTIONS_HREF = `https://www.google.com/maps/search/?api=1&query=${
 
 export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }) {
   const { ref, inView } = useReveal<HTMLElement>()
-  const [enviado, setEnviado] = useState(false)
+  const [mostrarErrorEnvio, setMostrarErrorEnvio] = useState(false)
+  const { draft, setDraft } = useContactoDraft()
+
+  function cambiarCampo<K extends keyof ContactoDraft>(campo: K, valor: ContactoDraft[K]) {
+    setDraft((actual) => ({ ...actual, [campo]: valor }))
+    setMostrarErrorEnvio(false)
+  }
 
   return (
     <section ref={ref} className="relative w-full overflow-hidden bg-white">
@@ -38,8 +45,9 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
             Hablemos de las finanzas de tu empresa
           </h1>
           <p className="mt-4 text-base leading-relaxed text-ink-700">
-            Cuéntanos qué necesitas y un especialista de SAFE se pondrá en contacto contigo para
-            resolver tus dudas o agendar una demo.
+            Cuéntanos qué necesitas para resolver tus dudas o coordinar una demo. El formulario aún no
+            guarda ni envía consultas; por ahora puedes escribirnos a{' '}
+            <a href="mailto:contacto@safe.ec" className="font-semibold text-navy-500 underline">contacto@safe.ec</a>.
           </p>
         </div>
 
@@ -48,19 +56,25 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
             className={cn('flex h-full flex-col', inView ? 'animate-safe-fade-up' : 'opacity-0')}
             style={inView ? { animationDelay: '100ms' } : undefined}
           >
-            {!enviado ? (
-              <form
+            <form
                 className="flex h-full flex-col"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  setEnviado(true)
+                  setMostrarErrorEnvio(true)
                 }}
               >
                 <div className="space-y-5">
                   <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="contacto-nombres">Nombres</Label>
-                    <Input id="contacto-nombres" placeholder="María" className="mt-1.5 h-11" required />
+                    <Input
+                      id="contacto-nombres"
+                      placeholder="María"
+                      className="mt-1.5 h-11"
+                      value={draft.nombres}
+                      onChange={(event) => cambiarCampo('nombres', event.target.value)}
+                      required
+                    />
                   </div>
                   <div>
                     <Label htmlFor="contacto-apellidos">Apellidos</Label>
@@ -68,6 +82,8 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                       id="contacto-apellidos"
                       placeholder="Cedeño"
                       className="mt-1.5 h-11"
+                      value={draft.apellidos}
+                      onChange={(event) => cambiarCampo('apellidos', event.target.value)}
                       required
                     />
                   </div>
@@ -79,6 +95,8 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                     id="contacto-empresa"
                     placeholder="Mi Empresa S.A."
                     className="mt-1.5 h-11"
+                    value={draft.empresa}
+                    onChange={(event) => cambiarCampo('empresa', event.target.value)}
                     required
                   />
                 </div>
@@ -91,6 +109,8 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                     autoComplete="email"
                     placeholder="tu@empresa.ec"
                     className="mt-1.5 h-11"
+                    value={draft.correo}
+                    onChange={(event) => cambiarCampo('correo', event.target.value)}
                     required
                   />
                 </div>
@@ -100,7 +120,16 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                   <div className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                     {INTERESES.map((interes) => (
                       <div key={interes} className="flex items-center gap-2">
-                        <Checkbox id={`interes-${interes}`} />
+                        <Checkbox
+                          id={`interes-${interes}`}
+                          checked={draft.intereses.includes(interes)}
+                          onCheckedChange={(checked) => cambiarCampo(
+                            'intereses',
+                            checked
+                              ? [...draft.intereses, interes]
+                              : draft.intereses.filter((value) => value !== interes),
+                          )}
+                        />
                         <Label
                           htmlFor={`interes-${interes}`}
                           className="text-sm font-normal text-ink-700"
@@ -119,11 +148,19 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                     placeholder="¿Cuántas personas trabajan en tu empresa? ¿Qué te gustaría resolver con SAFE?"
                     className="mt-1.5"
                     rows={4}
+                    value={draft.mensaje}
+                    onChange={(event) => cambiarCampo('mensaje', event.target.value)}
                   />
                 </div>
 
                 <div className="flex items-start gap-2.5">
-                  <Checkbox id="contacto-acepto" required className="mt-0.5" />
+                  <Checkbox
+                    id="contacto-acepto"
+                    checked={draft.aceptaTratamiento}
+                    onCheckedChange={(checked) => cambiarCampo('aceptaTratamiento', checked === true)}
+                    required
+                    className="mt-0.5"
+                  />
                   <Label
                     htmlFor="contacto-acepto"
                     className="text-sm font-normal leading-relaxed text-ink-700"
@@ -147,28 +184,12 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                   </Button>
                 </div>
               </form>
-            ) : (
-              <div className="animate-safe-pop-in rounded-2xl border border-navy-100 bg-navy-100/30 p-8">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-soft text-emerald-deep">
-                  <CheckCircle2 className="h-6 w-6" />
-                </div>
-                <h2 className="mt-5 font-display text-xl font-bold text-navy-900">
-                  ¡Mensaje enviado!
-                </h2>
-                <p className="mt-2 text-sm text-ink-700">
-                  Gracias por escribirnos. Un especialista de SAFE se pondrá en contacto contigo muy
-                  pronto.
+              {mostrarErrorEnvio && (
+                <p role="alert" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                  No se envió ni se guardó tu consulta. Puedes escribir directamente a{' '}
+                  <a href="mailto:contacto@safe.ec" className="font-semibold underline">contacto@safe.ec</a>.
                 </p>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="mt-6 hover:scale-[1.01]"
-                  onClick={() => setEnviado(false)}
-                >
-                  Enviar otro mensaje
-                </Button>
-              </div>
-            )}
+              )}
           </div>
 
           <div

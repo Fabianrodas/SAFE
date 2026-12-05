@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Navbar } from '@/components/Navbar'
 import { PostulacionDraftProvider } from '@/components/PostulacionDraftContext'
+import { ContactoDraftProvider } from '@/components/contactoDraftStore'
 import { Hero } from '@/components/Hero'
 import { FeatureHighlightsSection } from '@/components/FeatureHighlightsSection'
 import { ModulesSection } from '@/components/ModulesSection'
@@ -117,8 +118,9 @@ export function PublicLayout() {
   return (
     <div className="min-h-screen bg-white font-sans text-foreground">
       {!isAuthPage && <Navbar activePage={activePage} onNavigate={handleNavigate} />}
-      <PostulacionDraftProvider>
-        <LazyBoundary>
+      <ContactoDraftProvider>
+        <PostulacionDraftProvider>
+          <LazyBoundary>
           <Routes>
             <Route
               path="/"
@@ -218,8 +220,9 @@ export function PublicLayout() {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </LazyBoundary>
-      </PostulacionDraftProvider>
+          </LazyBoundary>
+        </PostulacionDraftProvider>
+      </ContactoDraftProvider>
       {!isAuthPage && <Footer onNavigate={handleNavigate} />}
     </div>
   )

@@ -16,6 +16,12 @@ describe('LoginPage', () => {
     )
   })
 
+  it('no ofrece un ingreso federado que aún no está configurado', () => {
+    render(<LoginPage onIngresar={vi.fn()} onRecuperar={vi.fn()} />)
+
+    expect(screen.queryByRole('button', { name: /continuar con google/i })).not.toBeInTheDocument()
+  })
+
   it('submits email, password and remember-me preference', async () => {
     const user = userEvent.setup()
     const onIngresar = vi.fn().mockResolvedValue(undefined)

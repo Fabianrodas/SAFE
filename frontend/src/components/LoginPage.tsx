@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { AuthPhotoPanel } from '@/components/AuthPhotoPanel'
 import { LOGIN_PHOTOS } from '@/components/auth-photos'
-import { GoogleIcon } from '@/components/GoogleIcon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -165,21 +164,6 @@ export function LoginPage({
                   {submitting ? 'Ingresando…' : 'Ingresar'}
                 </Button>
 
-                <div className="flex items-center gap-3 text-xs text-ink-500">
-                  <span className="h-px flex-1 bg-line" />
-                  o continúa con
-                  <span className="h-px flex-1 bg-line" />
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="w-full gap-2.5 hover:scale-[1.01]"
-                >
-                  <GoogleIcon className="h-4.5 w-4.5" />
-                  Continuar con Google
-                </Button>
               </>
             )}
           </form>
