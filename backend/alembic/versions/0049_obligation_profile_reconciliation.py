@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0049_obligation_profile_reconciliation"
+revision: str = "0049_obligation_reconcile"
 down_revision: str | None = "0048_tax_fiscal_calendar"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
