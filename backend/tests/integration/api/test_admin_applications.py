@@ -582,3 +582,84 @@ async def test_activation_email_failure_rolls_back_application_account_and_audit
         )
     finally:
         await cleanup_application(db_session, application_id=application_id, actor_ids=[admin_id])
+
+
+@pytest.mark.asyncio
+async def test_approval_transfers_private_files_and_keeps_availability_unconfirmed(
+    migrated_database: str, db_session: AsyncSession, tmp_path: Path
+) -> None:
+    application_id, _ = await _create_application(db_session)
+    keys = {
+        "CREDENCIAL": f"applications/{application_id}/{uuid4()}.pdf",
+        "FOTO": f"applications/{application_id}/{uuid4()}.jpg",
+    }
+    for kind, key in keys.items():
+        content = f"private {kind.lower()} test object".encode()
+        content_type = "application/pdf" if kind == "CREDENCIAL" else "image/jpeg"
+        await db_session.execute(
+            text(
+                "INSERT INTO public.postulacion_archivo "
+                "(postulacion_id,tipo,storage_key,nombre_original,content_type,size_bytes,"
+                "sha256,scan_status,scanner) "
+                "VALUES (:id,:kind,:key,:name,:content_type,:size,:digest,'LIMPIO','CLAMAV')"
+            ),
+            {
+                "id": application_id,
+                "kind": kind,
+                "key": key,
+                "name": "credencial.pdf" if kind == "CREDENCIAL" else "foto.jpg",
+                "content_type": content_type,
+                "size": len(content),
+                "digest": hashlib.sha256(content).hexdigest(),
+            },
+        )
+    await db_session.execute(
+        text(
+            "UPDATE public.postulacion_profesional SET dias_disponibles=ARRAY[1,3]::smallint[],"
+            "hora_inicio_referencial='09:00',hora_fin_referencial='12:00' "
+            "WHERE postulacion_id=:id"
+        ),
+        {"id": application_id},
+    )
+    admin_id, email, secret, settings = await _admin(
+        migrated_database, db_session, tmp_path / "mail"
+    )
+    await db_session.commit()
+    try:
+        async with api_client(settings) as client:
+            csrf = await _login(client, email, secret)
+            approved = await client.post(
+                f"{_APPLICATIONS}/{application_id}/review",
+                json={
+                    "estado": "APROBADA",
+                    "evidencia_revision": (
+                        "Registro profesional contrastado con los documentos enviados."
+                    ),
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert approved.status_code == 200, approved.text
+
+        row = (
+            await db_session.execute(
+                text(
+                    "SELECT c.cv_url,c.archivo_credencial_url,c.foto_perfil_url,"
+                    "c.cv_visible,c.estado_disponibilidad,c.visible_marketplace,"
+                    "p.dias_disponibles,p.hora_inicio_referencial,p.hora_fin_referencial "
+                    "FROM public.colaborador c JOIN public.postulacion_profesional p "
+                    "USING(postulacion_id) WHERE p.postulacion_id=:id"
+                ),
+                {"id": application_id},
+            )
+        ).mappings().one()
+        assert row["archivo_credencial_url"] == keys["CREDENCIAL"]
+        assert row["foto_perfil_url"] == keys["FOTO"]
+        assert row["cv_url"].startswith(f"applications/{application_id}/")
+        assert row["cv_visible"] is False
+        assert row["estado_disponibilidad"] == "NO_DISPONIBLE"
+        assert row["visible_marketplace"] is False
+        assert row["dias_disponibles"] == [1, 3]
+        assert str(row["hora_inicio_referencial"])[:5] == "09:00"
+        assert str(row["hora_fin_referencial"])[:5] == "12:00"
+    finally:
+        await cleanup_application(db_session, application_id=application_id, actor_ids=[admin_id])

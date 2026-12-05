@@ -3,9 +3,10 @@
 import asyncio
 import hashlib
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -32,6 +33,11 @@ _ADMIN_ACTOR = text(
 _LOCK_APPLICATION = text(
     "SELECT p.*,coalesce((SELECT a.storage_key FROM public.postulacion_archivo a "
     "WHERE a.postulacion_id=p.postulacion_id AND a.tipo='CV'),p.cv_url) AS cv_locator "
+    ",coalesce((SELECT a.storage_key FROM public.postulacion_archivo a "
+    "WHERE a.postulacion_id=p.postulacion_id AND a.tipo='CREDENCIAL'),"
+    "p.archivo_credencial_url) AS credential_locator "
+    ",(SELECT a.storage_key FROM public.postulacion_archivo a "
+    "WHERE a.postulacion_id=p.postulacion_id AND a.tipo='FOTO') AS photo_locator "
     "FROM public.postulacion_profesional p WHERE p.postulacion_id=:id FOR UPDATE OF p"
 )
 _FIND_EMAIL = text("SELECT true FROM public.usuario WHERE lower(correo)=:email LIMIT 1")
@@ -46,11 +52,12 @@ _INSERT_USER = text(
 _INSERT_COLLABORATOR = text(
     "INSERT INTO public.colaborador "
     "(usuario_id,postulacion_id,area_especializacion,profesion,trabajo_actual,cv_url,"
-    "numero_licencia,entidad_emisora,descripcion_profesional,modalidad_atencion,pais_atencion,"
-    "ciudad_atencion,tarifa_referencial,cv_visible,estado_disponibilidad,visible_marketplace,"
-    "estado,approved_at) "
+    "numero_licencia,entidad_emisora,archivo_credencial_url,foto_perfil_url,"
+    "descripcion_profesional,modalidad_atencion,pais_atencion,ciudad_atencion,"
+    "tarifa_referencial,cv_visible,estado_disponibilidad,visible_marketplace,estado,approved_at) "
     "VALUES (:user_id,:application_id,:area,:profession,:work,:cv_locator,:license,:issuer,"
-    ":description,CAST(:modality AS public.modalidad_atencion_enum),:country,:city,:fee,false,"
+    ":credential_locator,:photo_locator,:description,"
+    "CAST(:modality AS public.modalidad_atencion_enum),:country,:city,:fee,false,"
     "'NO_DISPONIBLE',false,'INACTIVO',now()) RETURNING colaborador_id"
 )
 _INSERT_ACTIVATION_TOKEN = text(
@@ -90,6 +97,30 @@ class ApplicationReviewResult:
     estado: str
     reviewed_at: datetime
     activation: ActivationEmail | None
+
+
+def _build_collaborator_values(
+    application: Mapping[str, Any], *, user_id: UUID, application_id: UUID
+) -> dict[str, Any]:
+    """Keep approved application documents attached to the private collaborator record."""
+    return {
+        "user_id": user_id,
+        "application_id": application_id,
+        "area": application["area_especializacion"],
+        "profession": application["especialidad_principal"]
+        or application["area_especializacion"],
+        "work": application["trabajo_actual"],
+        "cv_locator": application["cv_locator"],
+        "credential_locator": application["credential_locator"],
+        "photo_locator": application["photo_locator"],
+        "license": application["numero_licencia"],
+        "issuer": application["entidad_emisora"],
+        "description": application["descripcion_profesional"],
+        "modality": application["modalidad_atencion"],
+        "country": application["pais"],
+        "city": application["ciudad"],
+        "fee": application["tarifa_referencial"],
+    }
 
 
 async def resend_collaborator_activation(
@@ -260,22 +291,11 @@ async def review_professional_application(
 
         collaborator_id = await session.scalar(
             _INSERT_COLLABORATOR,
-            {
-                "user_id": user_id,
-                "application_id": application_id,
-                "area": application["area_especializacion"],
-                "profession": application["especialidad_principal"]
-                or application["area_especializacion"],
-                "work": application["trabajo_actual"],
-                "cv_locator": cv_locator,
-                "license": application["numero_licencia"],
-                "issuer": application["entidad_emisora"],
-                "description": application["descripcion_profesional"],
-                "modality": application["modalidad_atencion"],
-                "country": application["pais"],
-                "city": application["ciudad"],
-                "fee": application["tarifa_referencial"],
-            },
+            _build_collaborator_values(
+                application,
+                user_id=user_id,
+                application_id=application_id,
+            ),
         )
 
         token = secrets.token_urlsafe(32)

@@ -7,12 +7,13 @@ import { EditarCuentaScreen } from './EditarCuentaScreen'
 const mocks = vi.hoisted(() => ({
   updateUser: vi.fn(),
   setCompany: vi.fn(),
+  role: 'EMPRESA' as 'EMPRESA' | 'COLABORADOR',
 }))
 
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({
-    user: {
-      userId: 'tour-user', role: 'EMPRESA', nombres: 'Ana', apellidos: 'Demo',
+      user: {
+      userId: 'tour-user', role: mocks.role, nombres: 'Ana', apellidos: 'Demo',
       correo: 'ana@example.ec', telefono: '0990000000', pais: 'Ecuador', ciudad: 'Quito',
       iniciales: 'AD', mfaHabilitado: false,
     },
@@ -63,5 +64,13 @@ describe('EditarCuentaScreen en modo Tour', () => {
     })
     expect(updateAccount).not.toHaveBeenCalled()
     expect(screen.getByText('Configuración')).toBeInTheDocument()
+  })
+
+  it('usa una descripción propia para Colaborador y no menciona seleccionar empresa', () => {
+    mocks.role = 'COLABORADOR'
+    renderScreen()
+
+    expect(screen.getByText('Actualiza tus datos personales y de acceso a SAFE.')).toBeInTheDocument()
+    expect(screen.queryByText(/elige con qué empresa/i)).not.toBeInTheDocument()
   })
 })

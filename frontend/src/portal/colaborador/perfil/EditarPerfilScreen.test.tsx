@@ -123,7 +123,7 @@ describe('EditarPerfilScreen', () => {
     const nombres = await screen.findByLabelText('Nombres')
     expect(nombres).toHaveValue('Perfil Ada')
     expect(screen.getByLabelText('Correo electrónico')).toBeDisabled()
-    expect(screen.getByText('Archivo privado asociado a tu postulación')).toBeInTheDocument()
+    expect(screen.getByText('Hoja de vida recibida en tu postulación')).toBeInTheDocument()
     expect(screen.queryByText('CV-Lovelace.pdf')).not.toBeInTheDocument()
 
     await user.clear(nombres)

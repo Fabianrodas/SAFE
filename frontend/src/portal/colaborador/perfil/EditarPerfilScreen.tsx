@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, type AuthUser } from '@/auth/AuthContext'
 import {
@@ -14,14 +14,11 @@ import { mapOwnCollaboratorProfile, mapOwnSchedule } from './profile-mapping'
 import { useOwnCollaboratorProfile } from './use-own-collaborator-profile'
 import { OwnCollaboratorProfileState } from './OwnCollaboratorProfileState'
 import {
-  MAX_ARCHIVO_BYTES,
-  MAX_FOTO_BYTES,
   construirActualizacionPerfil,
   construirFormulario,
   especialidadesIguales,
   formulariosIguales,
   horariosIguales,
-  nombreArchivoDesdeUrl,
   validarInformacionPersonal,
   validarInformacionProfesional,
   type ActualizarCampo,
@@ -123,16 +120,6 @@ function EditarPerfilForm({
   const [errorGuardado, setErrorGuardado] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
 
-  const [errorFoto, setErrorFoto] = useState<string | undefined>(undefined)
-  const [errorCv, setErrorCv] = useState<string | undefined>(undefined)
-  const [errorCredencial, setErrorCredencial] = useState<string | undefined>(undefined)
-
-  const [nombreArchivoCredencial, setNombreArchivoCredencial] = useState<string | undefined>(() =>
-    colaboradorPerfil.archivoCredencialUrl
-      ? nombreArchivoDesdeUrl(colaboradorPerfil.archivoCredencialUrl, 'credencial.pdf')
-      : undefined,
-  )
-
   const hayCambiosSinGuardar = useMemo(
     () =>
       !formulariosIguales(formulario, formularioInicial) ||
@@ -166,49 +153,6 @@ function EditarPerfilForm({
       if (!confirmado) return
     }
     navigate('/app/perfil')
-  }
-
-  const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    if (file.size > MAX_FOTO_BYTES) {
-      setErrorFoto('La imagen no puede superar los 5 MB.')
-      return
-    }
-    setErrorFoto(undefined)
-    actualizar('fotoPerfilUrl', URL.createObjectURL(file))
-  }
-
-  const handleCvChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    if (file.size > MAX_ARCHIVO_BYTES) {
-      setErrorCv('El archivo no puede superar los 10 MB.')
-      return
-    }
-    setErrorCv(undefined)
-    actualizar('cvUrl', URL.createObjectURL(file))
-  }
-
-  const handleCredencialChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    if (file.size > MAX_ARCHIVO_BYTES) {
-      setErrorCredencial('El archivo no puede superar los 10 MB.')
-      return
-    }
-    setErrorCredencial(undefined)
-    setNombreArchivoCredencial(file.name)
-    actualizar('archivoCredencialUrl', URL.createObjectURL(file))
-  }
-
-  const handleQuitarCredencial = () => {
-    setErrorCredencial(undefined)
-    setNombreArchivoCredencial(undefined)
-    actualizar('archivoCredencialUrl', undefined)
   }
 
   const handleGuardar = async () => {
@@ -343,8 +287,6 @@ function EditarPerfilForm({
             <FotoPerfilSeccion
               fotoPerfilUrl={formulario.fotoPerfilUrl}
               iniciales={inicialesDeNombre(`${formulario.nombres} ${formulario.apellidos}`)}
-              error={errorFoto}
-              onChange={handleFotoChange}
             />
           </div>
 
@@ -381,17 +323,13 @@ function EditarPerfilForm({
           </div>
 
           <div id="ed-documentos" className="flex scroll-mt-24 flex-col gap-4.5">
-            <CvSeccion error={errorCv} onChange={handleCvChange} />
+            <CvSeccion presente={Boolean(profile.cv_presente)} />
             <CredencialesSeccion
               formulario={formulario}
               errores={errores}
               actualizar={actualizar}
               headingRef={credencialesHeadingRef}
-              credencialPresente={colaboradorPerfil.credencialPresente}
-              nombreArchivo={nombreArchivoCredencial}
-              error={errorCredencial}
-              onArchivoChange={handleCredencialChange}
-              onQuitarArchivo={handleQuitarCredencial}
+              credencialPresente={Boolean(colaboradorPerfil.credencialPresente)}
             />
           </div>
 

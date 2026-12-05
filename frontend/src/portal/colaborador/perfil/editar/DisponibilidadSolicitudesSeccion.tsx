@@ -34,7 +34,9 @@ export function DisponibilidadSolicitudesSeccion({
           </div>
           <p className="mt-1.5 max-w-[70ch] text-[13px] leading-relaxed text-ink-500">
             Al activarla, tu perfil profesional será visible en el marketplace y podrás recibir solicitudes.
-            Necesitas al menos un servicio activo y un horario guardado. Puedes desactivarla cuando quieras.
+            Necesitas al menos un servicio activo y un horario guardado. Si indicaste horarios al postularte, se conservan como
+            referencia, pero aún no están cargados aquí. Ingresa y guarda los días, horarios y modalidad que ofrecerás;
+            la postulación no activa solicitudes automáticamente. Puedes desactivarla cuando quieras.
           </p>
         </div>
         <Switch

@@ -74,6 +74,9 @@ export function EditarCuentaScreen() {
   const nombreLimpio = nombres.trim()
   const apellidoLimpio = apellidos.trim()
   const correoLimpio = correo.trim().toLowerCase()
+  const descripcionCuenta = user.role === 'EMPRESA'
+    ? 'Actualiza tus datos personales y elige con qué empresa trabajas.'
+    : 'Actualiza tus datos personales y de acceso a SAFE.'
   const emailChanged = correoLimpio !== user.correo.toLowerCase()
   const hayCambios = emailChanged || nombreLimpio !== user.nombres || apellidoLimpio !== user.apellidos
   const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)
@@ -85,7 +88,7 @@ export function EditarCuentaScreen() {
       <div>
         <Migas etiqueta="Configuración" actual="Editar cuenta" onVolver={handleCancelar} />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Editar cuenta</h1>
-        <p className="mt-1.5 text-[14.5px] text-ink-700">Actualiza tus datos personales y elige con qué empresa trabajas.</p>
+        <p className="mt-1.5 text-[14.5px] text-ink-700">{descripcionCuenta}</p>
       </div>
 
       <div className={`grid grid-cols-1 gap-4.5 ${user.role === 'EMPRESA' ? 'lg:grid-cols-5' : ''}`}>
