@@ -1,7 +1,10 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, FileText, Mail, ShieldCheck, Upload, X } from 'lucide-react'
 import { ApiRequestError, submitProfessionalApplication } from '@/api/public'
+import type { ProfessionalApplicationResponse } from '@/api/public'
+import type { ApplicationFieldErrors, DraftValues } from './postulacionDraftStore'
 import type { ProfessionalApplicationInput } from '@/api/public'
+import { usePostulacionDraft } from './usePostulacionDraft'
 import { Stepper } from '@/components/Stepper'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -14,68 +17,96 @@ import { cn } from '@/lib/utils'
 const pasos = ['Datos personales', 'Perfil profesional', 'Atención y disponibilidad', 'Confirmación']
 const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
-type DraftValues = Required<ProfessionalApplicationInput> & {
-  cv: File | null
-  credencial: File | null
-  foto: File | null
+const FIELD_STEP: Record<string, number> = {
+  nombres: 0, apellidos: 0, correo: 0, telefono: 0, pais: 0, ciudad: 0,
+  area_especializacion: 1, especialidad_principal: 1, trabajo_actual: 1,
+  numero_licencia: 1, entidad_emisora: 1, cv: 1, credencial: 1, foto: 1,
+  como_llego_safe: 2, descripcion_profesional: 2, modalidad_atencion: 2,
+  tarifa_referencial: 2, dias_disponibles: 2, hora_inicio_referencial: 2,
+  hora_fin_referencial: 2, acepta_validacion: 3, acepta_terminos: 3,
+}
+const FIELD_ID: Record<string, string> = {
+  area_especializacion: 'area', especialidad_principal: 'especialidad', trabajo_actual: 'trabajo',
+  numero_licencia: 'licencia', entidad_emisora: 'entidad', como_llego_safe: 'como-llego',
+  descripcion_profesional: 'descripcion', modalidad_atencion: 'modalidad',
+  tarifa_referencial: 'tarifa', hora_inicio_referencial: 'horario-desde',
+  hora_fin_referencial: 'horario-hasta', acepta_validacion: 'postulacion-acepto',
+  acepta_terminos: 'postulacion-acepto',
 }
 
-type DraftContextValue = {
-  draft: DraftValues
-  update: (field: keyof DraftValues, value: DraftValues[keyof DraftValues]) => void
-  updateDays: (day: number, checked: boolean) => void
+function pasoDeCampo(field: string): number | undefined {
+  return FIELD_STEP[field]
 }
 
-const INITIAL_DRAFT: DraftValues = {
-  nombres: '',
-  apellidos: '',
-  correo: '',
-  telefono: '',
-  pais: 'Ecuador',
-  ciudad: '',
-  area_especializacion: 'Contabilidad y tributación',
-  especialidad_principal: '',
-  trabajo_actual: '',
-  numero_licencia: '',
-  entidad_emisora: '',
-  como_llego_safe: 'Referido',
-  descripcion_profesional: '',
-  modalidad_atencion: 'AMBAS',
-  tarifa_referencial: '',
-  dias_disponibles: [1, 2, 3, 4, 5],
-  hora_inicio_referencial: '09:00',
-  hora_fin_referencial: '17:00',
-  acepta_validacion: false,
-  acepta_terminos: false,
-  cv: null,
-  credencial: null,
-  foto: null,
-}
-
-const DraftContext = createContext<DraftContextValue | null>(null)
-
-function useApplicationDraft() {
-  const value = useContext(DraftContext)
-  if (!value) throw new Error('Application form controls must be inside PostulacionPage')
-  return value
+function validationErrorsForStep(step: number, draft: DraftValues): ApplicationFieldErrors {
+  const errors: ApplicationFieldErrors = {}
+  const add = (field: string, message: string) => { errors[field] = [message] }
+  if (step === 0) {
+    if (!draft.nombres.trim()) add('nombres', 'Ingresa tus nombres.')
+    else if (draft.nombres.trim().length > 100) add('nombres', 'Usa máximo 100 caracteres.')
+    if (!draft.apellidos.trim()) add('apellidos', 'Ingresa tus apellidos.')
+    else if (draft.apellidos.trim().length > 100) add('apellidos', 'Usa máximo 100 caracteres.')
+    if (!draft.correo.trim()) add('correo', 'Ingresa tu correo electrónico.')
+    else if (draft.correo.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.correo.trim())) {
+      add('correo', 'Ingresa un correo electrónico válido.')
+    }
+    if (!draft.telefono.trim()) add('telefono', 'Ingresa tu teléfono.')
+    else if (!/^[0-9+(). -]{7,30}$/.test(draft.telefono.trim())) {
+      add('telefono', 'Ingresa entre 7 y 30 caracteres usando números y signos +, (), punto o guion.')
+    }
+    if (draft.pais.length > 80) add('pais', 'Usa máximo 80 caracteres.')
+    if (draft.ciudad.length > 100) add('ciudad', 'Usa máximo 100 caracteres.')
+  }
+  if (step === 1) {
+    if (!draft.area_especializacion.trim()) add('area_especializacion', 'Selecciona un área de especialización.')
+    if (!draft.cv) add('cv', 'Adjunta tu hoja de vida en PDF.')
+    const lengthLimits: Partial<Record<keyof ProfessionalApplicationInput, number>> = {
+      especialidad_principal: 120,
+      trabajo_actual: 180,
+      numero_licencia: 100,
+      entidad_emisora: 180,
+    }
+    for (const field of Object.keys(lengthLimits) as Array<keyof ProfessionalApplicationInput>) {
+      const limit = lengthLimits[field]
+      const value = String(draft[field] ?? '')
+      if (limit !== undefined && value.length > limit) add(String(field), `Usa máximo ${limit} caracteres.`)
+    }
+  }
+  if (step === 2) {
+    if (!draft.descripcion_profesional.trim()) add('descripcion_profesional', 'Cuéntanos brevemente sobre tu experiencia profesional.')
+    else if (draft.descripcion_profesional.length > 5000) add('descripcion_profesional', 'Usa máximo 5000 caracteres.')
+    if (draft.tarifa_referencial !== '') {
+      const rate = draft.tarifa_referencial.trim()
+      const matches = /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(rate)
+      const integerDigits = (rate.split('.')[0] || '0').replace(/^0+/, '').length
+      if (!matches || integerDigits > 16) {
+        add('tarifa_referencial', 'Ingresa una tarifa válida igual o mayor a cero, con hasta dos decimales.')
+      }
+    }
+    const hasStart = Boolean(draft.hora_inicio_referencial)
+    const hasEnd = Boolean(draft.hora_fin_referencial)
+    if (hasStart !== hasEnd) {
+      add('hora_inicio_referencial', 'Completa la hora de inicio y la hora final.')
+      add('hora_fin_referencial', 'Completa la hora de inicio y la hora final.')
+    } else if (hasStart && hasEnd && draft.hora_fin_referencial <= draft.hora_inicio_referencial) {
+      add('hora_fin_referencial', 'La hora final debe ser posterior a la hora de inicio.')
+    }
+  }
+  return errors
 }
 
 function FormField({
-  label,
-  id,
-  field,
-  type = 'text',
-  placeholder,
-  className,
+  label, id, field, type = 'text', placeholder, className,
 }: {
   label: string
   id: string
-  field: keyof ProfessionalApplicationInput
+  field: { [Key in keyof ProfessionalApplicationInput]-?: NonNullable<ProfessionalApplicationInput[Key]> extends string ? Key : never }[keyof ProfessionalApplicationInput]
   type?: string
   placeholder?: string
   className?: string
 }) {
-  const { draft, update } = useApplicationDraft()
+  const { draft, update, fieldErrors } = useApplicationDraft()
+  const message = fieldErrors[field]?.[0]
   return (
     <div className={className}>
       <Label htmlFor={id}>{label}</Label>
@@ -84,11 +115,18 @@ function FormField({
         type={type}
         placeholder={placeholder}
         value={String(draft[field])}
-        onChange={(event) => update(field, event.target.value)}
+        onChange={(event) => update(field, event.target.value as DraftValues[typeof field])}
         className="mt-1.5"
+        aria-invalid={Boolean(message)}
+        aria-describedby={message ? `${id}-error` : undefined}
       />
+      {message && <p id={`${id}-error`} className="mt-1 text-sm text-red-700">{message}</p>}
     </div>
   )
+}
+
+function useApplicationDraft() {
+  return usePostulacionDraft()
 }
 
 function formatFileSize(bytes: number) {
@@ -105,10 +143,11 @@ function ApplicationUpload({ name, label, accept, maxMb }: {
   maxMb: number
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const { draft, update } = useApplicationDraft()
+  const { draft, update, fieldErrors } = useApplicationDraft()
   const [dragOver, setDragOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const file = draft[name]
+  const fieldError = fieldErrors[name]?.[0]
   const previewUrl = useMemo(
     () => (name === 'cv' && file?.type === 'application/pdf' && typeof URL.createObjectURL === 'function'
       ? URL.createObjectURL(file)
@@ -156,7 +195,8 @@ function ApplicationUpload({ name, label, accept, maxMb }: {
         accept={accept}
         className="hidden"
         onChange={(event) => pickFile(event.target.files?.[0])}
-        aria-describedby={`${name}-help${error ? ` ${name}-error` : ''}`}
+        aria-describedby={`${name}-help${error || fieldError ? ` ${name}-error` : ''}`}
+        aria-invalid={Boolean(error || fieldError)}
       />
       {!file ? (
         <button
@@ -211,7 +251,7 @@ function ApplicationUpload({ name, label, accept, maxMb }: {
           )}
         </div>
       )}
-      {error && <p id={`${name}-error`} role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
+      {(error || fieldError) && <p id={`${name}-error`} role="alert" className="mt-1 text-sm text-red-700">{error || fieldError}</p>}
     </div>
   )
 }
@@ -241,13 +281,13 @@ function PasoDatosPersonales() {
 }
 
 function PasoPerfilProfesional() {
-  const { draft, update } = useApplicationDraft()
+  const { draft, update, fieldErrors } = useApplicationDraft()
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
         <Label htmlFor="area">Área de especialización</Label>
         <Select value={draft.area_especializacion} onValueChange={(value) => update('area_especializacion', value)}>
-          <SelectTrigger id="area" className="mt-1.5"><SelectValue /></SelectTrigger>
+          <SelectTrigger id="area" className="mt-1.5" aria-invalid={Boolean(fieldErrors.area_especializacion)} aria-describedby={fieldErrors.area_especializacion ? 'area-error' : undefined}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="Contabilidad y tributación">Contabilidad y tributación</SelectItem>
             <SelectItem value="Derecho societario y laboral">Derecho societario y laboral</SelectItem>
@@ -255,6 +295,7 @@ function PasoPerfilProfesional() {
             <SelectItem value="Auditoría y control">Auditoría y control</SelectItem>
           </SelectContent>
         </Select>
+        {fieldErrors.area_especializacion?.[0] && <p id="area-error" className="mt-1 text-sm text-red-700">{fieldErrors.area_especializacion[0]}</p>}
       </div>
       <FormField label="Especialidad principal" id="especialidad" field="especialidad_principal" placeholder="Ej. Tributación internacional" />
       <FormField
@@ -274,7 +315,7 @@ function PasoPerfilProfesional() {
 }
 
 function PasoAtencion() {
-  const { draft, update, updateDays } = useApplicationDraft()
+  const { draft, update, updateDays, fieldErrors } = useApplicationDraft()
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
@@ -298,7 +339,10 @@ function PasoAtencion() {
           placeholder="Cuéntanos sobre tu experiencia y enfoque de trabajo"
           value={draft.descripcion_profesional}
           onChange={(event) => update('descripcion_profesional', event.target.value)}
+          aria-invalid={Boolean(fieldErrors.descripcion_profesional)}
+          aria-describedby={fieldErrors.descripcion_profesional ? 'descripcion-error' : undefined}
         />
+        {fieldErrors.descripcion_profesional?.[0] && <p id="descripcion-error" className="mt-1 text-sm text-red-700">{fieldErrors.descripcion_profesional[0]}</p>}
       </div>
       <div>
         <Label htmlFor="modalidad">Modalidad de atención</Label>
@@ -336,17 +380,49 @@ function PasoAtencion() {
   )
 }
 
-function PasoConfirmacion({ onEnviar, enviando, onIrPrivacidad }: {
+function ResumenGrupo({
+  titulo,
+  filas,
+  paso,
+  onEditar,
+}: {
+  titulo: string
+  filas: Array<[string, string]>
+  paso: number
+  onEditar: (paso: number) => void
+}) {
+  return (
+    <section className="surface-card p-4 text-left">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-semibold text-ink-900">{titulo}</h3>
+        <Button type="button" variant="outline" size="sm" onClick={() => onEditar(paso)}>Editar {titulo.toLowerCase()}</Button>
+      </div>
+      <dl className="mt-3 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
+        {filas.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs font-medium uppercase tracking-wide text-ink-500">{label}</dt>
+            <dd className="mt-0.5 break-words text-ink-900">{value || 'No registrado'}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+function PasoConfirmacion({ onEnviar, enviando, onIrPrivacidad, onEditar }: {
   onEnviar: () => void
   enviando: boolean
   onIrPrivacidad?: () => void
+  onEditar: (paso: number) => void
 }) {
-  const { draft, update } = useApplicationDraft()
+  const { draft, update, fieldErrors } = useApplicationDraft()
   const acepta = draft.acepta_validacion && draft.acepta_terminos
+  const consentimientoError = fieldErrors.acepta_terminos?.[0] ?? fieldErrors.acepta_validacion?.[0]
   function setAceptacion(checked: boolean) {
     update('acepta_validacion', checked)
     update('acepta_terminos', checked)
   }
+  const days = draft.dias_disponibles.map((day) => dias[day - 1]).join(', ')
 
   return (
     <div className="space-y-6 text-center">
@@ -358,6 +434,26 @@ function PasoConfirmacion({ onEnviar, enviando, onIrPrivacidad }: {
         Antes de enviar, revisa que la información de los pasos anteriores sea correcta. Una vez enviada, el
         Administrador de SAFE revisará y validará tu perfil.
       </p>
+
+      <div className="space-y-3">
+        <ResumenGrupo titulo="Datos personales" paso={0} onEditar={onEditar} filas={[
+          ['Nombres', `${draft.nombres} ${draft.apellidos}`.trim()], ['Correo electrónico', draft.correo],
+          ['Teléfono', draft.telefono], ['País y ciudad', [draft.pais, draft.ciudad].filter(Boolean).join(' · ')],
+        ]} />
+        <ResumenGrupo titulo="Perfil profesional" paso={1} onEditar={onEditar} filas={[
+          ['Área de especialización', draft.area_especializacion], ['Especialidad principal', draft.especialidad_principal],
+          ['Trabajo actual', draft.trabajo_actual], ['Licencia o matrícula', draft.numero_licencia],
+          ['Entidad emisora', draft.entidad_emisora], ['Hoja de vida', draft.cv?.name ?? 'No adjunta'],
+          ['Credencial', draft.credencial?.name ?? 'No adjunta'], ['Foto de perfil', draft.foto?.name ?? 'No adjunta'],
+        ]} />
+        <ResumenGrupo titulo="Atención y disponibilidad" paso={2} onEditar={onEditar} filas={[
+          ['Descripción profesional', draft.descripcion_profesional], ['Modalidad', draft.modalidad_atencion],
+          ['Tarifa referencial', draft.tarifa_referencial ? `$${draft.tarifa_referencial} por hora` : 'No registrada'],
+          ['Días disponibles', days || 'No registrados'],
+          ['Horario', draft.hora_inicio_referencial && draft.hora_fin_referencial ? `${draft.hora_inicio_referencial} a ${draft.hora_fin_referencial}` : 'No registrado'],
+          ['Cómo llegaste a SAFE', draft.como_llego_safe],
+        ]} />
+      </div>
 
       <div className="mx-auto grid max-w-xl gap-3 text-left sm:grid-cols-2">
         <div className="surface-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-float)]">
@@ -380,40 +476,55 @@ function PasoConfirmacion({ onEnviar, enviando, onIrPrivacidad }: {
         hasta recibir una respuesta.
       </p>
 
-      <div className="mx-auto flex max-w-xl items-start gap-2.5 text-left">
-        <Checkbox
-          id="postulacion-acepto"
-          checked={acepta}
-          onCheckedChange={(value) => setAceptacion(value === true)}
-          className="mt-0.5"
-        />
-        <Label htmlFor="postulacion-acepto" className="text-sm font-normal leading-relaxed text-ink-700">
-          He leído y acepto la{' '}
-          <button type="button" onClick={onIrPrivacidad} className="font-semibold text-navy-500 hover:text-navy-600 hover:underline">
-            Política de Privacidad
-          </button>{' '}
-          y autorizo el tratamiento de mis datos personales y de mis documentos para fines de validación profesional.
-        </Label>
+      <div className="mx-auto max-w-xl">
+        <div className="flex items-start gap-2.5 text-left">
+          <Checkbox
+            id="postulacion-acepto"
+            checked={acepta}
+            onCheckedChange={(value) => setAceptacion(value === true)}
+            className="mt-0.5"
+            aria-invalid={Boolean(consentimientoError)}
+            aria-describedby={consentimientoError ? 'postulacion-acepto-error' : undefined}
+          />
+          <Label htmlFor="postulacion-acepto" className="text-sm font-normal leading-relaxed text-ink-700">
+            He leído y acepto la{' '}
+            <button type="button" onClick={onIrPrivacidad} className="font-semibold text-navy-500 hover:text-navy-600 hover:underline">
+              Política de Privacidad
+            </button>{' '}
+            y autorizo el tratamiento de mis datos personales y de mis documentos para fines de validación profesional.
+          </Label>
+        </div>
+        {consentimientoError && <p id="postulacion-acepto-error" className="mt-2 text-left text-sm text-red-700">{consentimientoError}</p>}
       </div>
 
-      <Button size="lg" className="hover:scale-[1.01]" disabled={!acepta || enviando} onClick={onEnviar}>
+      <Button size="lg" className="hover:scale-[1.01]" disabled={enviando} onClick={onEnviar}>
         {enviando ? 'Enviando postulación…' : 'Enviar postulación'}
       </Button>
     </div>
   )
 }
 
-function PasoEnviado({ onVolver }: { onVolver: () => void }) {
+function PasoEnviado({ onVolver, estado }: {
+  onVolver: () => void
+  estado: ProfessionalApplicationResponse['estado']
+}) {
+  const title = estado === 'APROBADA'
+    ? 'Tu postulación ya fue aprobada'
+    : estado === 'EN_REVISION'
+      ? 'Tu postulación está en revisión'
+      : '¡Postulación enviada!'
+  const description = estado === 'APROBADA'
+    ? 'El equipo de SAFE ya validó tu perfil profesional.'
+    : estado === 'EN_REVISION'
+      ? 'El equipo de SAFE ya está revisando los datos y documentos que enviaste.'
+      : 'Recibimos tu información. El equipo de SAFE la revisará y te escribirá al correo que registraste con el resultado.'
   return (
     <div className="animate-safe-fade-up space-y-5 py-6 text-center">
       <span className="animate-safe-pop-in mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-soft text-emerald-deep">
         <CheckCircle2 className="h-10 w-10" />
       </span>
-      <h2 className="font-display text-2xl font-semibold text-ink-900">¡Postulación enviada!</h2>
-      <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-700">
-        Recibimos tu información. El equipo de SAFE la revisará y te escribirá al correo que registraste con el
-        resultado.
-      </p>
+      <h2 className="font-display text-2xl font-semibold text-ink-900">{title}</h2>
+      <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-700">{description}</p>
       <Button size="lg" variant="outline" onClick={onVolver}>Volver al inicio</Button>
     </div>
   )
@@ -426,51 +537,85 @@ export function PostulacionPage({
   onVolver?: () => void
   onIrPrivacidad?: () => void
 }) {
-  const [paso, setPaso] = useState(0)
+  const { draft, paso, setPaso, fieldErrors, setFieldErrors, resetDraft } = useApplicationDraft()
   const [enviado, setEnviado] = useState(false)
+  const [estadoEnviado, setEstadoEnviado] = useState<ProfessionalApplicationResponse['estado']>('PENDIENTE')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [draft, setDraft] = useState<DraftValues>(() => ({ ...INITIAL_DRAFT, dias_disponibles: [...INITIAL_DRAFT.dias_disponibles] }))
 
-  const update: DraftContextValue['update'] = (field, value) => {
-    setDraft((current) => ({ ...current, [field]: value }))
-    if (field === 'cv' && value && error?.startsWith('Adjunta tu hoja de vida en PDF')) {
-      setError(null)
+  useEffect(() => {
+    const firstField = Object.keys(fieldErrors).find((field) => pasoDeCampo(field) === paso)
+    if (firstField) window.requestAnimationFrame(() => document.getElementById(FIELD_ID[firstField] ?? firstField)?.focus())
+  }, [fieldErrors, paso])
+
+  function advanceStep() {
+    const validationErrors = validationErrorsForStep(paso, draft)
+    const stepFields = Object.keys(FIELD_STEP).filter((field) => FIELD_STEP[field] === paso)
+    setFieldErrors((current) => {
+      const remaining = Object.fromEntries(Object.entries(current).filter(([field]) => !stepFields.includes(field)))
+      return { ...remaining, ...validationErrors }
+    })
+    if (Object.keys(validationErrors).length > 0) {
+      setError('Completa los campos marcados antes de continuar.')
+      const first = Object.keys(validationErrors)[0]
+      window.requestAnimationFrame(() => document.getElementById(FIELD_ID[first] ?? first)?.focus())
+      return
     }
+    setError(null)
+    setPaso((current) => Math.min(pasos.length - 1, current + 1))
   }
-  const updateDays: DraftContextValue['updateDays'] = (day, checked) => {
-    setDraft((current) => ({
-      ...current,
-      dias_disponibles: checked
-        ? [...new Set([...current.dias_disponibles, day])].sort((left, right) => left - right)
-        : current.dias_disponibles.filter((currentDay) => currentDay !== day),
-    }))
+
+  function editStep(step: number) {
+    setError(null)
+    setPaso(step)
+  }
+
+  function goBackStep() {
+    setError(null)
+    setPaso((current) => Math.max(0, current - 1))
   }
 
   async function sendApplication() {
     if (!draft.cv) {
+      setFieldErrors((current) => ({ ...current, cv: ['Adjunta tu hoja de vida en PDF.'] }))
       setError('Adjunta tu hoja de vida en PDF para enviar la postulación.')
       setPaso(1)
+      return
+    }
+    if (!draft.acepta_validacion || !draft.acepta_terminos) {
+      setFieldErrors((current) => ({
+        ...current,
+        acepta_terminos: ['Acepta la política y el tratamiento de tus datos para enviar la postulación.'],
+      }))
+      setError('Confirma que aceptas la política de privacidad para continuar.')
       return
     }
     setError(null)
     setEnviando(true)
     const { cv, credencial, foto, ...payload } = draft
     try {
-      await submitProfessionalApplication(payload, { cv, credencial, foto })
+      const response = await submitProfessionalApplication(payload, { cv, credencial, foto })
+      resetDraft()
+      setEstadoEnviado(response.estado)
       setEnviado(true)
     } catch (cause) {
-      setError(cause instanceof ApiRequestError || cause instanceof Error
-        ? cause.message
-        : 'No pudimos enviar la postulación. Revisa tu conexión e intenta nuevamente.')
+      if (cause instanceof ApiRequestError) {
+        const errors = cause.fieldErrors ?? {}
+        setFieldErrors(errors)
+        const errorStep = Object.keys(errors).map((field) => pasoDeCampo(field)).find((step) => step !== undefined)
+        if (errorStep !== undefined) setPaso(errorStep)
+        setError(cause.message)
+      } else {
+        setError(cause instanceof Error
+          ? cause.message
+          : 'No pudimos enviar la postulación. Revisa tu conexión e intenta nuevamente.')
+      }
     } finally {
       setEnviando(false)
     }
   }
 
-  const contextValue: DraftContextValue = { draft, update, updateDays }
   return (
-    <DraftContext.Provider value={contextValue}>
       <section className="relative w-full overflow-hidden bg-white">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[620px] bg-[radial-gradient(100%_80%_at_50%_-10%,var(--color-navy-100)_0%,rgba(227,237,247,0.5)_35%,rgba(227,237,247,0)_75%)]" />
         <div className="animate-safe-drift-a pointer-events-none absolute -left-24 top-10 hidden h-[300px] w-[300px] rounded-full bg-navy-500/[0.06] blur-3xl sm:block" />
@@ -489,7 +634,7 @@ export function PostulacionPage({
                 <Stepper steps={pasos} current={paso} />
 
                 <div className="animate-safe-fade-up mt-8">
-                  {error && (
+                  {error && (Object.keys(fieldErrors).length > 0 || !error.startsWith('Completa los campos marcados')) && (
                     <p role="alert" className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-left text-sm text-red-800">
                       {error}
                     </p>
@@ -502,16 +647,17 @@ export function PostulacionPage({
                       onEnviar={sendApplication}
                       enviando={enviando}
                       onIrPrivacidad={onIrPrivacidad}
+                      onEditar={editStep}
                     />
                   )}
                 </div>
 
                 {paso < pasos.length - 1 && (
                   <div className="mt-8 flex items-center justify-between border-t border-line pt-5">
-                    <Button variant="outline" onClick={() => setPaso((current) => Math.max(0, current - 1))} disabled={paso === 0}>
+                    <Button variant="outline" onClick={goBackStep} disabled={paso === 0}>
                       Anterior
                     </Button>
-                    <Button className="hover:scale-[1.01]" onClick={() => setPaso((current) => Math.min(pasos.length - 1, current + 1))}>
+                    <Button className="hover:scale-[1.01]" onClick={advanceStep}>
                       {paso === pasos.length - 2 ? 'Revisar y enviar' : 'Siguiente'}
                     </Button>
                   </div>
@@ -527,11 +673,10 @@ export function PostulacionPage({
             </>
           ) : (
             <div className="surface-card p-6 sm:p-8">
-              <PasoEnviado onVolver={() => onVolver?.()} />
+              <PasoEnviado onVolver={() => onVolver?.()} estado={estadoEnviado} />
             </div>
           )}
         </div>
       </section>
-    </DraftContext.Provider>
   )
 }

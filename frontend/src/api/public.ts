@@ -382,7 +382,7 @@ export type ProfessionalApplicationUploads = {
 
 export type ProfessionalApplicationResponse = {
   id: string
-  estado: 'PENDIENTE'
+  estado: 'PENDIENTE' | 'EN_REVISION' | 'APROBADA'
   created_at: string
 }
 

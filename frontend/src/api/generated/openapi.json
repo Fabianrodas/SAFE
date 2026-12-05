@@ -10893,7 +10893,11 @@
             "type": "string"
           },
           "estado": {
-            "const": "PENDIENTE",
+            "enum": [
+              "PENDIENTE",
+              "EN_REVISION",
+              "APROBADA"
+            ],
             "title": "Estado",
             "type": "string"
           },

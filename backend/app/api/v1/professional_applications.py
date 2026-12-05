@@ -11,7 +11,13 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.csrf import require_csrf_token
-from app.core.errors import BadRequestError, PayloadTooLargeError, UnprocessableError
+from app.core.errors import (
+    BadRequestError,
+    FieldErrors,
+    PayloadTooLargeError,
+    UnprocessableError,
+    field_errors_from_validation,
+)
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.professional_applications.files import PrivateObjectStorage, UploadKind
 from app.modules.professional_applications.forms import (
@@ -55,11 +61,41 @@ _FORM_FIELDS = {
 _FILE_FIELDS = {"cv": UploadKind.CV, "credencial": UploadKind.CREDENTIAL, "foto": UploadKind.PHOTO}
 
 
-def _invalid_form() -> UnprocessableError:
+def _invalid_form(field_errors: FieldErrors | None = None) -> UnprocessableError:
     return UnprocessableError(
         "PROFESSIONAL_APPLICATION_FORM_INVALID",
-        "Revisa la información obligatoria de la postulación.",
+        "Revisa la información de la postulación y corrige los campos marcados.",
+        field_errors=field_errors,
     )
+
+
+def _application_field_errors(exc: ValidationError) -> FieldErrors:
+    errors = field_errors_from_validation(exc)
+    model_errors = errors.pop("_", [])
+    for error in exc.errors():
+        parts = [str(part) for part in error.get("loc", ())]
+        field = next((part for part in parts if part not in ("body", "query", "path")), "_")
+        if field == "correo":
+            errors[field] = ["Ingresa un correo electrónico válido."]
+        elif field == "telefono":
+            errors[field] = [
+                "Ingresa entre 7 y 30 caracteres usando números y signos +, (), punto o guion."
+            ]
+
+    for message in model_errors:
+        if "aceptar la validación y los términos" in message:
+            errors["acepta_validacion"] = ["Confirma que autorizas la validación de tu perfil."]
+            errors["acepta_terminos"] = ["Acepta la política y el tratamiento de tus datos."]
+        elif "requiere hora inicial y final" in message:
+            errors["hora_inicio_referencial"] = ["Completa la hora de inicio y la hora final."]
+            errors["hora_fin_referencial"] = ["Completa la hora de inicio y la hora final."]
+        elif "hora final debe ser posterior" in message:
+            errors["hora_fin_referencial"] = [
+                "La hora final debe ser posterior a la hora de inicio."
+            ]
+        else:
+            errors["_"] = [message]
+    return errors
 
 
 def _build_payload(values: Mapping[str, Any]) -> ProfessionalApplicationForm:
@@ -68,11 +104,13 @@ def _build_payload(values: Mapping[str, Any]) -> ProfessionalApplicationForm:
         try:
             normalized["dias_disponibles"] = json.loads(str(normalized["dias_disponibles"]))
         except (TypeError, ValueError) as exc:
-            raise _invalid_form() from exc
+            raise _invalid_form(
+                {"dias_disponibles": ["Selecciona días de disponibilidad válidos."]}
+            ) from exc
     try:
         return ProfessionalApplicationForm.model_validate(normalized)
     except ValidationError as exc:
-        raise _invalid_form() from exc
+        raise _invalid_form(_application_field_errors(exc)) from exc
 
 
 @router.post(
@@ -101,7 +139,7 @@ async def post_professional_application(
         async with request.form(max_files=3, max_fields=24, max_part_size=64 * 1024) as form:
             allowed = _FORM_FIELDS | set(_FILE_FIELDS)
             if set(form.keys()) - allowed:
-                raise _invalid_form()
+                raise _invalid_form({"_": ["El formulario contiene un dato que no se reconoce."]})
 
             values: dict[str, str] = {}
             for name in _FORM_FIELDS:
@@ -109,7 +147,7 @@ async def post_professional_application(
                 if not submitted:
                     continue
                 if len(submitted) != 1 or not isinstance(submitted[0], str):
-                    raise _invalid_form()
+                    raise _invalid_form({name: ["Revisa el valor ingresado en este campo."]})
                 values[name] = submitted[0]
             payload = _build_payload(values)
 
@@ -119,7 +157,7 @@ async def post_professional_application(
                 if not submitted:
                     continue
                 if len(submitted) != 1 or not isinstance(submitted[0], UploadFile):
-                    raise _invalid_form()
+                    raise _invalid_form({name: ["Adjunta un solo archivo válido en este campo."]})
                 upload = submitted[0]
                 if not upload.filename and not upload.size:
                     continue

@@ -6484,9 +6484,9 @@ export interface components {
             created_at: string;
             /**
              * Estado
-             * @constant
+             * @enum {string}
              */
-            estado: "PENDIENTE";
+            estado: "PENDIENTE" | "EN_REVISION" | "APROBADA";
             /**
              * Id
              * Format: uuid

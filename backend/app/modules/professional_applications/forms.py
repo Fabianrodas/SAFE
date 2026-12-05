@@ -62,5 +62,5 @@ class ProfessionalApplicationResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: UUID
-    estado: Literal["PENDIENTE"]
+    estado: Literal["PENDIENTE", "EN_REVISION", "APROBADA"]
     created_at: datetime

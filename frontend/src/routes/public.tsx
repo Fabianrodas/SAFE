@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Navbar } from '@/components/Navbar'
+import { PostulacionDraftProvider } from '@/components/PostulacionDraftContext'
 import { Hero } from '@/components/Hero'
 import { FeatureHighlightsSection } from '@/components/FeatureHighlightsSection'
 import { ModulesSection } from '@/components/ModulesSection'
@@ -115,101 +116,103 @@ export function PublicLayout() {
   return (
     <div className="min-h-screen bg-white font-sans text-foreground">
       {!isAuthPage && <Navbar activePage={activePage} onNavigate={handleNavigate} />}
-      <LazyBoundary>
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <>
-                <Hero onVerPlanes={goToPlanes} onCrearCuenta={() => handleNavigate('signup')} />
-                <div className="view-tint relative">
-                  <FeatureHighlightsSection />
-                  <ModulesSection />
-                  <PlansSection onVerPlanes={goToPlanes} />
-                  <ReasonsSection />
-                </div>
-              </>
-            }
-          />
-          <Route path="/como-funciona" element={<ComoFuncionaSection />} />
-          <Route path="/planes" element={<PlanesPage />} />
-          <Route path="/acerca" element={<AcercaDePage />} />
-          <Route path="/trabaja-con-safe" element={<TrabajaConSafePage onPostular={goToPostulacion} />} />
-          <Route
-            path="/postulacion"
-            element={
-              <PostulacionPage
-                onVolver={() => handleNavigate('inicio')}
-                onIrPrivacidad={() => handleNavigate('privacidad')}
-              />
-            }
-          />
-          <Route
-            path="/contacto"
-            element={<ContactoPage onIrPrivacidad={() => handleNavigate('privacidad')} />}
-          />
-          <Route path="/terminos" element={<TerminosPage />} />
-          <Route path="/privacidad" element={<PrivacidadPage />} />
-          <Route
-            path="/login"
-            element={
-              <LoginPage
-                onIngresar={loginWithPassword}
-                onRecuperar={() => handleNavigate('recuperar')}
-                onIrInicio={() => handleNavigate('inicio')}
-                onIrCrearCuenta={() => handleNavigate('signup')}
-                passwordChanged={searchParams.get('password_changed') === '1'}
-              />
-            }
-          />
-          <Route
-            path="/recuperar"
-            element={
-              <ForgotPasswordPage
-                onVolver={() => handleNavigate('login')}
-                onIrInicio={() => handleNavigate('inicio')}
-                onSolicitar={requestPasswordReset}
-              />
-            }
-          />
-          <Route
-            path="/reset-password"
-            element={
-              <ResetPasswordPage
-                onRestablecer={resetPassword}
-                onIrLogin={() => handleNavigate('login')}
-              />
-            }
-          />
-          <Route
-            path="/activate-account"
-            element={
-              <ActivateCollaboratorPage
-                onActivate={activateCollaboratorAccount}
-                onIrLogin={() => handleNavigate('login')}
-              />
-            }
-          />
-          <Route
-            path="/signup"
-            element={
-              <SignupPage
-                onCrearCuenta={signupEmpresa}
-                verificationToken={searchParams.get('token') ?? undefined}
-                verificationCompleted={searchParams.get('verified') === '1'}
-                verificationFailed={searchParams.get('verification_error') === '1'}
-                onVerifyEmail={verifyEmail}
-                onVerificationComplete={handleVerificationComplete}
-                onIrLogin={() => handleNavigate('login')}
-                onIrInicio={() => handleNavigate('inicio')}
-                onIrTerminos={() => handleNavigate('terminos')}
-                onIrPrivacidad={() => handleNavigate('privacidad')}
-              />
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </LazyBoundary>
+      <PostulacionDraftProvider>
+        <LazyBoundary>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <>
+                  <Hero onVerPlanes={goToPlanes} onCrearCuenta={() => handleNavigate('signup')} />
+                  <div className="view-tint relative">
+                    <FeatureHighlightsSection />
+                    <ModulesSection />
+                    <PlansSection onVerPlanes={goToPlanes} />
+                    <ReasonsSection />
+                  </div>
+                </>
+              }
+            />
+            <Route path="/como-funciona" element={<ComoFuncionaSection />} />
+            <Route path="/planes" element={<PlanesPage />} />
+            <Route path="/acerca" element={<AcercaDePage />} />
+            <Route path="/trabaja-con-safe" element={<TrabajaConSafePage onPostular={goToPostulacion} />} />
+            <Route
+              path="/postulacion"
+              element={
+                <PostulacionPage
+                  onVolver={() => handleNavigate('inicio')}
+                  onIrPrivacidad={() => handleNavigate('privacidad')}
+                />
+              }
+            />
+            <Route
+              path="/contacto"
+              element={<ContactoPage onIrPrivacidad={() => handleNavigate('privacidad')} />}
+            />
+            <Route path="/terminos" element={<TerminosPage />} />
+            <Route path="/privacidad" element={<PrivacidadPage />} />
+            <Route
+              path="/login"
+              element={
+                <LoginPage
+                  onIngresar={loginWithPassword}
+                  onRecuperar={() => handleNavigate('recuperar')}
+                  onIrInicio={() => handleNavigate('inicio')}
+                  onIrCrearCuenta={() => handleNavigate('signup')}
+                  passwordChanged={searchParams.get('password_changed') === '1'}
+                />
+              }
+            />
+            <Route
+              path="/recuperar"
+              element={
+                <ForgotPasswordPage
+                  onVolver={() => handleNavigate('login')}
+                  onIrInicio={() => handleNavigate('inicio')}
+                  onSolicitar={requestPasswordReset}
+                />
+              }
+            />
+            <Route
+              path="/reset-password"
+              element={
+                <ResetPasswordPage
+                  onRestablecer={resetPassword}
+                  onIrLogin={() => handleNavigate('login')}
+                />
+              }
+            />
+            <Route
+              path="/activate-account"
+              element={
+                <ActivateCollaboratorPage
+                  onActivate={activateCollaboratorAccount}
+                  onIrLogin={() => handleNavigate('login')}
+                />
+              }
+            />
+            <Route
+              path="/signup"
+              element={
+                <SignupPage
+                  onCrearCuenta={signupEmpresa}
+                  verificationToken={searchParams.get('token') ?? undefined}
+                  verificationCompleted={searchParams.get('verified') === '1'}
+                  verificationFailed={searchParams.get('verification_error') === '1'}
+                  onVerifyEmail={verifyEmail}
+                  onVerificationComplete={handleVerificationComplete}
+                  onIrLogin={() => handleNavigate('login')}
+                  onIrInicio={() => handleNavigate('inicio')}
+                  onIrTerminos={() => handleNavigate('terminos')}
+                  onIrPrivacidad={() => handleNavigate('privacidad')}
+                />
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </LazyBoundary>
+      </PostulacionDraftProvider>
       {!isAuthPage && <Footer onNavigate={handleNavigate} />}
     </div>
   )

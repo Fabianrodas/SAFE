@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PostulacionPage } from './PostulacionPage'
+import { PostulacionDraftProvider } from './PostulacionDraftContext'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 
 const { submitProfessionalApplication } = vi.hoisted(() => ({
   submitProfessionalApplication: vi.fn(),
@@ -9,6 +11,27 @@ const { submitProfessionalApplication } = vi.hoisted(() => ({
 
 vi.mock('@/api/public', () => ({ ApiRequestError: Error, submitProfessionalApplication }))
 
+function renderPostulacion() {
+  return render(<PostulacionDraftProvider><PostulacionPage /></PostulacionDraftProvider>)
+}
+
+async function goToProfileStep(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('Nombres'), 'Ada')
+  await user.type(screen.getByLabelText('Apellidos'), 'Lovelace')
+  await user.type(screen.getByLabelText('Correo electrónico'), 'ada@example.com')
+  await user.type(screen.getByLabelText('Teléfono'), '+593999111222')
+  await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+}
+
+function PostulacionPrivacyHarness() {
+  const navigate = useNavigate()
+  return (
+    <Routes>
+      <Route path="/postulacion" element={<PostulacionPage onIrPrivacidad={() => navigate('/privacidad')} />} />
+      <Route path="/privacidad" element={<button onClick={() => navigate(-1)}>Volver a la postulación</button>} />
+    </Routes>
+  )
+}
 describe('PostulacionPage', () => {
   beforeEach(() => {
     submitProfessionalApplication.mockReset()
@@ -19,7 +42,7 @@ describe('PostulacionPage', () => {
     submitProfessionalApplication
       .mockRejectedValueOnce(new Error('Intenta nuevamente más tarde.'))
       .mockResolvedValueOnce({ id: 'application-1', estado: 'PENDIENTE', created_at: '2026-10-01T10:00:00Z' })
-    render(<PostulacionPage />)
+    renderPostulacion()
 
     // Exercise normal typing and paste without spending a timer/render per character
     // on every field; this test verifies the complete wizard state and retry.
@@ -74,8 +97,8 @@ describe('PostulacionPage', () => {
   })
   it('rejects unsupported extensions and clears the error after a valid replacement', async () => {
     const user = userEvent.setup()
-    render(<PostulacionPage />)
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    renderPostulacion()
+    await goToProfileStep(user)
 
     fireEvent.change(document.getElementById('cv')!, {
       target: { files: [new File(['resume'], 'resume.docx')] },
@@ -109,8 +132,8 @@ describe('PostulacionPage', () => {
 
   it('rejects files above the independent CV, credential, and photo size limits', async () => {
     const user = userEvent.setup()
-    render(<PostulacionPage />)
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    renderPostulacion()
+    await goToProfileStep(user)
 
     const megabyte = 1024 * 1024
     const oversizeFiles = [
@@ -136,8 +159,8 @@ describe('PostulacionPage', () => {
 
   it('accepts files exactly at each size limit', async () => {
     const user = userEvent.setup()
-    render(<PostulacionPage />)
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    renderPostulacion()
+    await goToProfileStep(user)
 
     const megabyte = 1024 * 1024
     const boundaryFiles = [
@@ -159,15 +182,18 @@ describe('PostulacionPage', () => {
 
   it('requires the CV before sending and returns to its upload step', async () => {
     const user = userEvent.setup()
-    render(<PostulacionPage />)
+    submitProfessionalApplication.mockResolvedValue({
+      id: 'application-cv-required',
+      estado: 'PENDIENTE',
+      created_at: '2026-10-01T10:00:00Z',
+    })
+    renderPostulacion()
+    await goToProfileStep(user)
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await user.click(screen.getByRole('button', { name: 'Revisar y enviar' }))
-    await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: /Enviar/ }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/Adjunta tu hoja de vida en PDF/)
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(/Completa los campos marcados/)
     expect(screen.getByLabelText(/Hoja de vida/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Hoja de vida/)).toHaveAttribute('aria-invalid', 'true')
     expect(submitProfessionalApplication).not.toHaveBeenCalled()
 
     fireEvent.change(document.getElementById('cv')!, {
@@ -175,10 +201,96 @@ describe('PostulacionPage', () => {
     })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.type(screen.getByLabelText('Descripción profesional'), 'Asesoría tributaria a empresas.')
     await user.click(screen.getByRole('button', { name: 'Revisar y enviar' }))
+    await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /Enviar/ }))
 
     expect(await screen.findByRole('heading', { name: '¡Postulación enviada!' })).toBeInTheDocument()
     expect(submitProfessionalApplication).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns server field errors to the matching step without clearing entered data', async () => {
+    const user = userEvent.setup()
+    const serverError = Object.assign(new Error('Revisa los datos de tu postulación.'), {
+      fieldErrors: { correo: ['Ese correo necesita una revisión.'] },
+    })
+    submitProfessionalApplication.mockRejectedValueOnce(serverError)
+    renderPostulacion()
+
+    await goToProfileStep(user)
+    fireEvent.change(screen.getByLabelText('Hoja de vida (PDF)'), {
+      target: { files: [new File(['%PDF'], 'ada-cv.pdf', { type: 'application/pdf' })] },
+    })
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.type(screen.getByLabelText('Descripción profesional'), 'Asesoría tributaria a empresas.')
+    await user.click(screen.getByRole('button', { name: 'Revisar y enviar' }))
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Enviar postulación' }))
+
+    expect(await screen.findByText('Ese correo necesita una revisión.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Correo electrónico')).toHaveValue('ada@example.com')
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent('Revisa los datos de tu postulación.')
+    expect(submitProfessionalApplication).toHaveBeenCalledTimes(1)
+  })
+
+  it('retains personal data and selected files after visiting privacy and returning', async () => {
+    const user = userEvent.setup()
+    render(
+      <PostulacionDraftProvider>
+        <MemoryRouter initialEntries={['/postulacion']}>
+          <PostulacionPrivacyHarness />
+        </MemoryRouter>
+      </PostulacionDraftProvider>,
+    )
+
+    await user.type(screen.getByLabelText('Nombres'), 'Ada')
+    await user.type(screen.getByLabelText('Apellidos'), 'Lovelace')
+    await user.type(screen.getByLabelText('Correo electrónico'), 'ada@example.com')
+    await user.type(screen.getByLabelText('Teléfono'), '+593999111222')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    const cv = new File(['%PDF-1.7'], 'ada-cv.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByLabelText('Hoja de vida (PDF)'), { target: { files: [cv] } })
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.type(screen.getByLabelText('Descripción profesional'), 'Asesoría tributaria a empresas.')
+    await user.click(screen.getByRole('button', { name: 'Revisar y enviar' }))
+    await user.click(screen.getByRole('button', { name: 'Política de Privacidad' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Volver a la postulación' }))
+
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument()
+    expect(screen.getByText('ada-cv.pdf')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Editar datos personales' }))
+    expect(screen.getByLabelText('Nombres')).toHaveValue('Ada')
+  })
+  it('shows field-specific guidance for an invalid email and phone', async () => {
+    const user = userEvent.setup()
+    renderPostulacion()
+
+    await user.type(screen.getByLabelText('Nombres'), 'Ada')
+    await user.type(screen.getByLabelText('Apellidos'), 'Lovelace')
+    await user.type(screen.getByLabelText('Correo electrónico'), 'correo-invalido')
+    await user.type(screen.getByLabelText('Teléfono'), 'abc')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Completa los campos marcados antes de continuar.')
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Teléfono')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Ingresa un correo electrónico válido.')).toBeInTheDocument()
+    expect(screen.getByText(/Ingresa entre 7 y 30 caracteres/)).toBeInTheDocument()
+  })
+
+  it('keeps the first step open and identifies required fields when submitted empty', async () => {
+    const user = userEvent.setup()
+    renderPostulacion()
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Completa los campos marcados antes de continuar.')
+    expect(screen.getByLabelText('Nombres')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Apellidos')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByLabelText(/Hoja de vida/)).not.toBeInTheDocument()
   })
 })

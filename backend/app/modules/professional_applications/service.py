@@ -49,6 +49,14 @@ async def cleanup_objects(storage: PrivateObjectStorage, keys: Sequence[str]) ->
             continue
 
 
+def _field_for_upload(kind: UploadKind) -> str:
+    return {
+        UploadKind.CV: "cv",
+        UploadKind.CREDENTIAL: "credencial",
+        UploadKind.PHOTO: "foto",
+    }[kind]
+
+
 async def _read_upload(kind: UploadKind, upload: UploadFile) -> SanitizedUpload:
     filename = upload.filename or ""
     try:
@@ -60,11 +68,15 @@ async def _read_upload(kind: UploadKind, upload: UploadFile) -> SanitizedUpload:
         raise PayloadTooLargeError(
             "PROFESSIONAL_APPLICATION_FILE_TOO_LARGE",
             "El archivo supera el límite permitido.",
+            field_errors={_field_for_upload(kind): ["El archivo supera el límite permitido."]},
         ) from exc
     except UploadValidationError as exc:
         raise UnprocessableError(
             "PROFESSIONAL_APPLICATION_FILE_INVALID",
             "Revisa el tipo, nombre y contenido de los archivos.",
+            field_errors={
+                _field_for_upload(kind): ["Revisa el tipo y el contenido de este archivo."]
+            },
         ) from exc
 
 
@@ -78,8 +90,33 @@ async def submit_professional_application(
 ) -> ApplicationSubmission:
     if not any(kind is UploadKind.CV for kind, _ in uploads):
         raise UnprocessableError(
-            "PROFESSIONAL_APPLICATION_CV_REQUIRED", "La hoja de vida en PDF es obligatoria."
+            "PROFESSIONAL_APPLICATION_CV_REQUIRED",
+            "La hoja de vida en PDF es obligatoria.",
+            field_errors={"cv": ["Adjunta tu hoja de vida en PDF."]},
         )
+
+    email = str(form.correo).strip().lower()
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:email, 0))"),
+        {"email": email},
+    )
+    existing = (
+        await session.execute(
+            text(
+                "SELECT postulacion_id,created_at,estado FROM public.postulacion_profesional "
+                "WHERE lower(correo)=:email AND estado IN ('PENDIENTE','EN_REVISION','APROBADA') "
+                "ORDER BY created_at DESC LIMIT 1"
+            ),
+            {"email": email},
+        )
+    ).mappings().first()
+    if existing is not None:
+        response = ProfessionalApplicationResponse(
+            id=existing["postulacion_id"],
+            estado=existing["estado"],
+            created_at=existing["created_at"],
+        )
+        return ApplicationSubmission(response=response, storage_keys=())
 
     sanitized: list[SanitizedUpload] = []
     for kind, upload in uploads:
@@ -95,6 +132,9 @@ async def submit_professional_application(
             raise UnprocessableError(
                 "PROFESSIONAL_APPLICATION_FILE_INFECTED",
                 "Uno de los archivos no superó la validación de seguridad.",
+                field_errors={
+                    _field_for_upload(kind): ["Este archivo no superó la validación de seguridad."]
+                },
             )
         sanitized.append(file)
 
