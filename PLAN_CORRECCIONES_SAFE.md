@@ -33,7 +33,7 @@ Todos los pasos empiezan pendientes. Marca una casilla al verificar todas las co
 | 2026-12-04 | `SAFE-09` · Verificado | Backend `safe_test`: 774 pruebas, 7/7 controles; frontend: TypeScript, lint, OpenAPI, build y 601 pruebas; E2E de indicador sectorial 1 aprobado; `SAFE-Plan: SAFE-09`, commit `b7b92f5`. | Iniciar `SAFE-10`. |
 | 2026-12-04 | `SAFE-10` · Verificado | Frontend: 614 pruebas, TypeScript, lint, OpenAPI y build; onboarding Playwright 1 aprobado; backend `safe_test`: 774 pruebas; `SAFE-Plan: SAFE-10`, commit `3957bcb`. | Iniciar `SAFE-11`. |
 | 2026-12-04 | `SAFE-11` · Verificado | En `safe_test`: 18 integraciones de registro, catálogos y edición más upgrade/downgrade de `0046` con una empresa previa (19/19). Registro real de interfaz en escritorio y móvil: 2/2; TypeScript, lint y Vitest 639/639. Se corrigió el downgrade de restricciones con nombres heredados. `SAFE-Plan: SAFE-11`. | Iniciar `SAFE-12`. |
-| 2026-12-04 | `SAFE-12` · En curso | Flujo de borrador/revisión/publicación implementado; 30 pruebas unitarias, `check.py --fast` 4/4, frontend 631 pruebas y E2E admin aprobados. API de reglas y upgrade/downgrade de `0047` pendientes por falta de `safe_test`; commit `f85d4a4`. | Probar 0047 y reglas versionadas en `safe_test` antes de verificar el paso. |
+| 2026-12-04 | `SAFE-12` · Verificado | En `safe_test`: cinco integraciones administrativas y una migración `0047` con regla heredada (6/6); conserva fórmula y vigencia al bajar/subir, y bloquea downgrade con revisión pendiente. E2E de revisión/publicación 1/1; frontend 639 pruebas. `SAFE-Plan: SAFE-12`. | Iniciar `SAFE-13`. |
 | 2026-12-04 | `SAFE-13` · En curso | 43 pruebas unitarias; frontend 636 pruebas, TypeScript, lint, OpenAPI y build; obligaciones Playwright 6/6; offline SQL `0047→0048` con UUID correcto; cinco pruebas API omitidas por falta de `safe_test`. | Aplicar `0048` y ejecutar generaciones, calendarios y recordatorios contra `safe_test`; no usar `safe_dev`. |
 
 ### Comprobaciones comunes
@@ -224,7 +224,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-12. Publicar reglas tributarias con revisión, vigencia e historial
 
-- [ ] Asegurar que una regla nueva no deja un hueco ni modifica retrospectivamente su predecesora.
+- [x] Asegurar que una regla nueva no deja un hueco ni modifica retrospectivamente su predecesora.
 
 **Hallazgos.** Al versionar una regla se puede cerrar la anterior con la nueva fórmula pendiente de validar. Algunos campos trivalentes convierten «Cualquier valor» en «No» al editar. El catálogo distribuido declara cinco obligaciones de referencia sin reglas de generación.
 
@@ -233,6 +233,8 @@ La primera integración reveló dos defectos de la migración: el identificador 
 1. Distingue borrador, revisión y publicación con entrada en vigencia. Un borrador puede existir sin desplazar la versión aplicada. Publica y cierra la predecesora de forma atómica cuando pasa revisión y conserva autor, fecha, fuente y motivo. Separa fecha y monto en la validación.
 2. Preserva `Sí`, `No` y `Cualquiera` en el formulario y el modelo. Expón los discriminantes necesarios para reglas aprobadas, incluido agente de retención cuando corresponda, con criterios explícitos. Prueba solapamiento, prioridad ambigua, cambio por sector y vigencia exacta. Ante ambigüedad, deja un estado revisable.
 3. Prepara las reglas de cobertura de SAFE-13 con citas y vigencia. Deja identificables en UI las obligaciones sin regla publicada. Valida una actualización desde una base anterior y que dos versiones conservan su vigencia y trazabilidad. Commit sugerido `fix: publicar reglas tributarias sin perder vigencia ni historial`.
+
+**Evidencia final (2026-12-04).** Las cinco integraciones de `test_admin_normative.py` aprobaron en PostgreSQL `safe_test`: acceso, parámetros versionados, reglas nuevas, revisión separada de fecha/monto, publicación contigua, detección de huecos y solapamientos, y criterios trivalentes. La migración desde `0046` mantuvo fórmula, banderas de validación, condición de contabilidad y fechas en una regla anterior; su downgrade/reupgrade neutro preservó esos datos. Cuando la regla quedó en revisión, el downgrade falló sin cambiar la revisión aplicada. El E2E administrativo aprobó 1/1 y el frontend tiene 639 pruebas aprobadas. Las obligaciones de referencia sin calendario siguen identificadas, sin reglas activas no revisadas.
 
 ### SAFE-13. Generar vencimientos por periodicidad y calendario hábil
 
