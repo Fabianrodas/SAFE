@@ -43,7 +43,7 @@ test('profile loads from the backend, retries a failed save, and persists after 
   const names = page.getByLabel('Nombres')
   await expect(names).toHaveValue('Browser Ada')
   await expect(page.getByLabel('Correo electrónico')).toBeDisabled()
-  await expect(page.getByText('Archivo privado asociado a tu postulación')).toBeVisible()
+  await expect(page.getByText('Hoja de vida recibida en tu postulación')).toBeVisible()
   expect(await page.getByText('Foreign Profile').count()).toBe(0)
 
   await names.fill('Browser Ada Actualizada')
@@ -70,7 +70,7 @@ test('profile loads from the backend, retries a failed save, and persists after 
   expect((await secondWrite).status()).toBe(200)
   await expect(page).toHaveURL(/\/app\/perfil$/)
   await expect(page.getByRole('heading', { name: 'Browser Ada Actualizada Lovelace' })).toBeVisible()
-  await expect(page.getByText('Cargada · acceso privado')).toBeVisible()
+  await expect(page.getByText('Cargada (privada)')).toBeVisible()
   expect(await page.locator('a[href*="e2e-only-key"]').count()).toBe(0)
 
   await page.reload()
