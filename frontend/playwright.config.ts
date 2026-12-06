@@ -23,9 +23,10 @@ const browserDevice = browserEngine === 'firefox'
   : browserEngine === 'webkit'
     ? devices['Desktop Safari']
     : devices['Desktop Chrome']
-const backendPython = process.platform === 'win32'
+const backendPython = process.env.SAFE_E2E_PYTHON ?? (process.platform === 'win32'
   ? '..\\backend\\.venv\\Scripts\\python.exe'
-  : '../backend/.venv/bin/python'
+  : '../backend/.venv/bin/python')
+const backendPythonCommand = `"${backendPython}"`
 const backendPort = process.env.SAFE_PLAYWRIGHT_API_PORT ?? '18000'
 const frontendPort = process.env.SAFE_PLAYWRIGHT_FRONTEND_PORT ?? '15173'
 const productionPreview = process.env.SAFE_PLAYWRIGHT_PRODUCTION === '1'
@@ -57,7 +58,7 @@ export default defineConfig({
   },
   webServer: externalServers ? [] : [
     {
-      command: `${backendPython} -m uvicorn app.main:app --host localhost --port ${backendPort}`,
+      command: `${backendPythonCommand} -m uvicorn app.main:app --host localhost --port ${backendPort}`,
       cwd: '../backend',
       url: `http://localhost:${backendPort}/api/v1/health`,
       reuseExistingServer: false,

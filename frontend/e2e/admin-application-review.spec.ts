@@ -104,13 +104,15 @@ test('Admin revisa adjuntos privados, registra evidencia y aprueba con auditorí
   expect(approvalResponse.status()).toBe(200)
   const responseBody = await approvalResponse.json() as Record<string, unknown>
   expect(responseBody).not.toHaveProperty('token')
-  await expect(page.getByRole('status').filter({ hasText: 'El enlace de activación se envió al correo de la persona.' }))
+  await expect(page.getByRole('status').filter({
+    hasText: 'Aprobación registrada. El enlace quedó en el buzón local de este equipo; no se envió correo externo.',
+  }))
     .toBeVisible()
 
   await page.reload()
   await page.getByLabel('Buscar postulaciones').fill(applicantEmail!)
   const approvedRow = page.getByRole('row').filter({ hasText: applicantEmail! })
-  await expect(approvedRow).toContainText('APROBADA', { timeout: 15_000 })
+  await expect(approvedRow).toContainText('Aprobada', { timeout: 15_000 })
   await approvedRow.getByRole('button', { name: 'Revisar' }).click()
   await expect(page.getByRole('dialog', { name: 'Ada E2E Review' })).toContainText(
     'Fixture sintético E2E; consulta pública de prueba confirmada.',
