@@ -34,7 +34,6 @@ function PortalTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
     if (
       panel === 'notifications'
       && openPanel !== panel
-      && esColaborador
       && !notificationFeed.isLoading
     ) {
       notificationFeed.reload()

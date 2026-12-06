@@ -1,6 +1,7 @@
 """Durable reminders, preference enforcement, and user-scoped notification inbox."""
 
 import asyncio
+import re
 from datetime import timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -271,6 +272,10 @@ async def test_reminders_are_preference_aware_idempotent_and_user_scoped(
         assert repeated.status_code == 200 and repeated.json()["created_count"] == 0
         assert inbox.status_code == other_inbox.status_code == 200
         assert len(inbox.json()["items"]) == 1
+        # SAFE-20: el aviso abre el detalle real de la obligación, no una URL con parámetro.
+        assert re.fullmatch(
+            r"/app/obligaciones/[0-9a-f-]{36}", inbox.json()["items"][0]["enlace_destino"]
+        )
         assert all(
             item["enlace_destino"] != f"/app/obligaciones?obligation={completed_instance_id}"
             for item in inbox.json()["items"]

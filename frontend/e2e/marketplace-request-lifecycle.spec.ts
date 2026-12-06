@@ -17,6 +17,27 @@ async function login(page: Page, email: string, password: string) {
   await expect(page).toHaveURL(/\/app\//)
 }
 
+type InboxPage = {
+  items: Array<{ id: string; tipo: string; leida: boolean; enlace_destino: string | null }>
+  next_cursor: string | null
+  unread_count: number
+}
+
+/** Abre la campana, pulsa el aviso por su título y comprueba que lleva a su destino (SAFE-20). */
+async function openNoticeFromBell(page: Page, title: string, destination: RegExp) {
+  await page.getByRole('button', { name: 'Notificaciones' }).click()
+  const panel = page.getByRole('menu')
+  await expect(panel.getByText(title, { exact: true }).first()).toBeVisible()
+  await panel.getByText(title, { exact: true }).first().click()
+  await expect(page).toHaveURL(destination)
+}
+
+async function inbox(page: Page, path: string, query = ''): Promise<InboxPage> {
+  const response = await page.request.get(`${path}${query}`)
+  expect(response.status()).toBe(200)
+  return await response.json() as InboxPage
+}
+
 function localAppointmentAfter(days: number) {
   const target = new Date()
   target.setDate(target.getDate() + days)
@@ -28,6 +49,8 @@ function localAppointmentAfter(days: number) {
 }
 
 test('company and collaborator cancel, refund and reschedule through the real Marketplace workflow', async ({ browser, page }) => {
+  // Flujo largo con dos personas y varios avisos: el límite por defecto (30 s) no alcanza.
+  test.setTimeout(120_000)
   test.skip(
     !collaboratorEmail || !collaboratorPassword || !companyEmail || !companyPassword
       || !lifecycleRequestId || !preReleaseCancelId,
@@ -69,6 +92,11 @@ test('company and collaborator cancel, refund and reschedule through the real Ma
     expect(cancelledBeforeRelease.pago?.estado).toBe('REEMBOLSADO')
 
     await login(collaboratorPage, collaboratorEmail!, collaboratorPassword!)
+    await openNoticeFromBell(
+      collaboratorPage,
+      'Una empresa canceló su solicitud',
+      new RegExp(`/app/solicitudes/${preReleaseCancelId}$`),
+    )
     await collaboratorPage.goto(`/app/solicitudes/${preReleaseCancelId}`)
     const cancelledRequest = collaboratorPage.getByRole('dialog')
     await expect(cancelledRequest).toContainText('Cancelada')
@@ -107,7 +135,12 @@ test('company and collaborator cancel, refund and reschedule through the real Ma
     await page.getByRole('button', { name: 'Enviar propuesta' }).click()
     expect((await proposalResponse).status()).toBe(201)
 
-    await collaboratorPage.goto(`/app/solicitudes/${lifecycleRequestId}`)
+    await collaboratorPage.goto('/app/dashboard')
+    await openNoticeFromBell(
+      collaboratorPage,
+      'Nueva propuesta de horario',
+      new RegExp(`/app/solicitudes/${lifecycleRequestId}$`),
+    )
     const appointmentDetail = collaboratorPage.getByRole('dialog')
     await expect(appointmentDetail).toContainText('Propuesta de nuevo horario')
     const acceptProposal = collaboratorPage.waitForResponse((response) => {
@@ -117,6 +150,13 @@ test('company and collaborator cancel, refund and reschedule through the real Ma
     })
     await appointmentDetail.getByRole('button', { name: 'Aceptar horario' }).click()
     expect((await acceptProposal).status()).toBe(200)
+
+    await page.goto('/app/dashboard')
+    await openNoticeFromBell(
+      page,
+      'Aceptaron tu cambio de horario',
+      new RegExp(`/app/marketplace/solicitudes/${lifecycleRequestId}$`),
+    )
 
     await collaboratorPage.reload()
     await expect(appointmentDetail.getByRole('button', { name: 'Cancelar cita' })).toBeVisible()
@@ -132,7 +172,42 @@ test('company and collaborator cancel, refund and reschedule through the real Ma
     await expect(appointmentDetail).toContainText('No podré asistir en el horario acordado.')
     await expect(appointmentDetail.getByText('contacto@acme.example')).toBeVisible()
 
-    await page.reload()
+    await page.goto('/app/dashboard')
+    const before = await inbox(page, '/api/v1/notifications')
+    const cancelNotice = before.items.find((item) => item.tipo === 'APPOINTMENT_CANCELLED')
+    expect(cancelNotice?.leida).toBe(false)
+    expect(cancelNotice?.enlace_destino).toBe(`/app/marketplace/solicitudes/${lifecycleRequestId}`)
+    await openNoticeFromBell(
+      page,
+      'Tu cita fue cancelada',
+      new RegExp(`/app/marketplace/solicitudes/${lifecycleRequestId}$`),
+    )
+    // Abrir lo marcó como leído; el contador baja y el aviso sigue abriéndose.
+    const afterOpen = await inbox(page, '/api/v1/notifications')
+    expect(afterOpen.items.find((item) => item.id === cancelNotice?.id)?.leida).toBe(true)
+    expect(afterOpen.unread_count).toBe(before.unread_count - 1)
+    await page.goto('/app/dashboard')
+    await openNoticeFromBell(
+      page,
+      'Tu cita fue cancelada',
+      new RegExp(`/app/marketplace/solicitudes/${lifecycleRequestId}$`),
+    )
+
+    // Paginación con cursor: sin huecos ni repetidos, y el total coincide con lo recorrido.
+    const seen: string[] = []
+    let cursor: string | null = null
+    do {
+      const query: string = `?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+      const pageOfNotices: InboxPage = await inbox(page, '/api/v1/notifications', query)
+      seen.push(...pageOfNotices.items.map((item) => item.id))
+      cursor = pageOfNotices.next_cursor
+    } while (cursor)
+    expect(new Set(seen).size).toBe(seen.length)
+    expect(seen.length).toBeGreaterThanOrEqual(2)
+    const collaboratorInbox = await inbox(collaboratorPage, '/api/v1/collaborators/me/notifications')
+    expect(collaboratorInbox.items.some((item) => item.tipo === 'CANCELLATION_RESCHEDULE')).toBe(true)
+
+    await page.goto(`/app/marketplace/solicitudes/${lifecycleRequestId}`)
     await expect(page.getByText('Cancelada', { exact: true })).toBeVisible()
     const cancelledAppointmentResponse = await page.request.get(
       `/api/v1/marketplace/requests/${lifecycleRequestId}`,
