@@ -17,6 +17,7 @@ from app.modules.marketplace.schemas import (
     MarketplaceRescheduleProposal,
     MarketplaceRescheduleProposalRequest,
 )
+from app.modules.notifications.events import RequestEvent, notify_request_event
 
 Party = Literal["EMPRESA", "COLABORADOR"]
 
@@ -311,6 +312,13 @@ async def create_reschedule_proposal(
         .mappings()
         .one()
     )
+    await notify_request_event(
+        session,
+        request_id=request_id,
+        event=RequestEvent.RESCHEDULE_PROPOSED,
+        recipient="collaborator" if party == "EMPRESA" else "company",
+        discriminator=str(proposal["reprogramacion_id"]),
+    )
     return _proposal_response(proposal, viewer_user_id=user_id)
 
 
@@ -431,6 +439,13 @@ async def decide_reschedule_proposal(
             .mappings()
             .one()
         )
+        await notify_request_event(
+            session,
+            request_id=request_id,
+            event=RequestEvent.RESCHEDULE_REJECTED,
+            recipient="company" if party == "COLABORADOR" else "collaborator",
+            discriminator=str(proposal_id),
+        )
         return _proposal_response(resolved, viewer_user_id=user_id)
 
     if (
@@ -501,6 +516,13 @@ async def decide_reschedule_proposal(
         )
         .mappings()
         .one()
+    )
+    await notify_request_event(
+        session,
+        request_id=request_id,
+        event=RequestEvent.RESCHEDULE_ACCEPTED,
+        recipient="company" if party == "COLABORADOR" else "collaborator",
+        discriminator=str(proposal_id),
     )
     return _proposal_response(resolved, viewer_user_id=user_id)
 

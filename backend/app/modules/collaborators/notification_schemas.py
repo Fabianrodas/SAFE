@@ -67,6 +67,8 @@ class CollaboratorNotificationsResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: list[CollaboratorNotification]
+    next_cursor: str | None = None
+    unread_count: int = 0
 
 
 class CollaboratorNotificationReadResponse(BaseModel):

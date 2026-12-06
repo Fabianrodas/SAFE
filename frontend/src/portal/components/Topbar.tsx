@@ -97,9 +97,9 @@ function PortalTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
             className="relative grid h-11 w-11 place-items-center rounded-lg text-ink-700 hover:bg-surface"
           >
             <Bell className="h-[19px] w-[19px]" strokeWidth={1.7} aria-hidden="true" />
-            {notificationItems.some((n) => n.tono === 'atencion') && (
+            {notificationFeed.unreadCount > 0 && (
               <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-navy-500 px-1 text-[10px] font-bold text-white">
-                {notificationItems.filter((n) => n.tono === 'atencion').length}
+                {notificationFeed.unreadCount > 99 ? '99+' : notificationFeed.unreadCount}
               </span>
             )}
           </button>
@@ -113,6 +113,7 @@ function PortalTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
               isLoading={notificationFeed.isLoading}
               error={notificationFeed.error}
               onRetry={notificationFeed.reload}
+              onLoadMore={notificationFeed.hasMore ? notificationFeed.loadMore : undefined}
             />
           )}
         </div>

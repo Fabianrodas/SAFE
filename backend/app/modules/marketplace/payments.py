@@ -525,7 +525,7 @@ async def apply_marketplace_mock_webhook(
             "Tienes una nueva solicitud de servicio. Revisa tu bandeja para ver los detalles."
         ),
         priority="ALTA",
-        destination="/app/solicitudes",
+        destination=f"/app/solicitudes/{payment['solicitud_contacto_id']}",
     )
     return False
 

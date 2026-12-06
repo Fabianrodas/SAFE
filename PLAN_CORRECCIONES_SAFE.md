@@ -42,6 +42,7 @@ Las casillas reflejan el estado actual: una casilla marcada significa que todos 
 | 2026-12-04 | `SAFE-15` · Verificado | En `safe_test`: backend `check.py` 7/7 y 869 pruebas; migraciones/integridad 20/20, regresiones de dashboard y limpieza demo 6/6. Frontend: Vitest 643, TypeScript, lint, OpenAPI y build; Playwright de obligaciones 10/10. Se validaron montos con y sin trazabilidad, estimaciones, periodo y recordatorios. `SAFE-Plan: SAFE-15`. | Iniciar `SAFE-16`. |
 | 2026-12-05 | `SAFE-16` · Implementación completa; verificación pendiente | Cambios funcionales guardados en `main` (`SAFE-Plan: SAFE-16`): snapshots/vigencia de parámetros laborales, SBU 2026, fondos de reserva desde mes 13, validación de entradas/fórmulas, resultados y exportación/historial paginado. En `safe_test`: 9 pruebas focalizadas backend/migración; E2E simulador 1/1 (20 invariantes, cero errores/avisos); frontend focalizado 29/29; TypeScript, lint, OpenAPI y build aprobados en la ejecución registrada. No cierra toda la fase. | C repite TypeScript, lint y pruebas frontend en un entorno que complete la ejecución; ejecuta `backend/check.py` en `safe_test` y registra resultados. La suite frontend total anterior se interrumpió sin salida; no usar `safe_dev`. |
 | 2026-12-05 | Rediseño del perfil de Administración · Completado | El usuario confirma que el rediseño ya se realizó. No queda trabajo pendiente de rediseño; las correcciones administrativas nuevas están delimitadas en SAFE-23–26. | No reabrir el rediseño; validar solo SAFE-23–26 y la regresión SAFE-29. |
+| 2026-12-06 | `SAFE-20` · En curso (Persona B) | Rama `codex/safe-b-avisos-admin-servicios` desde `f03efc5`. Backend: eventos de solicitud/cita a Empresa y Colaborador con destino, cursor y contador sin leer; 4 regresiones nuevas (`test_safe20_notifications.py`) y 85 de notificaciones/Marketplace aprobadas en `safe_test`. Frontend: panel con «Abrir» y «Marcar leída» separados, destino conservado al estar leído, «Cargar avisos anteriores», contador del servidor; Vitest 677, TypeScript, lint y `api:check` aprobados. `SAFE-Plan: SAFE-20` | Falta: recorrido E2E de los tres perfiles (cita, obligación, postulación), eventos de postulación (A, SAFE-18) y eventos administrativos reales. Ver «Contrato de eventos de aviso». |
 
 ### Comprobaciones comunes
 
@@ -105,6 +106,24 @@ El trabajo pendiente SAFE-17–28 se divide por dominio en cuatro pasos funciona
 - **Inicio:** A empieza SAFE-17; B inicia SAFE-20 y acuerda contrato de avisos; C cierra SAFE-16 y publica contrato SAFE-21. B puede avanzar SAFE-25 en paralelo.
 - **Tras los contratos:** A avanza SAFE-18/19/22; B avanza SAFE-25/26/28; C avanza SAFE-21/23/24. SAFE-18 consume avisos; SAFE-22 consume el plan; SAFE-28 valida ese estado y proveedores.
 - **Fase final:** C inicia SAFE-27 tras cerrar SAFE-16. Cada responsable aporta evidencia a SAFE-29. Los defectos vuelven al dueño del paso; no se combinan arreglos de dominios distintos.
+
+### Contrato de eventos de aviso (SAFE-20, entregado por B)
+
+Código: `backend/app/modules/notifications/events.py`. Cada aviso se emite **desde la transición guardada**, en la misma transacción. No hay cola alternativa: el correo usa la outbox existente.
+
+| Evento | Destinatario | Destino | Preferencia |
+|---|---|---|---|
+| `REQUEST_ACCEPTED`, `REQUEST_REJECTED`, `APPOINTMENT_COMPLETED`, `APPOINTMENT_CANCELLED` | Empresa | `/app/marketplace/solicitudes/{id}` | `notificaciones_internas` y `notificaciones_contacto`; correo con `notificaciones_correo` |
+| `REQUEST_CANCELLED_BY_COMPANY` | Colaborador | `/app/solicitudes/{id}` | categoría `CANCELLATION_RESCHEDULE` |
+| `RESCHEDULE_PROPOSED/ACCEPTED/REJECTED` | La otra parte | solicitud, según su perfil | contacto (Empresa) o `CANCELLATION_RESCHEDULE` |
+| Nueva solicitud y reseña nueva | Colaborador | `/app/solicitudes/{id}`, `/app/perfil/resenas` | `NEW_REQUEST`, `NEW_REVIEW` |
+| Recordatorio tributario | Empresa | `/app/obligaciones/{id}` | `recordatorios_tributarios` |
+
+- **Idempotencia.** La bandeja de Empresa deduplica por `dedupe_key`. La del colaborador no tiene esa columna: se apoya en el guardia de estado de cada transición (un segundo intento devuelve 409 antes de emitir). Si C quiere deduplicar por clave también ahí, el requisito de esquema es una columna `dedupe_key` única y parcial en `notificacion_colaborador`.
+- **Lectura y cursor.** `GET /notifications` y `GET /collaborators/me/notifications` aceptan `limit` y `cursor` (opaco, estable por `created_at` e `id`) y devuelven `next_cursor` y `unread_count`. Un cursor inválido responde 400.
+- **Destinos antiguos.** Los avisos guardados con `/app/obligaciones?obligation=ID` se normalizan al leer a `/app/obligaciones/ID`.
+- **Para A (SAFE-18).** Para avisar de una postulación o activación, llamar a `create_company_notification` o `create_collaborator_notification` desde la transición, con un destino interno `/app/...`.
+- **Para C (SAFE-21).** Estos avisos no dependen del plan; si un plan vencido debe silenciarlos, aplicarlo en `create_company_notification`.
 
 ### SAFE-29 compartido — regresión final
 

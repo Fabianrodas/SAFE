@@ -1,4 +1,5 @@
-import type { PanelItem } from './NotificationsPanel'
+import { Link } from 'react-router-dom'
+import { destinoInterno, type PanelItem } from './NotificationsPanel'
 import { TONE_DOT_CLASSES } from '@/portal/tone'
 import { Migas } from '@/portal/components/Migas'
 
@@ -10,6 +11,8 @@ export function AlertsNotificationsScreen({
   isLoading = false,
   error = null,
   onRetry,
+  onLoadMore,
+  loadingMore = false,
 }: {
   titulo: string
   descripcion: string
@@ -18,6 +21,8 @@ export function AlertsNotificationsScreen({
   isLoading?: boolean
   error?: string | null
   onRetry?: () => void
+  onLoadMore?: () => void
+  loadingMore?: boolean
 }) {
 
   return (
@@ -52,18 +57,33 @@ export function AlertsNotificationsScreen({
                 <p className="mt-1.5 pl-4 text-left text-[13px] leading-relaxed text-ink-700">{item.mensaje}</p>
               </>
             )
+            const destino = destinoInterno(item.destino)
             return (
               <div key={item.id} className="border-b border-line/70 px-4.5 py-3.5 last:border-b-0">
-                {item.onSelect ? (
-                  <button type="button" onClick={() => void item.onSelect?.()} className="w-full text-left">
-                    {content}
-                    <span className="sr-only">Marcar como leída</span>
-                  </button>
-                ) : content}
+                {content}
+                {(destino || item.onSelect) && (
+                  <div className="mt-2 flex flex-wrap gap-2 pl-4">
+                    {destino && (
+                      <Link to={destino} onClick={() => void item.onSelect?.()} className="min-h-9 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-navy-600 hover:bg-surface">
+                        Abrir
+                      </Link>
+                    )}
+                    {item.onSelect && (
+                      <button type="button" onClick={() => void item.onSelect?.()} className="min-h-9 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-ink-700 hover:bg-surface">
+                        Marcar como leída
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )
           })}
         </section>
+      )}
+      {onLoadMore && !isLoading && !error && (
+        <button type="button" onClick={onLoadMore} disabled={loadingMore} className="min-h-11 self-center rounded-lg border border-line bg-card px-4 text-[13px] font-semibold text-navy-600 hover:bg-surface disabled:opacity-60">
+          {loadingMore ? 'Cargando…' : 'Cargar avisos anteriores'}
+        </button>
       )}
     </section>
   )

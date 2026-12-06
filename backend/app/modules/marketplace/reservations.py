@@ -293,6 +293,6 @@ async def create_marketplace_reservation(
                 "Tienes una nueva solicitud de servicio. Revisa tu bandeja para ver los detalles."
             ),
             priority="ALTA",
-            destination="/app/solicitudes",
+            destination=f"/app/solicitudes/{row['solicitud_contacto_id']}",
         )
     return _reservation_response(row)
