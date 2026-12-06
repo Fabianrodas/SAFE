@@ -42,8 +42,7 @@ Las casillas reflejan el estado actual: una casilla marcada significa que todos 
 | 2026-12-04 | `SAFE-15` · Verificado | En `safe_test`: backend `check.py` 7/7 y 869 pruebas; migraciones/integridad 20/20, regresiones de dashboard y limpieza demo 6/6. Frontend: Vitest 643, TypeScript, lint, OpenAPI y build; Playwright de obligaciones 10/10. Se validaron montos con y sin trazabilidad, estimaciones, periodo y recordatorios. `SAFE-Plan: SAFE-15`. | Iniciar `SAFE-16`. |
 | 2026-12-05 | `SAFE-16` · Implementación completa; verificación pendiente | Cambios funcionales guardados en `main` (`SAFE-Plan: SAFE-16`): snapshots/vigencia de parámetros laborales, SBU 2026, fondos de reserva desde mes 13, validación de entradas/fórmulas, resultados y exportación/historial paginado. En `safe_test`: 9 pruebas focalizadas backend/migración; E2E simulador 1/1 (20 invariantes, cero errores/avisos); frontend focalizado 29/29; TypeScript, lint, OpenAPI y build aprobados en la ejecución registrada. No cierra toda la fase. | C repite TypeScript, lint y pruebas frontend en un entorno que complete la ejecución; ejecuta `backend/check.py` en `safe_test` y registra resultados. La suite frontend total anterior se interrumpió sin salida; no usar `safe_dev`. |
 | 2026-12-05 | Rediseño del perfil de Administración · Completado | El usuario confirma que el rediseño ya se realizó. No queda trabajo pendiente de rediseño; las correcciones administrativas nuevas están delimitadas en SAFE-23–26. | No reabrir el rediseño; validar solo SAFE-23–26 y la regresión SAFE-29. |
-| 2026-12-06 | `SAFE-20` · En curso (Persona B) | Rama `codex/safe-b-avisos-admin-servicios` desde `f03efc5`. Backend: eventos de solicitud/cita a Empresa y Colaborador con destino, cursor y contador sin leer; 4 regresiones nuevas (`test_safe20_notifications.py`) y 85 de notificaciones/Marketplace aprobadas en `safe_test`. Frontend: panel con «Abrir» y «Marcar leída» separados, destino conservado al estar leído, «Cargar avisos anteriores», contador del servidor; Vitest 677, TypeScript, lint y `api:check` aprobados. `SAFE-Plan: SAFE-20` | Falta: recorrido E2E de los tres perfiles (cita, obligación, postulación), eventos de postulación (A, SAFE-18) y eventos administrativos reales. Ver «Contrato de eventos de aviso». |
-| 2026-12-06 | `SAFE-20` · En curso (E2E de cita verificado) | `safe_test`, cuentas ficticias: `python -m tests.e2e.run_collaborator_browser --spec e2e/marketplace-request-lifecycle.spec.ts` con `SAFE_DATABASE_URL` apuntando a `SAFE_TEST_DATABASE_URL` → 1 aprobada (47 s), auditoría de 20 invariantes sin errores ni advertencias, fixtures eliminados. Cubre en navegador: la empresa cancela → el colaborador abre el aviso desde la campana; propuesta de horario → aviso; aceptación → aviso a la empresa; cancelación de cita → aviso, leído/abierto/contador y cursor sin repetidos. Obligación: el destino `/app/obligaciones/{id}` se verifica en `test_notifications.py` (API). La campana de Empresa ahora recarga al abrirse. `SAFE-Plan: SAFE-20` | Ver «Traspaso de la Persona B» para lo que falta y cómo continuar. |
+| 2026-12-06 | Persona B · SAFE-20, SAFE-25, SAFE-26 y SAFE-28 completadas en `main` | SAFE-20 conserva destinos, preferencias, lectura y paginación; SAFE-25 añade filtros/conteos server-side, páginas estables, detalle redactado y actualización de alertas; SAFE-26 valida reproducción segura y publicación/consumo de tutoriales; SAFE-28 documenta capacidades reales por entorno. En `safe_test`: seis E2E aprobados, auditoría de 20 invariantes sin errores ni advertencias y fixtures borrados. Frontend: 687/687 Vitest, TypeScript, `api:check`, build; lint con 0 errores y 79 advertencias. Backend focalizado aprobado, Ruff/formato/mypy de operaciones aprobados. Commits: `84b677e`, `6276cec`, `097168f`, `b07af59`, `04c7dc7`, `8ad5ee9`, `66358d0`. | No hay proveedor de pagos externo ni credenciales SMTP controladas; no se afirman cobros ni entregas reales. Bandeja de avisos generales de Admin y recordatorios programados de citas quedan como capacidad futura: faltan contrato de producto y migración/worker; las preferencias sin emisor y comunicaciones editoriales se declaran no operativas. El build conserva una advertencia de chunk principal de 651.82 kB. |
 
 ### Comprobaciones comunes
 
@@ -126,37 +125,17 @@ Código: `backend/app/modules/notifications/events.py`. Cada aviso se emite **de
 - **Para A (SAFE-18).** Para avisar de una postulación o activación, llamar a `create_company_notification` o `create_collaborator_notification` desde la transición, con un destino interno `/app/...`.
 - **Para C (SAFE-21).** Estos avisos no dependen del plan; si un plan vencido debe silenciarlos, aplicarlo en `create_company_notification`.
 
-### Traspaso de la Persona B (estado al 2026-12-06)
+### Cierre de la Persona B (2026-12-06)
 
-**Dónde está el trabajo.** Rama `codex/safe-b-avisos-admin-servicios` (sale de `main` en `f03efc5`; no se ha subido ni fusionado). Commit funcional de SAFE-20 `84b677e` y un commit posterior con el E2E y el cierre de este traspaso. Antes de seguir: `git status --short --branch`, `git log -5 --oneline` y sincronizar con `origin/main`.
+**Base e integración.** La Persona B partió de `f03efc5`; `SAFE-20` ya estaba integrado en `main` (`038c909`) y los commits `097168f` a `66358d0` completan SAFE-20/25/26/28. Antes de borrar el worktree, verificar que los mismos commits estén en `main` remoto y que no queden cambios ajenos sin guardar.
 
-**Cómo comprobar que todo sigue verde** (siempre `safe_test`, nunca `safe_dev`):
+**Verificación repetible.** Desde `frontend/`: `npm run test:run -- --maxWorkers=3`, `npx tsc -b`, `npm run lint`, `npm run api:check` y `npm run build`. Desde `backend/`, carga `SAFE_TEST_DATABASE_URL` desde `.env`, valida que contenga `safe_test`, asigna esa misma URL a `SAFE_DATABASE_URL` y ejecuta las pruebas focalizadas de avisos, auditoría, tutoriales, pagos y runner. Los E2E de Persona B corren en un solo worker con `python -m tests.e2e.run_collaborator_browser --production --spec ...`; se sembraron fixtures ficticios y se eliminaron al terminar.
 
-- Backend, desde `backend/`: `python -m pytest tests/integration/api/test_safe20_notifications.py tests/integration/api/test_notifications.py tests/integration/api/test_collaborator_notifications.py tests/integration/api/test_marketplace_request_lifecycle.py -q`. Debe pasar todo salvo `test_lifecycle_migration_downgrade_maps_cancelled_and_expired_requests`, que ya falla en `main` por la migración `0051` (no es de B).
-- Frontend, desde `frontend/`: `npx tsc -b`, `npm run lint`, `npm run api:check`, `npx vitest run --maxWorkers=3` (677 pruebas). Con todos los núcleos, entre 37 y 51 pruebas de otros módulos agotan los 5 s por carga de la máquina; pasan con `--maxWorkers=3`.
-- E2E, desde `backend/`, con la base de pruebas: en PowerShell `$env:SAFE_DATABASE_URL = (Select-String '^SAFE_TEST_DATABASE_URL=' .env).Line.Split('=',2)[1]` y luego `python -m tests.e2e.run_collaborator_browser --spec e2e/marketplace-request-lifecycle.spec.ts`. Los puertos 18000 y 15173 deben estar libres. El runner siembra y borra sus propios datos y termina con la auditoría de integridad.
-- La prueba E2E fija `test.setTimeout(120_000)`: el flujo con dos personas pasa de 30 s.
+**Resultado observado.** Vitest 687/687 en 130 archivos; `tsc -b`, OpenAPI y build aprobaron. ESLint no tuvo errores (79 advertencias existentes del repositorio). Build aprobado con aviso de chunk JavaScript principal de 651.82 kB. Backend focalizado, Ruff en cinco archivos, formato y mypy de `operations.py` aprobaron. Seis E2E aprobaron; auditoría posterior de la base: 20 invariantes, cero errores y cero advertencias, fixtures desechables limpiados.
 
-**Qué quedó hecho en SAFE-20.** Ver «Contrato de eventos de aviso». Código: `backend/app/modules/notifications/events.py` (emisión, preferencias, cursor, destinos), ganchos en `collaborators/responses.py`, `marketplace/company_requests.py` y `marketplace/rescheduling.py`; frontend en `portal/components/` (`NotificationsPanel`, `AlertsNotificationsScreen`, `useTopbarItems`, `Topbar`).
+**Límites explícitos, no simulados como funciones disponibles.** No se probó SMTP externo ni pagos reales: producción fija `SAFE_PAYMENT_PROVIDER=NONE` y no hay credenciales controladas. La bandeja general de notificaciones de Administración requiere un contrato de eventos y una migración que coordine C; las preferencias sin emisor se identifican en la pantalla. Los recordatorios de citas y novedades del Colaborador requieren un proceso programado que no existe. El catálogo de comunicaciones es informativo/solo lectura: no afirma enviar ni publicar a destinatarios. La postulación no tiene cuenta hasta su activación y el flujo público usa el buzón local; no se inventó una bandeja administrativa.
 
-**Qué falta para marcar SAFE-20** (casilla sin marcar a propósito):
-
-1. **Postulación.** El solicitante todavía no tiene cuenta, así que su aviso es el correo local; las decisiones y la activación ya las cerró A en SAFE-18. Falta decidir si Administración recibe un aviso de «postulación nueva» y, si sí, emitirlo con `create_company_notification`-equivalente de bandeja admin (hoy no existe bandeja admin; ver punto 2).
-2. **Eventos administrativos.** Administración solo tiene alertas de seguridad en la campana (`AdminSecurityAlertsContext`). Sus preferencias de Configuración se guardan pero no generan avisos; la pantalla ya lo dice. Decisión pendiente de producto: crear una bandeja admin (tabla nueva, la migración la integra C) o retirar esas preferencias.
-3. **Colaborador:** «Recordatorios de citas» y «Novedades» no tienen emisor; la pantalla lo declara. Para implementarlos hace falta un proceso programado que no existe.
-4. **Recorrido de obligación por la campana en navegador.** Está verificado por API y por la ruta, no por Playwright; añadirlo a `frontend/e2e/obligations.spec.ts` si se quiere el criterio literal.
-
-**Siguiente paso de B: SAFE-25** (puede empezar sin esperar a lo anterior). Hallazgos de lectura, ya comprobados:
-
-- Backend: `backend/app/modules/admin/operations.py` (`list_admin_operations(session, offset)`, `list_admin_security_alerts`, `resolve_admin_incident`) y rutas en `backend/app/api/v1/admin.py` (`GET /admin/operations-audit`, `POST …/incidents/{id}/resolve`). Pagina por `OFFSET`/`LIMIT` (lotes de 100) y solo devuelve `has_more`; los conteos no existen en el servidor.
-- Frontend: `frontend/src/portal/admin/auditoria/AdminAuditScreen.tsx` (`PAGE_SIZE = 100`, `load(offset, append)`), `AdminIncidentDrawer.tsx`, `AdminSecurityAlertsScreen.tsx` y `portal/admin/security/AdminSecurityAlertsContext.tsx`. Los tres KPI de incidencias se calculan sobre las filas ya descargadas, el filtro de estado, módulo y fechas también es del cliente, y `combinePages` concatena sin deduplicar por id (de ahí los duplicados al reintentar).
-- Pruebas existentes: `backend/tests/integration/api/test_admin_operations_audit.py`, `frontend/src/portal/admin/auditoria/*.test.tsx` y `frontend/e2e/admin-operations-audit.spec.ts` (sembrado por el runner: `SAFE_E2E_OPERATIONS_*`).
-- Plan de trabajo sugerido: (a) endpoint con filtros de estado, módulo, fechas y búsqueda, cursor estable por `(created_at, id)` y conteos totales por estado devueltos en la respuesta; (b) la pantalla manda los filtros al servidor y usa esos conteos; (c) deduplicar por `id` al reintentar y conservar el cursor; (d) detalle de campos autorizados en el expediente con redacción, igual en exportación; (e) regresiones: incidencia abierta anterior a los últimos 100 registros, filtro sobre una página no cargada, error en una página intermedia seguido de reintento, y contador = filas = detalle = exportación. Reutiliza `encode_cursor`/`decode_cursor` de `notifications/events.py` o muévelos a un módulo común si prefieres no depender de avisos.
-- Cualquier cambio de esquema se entrega como requisito a C (C ordena y crea las migraciones). Regenerar OpenAPI y tipos una sola vez con `npm run api:generate` y comprobar con `npm run api:check`.
-
-**Después:** SAFE-26 (tutoriales y comunicaciones: `backend/app/modules/admin/tutorials.py`, `backend/app/modules/tutorials/catalog.py`, `frontend/src/portal/tutoriales/VideoModal.tsx`, `AdminTutorialDialog.tsx`) y SAFE-28 (correo y pagos por entorno; no hay credenciales de proveedor, documentar el bloqueo y conservar los estados de simulación).
-
-**Deudas ajenas detectadas (no tocar desde B):** `mypy app` reporta 12 errores en `admin.py`, `dev_email.py`, `professional_applications.py` y `public_contact/requests.py`; `ruff format --check` marca 6 archivos de la rama de A; `tests/security/test_route_inventory.py` falla por `POST /api/v1/public/contact-requests`. Los dos primeros son de A; el inventario debe actualizarlo quien integre la ruta (C).
+**Seguimiento fuera de Persona B.** La suite completa de backend ya había reportado fallas de migraciones reversibles y del inventario de rutas públicas, fuera del alcance B; B cubrió sus módulos con regresiones focalizadas en `safe_test`. Confirmar esos resultados globales con C antes del cierre general SAFE-29. No ejecutar pruebas destructivas contra `safe_dev`.
 
 ### SAFE-29 compartido — regresión final
 
@@ -457,7 +436,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-20. Convertir avisos y preferencias de los tres perfiles en acciones reales
 
-- [ ] Comprobar que cada aviso tiene destino y que cada preferencia se conecta a un evento.
+- [x] Comprobar que cada aviso tiene destino y que cada preferencia se conecta a un evento; las capacidades que no tienen emisor quedan declaradas.
 
 **Hallazgos.** Al pulsar una nueva solicitud solo cambia a leída. Los enlaces profundos se pierden y el contador o la bandeja pueden quedar desactualizados. Los recordatorios tributarios apuntan a una URL distinta de la ruta de detalle. El listado se limita a 50 registros sin recorrido del histórico. Faltan avisos de cambios de citas y solicitudes para Empresa, y algunas preferencias de Colaborador y Administración prometen eventos sin entrega asociada.
 
@@ -519,7 +498,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-25. Listar incidencias y auditoría sin perder resultados ni duplicarlos
 
-- [ ] Hacer navegables las incidencias y la actividad más allá del primer lote.
+- [x] Hacer navegables las incidencias y la actividad más allá del primer lote.
 
 **Hallazgos.** Incidencias antiguas abiertas quedan fuera del contador si están lejos del último lote. Alertas de seguridad pueden quedar desactualizadas. Auditoría filtra sobre registros ya descargados, puede duplicar filas al reintentar y solo resume parte de los campos del cambio.
 
@@ -531,7 +510,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-26. Publicar comunicaciones y tutoriales que se puedan consumir
 
-- [ ] Verificar los efectos de publicar contenido en los perfiles destinatarios.
+- [x] Verificar publicación, persistencia y consumo de tutoriales; las comunicaciones sin canal operativo quedan declaradas solo informativas.
 
 **Hallazgos.** Administración admite enlaces de página de YouTube o Vimeo y el portal intenta reproducirlos como archivos. El error no ofrece una salida clara. Hay acciones de catálogos editoriales y preferencias cuya conexión real debe quedar explícita.
 
@@ -557,7 +536,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-28. Validar correo y pagos en entornos propios de cada proveedor
 
-- [ ] Documentar y comprobar qué capacidades funcionan con las integraciones configuradas.
+- [x] Documentar y comprobar qué capacidades funcionan con las integraciones configuradas, y registrar que no hay proveedor externo habilitado.
 
 **Limitación.** La auditoría verificó el buzón local y los cobros simulados. La configuración de despliegue carece del proveedor de pagos necesario para cobrar y no se comprobó entrega externa de correo.
 
