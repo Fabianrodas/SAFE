@@ -22,6 +22,9 @@ const corporativo: MySubscription = {
   has_entitlements: true,
 } as MySubscription
 
+const auth = vi.hoisted(() => ({ user: null as { role: string; onboardingPlanCode?: string } | null }))
+vi.mock('@/auth/AuthContext', () => ({ useAuth: () => ({ user: auth.user }) }))
+
 function renderCard(props: { tour?: boolean } = {}) {
   return render(<MemoryRouter><SuscripcionResumen modoTour={props.tour ?? false} /></MemoryRouter>)
 }
@@ -30,6 +33,7 @@ function renderCard(props: { tour?: boolean } = {}) {
 describe('SuscripcionResumen', () => {
   beforeEach(() => {
     vi.mocked(getMySubscription).mockReset()
+    auth.user = null
   })
 
   it('muestra el plan y la renovación reales de la cuenta', async () => {
@@ -50,6 +54,16 @@ describe('SuscripcionResumen', () => {
     vi.mocked(getMySubscription).mockRejectedValue(new ApiRequestError('Sin suscripción', 'SUBSCRIPTION_NOT_FOUND', 404))
     renderCard()
     expect(await screen.findByText('Sin suscripción activa')).toBeInTheDocument()
+  })
+
+  it('muestra el plan de onboarding como simulado y sin facturación real', () => {
+    auth.user = { role: 'EMPRESA', onboardingPlanCode: 'CRECIMIENTO' }
+    vi.mocked(getMySubscription).mockRejectedValue(new ApiRequestError('Sin suscripción', 'SUBSCRIPTION_NOT_FOUND', 404))
+    renderCard()
+    expect(screen.getByText(/Plan Crecimiento · inicio simulado/)).toBeInTheDocument()
+    expect(screen.getByText(/compra simulada/i)).toBeInTheDocument()
+    expect(screen.queryByText('Sin suscripción activa')).not.toBeInTheDocument()
+    expect(getMySubscription).not.toHaveBeenCalled()
   })
 
   it('permite reintentar si la consulta falla', async () => {

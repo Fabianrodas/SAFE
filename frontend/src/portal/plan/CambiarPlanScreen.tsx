@@ -8,6 +8,7 @@ import { CambiarPlanModal } from './CambiarPlanModal'
 import { usePlanCatalog, type PlanCatalogView } from './usePlanCatalog'
 import { useMySubscription } from './useMySubscription'
 import { Migas } from '@/portal/components/Migas'
+import { PlanBillingNotice } from './PlanBillingNotice'
 
 const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: string }[] = [
   { key: 'esencial', nombre: 'Esencial' },
@@ -17,9 +18,26 @@ const COLUMNAS: { key: 'esencial' | 'crecimiento' | 'corporativo'; nombre: strin
 
 export function CambiarPlanScreen() {
   const { planActivoCodigo } = usePortalData()
-  const { subscription } = useMySubscription()
+  const { subscription, billingMode, onboardingPlanCode, reload: reloadSubscription } = useMySubscription()
   const { planes: planesVigentes, loading, error } = usePlanCatalog()
   const [planSeleccionado, setPlanSeleccionado] = useState<Pick<PlanCatalogView, 'codigo' | 'nombre' | 'precio'> | null>(null)
+
+  if (billingMode === 'SIMULATED' || billingMode === 'NO_SUBSCRIPTION') return (
+    <div className="space-y-5">
+      <div>
+        <Migas etiqueta="Mi plan" actual="Cambiar plan" to="/app/plan" />
+        <h1 className="mt-1.5 text-2xl font-bold text-ink-900">Cambiar plan</h1>
+      </div>
+      <PlanBillingNotice mode={billingMode} planCode={onboardingPlanCode} />
+    </div>
+  )
+  if (billingMode === 'LOADING') return <p role="status" className="p-6 text-sm text-ink-600">Consultando tu estado de facturación…</p>
+  if (billingMode === 'ERROR') return (
+    <div role="alert" className="space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
+      <p>No pudimos consultar tu estado de facturación.</p>
+      <Button variant="outline" onClick={() => void reloadSubscription()}>Reintentar</Button>
+    </div>
+  )
 
   return (
     <div className="space-y-5">

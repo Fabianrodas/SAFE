@@ -12,8 +12,11 @@ import { MetodoPagoModal } from './MetodoPagoModal'
 import { Migas } from '@/portal/components/Migas'
 import { CircleCheck, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { TarjetaVisual } from './TarjetaVisual'
+import { PlanBillingNotice } from './PlanBillingNotice'
+import { useMySubscription } from './useMySubscription'
 
 export function MetodosPagoScreen() {
+  const { billingMode, error: subscriptionError, onboardingPlanCode, reload: reloadSubscription } = useMySubscription()
   const [modal, setModal] = useState<{ modo: 'agregar' } | { modo: 'editar'; metodo: PaymentMethod } | null>(
     null,
   )
@@ -23,6 +26,7 @@ export function MetodosPagoScreen() {
   const [errorAccion, setErrorAccion] = useState('')
 
   const cargarMetodos = useCallback(async () => {
+    if (billingMode !== 'SUBSCRIPTION') return
     try {
       setMetodosPago(await getPaymentMethods())
       setErrorCarga(false)
@@ -31,9 +35,10 @@ export function MetodosPagoScreen() {
     } finally {
       setCargando(false)
     }
-  }, [])
+  }, [billingMode])
 
   useEffect(() => {
+    if (billingMode !== 'SUBSCRIPTION') return
     let active = true
     getPaymentMethods().then((methods) => {
       if (active) {
@@ -46,7 +51,7 @@ export function MetodosPagoScreen() {
       if (active) setCargando(false)
     })
     return () => { active = false }
-  }, [])
+  }, [billingMode])
 
   const guardarNuevo = async (data: { pan: string; cvc: string; month: number; year: number }) => {
     setMetodosPago(await createPaymentMethod(data))
@@ -75,6 +80,23 @@ export function MetodosPagoScreen() {
       setErrorAccion('No pudimos actualizar el método predeterminado. Intenta nuevamente.')
     }
   }
+
+  if (billingMode === 'SIMULATED' || billingMode === 'NO_SUBSCRIPTION') return (
+    <div className="space-y-5">
+      <div>
+        <Migas etiqueta="Mi plan" actual="Métodos de pago" to="/app/plan" />
+        <h1 className="mt-1.5 text-2xl font-bold text-ink-900">Métodos de pago</h1>
+      </div>
+      <PlanBillingNotice mode={billingMode} planCode={onboardingPlanCode} />
+    </div>
+  )
+  if (billingMode === 'LOADING') return <p role="status" className="p-6 text-sm text-ink-600">Consultando tu estado de facturación…</p>
+  if (billingMode === 'ERROR' || subscriptionError) return (
+    <div role="alert" className="space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
+      <p>No pudimos consultar tu estado de facturación.</p>
+      <Button variant="outline" onClick={() => void reloadSubscription()}>Reintentar</Button>
+    </div>
+  )
 
   return (
     <div className="space-y-5">

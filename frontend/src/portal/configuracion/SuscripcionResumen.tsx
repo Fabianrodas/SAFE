@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiRequestError, getMySubscription, type MySubscription } from '@/api/public'
+import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/portal/components/Card'
 import { formatFecha } from '@/portal/obligaciones/formato'
+import { PLANES_INICIO_MOCK } from '@/portal/onboarding/planes-mock'
 
 type Estado =
   | { tipo: 'cargando' }
@@ -14,12 +16,14 @@ type Estado =
 /** Plan y renovación reales de la cuenta (antes eran datos de ejemplo fijos). */
 export function SuscripcionResumen({ modoTour }: { modoTour: boolean }) {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const planSimulado = !modoTour && user?.role === 'EMPRESA' ? user.onboardingPlanCode : undefined
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
   const [intento, setIntento] = useState(0)
   const [mensajeTour, setMensajeTour] = useState('')
 
   useEffect(() => {
-    if (modoTour) return
+    if (modoTour || planSimulado) return
     let vigente = true
     getMySubscription()
       .then((suscripcion) => { if (vigente) setEstado({ tipo: 'lista', suscripcion }) })
@@ -32,7 +36,7 @@ export function SuscripcionResumen({ modoTour }: { modoTour: boolean }) {
         )
       })
     return () => { vigente = false }
-  }, [modoTour, intento])
+  }, [modoTour, planSimulado, intento])
 
   const etiqueta = 'text-[11.5px] font-semibold uppercase tracking-wide text-ink-500'
   const valor = 'mt-1 text-[13.5px] text-ink-900'
@@ -40,6 +44,14 @@ export function SuscripcionResumen({ modoTour }: { modoTour: boolean }) {
   let contenido
   if (modoTour) {
     contenido = <p className="mt-3.5 text-sm text-ink-600">En modo Tour no hay una suscripción asociada a la cuenta.</p>
+  } else if (planSimulado) {
+    const plan = PLANES_INICIO_MOCK.find((item) => item.codigo === planSimulado)
+    contenido = (
+      <div className="mt-3.5 space-y-2 text-sm text-ink-700">
+        <p className="font-semibold text-ink-900">Plan {plan?.nombre ?? planSimulado} · inicio simulado</p>
+        <p>La compra simulada no crea cobros, renovaciones ni métodos de pago reales. Todos los módulos de Empresa están habilitados.</p>
+      </div>
+    )
   } else if (estado.tipo === 'cargando') {
     contenido = <p role="status" className="mt-3.5 text-sm text-ink-600">Consultando suscripción…</p>
   } else if (estado.tipo === 'error') {

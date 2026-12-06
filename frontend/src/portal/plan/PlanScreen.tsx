@@ -23,6 +23,7 @@ import { TarjetaVisual } from './TarjetaVisual'
 import { usePlanCatalog } from './usePlanCatalog'
 import { useUsoDelPlan } from './useUsoDelPlan'
 import { useMySubscription } from './useMySubscription'
+import { PlanBillingNotice } from './PlanBillingNotice'
 import {
   cancelScheduledSubscriptionPlan,
   createCheckoutIntent,
@@ -91,7 +92,7 @@ function PlanScreenConSuscripcion() {
   const [checkoutReference, setCheckoutReference] = useState('')
   const checkoutKey = useRef<string | null>(null)
   const { planes: planesActualizados, loading: planesCargando, error: planesError } = usePlanCatalog()
-  const { subscription, error: subscriptionError, reload: reloadSubscription } = useMySubscription()
+  const { subscription, error: subscriptionError, billingMode, reload: reloadSubscription } = useMySubscription()
   const {
     planActivoCodigo,
     empresaActiva,
@@ -117,6 +118,7 @@ function PlanScreenConSuscripcion() {
   }
   const suscripcionCancelada = subscription?.estado === 'CANCELADA' || subscription?.estado === 'VENCIDA'
   useEffect(() => {
+    if (!subscription) return
     let active = true
     getPaymentMethods().then((methods) => {
       if (active) {
@@ -127,7 +129,7 @@ function PlanScreenConSuscripcion() {
       if (active) setPaymentMethodError(true)
     })
     return () => { active = false }
-  }, [])
+  }, [subscription])
 
   const metodoPredeterminado = defaultPaymentMethod
   const modulosPlan = [
@@ -170,6 +172,30 @@ function PlanScreenConSuscripcion() {
     'Indicadores calculados por SAFE': Calculator,
     'Diagnósticos generados': FlaskConical,
     'Vencimientos calendarizados': ShieldCheck,
+  }
+
+  if (billingMode === 'NO_SUBSCRIPTION') {
+    return (
+      <section className="mx-auto w-full max-w-4xl space-y-5" aria-labelledby="plan-title">
+        <div>
+          <h1 id="plan-title" className="text-[28px] font-bold leading-tight text-ink-900">Mi plan</h1>
+          <p className="mt-1.5 text-[14.5px] text-ink-700">Estado de plan y facturación de esta cuenta.</p>
+        </div>
+        <PlanBillingNotice mode="NO_SUBSCRIPTION" />
+      </section>
+    )
+  }
+  if (billingMode === 'LOADING') {
+    return <p role="status" className="p-6 text-sm text-ink-600">Consultando el estado de tu plan…</p>
+  }
+  if (billingMode === 'ERROR') {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-[28px] font-bold leading-tight text-ink-900">Mi plan</h1>
+        <p role="alert" className={ALERTA}>No pudimos cargar el estado de tu suscripción.</p>
+        <Button variant="outline" onClick={() => void reloadSubscription()}>Reintentar</Button>
+      </div>
+    )
   }
 
   return (

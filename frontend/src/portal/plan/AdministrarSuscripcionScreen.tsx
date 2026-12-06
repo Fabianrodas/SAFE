@@ -12,6 +12,7 @@ import { Card } from '@/portal/components/Card'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_PLAN } from './ayudas-campos'
+import { PlanBillingNotice } from './PlanBillingNotice'
 
 function fechaSuscripcion(value: string | null): string {
   return value ? formatFecha(value) : '—'
@@ -32,7 +33,7 @@ function diasEntre(desde: string, hasta: string): number {
 
 export function AdministrarSuscripcionScreen() {
   const navigate = useNavigate()
-  const { subscription, loading, error, reload, setSubscription } = useMySubscription()
+  const { subscription, loading, error, billingMode, onboardingPlanCode, reload, setSubscription } = useMySubscription()
   const [modalAbierto, setModalAbierto] = useState(false)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState(false)
@@ -51,6 +52,15 @@ export function AdministrarSuscripcionScreen() {
   }
 
   if (loading) return <p role="status" className="p-6 text-sm text-ink-600">Cargando la suscripción…</p>
+  if (billingMode === 'SIMULATED' || billingMode === 'NO_SUBSCRIPTION') return (
+    <div className="space-y-5">
+      <div>
+        <Migas etiqueta="Mi plan" actual="Administrar suscripción" to="/app/plan" />
+        <h1 className="mt-1.5 text-2xl font-bold text-ink-900">Administrar suscripción</h1>
+      </div>
+      <PlanBillingNotice mode={billingMode} planCode={onboardingPlanCode} />
+    </div>
+  )
   if (error || !subscription) return (
     <div role="alert" className="space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
       <p>No pudimos cargar tu suscripción.</p>

@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Check, ChevronDown, Copy, CreditCard, Receipt, RotateCcw, TriangleAlert } from 'lucide-react'
 import {
+  ApiRequestError,
   getMyPayments,
   getMySubscription,
   getPaymentMethods,
   type MySubscription,
   type PaymentMethod,
 } from '@/api/public'
+import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
@@ -47,6 +49,8 @@ function esPrueba(proveedor: string): boolean {
 
 export function HistorialPagosScreen() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const planSimulado = user?.role === 'EMPRESA' ? user.onboardingPlanCode : undefined
   const { planActivoCodigo } = usePortalData()
   const plan = planPorCodigo(planActivoCodigo)
   const [historialPagos, setHistorialPagos] = useState<ReturnType<typeof mapPaymentHistory>>([])
@@ -59,8 +63,18 @@ export function HistorialPagosScreen() {
   const [copiado, setCopiado] = useState<string | null>(null)
 
   const loadPayments = useCallback(async () => {
+    let currentSubscription: MySubscription | null = null
     try {
-      const [payments, currentSubscription] = await Promise.all([getMyPayments(), getMySubscription()])
+      const [payments, loadedSubscription] = await Promise.all([
+        getMyPayments(),
+        planSimulado
+          ? Promise.resolve(null)
+          : getMySubscription().catch((cause: unknown) => {
+            if (cause instanceof ApiRequestError && cause.code === 'SUBSCRIPTION_NOT_FOUND') return null
+            throw cause
+          }),
+      ])
+      currentSubscription = loadedSubscription
       setHistorialPagos(mapPaymentHistory(payments))
       setSubscription(currentSubscription)
       setLoadError(false)
@@ -70,10 +84,19 @@ export function HistorialPagosScreen() {
       setLoading(false)
     }
     // La tarjeta se lee del servidor (no del estado local del portal) para mostrar la real.
-    getPaymentMethods()
-      .then((methods) => setMetodo(methods.find((m) => m.predeterminado) ?? null))
-      .catch(() => setMetodo(null))
-  }, [])
+    if (
+      planSimulado ||
+      !currentSubscription ||
+      !currentSubscription.renovacion_automatica ||
+      !currentSubscription.proxima_renovacion
+    ) {
+      setMetodo(null)
+    } else {
+      getPaymentMethods()
+        .then((methods) => setMetodo(methods.find((m) => m.predeterminado) ?? null))
+        .catch(() => setMetodo(null))
+    }
+  }, [planSimulado])
 
   // The initial request synchronizes this view with persisted server data.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -87,12 +110,21 @@ export function HistorialPagosScreen() {
   // El primer pago de cada página aparece desplegado por defecto, para que el
   // usuario intuya que las filas son interactivas.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAbierto(items[0]?.id ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paginaActual])
 
-  const montoProximo = Number(subscription?.proximo_plan?.precio_mensual ?? subscription?.plan.precio_mensual ?? plan.precio)
-  const proximaFecha = subscription?.proxima_renovacion ?? null
+  const cobranzaProgramada = Boolean(
+    subscription &&
+    ['PRUEBA', 'ACTIVA'].includes(subscription.estado) &&
+    subscription.renovacion_automatica &&
+    subscription.proxima_renovacion,
+  )
+  const montoProximo = cobranzaProgramada
+    ? Number(subscription?.proximo_plan?.precio_mensual ?? subscription?.plan.precio_mensual)
+    : null
+  const proximaFecha = cobranzaProgramada ? subscription?.proxima_renovacion ?? null : null
   const dias = proximaFecha ? diasHasta(proximaFecha) : null
   const anioActual = String(new Date().getFullYear())
   const pagadosAnio = historialPagos.filter((p) => p.estado === 'PAGADO' && p.fecha.startsWith(anioActual))
@@ -117,6 +149,13 @@ export function HistorialPagosScreen() {
         <p className="mt-1.5 text-[14.5px] text-ink-700">Los cobros de tu suscripción, su estado y sus comprobantes.</p>
       </div>
 
+      {planSimulado && (
+        <section className="rounded-xl border border-emerald-brand/30 bg-emerald-brand/10 p-4" aria-label="Plan simulado">
+          <h2 className="font-semibold text-ink-900">Plan {plan.nombre} · inicio simulado</h2>
+          <p className="mt-1 text-sm text-ink-700">La compra fue simulada: no hay cobros, renovaciones ni métodos de pago reales asociados. Este historial mostrará pagos solo cuando exista una suscripción facturable.</p>
+        </section>
+      )}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card as="section" aria-labelledby="proximo-pago" className="flex flex-wrap items-center gap-5 rounded-2xl p-5">
           {metodo ? (
@@ -130,26 +169,34 @@ export function HistorialPagosScreen() {
           )}
           <div className="flex min-w-[12rem] flex-1 flex-col gap-2">
             <p id="proximo-pago" className="text-[12.5px] font-semibold uppercase tracking-wide text-ink-500">Tu próximo pago</p>
-            <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className="num font-display text-[32px] font-bold leading-none text-ink-900">{formatUSD(montoProximo)}</span>
-              <span className="text-[14px] text-ink-700">{proximaFecha ? `el ${formatFecha(proximaFecha)}` : 'sin fecha programada'}</span>
-            </p>
+            {montoProximo !== null ? (
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="num font-display text-[32px] font-bold leading-none text-ink-900">{formatUSD(montoProximo)}</span>
+                <span className="text-[14px] text-ink-700">el {formatFecha(proximaFecha!)}</span>
+              </p>
+            ) : (
+              <p className="text-[14px] text-ink-700">No hay una renovación programada.</p>
+            )}
             {dias !== null && dias >= 0 && (
               <span className="w-fit rounded-full bg-navy-500/12 px-2.5 py-0.5 text-[12px] font-semibold text-navy-600">
                 {dias === 0 ? 'Hoy' : dias === 1 ? 'Mañana' : `En ${dias} días`}
               </span>
             )}
-            <p className="text-[13px] text-ink-500">
-              {metodo ? `Se cobrará a ${metodo.marca} terminada en ${metodo.ultimosCuatro}.` : 'Agrega una tarjeta para el próximo cobro.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/app/plan/metodos-pago')}
-              className="inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline"
-            >
-              Cambiar método de pago
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </button>
+            {cobranzaProgramada && (
+              <>
+                <p className="text-[13px] text-ink-500">
+                  {metodo ? `Se cobrará a ${metodo.marca} terminada en ${metodo.ultimosCuatro}.` : 'Agrega una tarjeta para el próximo cobro.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/app/plan/metodos-pago')}
+                  className="inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-navy-600 hover:underline"
+                >
+                  Cambiar método de pago
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </button>
+              </>
+            )}
           </div>
         </Card>
 
