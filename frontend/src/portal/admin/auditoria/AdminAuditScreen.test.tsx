@@ -15,6 +15,9 @@ const api = vi.hoisted(() => ({
   stepUp: vi.fn(),
 }))
 
+const excel = vi.hoisted(() => ({ download: vi.fn() }))
+vi.mock('@/portal/admin/lib/exportExcel', () => ({ downloadExcel: excel.download }))
+
 vi.mock('@/api/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/public')>()
   return {
@@ -46,6 +49,7 @@ const firstPage: AdminOperationsAuditPage = {
   has_more: { incidents: false, logs: true, audits: false },
   totals: { incidents: 1, logs: 2, audits: 1, incident_states: { ABIERTA: 1, REVISADA: 0, RESUELTA: 0 } },
   total: 1,
+  next_cursor: null,
   filter_options: {
     incidents: { status: ['ABIERTA'], secondary: ['identity'] },
     logs: { status: ['AUTH_LOGIN_FAILURE', 'AUTH_LOGIN_SUCCESS'], secondary: ['identity'] },
@@ -63,6 +67,7 @@ const olderPage: AdminOperationsAuditPage = {
   has_more: { incidents: false, logs: false, audits: false },
   totals: { incidents: 1, logs: 2, audits: 1, incident_states: { ABIERTA: 1, REVISADA: 0, RESUELTA: 0 } },
   total: 2,
+  next_cursor: null,
   filter_options: firstPage.filter_options,
 }
 
@@ -84,9 +89,9 @@ describe('AdminAuditScreen', () => {
   it('loads persisted operations, pages older rows, and resolves an incident after TOTP', async () => {
     const user = userEvent.setup()
     let olderPageAttempts = 0
-    api.operations.mockImplementation((offset: number, tab: string) => {
-      if (tab === 'logs' && offset === 0) return Promise.resolve({ ...firstPage, incidents: [], audits: [], total: 2 })
-      if (tab === 'logs' && offset === 100) {
+    api.operations.mockImplementation((_offset: number, tab: string, _filters: unknown, cursor?: string) => {
+      if (tab === 'logs' && !cursor) return Promise.resolve({ ...firstPage, incidents: [], audits: [], total: 2, next_cursor: 'logs-page-2' })
+      if (tab === 'logs' && cursor === 'logs-page-2') {
         olderPageAttempts += 1
         return olderPageAttempts === 1
           ? Promise.reject(new ApiRequestError('No se pudo cargar esta página.', 'SERVICE_UNAVAILABLE', 503))
@@ -110,7 +115,7 @@ describe('AdminAuditScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(await within(logTable).findByText('Inicio de sesión')).toBeVisible()
     expect(within(logTable).getAllByText('Inicio de sesión fallido')).toHaveLength(1)
-    expect(api.operations).toHaveBeenCalledWith(100, 'logs', expect.any(Object))
+    expect(api.operations).toHaveBeenCalledWith(0, 'logs', expect.any(Object), 'logs-page-2')
 
     await user.click(screen.getByRole('tab', { name: /Incidencias/ }))
     await user.click(screen.getByRole('button', { name: 'Ver incidencia OPS-1001' }))
@@ -122,7 +127,7 @@ describe('AdminAuditScreen', () => {
 
     await waitFor(() => expect(api.resolve).toHaveBeenCalledWith('incident-1'))
     expect(api.stepUp).toHaveBeenCalledWith('123456')
-    expect(api.operations).toHaveBeenLastCalledWith(0, 'incidents', expect.any(Object))
+    expect(api.operations).toHaveBeenLastCalledWith(0, 'incidents', expect.any(Object), null)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -163,5 +168,25 @@ describe('AdminAuditScreen', () => {
     expect(within(drawer).getByText('despues@example.test')).toBeVisible()
     expect(within(drawer).getAllByText('***')).toHaveLength(2)
     expect(within(drawer).queryByText(/credential-secret/)).not.toBeInTheDocument()
+  })
+
+  it('exports every filtered row by following the server cursor', async () => {
+    const user = userEvent.setup()
+    const second = { ...incident, id: 'incident-2', codigo: 'OPS-1002', titulo: 'Segunda incidencia' }
+    api.operations.mockImplementation((_offset: number, tab: string, _filters: unknown, cursor?: string) => {
+      if (tab !== 'incidents') return Promise.resolve({ ...firstPage, incidents: [], logs: [], audits: [], total: 0 })
+      return Promise.resolve(cursor === 'incidents-page-2'
+        ? { ...firstPage, incidents: [second], logs: [], audits: [], total: 2, next_cursor: null, has_more: { ...firstPage.has_more, incidents: false } }
+        : { ...firstPage, incidents: [incident], logs: [], audits: [], total: 2, next_cursor: 'incidents-page-2', has_more: { ...firstPage.has_more, incidents: true } })
+    })
+    renderScreen()
+    expect(await screen.findByText('Fallo del servicio de prueba')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: /Exportar Excel/ }))
+
+    await waitFor(() => expect(excel.download).toHaveBeenCalledOnce())
+    const rows = excel.download.mock.calls[0]![2] as unknown[][]
+    expect(rows.map((row) => row[0])).toEqual(['OPS-1001', 'OPS-1002'])
+    expect(api.operations).toHaveBeenCalledWith(0, 'incidents', expect.any(Object), 'incidents-page-2')
   })
 })

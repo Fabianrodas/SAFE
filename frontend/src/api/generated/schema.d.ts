@@ -8957,6 +8957,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

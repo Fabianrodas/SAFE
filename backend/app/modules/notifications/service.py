@@ -8,8 +8,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cursor import decode_cursor, encode_cursor
 from app.core.errors import NotFoundError, UnprocessableError
-from app.modules.notifications.events import decode_cursor, encode_cursor, normalize_destination
+from app.modules.notifications.events import normalize_destination
 from app.modules.notifications.outbox import enqueue_outbox_event
 from app.modules.notifications.schemas import (
     MarkNotificationReadResponse,

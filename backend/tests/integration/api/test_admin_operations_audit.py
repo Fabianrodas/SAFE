@@ -593,3 +593,69 @@ async def test_audit_detail_and_export_hide_personal_contact_data_and_url_creden
         )
         await _delete_incident(db_session, incident_id)
         await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
+async def test_cursor_pages_keep_the_101st_open_incident_after_another_is_resolved(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    """SAFE-25: resolver una incidencia entre dos cargas no debe esconder la siguiente."""
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    prefix = f"SAFE25-CURSOR-{uuid4().hex[:10]}"
+    incident_ids = [uuid4() for _ in range(101)]
+    now = datetime.now(UTC)
+    try:
+        await db_session.execute(
+            text(
+                "INSERT INTO public.incidencia "
+                "(incidencia_id,codigo,titulo,descripcion,modulo,estado,created_at) "
+                "VALUES (:id,:code,:title,'Dato ficticio para cursor','identity','ABIERTA',"
+                ":created)"
+            ),
+            [
+                {
+                    "id": incident_id,
+                    "code": f"{prefix}-{index:03}",
+                    "title": f"{prefix} incidencia {index:03}",
+                    "created": now - timedelta(seconds=index),
+                }
+                for index, incident_id in enumerate(incident_ids)
+            ],
+        )
+        await db_session.commit()
+        params = {"tab": "incidents", "q": prefix, "status": "ABIERTA", "limit": 100}
+
+        async with api_client(settings) as admin:
+            await _login_admin(admin, email, secret)
+            first = await admin.get(_OPERATIONS, params=params)
+            assert first.status_code == 200, first.text
+            # Otra sesión resuelve una de las primeras 100 antes de pedir la segunda página.
+            await db_session.execute(
+                text(
+                    "UPDATE public.incidencia SET estado='RESUELTA',resolved_at=now() "
+                    "WHERE incidencia_id=:id"
+                ),
+                {"id": incident_ids[10]},
+            )
+            await db_session.commit()
+            second = await admin.get(
+                _OPERATIONS, params={**params, "cursor": first.json()["next_cursor"]}
+            )
+            invalid = await admin.get(_OPERATIONS, params={**params, "cursor": "no-es-cursor"})
+
+        assert second.status_code == 200, second.text
+        first_body, second_body = first.json(), second.json()
+        assert len(first_body["incidents"]) == 100
+        assert first_body["has_more"]["incidents"] is True
+        assert [item["id"] for item in second_body["incidents"]] == [str(incident_ids[100])]
+        assert second_body["next_cursor"] is None
+        assert second_body["has_more"]["incidents"] is False
+        assert invalid.status_code == 400
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM public.incidencia WHERE incidencia_id=ANY(:ids)"),
+            {"ids": incident_ids},
+        )
+        await db_session.commit()
+        await cleanup_user(db_session, admin_id)

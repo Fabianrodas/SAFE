@@ -19,9 +19,6 @@ Eventos (destinatario → destino):
   (reservas, pagos y reseñas), con destino a la solicitud o a /app/perfil/resenas.
 """
 
-import base64
-import binascii
-from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
@@ -29,7 +26,6 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import BadRequestError
 from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
 from app.modules.collaborators.notifications import create_collaborator_notification
 from app.modules.notifications.outbox import enqueue_outbox_event
@@ -235,21 +231,6 @@ async def notify_request_event(
     )
 
 
-def encode_cursor(created_at: datetime, notification_id: UUID) -> str:
-    raw = f"{created_at.isoformat()}|{notification_id}".encode()
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
-
-
-def decode_cursor(cursor: str) -> tuple[datetime, UUID]:
-    try:
-        padded = cursor + "=" * (-len(cursor) % 4)
-        raw = base64.urlsafe_b64decode(padded.encode()).decode()
-        created_at, notification_id = raw.split("|", 1)
-        return datetime.fromisoformat(created_at), UUID(notification_id)
-    except (ValueError, binascii.Error, UnicodeDecodeError) as error:
-        raise BadRequestError("INVALID_CURSOR", "El cursor de paginación no es válido.") from error
-
-
 def normalize_destination(destination: str | None) -> str | None:
     """Avisos antiguos apuntaban a `/app/obligaciones?obligation=ID`; la ruta real es `/ID`."""
     if destination and destination.startswith("/app/obligaciones?obligation="):
@@ -260,8 +241,6 @@ def normalize_destination(destination: str | None) -> str | None:
 __all__: list[Any] = [
     "RequestEvent",
     "create_company_notification",
-    "decode_cursor",
-    "encode_cursor",
     "normalize_destination",
     "notify_request_event",
 ]

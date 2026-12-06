@@ -258,6 +258,8 @@ export type AdminOperationsAuditPage = {
   }
   total: number | null
   filter_options: Record<AdminOperationsAuditTab, { status: string[]; secondary: string[] }>
+  /** Cursor de la página siguiente en consultas por pestaña; null cuando no hay más. */
+  next_cursor: string | null
 }
 
 export type AdminOperationsAuditTab = 'incidents' | 'logs' | 'audits'
@@ -2566,9 +2568,11 @@ export function getAdminOperationsAudit(
   offset = 0,
   tab?: AdminOperationsAuditTab,
   filters: AdminOperationsAuditFilters = {},
+  cursor?: string | null,
 ): Promise<AdminOperationsAuditPage> {
   const query = new URLSearchParams({ offset: String(offset) })
   if (tab) query.set('tab', tab)
+  if (cursor) query.set('cursor', cursor)
   for (const [key, value] of Object.entries(filters)) {
     if (value?.trim()) query.set(key, value.trim())
   }

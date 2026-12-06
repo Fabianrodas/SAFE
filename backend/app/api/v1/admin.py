@@ -484,6 +484,7 @@ async def get_admin_operations_audit(
     date_from: date | None = None,
     date_to: date | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
 ) -> dict[str, object]:
     if date_from and date_to and date_from > date_to:
         raise BadRequestError(
@@ -499,6 +500,7 @@ async def get_admin_operations_audit(
         date_from=date_from,
         date_to=date_to,
         limit=limit,
+        cursor=cursor,
     )
 
 

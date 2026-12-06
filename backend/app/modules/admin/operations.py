@@ -13,6 +13,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_change
+from app.core.cursor import decode_cursor, encode_cursor
 from app.core.errors import NotFoundError
 from app.core.redaction import redact, redact_text
 
@@ -264,6 +265,7 @@ async def list_admin_operations(
     date_from: date | None = None,
     date_to: date | None = None,
     limit: int = _PAGE_SIZE,
+    cursor: str | None = None,
 ) -> dict[str, Any]:
     """Return stable newest-first pages, optionally filtering the complete server-side history."""
     if tab is not None and tab not in _OPERATIONS_FILTERS:
@@ -285,6 +287,14 @@ async def list_admin_operations(
             "AND (CAST(:date_to AS date) IS NULL OR created_at < "
             "((CAST(:date_to AS date)+1)::timestamp AT TIME ZONE 'America/Guayaquil'))"
         )
+        cursor_at, cursor_id = decode_cursor(cursor) if cursor else (None, None)
+        # El cursor continúa después de la última fila vista aunque la lista cambie entre
+        # páginas; el offset solo se conserva para clientes anteriores sin cursor.
+        page_where = (
+            f"{where} AND (CAST(:cursor_at AS timestamptz) IS NULL OR "
+            f"(created_at,{config['id']})<(CAST(:cursor_at AS timestamptz),"
+            "CAST(:cursor_id AS uuid)))"
+        )
         params: dict[str, Any] = {
             "query": query.strip() if query and query.strip() else None,
             "status": status,
@@ -301,10 +311,16 @@ async def list_admin_operations(
             (
                 await session.execute(
                     text(
-                        f"SELECT {config['select']} FROM {config['from']} {where} "  # noqa: S608
+                        f"SELECT {config['select']} FROM {config['from']} {page_where} "  # noqa: S608
                         f"ORDER BY created_at DESC,{config['id']} DESC LIMIT :limit OFFSET :offset"  # noqa: S608
                     ),
-                    {**params, "limit": limit + 1, "offset": offset},
+                    {
+                        **params,
+                        "limit": limit + 1,
+                        "offset": 0 if cursor else offset,
+                        "cursor_at": cursor_at,
+                        "cursor_id": cursor_id,
+                    },
                 )
             )
             .mappings()
@@ -312,6 +328,11 @@ async def list_admin_operations(
         )
         page = raw_rows[:limit]
         items = [_serialize_operation(tab, row) for row in page]
+        next_cursor = (
+            encode_cursor(page[-1]["created_at"], page[-1][config["id"]])
+            if len(raw_rows) > limit
+            else None
+        )
         return {
             "incidents": items if tab == "incidents" else [],
             "logs": items if tab == "logs" else [],
@@ -322,6 +343,7 @@ async def list_admin_operations(
             "totals": totals,
             "total": int(total or 0),
             "filter_options": options,
+            "next_cursor": next_cursor,
         }
 
     """Legacy unfiltered combined page, retained for existing internal consumers."""
@@ -371,6 +393,7 @@ async def list_admin_operations(
         "totals": totals,
         "total": None,
         "filter_options": options,
+        "next_cursor": None,
     }
 
 
