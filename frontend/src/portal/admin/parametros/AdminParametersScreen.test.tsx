@@ -5,11 +5,14 @@ import { MemoryRouter } from 'react-router-dom'
 import { AdminDataProvider } from '@/portal/admin/data/AdminDataContext'
 import {
   createAdminFinancialRecord,
+  createAdminMasterCatalogRecord,
   createAdminSimulationRecord,
   getCompanyOnboardingCatalogs,
   getAdminFinancialCatalog,
   getAdminSimulationCatalog,
   updateAdminFinancialRecord,
+  getAdminMasterCatalog,
+  updateAdminMasterCatalogRecord,
   createAdminNormativeRecord,
   getAdminNormativeCatalog,
   publishAdminNormativeRule,
@@ -29,6 +32,9 @@ vi.mock('@/api/public', async (importOriginal) => {
   return {
     ...original,
     createAdminFinancialRecord: vi.fn(),
+    createAdminMasterCatalogRecord: vi.fn(),
+    getAdminMasterCatalog: vi.fn(),
+    updateAdminMasterCatalogRecord: vi.fn(),
     createAdminSimulationRecord: vi.fn(),
     getCompanyOnboardingCatalogs: vi.fn(),
     getAdminFinancialCatalog: vi.fn(),
@@ -81,6 +87,9 @@ beforeEach(() => {
   vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
   vi.mocked(getAdminFinancialCatalog).mockResolvedValue(emptyFinancialCatalog)
   vi.mocked(getAdminSimulationCatalog).mockResolvedValue(emptySimulationCatalog)
+  vi.mocked(getAdminMasterCatalog).mockResolvedValue({
+    clusters: [], activities: [], structures: [], taxpayer_types: [], specialties: [], audits: [],
+  })
   vi.mocked(getCompanyOnboardingCatalogs).mockResolvedValue({
     actividades_economicas: [{
       id: '11111111-1111-4111-8111-111111111111', codigo: 'C1410',
@@ -109,6 +118,85 @@ function renderScreen() {
 }
 
 describe('AdminParametersScreen', () => {
+  it('persists a new industry cluster and refreshes the server catalog before closing', async () => {
+    const saved = { id: 'db-cluster-1', codigo: 'AGRO_TEST', nombre: 'Agro de prueba', descripcion: '', activo: true }
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2026-10-02T18:00:00Z',
+    })
+    vi.mocked(createAdminMasterCatalogRecord).mockResolvedValue(saved)
+    vi.mocked(getAdminMasterCatalog)
+      .mockResolvedValueOnce({ clusters: [], activities: [], structures: [], taxpayer_types: [], specialties: [], audits: [] })
+      .mockResolvedValueOnce({ clusters: [saved], activities: [], structures: [], taxpayer_types: [], specialties: [], audits: [] })
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Otros catálogos' }))
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Código'), 'AGRO_TEST')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Agro de prueba')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(createAdminMasterCatalogRecord).toHaveBeenCalledWith('clusters', expect.objectContaining({
+      codigo: 'AGRO_TEST', nombre: 'Agro de prueba', activo: true,
+    })))
+    expect(await screen.findByText('Agro de prueba')).toBeInTheDocument()
+    expect(getAdminMasterCatalog).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the form open and reports a persistence failure instead of showing a local success', async () => {
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2026-10-02T18:00:00Z',
+    })
+    vi.mocked(createAdminMasterCatalogRecord).mockRejectedValue(new Error('No se pudo guardar en el servidor.'))
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Otros catálogos' }))
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Código'), 'AGRO_FAIL')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'No persistido')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await within(dialog).findByText('No se pudo guardar en el servidor.')).toBeInTheDocument()
+    expect(screen.queryByText('No persistido')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('updates an existing master catalog record using its server revision', async () => {
+    const existing = {
+      id: 'db-cluster-edit', codigo: 'AGRO_EDIT', nombre: 'Agro antes', descripcion: '', activo: true,
+      updated_at: '2026-12-01T10:00:00+00:00',
+    }
+    const updated = { ...existing, nombre: 'Agro actualizado', updated_at: '2026-12-02T10:00:00+00:00' }
+    vi.mocked(getAdminMasterCatalog)
+      .mockResolvedValueOnce({ clusters: [existing], activities: [], structures: [], taxpayer_types: [], specialties: [], audits: [] })
+      .mockResolvedValueOnce({ clusters: [updated], activities: [], structures: [], taxpayer_types: [], specialties: [], audits: [] })
+    vi.mocked(stepUpAdminAuthorization).mockResolvedValue({
+      permissions: ['ADMIN_ACCESS'], step_up_valid_until: '2026-12-01T18:00:00Z',
+    })
+    vi.mocked(updateAdminMasterCatalogRecord).mockResolvedValue(updated)
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('tab', { name: 'Otros catálogos' }))
+    const row = await screen.findByRole('row', { name: /AGRO_EDIT/ })
+    await user.click(within(row).getByRole('button', { name: 'Editar cluster de industria' }))
+    const dialog = screen.getByRole('dialog')
+    await user.clear(within(dialog).getByLabelText('Nombre'))
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Agro actualizado')
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(updateAdminMasterCatalogRecord).toHaveBeenCalledWith('clusters', 'db-cluster-edit', {
+      codigo: 'AGRO_EDIT', nombre: 'Agro actualizado', descripcion: '', activo: true,
+      expected_updated_at: '2026-12-01T10:00:00+00:00',
+    }))
+    expect(await screen.findByText('Agro actualizado')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('shows the real actor for persisted parameter audit entries', async () => {
     vi.mocked(getAdminNormativeCatalog).mockResolvedValue({
       ...emptyCatalog,

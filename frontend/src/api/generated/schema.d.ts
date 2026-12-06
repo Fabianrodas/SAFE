@@ -609,6 +609,57 @@ export interface paths {
         patch: operations["patch_managed_user_state_api_v1_admin_management_users__user_id__state_patch"];
         trace?: never;
     };
+    "/api/v1/admin/master-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar los catálogos maestros administrativos */
+        get: operations["get_admin_master_catalog_api_v1_admin_master_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/master-catalog/{collection}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crear un registro en un catálogo maestro */
+        post: operations["post_admin_master_catalog_record_api_v1_admin_master_catalog__collection__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/master-catalog/{collection}/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Actualizar un catálogo maestro */
+        put: operations["put_admin_master_catalog_record_api_v1_admin_master_catalog__collection___record_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/me/authorization": {
         parameters: {
             query?: never;
@@ -8487,6 +8538,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminManagedUserStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_master_catalog_api_v1_admin_master_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    post_admin_master_catalog_record_api_v1_admin_master_catalog__collection__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection: "clusters" | "activities" | "structures" | "taxpayer-types" | "specialties";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_admin_master_catalog_record_api_v1_admin_master_catalog__collection___record_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection: "clusters" | "activities" | "structures" | "taxpayer-types" | "specialties";
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

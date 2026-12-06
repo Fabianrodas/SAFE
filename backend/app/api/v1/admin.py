@@ -70,6 +70,12 @@ from app.modules.admin.management_schemas import (
     CollaboratorState,
     CompanyState,
 )
+from app.modules.admin.master_catalog import (
+    create_admin_master_record,
+    list_admin_master_catalog,
+    update_admin_master_record,
+)
+from app.modules.admin.master_catalog_schemas import MasterCollection
 from app.modules.admin.normative import (
     create_admin_normative_norm,
     create_admin_normative_obligation,
@@ -237,6 +243,51 @@ async def get_admin_financial_catalog(
     _access: AdminAccessRequired,
 ) -> dict[str, Any]:
     return await list_admin_financial_catalog(uow.session)
+
+
+@router.get("/master-catalog", summary="Consultar los catálogos maestros administrativos")
+async def get_admin_master_catalog(
+    uow: Uow,
+    _access: AdminAccessRequired,
+) -> dict[str, Any]:
+    return await list_admin_master_catalog(uow.session)
+
+
+@router.post(
+    "/master-catalog/{collection}",
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un registro en un catálogo maestro",
+)
+async def post_admin_master_catalog_record(
+    collection: MasterCollection,
+    payload: dict[str, Any],
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await create_admin_master_record(
+        uow.session, collection, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.put("/master-catalog/{collection}/{record_id}", summary="Actualizar un catálogo maestro")
+async def put_admin_master_catalog_record(
+    collection: MasterCollection,
+    record_id: UUID,
+    payload: dict[str, Any],
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await update_admin_master_record(
+        uow.session, collection, record_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
 
 
 @router.get(

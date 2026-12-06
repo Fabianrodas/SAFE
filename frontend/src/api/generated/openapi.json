@@ -14735,6 +14735,165 @@
         ]
       }
     },
+    "/api/v1/admin/master-catalog": {
+      "get": {
+        "operationId": "get_admin_master_catalog_api_v1_admin_master_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Admin Master Catalog Api V1 Admin Master Catalog Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar los catálogos maestros administrativos",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/master-catalog/{collection}": {
+      "post": {
+        "operationId": "post_admin_master_catalog_record_api_v1_admin_master_catalog__collection__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection",
+            "required": true,
+            "schema": {
+              "enum": [
+                "clusters",
+                "activities",
+                "structures",
+                "taxpayer-types",
+                "specialties"
+              ],
+              "title": "Collection",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Admin Master Catalog Record Api V1 Admin Master Catalog  Collection  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear un registro en un catálogo maestro",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/master-catalog/{collection}/{record_id}": {
+      "put": {
+        "operationId": "put_admin_master_catalog_record_api_v1_admin_master_catalog__collection___record_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection",
+            "required": true,
+            "schema": {
+              "enum": [
+                "clusters",
+                "activities",
+                "structures",
+                "taxpayer-types",
+                "specialties"
+              ],
+              "title": "Collection",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Admin Master Catalog Record Api V1 Admin Master Catalog  Collection   Record Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualizar un catálogo maestro",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/me/authorization": {
       "get": {
         "operationId": "get_my_admin_authorization_api_v1_admin_me_authorization_get",

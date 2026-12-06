@@ -46,6 +46,7 @@ Las casillas reflejan el estado actual: una casilla marcada significa que todos 
 | 2026-12-06 | `SAFE-20` · En curso (E2E de cita verificado) | `safe_test`, cuentas ficticias: `python -m tests.e2e.run_collaborator_browser --spec e2e/marketplace-request-lifecycle.spec.ts` con `SAFE_DATABASE_URL` apuntando a `SAFE_TEST_DATABASE_URL` → 1 aprobada (47 s), auditoría de 20 invariantes sin errores ni advertencias, fixtures eliminados. Cubre en navegador: la empresa cancela → el colaborador abre el aviso desde la campana; propuesta de horario → aviso; aceptación → aviso a la empresa; cancelación de cita → aviso, leído/abierto/contador y cursor sin repetidos. Obligación: el destino `/app/obligaciones/{id}` se verifica en `test_notifications.py` (API). La campana de Empresa ahora recarga al abrirse. `SAFE-Plan: SAFE-20` | Ver «Traspaso de la Persona B» para lo que falta y cómo continuar. |
 | 2026-12-06 | `SAFE-16` · En curso (puerta backend pendiente) | Frontend completo: 689 pruebas, TypeScript, build y OpenAPI aprobados; lint global sin errores. `backend/check.py` en `safe_test`: 873 pruebas aprobadas y 23 fallidas; `ruff check`, `ruff format` y mypy en rojo (12 errores mypy); `compileall`, `alembic heads/current` aprobados; head `0052_public_contact_requests`. Los fallos globales están en migraciones previas y el inventario de rutas de contacto; no usar `safe_dev`. | Corregir o delimitar los fallos previos de migración/rutas y repetir `backend/check.py`; mantener SAFE-16 abierto hasta que la puerta completa quede verde. |
 | 2026-12-06 | `SAFE-21` · Verificado | `safe_test`: 19 pruebas API de catálogo, entitlements, prueba, suscripción previa, cancelación, expiración, checkout, renovación y métodos de pago aprobadas. Frontend: 689 pruebas, TypeScript, lint focalizado sin avisos, OpenAPI y build aprobados. Se alinean Mi plan, Configuración, historial, administración, cambio de plan y métodos de pago para estados simulado, real, sin suscripción y error; una respuesta de sesión anterior no reemplaza la cuenta actual. `SAFE-Plan: SAFE-21`. | Iniciar `SAFE-23`. |
+| 2026-12-06 | `SAFE-23` · Verificado | Catálogo maestro persistente con MFA/CSRF, auditoría, código inmutable, conflictos ante referencias/revisiones obsoletas y lecturas de Empresa/Marketplace después de recargar. Integración `test_admin_master_catalog.py`: 1 aprobada en `safe_test`; pantalla: 20 pruebas; frontend: 692 pruebas, TypeScript, OpenAPI y build aprobados; Ruff focalizado limpio. Mypy focalizado sigue señalando dos errores preexistentes fuera del módulo nuevo (`professional_applications/lifecycle.py` y `admin.py`). `SAFE-Plan: SAFE-23`. | Iniciar `SAFE-24`; SAFE-16 sigue abierto. |
 
 ### Comprobaciones comunes
 
@@ -497,7 +498,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-23. Persistir los catálogos administrativos y distinguir acciones disponibles
 
-- [ ] Comprobar que los cambios confirmados sobreviven a recarga y son consumidos.
+- [x] Comprobar que los cambios confirmados sobreviven a recarga y son consumidos.
 
 **Hallazgo.** Clusters de industria muestra un sector recién guardado sin ninguna escritura al servidor. Desaparece al recargar. Otros catálogos y acciones de contenido requieren la misma comprobación de persistencia.
 

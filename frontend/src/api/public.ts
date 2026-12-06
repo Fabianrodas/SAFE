@@ -180,6 +180,16 @@ export type AdminFinancialCollection =
   | 'cluster-indicators'
   | 'benchmarks'
 
+export type AdminMasterCollection = 'clusters' | 'activities' | 'structures' | 'taxpayer-types' | 'specialties'
+export type AdminMasterCatalog = {
+  clusters: AdminFinancialRecord[]
+  activities: AdminFinancialRecord[]
+  structures: AdminFinancialRecord[]
+  taxpayer_types: AdminFinancialRecord[]
+  specialties: AdminFinancialRecord[]
+  audits: AdminNormativeCatalog['audits']
+}
+
 export type AdminSimulationRecord = Record<string, unknown> & { id: string }
 
 export type AdminSimulationScenario = AdminSimulationRecord & {
@@ -2533,6 +2543,33 @@ export function getAdminNormativeCatalog(): Promise<AdminNormativeCatalog> {
 
 export function getAdminFinancialCatalog(): Promise<AdminFinancialCatalog> {
   return request<AdminFinancialCatalog>('/admin/financial-catalog')
+}
+
+export function getAdminMasterCatalog(): Promise<AdminMasterCatalog> {
+  return request<AdminMasterCatalog>('/admin/master-catalog')
+}
+
+export async function createAdminMasterCatalogRecord(
+  collection: AdminMasterCollection,
+  input: Record<string, unknown>,
+): Promise<AdminFinancialRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminFinancialRecord>(`/admin/master-catalog/${collection}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateAdminMasterCatalogRecord(
+  collection: AdminMasterCollection,
+  id: string,
+  input: Record<string, unknown>,
+): Promise<AdminFinancialRecord> {
+  const csrfToken = await getCsrfToken()
+  return request<AdminFinancialRecord>(`/admin/master-catalog/${collection}/${encodeURIComponent(id)}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(input),
+  })
 }
 
 export function getAdminSimulationCatalog(): Promise<AdminSimulationCatalog> {

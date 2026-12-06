@@ -2,11 +2,13 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import { Download, Edit3, Plus, RefreshCcw } from 'lucide-react'
 import {
   createAdminFinancialRecord,
+  createAdminMasterCatalogRecord,
   createAdminNormativeRecord,
   createAdminSimulationRecord,
   getAdminAuthorization,
   getCompanyOnboardingCatalogs,
   getAdminFinancialCatalog,
+  getAdminMasterCatalog,
   getAdminNormativeCatalog,
   getAdminSimulationCatalog,
   publishAdminNormativeRule,
@@ -14,10 +16,13 @@ import {
   stepUpAdminAuthorization,
   submitAdminNormativeRuleReview,
   updateAdminFinancialRecord,
+  updateAdminMasterCatalogRecord,
   updateAdminNormativeRecord,
   updateAdminSimulationRecord,
   type AdminFinancialCatalog,
   type AdminFinancialCollection,
+  type AdminMasterCatalog,
+  type AdminMasterCollection,
   type AdminNormativeCatalog,
   type AdminNormativeCollection,
   type AdminSimulationCatalog,
@@ -87,6 +92,10 @@ const financialCollectionByEntity: Partial<Record<ParameterEntityId, AdminFinanc
   clusterIndicators: 'cluster-indicators',
   benchmarks: 'benchmarks',
 }
+const masterCollectionByEntity: Partial<Record<ParameterEntityId, AdminMasterCollection>> = {
+  industryClusters: 'clusters', economicActivities: 'activities', corporateStructures: 'structures',
+  taxpayerTypes: 'taxpayer-types', professionalSpecialties: 'specialties',
+}
 
 function nextDatabaseVersionDate(catalog: AdminNormativeCatalog | null, entityId: ParameterEntityId, row?: EntityRecord): string {
   if (!catalog?.current_date) return ''
@@ -151,11 +160,14 @@ function nombrePrimero(columns: ColumnSchema[]): ColumnSchema[] {
 }
 
 export function AdminParametersScreen() {
-  const { data: seedData, upsertEntity } = useAdminData()
+  const { data: seedData } = useAdminData()
   const [normativeCatalog, setNormativeCatalog] = useState<AdminNormativeCatalog | null>(null)
   const [financialCatalog, setFinancialCatalog] = useState<AdminFinancialCatalog | null>(null)
   const [simulationCatalog, setSimulationCatalog] = useState<AdminSimulationCatalog | null>(null)
   const [companyCatalog, setCompanyCatalog] = useState<CompanyOnboardingCatalogs | null>(null)
+  const [masterCatalog, setMasterCatalog] = useState<AdminMasterCatalog | null>(null)
+  const [masterLoading, setMasterLoading] = useState(true)
+  const [masterError, setMasterError] = useState('')
   const [companyCatalogLoading, setCompanyCatalogLoading] = useState(true)
   const [companyCatalogError, setCompanyCatalogError] = useState('')
   const [taxLoading, setTaxLoading] = useState(true)
@@ -222,6 +234,13 @@ export function AdminParametersScreen() {
       setCompanyCatalogLoading(false)
     }
   }, [])
+  const reloadMasterCatalog = useCallback(async () => {
+    setMasterLoading(true)
+    setMasterError('')
+    try { setMasterCatalog(await getAdminMasterCatalog()) }
+    catch (error) { setMasterError(errorMessage(error)) }
+    finally { setMasterLoading(false) }
+  }, [])
   useEffect(() => {
     let mounted = true
     getAdminNormativeCatalog()
@@ -254,15 +273,27 @@ export function AdminParametersScreen() {
       .finally(() => { if (mounted) setSimulationLoading(false) })
     return () => { mounted = false }
   }, [])
+  useEffect(() => {
+    let mounted = true
+    getAdminMasterCatalog()
+      .then((catalog) => { if (mounted) setMasterCatalog(catalog) })
+      .catch((error: unknown) => { if (mounted) setMasterError(errorMessage(error)) })
+      .finally(() => { if (mounted) setMasterLoading(false) })
+    return () => { mounted = false }
+  }, [])
   const area = areas.find((item) => item.id === areaId) ?? areas[0]
-  const catalogLoading = area.id === 'tax' ? taxLoading : area.id === 'indicators' ? financialLoading : area.id === 'simulator' ? simulationLoading : false
-  const catalogError = area.id === 'tax' ? taxError : area.id === 'indicators' ? financialError : area.id === 'simulator' ? simulationError : ''
-  const retryCatalog = area.id === 'tax' ? reloadNormativeCatalog : area.id === 'indicators' ? reloadFinancialCatalog : reloadSimulationCatalog
+  const catalogLoading = area.id === 'tax' ? taxLoading : area.id === 'indicators' ? financialLoading : area.id === 'simulator' ? simulationLoading : masterLoading
+  const catalogError = area.id === 'tax' ? taxError : area.id === 'indicators' ? financialError : area.id === 'simulator' ? simulationError : masterError
+  const retryCatalog = area.id === 'tax' ? reloadNormativeCatalog : area.id === 'indicators' ? reloadFinancialCatalog : area.id === 'simulator' ? reloadSimulationCatalog : reloadMasterCatalog
   const data = useMemo<AdminData>(() => ({
     ...seedData,
     industryClusters: areaId === 'indicators'
       ? (financialCatalog?.clusters ?? []) as AdminData['industryClusters']
-      : seedData.industryClusters,
+      : (masterCatalog?.clusters ?? []) as AdminData['industryClusters'],
+    economicActivities: (masterCatalog?.activities ?? []) as AdminData['economicActivities'],
+    corporateStructures: (masterCatalog?.structures ?? []) as AdminData['corporateStructures'],
+    taxpayerTypes: (masterCatalog?.taxpayer_types ?? []) as AdminData['taxpayerTypes'],
+    professionalSpecialties: (masterCatalog?.specialties ?? []) as AdminData['professionalSpecialties'],
     norms: (normativeCatalog?.norms ?? []) as AdminData['norms'],
     obligations: (normativeCatalog?.obligations ?? []) as AdminData['obligations'],
     obligationRules: (normativeCatalog?.rules ?? []) as AdminData['obligationRules'],
@@ -281,15 +312,16 @@ export function AdminParametersScreen() {
       ...((normativeCatalog?.audits ?? []) as AdminData['audits']),
       ...((financialCatalog?.audits ?? []) as AdminData['audits']),
       ...((simulationCatalog?.audits ?? []) as AdminData['audits']),
+      ...((masterCatalog?.audits ?? []) as AdminData['audits']),
       ...seedData.audits.filter((audit) =>
         !databaseCatalogTables.has(audit.tabla_afectada),
       ),
     ],
-  }), [areaId, financialCatalog, normativeCatalog, seedData, simulationCatalog])
+  }), [areaId, financialCatalog, masterCatalog, normativeCatalog, seedData, simulationCatalog])
   const schema = schemaById(entityByArea[area.id])
   const relationshipData = useMemo<AdminData>(() => ({
     ...data,
-    industryClusters: (financialCatalog?.clusters ?? []) as AdminData['industryClusters'],
+    industryClusters: ((masterCatalog?.clusters.length ? masterCatalog.clusters : financialCatalog?.clusters) ?? []) as AdminData['industryClusters'],
     economicActivities: (companyCatalog?.actividades_economicas ?? []).map((item) => ({
       id: item.id,
       codigo_ciiu: item.codigo,
@@ -313,7 +345,7 @@ export function AdminParametersScreen() {
       regimen_tributario: item.regimen_tributario,
       activo: true,
     })) as AdminData['taxpayerTypes'],
-  }), [companyCatalog, data, financialCatalog])
+  }), [companyCatalog, data, financialCatalog, masterCatalog])
   const dialogData = schema.id === 'obligationRules' ? relationshipData : data
   const ruleReferenceCatalogLoading = schema.id === 'obligationRules'
     && (companyCatalogLoading || financialLoading)
@@ -445,7 +477,15 @@ export function AdminParametersScreen() {
       setEditing(undefined)
       return
     }
-    else { const key = getCollectionKey(schema.id); if (key) upsertEntity(key, record) }
+    const masterCollection = masterCollectionByEntity[schema.id]
+    if (!masterCollection) throw new Error('Esta vista es informativa y no admite cambios persistentes.')
+    await ensureAdminStepUp(totpCode)
+    const payload = Object.fromEntries(schema.fields.map((field) => [field.key, record[field.key]]))
+    if (editing) await updateAdminMasterCatalogRecord(masterCollection, editing.id, {
+      ...payload, expected_updated_at: editing.updated_at,
+    })
+    else await createAdminMasterCatalogRecord(masterCollection, payload)
+    await Promise.all([reloadMasterCatalog(), reloadCompanyCatalog(), reloadFinancialCatalog()])
     setEditing(undefined)
   }
   const submitRuleWorkflow = async (payload: {
@@ -579,7 +619,7 @@ export function AdminParametersScreen() {
         schema={schema}
         record={editing ?? null}
         data={dialogData}
-        requiresStepUp={area.id === 'tax' || area.id === 'indicators' || area.id === 'simulator'}
+        requiresStepUp={area.id === 'tax' || area.id === 'indicators' || area.id === 'simulator' || area.id === 'catalogs'}
         defaultValues={defaultValues}
         titleOverride={schema.id === 'obligationRules' && editing && editing.estado_publicacion !== 'PUBLICADA'
           ? `Editar borrador de ${schema.singular}`
