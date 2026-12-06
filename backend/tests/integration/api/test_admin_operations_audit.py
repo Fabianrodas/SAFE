@@ -324,6 +324,99 @@ async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
 
 
 @pytest.mark.asyncio
+async def test_admin_filters_old_incidents_before_paging_and_keeps_pages_disjoint(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    prefix = f"SAFE25-PAGE-{uuid4().hex[:10]}"
+    incident_ids = [uuid4() for _ in range(106)]
+    now = datetime.now(UTC)
+    old_at = now - timedelta(days=20)
+    records = [
+        {
+            "id": incident_id,
+            "code": f"{prefix}-{index:03}",
+            "title": f"{prefix} incidencia {index:03}",
+            "module": "identity",
+            "state": "ABIERTA",
+            "created": now - timedelta(seconds=index),
+        }
+        for index, incident_id in enumerate(incident_ids[:-1])
+    ]
+    records.append(
+        {
+            "id": incident_ids[-1],
+            "code": f"{prefix}-OLD",
+            "title": f"{prefix} incidencia antigua",
+            "module": "billing",
+            "state": "ABIERTA",
+            "created": old_at,
+        }
+    )
+    try:
+        await db_session.execute(
+            text(
+                "INSERT INTO public.incidencia "
+                "(incidencia_id,codigo,titulo,descripcion,modulo,estado,created_at) "
+                "VALUES (:id,:code,:title,'Dato ficticio para paginación',:module,:state,:created)"
+            ),
+            records,
+        )
+        await db_session.commit()
+
+        async with api_client(settings) as admin:
+            await _login_admin(admin, email, secret)
+            first = await admin.get(
+                _OPERATIONS,
+                params={"tab": "incidents", "q": prefix, "limit": 100},
+            )
+            second = await admin.get(
+                _OPERATIONS,
+                params={"tab": "incidents", "q": prefix, "limit": 100, "offset": 100},
+            )
+            filtered = await admin.get(
+                _OPERATIONS,
+                params={
+                    "tab": "incidents",
+                    "q": f"{prefix} incidencia antigua",
+                    "status": "ABIERTA",
+                    "secondary": "billing",
+                    "date_from": old_at.date().isoformat(),
+                    "date_to": old_at.date().isoformat(),
+                },
+            )
+
+        assert first.status_code == 200, first.text
+        assert second.status_code == 200, second.text
+        first_body = first.json()
+        second_body = second.json()
+        first_ids = {item["id"] for item in first_body["incidents"]}
+        second_ids = {item["id"] for item in second_body["incidents"]}
+        assert first_body["total"] == second_body["total"] == 106
+        assert len(first_ids) == 100
+        assert len(second_ids) == 6
+        assert first_ids.isdisjoint(second_ids)
+        assert first_body["has_more"]["incidents"] is True
+        assert second_body["has_more"]["incidents"] is False
+        assert first_body["totals"]["incidents"] >= 106
+
+        assert filtered.status_code == 200, filtered.text
+        filtered_body = filtered.json()
+        assert filtered_body["total"] == 1
+        assert [item["id"] for item in filtered_body["incidents"]] == [str(incident_ids[-1])]
+        assert filtered_body["incidents"][0]["modulo"] == "billing"
+        assert filtered_body["incidents"][0]["estado"] == "ABIERTA"
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM public.incidencia WHERE incidencia_id=ANY(:ids)"),
+            {"ids": incident_ids},
+        )
+        await db_session.commit()
+        await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
 async def test_resolving_an_incident_requires_step_up_and_writes_one_audit(
     migrated_database: str, db_session: AsyncSession
 ) -> None:

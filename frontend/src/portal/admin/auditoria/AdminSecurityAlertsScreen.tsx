@@ -19,7 +19,7 @@ import type { AdminSecurityAlert } from '@/api/public'
 import { AdminSecurityAlertDrawer } from './AdminSecurityAlertDrawer'
 
 export function AdminSecurityAlertsScreen() {
-  const { alerts, error, isLoading, reload } = useAdminSecurityAlerts()
+  const { alerts, error, isLoading, lastUpdatedAt, reload } = useAdminSecurityAlerts()
   const [search, setSearch] = useState('')
   const deferred = useDeferredValue(search)
   const [severity, setSeverity] = useState('Todos')
@@ -46,6 +46,9 @@ export function AdminSecurityAlertsScreen() {
     <AdminPageHeader
       title="Alertas de seguridad"
       description="Rachas de intentos fallidos de inicio de sesión desde una misma dirección IP. No identifican cuentas ni ubicación."
+      actions={<AdminButton size="sm" onClick={() => { void reload() }} disabled={isLoading}>
+        <RefreshCcw aria-hidden="true" size={15} />{isLoading ? 'Actualizando…' : 'Actualizar alertas'}
+      </AdminButton>}
     />
     <div className="admin-kpi-grid mt-5">
       <AdminKpiCard item={{ title: 'Alertas activas', value: alerts.length, note: 'En los últimos 10 minutos', icon: ShieldAlert, ayuda: 'Direcciones IP que fallaron el inicio de sesión varias veces seguidas en los últimos 10 minutos.' }} />
@@ -53,9 +56,10 @@ export function AdminSecurityAlertsScreen() {
       <AdminKpiCard item={{ title: 'Regla de detección', value: '3 en 10 min', note: 'Fallos seguidos desde la misma IP', icon: Timer, ayuda: 'Se crea una alerta cuando una misma IP falla 3 veces seguidas en 10 minutos.' }} />
     </div>
     <AdminCard className="mt-5">
-      {error ? <div className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-danger-soft p-3 text-[13px] text-ink-900" role="alert"><span>{error}</span><AdminButton size="sm" onClick={() => { void reload() }}>Reintentar</AdminButton></div> : null}
-      {isLoading ? <p className="p-5 text-center text-sm text-ink-500" role="status">Cargando alertas de seguridad…</p> : null}
-      {!isLoading && !error ? <>
+      {error ? <div className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-danger-soft p-3 text-[13px] text-ink-900" role="alert"><span>{error}{lastUpdatedAt ? ' Mostramos la última consulta disponible.' : ''}</span><AdminButton size="sm" onClick={() => { void reload() }} disabled={isLoading}>Reintentar</AdminButton></div> : null}
+      {isLoading && !lastUpdatedAt ? <p className="p-5 text-center text-sm text-ink-500" role="status">Cargando alertas de seguridad…</p> : null}
+      {lastUpdatedAt ? <p className="px-4 pt-3 text-xs text-ink-500" role="status">{error ? 'Última consulta: ' : 'Actualizado: '}{formatDate(lastUpdatedAt, true)}{isLoading ? ' · Actualizando…' : ''}</p> : null}
+      {(!isLoading && !error) || alerts.length > 0 ? <>
         <AdminFilterBar
           search={search}
           onSearch={setSearch}

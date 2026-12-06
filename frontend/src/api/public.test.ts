@@ -681,6 +681,33 @@ describe('admin tutorial catalog API', () => {
 })
 
 describe('admin operations and security alerts API', () => {
+  it('sends history filters to the server so older matching rows are not missed', async () => {
+    const operations = {
+      incidents: [], logs: [], audits: [],
+      has_more: { incidents: false, logs: false, audits: false },
+      totals: { incidents: 106, logs: 0, audits: 0, incident_states: { ABIERTA: 106, REVISADA: 0, RESUELTA: 0 } },
+      total: 1,
+      filter_options: {
+        incidents: { status: ['ABIERTA'], secondary: ['billing'] },
+        logs: { status: [], secondary: [] },
+        audits: { status: [], secondary: [] },
+      },
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(operations), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminOperationsAudit(0, 'incidents', {
+      q: 'incidencia antigua', status: 'ABIERTA', secondary: 'billing',
+      date_from: '2026-11-16', date_to: '2026-11-16',
+    })).resolves.toEqual(operations)
+
+    const request = fetchMock.mock.calls[0]?.[0] as string
+    expect(Object.fromEntries(new URL(request, 'http://localhost').searchParams)).toEqual({
+      offset: '0', tab: 'incidents', q: 'incidencia antigua', status: 'ABIERTA',
+      secondary: 'billing', date_from: '2026-11-16', date_to: '2026-11-16',
+    })
+  })
+
   it('loads paged operations, derived alerts, and resolves incidents with CSRF', async () => {
     const operations = {
       incidents: [], logs: [], audits: [],

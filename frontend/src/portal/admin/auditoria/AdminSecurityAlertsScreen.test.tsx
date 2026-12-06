@@ -76,4 +76,20 @@ describe('AdminSecurityAlertsScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByText('Intentos de acceso consecutivos')).toBeVisible()
   })
+
+  it('refreshes periodically on demand, shows the query time, and keeps the last result marked stale on error', async () => {
+    const user = userEvent.setup()
+    api.alerts.mockResolvedValue(response)
+    renderScreen()
+
+    expect(await screen.findByText('Intentos de acceso consecutivos')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Actualizado:')
+    api.alerts.mockRejectedValueOnce(new ApiRequestError('No se pudo actualizar.', 'SERVICE_UNAVAILABLE', 503))
+    await user.click(screen.getByRole('button', { name: 'Actualizar alertas' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo actualizar.')
+    expect(screen.getByText('Intentos de acceso consecutivos')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Última consulta:')
+    expect(api.alerts).toHaveBeenCalledTimes(2)
+  })
 })

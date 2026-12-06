@@ -32,6 +32,54 @@ _AUDIT_SELECT = text(
     "valores_anteriores,valores_nuevos,created_at FROM public.auditoria_cambio "
     "ORDER BY created_at DESC,auditoria_cambio_id DESC LIMIT :limit OFFSET :offset"
 )
+_OPERATIONS_FILTERS = {
+    "incidents": {
+        "id": "incidencia_id",
+        "select": (
+            "incidencia_id,codigo,codigo_error,titulo,descripcion,modulo,estado,created_at,"
+            "updated_at,resolved_at,log_id"
+        ),
+        "from": "public.incidencia",
+        "status": "estado",
+        "secondary": "modulo",
+        "search": "concat_ws(' ',codigo,codigo_error,titulo,modulo)",
+        "status_options": "SELECT DISTINCT estado FROM public.incidencia ORDER BY estado",
+        "secondary_options": "SELECT DISTINCT modulo FROM public.incidencia ORDER BY modulo",
+    },
+    "logs": {
+        "id": "log_id",
+        "select": (
+            "log_id,usuario_id,correo_usuario,host(direccion_ip) AS direccion_ip,accion,modulo,"
+            "created_at"
+        ),
+        "from": "public.log_sistema",
+        "status": "accion",
+        "secondary": "modulo",
+        "search": "concat_ws(' ',correo_usuario,host(direccion_ip),accion,modulo)",
+        "status_options": "SELECT DISTINCT accion FROM public.log_sistema ORDER BY accion",
+        "secondary_options": "SELECT DISTINCT modulo FROM public.log_sistema ORDER BY modulo",
+    },
+    "audits": {
+        "id": "auditoria_cambio_id",
+        "select": (
+            "auditoria_cambio_id,usuario_id,tabla_afectada,registro_id,accion,"
+            "valores_anteriores,valores_nuevos,created_at"
+        ),
+        "from": "public.auditoria_cambio",
+        "status": "accion",
+        "secondary": "tabla_afectada",
+        "search": "concat_ws(' ',tabla_afectada,registro_id::text,accion)",
+        "status_options": "SELECT DISTINCT accion FROM public.auditoria_cambio ORDER BY accion",
+        "secondary_options": (
+            "SELECT DISTINCT tabla_afectada FROM public.auditoria_cambio ORDER BY tabla_afectada"
+        ),
+    },
+}
+_INCIDENT_STATE_COUNTS = text(
+    "SELECT count(*) FILTER (WHERE estado='ABIERTA') AS open,"
+    "count(*) FILTER (WHERE estado='REVISADA') AS reviewed,"
+    "count(*) FILTER (WHERE estado='RESUELTA') AS resolved FROM public.incidencia"
+)
 _INCIDENT_FOR_UPDATE = text(
     "SELECT incidencia_id,codigo,codigo_error,titulo,descripcion,modulo,estado,created_at,"
     "updated_at,resolved_at,log_id FROM public.incidencia "
@@ -115,8 +163,134 @@ def _serialize_incident(row: RowMapping) -> dict[str, Any]:
     }
 
 
-async def list_admin_operations(session: AsyncSession, *, offset: int = 0) -> dict[str, Any]:
-    """Return independently capped, newest-first pages of persisted evidence."""
+async def _operation_totals(session: AsyncSession) -> dict[str, Any]:
+    incident_states = (await session.execute(_INCIDENT_STATE_COUNTS)).mappings().one()
+    totals = {}
+    for name, config in _OPERATIONS_FILTERS.items():
+        # SQL fragments come only from the fixed _OPERATIONS_FILTERS whitelist.
+        total = await session.scalar(  # noqa: S608
+            text(f"SELECT count(*) FROM {config['from']}")  # noqa: S608
+        )
+        totals[name] = int(total or 0)
+    return {
+        **totals,
+        "incident_states": {
+            "ABIERTA": int(incident_states["open"] or 0),
+            "REVISADA": int(incident_states["reviewed"] or 0),
+            "RESUELTA": int(incident_states["resolved"] or 0),
+        },
+    }
+
+
+async def _filter_options(session: AsyncSession) -> dict[str, Any]:
+    options: dict[str, Any] = {}
+    for name, config in _OPERATIONS_FILTERS.items():
+        status = (await session.execute(text(config["status_options"]))).scalars().all()
+        secondary = (await session.execute(text(config["secondary_options"]))).scalars().all()
+        options[name] = {
+            "status": [str(value) for value in status],
+            "secondary": [str(value) for value in secondary],
+        }
+    return options
+
+
+def _serialize_operation(name: str, row: RowMapping) -> dict[str, Any]:
+    if name == "incidents":
+        return _serialize_incident(row)
+    if name == "logs":
+        return {
+            "id": str(row["log_id"]),
+            "usuario_id": str(row["usuario_id"]) if row["usuario_id"] else None,
+            "correo_usuario": row["correo_usuario"] or "Cuenta no identificada",
+            "direccion_ip": row["direccion_ip"] or "No disponible",
+            "accion": row["accion"],
+            "modulo": row["modulo"],
+            "created_at": row["created_at"].isoformat(),
+        }
+    return {
+        "id": str(row["auditoria_cambio_id"]),
+        "usuario_id": str(row["usuario_id"]) if row["usuario_id"] else None,
+        "tabla_afectada": row["tabla_afectada"],
+        "registro_id": str(row["registro_id"]),
+        "accion": row["accion"],
+        "valores_anteriores": _safe_audit_value(row["valores_anteriores"]),
+        "valores_nuevos": _safe_audit_value(row["valores_nuevos"]),
+        "created_at": row["created_at"].isoformat(),
+    }
+
+
+async def list_admin_operations(
+    session: AsyncSession,
+    *,
+    offset: int = 0,
+    tab: str | None = None,
+    query: str | None = None,
+    status: str | None = None,
+    secondary: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    limit: int = _PAGE_SIZE,
+) -> dict[str, Any]:
+    """Return stable newest-first pages, optionally filtering the complete server-side history."""
+    if tab is not None and tab not in _OPERATIONS_FILTERS:
+        raise ValueError("tab must be incidents, logs, or audits")
+    totals = await _operation_totals(session)
+    options = await _filter_options(session)
+
+    if tab is not None:
+        config = _OPERATIONS_FILTERS[tab]
+        where = (
+            f"WHERE (CAST(:query AS text) IS NULL OR "
+            f"strpos(lower({config['search']}),lower(CAST(:query AS text)))>0) "
+            f"AND (CAST(:status AS text) IS NULL OR "
+            f"{config['status']}=CAST(:status AS text)) "
+            f"AND (CAST(:secondary AS text) IS NULL OR "
+            f"{config['secondary']}=CAST(:secondary AS text)) "
+            "AND (CAST(:date_from AS date) IS NULL OR created_at >= "
+            "(CAST(:date_from AS date)::timestamp AT TIME ZONE 'America/Guayaquil')) "
+            "AND (CAST(:date_to AS date) IS NULL OR created_at < "
+            "((CAST(:date_to AS date)+1)::timestamp AT TIME ZONE 'America/Guayaquil'))"
+        )
+        params: dict[str, Any] = {
+            "query": query.strip() if query and query.strip() else None,
+            "status": status,
+            "secondary": secondary,
+            "date_from": date_from,
+            "date_to": date_to,
+        }
+        total = await session.scalar(
+            # Table and column names come only from the fixed _OPERATIONS_FILTERS whitelist.
+            text(f"SELECT count(*) FROM {config['from']} {where}"),  # noqa: S608
+            params,
+        )
+        raw_rows = (
+            (
+                await session.execute(
+                    text(
+                        f"SELECT {config['select']} FROM {config['from']} {where} "  # noqa: S608
+                        f"ORDER BY created_at DESC,{config['id']} DESC LIMIT :limit OFFSET :offset"  # noqa: S608
+                    ),
+                    {**params, "limit": limit + 1, "offset": offset},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        page = raw_rows[:limit]
+        items = [_serialize_operation(tab, row) for row in page]
+        return {
+            "incidents": items if tab == "incidents" else [],
+            "logs": items if tab == "logs" else [],
+            "audits": items if tab == "audits" else [],
+            "has_more": {
+                name: name == tab and len(raw_rows) > limit for name in _OPERATIONS_FILTERS
+            },
+            "totals": totals,
+            "total": int(total or 0),
+            "filter_options": options,
+        }
+
+    """Legacy unfiltered combined page, retained for existing internal consumers."""
     params = {"limit": _PAGE_SIZE + 1, "offset": offset}
     raw_incidents = (await session.execute(_INCIDENT_SELECT, params)).mappings().all()
     raw_logs = (await session.execute(_LOG_SELECT, params)).mappings().all()
@@ -160,6 +334,9 @@ async def list_admin_operations(session: AsyncSession, *, offset: int = 0) -> di
             "logs": len(raw_logs) > _PAGE_SIZE,
             "audits": len(raw_audits) > _PAGE_SIZE,
         },
+        "totals": totals,
+        "total": None,
+        "filter_options": options,
     }
 
 

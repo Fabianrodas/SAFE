@@ -250,6 +250,23 @@ export type AdminOperationsAuditPage = {
   logs: AdminOperationalLog[]
   audits: AdminOperationalAudit[]
   has_more: { incidents: boolean; logs: boolean; audits: boolean }
+  totals: {
+    incidents: number
+    logs: number
+    audits: number
+    incident_states: { ABIERTA: number; REVISADA: number; RESUELTA: number }
+  }
+  total: number | null
+  filter_options: Record<AdminOperationsAuditTab, { status: string[]; secondary: string[] }>
+}
+
+export type AdminOperationsAuditTab = 'incidents' | 'logs' | 'audits'
+export type AdminOperationsAuditFilters = {
+  q?: string
+  status?: string
+  secondary?: string
+  date_from?: string
+  date_to?: string
 }
 
 export type AdminSecurityAlert = {
@@ -2543,8 +2560,16 @@ export function getAdminTutorialCatalog(): Promise<AdminTutorialCatalog> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/tutorials'))
 }
 
-export function getAdminOperationsAudit(offset = 0): Promise<AdminOperationsAuditPage> {
+export function getAdminOperationsAudit(
+  offset = 0,
+  tab?: AdminOperationsAuditTab,
+  filters: AdminOperationsAuditFilters = {},
+): Promise<AdminOperationsAuditPage> {
   const query = new URLSearchParams({ offset: String(offset) })
+  if (tab) query.set('tab', tab)
+  for (const [key, value] of Object.entries(filters)) {
+    if (value?.trim()) query.set(key, value.trim())
+  }
   return request<AdminOperationsAuditPage>(`/admin/operations-audit?${query.toString()}`)
 }
 

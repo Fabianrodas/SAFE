@@ -2,8 +2,8 @@
 
 import logging
 from collections.abc import Callable
-from datetime import datetime
-from typing import Annotated, Any
+from datetime import date, datetime
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 from uuid import UUID
 
@@ -13,7 +13,12 @@ from pydantic import BaseModel
 from app.api.v1.auth import require_current_session
 from app.core.authorization import AdminAccess, require_admin_permissions
 from app.core.csrf import require_csrf_token
-from app.core.errors import ForbiddenError, RateLimitedError, ServiceUnavailableError
+from app.core.errors import (
+    BadRequestError,
+    ForbiddenError,
+    RateLimitedError,
+    ServiceUnavailableError,
+)
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.admin.application_schemas import (
     AdminApplicationActivationResendResponse,
@@ -472,8 +477,29 @@ async def get_admin_operations_audit(
     uow: Uow,
     _access: AdminAccessRequired,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+    tab: Annotated[Literal["incidents", "logs", "audits"] | None, Query()] = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    status_filter: Annotated[str | None, Query(alias="status", max_length=80)] = None,
+    secondary: Annotated[str | None, Query(max_length=120)] = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> dict[str, object]:
-    return await list_admin_operations(uow.session, offset=offset)
+    if date_from and date_to and date_from > date_to:
+        raise BadRequestError(
+            "INVALID_DATE_RANGE", "La fecha inicial no puede ser posterior a la final."
+        )
+    return await list_admin_operations(
+        uow.session,
+        offset=offset,
+        tab=tab,
+        query=q,
+        status=status_filter,
+        secondary=secondary,
+        date_from=date_from,
+        date_to=date_to,
+        limit=limit,
+    )
 
 
 @router.get("/security-alerts", summary="Consultar alertas derivadas de eventos de autenticación")

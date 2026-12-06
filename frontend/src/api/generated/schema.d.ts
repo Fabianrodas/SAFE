@@ -8945,6 +8945,13 @@ export interface operations {
         parameters: {
             query?: {
                 offset?: number;
+                tab?: ("incidents" | "logs" | "audits") | null;
+                q?: string | null;
+                status?: string | null;
+                secondary?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                limit?: number;
             };
             header?: never;
             path?: never;
