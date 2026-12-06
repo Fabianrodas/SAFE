@@ -101,15 +101,20 @@ async def submit_professional_application(
         {"email": email},
     )
     existing = (
-        await session.execute(
-            text(
-                "SELECT postulacion_id,created_at,estado FROM public.postulacion_profesional "
-                "WHERE lower(correo)=:email AND estado IN ('PENDIENTE','EN_REVISION','APROBADA') "
-                "ORDER BY created_at DESC LIMIT 1"
-            ),
-            {"email": email},
+        (
+            await session.execute(
+                text(
+                    "SELECT postulacion_id,created_at,estado FROM public.postulacion_profesional "
+                    "WHERE lower(correo)=:email AND estado IN "
+                    "('PENDIENTE','EN_REVISION','APROBADA') "
+                    "ORDER BY created_at DESC LIMIT 1"
+                ),
+                {"email": email},
+            )
         )
-    ).mappings().first()
+        .mappings()
+        .first()
+    )
     if existing is not None:
         response = ProfessionalApplicationResponse(
             id=existing["postulacion_id"],

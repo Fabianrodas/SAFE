@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
+from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from python_multipart.exceptions import MultipartParseError
 from starlette.datastructures import UploadFile
@@ -70,7 +71,7 @@ def _invalid_form(field_errors: FieldErrors | None = None) -> UnprocessableError
 
 
 def _application_field_errors(exc: ValidationError) -> FieldErrors:
-    errors = field_errors_from_validation(exc)
+    errors = field_errors_from_validation(RequestValidationError(exc.errors()))
     model_errors = errors.pop("_", [])
     for error in exc.errors():
         parts = [str(part) for part in error.get("loc", ())]

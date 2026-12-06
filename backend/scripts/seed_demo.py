@@ -138,6 +138,7 @@ RUNTIME_TABLES = (
     "servicio_profesional",
     "sesion_usuario",
     "simulacion",
+    "solicitud_contacto_publica",
     "solicitud_contacto",
     "solicitud_eliminacion_cuenta",
     "suscripcion",
@@ -171,6 +172,7 @@ KEEP_TABLES = (
     "resultado_escenario",
     "rol",
     "rol_permiso",
+    "simulation_parameters_migration_backup",
     "tipo_contribuyente",
     "variable_escenario",
 )

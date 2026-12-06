@@ -498,29 +498,37 @@ async def test_admin_resend_invalidates_old_activation_link_and_keeps_profile_pe
         assert old_token != new_token
 
         token_states = (
-            await db_session.execute(
-                text(
-                    "SELECT token_hash,used_at FROM public.token_usuario "
-                    "WHERE token_hash=ANY(:hashes)"
-                ),
-                {
-                    "hashes": [
-                        hashlib.sha256(old_token.encode()).hexdigest(),
-                        hashlib.sha256(new_token.encode()).hexdigest(),
-                    ]
-                },
+            (
+                await db_session.execute(
+                    text(
+                        "SELECT token_hash,used_at FROM public.token_usuario "
+                        "WHERE token_hash=ANY(:hashes)"
+                    ),
+                    {
+                        "hashes": [
+                            hashlib.sha256(old_token.encode()).hexdigest(),
+                            hashlib.sha256(new_token.encode()).hexdigest(),
+                        ]
+                    },
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         assert sum(row["used_at"] is not None for row in token_states) == 1
         assert sum(row["used_at"] is None for row in token_states) == 1
         assert len(token_states) == 2
-        assert await db_session.scalar(
-            text(
-                "SELECT count(*) FROM public.usuario u JOIN public.colaborador c USING(usuario_id) "
-                "WHERE lower(u.correo)=:email AND u.estado='INACTIVO' AND c.estado='INACTIVO'"
-            ),
-            {"email": applicant_email},
-        ) == 1
+        assert (
+            await db_session.scalar(
+                text(
+                    "SELECT count(*) FROM public.usuario u "
+                    "JOIN public.colaborador c USING(usuario_id) "
+                    "WHERE lower(u.correo)=:email AND u.estado='INACTIVO' AND c.estado='INACTIVO'"
+                ),
+                {"email": applicant_email},
+            )
+            == 1
+        )
     finally:
         await cleanup_application(db_session, application_id=application_id, actor_ids=[admin_id])
 
@@ -641,17 +649,21 @@ async def test_approval_transfers_private_files_and_keeps_availability_unconfirm
             assert approved.status_code == 200, approved.text
 
         row = (
-            await db_session.execute(
-                text(
-                    "SELECT c.cv_url,c.archivo_credencial_url,c.foto_perfil_url,"
-                    "c.cv_visible,c.estado_disponibilidad,c.visible_marketplace,"
-                    "p.dias_disponibles,p.hora_inicio_referencial,p.hora_fin_referencial "
-                    "FROM public.colaborador c JOIN public.postulacion_profesional p "
-                    "USING(postulacion_id) WHERE p.postulacion_id=:id"
-                ),
-                {"id": application_id},
+            (
+                await db_session.execute(
+                    text(
+                        "SELECT c.cv_url,c.archivo_credencial_url,c.foto_perfil_url,"
+                        "c.cv_visible,c.estado_disponibilidad,c.visible_marketplace,"
+                        "p.dias_disponibles,p.hora_inicio_referencial,p.hora_fin_referencial "
+                        "FROM public.colaborador c JOIN public.postulacion_profesional p "
+                        "USING(postulacion_id) WHERE p.postulacion_id=:id"
+                    ),
+                    {"id": application_id},
+                )
             )
-        ).mappings().one()
+            .mappings()
+            .one()
+        )
         assert row["archivo_credencial_url"] == keys["CREDENCIAL"]
         assert row["foto_perfil_url"] == keys["FOTO"]
         assert row["cv_url"].startswith(f"applications/{application_id}/")

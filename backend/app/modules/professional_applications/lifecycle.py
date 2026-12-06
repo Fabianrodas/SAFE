@@ -107,8 +107,7 @@ def _build_collaborator_values(
         "user_id": user_id,
         "application_id": application_id,
         "area": application["area_especializacion"],
-        "profession": application["especialidad_principal"]
-        or application["area_especializacion"],
+        "profession": application["especialidad_principal"] or application["area_especializacion"],
         "work": application["trabajo_actual"],
         "cv_locator": application["cv_locator"],
         "credential_locator": application["credential_locator"],
@@ -292,7 +291,7 @@ async def review_professional_application(
         collaborator_id = await session.scalar(
             _INSERT_COLLABORATOR,
             _build_collaborator_values(
-                application,
+                dict(application),
                 user_id=user_id,
                 application_id=application_id,
             ),

@@ -7,6 +7,7 @@ buzón de archivos; en cualquier otro entorno la ruta no existe.
 
 import ipaddress
 import json
+from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
@@ -41,7 +42,7 @@ def _require_local_client(request: Request) -> None:
         )
 
 
-def _last_local_route(directory, email: str, field: str) -> VerificacionLocal:
+def _last_local_route(directory: Path, email: str, field: str) -> VerificacionLocal:
     files = (
         sorted(directory.glob("*.json"), key=lambda path: path.stat().st_mtime, reverse=True)
         if directory.exists()

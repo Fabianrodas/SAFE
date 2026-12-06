@@ -1218,7 +1218,11 @@ async def post_admin_application_review(
             ) from exc
 
     decision_notice_delivery = "NOT_APPLICABLE"
-    if result.estado == "RECHAZADA" and email_adapter is not None:
+    if (
+        result.estado == "RECHAZADA"
+        and email_adapter is not None
+        and payload.motivo_rechazo is not None
+    ):
         try:
             await email_adapter.send_notification_once(
                 email=application.correo,

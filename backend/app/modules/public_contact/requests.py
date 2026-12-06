@@ -3,9 +3,10 @@
 import hashlib
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -112,15 +113,15 @@ _INSERT_CONTACT_REQUEST = text(
 )
 
 
-def _receipt(row: dict[str, object]) -> PublicContactReceipt:
+def _receipt(row: Mapping[str, Any]) -> PublicContactReceipt:
     return PublicContactReceipt(
-        solicitud_id=row["solicitud_id"],  # type: ignore[arg-type]
-        estado=row["estado"],  # type: ignore[arg-type]
-        recibida_en=row["created_at"],  # type: ignore[arg-type]
+        solicitud_id=row["solicitud_id"],
+        estado=row["estado"],
+        recibida_en=row["created_at"],
     )
 
 
-def _assert_same_request(row: dict[str, object], digest: str) -> None:
+def _assert_same_request(row: Mapping[str, Any], digest: str) -> None:
     if row["payload_sha256"] != digest:
         raise ConflictError(
             "IDEMPOTENCY_KEY_REUSED",
@@ -136,14 +137,19 @@ async def persist_public_contact_request(
 ) -> PersistedContactReceipt:
     digest = payload_digest(payload)
     existing = (
-        await session.execute(
-            _FIND_BY_IDEMPOTENCY_KEY,
-            {"idempotency_key": idempotency_key},
+        (
+            await session.execute(
+                _FIND_BY_IDEMPOTENCY_KEY,
+                {"idempotency_key": idempotency_key},
+            )
         )
-    ).mappings().one_or_none()
+        .mappings()
+        .one_or_none()
+    )
     if existing is not None:
-        _assert_same_request(existing, digest)
-        return PersistedContactReceipt(_receipt(existing), created=False)
+        existing_row = dict(existing)
+        _assert_same_request(existing_row, digest)
+        return PersistedContactReceipt(_receipt(existing_row), created=False)
 
     current_document_id = await session.scalar(
         _CURRENT_PRIVACY_DOCUMENT,
@@ -157,35 +163,44 @@ async def persist_public_contact_request(
         )
 
     inserted = (
-        await session.execute(
-            _INSERT_CONTACT_REQUEST,
-            {
-                "request_id": uuid4(),
-                "idempotency_key": idempotency_key,
-                "payload_sha256": digest,
-                "nombres": payload.nombres,
-                "apellidos": payload.apellidos,
-                "empresa": payload.empresa,
-                "correo": payload.correo,
-                "intereses": json.dumps(payload.intereses, ensure_ascii=False),
-                "mensaje": payload.mensaje,
-                "privacy_document_id": payload.documento_privacidad_id,
-            },
+        (
+            await session.execute(
+                _INSERT_CONTACT_REQUEST,
+                {
+                    "request_id": uuid4(),
+                    "idempotency_key": idempotency_key,
+                    "payload_sha256": digest,
+                    "nombres": payload.nombres,
+                    "apellidos": payload.apellidos,
+                    "empresa": payload.empresa,
+                    "correo": payload.correo,
+                    "intereses": json.dumps(payload.intereses, ensure_ascii=False),
+                    "mensaje": payload.mensaje,
+                    "privacy_document_id": payload.documento_privacidad_id,
+                },
+            )
         )
-    ).mappings().one_or_none()
+        .mappings()
+        .one_or_none()
+    )
     if inserted is not None:
-        return PersistedContactReceipt(_receipt(inserted), created=True)
+        return PersistedContactReceipt(_receipt(dict(inserted)), created=True)
 
     existing = (
-        await session.execute(
-            _FIND_BY_IDEMPOTENCY_KEY,
-            {"idempotency_key": idempotency_key},
+        (
+            await session.execute(
+                _FIND_BY_IDEMPOTENCY_KEY,
+                {"idempotency_key": idempotency_key},
+            )
         )
-    ).mappings().one_or_none()
+        .mappings()
+        .one_or_none()
+    )
     if existing is None:
         raise ConflictError(
             "CONTACT_REQUEST_NOT_RECORDED",
             "No pudimos confirmar el registro de tu consulta. Intenta nuevamente.",
         )
-    _assert_same_request(existing, digest)
-    return PersistedContactReceipt(_receipt(existing), created=False)
+    existing_row = dict(existing)
+    _assert_same_request(existing_row, digest)
+    return PersistedContactReceipt(_receipt(existing_row), created=False)

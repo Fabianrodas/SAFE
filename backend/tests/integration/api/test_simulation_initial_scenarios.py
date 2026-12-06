@@ -9,11 +9,13 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
+from alembic import command
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from tests.conftest import api_client
+from tests.conftest import alembic_config, api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration
 from tests.integration.api.test_financial_drafts import _register_company
@@ -202,6 +204,13 @@ async def test_initial_scenarios_match_the_previous_frontend_calculation(
                         )
                     ).scalar_one()
                     assert stored == run.json()["parametros_sistema"]
+
+            await db_session.commit()
+            await db_session.close()
+            config = alembic_config(migrated_database)
+            with pytest.raises(DBAPIError, match="No se puede retirar la trazabilidad"):
+                command.downgrade(config, "0050_obligation_amount_trace")
+            command.upgrade(config, "head")
     finally:
         await _cleanup(db_session, user_id, company_id)
 

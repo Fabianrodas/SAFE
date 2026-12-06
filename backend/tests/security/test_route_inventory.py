@@ -27,6 +27,7 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/catalogs/company-onboarding"),
     ("GET", "/api/v1/legal/documents/current"),
     ("GET", "/api/v1/public/plans"),
+    ("POST", "/api/v1/public/contact-requests"),
     ("POST", "/api/v1/auth/register"),
     ("POST", "/api/v1/auth/verify-email"),
     ("POST", "/api/v1/auth/password/forgot"),
@@ -40,6 +41,7 @@ PUBLIC_ROUTES = {
 # Mutaciones sin CSRF: no usan la cookie de sesión como credencial. El registro y
 # la verificación no crean sesión; el webhook se autentica por firma.
 MUTATIONS_WITHOUT_CSRF = {
+    ("POST", "/api/v1/public/contact-requests"),
     ("POST", "/api/v1/auth/register"),
     ("POST", "/api/v1/auth/verify-email"),
     ("POST", "/api/v1/webhooks/payments/{provider}"),

@@ -69,14 +69,18 @@ async def test_contact_request_is_saved_once_and_retry_returns_same_receipt(
     assert changed_retry.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
 
     row = (
-        await db_session.execute(
-            text(
-                "SELECT nombres,correo,estado,documento_privacidad_id,consentimiento_en "
-                "FROM public.solicitud_contacto_publica WHERE clave_idempotencia=:key"
-            ),
-            {"key": idempotency_key},
+        (
+            await db_session.execute(
+                text(
+                    "SELECT nombres,correo,estado,documento_privacidad_id,consentimiento_en "
+                    "FROM public.solicitud_contacto_publica WHERE clave_idempotencia=:key"
+                ),
+                {"key": idempotency_key},
+            )
         )
-    ).mappings().one()
+        .mappings()
+        .one()
+    )
     assert row["nombres"] == "María"
     assert row["correo"] == "maria@empresa.ec"
     assert row["estado"] == "RECIBIDA"
