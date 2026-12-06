@@ -233,3 +233,96 @@ async def test_company_cancellation_email_reaches_the_collaborator_local_mailbox
     ]
     assert len(cancellation) == 1
     assert "canceló la solicitud" in cancellation[0]["notification"]
+
+
+async def _set_company_channels(
+    flow: dict[str, Any], *, internas: bool, correo: bool, contacto: bool = True
+) -> UUID:
+    session: AsyncSession = flow["session"]
+    owner_id = await session.scalar(
+        text(
+            "SELECT usuario_id FROM public.empresa WHERE empresa_id="
+            "(SELECT empresa_id FROM public.solicitud_contacto "
+            "WHERE solicitud_contacto_id=:id)"
+        ),
+        {"id": UUID(str(flow["rejected_request"]))},
+    )
+    assert owner_id is not None
+    await session.execute(
+        text(
+            "INSERT INTO public.preferencia_usuario "
+            "(usuario_id,notificaciones_internas,notificaciones_correo,notificaciones_contacto) "
+            "VALUES (:id,:internas,:correo,:contacto) ON CONFLICT (usuario_id) DO UPDATE SET "
+            "notificaciones_internas=:internas,notificaciones_correo=:correo,"
+            "notificaciones_contacto=:contacto"
+        ),
+        {"id": owner_id, "internas": internas, "correo": correo, "contacto": contacto},
+    )
+    await session.commit()
+    return UUID(str(owner_id))
+
+
+async def _reject(flow: dict[str, Any]) -> None:
+    response = await flow["client"].post(
+        f"/api/v1/collaborators/me/requests/{flow['rejected_request']}/reject",
+        json={"motivo": "No tengo disponibilidad en esa fecha."},
+        headers={"X-CSRF-Token": str(flow["csrf"])},
+    )
+    assert response.status_code == 200, response.text
+
+
+async def _company_emails_for(flow: dict[str, Any], owner_id: UUID) -> list[dict[str, Any]]:
+    session: AsyncSession = flow["session"]
+    rows = await session.execute(
+        text(
+            "SELECT notification.canal,notification.leida FROM public.outbox_event event "
+            "JOIN public.notificacion_empresa notification "
+            "ON notification.notificacion_empresa_id="
+            "CAST(event.payload->>'notification_id' AS uuid) "
+            "WHERE event.event_type='notification.email_requested' "
+            "AND notification.destinatario_usuario_id=:owner "
+            "AND notification.tipo='REQUEST_REJECTED'"
+        ),
+        {"owner": owner_id},
+    )
+    return [dict(row) for row in rows.mappings()]
+
+
+@pytest.mark.asyncio
+async def test_company_email_is_sent_when_only_the_inbox_is_turned_off(
+    flow: dict[str, Any],
+) -> None:
+    """SAFE-20: interno apagado no debe apagar el correo; la bandeja y el contador no cambian."""
+    owner_id = await _set_company_channels(flow, internas=False, correo=True)
+    before = await _company_inbox(flow)
+
+    await _reject(flow)
+
+    after = await _company_inbox(flow)
+    assert not any(item["tipo"] == "REQUEST_REJECTED" for item in after["items"])
+    assert after["unread_count"] == before["unread_count"]
+    assert await _company_emails_for(flow, owner_id) == [{"canal": "CORREO", "leida": True}]
+
+
+@pytest.mark.asyncio
+async def test_company_inbox_without_email_queues_no_email(flow: dict[str, Any]) -> None:
+    owner_id = await _set_company_channels(flow, internas=True, correo=False)
+
+    await _reject(flow)
+
+    items = (await _company_inbox(flow))["items"]
+    assert any(item["tipo"] == "REQUEST_REJECTED" for item in items)
+    assert await _company_emails_for(flow, owner_id) == []
+
+
+@pytest.mark.asyncio
+async def test_contact_preference_off_silences_every_company_channel(
+    flow: dict[str, Any],
+) -> None:
+    owner_id = await _set_company_channels(flow, internas=True, correo=True, contacto=False)
+
+    await _reject(flow)
+
+    items = (await _company_inbox(flow))["items"]
+    assert not any(item["tipo"] == "REQUEST_REJECTED" for item in items)
+    assert await _company_emails_for(flow, owner_id) == []

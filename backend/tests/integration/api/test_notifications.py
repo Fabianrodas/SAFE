@@ -2,6 +2,8 @@
 
 import asyncio
 import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -12,8 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.modules.identity.email import LocalFileEmailAdapter
 from app.modules.notifications.outbox import OutboxEvent, enqueue_outbox_event, run_outbox_once
-from app.modules.notifications.service import ecuador_today
-from app.modules.notifications.worker import _deliver_notification_email
+from app.modules.notifications.service import ecuador_today, process_reminders
+from app.modules.notifications.worker import (
+    _deliver_notification_email,
+    _enqueue_daily_reminder_jobs,
+)
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_company_registration import _cleanup_registration, _login
@@ -486,3 +491,154 @@ async def test_company_email_worker_rechecks_current_correspondence_preference(
         assert list(tmp_path.glob("notification-*.json")) == []
     finally:
         await _cleanup_registration(db_session, user_id, company_id)
+
+
+@asynccontextmanager
+async def _company_with_due_reminder(
+    migrated_database: str, db_session: AsyncSession
+) -> AsyncIterator[tuple[UUID, str]]:
+    """Empresa ficticia con una obligación calculada que entra hoy en su ventana de aviso."""
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    company_id: str | None = None
+    obligation_id, instance_id, calendar_id = uuid4(), uuid4(), uuid4()
+    due_date = ecuador_today() + timedelta(days=3)
+    try:
+        async with api_client(settings) as client:
+            company_id, _ = await _register_company(db_session, client, email)
+        await db_session.execute(
+            text(
+                "INSERT INTO public.obligacion "
+                "(obligacion_id,codigo,nombre,categoria,periodicidad) "
+                "VALUES (:id,:code,'Canal de recordatorio','TRIBUTARIA','MENSUAL')"
+            ),
+            {"id": obligation_id, "code": f"CHANNEL_{uuid4().hex[:12]}"},
+        )
+        await db_session.execute(
+            text(
+                "INSERT INTO public.parametro_normativo "
+                "(parametro_normativo_id,codigo,nombre,categoria,tipo_valor,valor,fuente,"
+                "vigente_desde,activo) VALUES (:id,:code,'Calendario de prueba','TRIBUTARIO',"
+                "'TABLA','{}'::jsonb,'https://www.sri.gob.ec/calendario-responsabilidades-tributarias',"
+                "'2026-01-01',true)"
+            ),
+            {"id": calendar_id, "code": f"CHANNEL_CAL_{uuid4().hex[:10]}"},
+        )
+        await db_session.execute(
+            text(
+                "INSERT INTO public.obligacion_empresa "
+                "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,periodo_hasta,"
+                "periodicidad_aplicada,fecha_limite,fecha_calculada,parametro_feriados_id,"
+                "estado_calculo,recordatorio_activo,antelacion_dias) "
+                "VALUES (:id,:company,:obligation,'2026-11-01','2026-11-30','MENSUAL',"
+                ":due_date,:due_date,:calendar,'CALCULADA',true,7)"
+            ),
+            {
+                "id": instance_id,
+                "company": UUID(company_id),
+                "obligation": obligation_id,
+                "calendar": calendar_id,
+                "due_date": due_date,
+            },
+        )
+        await db_session.commit()
+        yield user_id, company_id
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM public.notificacion_empresa WHERE destinatario_usuario_id=:id"),
+            {"id": user_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.obligacion_empresa WHERE obligacion_empresa_id=:id"),
+            {"id": instance_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.parametro_normativo WHERE parametro_normativo_id=:id"),
+            {"id": calendar_id},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.obligacion WHERE obligacion_id=:id"), {"id": obligation_id}
+        )
+        await db_session.commit()
+        await _cleanup_registration(db_session, user_id, company_id)
+
+
+async def _reminder_rows(db_session: AsyncSession, user_id: UUID) -> list[dict[str, object]]:
+    rows = await db_session.execute(
+        text(
+            "SELECT canal,leida FROM public.notificacion_empresa "
+            "WHERE destinatario_usuario_id=:id AND tipo='RECORDATORIO_TRIBUTARIO'"
+        ),
+        {"id": user_id},
+    )
+    return [dict(row) for row in rows.mappings()]
+
+
+async def test_tax_reminder_email_survives_an_inbox_turned_off(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    """SAFE-20: apagar la bandeja no apaga el correo del recordatorio tributario."""
+    async with _company_with_due_reminder(migrated_database, db_session) as (user_id, _):
+        await db_session.execute(
+            text(
+                "INSERT INTO public.preferencia_usuario "
+                "(usuario_id,notificaciones_internas,notificaciones_correo,"
+                "recordatorios_tributarios) "
+                "VALUES (:id,false,true,true) ON CONFLICT (usuario_id) DO UPDATE SET "
+                "notificaciones_internas=false,notificaciones_correo=true,"
+                "recordatorios_tributarios=true"
+            ),
+            {"id": user_id},
+        )
+        await db_session.commit()
+
+        created, email = await process_reminders(db_session, user_id, ecuador_today())
+        await db_session.commit()
+
+        assert len(created) == 1
+        assert email is not None
+        assert await _reminder_rows(db_session, user_id) == [{"canal": "CORREO", "leida": True}]
+
+
+async def test_tax_reminders_use_product_defaults_without_saved_preferences(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    async with _company_with_due_reminder(migrated_database, db_session) as (user_id, _):
+        await db_session.execute(
+            text("DELETE FROM public.preferencia_usuario WHERE usuario_id=:id"), {"id": user_id}
+        )
+        await db_session.commit()
+
+        created, email = await process_reminders(db_session, user_id, ecuador_today())
+        await db_session.commit()
+
+        assert len(created) == 1
+        assert email is not None
+        assert await _reminder_rows(db_session, user_id) == [{"canal": "INTERNO", "leida": False}]
+
+
+async def test_daily_reminder_sweep_includes_owners_without_saved_preferences(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    async with _company_with_due_reminder(migrated_database, db_session) as (user_id, _):
+        await db_session.execute(
+            text("DELETE FROM public.preferencia_usuario WHERE usuario_id=:id"), {"id": user_id}
+        )
+        await db_session.commit()
+        as_of = ecuador_today()
+        key = f"reminder-sweep:{user_id}:{as_of.isoformat()}"
+        try:
+            factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+            await _enqueue_daily_reminder_jobs(factory, as_of)
+            queued = await db_session.scalar(
+                text("SELECT count(*) FROM public.outbox_event WHERE idempotency_key=:key"),
+                {"key": key},
+            )
+        finally:
+            await db_session.execute(
+                text("DELETE FROM public.outbox_event WHERE idempotency_key=:key"), {"key": key}
+            )
+            await db_session.commit()
+
+        assert queued == 1

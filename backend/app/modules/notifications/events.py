@@ -4,8 +4,10 @@ Cada aviso se emite desde una transición ya guardada de la solicitud o la cita,
 transacción. La bandeja de Empresa deduplica por clave; la del colaborador se apoya en el guardia
 de estado de cada transición. Reintentos y eventos repetidos no duplican avisos.
 
-Preferencias: la bandeja de Empresa exige `notificaciones_internas` y `notificaciones_contacto`;
-el correo, además, `notificaciones_correo`. El colaborador decide por categoría
+Preferencias de Empresa: `notificaciones_contacto` habilita el evento; después cada canal es
+independiente. `notificaciones_internas` decide si aparece en la bandeja (canal `INTERNO`) y
+`notificaciones_correo` si se encola el correo. Con solo correo, el registro queda con canal
+`CORREO`, fuera de la bandeja y del contador. El colaborador decide por categoría
 (`CANCELLATION_RESCHEDULE` para cambios y cancelaciones).
 
 Eventos (destinatario → destino):
@@ -113,8 +115,11 @@ _COMPANY_PREFERENCES = text(
 _INSERT_COMPANY_NOTIFICATION = text(
     "INSERT INTO public.notificacion_empresa (empresa_id,destinatario_usuario_id,dedupe_key,"
     "tipo,titulo,mensaje,prioridad,canal,estado_envio,leida,enlace_destino,sent_at) "
-    "VALUES (:company_id,:user_id,:dedupe_key,:tipo,:title,:message,:priority,'INTERNO',"
-    "'ENVIADO',false,:destination,now()) "
+    "VALUES (:company_id,:user_id,:dedupe_key,:tipo,:title,:message,:priority,"
+    "CAST(:channel AS varchar),"
+    "CASE WHEN CAST(:channel AS varchar)='INTERNO' THEN 'ENVIADO' ELSE 'PENDIENTE' END,"
+    "CAST(:channel AS varchar)<>'INTERNO',:destination,"
+    "CASE WHEN CAST(:channel AS varchar)='INTERNO' THEN now() END) "
     "ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING "
     "RETURNING notificacion_empresa_id"
 )
@@ -135,7 +140,7 @@ async def create_company_notification(
 ) -> UUID | None:
     """Guarda un aviso de bandeja de Empresa y, si corresponde, su correo en la misma transacción.
 
-    Devuelve `None` cuando la preferencia lo apaga o el evento ya se había emitido.
+    Devuelve `None` cuando las preferencias lo apagan o el evento ya se había emitido.
     """
     if preference not in _COMPANY_PREFERENCE_COLUMNS:
         raise ValueError(f"Preferencia de aviso desconocida: {preference}")
@@ -143,8 +148,11 @@ async def create_company_notification(
         (await session.execute(_COMPANY_PREFERENCES, {"user_id": user_id})).mappings().one_or_none()
     )
     # Sin fila guardada rigen los valores por defecto del producto: todo encendido.
-    allowed = stored is None or (stored["notificaciones_internas"] and stored[preference])
-    if not allowed:
+    if stored is not None and not stored[preference]:
+        return None
+    internal = stored is None or bool(stored["notificaciones_internas"])
+    email = stored is None or bool(stored["notificaciones_correo"])
+    if not internal and not email:
         return None
     notification_id: UUID | None = await session.scalar(
         _INSERT_COMPANY_NOTIFICATION,
@@ -157,9 +165,10 @@ async def create_company_notification(
             "message": message,
             "priority": priority,
             "destination": destination,
+            "channel": "INTERNO" if internal else "CORREO",
         },
     )
-    if notification_id is not None and (stored is None or stored["notificaciones_correo"]):
+    if notification_id is not None and email:
         await enqueue_outbox_event(
             session,
             event_type="notification.email_requested",

@@ -37,9 +37,15 @@ _NOTIFICATION_EMAIL = text(
     "WHERE account.usuario_id=:user_id "
     "AND notification.notificacion_empresa_id=:notification_id"
 )
+# Dueños de empresas activas que no apagaron los recordatorios; sin preferencias guardadas
+# rigen los valores por defecto (todo encendido), como en `process_reminders`.
 _REMINDER_USERS = text(
-    "SELECT usuario_id FROM public.preferencia_usuario "
-    "WHERE notificaciones_internas AND recordatorios_tributarios ORDER BY usuario_id"
+    "SELECT DISTINCT company.usuario_id FROM public.empresa company "
+    "LEFT JOIN public.preferencia_usuario preference USING (usuario_id) "
+    "WHERE company.estado='ACTIVA' "
+    "AND COALESCE(preference.recordatorios_tributarios,true) "
+    "AND (COALESCE(preference.notificaciones_internas,true) "
+    "OR COALESCE(preference.notificaciones_correo,true)) ORDER BY company.usuario_id"
 )
 _COLLABORATOR_NOTIFICATION_EMAIL = text(
     "SELECT account.correo,notification.tipo,notification.titulo,notification.mensaje,"
