@@ -88,12 +88,18 @@ export type AdminDashboardMetrics = {
     active_users: number
     registered_companies: number
     active_subscriptions: number
+    trial_subscriptions: number
+    simulated_subscriptions: number
     validated_professionals: number
   }
   monthly: Array<{
     month: string
     registrations: number
-    subscriptions: number
+    eligible_company_registrations: number
+    paid_conversions: number
+    paid_subscriptions: number
+    trial_subscriptions: number
+    simulated_subscriptions: number
   }>
 }
 
@@ -110,9 +116,17 @@ export type AdminPlanDto = {
   orden_visualizacion: number
   activo: boolean
   disponible_venta: boolean
+  disponible_comercialmente: boolean
   updated_at: string
   users: number
   suscripciones_protegidas: number
+  current_users: number
+  current_subscriptions: number
+  trial_users: number
+  trial_subscriptions: number
+  scheduled_users: number
+  scheduled_subscriptions: number
+  historical_users: number
   pagos_pendientes: number
   modules: string[]
   limits: Record<string, number>
@@ -120,7 +134,9 @@ export type AdminPlanDto = {
 
 export type AdminPlanWrite = Omit<
   AdminPlanDto,
-  'id' | 'updated_at' | 'users' | 'suscripciones_protegidas' | 'pagos_pendientes'
+  | 'disponible_comercialmente' | 'id' | 'updated_at' | 'users' | 'suscripciones_protegidas'
+  | 'current_users' | 'current_subscriptions' | 'trial_users' | 'trial_subscriptions'
+  | 'scheduled_users' | 'scheduled_subscriptions' | 'historical_users' | 'pagos_pendientes'
 >
 
 export type AdminPlanModule = { codigo: string; nombre: string; descripcion: string | null }
@@ -128,6 +144,7 @@ export type AdminPlanModule = { codigo: string; nombre: string; descripcion: str
 export type AdminPlansCatalog = {
   items: AdminPlanDto[]
   modules: AdminPlanModule[]
+  accounts_with_plan: number
 }
 
 export type AdminRolePermissions = {

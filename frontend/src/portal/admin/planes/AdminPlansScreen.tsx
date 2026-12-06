@@ -34,8 +34,14 @@ type PlanTab = 'plans' | 'usage' | 'permissions'
 type UsageRow = {
   id: string
   plan: string
-  users: number
-  subscriptions: number
+  currentUsers: number
+  currentSubscriptions: number
+  trialUsers: number
+  trialSubscriptions: number
+  scheduledUsers: number
+  scheduledSubscriptions: number
+  historicalUsers: number
+  protectedSubscriptions: number
   pendingPayments: number
   modules: number
   updated_at: string
@@ -85,6 +91,7 @@ export function AdminPlansScreen() {
   const [plans, setPlans] = useState<PlanRecord[]>([])
   const [modules, setModules] = useState<AdminPlansCatalog['modules']>([])
   const [roles, setRoles] = useState<AdminRolePermissions['roles']>([])
+  const [accountCount, setAccountCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [reloadNonce, setReloadNonce] = useState(0)
@@ -103,6 +110,7 @@ export function AdminPlansScreen() {
         if (!current) return
         setPlans(catalog.items.map(toPlanRecord))
         setModules(catalog.modules)
+        setAccountCount(catalog.accounts_with_plan)
         setRoles(permissions.roles)
       })
       .catch((error: unknown) => {
@@ -120,8 +128,7 @@ export function AdminPlansScreen() {
     setReloadNonce((value) => value + 1)
   }
 
-  const activeCount = plans.filter((plan) => plan.activo).length
-  const userCount = plans.reduce((total, plan) => total + plan.users, 0)
+  const activeCount = plans.filter((plan) => plan.disponible_comercialmente).length
   const latest = [...plans].sort((left, right) => right.updated_at.localeCompare(left.updated_at))[0]?.updated_at
   const planRows = useMemo(
     () => plans.filter((plan) => matchesQuery(plan, deferredSearch, ['nombre', 'codigo', 'descripcion', 'nivel_soporte'])),
@@ -130,8 +137,14 @@ export function AdminPlansScreen() {
   const usageRows = useMemo<UsageRow[]>(() => plans.map((plan) => ({
     id: plan.id,
     plan: plan.nombre,
-    users: plan.users,
-    subscriptions: plan.suscripciones_protegidas,
+    currentUsers: plan.current_users,
+    currentSubscriptions: plan.current_subscriptions,
+    trialUsers: plan.trial_users,
+    trialSubscriptions: plan.trial_subscriptions,
+    scheduledUsers: plan.scheduled_users,
+    scheduledSubscriptions: plan.scheduled_subscriptions,
+    historicalUsers: plan.historical_users,
+    protectedSubscriptions: plan.suscripciones_protegidas,
     pendingPayments: plan.pagos_pendientes,
     modules: plan.modules.length,
     updated_at: plan.updated_at,
@@ -205,14 +218,17 @@ export function AdminPlansScreen() {
       header: 'Estado',
       cell: (row) => <div className="flex flex-wrap gap-1">
         <AdminStatusBadge status={row.activo ? 'ACTIVO' : 'INACTIVO'} />
-        {!row.disponible_venta ? <AdminStatusBadge status="Oculto para ventas" tone="neutral" /> : null}
+        {!row.disponible_comercialmente ? <AdminStatusBadge status="No disponible para ventas" tone="neutral" /> : null}
       </div>,
     },
   ]
   const usageColumns: AdminTableColumn<UsageRow>[] = [
     { id: 'plan', header: 'Plan', sortValue: (row) => row.plan, cell: (row) => <strong className="font-semibold text-ink-900">{row.plan}</strong> },
-    { id: 'users', header: 'Usuarios con historial', sortValue: (row) => row.users, cell: (row) => formatNumber(row.users) },
-    { id: 'subscriptions', header: 'Suscripciones protegidas', cell: (row) => formatNumber(row.subscriptions) },
+    { id: 'current', header: 'Vigentes', cell: (row) => `${formatNumber(row.currentUsers)} cuentas · ${formatNumber(row.currentSubscriptions)} suscripciones` },
+    { id: 'trial', header: 'Pruebas', cell: (row) => `${formatNumber(row.trialUsers)} cuentas · ${formatNumber(row.trialSubscriptions)} suscripciones` },
+    { id: 'scheduled', header: 'Programadas', cell: (row) => `${formatNumber(row.scheduledUsers)} cuentas · ${formatNumber(row.scheduledSubscriptions)} suscripciones` },
+    { id: 'history', header: 'Historial', sortValue: (row) => row.historicalUsers, cell: (row) => formatNumber(row.historicalUsers) },
+    { id: 'subscriptions', header: 'Suscripciones protegidas', cell: (row) => formatNumber(row.protectedSubscriptions) },
     { id: 'payments', header: 'Pagos pendientes', cell: (row) => formatNumber(row.pendingPayments) },
     { id: 'modules', header: 'Módulos habilitados', cell: (row) => `${row.modules} / ${modules.length}` },
     { id: 'updated', header: 'Actualización', cell: (row) => formatDate(row.updated_at) },
@@ -244,7 +260,7 @@ export function AdminPlansScreen() {
       etiqueta(plan.nivel_soporte),
       plan.modules.length,
       plan.activo ? 'Activo' : 'Inactivo',
-      plan.disponible_venta ? 'Disponible' : 'Oculto',
+      plan.disponible_comercialmente ? 'Disponible' : 'No disponible',
     ]),
     'safe-planes',
   )
@@ -265,8 +281,8 @@ export function AdminPlansScreen() {
     </div> : null}
     {!loading && !loadError ? <>
       <div className="admin-kpi-grid mt-5">
-        <AdminKpiCard item={{ title: 'Planes activos', value: activeCount, note: 'Disponibles para suscribirse o renovar', icon: ShieldCheck, ayuda: AYUDA_PLANES.activos }} />
-        <AdminKpiCard item={{ title: 'Usuarios en planes', value: userCount, note: 'Con al menos una suscripción registrada', icon: UsersRound, ayuda: AYUDA_PLANES.usuarios }} />
+        <AdminKpiCard item={{ title: 'Planes disponibles', value: activeCount, note: 'Activos y habilitados para venta', icon: ShieldCheck, ayuda: AYUDA_PLANES.activos }} />
+        <AdminKpiCard item={{ title: 'Cuentas con suscripción', value: accountCount, note: 'Cuentas únicas con historial de suscripción', icon: UsersRound, ayuda: AYUDA_PLANES.usuarios }} />
         <AdminKpiCard item={{ title: 'Módulos configurables', value: modules.length, note: 'Funciones que se pueden incluir en un plan', icon: Boxes, ayuda: AYUDA_PLANES.modulos }} />
       </div>
       <AdminCard className="mt-5">
@@ -353,7 +369,7 @@ export function AdminPlansScreen() {
           <div className="detail-row"><dt>Días de prueba</dt><dd>{viewing.dias_prueba} días</dd></div>
           <div className="detail-row"><dt>Soporte</dt><dd>{etiqueta(viewing.nivel_soporte)}</dd></div>
           <div className="detail-row"><dt>Renovación automática</dt><dd>{viewing.renovacion_automatica_default ? 'Activada' : 'Desactivada'}</dd></div>
-          <div className="detail-row"><dt>Estado</dt><dd className="flex flex-wrap gap-1.5"><AdminStatusBadge status={viewing.activo ? 'ACTIVO' : 'INACTIVO'} /><AdminStatusBadge status={viewing.disponible_venta ? 'Disponible para ventas' : 'Oculto para ventas'} tone={viewing.disponible_venta ? 'success' : 'neutral'} /></dd></div>
+          <div className="detail-row"><dt>Estado</dt><dd className="flex flex-wrap gap-1.5"><AdminStatusBadge status={viewing.activo ? 'ACTIVO' : 'INACTIVO'} /><AdminStatusBadge status={viewing.disponible_comercialmente ? 'Disponible para ventas' : 'No disponible para ventas'} tone={viewing.disponible_comercialmente ? 'success' : 'neutral'} /></dd></div>
           <div className="detail-row"><dt>Usuarios con historial</dt><dd>{formatNumber(viewing.users)}</dd></div>
           <div className="detail-row"><dt>Suscripciones protegidas</dt><dd>{formatNumber(viewing.suscripciones_protegidas)}</dd></div>
           <div className="detail-row"><dt>Pagos pendientes</dt><dd>{formatNumber(viewing.pagos_pendientes)}</dd></div>

@@ -41,11 +41,11 @@ export function AdminPlatformChart({ monthly }: { monthly: AdminDashboardMetrics
     <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(16rem,1fr)]">
       <TrendChart
         titulo="Crecimiento de la plataforma"
-        descripcion="Cuentas nuevas y suscripciones acumuladas en el periodo."
+        descripcion="Cuentas nuevas y suscripciones pagadas confirmadas acumuladas en el periodo."
         periodos={meses.map((m) => m.month)}
         series={[
           { id: 'registros', nombre: 'Cuentas', color: 'series-1', valores: acumular(meses.map((m) => m.registrations)) },
-          { id: 'suscripciones', nombre: 'Suscripciones', color: 'series-2', valores: acumular(meses.map((m) => m.subscriptions)) },
+          { id: 'pagadas', nombre: 'Pagadas', color: 'series-2', valores: acumular(meses.map((m) => m.paid_subscriptions)) },
         ]}
         unidad="NUMERO"
         forma="area"
@@ -73,7 +73,7 @@ export function AdminPlatformChart({ monthly }: { monthly: AdminDashboardMetrics
           <Lectura
             titulo="Conversión a suscripción"
             valor={lectura.conversion === null ? '—' : formatValor(lectura.conversion, 'PORCENTAJE')}
-            detalle={`${lectura.suscripcionesPeriodo} ${lectura.suscripcionesPeriodo === 1 ? 'suscripción' : 'suscripciones'} por ${lectura.registrosPeriodo} ${lectura.registrosPeriodo === 1 ? 'cuenta nueva' : 'cuentas nuevas'}`}
+            detalle={`${lectura.conversionesPeriodo} pagos confirmados en los primeros 30 días de ${lectura.registrosPeriodo} cuentas Empresa con cohorte madura; periodo: ${lectura.pagadasPeriodo} pagadas, ${lectura.pruebasPeriodo} pruebas y ${lectura.simuladasPeriodo} simuladas`}
           />
           <Lectura
             titulo="Mes con más cuentas nuevas"

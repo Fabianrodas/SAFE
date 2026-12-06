@@ -47,6 +47,7 @@ Las casillas reflejan el estado actual: una casilla marcada significa que todos 
 | 2026-12-06 | `SAFE-16` · En curso (puerta backend pendiente) | Frontend completo: 689 pruebas, TypeScript, build y OpenAPI aprobados; lint global sin errores. `backend/check.py` en `safe_test`: 873 pruebas aprobadas y 23 fallidas; `ruff check`, `ruff format` y mypy en rojo (12 errores mypy); `compileall`, `alembic heads/current` aprobados; head `0052_public_contact_requests`. Los fallos globales están en migraciones previas y el inventario de rutas de contacto; no usar `safe_dev`. | Corregir o delimitar los fallos previos de migración/rutas y repetir `backend/check.py`; mantener SAFE-16 abierto hasta que la puerta completa quede verde. |
 | 2026-12-06 | `SAFE-21` · Verificado | `safe_test`: 19 pruebas API de catálogo, entitlements, prueba, suscripción previa, cancelación, expiración, checkout, renovación y métodos de pago aprobadas. Frontend: 689 pruebas, TypeScript, lint focalizado sin avisos, OpenAPI y build aprobados. Se alinean Mi plan, Configuración, historial, administración, cambio de plan y métodos de pago para estados simulado, real, sin suscripción y error; una respuesta de sesión anterior no reemplaza la cuenta actual. `SAFE-Plan: SAFE-21`. | Iniciar `SAFE-23`. |
 | 2026-12-06 | `SAFE-23` · Verificado | Catálogo maestro persistente con MFA/CSRF, auditoría, código inmutable, conflictos ante referencias/revisiones obsoletas y lecturas de Empresa/Marketplace después de recargar. Integración `test_admin_master_catalog.py`: 1 aprobada en `safe_test`; pantalla: 20 pruebas; frontend: 692 pruebas, TypeScript, OpenAPI y build aprobados; Ruff focalizado limpio. Mypy focalizado sigue señalando dos errores preexistentes fuera del módulo nuevo (`professional_applications/lifecycle.py` y `admin.py`). `SAFE-Plan: SAFE-23`. | Iniciar `SAFE-24`; SAFE-16 sigue abierto. |
+| 2026-12-06 | `SAFE-24` · Verificado | `safe_test`: 14 integraciones de métricas y planes; cohorte sintética de 10 cuentas Empresa (2 pagos reales, 1 prueba, 1 simulada), ventana de 30 días y destino de cambio de plan; frontend: 694 pruebas, TypeScript, OpenAPI, build y lint focalizado aprobados; Ruff focalizado limpio. El dashboard reporta pagos confirmados por mes, convierte sobre la misma cohorte elegible y separa prueba/simulación; planes cuentan cuentas únicas, vigentes, prueba, programadas e historial, filtran disponibilidad efectiva y conservan centavos. `SAFE-Plan: SAFE-24`. | SAFE-16 continúa abierto; SAFE-27 depende de cerrarlo. |
 
 ### Comprobaciones comunes
 
@@ -510,7 +511,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-24. Hacer medibles el dashboard y los planes de Administración
 
-- [ ] Asegurar que las cifras responden al periodo y a la pregunta indicada.
+- [x] Asegurar que las cifras responden al periodo y a la pregunta indicada.
 
 **Hallazgos.** Conversión a suscripción divide poblaciones distintas, incluye pruebas y recorta el porcentaje. El agregado de planes puede duplicar usuarios al contar suscripciones históricas o futuras. Se cuentan planes retirados como disponibles y la UI redondea precios con centavos. En el dashboard algunos errores producen resultados parciales o ceros.
 

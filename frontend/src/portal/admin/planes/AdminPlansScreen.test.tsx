@@ -36,12 +36,15 @@ const plan: AdminPlanDto = {
   id: 'plan-1', codigo: 'ANALITICA', nombre: 'Plan Analitica', descripcion: 'Plan real de API',
   precio_mensual: '39.00', moneda: 'USD', dias_prueba: 7, nivel_soporte: 'GENERAL',
   renovacion_automatica_default: true, orden_visualizacion: 4, activo: true,
-  disponible_venta: false, updated_at: '2026-10-02T12:00:00Z', users: 3,
-  suscripciones_protegidas: 2, pagos_pendientes: 0, modules: ['EMPRESAS', 'FINANZAS'],
+  disponible_venta: false, disponible_comercialmente: false, updated_at: '2026-10-02T12:00:00Z', users: 3,
+  suscripciones_protegidas: 2, current_users: 1, current_subscriptions: 1,
+  trial_users: 1, trial_subscriptions: 1, scheduled_users: 1, scheduled_subscriptions: 1,
+  historical_users: 0, pagos_pendientes: 0, modules: ['EMPRESAS', 'FINANZAS'],
   limits: { EMPRESAS: 2, SIMULACIONES_MENSUALES: 8, CONTACTOS_MENSUALES: 3, INFORMES_MENSUALES: 4 },
 }
 const catalog: AdminPlansCatalog = {
   items: [plan],
+  accounts_with_plan: 3,
   modules: [
     { codigo: 'EMPRESAS', nombre: 'Empresas', descripcion: 'Gestión empresarial' },
     { codigo: 'FINANZAS', nombre: 'Finanzas', descripcion: null },
@@ -70,12 +73,29 @@ describe('AdminPlansScreen', () => {
     renderScreen()
 
     expect(await screen.findByText(/Plan real de API/)).toBeVisible()
+    expect(screen.getByText(/39,00/)).toBeVisible()
+    expect(screen.getByText('No disponible para ventas')).toBeVisible()
+    expect(screen.getAllByRole('heading', { name: 'Planes disponibles' })[0]?.closest('article')).toHaveTextContent('0')
     expect(api.plans).toHaveBeenCalledTimes(1)
     expect(api.permissions).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Plan Esencial')).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Permisos por rol' }))
     expect(await screen.findByText('EMPRESAS_READ')).toBeVisible()
     expect(screen.queryByText('empresa.crear')).not.toBeInTheDocument()
+  })
+
+  it('shows unique accounts and breaks usage into current, trial, scheduled and history states', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+    const heading = await screen.findByRole('heading', { name: 'Cuentas con suscripción' })
+    const accountsKpi = heading.closest('article')
+    expect(heading).toBeVisible()
+    expect(accountsKpi).toHaveTextContent('3')
+    await user.click(screen.getByRole('tab', { name: 'Métricas por plan' }))
+    expect(screen.getByRole('columnheader', { name: 'Vigentes' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Pruebas' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Programadas' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Historial' })).toBeVisible()
   })
 
   it('shows a retry action when either catalog request fails', async () => {

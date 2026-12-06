@@ -10,7 +10,8 @@ _DASHBOARD_METRICS = text(
     WITH bounds AS (
         SELECT date_trunc(
             'month', timezone('America/Guayaquil', CURRENT_TIMESTAMP)
-        )::date AS current_month
+        )::date AS current_month,
+        CURRENT_TIMESTAMP - interval '30 days' AS mature_before
     ), months AS (
         SELECT generate_series(
             bounds.current_month - interval '11 months',
@@ -21,24 +22,73 @@ _DASHBOARD_METRICS = text(
     ), registration_counts AS (
         SELECT date_trunc(
             'month', timezone('America/Guayaquil', u.created_at)
-        )::date AS month, count(*)::integer AS registrations
+        )::date AS month,
+        count(*) FILTER (WHERE r.codigo IN ('EMPRESA','COLABORADOR'))::integer AS registrations,
+        count(*) FILTER (
+            WHERE r.codigo='EMPRESA' AND u.created_at <= (SELECT mature_before FROM bounds)
+        )::integer AS eligible_company_registrations
         FROM public.usuario AS u
         JOIN public.rol AS r ON r.rol_id=u.rol_id AND r.activo
         WHERE u.deleted_at IS NULL
           AND r.codigo IN ('EMPRESA','COLABORADOR')
           AND u.created_at >= (
-              SELECT current_month - interval '11 months'
-              FROM bounds
+              SELECT current_month - interval '11 months' FROM bounds
           ) AT TIME ZONE 'America/Guayaquil'
         GROUP BY 1
-    ), subscription_counts AS (
+    ), paid_subscription_counts AS (
+        SELECT date_trunc(
+            'month', timezone('America/Guayaquil', p.fecha_confirmacion)
+        )::date AS month, count(DISTINCT p.suscripcion_id)::integer AS subscriptions
+        FROM public.pago p
+        CROSS JOIN bounds
+        WHERE p.tipo_pago='SUSCRIPCION' AND p.estado='APROBADO'
+          AND p.proveedor<>'SAFE_MOCK' AND p.fecha_confirmacion IS NOT NULL
+          AND p.fecha_confirmacion >= (
+              bounds.current_month - interval '11 months'
+          ) AT TIME ZONE 'America/Guayaquil'
+        GROUP BY 1
+    ), simulated_subscription_counts AS (
+        SELECT date_trunc(
+            'month', timezone('America/Guayaquil', p.fecha_confirmacion)
+        )::date AS month, count(DISTINCT p.suscripcion_id)::integer AS subscriptions
+        FROM public.pago p
+        CROSS JOIN bounds
+        WHERE p.tipo_pago='SUSCRIPCION' AND p.estado='APROBADO'
+          AND p.proveedor='SAFE_MOCK' AND p.fecha_confirmacion IS NOT NULL
+          AND p.fecha_confirmacion >= (
+              bounds.current_month - interval '11 months'
+          ) AT TIME ZONE 'America/Guayaquil'
+        GROUP BY 1
+    ), trial_subscription_counts AS (
         SELECT date_trunc(
             'month', timezone('America/Guayaquil', s.created_at)
-        )::date AS month, count(*)::integer AS subscriptions
-        FROM public.suscripcion AS s
-        WHERE s.created_at >= (
-              SELECT current_month - interval '11 months'
-              FROM bounds
+        )::date AS month, count(DISTINCT s.suscripcion_id)::integer AS subscriptions
+        FROM public.suscripcion s
+        CROSS JOIN bounds
+        WHERE s.estado='PRUEBA'
+          AND s.created_at >= (
+              bounds.current_month - interval '11 months'
+          ) AT TIME ZONE 'America/Guayaquil'
+        GROUP BY 1
+    ), cohort_conversions AS (
+        SELECT date_trunc(
+            'month', timezone('America/Guayaquil', u.created_at)
+        )::date AS month,
+        count(DISTINCT u.usuario_id)::integer AS paid_conversions
+        FROM public.usuario u
+        JOIN public.rol r ON r.rol_id=u.rol_id AND r.codigo='EMPRESA' AND r.activo
+        JOIN public.suscripcion s ON s.usuario_id=u.usuario_id
+        JOIN public.pago p ON p.suscripcion_id=s.suscripcion_id
+        CROSS JOIN bounds
+        WHERE u.deleted_at IS NULL
+          AND u.created_at <= bounds.mature_before
+          AND p.tipo_pago='SUSCRIPCION' AND p.estado='APROBADO'
+          AND p.proveedor<>'SAFE_MOCK'
+          AND p.fecha_confirmacion >= u.created_at
+          AND p.fecha_confirmacion < u.created_at + interval '30 days'
+          AND p.fecha_confirmacion <= CURRENT_TIMESTAMP
+          AND u.created_at >= (
+              bounds.current_month - interval '11 months'
           ) AT TIME ZONE 'America/Guayaquil'
         GROUP BY 1
     )
@@ -54,10 +104,28 @@ _DASHBOARD_METRICS = text(
         (
             SELECT count(*)::integer
             FROM public.suscripcion AS s
-            WHERE s.estado IN ('PRUEBA','ACTIVA')
+            WHERE s.estado='ACTIVA'
               AND s.fecha_inicio <= CURRENT_DATE
               AND (s.fecha_fin IS NULL OR s.fecha_fin >= CURRENT_DATE)
+              AND EXISTS (
+                  SELECT 1 FROM public.pago p WHERE p.suscripcion_id=s.suscripcion_id
+                    AND p.tipo_pago='SUSCRIPCION' AND p.estado='APROBADO'
+                    AND p.proveedor<>'SAFE_MOCK'
+              )
         ) AS active_subscriptions,
+        (
+            SELECT count(*)::integer FROM public.suscripcion s
+            WHERE s.estado='PRUEBA' AND s.fecha_inicio<=CURRENT_DATE
+              AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE)
+        ) AS trial_subscriptions,
+        (
+            SELECT count(DISTINCT s.suscripcion_id)::integer
+            FROM public.suscripcion s JOIN public.pago p USING (suscripcion_id)
+            WHERE s.estado='ACTIVA' AND s.fecha_inicio<=CURRENT_DATE
+              AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE)
+              AND p.tipo_pago='SUSCRIPCION' AND p.estado='APROBADO'
+              AND p.proveedor='SAFE_MOCK'
+        ) AS simulated_subscriptions,
         (
             SELECT count(*)::integer
             FROM public.colaborador AS c
@@ -71,14 +139,23 @@ _DASHBOARD_METRICS = text(
                 jsonb_build_object(
                     'month', to_char(months.month, 'YYYY-MM'),
                     'registrations', coalesce(registration_counts.registrations, 0),
-                    'subscriptions', coalesce(subscription_counts.subscriptions, 0)
+                    'eligible_company_registrations',
+                    coalesce(registration_counts.eligible_company_registrations, 0),
+                    'paid_conversions', coalesce(cohort_conversions.paid_conversions, 0),
+                    'paid_subscriptions', coalesce(paid_subscription_counts.subscriptions, 0),
+                    'trial_subscriptions', coalesce(trial_subscription_counts.subscriptions, 0),
+                    'simulated_subscriptions',
+                    coalesce(simulated_subscription_counts.subscriptions, 0)
                 ) ORDER BY months.month
             ),
             '[]'::jsonb
         ) AS monthly
     FROM months
     LEFT JOIN registration_counts USING (month)
-    LEFT JOIN subscription_counts USING (month)
+    LEFT JOIN paid_subscription_counts USING (month)
+    LEFT JOIN trial_subscription_counts USING (month)
+    LEFT JOIN simulated_subscription_counts USING (month)
+    LEFT JOIN cohort_conversions USING (month)
     """
 )
 
@@ -92,6 +169,8 @@ async def get_admin_dashboard_metrics(session: AsyncSession) -> dict[str, Any]:
             "active_users": int(row["active_users"]),
             "registered_companies": int(row["registered_companies"]),
             "active_subscriptions": int(row["active_subscriptions"]),
+            "trial_subscriptions": int(row["trial_subscriptions"]),
+            "simulated_subscriptions": int(row["simulated_subscriptions"]),
             "validated_professionals": int(row["validated_professionals"]),
         },
         "monthly": row["monthly"],

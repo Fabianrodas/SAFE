@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.modules.admin.plans import list_admin_plans
 from tests.conftest import api_client
 from tests.integration.api.test_admin_authorization import (
     MFA_KEY,
@@ -43,6 +44,66 @@ _PLAN_PAYLOAD = {
         "INFORMES_MENSUALES": 4,
     },
 }
+
+
+@pytest.mark.asyncio
+async def test_plan_usage_separates_current_trials_scheduled_and_history(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    del migrated_database
+    current_id = await db_session.scalar(
+        text("SELECT plan_id FROM public.plan WHERE codigo='ESENCIAL'")
+    )
+    scheduled_id = await db_session.scalar(
+        text("SELECT plan_id FROM public.plan WHERE codigo='CORPORATIVO'")
+    )
+    accounts: list[UUID] = []
+    try:
+        current_user, _ = await create_user(db_session, role_code="EMPRESA")
+        trial_user, _ = await create_user(db_session, role_code="EMPRESA")
+        historical_user, _ = await create_user(db_session, role_code="EMPRESA")
+        accounts.extend((current_user, trial_user, historical_user))
+        await db_session.execute(
+            text(
+                "INSERT INTO public.suscripcion "
+                "(usuario_id,plan_id,estado,fecha_inicio,proximo_plan_id,"
+                "cambio_plan_efectivo_en,proxima_renovacion) "
+                "VALUES (:user,:plan,'ACTIVA',CURRENT_DATE,:next,CURRENT_DATE+30,CURRENT_DATE+30)"
+            ),
+            {"user": current_user, "plan": current_id, "next": scheduled_id},
+        )
+        await db_session.execute(
+            text(
+                "INSERT INTO public.suscripcion (usuario_id,plan_id,estado,fecha_inicio) "
+                "VALUES (:user,:plan,'PRUEBA',CURRENT_DATE)"
+            ),
+            {"user": trial_user, "plan": current_id},
+        )
+        await db_session.execute(
+            text(
+                "INSERT INTO public.suscripcion (usuario_id,plan_id,estado,fecha_inicio,fecha_fin) "
+                "VALUES (:user,:plan,'CANCELADA',CURRENT_DATE-90,CURRENT_DATE-60)"
+            ),
+            {"user": historical_user, "plan": current_id},
+        )
+        await db_session.commit()
+
+        catalog = await list_admin_plans(db_session)
+        current = next(item for item in catalog["items"] if item["codigo"] == "ESENCIAL")
+        scheduled = next(item for item in catalog["items"] if item["codigo"] == "CORPORATIVO")
+        assert catalog["accounts_with_plan"] == 3
+        assert current["users"] == 3
+        assert current["current_users"] == 1
+        assert current["current_subscriptions"] == 1
+        assert current["trial_users"] == 1
+        assert current["trial_subscriptions"] == 1
+        assert current["historical_users"] == 1
+        assert scheduled["scheduled_users"] == 1
+        assert scheduled["scheduled_subscriptions"] == 1
+    finally:
+        await db_session.rollback()
+        for user_id in accounts:
+            await cleanup_user(db_session, user_id)
 
 
 async def _admin_context(
@@ -141,6 +202,12 @@ async def test_admin_plan_catalog_and_roles_are_read_from_the_database(
         body = catalog.json()
         essential = next(item for item in body["items"] if item["codigo"] == "ESENCIAL")
         assert essential["disponible_venta"] is True
+        assert essential["disponible_comercialmente"] is True
+        assert essential["current_users"] == 0
+        assert essential["trial_subscriptions"] == 0
+        assert essential["scheduled_subscriptions"] == 0
+        assert essential["historical_users"] == 0
+        assert body["accounts_with_plan"] == 0
         assert set(essential["limits"]) == {
             "EMPRESAS",
             "SIMULACIONES_MENSUALES",

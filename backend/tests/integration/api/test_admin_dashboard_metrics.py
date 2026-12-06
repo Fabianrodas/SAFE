@@ -1,6 +1,7 @@
 """The Admin dashboard exposes bounded, aggregate-only platform metrics."""
 
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import pytest
 from sqlalchemy import text
@@ -44,7 +45,15 @@ class _SessionSpy:
 @pytest.mark.asyncio
 async def test_empty_aggregate_returns_four_zero_totals_and_twelve_zero_months() -> None:
     months = [
-        {"month": f"2026-{month:02d}", "registrations": 0, "subscriptions": 0}
+        {
+            "month": f"2026-{month:02d}",
+            "registrations": 0,
+            "eligible_company_registrations": 0,
+            "paid_conversions": 0,
+            "paid_subscriptions": 0,
+            "trial_subscriptions": 0,
+            "simulated_subscriptions": 0,
+        }
         for month in range(1, 13)
     ]
     session = _SessionSpy(
@@ -52,6 +61,8 @@ async def test_empty_aggregate_returns_four_zero_totals_and_twelve_zero_months()
             "active_users": 0,
             "registered_companies": 0,
             "active_subscriptions": 0,
+            "trial_subscriptions": 0,
+            "simulated_subscriptions": 0,
             "validated_professionals": 0,
             "monthly": months,
         }
@@ -63,6 +74,8 @@ async def test_empty_aggregate_returns_four_zero_totals_and_twelve_zero_months()
         "active_users": 0,
         "registered_companies": 0,
         "active_subscriptions": 0,
+        "trial_subscriptions": 0,
+        "simulated_subscriptions": 0,
         "validated_professionals": 0,
     }
     assert result["monthly"] == months
@@ -114,11 +127,14 @@ async def test_admin_dashboard_metrics_returns_twelve_empty_buckets(
             "active_users": 0,
             "registered_companies": 0,
             "active_subscriptions": 0,
+            "trial_subscriptions": 0,
+            "simulated_subscriptions": 0,
             "validated_professionals": 0,
         }
         assert len(payload["monthly"]) == 12
         assert all(
-            item["registrations"] == 0 and item["subscriptions"] == 0 for item in payload["monthly"]
+            item["registrations"] == 0 and item["paid_subscriptions"] == 0
+            for item in payload["monthly"]
         )
     finally:
         await cleanup_user(db_session, admin_id)
@@ -174,6 +190,20 @@ async def test_dashboard_metrics_are_aggregated_and_exclude_private_fields(
             "id": subscription_id,
         },
     )
+    await db_session.execute(
+        text(
+            "INSERT INTO public.pago (suscripcion_id,tipo_pago,monto,proveedor,"
+            "referencia_transaccion,estado,fecha_confirmacion) "
+            "VALUES (:subscription,'SUSCRIPCION',1,'SAFE_TEST_GATEWAY',:reference,"
+            "'APROBADO',:confirmed)"
+        ),
+        {
+            "subscription": subscription_id,
+            "reference": f"dashboard-{subscription_id}",
+            "confirmed": datetime.combine(month_start, datetime.min.time(), tzinfo=UTC)
+            + timedelta(hours=13),
+        },
+    )
     await db_session.commit()
 
     try:
@@ -188,12 +218,22 @@ async def test_dashboard_metrics_are_aggregated_and_exclude_private_fields(
             "active_users": 2,
             "registered_companies": 0,
             "active_subscriptions": 1,
+            "trial_subscriptions": 0,
+            "simulated_subscriptions": 0,
             "validated_professionals": 0,
         }
         assert len(payload["monthly"]) == 12
         current_month = month_start.strftime("%Y-%m")
         month = next(item for item in payload["monthly"] if item["month"] == current_month)
-        assert month == {"month": current_month, "registrations": 1, "subscriptions": 1}
+        assert month == {
+            "month": current_month,
+            "registrations": 1,
+            "eligible_company_registrations": 0,
+            "paid_conversions": 0,
+            "paid_subscriptions": 1,
+            "trial_subscriptions": 0,
+            "simulated_subscriptions": 0,
+        }
         previous_month_label = previous_month_start.strftime("%Y-%m")
         previous_month = next(
             item for item in payload["monthly"] if item["month"] == previous_month_label
@@ -201,10 +241,24 @@ async def test_dashboard_metrics_are_aggregated_and_exclude_private_fields(
         assert previous_month == {
             "month": previous_month_label,
             "registrations": 1,
-            "subscriptions": 0,
+            "eligible_company_registrations": 1,
+            "paid_conversions": 0,
+            "paid_subscriptions": 0,
+            "trial_subscriptions": 0,
+            "simulated_subscriptions": 0,
         }
         assert all(
-            set(item) == {"month", "registrations", "subscriptions"} for item in payload["monthly"]
+            set(item)
+            == {
+                "month",
+                "registrations",
+                "eligible_company_registrations",
+                "paid_conversions",
+                "paid_subscriptions",
+                "trial_subscriptions",
+                "simulated_subscriptions",
+            }
+            for item in payload["monthly"]
         )
         private_fields = {
             "nombres",
@@ -224,3 +278,68 @@ async def test_dashboard_metrics_are_aggregated_and_exclude_private_fields(
         await cleanup_user(db_session, user_id)
         await cleanup_user(db_session, previous_user_id)
         await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_conversion_uses_mature_company_cohort_and_separates_trials_and_simulation(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    del migrated_database
+    accounts: list[tuple[UUID, datetime]] = []
+    cohort_at = await db_session.scalar(
+        text("SELECT date_trunc('month',CURRENT_TIMESTAMP)-interval '2 months' +interval '1 day'")
+    )
+    plan_id = await db_session.scalar(
+        text("SELECT plan_id FROM public.plan WHERE codigo='CORPORATIVO'")
+    )
+    try:
+        for _ in range(10):
+            user_id, _ = await create_user(db_session, role_code="EMPRESA")
+            accounts.append((user_id, cohort_at))
+            await db_session.execute(
+                text("UPDATE public.usuario SET created_at=:created WHERE usuario_id=:id"),
+                {"created": cohort_at, "id": user_id},
+            )
+        for index, state in ((0, "ACTIVA"), (1, "ACTIVA"), (2, "PRUEBA"), (3, "ACTIVA")):
+            subscription_id = await db_session.scalar(
+                text(
+                    "INSERT INTO public.suscripcion (usuario_id,plan_id,estado,fecha_inicio) "
+                    "VALUES (:user,:plan,:state,CURRENT_DATE) RETURNING suscripcion_id"
+                ),
+                {"user": accounts[index][0], "plan": plan_id, "state": state},
+            )
+            await db_session.execute(
+                text("UPDATE public.suscripcion SET created_at=:created WHERE suscripcion_id=:id"),
+                {"created": cohort_at + timedelta(days=1), "id": subscription_id},
+            )
+            if index in (0, 1, 3):
+                provider = "SAFE_MOCK" if index == 3 else "SAFE_TEST_GATEWAY"
+                await db_session.execute(
+                    text(
+                        "INSERT INTO public.pago (suscripcion_id,tipo_pago,monto,proveedor,"
+                        "referencia_transaccion,estado,fecha_confirmacion) VALUES "
+                        "(:subscription,'SUSCRIPCION',12.50,:provider,:reference,'APROBADO',:confirmed)"
+                    ),
+                    {
+                        "subscription": subscription_id,
+                        "provider": provider,
+                        "reference": f"cohort-{subscription_id}",
+                        "confirmed": cohort_at + timedelta(days=10),
+                    },
+                )
+        await db_session.commit()
+
+        result = await get_admin_dashboard_metrics(db_session)
+        month = cohort_at.strftime("%Y-%m")
+        bucket = next(item for item in result["monthly"] if item["month"] == month)
+        assert bucket["eligible_company_registrations"] == 10
+        assert bucket["paid_conversions"] == 2
+        assert bucket["paid_subscriptions"] == 2
+        assert bucket["trial_subscriptions"] == 1
+        assert bucket["simulated_subscriptions"] == 1
+        assert result["totals"]["active_subscriptions"] == 2
+        assert result["totals"]["trial_subscriptions"] == 1
+        assert result["totals"]["simulated_subscriptions"] == 1
+    finally:
+        for user_id, _ in accounts:
+            await cleanup_user(db_session, user_id)

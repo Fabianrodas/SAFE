@@ -39,7 +39,7 @@ export function AdminDashboardScreen() {
   }, [attempt])
 
   const registros = metrics?.monthly.map((m) => m.registrations) ?? []
-  const suscripciones = metrics?.monthly.map((m) => m.subscriptions) ?? []
+  const suscripciones = metrics?.monthly.map((m) => m.paid_subscriptions) ?? []
   const registrosMes = registros[registros.length - 1]
   const suscripcionesMes = suscripciones[suscripciones.length - 1]
 
@@ -101,7 +101,7 @@ export function AdminDashboardScreen() {
           cargando={status === 'loading'}
         />
         <KpiTile
-          titulo="Suscripciones vigentes"
+          titulo="Suscripciones pagadas vigentes"
           ayudaTema="Suscripciones vigentes"
           ayudaTexto={AYUDA.suscripciones}
           valor={metrics?.totals.active_subscriptions ?? null}

@@ -9,7 +9,7 @@ type Mes = AdminDashboardMetrics['monthly'][number]
  */
 export function mesesVisibles(monthly: Mes[], rango: number): Mes[] {
   const recientes = monthly.slice(-rango)
-  const primero = recientes.findIndex((m) => m.registrations > 0 || m.subscriptions > 0)
+  const primero = recientes.findIndex((m) => m.registrations > 0 || m.paid_subscriptions > 0 || m.trial_subscriptions > 0 || m.simulated_subscriptions > 0)
   const desde = primero === -1 ? recientes.length - 2 : Math.min(primero - 1, recientes.length - 2)
   return recientes.slice(Math.max(0, desde))
 }
@@ -26,8 +26,11 @@ export type LecturaResumen = {
   /** Diferencia de registros contra el mes anterior; null si no hay mes anterior. */
   deltaRegistros: number | null
   registrosPeriodo: number
-  suscripcionesPeriodo: number
-  /** Suscripciones por cada registro del periodo (0–1); null sin registros. */
+  conversionesPeriodo: number
+  pagadasPeriodo: number
+  pruebasPeriodo: number
+  simuladasPeriodo: number
+  /** Conversión pagada por cuenta Empresa de la misma cohorte madura. */
   conversion: number | null
   /** Mes con más registros; null si no hubo registros. */
   mejorMes: Mes | null
@@ -37,16 +40,19 @@ export type LecturaResumen = {
 export function lecturaResumen(meses: Mes[]): LecturaResumen {
   const ultimo = meses[meses.length - 1]
   const anterior = meses[meses.length - 2]
-  const registrosPeriodo = meses.reduce((s, m) => s + m.registrations, 0)
-  const suscripcionesPeriodo = meses.reduce((s, m) => s + m.subscriptions, 0)
+  const registrosPeriodo = meses.reduce((s, m) => s + m.eligible_company_registrations, 0)
+  const suscripcionesPeriodo = meses.reduce((s, m) => s + m.paid_conversions, 0)
   const mejor = meses.reduce<Mes | null>((a, m) => (m.registrations > (a?.registrations ?? 0) ? m : a), null)
   return {
     registrosMes: ultimo?.registrations ?? 0,
-    suscripcionesMes: ultimo?.subscriptions ?? 0,
+    suscripcionesMes: ultimo?.paid_subscriptions ?? 0,
     deltaRegistros: ultimo && anterior ? ultimo.registrations - anterior.registrations : null,
     registrosPeriodo,
-    suscripcionesPeriodo,
-    conversion: registrosPeriodo > 0 ? Math.min(1, suscripcionesPeriodo / registrosPeriodo) : null,
+    conversionesPeriodo: suscripcionesPeriodo,
+    pagadasPeriodo: meses.reduce((s, m) => s + m.paid_subscriptions, 0),
+    pruebasPeriodo: meses.reduce((s, m) => s + m.trial_subscriptions, 0),
+    simuladasPeriodo: meses.reduce((s, m) => s + m.simulated_subscriptions, 0),
+    conversion: registrosPeriodo > 0 ? suscripcionesPeriodo / registrosPeriodo : null,
     mejorMes: mejor,
   }
 }

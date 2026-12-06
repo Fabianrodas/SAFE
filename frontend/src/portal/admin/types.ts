@@ -143,9 +143,17 @@ export interface PlanRecord extends EntityRecord {
   orden_visualizacion: number
   activo: boolean
   disponible_venta: boolean
+  disponible_comercialmente: boolean
   updated_at: string
   users: number
   suscripciones_protegidas: number
+  current_users: number
+  current_subscriptions: number
+  trial_users: number
+  trial_subscriptions: number
+  scheduled_users: number
+  scheduled_subscriptions: number
+  historical_users: number
   pagos_pendientes: number
   modules: string[]
   limits: Record<string, number>
@@ -266,7 +274,15 @@ export interface AdminData {
   admin: AdminUser
   dashboard: {
     metrics: Array<{ id: string; label: string; value: number; delta: string; note: string; icon: string }>
-    monthly: Array<{ month: string; registrations: number; subscriptions: number }>
+    monthly: Array<{
+      month: string
+      registrations: number
+      eligible_company_registrations: number
+      paid_conversions: number
+      paid_subscriptions: number
+      trial_subscriptions: number
+      simulated_subscriptions: number
+    }>
   }
   users: UserRecord[]
   companies: CompanyRecord[]

@@ -2136,8 +2136,8 @@ describe('public SAFE API client', () => {
 
   it('loads typed aggregate dashboard metrics from the admin endpoint', async () => {
     const payload = {
-      totals: { active_users: 4, registered_companies: 2, active_subscriptions: 1, validated_professionals: 3 },
-      monthly: [{ month: '2025-11', registrations: 1, subscriptions: 0 }],
+      totals: { active_users: 4, registered_companies: 2, active_subscriptions: 1, trial_subscriptions: 0, simulated_subscriptions: 0, validated_professionals: 3 },
+      monthly: [{ month: '2025-11', registrations: 1, eligible_company_registrations: 1, paid_conversions: 0, paid_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0 }],
     }
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)

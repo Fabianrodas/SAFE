@@ -3,7 +3,7 @@ export function formatNumber(value: number): string {
 }
 
 export function formatMoney(value: number, currency = 'USD'): string {
-  return new Intl.NumberFormat('es-EC', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value)
+  return new Intl.NumberFormat('es-EC', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 }
 
 export function formatDate(value: string | number | Date | null | undefined, withTime = false): string {

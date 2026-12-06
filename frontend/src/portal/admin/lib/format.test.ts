@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate } from './format'
+import { formatDate, formatMoney } from './format'
+
+describe('formatMoney', () => {
+  it('preserves cents in administrative prices', () => {
+    expect(formatMoney(12.5, 'USD')).toMatch(/12[,.]50/)
+  })
+})
 
 describe('formatDate', () => {
   it('preserves database dates without shifting them across time zones', () => {

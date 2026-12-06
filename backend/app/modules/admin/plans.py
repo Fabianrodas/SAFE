@@ -70,6 +70,44 @@ _PLAN_USAGE = text(
           OR (s.proximo_plan_id=p.plan_id AND s.estado IN ('PRUEBA','ACTIVA')
               AND s.fecha_inicio<=CURRENT_DATE
               AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE))) AS protected_subscriptions,
+      (SELECT count(DISTINCT s.usuario_id) FROM public.suscripcion s
+       WHERE s.plan_id=p.plan_id AND s.estado='ACTIVA' AND s.fecha_inicio<=CURRENT_DATE
+         AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE)) AS current_users,
+      (SELECT count(DISTINCT s.suscripcion_id) FROM public.suscripcion s
+       WHERE s.plan_id=p.plan_id AND s.estado='ACTIVA' AND s.fecha_inicio<=CURRENT_DATE
+         AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE)) AS current_subscriptions,
+      (SELECT count(DISTINCT s.usuario_id) FROM public.suscripcion s
+       WHERE s.plan_id=p.plan_id AND s.estado='PRUEBA' AND s.fecha_inicio<=CURRENT_DATE
+         AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE)) AS trial_users,
+      (SELECT count(DISTINCT s.suscripcion_id) FROM public.suscripcion s
+       WHERE s.plan_id=p.plan_id AND s.estado='PRUEBA' AND s.fecha_inicio<=CURRENT_DATE
+         AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE)) AS trial_subscriptions,
+      (SELECT count(DISTINCT s.usuario_id) FROM public.suscripcion s
+       WHERE s.proximo_plan_id=p.plan_id AND s.estado IN ('PRUEBA','ACTIVA')
+         AND s.fecha_inicio<=CURRENT_DATE AND s.cambio_plan_efectivo_en>CURRENT_DATE
+         AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE)) AS scheduled_users,
+      (SELECT count(DISTINCT s.suscripcion_id) FROM public.suscripcion s
+       WHERE s.proximo_plan_id=p.plan_id AND s.estado IN ('PRUEBA','ACTIVA')
+         AND s.fecha_inicio<=CURRENT_DATE AND s.cambio_plan_efectivo_en>CURRENT_DATE
+         AND (s.fecha_fin IS NULL OR s.fecha_fin>=CURRENT_DATE)) AS scheduled_subscriptions,
+      (SELECT count(DISTINCT s.usuario_id) FROM public.suscripcion s
+       WHERE (s.plan_id=p.plan_id OR s.proximo_plan_id=p.plan_id OR EXISTS (
+         SELECT 1 FROM public.pago history_payment
+         WHERE history_payment.suscripcion_id=s.suscripcion_id
+           AND history_payment.plan_id=p.plan_id
+       ))
+       AND NOT EXISTS (SELECT 1 FROM public.suscripcion current_sub
+         WHERE current_sub.usuario_id=s.usuario_id AND current_sub.plan_id=p.plan_id
+           AND current_sub.estado IN ('ACTIVA','PRUEBA')
+           AND current_sub.fecha_inicio<=CURRENT_DATE
+           AND (current_sub.fecha_fin IS NULL OR current_sub.fecha_fin>=CURRENT_DATE))
+       AND NOT EXISTS (SELECT 1 FROM public.suscripcion scheduled_sub
+         WHERE scheduled_sub.usuario_id=s.usuario_id AND scheduled_sub.proximo_plan_id=p.plan_id
+           AND scheduled_sub.estado IN ('PRUEBA','ACTIVA')
+           AND scheduled_sub.cambio_plan_efectivo_en>CURRENT_DATE
+           AND scheduled_sub.fecha_inicio<=CURRENT_DATE
+           AND (scheduled_sub.fecha_fin IS NULL OR scheduled_sub.fecha_fin>=CURRENT_DATE)))
+         AS historical_users,
       (SELECT count(*) FROM public.pago payment
        WHERE payment.plan_id=p.plan_id AND payment.tipo_pago='SUSCRIPCION'
          AND payment.estado='PENDIENTE') AS pending_payments
@@ -212,9 +250,17 @@ async def _load_aggregate(session: AsyncSession, plan_id: UUID) -> dict[str, obj
         "orden_visualizacion": int(row["orden_visualizacion"]),
         "activo": bool(row["activo"]),
         "disponible_venta": bool(row["disponible_venta"]),
+        "disponible_comercialmente": bool(row["activo"] and row["disponible_venta"]),
         "updated_at": row["updated_at"],
         "users": int(usage["users"]),
         "suscripciones_protegidas": int(usage["protected_subscriptions"]),
+        "current_users": int(usage["current_users"]),
+        "current_subscriptions": int(usage["current_subscriptions"]),
+        "trial_users": int(usage["trial_users"]),
+        "trial_subscriptions": int(usage["trial_subscriptions"]),
+        "scheduled_users": int(usage["scheduled_users"]),
+        "scheduled_subscriptions": int(usage["scheduled_subscriptions"]),
+        "historical_users": int(usage["historical_users"]),
         "pagos_pendientes": int(usage["pending_payments"]),
         "modules": modules,
         "limits": {str(code): int(value) for code, value in limit_rows},
@@ -248,7 +294,10 @@ async def list_admin_plans(session: AsyncSession) -> dict[str, object]:
     for row in rows:
         items.append(await _load_aggregate(session, row["plan_id"]))
     modules = [dict(row) for row in (await session.execute(_LIST_MODULES)).mappings().all()]
-    return {"items": items, "modules": modules}
+    accounts_with_plan = int(
+        await session.scalar(text("SELECT count(DISTINCT usuario_id) FROM public.suscripcion")) or 0
+    )
+    return {"items": items, "modules": modules, "accounts_with_plan": accounts_with_plan}
 
 
 async def list_role_permissions(session: AsyncSession) -> dict[str, object]:

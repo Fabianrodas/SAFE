@@ -22,13 +22,17 @@ vi.mock('@/portal/admin/security/AdminSecurityAlertsContext', () => ({
 }))
 
 const metrics = {
-  totals: { active_users: 7, registered_companies: 4, active_subscriptions: 2, validated_professionals: 3 },
+  totals: { active_users: 7, registered_companies: 4, active_subscriptions: 2, trial_subscriptions: 1, simulated_subscriptions: 1, validated_professionals: 3 },
   monthly: Array.from({ length: 12 }, (_, index) => {
     const date = new Date(Date.UTC(2025, 7 + index, 1))
     return {
       month: `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`,
       registrations: index === 0 ? 5 : 0,
-      subscriptions: index === 11 ? 2 : 0,
+      eligible_company_registrations: index === 0 ? 5 : 0,
+      paid_conversions: index === 0 ? 2 : 0,
+      paid_subscriptions: index === 11 ? 2 : 0,
+      trial_subscriptions: 0,
+      simulated_subscriptions: 0,
     }
   }),
 }
@@ -69,7 +73,8 @@ describe('AdminDashboardScreen aggregate metrics', () => {
     expect(await screen.findByText('7')).toBeVisible()
     const tarjeta = (titulo: string) => screen.getByRole('heading', { name: titulo }).closest('a, article')
     expect(tarjeta('Empresas registradas')).toHaveTextContent('Empresas registradas4')
-    expect(tarjeta('Suscripciones vigentes')).toHaveTextContent('Suscripciones vigentes2')
+    expect(tarjeta('Suscripciones pagadas vigentes')).toHaveTextContent('Suscripciones pagadas vigentes2')
+    expect(screen.getByText(/pagos confirmados en los primeros 30 días/i)).toHaveTextContent('2 pagadas, 0 pruebas y 0 simuladas')
     expect(tarjeta('Profesionales validados')).toHaveTextContent('Profesionales validados3')
     expect(screen.queryByText('1,248')).not.toBeInTheDocument()
     expect(screen.queryByText('+12% vs. mes anterior')).not.toBeInTheDocument()
@@ -79,8 +84,8 @@ describe('AdminDashboardScreen aggregate metrics', () => {
 
   it('renders zero totals and zero values for every month', async () => {
     vi.mocked(getAdminDashboardMetrics).mockResolvedValue({
-      totals: { active_users: 0, registered_companies: 0, active_subscriptions: 0, validated_professionals: 0 },
-      monthly: metrics.monthly.map((item) => ({ ...item, registrations: 0, subscriptions: 0 })),
+      totals: { active_users: 0, registered_companies: 0, active_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0, validated_professionals: 0 },
+      monthly: metrics.monthly.map((item) => ({ ...item, registrations: 0, eligible_company_registrations: 0, paid_conversions: 0, paid_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0 })),
     })
     renderScreen()
 
@@ -119,9 +124,9 @@ describe('lecturas del resumen', () => {
   it('acumula y resume el periodo', () => {
     expect(acumular([1, 0, 3])).toEqual([1, 1, 4])
     const meses = [
-      { month: '2026-09', registrations: 0, subscriptions: 0 },
-      { month: '2026-10', registrations: 1, subscriptions: 0 },
-      { month: '2026-11', registrations: 4, subscriptions: 2 },
+      { month: '2026-09', registrations: 0, eligible_company_registrations: 0, paid_conversions: 0, paid_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0 },
+      { month: '2026-10', registrations: 1, eligible_company_registrations: 1, paid_conversions: 0, paid_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0 },
+      { month: '2026-11', registrations: 4, eligible_company_registrations: 4, paid_conversions: 2, paid_subscriptions: 2, trial_subscriptions: 1, simulated_subscriptions: 1 },
     ]
     expect(lecturaResumen(meses)).toMatchObject({ registrosMes: 4, deltaRegistros: 3, conversion: 0.4, mejorMes: meses[2] })
     expect(lecturaResumen([meses[0]]).conversion).toBeNull()
@@ -130,7 +135,7 @@ describe('lecturas del resumen', () => {
 
 describe('mesesVisibles', () => {
   it('quita los meses vacíos del inicio y deja al menos dos', () => {
-    const mes = (month: string, registrations = 0) => ({ month, registrations, subscriptions: 0 })
+    const mes = (month: string, registrations = 0) => ({ month, registrations, eligible_company_registrations: 0, paid_conversions: 0, paid_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0 })
     const datos = [mes('2026-01'), mes('2026-02'), mes('2026-03', 4), mes('2026-04')]
     // Un mes en cero antes del primer movimiento, para que la curva acumulada arranque en cero.
     expect(mesesVisibles(datos, 12).map((m) => m.month)).toEqual(['2026-02', '2026-03', '2026-04'])
