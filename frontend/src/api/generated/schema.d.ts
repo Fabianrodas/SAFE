@@ -2681,6 +2681,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/contact-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar una consulta del formulario público de contacto */
+        post: operations["create_public_contact_request_api_v1_public_contact_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/plans": {
         parameters: {
             query?: never;
@@ -6535,6 +6552,58 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * PublicContactInput
+         * @description Public request with explicit consent tied to the current privacy notice.
+         */
+        PublicContactInput: {
+            /** Apellidos */
+            apellidos: string;
+            /**
+             * Consentimiento Privacidad
+             * @constant
+             */
+            consentimiento_privacidad: true;
+            /** Correo */
+            correo: string;
+            /**
+             * Documento Privacidad Id
+             * Format: uuid
+             */
+            documento_privacidad_id: string;
+            /** Empresa */
+            empresa: string;
+            /** Intereses */
+            intereses?: ("Declaraciones del SRI" | "Contabilidad y libros contables" | "Facturación electrónica" | "Nómina y roles de pago" | "Reportes e indicadores financieros" | "Simulador tributario" | "Asesoría legal y contable" | "Otro")[];
+            /** Mensaje */
+            mensaje?: string | null;
+            /** Nombres */
+            nombres: string;
+        };
+        /** PublicContactReceipt */
+        PublicContactReceipt: {
+            /**
+             * Correo Notificado
+             * @default false
+             * @constant
+             */
+            correo_notificado: false;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "RECIBIDA" | "EN_REVISION" | "CONTACTADA" | "CERRADA";
+            /**
+             * Recibida En
+             * Format: date-time
+             */
+            recibida_en: string;
+            /**
+             * Solicitud Id
+             * Format: uuid
+             */
+            solicitud_id: string;
         };
         /** ReadinessResponse */
         ReadinessResponse: {
@@ -12572,6 +12641,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfessionalApplicationResponse"];
+                };
+            };
+        };
+    };
+    create_public_contact_request_api_v1_public_contact_requests_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicContactInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicContactReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

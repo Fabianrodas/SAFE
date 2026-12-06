@@ -25,9 +25,21 @@ import { useCountUp } from '@/hooks/useCountUp'
 import { cn } from '@/lib/utils'
 import { comparativa, planesFaqs } from '@/lib/plans-data'
 import { usePlanCatalog } from '@/portal/plan/usePlanCatalog'
-import type { PlanView } from '@/portal/plan/usePlanCatalog'
+import type { PlanCatalogView } from '@/portal/plan/usePlanCatalog'
 
-function PlanCard({ p, i, inView }: { p: PlanView; i: number; inView: boolean }) {
+function PlanCard({
+  p,
+  i,
+  inView,
+  onContratarPlan,
+  actionLabel,
+}: {
+  p: PlanCatalogView
+  i: number
+  inView: boolean
+  onContratarPlan?: (planCode: string) => void
+  actionLabel?: string
+}) {
   const price = useCountUp(p.precio, inView, 900)
 
   return (
@@ -95,15 +107,23 @@ function PlanCard({ p, i, inView }: { p: PlanView; i: number; inView: boolean })
             'bg-navy-100 text-navy-900 shadow-[0_10px_28px_-10px_oklch(0.28_0.076_253.5/0.5)] hover:bg-white',
         )}
         variant={p.destacado ? 'default' : 'outline'}
+        disabled={!onContratarPlan}
+        onClick={() => onContratarPlan?.(p.codigo)}
       >
-        Contratar {p.nombre}
+        {actionLabel ?? `Contratar ${p.nombre}`}
         <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-[var(--ease-expo-out)] group-hover/btn:translate-x-0.5" />
       </Button>
     </article>
   )
 }
 
-function PlanCards({ serverPlans, loading, error }: { serverPlans: PlanView[]; loading: boolean; error: boolean }) {
+function PlanCards({ serverPlans, loading, error, onContratarPlan, actionLabel }: {
+  serverPlans: PlanCatalogView[]
+  loading: boolean
+  error: boolean
+  onContratarPlan?: (planCode: string) => void
+  actionLabel?: string
+}) {
   const { ref, inView } = useReveal<HTMLDivElement>()
 
   return (
@@ -111,7 +131,7 @@ function PlanCards({ serverPlans, loading, error }: { serverPlans: PlanView[]; l
       <div className="mx-auto max-w-6xl px-6 sm:px-8">
         <div ref={ref} className="grid gap-5 lg:grid-cols-3">
           {(loading ? [] : serverPlans).map((p, i) => (
-            <PlanCard key={p.nombre} p={p} i={i} inView={inView} />
+            <PlanCard key={p.nombre} p={p} i={i} inView={inView} onContratarPlan={onContratarPlan} actionLabel={actionLabel} />
           ))}
         </div>
         {error && <p role="status" className="mt-6 text-center text-sm text-rose-700">No pudimos cargar los planes. Actualiza la página para intentar de nuevo.</p>}
@@ -138,7 +158,7 @@ const columnas = [
   { key: 'corporativo', nombre: 'Corporativo', destacado: false },
 ] as const
 
-function ComparisonTable({ serverPlans }: { serverPlans: PlanView[] }) {
+function ComparisonTable({ serverPlans }: { serverPlans: PlanCatalogView[] }) {
   const { ref, inView } = useReveal<HTMLDivElement>()
 
   return (
@@ -279,7 +299,13 @@ function PlansFaq() {
   )
 }
 
-export function PlanesPage() {
+export function PlanesPage({
+  onContratarPlan,
+  actionLabel,
+}: {
+  onContratarPlan?: (planCode: string) => void
+  actionLabel?: string
+}) {
   const { planes: serverPlans, loading, error } = usePlanCatalog()
   return (
     <>
@@ -289,7 +315,7 @@ export function PlanesPage() {
         texto="Todos los planes incluyen tu dashboard, tu calendario tributario y tu histórico financiero. Sin permanencia."
       />
       <div className="view-tint relative">
-        <PlanCards serverPlans={serverPlans} loading={loading} error={error} />
+        <PlanCards serverPlans={serverPlans} loading={loading} error={error} onContratarPlan={onContratarPlan} actionLabel={actionLabel} />
         <ComparisonTable serverPlans={serverPlans} />
         <PlansFaq />
       </div>

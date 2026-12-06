@@ -5,11 +5,12 @@ import { simulateCompanyCheckout, type CompanyOnboardingPlanCode } from '@/api/p
 import { useAuth } from '@/auth/AuthContext'
 import { Dialog } from '@/components/ui/dialog'
 import { PLANES_INICIO_MOCK } from './planes-mock'
+import { clearCompanyPlanIntent, getCompanyPlanIntent } from './planIntent'
 
 export function OnboardingPlanScreen() {
   const { updateUser } = useAuth()
   const navigate = useNavigate()
-  const [selected, setSelected] = useState<CompanyOnboardingPlanCode | null>(null)
+  const [selected, setSelected] = useState<CompanyOnboardingPlanCode | null>(() => getCompanyPlanIntent())
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -20,6 +21,7 @@ export function OnboardingPlanScreen() {
     setError('')
     try {
       await simulateCompanyCheckout(selected)
+      clearCompanyPlanIntent()
       updateUser({ onboardingState: 'PENDIENTE_EMPRESA', onboardingPlanCode: selected })
       navigate('/app/empresa/registrar', { replace: true })
     } catch (cause) {

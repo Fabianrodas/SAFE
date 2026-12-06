@@ -10960,6 +10960,123 @@
         "title": "ProfessionalApplicationResponse",
         "type": "object"
       },
+      "PublicContactInput": {
+        "additionalProperties": false,
+        "description": "Public request with explicit consent tied to the current privacy notice.",
+        "properties": {
+          "apellidos": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Apellidos",
+            "type": "string"
+          },
+          "consentimiento_privacidad": {
+            "const": true,
+            "title": "Consentimiento Privacidad",
+            "type": "boolean"
+          },
+          "correo": {
+            "maxLength": 254,
+            "minLength": 5,
+            "title": "Correo",
+            "type": "string"
+          },
+          "documento_privacidad_id": {
+            "format": "uuid",
+            "title": "Documento Privacidad Id",
+            "type": "string"
+          },
+          "empresa": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Empresa",
+            "type": "string"
+          },
+          "intereses": {
+            "items": {
+              "enum": [
+                "Declaraciones del SRI",
+                "Contabilidad y libros contables",
+                "Facturación electrónica",
+                "Nómina y roles de pago",
+                "Reportes e indicadores financieros",
+                "Simulador tributario",
+                "Asesoría legal y contable",
+                "Otro"
+              ],
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Intereses",
+            "type": "array"
+          },
+          "mensaje": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensaje"
+          },
+          "nombres": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nombres",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombres",
+          "apellidos",
+          "empresa",
+          "correo",
+          "documento_privacidad_id",
+          "consentimiento_privacidad"
+        ],
+        "title": "PublicContactInput",
+        "type": "object"
+      },
+      "PublicContactReceipt": {
+        "properties": {
+          "correo_notificado": {
+            "const": false,
+            "default": false,
+            "title": "Correo Notificado",
+            "type": "boolean"
+          },
+          "estado": {
+            "enum": [
+              "RECIBIDA",
+              "EN_REVISION",
+              "CONTACTADA",
+              "CERRADA"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "recibida_en": {
+            "format": "date-time",
+            "title": "Recibida En",
+            "type": "string"
+          },
+          "solicitud_id": {
+            "format": "uuid",
+            "title": "Solicitud Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "solicitud_id",
+          "estado",
+          "recibida_en"
+        ],
+        "title": "PublicContactReceipt",
+        "type": "object"
+      },
       "ReadinessResponse": {
         "properties": {
           "database": {
@@ -20699,6 +20816,59 @@
         "summary": "Enviar una postulación profesional con archivos privados validados",
         "tags": [
           "professional-applications"
+        ]
+      }
+    },
+    "/api/v1/public/contact-requests": {
+      "post": {
+        "operationId": "create_public_contact_request_api_v1_public_contact_requests_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicContactInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicContactReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrar una consulta del formulario público de contacto",
+        "tags": [
+          "public_contact"
         ]
       }
     },

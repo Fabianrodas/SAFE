@@ -106,10 +106,15 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
   await page.route('https://fonts.googleapis.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'text/css; charset=utf-8', body: '' }),
   )
+  await page.route('https://images.unsplash.com/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" />',
+  }))
 
   try {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/signup')
+    await page.goto('/signup?plan=CRECIMIENTO')
     await expect(page.getByRole('heading', { name: 'Crear cuenta' })).toBeVisible()
     await expect(page.locator('#signup-acepto')).toBeEnabled()
     await page.locator('#signup-nombres').fill('QA SAFE')
@@ -188,6 +193,7 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await walkthrough.getByRole('button', { name: 'Elegir un plan' }).click()
     await expect(page).toHaveURL(/\/app\/onboarding\/plan$/)
     await expect(page.getByRole('heading', { name: 'Escoge el plan ideal para tu empresa' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Plan Crecimiento/i })).toHaveAttribute('aria-pressed', 'true')
 
     // El recorrido se puede repetir desde el menú móvil y abandonar sin repetir la compra.
     await page.goto('/app/dashboard?tour=1&walkthrough=1&step=0')
@@ -283,6 +289,9 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await expect(page).toHaveURL(/\/app\/empresa\/registrar$/)
     await expect(page.getByRole('heading', { name: 'Registrar empresa' })).toBeVisible()
     await page.reload()
+    await expect(page).toHaveURL(/\/app\/empresa\/registrar$/)
+    await page.goto('/planes')
+    await page.getByRole('button', { name: 'Continuar registro' }).first().click()
     await expect(page).toHaveURL(/\/app\/empresa\/registrar$/)
 
     await page.getByRole('button', { name: /cuenta de/i }).click()
@@ -382,6 +391,9 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
     await expect(page.getByRole('heading', { name: 'QA Comercial' })).toBeVisible()
     expect(catalogRequests.length).toBeGreaterThan(0)
     expect(rucValidationRequests.length).toBe(2)
+    await page.goto('/planes')
+    await page.getByRole('button', { name: 'Ver mi plan' }).first().click()
+    await expect(page).toHaveURL(/\/app\/plan$/)
 
     await page.goto('/app/configuracion')
     await expect(page.getByRole('heading', { name: /Configuraci/ })).toBeVisible()

@@ -1,5 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react'
+import {
+  getCurrentLegalDocuments,
+  submitPublicContactRequest,
+  type PublicContactRequestReceipt,
+} from '@/api/public'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -24,14 +29,114 @@ const MAPS_QUERY = encodeURIComponent('Universidad Espíritu Santo, Samborondón
 const MAPS_EMBED_SRC = `https://www.google.com/maps?q=${MAPS_QUERY}&output=embed`
 const MAPS_DIRECTIONS_HREF = `https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}`
 
+function crearClaveIdempotencia(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
+  const bytes = new Uint8Array(16)
+  globalThis.crypto?.getRandomValues(bytes)
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }) {
   const { ref, inView } = useReveal<HTMLElement>()
-  const [mostrarErrorEnvio, setMostrarErrorEnvio] = useState(false)
-  const { draft, setDraft } = useContactoDraft()
+  const [privacyDocumentId, setPrivacyDocumentId] = useState<string | null>(null)
+  const [privacyLoading, setPrivacyLoading] = useState(true)
+  const [privacyError, setPrivacyError] = useState<string | null>(null)
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const [receipt, setReceipt] = useState<PublicContactRequestReceipt | null>(null)
+  const { draft, setDraft, idempotencyKey, setIdempotencyKey } = useContactoDraft()
+
+  useEffect(() => {
+    let mounted = true
+    getCurrentLegalDocuments()
+      .then((documents) => {
+        const privacyNotice = documents.find((document) => document.type === 'PRIVACIDAD')
+        if (!mounted) return
+        if (privacyNotice) {
+          setPrivacyDocumentId(privacyNotice.id)
+          setPrivacyError(null)
+        } else {
+          setPrivacyError('No encontramos una Política de Privacidad vigente. Intenta más tarde.')
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setPrivacyError('No pudimos cargar la Política de Privacidad. Intenta nuevamente.')
+        }
+      })
+      .finally(() => {
+        if (mounted) setPrivacyLoading(false)
+      })
+    return () => { mounted = false }
+  }, [])
 
   function cambiarCampo<K extends keyof ContactoDraft>(campo: K, valor: ContactoDraft[K]) {
     setDraft((actual) => ({ ...actual, [campo]: valor }))
-    setMostrarErrorEnvio(false)
+    setErrorEnvio(null)
+    setReceipt(null)
+    setIdempotencyKey(null)
+  }
+
+  async function enviarConsulta(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setErrorEnvio(null)
+    setReceipt(null)
+    if (!privacyDocumentId) {
+      setErrorEnvio(privacyError ?? 'No pudimos confirmar la Política de Privacidad vigente.')
+      return
+    }
+    if (!draft.aceptaTratamiento) {
+      setErrorEnvio('Acepta la Política de Privacidad para registrar tu consulta.')
+      return
+    }
+
+    const key = idempotencyKey ?? crearClaveIdempotencia()
+    setIdempotencyKey(key)
+    setEnviando(true)
+    try {
+      const result = await submitPublicContactRequest({
+        nombres: draft.nombres,
+        apellidos: draft.apellidos,
+        empresa: draft.empresa,
+        correo: draft.correo,
+        intereses: draft.intereses,
+        mensaje: draft.mensaje,
+        documento_privacidad_id: privacyDocumentId,
+        consentimiento_privacidad: true,
+      }, key)
+      setReceipt(result)
+      setDraft({
+        nombres: '',
+        apellidos: '',
+        empresa: '',
+        correo: '',
+        intereses: [],
+        mensaje: '',
+        aceptaTratamiento: false,
+      })
+      setIdempotencyKey(null)
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code
+      setErrorEnvio(error instanceof Error
+        ? error.message
+        : 'No pudimos registrar tu consulta. Conservamos tus datos para que puedas reintentar.')
+      if (code === 'PRIVACY_NOTICE_CHANGED') {
+        setIdempotencyKey(null)
+        setDraft((actual) => ({ ...actual, aceptaTratamiento: false }))
+        try {
+          const documents = await getCurrentLegalDocuments()
+          const currentNotice = documents.find((document) => document.type === 'PRIVACIDAD')
+          if (currentNotice) setPrivacyDocumentId(currentNotice.id)
+        } catch {
+          setPrivacyError('No pudimos actualizar la Política de Privacidad. Intenta nuevamente.')
+        }
+      }
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
@@ -45,8 +150,9 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
             Hablemos de las finanzas de tu empresa
           </h1>
           <p className="mt-4 text-base leading-relaxed text-ink-700">
-            Cuéntanos qué necesitas para resolver tus dudas o coordinar una demo. El formulario aún no
-            guarda ni envía consultas; por ahora puedes escribirnos a{' '}
+            Cuéntanos qué necesitas para resolver tus dudas o coordinar una demo. Guardaremos tu
+            consulta para que el equipo de SAFE pueda revisarla; por ahora no se envía un correo automático.
+            También puedes escribirnos a{' '}
             <a href="mailto:contacto@safe.ec" className="font-semibold text-navy-500 underline">contacto@safe.ec</a>.
           </p>
         </div>
@@ -58,10 +164,7 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
           >
             <form
                 className="flex h-full flex-col"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  setMostrarErrorEnvio(true)
-                }}
+                onSubmit={enviarConsulta}
               >
                 <div className="space-y-5">
                   <div className="grid grid-cols-2 gap-4">
@@ -158,7 +261,7 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                     id="contacto-acepto"
                     checked={draft.aceptaTratamiento}
                     onCheckedChange={(checked) => cambiarCampo('aceptaTratamiento', checked === true)}
-                    required
+                    disabled={privacyLoading || !privacyDocumentId || enviando}
                     className="mt-0.5"
                   />
                   <Label
@@ -179,15 +282,26 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                 </div>
 
                 <div className="mt-auto pt-8">
-                  <Button type="submit" size="lg" className="w-full hover:scale-[1.01]">
-                    Enviar mensaje
+                  <Button
+                    type="submit"
+                    size="lg"
+                    className="w-full hover:scale-[1.01]"
+                    disabled={privacyLoading || !privacyDocumentId || enviando}
+                  >
+                    {enviando ? 'Registrando consulta…' : 'Enviar mensaje'}
                   </Button>
                 </div>
               </form>
-              {mostrarErrorEnvio && (
+              {(privacyError || errorEnvio) && (
                 <p role="alert" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-                  No se envió ni se guardó tu consulta. Puedes escribir directamente a{' '}
-                  <a href="mailto:contacto@safe.ec" className="font-semibold underline">contacto@safe.ec</a>.
+                  {errorEnvio ?? privacyError}
+                  {errorEnvio && ' Tus datos permanecen en el formulario; puedes reintentar sin volver a escribirlos.'}
+                </p>
+              )}
+              {receipt && (
+                <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950">
+                  Recibimos tu consulta con la referencia {receipt.solicitud_id}. El equipo de SAFE podrá revisarla;
+                  no se envió un correo automático.
                 </p>
               )}
           </div>

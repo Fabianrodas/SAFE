@@ -20,6 +20,11 @@ import {
   type RegistrationRequest,
 } from '@/api/public'
 import { mapSessionUser, useAuth } from '@/auth/AuthContext'
+import {
+  clearCompanyPlanIntent,
+  getCompanyPlanIntent,
+  rememberCompanyPlanIntent,
+} from '@/portal/onboarding/planIntent'
 import { LazyBoundary } from './LazyBoundary'
 import {
   AcercaDePage,
@@ -70,13 +75,18 @@ export function PublicLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const searchParams = new URLSearchParams(location.search)
-  const { login } = useAuth()
+  const { login, user, isLoading } = useAuth()
   const activePage = PATH_TO_NAV_KEY[location.pathname] ?? 'inicio'
   const isAuthPage = activePage === 'login' || activePage === 'recuperar' || activePage === 'signup' || location.pathname === '/activate-account'
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [location.pathname])
+
+  useEffect(() => {
+    const planCode = new URLSearchParams(location.search).get('plan')
+    if (planCode) rememberCompanyPlanIntent(planCode)
+  }, [location.search])
 
   const handleNavigate = (key: string) => {
     const path = NAV_KEY_TO_PATH[key]
@@ -85,6 +95,50 @@ export function PublicLayout() {
 
   const goToPlanes = () => handleNavigate('planes')
   const goToPostulacion = () => handleNavigate('postulacion')
+
+  function contratarPlan(planCode: string) {
+    if (isLoading || !rememberCompanyPlanIntent(planCode)) return
+
+    if (!user) {
+      navigate(`/signup?plan=${encodeURIComponent(planCode)}`)
+      return
+    }
+
+    if (user.role !== 'EMPRESA') {
+      clearCompanyPlanIntent()
+      navigate('/app/dashboard')
+      return
+    }
+
+    switch (user.onboardingState) {
+      case 'PENDIENTE_TOUR':
+        navigate('/app/dashboard?walkthrough=first&step=0')
+        break
+      case 'PENDIENTE_PLAN':
+        navigate('/app/onboarding/plan')
+        break
+      case 'PENDIENTE_EMPRESA':
+        clearCompanyPlanIntent()
+        navigate('/app/empresa/registrar')
+        break
+      default:
+        clearCompanyPlanIntent()
+        navigate('/app/plan')
+    }
+  }
+
+  const planActionLabel = isLoading
+    ? 'Cargando cuenta…'
+    : !user
+      ? 'Empezar con este plan'
+      : user.role === 'EMPRESA' && user.onboardingState === 'PENDIENTE_EMPRESA'
+        ? 'Continuar registro'
+        : user.role === 'EMPRESA' && user.onboardingState !== 'COMPLETADO'
+          ? 'Continuar con este plan'
+          : user.role === 'EMPRESA'
+            ? 'Ver mi plan'
+            : 'Ir a mi cuenta'
+  const handlePlanSelection = isLoading ? undefined : contratarPlan
 
   async function loginWithPassword(
     correo: string,
@@ -95,6 +149,13 @@ export function PublicLayout() {
     const response = await loginAccount(correo, password, recordarme, mfaCode)
     const authenticatedUser = mapSessionUser(response.user)
     login(authenticatedUser)
+    if (
+      authenticatedUser.role !== 'EMPRESA'
+      || authenticatedUser.onboardingState === 'PENDIENTE_EMPRESA'
+      || authenticatedUser.onboardingState === 'COMPLETADO'
+    ) {
+      clearCompanyPlanIntent()
+    }
     const destination = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
     const onboardingPath = rutaDeInicio(authenticatedUser)
     navigate(
@@ -110,8 +171,16 @@ export function PublicLayout() {
   }
 
   const handleVerificationComplete = useCallback(
-    (success: boolean) =>
-      navigate(success ? '/signup?verified=1' : '/signup?verification_error=1', { replace: true }),
+    (success: boolean) => {
+      const planIntent = getCompanyPlanIntent()
+      const planQuery = planIntent ? `&plan=${encodeURIComponent(planIntent)}` : ''
+      navigate(
+        success
+          ? `/signup?verified=1${planQuery}`
+          : `/signup?verification_error=1${planQuery}`,
+        { replace: true },
+      )
+    },
     [navigate],
   )
 
@@ -130,14 +199,22 @@ export function PublicLayout() {
                   <div className="view-tint relative">
                     <FeatureHighlightsSection />
                     <ModulesSection />
-                    <PlansSection onVerPlanes={goToPlanes} />
+                    <PlansSection onVerPlanes={goToPlanes} onContratarPlan={handlePlanSelection} />
                     <ReasonsSection />
                   </div>
                 </>
               }
             />
             <Route path="/como-funciona" element={<ComoFuncionaSection />} />
-            <Route path="/planes" element={<PlanesPage />} />
+            <Route
+              path="/planes"
+              element={(
+                <PlanesPage
+                  onContratarPlan={handlePlanSelection}
+                  actionLabel={planActionLabel}
+                />
+              )}
+            />
             <Route path="/acerca" element={<AcercaDePage />} />
             <Route path="/trabaja-con-safe" element={<TrabajaConSafePage onPostular={goToPostulacion} />} />
             <Route
@@ -211,7 +288,10 @@ export function PublicLayout() {
                   verificationFailed={searchParams.get('verification_error') === '1'}
                   onVerifyEmail={verifyEmail}
                   onVerificationComplete={handleVerificationComplete}
-                  onIrLogin={() => handleNavigate('login')}
+                  onIrLogin={() => {
+                    const planIntent = getCompanyPlanIntent()
+                    navigate(planIntent ? `/login?plan=${encodeURIComponent(planIntent)}` : '/login')
+                  }}
                   onIrInicio={() => handleNavigate('inicio')}
                   onIrTerminos={() => handleNavigate('terminos')}
                   onIrPrivacidad={() => handleNavigate('privacidad')}

@@ -21,6 +21,7 @@ function Location() {
 
 describe('OnboardingPlanScreen', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     auth.user = { role: 'EMPRESA', nombres: 'Ana', apellidos: 'Pérez', correo: 'ana@safe.ec', telefono: '', pais: '', ciudad: '', iniciales: 'AP', mfaHabilitado: false, onboardingState: 'PENDIENTE_PLAN' }
     auth.updateUser.mockReset()
     vi.mocked(simulateCompanyCheckout).mockReset().mockResolvedValue({ estado: 'PENDIENTE_EMPRESA', plan_codigo: 'ESENCIAL', pago_simulado: true, tour_completado_en: null, empresa_id: null })
@@ -44,6 +45,17 @@ describe('OnboardingPlanScreen', () => {
     await waitFor(() => expect(screen.getByText('Registro empresa')).toBeInTheDocument())
     expect(simulateCompanyCheckout).toHaveBeenCalledWith('ESENCIAL')
     expect(auth.updateUser).toHaveBeenCalledWith({ onboardingState: 'PENDIENTE_EMPRESA', onboardingPlanCode: 'ESENCIAL' })
+  })
+
+  it('preselecciona el plan elegido desde la página pública', () => {
+    sessionStorage.setItem('safe:company-onboarding-plan-intent', 'CRECIMIENTO')
+    render(
+      <MemoryRouter initialEntries={['/app/onboarding/plan']}>
+        <Routes><Route path="/app/onboarding/plan" element={<OnboardingPlanScreen />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('button', { name: /Plan Crecimiento/i })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('mantiene el foco en el diálogo, deja salir con Escape y devuelve el foco al activador', async () => {

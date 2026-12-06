@@ -1794,6 +1794,41 @@ export function getCurrentLegalDocuments(): Promise<LegalDocument[]> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/legal/documents/current'))
 }
 
+export type PublicContactRequestInput = {
+  nombres: string
+  apellidos: string
+  empresa: string
+  correo: string
+  intereses: string[]
+  mensaje: string
+  documento_privacidad_id: string
+  consentimiento_privacidad: true
+}
+
+export type PublicContactRequestReceipt = {
+  solicitud_id: string
+  estado: 'RECIBIDA' | 'EN_REVISION' | 'CONTACTADA' | 'CERRADA'
+  recibida_en: string
+  correo_notificado: false
+}
+
+export async function submitPublicContactRequest(
+  payload: PublicContactRequestInput,
+  idempotencyKey: string,
+): Promise<PublicContactRequestReceipt> {
+  const csrfToken = await getCsrfToken()
+  return request<PublicContactRequestReceipt>('/public/contact-requests', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function submitProfessionalApplication(
   payload: ProfessionalApplicationInput,
   uploads: ProfessionalApplicationUploads,
