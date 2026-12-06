@@ -46,6 +46,15 @@ Las rutas se agrupan en `backend/app/api/v1/` por área, como autenticación, em
 - **Observabilidad:** métricas Prometheus y trazas OpenTelemetry son opt-in y permanecen deshabilitadas por defecto. Sus configuraciones de ejemplo están en `observability/`.
 - **Base de datos:** `safe_dev` se usa para desarrollo y `safe_test` para pruebas destructibles. El perfil Compose `bundled-db` sirve para despliegues pequeños; no configura archivado WAL ni recuperación PITR.
 
+### Capacidades comprobadas por entorno
+
+| Entorno | Correo | Pagos | Qué significa el resultado |
+|---|---|---|---|
+| Local y pruebas | `sink`: SAFE guarda el mensaje en `.email-sink/`; las pruebas verifican la outbox, los reintentos y la idempotencia del buzón local. | `SAFE_MOCK`: SAFE registra resultados ficticios de aprobación, rechazo y reembolso; no contacta a un procesador ni mueve dinero. | Un mensaje guardado o un pago simulado sirve para probar el flujo de SAFE, no confirma entrega de correo ni un cobro bancario. |
+| Staging y producción | SMTP con TLS y remitente configurados mediante variables de entorno. Las credenciales deben venir del gestor de secretos del despliegue. | `NONE`: los endpoints de cobro real permanecen deshabilitados. No existe un adaptador de pago externo configurado en este repositorio. | No se validó entrega contra un SMTP real ni se hizo una transacción externa. Para habilitar esas pruebas hace falta una cuenta controlada de SMTP y una integración/cuenta de pago de pruebas autorizada. |
+
+En despliegues, una notificación se considera **solicitada** cuando entra a la outbox; solo el adaptador SMTP puede intentar enviarla. SAFE no presenta el estado de la outbox como confirmación de entrega en el buzón del destinatario. No guardes credenciales de SMTP o de pago en Git ni uses cuentas de clientes para probar proveedores.
+
 ## Mapa del repositorio
 
 - `frontend/src/`: vistas, rutas, cliente API y lógica de presentación.

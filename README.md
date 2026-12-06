@@ -130,6 +130,8 @@ Cada caso de uso confirma su unidad de trabajo explícitamente. La auditoría co
 
 En `local`/`test`, los correos se escriben en `backend/.email-sink/`; pueden contener enlaces activos y esa carpeta está excluida de Git. Mientras no haya proveedor externo, el registro permite abrir la verificación, la recuperación muestra **Abrir enlace del buzón local** y Administración puede abrir una activación o consultar el aviso de rechazo desde ese buzón. En el entorno local se puede consultar `/api/v1/dev/correos/verificacion`, `/activacion-colaborador`, `/restablecimiento` y `/aviso-postulacion`; estas rutas solo se montan con `SAFE_ENVIRONMENT=local` y solo responden a conexiones desde el mismo equipo. La recuperación y el reenvío de activación invalidan los enlaces anteriores. En despliegues se requiere SMTP configurado; la interfaz distingue cuando una solicitud quedó en el buzón local o cuando se solicitó el envío al proveedor, sin asegurar que llegó al destinatario.
 
+Los pagos locales usan `SAFE_MOCK` y solo simulan los estados del flujo. Staging y producción fijan `SAFE_PAYMENT_PROVIDER=NONE`, por lo que no hay cobros reales ni una integración externa de pagos configurada. Revisa la [matriz de correo y pagos por entorno](docs/README.md#capacidades-comprobadas-por-entorno) antes de interpretar una confirmación local.
+
 Para procesar trabajos localmente, desde `backend/` ejecuta en una terminal separada:
 
 ```powershell
