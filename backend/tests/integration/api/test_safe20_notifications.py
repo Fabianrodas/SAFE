@@ -54,6 +54,12 @@ async def test_accepting_a_request_notifies_the_company_once_with_its_destinatio
     accepted = [item for item in inbox["items"] if item["tipo"] == "REQUEST_ACCEPTED"]
     assert len(accepted) == 1
     assert accepted[0]["enlace_destino"] == f"/app/marketplace/solicitudes/{request_id}"
+    # El aviso dice a qué empresa pertenece, para abrirlo con esa empresa activa.
+    owner_company = await flow["session"].scalar(
+        text("SELECT empresa_id FROM public.solicitud_contacto WHERE solicitud_contacto_id=:id"),
+        {"id": UUID(str(request_id))},
+    )
+    assert accepted[0]["empresa_id"] == str(owner_company)
     assert accepted[0]["leida"] is False
     assert inbox["unread_count"] >= 1
 

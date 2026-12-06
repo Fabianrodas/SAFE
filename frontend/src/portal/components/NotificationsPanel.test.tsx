@@ -37,6 +37,22 @@ describe('NotificationsPanel', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('activa la empresa del aviso antes de navegar a su destino', async () => {
+    const pasos: string[] = []
+    let terminar: () => void = () => undefined
+    const prepararApertura = vi.fn(() => new Promise<void>((resolve) => {
+      pasos.push('preparar')
+      terminar = () => { pasos.push('empresa activa'); resolve() }
+    }))
+    montar([{ ...base, destino: '/app/obligaciones/xyz', prepararApertura }])
+    fireEvent.click(screen.getByText('Tu solicitud fue aceptada'))
+    await waitFor(() => expect(prepararApertura).toHaveBeenCalledOnce())
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/app/dashboard')
+    terminar()
+    await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent('/app/obligaciones/xyz'))
+    expect(pasos).toEqual(['preparar', 'empresa activa'])
+  })
+
   it('marcar como leída es una acción aparte y no navega', async () => {
     const onSelect = vi.fn()
     montar([{ ...base, destino: '/app/marketplace/solicitudes/abc', onSelect }])

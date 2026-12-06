@@ -46,7 +46,8 @@ _REMINDER_CONTEXT = text(
     "AND instance.retirada_perfil_en IS NULL AND instance.estado_calculo='CALCULADA'"
 )
 _LIST_NOTIFICATIONS = text(
-    "SELECT notificacion_empresa_id,tipo,titulo,mensaje,prioridad,leida,enlace_destino,created_at "
+    "SELECT notificacion_empresa_id,empresa_id,tipo,titulo,mensaje,prioridad,leida,"
+    "enlace_destino,created_at "
     "FROM public.notificacion_empresa WHERE destinatario_usuario_id=:user_id "
     "AND canal='INTERNO' AND (CAST(:cursor_at AS timestamptz) IS NULL OR "
     "(created_at,notificacion_empresa_id)<(CAST(:cursor_at AS timestamptz),"
@@ -194,6 +195,7 @@ async def list_notifications(
         items=[
             NotificationItem(
                 id=row["notificacion_empresa_id"],
+                empresa_id=row["empresa_id"],
                 tipo=row["tipo"],
                 titulo=row["titulo"],
                 mensaje=row["mensaje"],

@@ -10484,6 +10484,11 @@
             "title": "Created At",
             "type": "string"
           },
+          "empresa_id": {
+            "format": "uuid",
+            "title": "Empresa Id",
+            "type": "string"
+          },
           "enlace_destino": {
             "anyOf": [
               {
@@ -10523,6 +10528,7 @@
         },
         "required": [
           "id",
+          "empresa_id",
           "tipo",
           "titulo",
           "mensaje",

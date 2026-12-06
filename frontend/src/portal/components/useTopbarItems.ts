@@ -49,7 +49,7 @@ export function useAlertItems(): PanelItem[] {
 
 export function useNotificationItems(processRemindersOnLoad = false) {
   const { user } = useAuth()
-  const { serverOwnedCompanyIds } = usePortalData()
+  const { serverOwnedCompanyIds, empresaActivaId, setEmpresaActiva } = usePortalData()
   const [persistedItems, setPersistedItems] = useState<ApiNotification[]>([])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -122,6 +122,12 @@ export function useNotificationItems(processRemindersOnLoad = false) {
       fecha: formatFecha(item.created_at.slice(0, 10)),
       tono: item.leida ? 'neutro' : item.prioridad === 'URGENTE' ? 'critico' : 'atencion',
       ...(item.enlace_destino ? { destino: item.enlace_destino } : {}),
+      // Un aviso de otra empresa del usuario se abre con esa empresa activa; la API sigue
+      // autorizando cada consulta por la empresa activa.
+      ...(!esColaborador && item.empresa_id && item.empresa_id !== empresaActivaId
+        && serverOwnedCompanyIds.has(item.empresa_id)
+        ? { prepararApertura: () => setEmpresaActiva(item.empresa_id!) }
+        : {}),
       ...(item.leida
         ? {}
         : {

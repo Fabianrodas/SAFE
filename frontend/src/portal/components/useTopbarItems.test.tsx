@@ -11,7 +11,11 @@ import { useNotificationItems } from './useTopbarItems'
 
 const auth = vi.hoisted(() => ({ user: { userId: 'collaborator-a', role: 'COLABORADOR' } as { userId: string; role: string } | null }))
 vi.mock('@/auth/AuthContext', () => ({ useAuth: () => auth }))
-const portal = vi.hoisted(() => ({ serverOwnedCompanyIds: new Set<string>() }))
+const portal = vi.hoisted(() => ({
+  serverOwnedCompanyIds: new Set<string>(),
+  empresaActivaId: 'company-1',
+  setEmpresaActiva: vi.fn(async (_id: string) => undefined),
+}))
 vi.mock('@/portal/PortalDataContext', () => ({
   usePortalData: () => portal,
 }))
@@ -146,5 +150,31 @@ describe('shared unread counter (SAFE-20)', () => {
 
     expect(markCollaboratorNotificationRead).toHaveBeenCalledWith('notice-older')
     await waitFor(() => expect(screen.getByTestId('topbar-unread')).toHaveTextContent('1'))
+  })
+})
+
+describe('company notice destinations across companies (SAFE-20)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.user = { userId: 'company-a', role: 'EMPRESA' }
+    portal.serverOwnedCompanyIds = new Set(['company-1', 'company-2'])
+    portal.empresaActivaId = 'company-1'
+    vi.mocked(processTaxReminders).mockResolvedValue({ created: 0 } as never)
+  })
+
+  it('activates the owning company before opening a notice from another company', async () => {
+    vi.mocked(getNotifications).mockResolvedValue({
+      items: [
+        { ...item, id: 'other', empresa_id: 'company-2', enlace_destino: '/app/obligaciones/b' },
+        { ...item, id: 'same', empresa_id: 'company-1', enlace_destino: '/app/obligaciones/a' },
+      ],
+      unread_count: 2,
+    })
+    const { result } = renderHook(() => useNotificationItems())
+    await waitFor(() => expect(result.current.items).toHaveLength(2))
+
+    await act(async () => result.current.items[0]?.prepararApertura?.())
+    expect(portal.setEmpresaActiva).toHaveBeenCalledWith('company-2')
+    expect(result.current.items[1]?.prepararApertura).toBeUndefined()
   })
 })

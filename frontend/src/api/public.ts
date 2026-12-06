@@ -1263,6 +1263,8 @@ export type ReminderPreference =
   paths['/api/v1/companies/{company_id}/obligations/{obligation_id}/reminder']['patch']['responses'][200]['content']['application/json']
 export type ApiNotification = {
   id: string
+  /** Solo en avisos de Empresa: la empresa a la que pertenece el destino. */
+  empresa_id?: string
   tipo: string
   titulo: string
   mensaje: string

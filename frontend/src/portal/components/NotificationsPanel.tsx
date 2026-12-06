@@ -12,6 +12,8 @@ export type PanelItem = {
   destino?: string
   /** Solo en avisos sin leer: marca como leído sin navegar. */
   onSelect?: () => void | Promise<void>
+  /** Prepara el contexto del destino antes de navegar (p. ej., activar la empresa del aviso). */
+  prepararApertura?: () => Promise<void>
 }
 
 /** Solo rutas internas del portal: un destino externo o malformado no se abre. */
@@ -46,6 +48,7 @@ export function NotificationsPanel({
     const destino = destinoInterno(item.destino)
     await Promise.resolve(item.onSelect?.())
     if (destino) {
+      await item.prepararApertura?.()
       onClose()
       navigate(destino)
     } else {

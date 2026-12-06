@@ -6383,6 +6383,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Empresa Id
+             * Format: uuid
+             */
+            empresa_id: string;
             /** Enlace Destino */
             enlace_destino: string | null;
             /**

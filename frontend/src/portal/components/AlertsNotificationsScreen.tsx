@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { destinoInterno, type PanelItem } from './NotificationsPanel'
 import { TONE_DOT_CLASSES } from '@/portal/tone'
 import { Migas } from '@/portal/components/Migas'
@@ -24,6 +24,7 @@ export function AlertsNotificationsScreen({
   onLoadMore?: () => void
   loadingMore?: boolean
 }) {
+  const navigate = useNavigate()
 
   return (
     <section className="flex flex-col gap-4.5">
@@ -64,7 +65,15 @@ export function AlertsNotificationsScreen({
                 {(destino || item.onSelect) && (
                   <div className="mt-2 flex flex-wrap gap-2 pl-4">
                     {destino && (
-                      <Link to={destino} onClick={() => void item.onSelect?.()} className="min-h-9 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-navy-600 hover:bg-surface">
+                      <Link
+                        to={destino}
+                        onClick={(event) => {
+                          void item.onSelect?.()
+                          if (!item.prepararApertura) return
+                          event.preventDefault()
+                          void item.prepararApertura().then(() => navigate(destino))
+                        }}
+                        className="min-h-9 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-navy-600 hover:bg-surface">
                         Abrir
                       </Link>
                     )}

@@ -25,6 +25,7 @@ class NotificationItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: UUID
+    empresa_id: UUID
     tipo: str
     titulo: str
     mensaje: str
