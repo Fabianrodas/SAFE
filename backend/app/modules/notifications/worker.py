@@ -15,7 +15,10 @@ from app.core.config import Settings
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.identity.email import EmailAdapter, build_email_adapter
 from app.modules.notifications.digests import DIGEST_EVENT, deliver_digest, enqueue_digest_jobs
-from app.modules.notifications.email_templates import render_collaborator_notification
+from app.modules.notifications.email_templates import (
+    EMAIL_NOTIFICATION_TYPES,
+    render_collaborator_notification,
+)
 from app.modules.notifications.outbox import (
     OutboxEvent,
     OutboxHandler,
@@ -50,7 +53,7 @@ _COLLABORATOR_NOTIFICATION_EMAIL = text(
     "ON preference.colaborador_id=notification.colaborador_id "
     "AND preference.categoria=notification.tipo "
     "WHERE notification.notificacion_colaborador_id=CAST(:notification_id AS uuid) "
-    "AND notification.canal='INTERNO' AND notification.tipo IN ('NEW_REQUEST','NEW_REVIEW')"
+    "AND notification.canal='INTERNO' AND notification.tipo=ANY(:email_types)"
 )
 logger = logging.getLogger(__name__)
 
@@ -93,7 +96,10 @@ async def _deliver_collaborator_notification_email(
         (
             await session.execute(
                 _COLLABORATOR_NOTIFICATION_EMAIL,
-                {"notification_id": event.payload["notification_id"]},
+                {
+                    "notification_id": event.payload["notification_id"],
+                    "email_types": list(EMAIL_NOTIFICATION_TYPES),
+                },
             )
         )
         .mappings()

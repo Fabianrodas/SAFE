@@ -1,9 +1,9 @@
 """Code-owned email copy for collaborator notification emails."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
-CollaboratorNotificationType = Literal["NEW_REQUEST", "NEW_REVIEW"]
+CollaboratorNotificationType = Literal["NEW_REQUEST", "NEW_REVIEW", "CANCELLATION_RESCHEDULE"]
 
 
 @dataclass(frozen=True)
@@ -15,18 +15,18 @@ class RenderedNotificationEmail:
 _SUBJECTS: dict[CollaboratorNotificationType, str] = {
     "NEW_REQUEST": "Tienes una nueva solicitud en SAFE",
     "NEW_REVIEW": "Recibiste una reseña en SAFE",
+    "CANCELLATION_RESCHEDULE": "Hay un cambio en una de tus solicitudes de SAFE",
 }
+# Categorías que el worker puede enviar por correo; el resto solo vive en la bandeja.
+EMAIL_NOTIFICATION_TYPES: tuple[str, ...] = tuple(_SUBJECTS)
 
 
 def render_collaborator_notification(
     notification_type: str, *, title: str, message: str
 ) -> RenderedNotificationEmail:
     """Apply a fixed subject and plain-text body to a supported notification."""
-    if notification_type == "NEW_REQUEST":
-        subject = _SUBJECTS["NEW_REQUEST"]
-    elif notification_type == "NEW_REVIEW":
-        subject = _SUBJECTS["NEW_REVIEW"]
-    else:
+    subject = _SUBJECTS.get(cast(CollaboratorNotificationType, notification_type))
+    if subject is None:
         raise ValueError("unsupported collaborator notification email type")
     return RenderedNotificationEmail(
         subject=subject,

@@ -1,14 +1,20 @@
 """SAFE-20: avisos de Empresa y Colaborador con destino, preferencias, cursor e idempotencia."""
 
+import json
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.config import Settings
+from app.modules.identity.email import LocalFileEmailAdapter
+from app.modules.notifications.outbox import OutboxEvent, run_outbox_once
+from app.modules.notifications.worker import _deliver_collaborator_notification_email
 from tests.integration.api.test_collaborator_responses import _prepared_responses
 
 
@@ -173,3 +179,57 @@ async def test_inbox_cursor_pages_without_gaps_or_repeats_and_validates(
         "/api/v1/notifications", params={"cursor": "no-es-un-cursor"}
     )
     assert invalid.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_company_cancellation_email_reaches_the_collaborator_local_mailbox(
+    flow: dict[str, Any], migrated_database: str, tmp_path: Path
+) -> None:
+    """SAFE-20: CANCELLATION_RESCHEDULE con correo INMEDIATO debe salir por la outbox."""
+    session: AsyncSession = flow["session"]
+    cancelled = flow["accepted_request"]
+    cancel = await flow["company_client"].post(
+        f"/api/v1/marketplace/requests/{cancelled}/cancel",
+        json={"motivo": "La empresa ya no requiere el servicio."},
+        headers={"X-CSRF-Token": str(flow["company_csrf"])},
+    )
+    assert cancel.status_code == 200, cancel.text
+    notification_id = await session.scalar(
+        text(
+            "SELECT notificacion_colaborador_id FROM public.notificacion_colaborador "
+            "WHERE tipo='CANCELLATION_RESCHEDULE' AND enlace_destino=:destination"
+        ),
+        {"destination": f"/app/solicitudes/{cancelled}"},
+    )
+    assert notification_id is not None
+
+    settings = Settings(_env_file=None, database_url=migrated_database, email_sink_dir=tmp_path)
+    adapter = LocalFileEmailAdapter(settings)
+    factory = async_sessionmaker(session.bind, expire_on_commit=False)
+
+    async def deliver(worker_session: AsyncSession, event: OutboxEvent) -> None:
+        await _deliver_collaborator_notification_email(worker_session, event, adapter)
+
+    await run_outbox_once(
+        factory,
+        {"collaborator.notification_email_requested": deliver},
+        limit=100,
+        event_types=["collaborator.notification_email_requested"],
+    )
+    status = await session.scalar(
+        text("SELECT status FROM public.outbox_event WHERE payload->>'notification_id'=:id"),
+        {"id": str(notification_id)},
+    )
+    messages = [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in tmp_path.glob("notification-*.json")
+    ]
+
+    assert status == "PROCESSED"
+    cancellation = [
+        message
+        for message in messages
+        if message["subject"] == "Hay un cambio en una de tus solicitudes de SAFE"
+    ]
+    assert len(cancellation) == 1
+    assert "canceló la solicitud" in cancellation[0]["notification"]
