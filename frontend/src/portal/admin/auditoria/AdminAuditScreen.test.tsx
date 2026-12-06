@@ -189,4 +189,47 @@ describe('AdminAuditScreen', () => {
     expect(rows.map((row) => row[0])).toEqual(['OPS-1001', 'OPS-1002'])
     expect(api.operations).toHaveBeenCalledWith(0, 'incidents', expect.any(Object), 'incidents-page-2')
   })
+
+  it('keeps the filters mounted and focused while a filtered page reloads', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+    expect(await screen.findByText('Fallo del servicio de prueba')).toBeVisible()
+    api.operations.mockImplementation(() => new Promise(() => undefined))
+
+    const search = screen.getByPlaceholderText('Buscar')
+    await user.click(search)
+    await user.type(search, 'OPS')
+
+    expect(screen.getByPlaceholderText('Buscar')).toHaveFocus()
+    expect(screen.getByPlaceholderText('Buscar')).toHaveValue('OPS')
+    expect(screen.getByRole('tab', { name: /Incidencias/ })).toBeVisible()
+  })
+
+  it('keeps the filters usable after a failed load so they can be corrected', async () => {
+    const user = userEvent.setup()
+    api.operations.mockRejectedValueOnce(new ApiRequestError('Historial no disponible.', 'SERVICE_UNAVAILABLE', 503))
+    renderScreen()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Historial no disponible.')
+    const search = screen.getByPlaceholderText('Buscar')
+    expect(search).toBeVisible()
+    await user.type(search, 'OPS')
+    expect(await screen.findByText('Fallo del servicio de prueba')).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('validates the date range and search length before asking the server', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+    expect(await screen.findByText('Fallo del servicio de prueba')).toBeVisible()
+    api.operations.mockClear()
+
+    await user.type(screen.getByLabelText('Desde'), '2026-10-10')
+    await user.type(screen.getByLabelText('Hasta'), '2026-10-01')
+
+    expect(await screen.findByText('La fecha inicial no puede ser posterior a la final.')).toBeVisible()
+    expect(api.operations).not.toHaveBeenCalledWith(0, 'incidents', expect.objectContaining({ date_from: '2026-10-10', date_to: '2026-10-01' }), null)
+    expect(screen.getByLabelText('Desde')).toBeVisible()
+    expect(screen.getByPlaceholderText('Buscar')).toHaveAttribute('maxLength', '200')
+  })
 })

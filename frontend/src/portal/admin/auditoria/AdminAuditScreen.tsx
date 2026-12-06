@@ -20,6 +20,8 @@ import { AdminIncidentDrawer } from './AdminIncidentDrawer'
 type AuditTab = AdminOperationsAuditTab
 // Tope de páginas al exportar: evita un ciclo si el servidor devolviera siempre un cursor.
 const MAX_EXPORT_PAGES = 1000
+// Mismo límite que valida la API (`q` hasta 200 caracteres).
+const MAX_SEARCH_LENGTH = 200
 const EMPTY_PAGE: AdminOperationsAuditPage = {
   incidents: [],
   logs: [],
@@ -90,8 +92,9 @@ export function AdminAuditScreen() {
   const [selected, setSelected] = useState<AdminOperationalIncident | null>(null)
   const [selectedAudit, setSelectedAudit] = useState<AdminOperationalAudit | null>(null)
 
+  const dateError = from && to && from > to ? 'La fecha inicial no puede ser posterior a la final.' : null
   const filters = useMemo<AdminOperationsAuditFilters>(() => ({
-    q: deferred.trim() || undefined,
+    q: deferred.trim().slice(0, MAX_SEARCH_LENGTH) || undefined,
     status: status === 'Todos' ? undefined : status,
     secondary: secondary === 'Todos' ? undefined : secondary,
     date_from: from || undefined,
@@ -108,7 +111,8 @@ export function AdminAuditScreen() {
     retryRequest.current = { cursor: requestedCursor, append, tab: requestedTab, filters: requestedFilters }
     setLoading(true)
     setError(null)
-    if (!append) setData(null)
+    // Se conservan las filas anteriores mientras llega la respuesta: la barra de filtros y el
+    // foco de la búsqueda no se desmontan con cada consulta.
     try {
       const response = await getAdminOperationsAudit(0, requestedTab, requestedFilters, requestedCursor)
       if (currentVersion !== requestVersion.current) return
@@ -122,7 +126,10 @@ export function AdminAuditScreen() {
     }
   }, [filters, tab])
 
-  useEffect(() => { void load(null, false, tab, filters) }, [filters, load, tab])
+  useEffect(() => {
+    if (dateError) return
+    void load(null, false, tab, filters)
+  }, [dateError, filters, load, tab])
 
   const operations = data ?? EMPTY_PAGE
   const reset = () => { setSearch(''); setStatus('Todos'); setSecondary('Todos'); setFrom(''); setTo('') }
@@ -205,14 +212,12 @@ export function AdminAuditScreen() {
     </div>
     <AdminCard className="mt-5">
       {error && <div className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-danger-soft p-3 text-[13px] text-ink-900" role="alert"><span>{error}</span><AdminButton size="sm" onClick={() => { const retry = retryRequest.current; void load(retry.cursor, retry.append, retry.tab, retry.filters) }} disabled={loading}>Reintentar</AdminButton></div>}
-      {loading && !data ? <p className="p-5 text-center text-sm text-ink-500" role="status">Cargando historial operativo…</p> : null}
-      {!loading && !data && !error ? <div className="p-5 text-center text-sm text-ink-500">No hay historial disponible.</div> : null}
-      {data ? <AdminTabs ariaLabel="Incidencias y auditoría" value={tab} onChange={changeTab} items={[
-        { value: 'incidents', label: 'Incidencias', count: data.totals.incidents },
-        { value: 'logs', label: 'Actividad reciente', count: data.totals.logs },
-        { value: 'audits', label: 'Auditoría', count: data.totals.audits },
+      <AdminTabs ariaLabel="Incidencias y auditoría" value={tab} onChange={changeTab} items={[
+        { value: 'incidents', label: 'Incidencias', count: operations.totals.incidents },
+        { value: 'logs', label: 'Actividad reciente', count: operations.totals.logs },
+        { value: 'audits', label: 'Auditoría', count: operations.totals.audits },
       ]}>
-        <AdminFilterBar search={search} onSearch={setSearch} actions={<>
+        <AdminFilterBar search={search} onSearch={setSearch} searchMaxLength={MAX_SEARCH_LENGTH} actions={<>
           <AdminButton size="sm" variant="ghost" onClick={reset}><RefreshCcw aria-hidden="true" size={15} />Limpiar filtros</AdminButton>
           <AdminButton size="sm" onClick={() => { void load(null, false, tab, filters) }} disabled={loading}><RefreshCcw aria-hidden="true" size={15} />Actualizar</AdminButton>
           <AdminButton size="sm" onClick={() => { void exportCurrentTab() }} disabled={loading || exporting || total === 0} title="Exportar todos los resultados de los filtros actuales"><Download aria-hidden="true" size={15} />{exporting ? 'Preparando…' : 'Exportar Excel'}</AdminButton>
@@ -222,13 +227,18 @@ export function AdminAuditScreen() {
           <label className="admin-select-control"><span>Desde</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
           <label className="admin-select-control"><span>Hasta</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         </AdminFilterBar>
+        {dateError ? <p className="mx-4 mb-3 rounded-lg border border-destructive/30 bg-danger-soft p-3 text-[13px] text-ink-900" role="alert">{dateError}</p> : null}
+        {loading && !data && !dateError ? <p className="p-5 text-center text-sm text-ink-500" role="status">Cargando historial operativo…</p> : null}
+        {!loading && !data && !error && !dateError ? <div className="p-5 text-center text-sm text-ink-500">No hay historial disponible.</div> : null}
+        {data && !dateError ? <>
         {tab === 'incidents' ? <AdminDataTable rows={operations.incidents} columns={incidentColumns} rowKey={(row) => row.id} caption="Incidencias administrativas" filtered={filtered} emptyTitle={filtered ? 'No encontramos coincidencias' : 'No hay incidencias registradas'} emptyDescription={filtered ? 'Prueba con otros filtros o amplía el periodo.' : 'Los errores operativos aparecerán aquí cuando se registren.'} pageSize={7} itemLabel="incidencias" actionsLabel="Acciones" renderActions={(row) => <AdminButton size="icon" variant="ghost" onClick={() => setSelected(row)} aria-label={`Ver incidencia ${row.codigo}`} title="Ver detalle"><Eye aria-hidden="true" size={16} /></AdminButton>} /> : null}
         {tab === 'logs' ? <AdminDataTable rows={operations.logs} columns={logColumns} rowKey={(row) => row.id} caption="Actividad reciente" filtered={filtered} emptyTitle={filtered ? 'No encontramos coincidencias' : 'No hay eventos registrados'} emptyDescription={filtered ? 'Prueba con otros filtros o amplía el periodo.' : 'Los ingresos y acciones de los usuarios aparecerán aquí.'} pageSize={7} itemLabel="registros de actividad" /> : null}
         {tab === 'audits' ? <AdminDataTable rows={operations.audits} columns={auditColumns} rowKey={(row) => row.id} caption="Auditoría de cambios" filtered={filtered} emptyTitle={filtered ? 'No encontramos coincidencias' : 'No hay cambios registrados'} emptyDescription={filtered ? 'Prueba con otros filtros o amplía el periodo.' : 'La auditoría conserva los cambios persistidos y redacta valores sensibles.'} pageSize={7} itemLabel="cambios registrados" actionsLabel="Detalle" renderActions={(row) => <AdminButton size="icon" variant="ghost" onClick={() => setSelectedAudit(row)} aria-label={`Ver cambio de ${titleCase(row.tabla_afectada)}`} title="Ver cambios"><Eye aria-hidden="true" size={16} /></AdminButton>} /> : null}
         <p className="px-4 pb-3 text-center text-xs text-ink-500">{total.toLocaleString('es-EC')} resultados para estos filtros.</p>
         {hasMore ? <div className="flex justify-center border-t border-line/70 p-3"><AdminButton size="sm" onClick={() => { void load(operations.next_cursor, true, tab, filters) }} disabled={loading}>{loading ? 'Cargando…' : 'Cargar registros anteriores'}</AdminButton></div> : null}
-        {loading && data ? <p className="p-3 text-center text-sm text-ink-500" role="status">Cargando más registros…</p> : null}
-      </AdminTabs> : null}
+        </> : null}
+        {loading && data ? <p className="p-3 text-center text-sm text-ink-500" role="status">Actualizando registros…</p> : null}
+      </AdminTabs>
     </AdminCard>
     <AdminIncidentDrawer incident={selected} onClose={() => setSelected(null)} onResolved={() => { void load(null, false, tab, filters) }} />
     <AdminAuditChangeDrawer audit={selectedAudit} onClose={() => setSelectedAudit(null)} />
