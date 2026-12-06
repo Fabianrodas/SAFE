@@ -38,6 +38,10 @@ class NotificationListResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: list[NotificationItem]
+    # Cursor opaco para pedir la página siguiente; None cuando no hay más.
+    next_cursor: str | None = None
+    # Total sin leer del usuario, independiente de la página cargada.
+    unread_count: int = 0
 
 
 class MarkNotificationReadResponse(BaseModel):

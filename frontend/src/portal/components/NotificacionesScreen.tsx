@@ -11,6 +11,8 @@ export function NotificacionesScreen() {
       isLoading={feed.isLoading}
       error={feed.error}
       onRetry={feed.reload}
+      onLoadMore={feed.hasMore ? feed.loadMore : undefined}
+      loadingMore={feed.loadingMore}
       emptyMessage="Aún no hay notificaciones."
     />
   )

@@ -127,8 +127,9 @@ async def get_my_notifications(
     uow: Uow,
     authenticated: CurrentSession,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
 ) -> CollaboratorNotificationsResponse:
-    return await list_own_notifications(uow.session, authenticated.user_id, limit)
+    return await list_own_notifications(uow.session, authenticated.user_id, limit, cursor)
 
 
 @router.patch(

@@ -1254,7 +1254,14 @@ export type ApiNotification = {
   enlace_destino: string | null
   created_at: string
 }
-export type NotificationList = { items: ApiNotification[] }
+export type NotificationList = {
+  items: ApiNotification[]
+  /** Cursor opaco para la página siguiente; null o ausente cuando no hay más. */
+  next_cursor?: string | null
+  /** Total sin leer del usuario, independiente de la página cargada. */
+  unread_count?: number
+}
+export type NotificationPageQuery = { cursor?: string; limit?: number }
 export type CollaboratorNotificationCategory =
   | 'NEW_REQUEST'
   | 'APPOINTMENT_REMINDER'
@@ -1961,8 +1968,10 @@ export async function updateCompanyObligationReminder(
   ))
 }
 
-export function getNotifications(): Promise<NotificationList> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/notifications'))
+export function getNotifications(query: NotificationPageQuery = {}): Promise<NotificationList> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/notifications', {
+    params: { query: { cursor: query.cursor, limit: query.limit } },
+  }))
 }
 
 export async function markNotificationRead(id: string): Promise<{ id: string; leida: true; read_at: string }> {
@@ -1986,8 +1995,10 @@ export async function updateCollaboratorNotificationPreference(
   ))
 }
 
-export function getCollaboratorNotifications(): Promise<NotificationList> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/notifications'))
+export function getCollaboratorNotifications(query: NotificationPageQuery = {}): Promise<NotificationList> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/notifications', {
+    params: { query: { cursor: query.cursor, limit: query.limit } },
+  }))
 }
 
 export async function markCollaboratorNotificationRead(id: string): Promise<CollaboratorNotificationRead> {

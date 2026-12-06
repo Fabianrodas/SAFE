@@ -9,10 +9,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, UnprocessableError
+from app.modules.notifications.events import decode_cursor, encode_cursor, normalize_destination
 from app.modules.notifications.outbox import enqueue_outbox_event
 from app.modules.notifications.schemas import (
     MarkNotificationReadResponse,
     NotificationItem,
+    NotificationListResponse,
     ReminderPatchRequest,
     ReminderResponse,
 )
@@ -46,7 +48,14 @@ _REMINDER_CONTEXT = text(
 _LIST_NOTIFICATIONS = text(
     "SELECT notificacion_empresa_id,tipo,titulo,mensaje,prioridad,leida,enlace_destino,created_at "
     "FROM public.notificacion_empresa WHERE destinatario_usuario_id=:user_id "
-    "ORDER BY created_at DESC,notificacion_empresa_id LIMIT :limit"
+    "AND (CAST(:cursor_at AS timestamptz) IS NULL OR "
+    "(created_at,notificacion_empresa_id)<(CAST(:cursor_at AS timestamptz),"
+    "CAST(:cursor_id AS uuid))) "
+    "ORDER BY created_at DESC,notificacion_empresa_id DESC LIMIT :limit"
+)
+_COUNT_UNREAD = text(
+    "SELECT count(*) FROM public.notificacion_empresa "
+    "WHERE destinatario_usuario_id=:user_id AND NOT leida"
 )
 _MARK_READ = text(
     "UPDATE public.notificacion_empresa SET leida=true,read_at=COALESCE(read_at,now()) "
@@ -159,24 +168,45 @@ async def update_reminder(
 
 
 async def list_notifications(
-    session: AsyncSession, user_id: UUID, limit: int = 100
-) -> list[NotificationItem]:
-    rows = (
-        await session.execute(_LIST_NOTIFICATIONS, {"user_id": user_id, "limit": limit})
-    ).mappings()
-    return [
-        NotificationItem(
-            id=row["notificacion_empresa_id"],
-            tipo=row["tipo"],
-            titulo=row["titulo"],
-            mensaje=row["mensaje"],
-            prioridad=row["prioridad"],
-            leida=row["leida"],
-            enlace_destino=row["enlace_destino"],
-            created_at=row["created_at"],
-        )
-        for row in rows
-    ]
+    session: AsyncSession, user_id: UUID, limit: int = 100, cursor: str | None = None
+) -> NotificationListResponse:
+    cursor_at, cursor_id = decode_cursor(cursor) if cursor else (None, None)
+    rows = list(
+        (
+            await session.execute(
+                _LIST_NOTIFICATIONS,
+                {
+                    "user_id": user_id,
+                    "limit": limit + 1,
+                    "cursor_at": cursor_at,
+                    "cursor_id": cursor_id,
+                },
+            )
+        ).mappings()
+    )
+    page = rows[:limit]
+    unread = await session.scalar(_COUNT_UNREAD, {"user_id": user_id})
+    return NotificationListResponse(
+        items=[
+            NotificationItem(
+                id=row["notificacion_empresa_id"],
+                tipo=row["tipo"],
+                titulo=row["titulo"],
+                mensaje=row["mensaje"],
+                prioridad=row["prioridad"],
+                leida=row["leida"],
+                enlace_destino=normalize_destination(row["enlace_destino"]),
+                created_at=row["created_at"],
+            )
+            for row in page
+        ],
+        next_cursor=(
+            encode_cursor(page[-1]["created_at"], page[-1]["notificacion_empresa_id"])
+            if len(rows) > limit
+            else None
+        ),
+        unread_count=int(unread or 0),
+    )
 
 
 async def mark_notification_read(
@@ -232,7 +262,7 @@ async def process_reminders(
                         "dedupe_key": dedupe_key,
                         "title": title,
                         "message": message,
-                        "target": f"/app/obligaciones?obligation={row['obligacion_empresa_id']}",
+                        "target": f"/app/obligaciones/{row['obligacion_empresa_id']}",
                     },
                 )
             )

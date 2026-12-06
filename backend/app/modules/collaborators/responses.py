@@ -20,6 +20,7 @@ from app.modules.marketplace.availability import (
     lock_marketplace_date,
 )
 from app.modules.marketplace.refunds import refund_safe_mock_marketplace_payment
+from app.modules.notifications.events import RequestEvent, notify_request_event
 
 
 def _not_actionable() -> ConflictError:
@@ -280,6 +281,9 @@ async def accept_own_request(
     )
     if updated is None:
         raise _not_actionable()
+    await notify_request_event(
+        session, request_id=request_id, event=RequestEvent.REQUEST_ACCEPTED, recipient="company"
+    )
     return await get_own_request(session, user_id, request_id)
 
 
@@ -373,6 +377,9 @@ async def reject_own_request(
     )
     if rejected is None:
         raise _not_actionable()
+    await notify_request_event(
+        session, request_id=request_id, event=RequestEvent.REQUEST_REJECTED, recipient="company"
+    )
     return await get_own_request(session, user_id, request_id)
 
 
@@ -442,6 +449,12 @@ async def complete_own_request(
             "AND colaborador_id=:collaborator_id AND estado='CONTACTO_LIBERADO'"
         ),
         {"request_id": request_id, "collaborator_id": profile["id"]},
+    )
+    await notify_request_event(
+        session,
+        request_id=request_id,
+        event=RequestEvent.APPOINTMENT_COMPLETED,
+        recipient="company",
     )
     return await get_own_request(session, user_id, request_id)
 
@@ -543,5 +556,11 @@ async def cancel_own_appointment(
             "request_id": request_id,
             "collaborator_id": profile["id"],
         },
+    )
+    await notify_request_event(
+        session,
+        request_id=request_id,
+        event=RequestEvent.APPOINTMENT_CANCELLED,
+        recipient="company",
     )
     return await get_own_request(session, user_id, request_id)

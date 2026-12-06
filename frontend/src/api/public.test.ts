@@ -1185,7 +1185,9 @@ describe('typed notification API', () => {
     await expect(getCollaboratorNotifications()).resolves.toEqual(inbox)
     await expect(markCollaboratorNotificationRead('notice/1')).resolves.toEqual(markedRead)
 
-    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/notifications')
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/notifications', {
+      params: { query: { cursor: undefined, limit: undefined } },
+    })
     expect(patchSpy).toHaveBeenNthCalledWith(1, '/api/v1/notifications/{notification_id}/read', {
       params: { path: { notification_id: 'notice/1' } },
     })
@@ -1194,7 +1196,9 @@ describe('typed notification API', () => {
       params: { path: { category: 'NEW_REQUEST' } },
       body: { correo_activo: false, frecuencia: 'SEMANAL' },
     })
-    expect(getSpy).toHaveBeenNthCalledWith(3, '/api/v1/collaborators/me/notifications')
+    expect(getSpy).toHaveBeenNthCalledWith(3, '/api/v1/collaborators/me/notifications', {
+      params: { query: { cursor: undefined, limit: undefined } },
+    })
     expect(patchSpy).toHaveBeenNthCalledWith(3, '/api/v1/collaborators/me/notifications/{notification_id}/read', {
       params: { path: { notification_id: 'notice/1' } },
     })

@@ -182,6 +182,10 @@ export function AdminSettingsScreen() {
 
         <AdminCard id="adm-notificaciones" className="scroll-mt-24 p-5" role="region" aria-labelledby="adm-notificaciones-titulo">
           <EncabezadoSeccion id="adm-notificaciones-titulo" icono={Bell} titulo="Notificaciones" detalle="Elige qué avisos recibes y cada cuánto." />
+          <p className="mt-3 rounded-lg border border-line bg-surface/60 p-3 text-[12.5px] text-ink-700">
+            Hoy los avisos administrativos llegan como alertas de seguridad en la campana de la barra superior.
+            Estas preferencias se guardan, pero todavía no generan avisos propios de postulaciones o incidencias.
+          </p>
           {cargandoPreferencias}
           {preferencesError && <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-danger-soft px-3.5 py-2.5 text-[13px] text-ink-900"><span>{preferencesError}</span><AdminButton variant="secondary" onClick={retryPreferences}>Reintentar</AdminButton></div>}
           {preferencesSaved && <p role="status" className="mt-3 flex items-center gap-2 text-[13px] text-ink-700"><CheckCircle2 aria-hidden="true" size={16} />Preferencia guardada.</p>}

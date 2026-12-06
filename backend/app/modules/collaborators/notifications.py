@@ -66,7 +66,14 @@ _LIST_INBOX = text(
     "enlace_destino,created_at "
     "FROM public.notificacion_colaborador "
     "WHERE colaborador_id=:id AND canal='INTERNO' "
+    "AND (CAST(:cursor_at AS timestamptz) IS NULL OR "
+    "(created_at,notificacion_colaborador_id)<(CAST(:cursor_at AS timestamptz),"
+    "CAST(:cursor_id AS uuid))) "
     "ORDER BY created_at DESC,notificacion_colaborador_id DESC LIMIT :limit"
+)
+_COUNT_UNREAD = text(
+    "SELECT count(*) FROM public.notificacion_colaborador "
+    "WHERE colaborador_id=:id AND canal='INTERNO' AND NOT leida"
 )
 _MARK_READ = text(
     "UPDATE public.notificacion_colaborador SET leida=true,"
@@ -149,10 +156,28 @@ async def update_own_notification_preference(
 
 
 async def list_own_notifications(
-    session: AsyncSession, user_id: UUID, limit: int = 50
+    session: AsyncSession, user_id: UUID, limit: int = 50, cursor: str | None = None
 ) -> CollaboratorNotificationsResponse:
+    # Import tardío: events importa este módulo para emitir avisos del colaborador.
+    from app.modules.notifications.events import decode_cursor, encode_cursor
+
     profile = await get_own_collaborator_profile(session, user_id)
-    rows = (await session.execute(_LIST_INBOX, {"id": profile.id, "limit": limit})).mappings()
+    cursor_at, cursor_id = decode_cursor(cursor) if cursor else (None, None)
+    rows = list(
+        (
+            await session.execute(
+                _LIST_INBOX,
+                {
+                    "id": profile.id,
+                    "limit": limit + 1,
+                    "cursor_at": cursor_at,
+                    "cursor_id": cursor_id,
+                },
+            )
+        ).mappings()
+    )
+    page = rows[:limit]
+    unread = await session.scalar(_COUNT_UNREAD, {"id": profile.id})
     return CollaboratorNotificationsResponse(
         items=[
             CollaboratorNotification(
@@ -165,8 +190,14 @@ async def list_own_notifications(
                 enlace_destino=row["enlace_destino"],
                 created_at=row["created_at"],
             )
-            for row in rows
-        ]
+            for row in page
+        ],
+        next_cursor=(
+            encode_cursor(page[-1]["created_at"], page[-1]["notificacion_colaborador_id"])
+            if len(rows) > limit
+            else None
+        ),
+        unread_count=int(unread or 0),
     )
 
 

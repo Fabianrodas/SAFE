@@ -25,6 +25,7 @@ from app.modules.marketplace.schemas import (
     MarketplaceRescheduleProposal,
 )
 from app.modules.marketplace.search import _require_marketplace_access
+from app.modules.notifications.events import RequestEvent, notify_request_event
 
 _CONTACT_RELEASE_STATES = ("CONTACTO_LIBERADO", "FINALIZADA")
 
@@ -480,6 +481,12 @@ async def cancel_company_marketplace_request(
             "La solicitud cambió mientras se procesaba la cancelación. "
             "Recarga e inténtalo de nuevo.",
         )
+    await notify_request_event(
+        session,
+        request_id=request_id,
+        event=RequestEvent.REQUEST_CANCELLED_BY_COMPANY,
+        recipient="collaborator",
+    )
     row = await _get_company_request_row(session, company_id=company_id, request_id=request_id)
     if row is None:
         raise NotFoundError("MARKETPLACE_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")

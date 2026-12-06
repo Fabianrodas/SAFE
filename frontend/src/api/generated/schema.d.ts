@@ -4258,6 +4258,13 @@ export interface components {
         CollaboratorNotificationsResponse: {
             /** Items */
             items: components["schemas"]["CollaboratorNotification"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /**
+             * Unread Count
+             * @default 0
+             */
+            unread_count: number;
         };
         /** CollaboratorProfilePatchRequest */
         CollaboratorProfilePatchRequest: {
@@ -6398,6 +6405,13 @@ export interface components {
         NotificationListResponse: {
             /** Items */
             items: components["schemas"]["NotificationItem"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /**
+             * Unread Count
+             * @default 0
+             */
+            unread_count: number;
         };
         /** ObligationAmountTrace */
         ObligationAmountTrace: {
@@ -10016,6 +10030,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -12536,6 +12551,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

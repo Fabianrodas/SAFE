@@ -1,0 +1,258 @@
+"""Contrato de eventos de aviso (SAFE-20): quién recibe qué, adónde lleva y bajo qué preferencia.
+
+Cada aviso se emite desde una transición ya guardada de la solicitud o la cita, dentro de la misma
+transacción. La bandeja de Empresa deduplica por clave; la del colaborador se apoya en el guardia
+de estado de cada transición. Reintentos y eventos repetidos no duplican avisos.
+
+Preferencias: la bandeja de Empresa exige `notificaciones_internas` y `notificaciones_contacto`;
+el correo, además, `notificaciones_correo`. El colaborador decide por categoría
+(`CANCELLATION_RESCHEDULE` para cambios y cancelaciones).
+
+Eventos (destinatario → destino):
+- REQUEST_ACCEPTED, REQUEST_REJECTED, APPOINTMENT_COMPLETED, APPOINTMENT_CANCELLED:
+  Empresa → /app/marketplace/solicitudes/{id}
+- REQUEST_CANCELLED_BY_COMPANY: Colaborador → /app/solicitudes/{id}
+- RESCHEDULE_PROPOSED / ACCEPTED / REJECTED: la otra parte → la solicitud, según su perfil
+- Nueva solicitud y reseña nueva (Colaborador): se emiten donde ocurre la transición
+  (reservas, pagos y reseñas), con destino a la solicitud o a /app/perfil/resenas.
+"""
+
+import base64
+import binascii
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, Literal
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import BadRequestError
+from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
+from app.modules.collaborators.notifications import create_collaborator_notification
+from app.modules.notifications.outbox import enqueue_outbox_event
+
+
+class RequestEvent(StrEnum):
+    REQUEST_ACCEPTED = "REQUEST_ACCEPTED"
+    REQUEST_REJECTED = "REQUEST_REJECTED"
+    APPOINTMENT_COMPLETED = "APPOINTMENT_COMPLETED"
+    APPOINTMENT_CANCELLED = "APPOINTMENT_CANCELLED"
+    RESCHEDULE_PROPOSED = "RESCHEDULE_PROPOSED"
+    RESCHEDULE_ACCEPTED = "RESCHEDULE_ACCEPTED"
+    RESCHEDULE_REJECTED = "RESCHEDULE_REJECTED"
+    REQUEST_CANCELLED_BY_COMPANY = "REQUEST_CANCELLED_BY_COMPANY"
+
+
+Recipient = Literal["company", "collaborator"]
+
+# (título, mensaje con {profesional}/{empresa}/{servicio}, prioridad)
+_COPY: dict[RequestEvent, tuple[str, str, str]] = {
+    RequestEvent.REQUEST_ACCEPTED: (
+        "Tu solicitud fue aceptada",
+        "{profesional} aceptó tu solicitud de {servicio}. Ya puedes ver sus datos de contacto.",
+        "ALTA",
+    ),
+    RequestEvent.REQUEST_REJECTED: (
+        "Tu solicitud no fue aceptada",
+        "{profesional} no pudo atender tu solicitud de {servicio}. Revisa el detalle.",
+        "ALTA",
+    ),
+    RequestEvent.APPOINTMENT_COMPLETED: (
+        "Tu cita fue finalizada",
+        "{profesional} marcó como finalizada la cita de {servicio}. Puedes dejar una reseña.",
+        "NORMAL",
+    ),
+    RequestEvent.APPOINTMENT_CANCELLED: (
+        "Tu cita fue cancelada",
+        "{profesional} canceló la cita de {servicio}. Tus datos de contacto siguen disponibles.",
+        "ALTA",
+    ),
+    RequestEvent.RESCHEDULE_PROPOSED: (
+        "Nueva propuesta de horario",
+        "{otra_parte} propone cambiar el horario de {servicio}. Revísala y responde.",
+        "ALTA",
+    ),
+    RequestEvent.RESCHEDULE_ACCEPTED: (
+        "Aceptaron tu cambio de horario",
+        "{otra_parte} aceptó el nuevo horario de {servicio}.",
+        "NORMAL",
+    ),
+    RequestEvent.RESCHEDULE_REJECTED: (
+        "Rechazaron tu cambio de horario",
+        "{otra_parte} no aceptó el nuevo horario de {servicio}; la cita sigue como estaba.",
+        "NORMAL",
+    ),
+    RequestEvent.REQUEST_CANCELLED_BY_COMPANY: (
+        "Una empresa canceló su solicitud",
+        "{otra_parte} canceló la solicitud de {servicio}.",
+        "NORMAL",
+    ),
+}
+
+_REQUEST_CONTEXT = text(
+    "SELECT request.empresa_id,company.usuario_id AS company_user_id,"
+    "request.colaborador_id,"
+    "COALESCE(company.nombre_comercial,company.razon_social,'Una empresa') AS empresa,"
+    "person.nombres||' '||person.apellidos AS profesional,"
+    "COALESCE(service.nombre,'tu solicitud') AS servicio "
+    "FROM public.solicitud_contacto request "
+    "JOIN public.empresa company ON company.empresa_id=request.empresa_id "
+    "JOIN public.colaborador professional ON professional.colaborador_id=request.colaborador_id "
+    "JOIN public.usuario person ON person.usuario_id=professional.usuario_id "
+    "LEFT JOIN public.servicio_profesional service ON service.servicio_id=request.servicio_id "
+    "WHERE request.solicitud_contacto_id=:request_id"
+)
+# Solo estas columnas pueden gobernar un aviso de Empresa (nunca texto de entrada).
+_COMPANY_PREFERENCE_COLUMNS = {"notificaciones_contacto", "notificaciones_suscripcion"}
+_COMPANY_PREFERENCES = text(
+    "SELECT notificaciones_internas,notificaciones_correo,"
+    "notificaciones_contacto,notificaciones_suscripcion "
+    "FROM public.preferencia_usuario WHERE usuario_id=:user_id"
+)
+_INSERT_COMPANY_NOTIFICATION = text(
+    "INSERT INTO public.notificacion_empresa (empresa_id,destinatario_usuario_id,dedupe_key,"
+    "tipo,titulo,mensaje,prioridad,canal,estado_envio,leida,enlace_destino,sent_at) "
+    "VALUES (:company_id,:user_id,:dedupe_key,:tipo,:title,:message,:priority,'INTERNO',"
+    "'ENVIADO',false,:destination,now()) "
+    "ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING "
+    "RETURNING notificacion_empresa_id"
+)
+
+
+async def create_company_notification(
+    session: AsyncSession,
+    *,
+    company_id: UUID,
+    user_id: UUID,
+    dedupe_key: str,
+    tipo: str,
+    title: str,
+    message: str,
+    destination: str,
+    priority: str = "NORMAL",
+    preference: str = "notificaciones_contacto",
+) -> UUID | None:
+    """Guarda un aviso de bandeja de Empresa y, si corresponde, su correo en la misma transacción.
+
+    Devuelve `None` cuando la preferencia lo apaga o el evento ya se había emitido.
+    """
+    if preference not in _COMPANY_PREFERENCE_COLUMNS:
+        raise ValueError(f"Preferencia de aviso desconocida: {preference}")
+    stored = (
+        (await session.execute(_COMPANY_PREFERENCES, {"user_id": user_id})).mappings().one_or_none()
+    )
+    # Sin fila guardada rigen los valores por defecto del producto: todo encendido.
+    allowed = stored is None or (stored["notificaciones_internas"] and stored[preference])
+    if not allowed:
+        return None
+    notification_id: UUID | None = await session.scalar(
+        _INSERT_COMPANY_NOTIFICATION,
+        {
+            "company_id": company_id,
+            "user_id": user_id,
+            "dedupe_key": dedupe_key,
+            "tipo": tipo,
+            "title": title,
+            "message": message,
+            "priority": priority,
+            "destination": destination,
+        },
+    )
+    if notification_id is not None and (stored is None or stored["notificaciones_correo"]):
+        await enqueue_outbox_event(
+            session,
+            event_type="notification.email_requested",
+            idempotency_key=f"{dedupe_key}:email",
+            payload={"notification_id": str(notification_id), "user_id": str(user_id)},
+        )
+    return notification_id
+
+
+async def notify_request_event(
+    session: AsyncSession,
+    *,
+    request_id: UUID,
+    event: RequestEvent,
+    recipient: Recipient,
+    discriminator: str = "",
+) -> None:
+    """Emite el aviso de un evento de solicitud/cita al destinatario indicado.
+
+    `discriminator` separa eventos repetibles de una misma solicitud (por ejemplo, cada propuesta
+    de reprogramación); sin él, cada evento se emite una sola vez por solicitud. La bandeja de
+    Empresa deduplica por clave; la del colaborador no tiene esa columna y se apoya en que cada
+    transición está protegida por su estado (una segunda llamada falla antes de llegar aquí).
+    """
+    context = (
+        (await session.execute(_REQUEST_CONTEXT, {"request_id": request_id}))
+        .mappings()
+        .one_or_none()
+    )
+    if context is None:
+        return
+    title, template, priority = _COPY[event]
+    other_party = context["profesional"] if recipient == "company" else context["empresa"]
+    message = template.format(
+        profesional=context["profesional"],
+        servicio=context["servicio"],
+        otra_parte=other_party,
+    )
+    key = f"request:{request_id}:{event.value}:{recipient}" + (
+        f":{discriminator}" if discriminator else ""
+    )
+    if recipient == "company":
+        await create_company_notification(
+            session,
+            company_id=context["empresa_id"],
+            user_id=context["company_user_id"],
+            dedupe_key=key,
+            tipo=event.value,
+            title=title,
+            message=message,
+            destination=f"/app/marketplace/solicitudes/{request_id}",
+            priority=priority,
+        )
+        return
+    category = CollaboratorNotificationCategory.CANCELLATION_RESCHEDULE
+    await create_collaborator_notification(
+        session,
+        collaborator_id=context["colaborador_id"],
+        category=category,
+        title=title,
+        message=message,
+        priority=priority,
+        destination=f"/app/solicitudes/{request_id}",
+    )
+
+
+def encode_cursor(created_at: datetime, notification_id: UUID) -> str:
+    raw = f"{created_at.isoformat()}|{notification_id}".encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def decode_cursor(cursor: str) -> tuple[datetime, UUID]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        raw = base64.urlsafe_b64decode(padded.encode()).decode()
+        created_at, notification_id = raw.split("|", 1)
+        return datetime.fromisoformat(created_at), UUID(notification_id)
+    except (ValueError, binascii.Error, UnicodeDecodeError) as error:
+        raise BadRequestError("INVALID_CURSOR", "El cursor de paginación no es válido.") from error
+
+
+def normalize_destination(destination: str | None) -> str | None:
+    """Avisos antiguos apuntaban a `/app/obligaciones?obligation=ID`; la ruta real es `/ID`."""
+    if destination and destination.startswith("/app/obligaciones?obligation="):
+        return "/app/obligaciones/" + destination.split("=", 1)[1]
+    return destination
+
+
+__all__: list[Any] = [
+    "RequestEvent",
+    "create_company_notification",
+    "decode_cursor",
+    "encode_cursor",
+    "normalize_destination",
+    "notify_request_event",
+]
