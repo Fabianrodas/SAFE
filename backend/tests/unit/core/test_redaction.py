@@ -24,3 +24,23 @@ def test_redact_text_preserves_regular_diagnostic_copy() -> None:
     assert redact_text("No se pudo completar la validacion del catalogo.") == (
         "No se pudo completar la validacion del catalogo."
     )
+
+
+def test_redact_text_masks_url_userinfo_credentials() -> None:
+    value = (
+        "Fallo al conectar a postgresql://safe_app:db-clave@db.example.test:5432/safe "
+        "y a https://usuario:clave-ficticia@api.example.test/v1/recurso"
+    )
+
+    redacted = redact_text(value)
+
+    assert "db-clave" not in redacted
+    assert "clave-ficticia" not in redacted
+    assert "https://***@api.example.test/v1/recurso" in redacted
+    assert "postgresql://***@db.example.test:5432/safe" in redacted
+
+
+def test_redact_text_keeps_urls_without_credentials() -> None:
+    value = "Ver https://api.example.test:8443/v1/recurso para el detalle."
+
+    assert redact_text(value) == value

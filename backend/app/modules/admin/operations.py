@@ -143,8 +143,42 @@ def _json_value(value: Any) -> Any:
     return value
 
 
+# Datos de contacto e identificación personal: la auditoría conserva que el campo
+# cambió, pero el detalle y la exportación de Administración no muestran el valor.
+_PERSONAL_DATA_KEYS = frozenset(
+    {
+        "telefono",
+        "celular",
+        "movil",
+        "correo",
+        "email",
+        "cedula",
+        "identificacion",
+        "numero_identificacion",
+        "direccion",
+        "fecha_nacimiento",
+    }
+)
+PERSONAL_DATA_PLACEHOLDER = "[dato personal]"
+
+
+def _hide_personal_data(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: (
+                PERSONAL_DATA_PLACEHOLDER
+                if str(key).lower() in _PERSONAL_DATA_KEYS and item not in (None, "")
+                else _hide_personal_data(item)
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_hide_personal_data(item) for item in value]
+    return value
+
+
 def _safe_audit_value(value: Any) -> Any:
-    return _json_value(redact(value)) if value is not None else None
+    return _hide_personal_data(_json_value(redact(value))) if value is not None else None
 
 
 def _serialize_incident(row: RowMapping) -> dict[str, Any]:

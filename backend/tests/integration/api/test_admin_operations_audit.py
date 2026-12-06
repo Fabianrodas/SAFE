@@ -496,3 +496,100 @@ async def test_resolving_an_incident_requires_step_up_and_writes_one_audit(
     finally:
         await _delete_incident(db_session, incident_id)
         await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
+async def test_audit_detail_and_export_hide_personal_contact_data_and_url_credentials(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    """SAFE-25: the detail drawer and the export read the same sanitized API rows."""
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    audit_id = uuid4()
+    record_id = uuid4()
+    incident_id = uuid4()
+    prefix = f"SAFE25-PII-{uuid4().hex[:10]}"
+    try:
+        await db_session.execute(
+            text(
+                "INSERT INTO public.auditoria_cambio "
+                "(auditoria_cambio_id,usuario_id,tabla_afectada,registro_id,accion,"
+                "valores_anteriores,valores_nuevos) "
+                "VALUES (:audit,:actor,'usuario',:record,'UPDATE',CAST(:before AS jsonb),"
+                "CAST(:after AS jsonb))"
+            ),
+            {
+                "audit": audit_id,
+                "actor": admin_id,
+                "record": record_id,
+                "before": (
+                    '{"telefono":"0991112233","ciudad":"Quito","correo_verificado":true,'
+                    '"cedula":"0912345678"}'
+                ),
+                "after": (
+                    '{"telefono":"0998887766","ciudad":"Cuenca","correo":"persona@example.test",'
+                    '"correo_verificado":false,"direccion":"Av. Ficticia 123",'
+                    '"perfil":{"celular":"0987654321"}}'
+                ),
+            },
+        )
+        await db_session.execute(
+            text(
+                "INSERT INTO public.incidencia "
+                "(incidencia_id,codigo,codigo_error,titulo,descripcion,modulo,estado) "
+                "VALUES (:id,:code,'OPS-DB','Conexión rechazada',"
+                "'Fallo en postgresql://safe_app:db-clave-ficticia@db.example.test:5432/safe',"
+                "'identity','ABIERTA')"
+            ),
+            {"id": incident_id, "code": prefix},
+        )
+        await db_session.commit()
+
+        async with api_client(settings) as admin:
+            await _login_admin(admin, email, secret)
+            audits = await admin.get(
+                _OPERATIONS, params={"tab": "audits", "q": str(record_id), "limit": 100}
+            )
+            incidents = await admin.get(
+                _OPERATIONS, params={"tab": "incidents", "q": prefix, "limit": 100}
+            )
+            legacy = await admin.get(_OPERATIONS)
+
+        assert audits.status_code == 200, audits.text
+        assert incidents.status_code == 200, incidents.text
+        assert legacy.status_code == 200, legacy.text
+        row = next(item for item in audits.json()["audits"] if item["id"] == str(audit_id))
+        assert row["valores_anteriores"] == {
+            "telefono": "[dato personal]",
+            "ciudad": "Quito",
+            "correo_verificado": True,
+            "cedula": "[dato personal]",
+        }
+        assert row["valores_nuevos"] == {
+            "telefono": "[dato personal]",
+            "ciudad": "Cuenca",
+            "correo": "[dato personal]",
+            "correo_verificado": False,
+            "direccion": "[dato personal]",
+            "perfil": {"celular": "[dato personal]"},
+        }
+        incident = incidents.json()["incidents"][0]
+        assert incident["descripcion"] == ("Fallo en postgresql://***@db.example.test:5432/safe")
+        for response in (audits, incidents, legacy):
+            for private in (
+                "0991112233",
+                "0998887766",
+                "0987654321",
+                "0912345678",
+                "persona@example.test",
+                "Av. Ficticia 123",
+                "db-clave-ficticia",
+            ):
+                assert private not in response.text
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM public.auditoria_cambio WHERE auditoria_cambio_id=:id"),
+            {"id": audit_id},
+        )
+        await _delete_incident(db_session, incident_id)
+        await cleanup_user(db_session, admin_id)
