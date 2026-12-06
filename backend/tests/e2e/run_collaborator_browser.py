@@ -32,6 +32,7 @@ from app.core.config import Settings
 from app.modules.admin.integrity import run_integrity_audit, summarize
 from app.modules.companies.catalogs import validate_ruc_format
 from app.modules.identity.totp import new_secret
+from app.modules.notifications.service import ecuador_today, process_reminders
 from app.modules.professional_applications.files import LocalPrivateObjectStorage
 from app.modules.professional_applications.lifecycle import review_professional_application
 from tests.conftest import api_client
@@ -160,6 +161,7 @@ def plan_browser_commands(
             "e2e/collaborator-requests.spec.ts",
             "e2e/collaborator-responses.spec.ts",
             "e2e/collaborator-notifications.spec.ts",
+            "e2e/company-obligation-notification.spec.ts",
         ]
     return ([build_command] if production else []) + [test_command]
 
@@ -308,6 +310,10 @@ async def run(
             tutorial_admin_email = tutorial_admin_secret = None
             application_admin_email = application_admin_secret = None
             company_user_id = company_id = service_id = None
+            company_obligation_id: UUID | None = None
+            company_obligation_instance_id: UUID | None = None
+            company_obligation_calendar_id: UUID | None = None
+            company_obligation_notification_id: UUID | None = None
             sector_indicator_id = None
             sector_indicator_code = None
             sector_cluster_id = None
@@ -549,6 +555,92 @@ async def run(
                         raise RuntimeError(
                             "The sector-indicator financial close fixture could not be confirmed."
                         )
+                    company_obligation_id = await session.scalar(
+                        text(
+                            "SELECT obligacion_id FROM public.obligacion "
+                            "WHERE codigo='IVA_MENSUAL' AND activo"
+                        )
+                    )
+                    if company_obligation_id is None:
+                        raise RuntimeError("The published IVA obligation catalog entry is missing.")
+                    company_obligation_instance_id = uuid4()
+                    company_obligation_calendar_id = uuid4()
+                    reminder_due_date = ecuador_today() + timedelta(days=8)
+                    reminder_days = 3
+                    reminder_as_of = reminder_due_date - timedelta(days=reminder_days)
+                    period_start = reminder_due_date.replace(day=1)
+                    next_month = (period_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+                    period_end = next_month - timedelta(days=1)
+                    await session.execute(
+                        text(
+                            "INSERT INTO public.parametro_normativo "
+                            "(parametro_normativo_id,codigo,nombre,categoria,tipo_valor,valor,"
+                            "fuente,vigente_desde,activo) VALUES (:id,:code,'Calendario E2E',"
+                            "'TRIBUTARIO','TABLA',CAST(:value AS jsonb),"
+                            "'https://www.sri.gob.ec/calendario-responsabilidades-tributarias',"
+                            ":effective_on,true)"
+                        ),
+                        {
+                            "id": company_obligation_calendar_id,
+                            "code": (
+                                f"SAFE_E2E_CAL_{company_obligation_calendar_id.hex[:10].upper()}"
+                            ),
+                            "value": '{"version":"SAFE-E2E"}',
+                            "effective_on": period_start,
+                        },
+                    )
+                    await session.execute(
+                        text(
+                            "INSERT INTO public.obligacion_empresa "
+                            "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,periodo_hasta,"
+                            "periodicidad_aplicada,fecha_limite,fecha_calculada,parametro_feriados_id,"
+                            "estado_calculo,recordatorio_activo,antelacion_dias) "
+                            "VALUES (:id,:company,:obligation,:period_start,:period_end,'MENSUAL',"
+                            ":due_date,:due_date,:calendar,'CALCULADA',false,3)"
+                        ),
+                        {
+                            "id": company_obligation_instance_id,
+                            "company": UUID(str(company_id)),
+                            "obligation": company_obligation_id,
+                            "period_start": period_start,
+                            "period_end": period_end,
+                            "due_date": reminder_due_date,
+                            "calendar": company_obligation_calendar_id,
+                        },
+                    )
+                    await session.execute(
+                        text(
+                            "INSERT INTO public.preferencia_usuario "
+                            "(usuario_id,notificaciones_internas,notificaciones_correo,"
+                            "recordatorios_tributarios,notificaciones_contacto,"
+                            "notificaciones_suscripcion,frecuencia_resumen,modo_guiado) "
+                            "VALUES (:user_id,true,false,true,true,true,'SEMANAL',true) "
+                            "ON CONFLICT (usuario_id) DO UPDATE SET "
+                            "notificaciones_internas=true,notificaciones_correo=false,"
+                            "recordatorios_tributarios=true"
+                        ),
+                        {"user_id": company_user_id},
+                    )
+                    await session.commit()
+                    configured_reminder = await company_client.patch(
+                        f"/api/v1/companies/{company_id}/obligations/"
+                        f"{company_obligation_instance_id}/reminder",
+                        json={"activo": True, "dias_anticipacion": reminder_days},
+                        headers={"X-CSRF-Token": company_csrf},
+                    )
+                    if configured_reminder.status_code != 200:
+                        raise RuntimeError(
+                            "The company browser obligation reminder could not be configured."
+                        )
+                    reminders, reminder_email = await process_reminders(
+                        session, UUID(str(company_user_id)), reminder_as_of
+                    )
+                    if len(reminders) != 1 or reminder_email is not None:
+                        raise RuntimeError(
+                            "The company browser tax-reminder notification was not created."
+                        )
+                    company_obligation_notification_id = reminders[0]["notificacion_empresa_id"]
+                    await session.commit()
                 company_ruc = await session.scalar(
                     text("SELECT ruc FROM public.empresa WHERE empresa_id=:id"),
                     {"id": company_id},
@@ -899,6 +991,8 @@ async def run(
                     SAFE_E2E_REGISTRATION_RUC=registration_ruc,
                     SAFE_E2E_COMPANY_EMAIL=company_email,
                     SAFE_E2E_COMPANY_PASSWORD=VALID_CREDENTIAL,
+                    SAFE_E2E_OBLIGATION_ID=str(company_obligation_instance_id),
+                    SAFE_E2E_OBLIGATION_NOTIFICATION_ID=str(company_obligation_notification_id),
                     SAFE_E2E_SECTOR_INDICATOR_CODE=sector_indicator_code,
                     SAFE_E2E_SECTOR_INDICATOR_NAME=sector_indicator_name,
                     SAFE_E2E_TOUR_USER_EMAIL=tour_email,
@@ -1077,6 +1171,33 @@ async def run(
                             await session.execute(
                                 text("DELETE FROM public.indicador WHERE indicador_id=:id"),
                                 {"id": sector_indicator_id},
+                            )
+                            await session.commit()
+                        if company_obligation_notification_id is not None:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.notificacion_empresa "
+                                    "WHERE notificacion_empresa_id=:id"
+                                ),
+                                {"id": company_obligation_notification_id},
+                            )
+                            await session.commit()
+                        if company_obligation_instance_id is not None:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.obligacion_empresa "
+                                    "WHERE obligacion_empresa_id=:id"
+                                ),
+                                {"id": company_obligation_instance_id},
+                            )
+                            await session.commit()
+                        if company_obligation_calendar_id is not None:
+                            await session.execute(
+                                text(
+                                    "DELETE FROM public.parametro_normativo "
+                                    "WHERE parametro_normativo_id=:id"
+                                ),
+                                {"id": company_obligation_calendar_id},
                             )
                             await session.commit()
                         if company_user_id is not None:

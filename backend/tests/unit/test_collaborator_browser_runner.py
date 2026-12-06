@@ -1,6 +1,6 @@
 """Browser target selection must build production assets before testing them."""
 
-import socket
+from contextlib import nullcontext
 
 import pytest
 
@@ -47,6 +47,7 @@ def test_focal_production_run_includes_admin_and_collaborator_flows() -> None:
         "e2e/collaborator-requests.spec.ts",
         "e2e/collaborator-responses.spec.ts",
         "e2e/collaborator-notifications.spec.ts",
+        "e2e/company-obligation-notification.spec.ts",
     ]
 
 
@@ -87,22 +88,23 @@ def test_production_servers_launch_as_direct_children_without_npm_wrappers() -> 
 
 
 def test_production_browser_run_refuses_to_reuse_an_occupied_local_port(monkeypatch) -> None:
-    with socket.socket() as listener:
-        listener.bind(("localhost", 0))
-        listener.listen()
-        port = str(listener.getsockname()[1])
-        monkeypatch.setattr(browser_runner.shutil, "which", lambda _: "node")
-        monkeypatch.setattr(browser_runner.subprocess, "Popen", lambda *args, **kwargs: object())
-        monkeypatch.setattr(browser_runner, "_wait_for_browser_server", lambda *args: None)
+    monkeypatch.setattr(browser_runner.shutil, "which", lambda _: "node")
+    monkeypatch.setattr(browser_runner.subprocess, "Popen", lambda *args, **kwargs: object())
+    monkeypatch.setattr(browser_runner, "_wait_for_browser_server", lambda *args: None)
+    monkeypatch.setattr(
+        browser_runner.socket,
+        "create_connection",
+        lambda *_args, **_kwargs: nullcontext(),
+    )
 
-        with pytest.raises(RuntimeError, match="API browser port .* already in use"):
-            browser_runner._start_production_browser_servers(
-                {
-                    "PATH": "",
-                    "SAFE_PLAYWRIGHT_API_PORT": port,
-                    "SAFE_PLAYWRIGHT_FRONTEND_PORT": "15182",
-                }
-            )
+    with pytest.raises(RuntimeError, match="API browser port .* already in use"):
+        browser_runner._start_production_browser_servers(
+            {
+                "PATH": "",
+                "SAFE_PLAYWRIGHT_API_PORT": "18000",
+                "SAFE_PLAYWRIGHT_FRONTEND_PORT": "15182",
+            }
+        )
 
 
 def test_explicit_specs_run_only_the_requested_files() -> None:
