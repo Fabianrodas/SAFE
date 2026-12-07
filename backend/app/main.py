@@ -17,6 +17,7 @@ from app.api.rate_limit import GlobalRateLimitMiddleware, TrustedProxyMiddleware
 from app.api.v1.account import router as account_router
 from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.cash_flow import router as cash_flow_router
 from app.api.v1.catalogs import router as catalogs_router
 from app.api.v1.collaborators import router as collaborators_router
 from app.api.v1.companies import router as companies_router
@@ -165,6 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin_router, prefix=settings.api_v1_prefix)
     app.include_router(catalogs_router, prefix=settings.api_v1_prefix)
     app.include_router(companies_router, prefix=settings.api_v1_prefix)
+    app.include_router(cash_flow_router, prefix=settings.api_v1_prefix)
     app.include_router(contact_router, prefix=settings.api_v1_prefix)
     app.include_router(collaborators_router, prefix=settings.api_v1_prefix)
     app.include_router(exports_router, prefix=settings.api_v1_prefix)
