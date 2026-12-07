@@ -120,7 +120,11 @@ export function AdminAuditScreen() {
     } catch (cause) {
       if (currentVersion !== requestVersion.current) return
       if (!append) setData(null)
-      setError(getLoadError(cause))
+      // Un fallo al pedir más filas no invalida las ya cargadas; se dice explícitamente para
+      // no confundirlo con un fallo completo del historial.
+      setError(append
+        ? `No se pudieron cargar los registros anteriores. ${getLoadError(cause)} Los registros ya cargados siguen visibles.`
+        : getLoadError(cause))
     } finally {
       if (currentVersion === requestVersion.current) setLoading(false)
     }
@@ -206,16 +210,16 @@ export function AdminAuditScreen() {
   return <>
     <AdminPageHeader title="Incidencias y auditoría" description="Consulta incidencias operativas, eventos registrados y cambios administrativos." actions={<Link className="admin-button admin-button--secondary admin-button--md" to="/app/admin/alertas-seguridad"><ShieldAlert aria-hidden="true" size={16} />Alertas de seguridad</Link>} />
     <div className="admin-kpi-grid mt-5">
-      <AdminKpiCard item={{ title: 'Incidencias abiertas', value: operations.totals.incident_states.ABIERTA, note: 'Esperan revisión de un administrador', icon: AlertTriangle, ayuda: 'Errores de la plataforma que nadie ha revisado todavía. Ábrelos para ver el detalle y marcarlos como resueltos.' }} />
-      <AdminKpiCard item={{ title: 'En revisión', value: operations.totals.incident_states.REVISADA, note: 'Alguien ya las está atendiendo', icon: Clock3, ayuda: 'Incidencias revisadas que aún no se cierran.' }} />
-      <AdminKpiCard item={{ title: 'Resueltas', value: operations.totals.incident_states.RESUELTA, note: 'Total registrado, sin depender de la página cargada', icon: CheckCircle2, ayuda: 'Incidencias cerradas en todo el historial, incluidas las páginas anteriores.' }} />
+      <AdminKpiCard item={{ title: 'Incidencias abiertas', value: data ? data.totals.incident_states.ABIERTA : '—', note: 'Esperan revisión de un administrador', icon: AlertTriangle, ayuda: 'Errores de la plataforma que nadie ha revisado todavía. Ábrelos para ver el detalle y marcarlos como resueltos.' }} />
+      <AdminKpiCard item={{ title: 'En revisión', value: data ? data.totals.incident_states.REVISADA : '—', note: 'Alguien ya las está atendiendo', icon: Clock3, ayuda: 'Incidencias revisadas que aún no se cierran.' }} />
+      <AdminKpiCard item={{ title: 'Resueltas', value: data ? data.totals.incident_states.RESUELTA : '—', note: 'Total registrado, sin depender de la página cargada', icon: CheckCircle2, ayuda: 'Incidencias cerradas en todo el historial, incluidas las páginas anteriores.' }} />
     </div>
     <AdminCard className="mt-5">
       {error && <div className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-danger-soft p-3 text-[13px] text-ink-900" role="alert"><span>{error}</span><AdminButton size="sm" onClick={() => { const retry = retryRequest.current; void load(retry.cursor, retry.append, retry.tab, retry.filters) }} disabled={loading}>Reintentar</AdminButton></div>}
       <AdminTabs ariaLabel="Incidencias y auditoría" value={tab} onChange={changeTab} items={[
-        { value: 'incidents', label: 'Incidencias', count: operations.totals.incidents },
-        { value: 'logs', label: 'Actividad reciente', count: operations.totals.logs },
-        { value: 'audits', label: 'Auditoría', count: operations.totals.audits },
+        { value: 'incidents', label: 'Incidencias', count: data?.totals.incidents },
+        { value: 'logs', label: 'Actividad reciente', count: data?.totals.logs },
+        { value: 'audits', label: 'Auditoría', count: data?.totals.audits },
       ]}>
         <AdminFilterBar search={search} onSearch={setSearch} searchMaxLength={MAX_SEARCH_LENGTH} actions={<>
           <AdminButton size="sm" variant="ghost" onClick={reset}><RefreshCcw aria-hidden="true" size={15} />Limpiar filtros</AdminButton>

@@ -232,4 +232,35 @@ describe('AdminAuditScreen', () => {
     expect(screen.getByLabelText('Desde')).toBeVisible()
     expect(screen.getByPlaceholderText('Buscar')).toHaveAttribute('maxLength', '200')
   })
+
+  it('does not show zero open incidents when the history could not be loaded', async () => {
+    api.operations.mockRejectedValue(new ApiRequestError('Historial no disponible.', 'SERVICE_UNAVAILABLE', 503))
+    renderScreen()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Historial no disponible.')
+    const openCard = screen.getByRole('heading', { name: 'Incidencias abiertas' }).closest('article')!
+    expect(within(openCard).getByText('—')).toBeVisible()
+    expect(within(openCard).queryByText('0')).not.toBeInTheDocument()
+    expect(screen.queryByText(/resultados para estos filtros/)).not.toBeInTheDocument()
+  })
+
+  it('tells apart a failed older page from a complete failure and keeps the loaded rows', async () => {
+    const user = userEvent.setup()
+    api.operations.mockImplementation((_offset: number, tab: string, _filters: unknown, cursor?: string) => {
+      if (tab === 'logs' && cursor) return Promise.reject(new ApiRequestError('Servicio no disponible.', 'SERVICE_UNAVAILABLE', 503))
+      if (tab === 'logs') return Promise.resolve({ ...firstPage, incidents: [], audits: [], total: 2, next_cursor: 'logs-page-2' })
+      return Promise.resolve({ ...firstPage, logs: [], audits: [], total: 1 })
+    })
+    renderScreen()
+    await user.click(await screen.findByRole('tab', { name: /Actividad reciente/ }))
+    const logTable = screen.getByRole('table', { name: 'Actividad reciente' })
+    expect(await within(logTable).findByText('Inicio de sesión fallido')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Cargar registros anteriores' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No se pudieron cargar los registros anteriores')
+    expect(alert).toHaveTextContent('Los registros ya cargados siguen visibles.')
+    expect(within(logTable).getByText('Inicio de sesión fallido')).toBeVisible()
+  })
 })

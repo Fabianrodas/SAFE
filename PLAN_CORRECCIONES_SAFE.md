@@ -512,7 +512,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-25. Listar incidencias y auditoría sin perder resultados ni duplicarlos
 
-- [ ] Hacer navegables las incidencias y la actividad más allá del primer lote; queda corregir paginación ante cambios, controles durante carga/error y redacción/exportación (ver traspaso).
+- [ ] Hacer navegables las incidencias y la actividad más allá del primer lote. Implementado y probado en la rama de B (cursor, filtros y conteos en el servidor, redacción en detalle y exportación, alertas con hora de consulta, estados vacío, parcial y fallo completo distinguidos); solo falta la segunda revisión antes de marcar.
 
 **Hallazgos.** Incidencias antiguas abiertas quedan fuera del contador si están lejos del último lote. Alertas de seguridad pueden quedar desactualizadas. Auditoría filtra sobre registros ya descargados, puede duplicar filas al reintentar y solo resume parte de los campos del cambio.
 
