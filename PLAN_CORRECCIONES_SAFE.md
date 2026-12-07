@@ -524,7 +524,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-26. Publicar comunicaciones y tutoriales que se puedan consumir
 
-- [ ] Verificar publicación, persistencia y consumo de tutoriales y comunicaciones. Tutoriales: reproductor y CSP de despliegue resueltos en la rama de B; falta verificar la cabecera en un despliegue real. Comunicaciones: `AdminContentScreen` solo guarda en el estado del navegador sobre datos de ejemplo, no hay backend y lo publicado no llega a ningún perfil; falta decidir si se implementa, lo que requiere una tabla que C debe migrar.
+- [ ] Verificar publicación, persistencia y consumo de tutoriales. Reproductor y CSP de despliegue resueltos en la rama de B; falta verificar la cabecera en un despliegue real. Comunicaciones y plantillas siguen de solo lectura por la decisión D04 (`SAFE-backend-production-roadmap/14_DECISIONS_GATES.md`): la pantalla no ofrece publicar, así que no rotula como publicado nada que no llegue. Hay una implementación completa del backend (migración `0053`, publicación como avisos, API y worker) en la rama local `codex/safe-b-comunicaciones`, pendiente de que el equipo decida reabrir D04.
 
 **Hallazgos.** Administración admite enlaces de página de YouTube o Vimeo y el portal intenta reproducirlos como archivos. El error no ofrece una salida clara. Hay acciones de catálogos editoriales y preferencias cuya conexión real debe quedar explícita.
 
