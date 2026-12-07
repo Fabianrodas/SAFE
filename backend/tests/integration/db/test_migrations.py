@@ -77,9 +77,9 @@ def count_constraints(connection: Connection, contype: str) -> int:
 
 
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
-    # 0051 retains exact pre-migration scenario values for safe rollback;
-    # 0052 stores consented public contact requests.
-    assert count_tables(sync_connection) == BASELINE_TABLES + 13
+    # 0051 retains scenario values, 0052 stores public requests, and 0053
+    # adds the opening balance, movement, and settlement ledger.
+    assert count_tables(sync_connection) == BASELINE_TABLES + 16
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -112,7 +112,7 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 30
+    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 38
     assert set(
         sync_connection.execute(
             text(
@@ -133,8 +133,8 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     # 0042 adds seven cancellation, expiry and appointment-rescheduling checks;
     # The complete migration history adds 66 checks over the imported baseline;
     # 0049 covers profile retirement, 0050 amount traceability, 0051 simulation
-    # snapshots and 0052 contact-request idempotency.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 69
+    # snapshots, 0052 contact-request idempotency, and 0053 cash-ledger values.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 80
     assert set(
         sync_connection.execute(
             text(
@@ -232,7 +232,7 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     )
     assert (
         scalar(sync_connection, "SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal")
-        == BASELINE_TRIGGERS + 1
+        == BASELINE_TRIGGERS + 2
     )
 
 
@@ -873,7 +873,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 13
+    assert count_tables(sync_connection) == BASELINE_TABLES + 16
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

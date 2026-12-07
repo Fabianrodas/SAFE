@@ -102,6 +102,7 @@ PG_CONNECTION_OVERRIDES = (
 RUNTIME_TABLES = (
     "aceptacion_legal",
     "auditoria_cambio",
+    "ejecucion_movimiento_caja",
     "cita",
     "cita_reprogramacion",
     "colaborador",
@@ -117,6 +118,7 @@ RUNTIME_TABLES = (
     "indicador_principal_empresa",
     "log_sistema",
     "metodo_pago",
+    "movimiento_caja",
     "norma_legal",
     "onboarding_empresa",
     "notificacion_colaborador",
@@ -138,6 +140,7 @@ RUNTIME_TABLES = (
     "servicio_profesional",
     "sesion_usuario",
     "simulacion",
+    "saldo_inicial_caja",
     "solicitud_contacto_publica",
     "solicitud_contacto",
     "solicitud_eliminacion_cuenta",
