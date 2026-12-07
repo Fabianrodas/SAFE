@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import text
@@ -18,6 +19,7 @@ from tests.integration.api.test_auth_sessions import (
 )
 
 _OPERATIONS = "/api/v1/admin/operations-audit"
+_ECUADOR = ZoneInfo("America/Guayaquil")
 _SECURITY_ALERTS = "/api/v1/admin/security-alerts"
 
 
@@ -381,8 +383,9 @@ async def test_admin_filters_old_incidents_before_paging_and_keeps_pages_disjoin
                     "q": f"{prefix} incidencia antigua",
                     "status": "ABIERTA",
                     "secondary": "billing",
-                    "date_from": old_at.date().isoformat(),
-                    "date_to": old_at.date().isoformat(),
+                    # La API interpreta las fechas en hora de Ecuador, no en UTC.
+                    "date_from": old_at.astimezone(_ECUADOR).date().isoformat(),
+                    "date_to": old_at.astimezone(_ECUADOR).date().isoformat(),
                 },
             )
 
