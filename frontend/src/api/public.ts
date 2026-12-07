@@ -1255,6 +1255,202 @@ export type CompanyDiagnostic =
 
 export type CompanyDashboardObligation = CompanyDashboard['obligations']['items'][number]
 
+export type CashDirection = 'COBRO' | 'PAGO'
+export type CashMovementState = 'PROGRAMADO' | 'PARCIAL' | 'EJECUTADO' | 'VENCIDO' | 'CANCELADO'
+export type CashMovementFilters = {
+  fecha_corte?: string
+  fecha_desde?: string
+  fecha_hasta?: string
+  tipo?: CashDirection
+  estado?: CashMovementState
+}
+export type CashObligationSource = {
+  obligacion_empresa_id: string
+  codigo: string
+  nombre: string
+  estado_monto: 'NO_APLICA' | 'SIN_DATOS_PARA_ESTIMAR' | 'PENDIENTE_REVISION' | 'CERO_COMPROBADO' | 'ESTIMADO'
+  traza_monto: Record<string, unknown> | null
+}
+export type CashMovementItem = {
+  movimiento_id: string
+  tipo: CashDirection
+  concepto: string
+  monto: string
+  moneda: 'USD'
+  fecha_prevista: string
+  fecha_efectiva: string | null
+  monto_ejecutado: string
+  monto_pendiente: string
+  estado: CashMovementState
+  origen: 'MANUAL' | 'OBLIGACION'
+  revision: number | null
+  obligacion: CashObligationSource | null
+  historial: Array<Record<string, unknown>>
+  ejecuciones: Array<{
+    ejecucion_id: string
+    tipo_evento: 'EJECUCION' | 'REVERSO'
+    monto: string
+    fecha_efectiva: string
+    revierte_ejecucion_id: string | null
+  }>
+}
+export type CashFlowResponse = {
+  empresa_id: string
+  fecha_corte: string
+  fecha_fin_proyeccion: string
+  moneda: 'USD'
+  saldo_inicial: {
+    monto: string
+    moneda: 'USD'
+    fecha_corte: string
+    revision: number
+    historial: Array<Record<string, unknown>>
+  } | null
+  saldo_real: string
+  saldo_proyectado_30_dias: string
+  proyeccion: Array<{ fecha: string; saldo_cierre: string }>
+  movimientos: CashMovementItem[]
+  obligaciones_sin_monto: Array<{
+    obligacion_empresa_id: string
+    codigo: string
+    nombre: string
+    fecha_limite: string
+    estado_monto: 'SIN_DATOS_PARA_ESTIMAR' | 'PENDIENTE_REVISION'
+    traza_monto: Record<string, unknown> | null
+  }>
+}
+export type CashOpeningBalanceRecord = {
+  empresa_id: string
+  monto: string
+  moneda: 'USD'
+  fecha_corte: string
+  revision: number
+  updated_at: string
+}
+export type CashMovementRecord = {
+  movimiento_id: string
+  empresa_id: string
+  tipo: CashDirection
+  concepto: string
+  monto: string
+  moneda: 'USD'
+  fecha_prevista: string
+  obligacion_empresa_id: string | null
+  estado: 'PROGRAMADO' | 'CANCELADO'
+  revision: number
+  created_by: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+export type CashMovementWrite = {
+  tipo: CashDirection
+  concepto: string
+  monto: string
+  moneda?: 'USD'
+  fecha_prevista: string
+  obligacion_empresa_id?: string | null
+}
+export type CashSettlementWrite = { monto: string; fecha_efectiva: string }
+
+function cashFlowPath(companyId: string): string {
+  return `/companies/${encodeURIComponent(companyId)}/cash-flow`
+}
+
+function cashFlowQuery(filters: CashMovementFilters): string {
+  const query = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => { if (value) query.set(key, value) })
+  const encoded = query.toString()
+  return encoded ? `?${encoded}` : ''
+}
+
+export function getCompanyCashFlow(companyId: string, filters: CashMovementFilters = {}): Promise<CashFlowResponse> {
+  return request<CashFlowResponse>(`${cashFlowPath(companyId)}${cashFlowQuery(filters)}`)
+}
+
+async function mutateCashFlow<T>(path: string, method: 'POST' | 'PUT' | 'PATCH', payload: unknown): Promise<T> {
+  const csrfToken = await getCsrfToken()
+  return request<T>(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function setCashOpeningBalance(
+  companyId: string,
+  payload: { monto: string; fecha_corte: string; revision?: number },
+): Promise<CashOpeningBalanceRecord> {
+  return mutateCashFlow(cashFlowPath(companyId) + '/opening-balance', 'PUT', payload)
+}
+
+export function createCashMovement(companyId: string, payload: CashMovementWrite): Promise<CashMovementRecord> {
+  return mutateCashFlow(cashFlowPath(companyId) + '/movements', 'POST', payload)
+}
+
+export function updateCashMovement(
+  companyId: string,
+  movementId: string,
+  payload: CashMovementWrite & { revision: number },
+): Promise<CashMovementRecord> {
+  return mutateCashFlow(
+    `${cashFlowPath(companyId)}/movements/${encodeURIComponent(movementId)}`,
+    'PATCH',
+    payload,
+  )
+}
+
+export function cancelCashMovement(companyId: string, movementId: string, revision: number): Promise<CashMovementRecord> {
+  return mutateCashFlow(
+    `${cashFlowPath(companyId)}/movements/${encodeURIComponent(movementId)}/cancel`,
+    'PATCH',
+    { revision },
+  )
+}
+
+export function recordCashSettlement(
+  companyId: string,
+  movementId: string,
+  payload: CashSettlementWrite,
+): Promise<Record<string, unknown>> {
+  return mutateCashFlow(
+    `${cashFlowPath(companyId)}/movements/${encodeURIComponent(movementId)}/settlements`,
+    'POST',
+    payload,
+  )
+}
+
+export function reverseCashSettlement(
+  companyId: string,
+  movementId: string,
+  executionId: string,
+  payload: { fecha_efectiva: string },
+): Promise<Record<string, unknown>> {
+  return mutateCashFlow(
+    `${cashFlowPath(companyId)}/movements/${encodeURIComponent(movementId)}/settlements/${encodeURIComponent(executionId)}/reverse`,
+    'POST',
+    payload,
+  )
+}
+
+export async function exportCompanyCashFlow(companyId: string, filters: CashMovementFilters = {}): Promise<Blob> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${cashFlowPath(companyId)}/export.csv${cashFlowQuery(filters)}`, {
+      credentials: 'include',
+      headers: { Accept: 'text/csv' },
+    })
+  } catch {
+    throw new ApiRequestError('No pudimos conectar con SAFE. Verifica tu conexión e intenta nuevamente.', 'NETWORK_ERROR', 0)
+  }
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null)
+    const error = (payload as { error?: { code?: string; message?: string } } | null)?.error
+    throw new ApiRequestError(error?.message ?? 'No pudimos exportar la caja.', error?.code ?? 'REQUEST_FAILED', response.status)
+  }
+  return response.blob()
+}
+
 export function getCompanyDiagnostic(companyId: string): Promise<CompanyDiagnostic> {
   return getCompanyOpenApiResponse(() => apiClient.GET(
     '/api/v1/companies/{company_id}/diagnostic',

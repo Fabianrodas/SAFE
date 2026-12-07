@@ -121,6 +121,7 @@ export const navItemsEmpresa: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/app/dashboard', icon: LayoutDashboard },
   { key: 'empresa', label: 'Mi Empresa', path: '/app/empresa', icon: Building2 },
   { key: 'financiero', label: 'Financiero', path: '/app/financiero', icon: LineChart },
+  { key: 'caja', label: 'Caja', path: '/app/caja', icon: Wallet },
   { key: 'indicadores', label: 'Indicadores', path: '/app/indicadores', icon: Gauge },
   { key: 'obligaciones', label: 'Obligaciones', path: '/app/obligaciones', icon: Landmark },
     { key: 'simulador', label: 'Simulador', path: '/app/simulador', icon: Calculator },

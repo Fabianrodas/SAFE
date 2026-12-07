@@ -3893,6 +3893,643 @@
         "title": "CancelSubscriptionRequest",
         "type": "object"
       },
+      "CashDailyProjection": {
+        "properties": {
+          "fecha": {
+            "format": "date",
+            "title": "Fecha",
+            "type": "string"
+          },
+          "saldo_cierre": {
+            "title": "Saldo Cierre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fecha",
+          "saldo_cierre"
+        ],
+        "title": "CashDailyProjection",
+        "type": "object"
+      },
+      "CashFlowResponse": {
+        "properties": {
+          "empresa_id": {
+            "format": "uuid",
+            "title": "Empresa Id",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "format": "date",
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "fecha_fin_proyeccion": {
+            "format": "date",
+            "title": "Fecha Fin Proyeccion",
+            "type": "string"
+          },
+          "moneda": {
+            "const": "USD",
+            "default": "USD",
+            "title": "Moneda",
+            "type": "string"
+          },
+          "movimientos": {
+            "items": {
+              "$ref": "#/components/schemas/CashMovementItem"
+            },
+            "title": "Movimientos",
+            "type": "array"
+          },
+          "obligaciones_sin_monto": {
+            "items": {
+              "$ref": "#/components/schemas/CashUnquantifiedObligation"
+            },
+            "title": "Obligaciones Sin Monto",
+            "type": "array"
+          },
+          "proyeccion": {
+            "items": {
+              "$ref": "#/components/schemas/CashDailyProjection"
+            },
+            "title": "Proyeccion",
+            "type": "array"
+          },
+          "saldo_inicial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CashOpeningBalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saldo_proyectado_30_dias": {
+            "title": "Saldo Proyectado 30 Dias",
+            "type": "string"
+          },
+          "saldo_real": {
+            "title": "Saldo Real",
+            "type": "string"
+          }
+        },
+        "required": [
+          "empresa_id",
+          "fecha_corte",
+          "fecha_fin_proyeccion",
+          "saldo_inicial",
+          "saldo_real",
+          "saldo_proyectado_30_dias",
+          "proyeccion",
+          "movimientos",
+          "obligaciones_sin_monto"
+        ],
+        "title": "CashFlowResponse",
+        "type": "object"
+      },
+      "CashMovementCancel": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "CashMovementCancel",
+        "type": "object"
+      },
+      "CashMovementCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "concepto": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Concepto",
+            "type": "string"
+          },
+          "fecha_prevista": {
+            "format": "date",
+            "title": "Fecha Prevista",
+            "type": "string"
+          },
+          "moneda": {
+            "const": "USD",
+            "default": "USD",
+            "title": "Moneda",
+            "type": "string"
+          },
+          "monto": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monto"
+          },
+          "obligacion_empresa_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obligacion Empresa Id"
+          },
+          "tipo": {
+            "enum": [
+              "COBRO",
+              "PAGO"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "concepto",
+          "monto",
+          "fecha_prevista"
+        ],
+        "title": "CashMovementCreate",
+        "type": "object"
+      },
+      "CashMovementItem": {
+        "properties": {
+          "concepto": {
+            "title": "Concepto",
+            "type": "string"
+          },
+          "ejecuciones": {
+            "items": {
+              "$ref": "#/components/schemas/CashSettlementEvent"
+            },
+            "title": "Ejecuciones",
+            "type": "array"
+          },
+          "estado": {
+            "enum": [
+              "PROGRAMADO",
+              "PARCIAL",
+              "EJECUTADO",
+              "VENCIDO",
+              "CANCELADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_efectiva": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Efectiva"
+          },
+          "fecha_prevista": {
+            "format": "date",
+            "title": "Fecha Prevista",
+            "type": "string"
+          },
+          "historial": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Historial",
+            "type": "array"
+          },
+          "moneda": {
+            "const": "USD",
+            "title": "Moneda",
+            "type": "string"
+          },
+          "monto": {
+            "title": "Monto",
+            "type": "string"
+          },
+          "monto_ejecutado": {
+            "title": "Monto Ejecutado",
+            "type": "string"
+          },
+          "monto_pendiente": {
+            "title": "Monto Pendiente",
+            "type": "string"
+          },
+          "movimiento_id": {
+            "format": "uuid",
+            "title": "Movimiento Id",
+            "type": "string"
+          },
+          "obligacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CashObligationSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origen": {
+            "enum": [
+              "MANUAL",
+              "OBLIGACION"
+            ],
+            "title": "Origen",
+            "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "tipo": {
+            "enum": [
+              "COBRO",
+              "PAGO"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "movimiento_id",
+          "tipo",
+          "concepto",
+          "monto",
+          "moneda",
+          "fecha_prevista",
+          "fecha_efectiva",
+          "monto_ejecutado",
+          "monto_pendiente",
+          "estado",
+          "origen",
+          "revision",
+          "obligacion"
+        ],
+        "title": "CashMovementItem",
+        "type": "object"
+      },
+      "CashMovementUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "concepto": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Concepto",
+            "type": "string"
+          },
+          "fecha_prevista": {
+            "format": "date",
+            "title": "Fecha Prevista",
+            "type": "string"
+          },
+          "moneda": {
+            "const": "USD",
+            "default": "USD",
+            "title": "Moneda",
+            "type": "string"
+          },
+          "monto": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monto"
+          },
+          "obligacion_empresa_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obligacion Empresa Id"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "tipo": {
+            "enum": [
+              "COBRO",
+              "PAGO"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "concepto",
+          "monto",
+          "fecha_prevista",
+          "revision"
+        ],
+        "title": "CashMovementUpdate",
+        "type": "object"
+      },
+      "CashObligationSource": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "estado_monto": {
+            "enum": [
+              "NO_APLICA",
+              "SIN_DATOS_PARA_ESTIMAR",
+              "PENDIENTE_REVISION",
+              "CERO_COMPROBADO",
+              "ESTIMADO"
+            ],
+            "title": "Estado Monto",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "obligacion_empresa_id": {
+            "format": "uuid",
+            "title": "Obligacion Empresa Id",
+            "type": "string"
+          },
+          "traza_monto": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traza Monto"
+          }
+        },
+        "required": [
+          "obligacion_empresa_id",
+          "codigo",
+          "nombre",
+          "estado_monto",
+          "traza_monto"
+        ],
+        "title": "CashObligationSource",
+        "type": "object"
+      },
+      "CashOpeningBalance": {
+        "properties": {
+          "fecha_corte": {
+            "format": "date",
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "historial": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Historial",
+            "type": "array"
+          },
+          "moneda": {
+            "const": "USD",
+            "title": "Moneda",
+            "type": "string"
+          },
+          "monto": {
+            "title": "Monto",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "monto",
+          "moneda",
+          "fecha_corte",
+          "revision"
+        ],
+        "title": "CashOpeningBalance",
+        "type": "object"
+      },
+      "CashOpeningBalanceWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "fecha_corte": {
+            "format": "date",
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "monto": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monto"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "required": [
+          "monto",
+          "fecha_corte"
+        ],
+        "title": "CashOpeningBalanceWrite",
+        "type": "object"
+      },
+      "CashSettlementEvent": {
+        "properties": {
+          "ejecucion_id": {
+            "format": "uuid",
+            "title": "Ejecucion Id",
+            "type": "string"
+          },
+          "fecha_efectiva": {
+            "format": "date",
+            "title": "Fecha Efectiva",
+            "type": "string"
+          },
+          "monto": {
+            "title": "Monto",
+            "type": "string"
+          },
+          "revierte_ejecucion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revierte Ejecucion Id"
+          },
+          "tipo_evento": {
+            "enum": [
+              "EJECUCION",
+              "REVERSO"
+            ],
+            "title": "Tipo Evento",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ejecucion_id",
+          "tipo_evento",
+          "monto",
+          "fecha_efectiva",
+          "revierte_ejecucion_id"
+        ],
+        "title": "CashSettlementEvent",
+        "type": "object"
+      },
+      "CashSettlementReversal": {
+        "additionalProperties": false,
+        "properties": {
+          "fecha_efectiva": {
+            "format": "date",
+            "title": "Fecha Efectiva",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fecha_efectiva"
+        ],
+        "title": "CashSettlementReversal",
+        "type": "object"
+      },
+      "CashSettlementWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "fecha_efectiva": {
+            "format": "date",
+            "title": "Fecha Efectiva",
+            "type": "string"
+          },
+          "monto": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monto"
+          }
+        },
+        "required": [
+          "monto",
+          "fecha_efectiva"
+        ],
+        "title": "CashSettlementWrite",
+        "type": "object"
+      },
+      "CashUnquantifiedObligation": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "estado_monto": {
+            "enum": [
+              "SIN_DATOS_PARA_ESTIMAR",
+              "PENDIENTE_REVISION"
+            ],
+            "title": "Estado Monto",
+            "type": "string"
+          },
+          "fecha_limite": {
+            "format": "date",
+            "title": "Fecha Limite",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "obligacion_empresa_id": {
+            "format": "uuid",
+            "title": "Obligacion Empresa Id",
+            "type": "string"
+          },
+          "traza_monto": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traza Monto"
+          }
+        },
+        "required": [
+          "obligacion_empresa_id",
+          "codigo",
+          "nombre",
+          "fecha_limite",
+          "estado_monto",
+          "traza_monto"
+        ],
+        "title": "CashUnquantifiedObligation",
+        "type": "object"
+      },
       "ChangePlanRequest": {
         "additionalProperties": false,
         "properties": {
@@ -17863,6 +18500,642 @@
         "summary": "Seleccionar empresa activa para esta sesión",
         "tags": [
           "companies"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/cash-flow": {
+      "get": {
+        "operationId": "get_company_cash_flow_api_v1_companies__company_id__cash_flow_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fecha_corte",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fecha Corte"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fecha_desde",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fecha Desde"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fecha_hasta",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fecha Hasta"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tipo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(COBRO|PAGO)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "estado",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(PROGRAMADO|PARCIAL|EJECUTADO|VENCIDO|CANCELADO)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashFlowResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consultar saldo y proyección de caja de una empresa propia",
+        "tags": [
+          "cash-flow"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/cash-flow/export.csv": {
+      "get": {
+        "operationId": "export_company_cash_flow_api_v1_companies__company_id__cash_flow_export_csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fecha_corte",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fecha Corte"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fecha_desde",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fecha Desde"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fecha_hasta",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fecha Hasta"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tipo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(COBRO|PAGO)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "estado",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(PROGRAMADO|PARCIAL|EJECUTADO|VENCIDO|CANCELADO)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Exportar movimientos y proyección de caja en CSV",
+        "tags": [
+          "cash-flow"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/cash-flow/movements": {
+      "post": {
+        "operationId": "post_cash_movement_api_v1_companies__company_id__cash_flow_movements_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashMovementCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Cash Movement Api V1 Companies  Company Id  Cash Flow Movements Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Programar un cobro o pago",
+        "tags": [
+          "cash-flow"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}": {
+      "patch": {
+        "operationId": "patch_cash_movement_api_v1_companies__company_id__cash_flow_movements__movement_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "movement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Movement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashMovementUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Patch Cash Movement Api V1 Companies  Company Id  Cash Flow Movements  Movement Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Corregir un movimiento programado y guardar su historial",
+        "tags": [
+          "cash-flow"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/cancel": {
+      "patch": {
+        "operationId": "patch_cancel_cash_movement_api_v1_companies__company_id__cash_flow_movements__movement_id__cancel_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "movement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Movement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashMovementCancel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Patch Cancel Cash Movement Api V1 Companies  Company Id  Cash Flow Movements  Movement Id  Cancel Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancelar un movimiento sin borrar su historial",
+        "tags": [
+          "cash-flow"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements": {
+      "post": {
+        "operationId": "post_cash_settlement_api_v1_companies__company_id__cash_flow_movements__movement_id__settlements_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "movement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Movement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashSettlementWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Cash Settlement Api V1 Companies  Company Id  Cash Flow Movements  Movement Id  Settlements Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrar un cobro o pago total o parcial",
+        "tags": [
+          "cash-flow"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements/{execution_id}/reverse": {
+      "post": {
+        "operationId": "post_cash_settlement_reversal_api_v1_companies__company_id__cash_flow_movements__movement_id__settlements__execution_id__reverse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "movement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Movement Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "execution_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Execution Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashSettlementReversal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Cash Settlement Reversal Api V1 Companies  Company Id  Cash Flow Movements  Movement Id  Settlements  Execution Id  Reverse Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revertir una ejecución con un evento compensatorio",
+        "tags": [
+          "cash-flow"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/cash-flow/opening-balance": {
+      "put": {
+        "operationId": "put_cash_opening_balance_api_v1_companies__company_id__cash_flow_opening_balance_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashOpeningBalanceWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Cash Opening Balance Api V1 Companies  Company Id  Cash Flow Opening Balance Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear o corregir el saldo inicial de caja",
+        "tags": [
+          "cash-flow"
         ]
       }
     },

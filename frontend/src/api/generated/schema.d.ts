@@ -1739,6 +1739,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{company_id}/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar saldo y proyección de caja de una empresa propia */
+        get: operations["get_company_cash_flow_api_v1_companies__company_id__cash_flow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/cash-flow/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exportar movimientos y proyección de caja en CSV */
+        get: operations["export_company_cash_flow_api_v1_companies__company_id__cash_flow_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/cash-flow/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Programar un cobro o pago */
+        post: operations["post_cash_movement_api_v1_companies__company_id__cash_flow_movements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Corregir un movimiento programado y guardar su historial */
+        patch: operations["patch_cash_movement_api_v1_companies__company_id__cash_flow_movements__movement_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cancelar un movimiento sin borrar su historial */
+        patch: operations["patch_cancel_cash_movement_api_v1_companies__company_id__cash_flow_movements__movement_id__cancel_patch"];
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar un cobro o pago total o parcial */
+        post: operations["post_cash_settlement_api_v1_companies__company_id__cash_flow_movements__movement_id__settlements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements/{execution_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revertir una ejecución con un evento compensatorio */
+        post: operations["post_cash_settlement_reversal_api_v1_companies__company_id__cash_flow_movements__movement_id__settlements__execution_id__reverse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/cash-flow/opening-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Crear o corregir el saldo inicial de caja */
+        put: operations["put_cash_opening_balance_api_v1_companies__company_id__cash_flow_opening_balance_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{company_id}/dashboard": {
         parameters: {
             query?: never;
@@ -4162,6 +4298,280 @@ export interface components {
         CancelSubscriptionRequest: {
             /** Reason */
             reason?: string | null;
+        };
+        /** CashDailyProjection */
+        CashDailyProjection: {
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /** Saldo Cierre */
+            saldo_cierre: string;
+        };
+        /** CashFlowResponse */
+        CashFlowResponse: {
+            /**
+             * Empresa Id
+             * Format: uuid
+             */
+            empresa_id: string;
+            /**
+             * Fecha Corte
+             * Format: date
+             */
+            fecha_corte: string;
+            /**
+             * Fecha Fin Proyeccion
+             * Format: date
+             */
+            fecha_fin_proyeccion: string;
+            /**
+             * Moneda
+             * @default USD
+             * @constant
+             */
+            moneda: "USD";
+            /** Movimientos */
+            movimientos: components["schemas"]["CashMovementItem"][];
+            /** Obligaciones Sin Monto */
+            obligaciones_sin_monto: components["schemas"]["CashUnquantifiedObligation"][];
+            /** Proyeccion */
+            proyeccion: components["schemas"]["CashDailyProjection"][];
+            saldo_inicial: components["schemas"]["CashOpeningBalance"] | null;
+            /** Saldo Proyectado 30 Dias */
+            saldo_proyectado_30_dias: string;
+            /** Saldo Real */
+            saldo_real: string;
+        };
+        /** CashMovementCancel */
+        CashMovementCancel: {
+            /** Revision */
+            revision: number;
+        };
+        /** CashMovementCreate */
+        CashMovementCreate: {
+            /** Concepto */
+            concepto: string;
+            /**
+             * Fecha Prevista
+             * Format: date
+             */
+            fecha_prevista: string;
+            /**
+             * Moneda
+             * @default USD
+             * @constant
+             */
+            moneda: "USD";
+            /** Monto */
+            monto: number | string;
+            /** Obligacion Empresa Id */
+            obligacion_empresa_id?: string | null;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "COBRO" | "PAGO";
+        };
+        /** CashMovementItem */
+        CashMovementItem: {
+            /** Concepto */
+            concepto: string;
+            /** Ejecuciones */
+            ejecuciones?: components["schemas"]["CashSettlementEvent"][];
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "PROGRAMADO" | "PARCIAL" | "EJECUTADO" | "VENCIDO" | "CANCELADO";
+            /** Fecha Efectiva */
+            fecha_efectiva: string | null;
+            /**
+             * Fecha Prevista
+             * Format: date
+             */
+            fecha_prevista: string;
+            /** Historial */
+            historial?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Moneda
+             * @constant
+             */
+            moneda: "USD";
+            /** Monto */
+            monto: string;
+            /** Monto Ejecutado */
+            monto_ejecutado: string;
+            /** Monto Pendiente */
+            monto_pendiente: string;
+            /**
+             * Movimiento Id
+             * Format: uuid
+             */
+            movimiento_id: string;
+            obligacion: components["schemas"]["CashObligationSource"] | null;
+            /**
+             * Origen
+             * @enum {string}
+             */
+            origen: "MANUAL" | "OBLIGACION";
+            /** Revision */
+            revision: number | null;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "COBRO" | "PAGO";
+        };
+        /** CashMovementUpdate */
+        CashMovementUpdate: {
+            /** Concepto */
+            concepto: string;
+            /**
+             * Fecha Prevista
+             * Format: date
+             */
+            fecha_prevista: string;
+            /**
+             * Moneda
+             * @default USD
+             * @constant
+             */
+            moneda: "USD";
+            /** Monto */
+            monto: number | string;
+            /** Obligacion Empresa Id */
+            obligacion_empresa_id?: string | null;
+            /** Revision */
+            revision: number;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "COBRO" | "PAGO";
+        };
+        /** CashObligationSource */
+        CashObligationSource: {
+            /** Codigo */
+            codigo: string;
+            /**
+             * Estado Monto
+             * @enum {string}
+             */
+            estado_monto: "NO_APLICA" | "SIN_DATOS_PARA_ESTIMAR" | "PENDIENTE_REVISION" | "CERO_COMPROBADO" | "ESTIMADO";
+            /** Nombre */
+            nombre: string;
+            /**
+             * Obligacion Empresa Id
+             * Format: uuid
+             */
+            obligacion_empresa_id: string;
+            /** Traza Monto */
+            traza_monto: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** CashOpeningBalance */
+        CashOpeningBalance: {
+            /**
+             * Fecha Corte
+             * Format: date
+             */
+            fecha_corte: string;
+            /** Historial */
+            historial?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Moneda
+             * @constant
+             */
+            moneda: "USD";
+            /** Monto */
+            monto: string;
+            /** Revision */
+            revision: number;
+        };
+        /** CashOpeningBalanceWrite */
+        CashOpeningBalanceWrite: {
+            /**
+             * Fecha Corte
+             * Format: date
+             */
+            fecha_corte: string;
+            /** Monto */
+            monto: number | string;
+            /** Revision */
+            revision?: number | null;
+        };
+        /** CashSettlementEvent */
+        CashSettlementEvent: {
+            /**
+             * Ejecucion Id
+             * Format: uuid
+             */
+            ejecucion_id: string;
+            /**
+             * Fecha Efectiva
+             * Format: date
+             */
+            fecha_efectiva: string;
+            /** Monto */
+            monto: string;
+            /** Revierte Ejecucion Id */
+            revierte_ejecucion_id: string | null;
+            /**
+             * Tipo Evento
+             * @enum {string}
+             */
+            tipo_evento: "EJECUCION" | "REVERSO";
+        };
+        /** CashSettlementReversal */
+        CashSettlementReversal: {
+            /**
+             * Fecha Efectiva
+             * Format: date
+             */
+            fecha_efectiva: string;
+        };
+        /** CashSettlementWrite */
+        CashSettlementWrite: {
+            /**
+             * Fecha Efectiva
+             * Format: date
+             */
+            fecha_efectiva: string;
+            /** Monto */
+            monto: number | string;
+        };
+        /** CashUnquantifiedObligation */
+        CashUnquantifiedObligation: {
+            /** Codigo */
+            codigo: string;
+            /**
+             * Estado Monto
+             * @enum {string}
+             */
+            estado_monto: "SIN_DATOS_PARA_ESTIMAR" | "PENDIENTE_REVISION";
+            /**
+             * Fecha Limite
+             * Format: date
+             */
+            fecha_limite: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Obligacion Empresa Id
+             * Format: uuid
+             */
+            obligacion_empresa_id: string;
+            /** Traza Monto */
+            traza_monto: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ChangePlanRequest */
         ChangePlanRequest: {
@@ -10827,6 +11237,307 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_cash_flow_api_v1_companies__company_id__cash_flow_get: {
+        parameters: {
+            query?: {
+                fecha_corte?: string | null;
+                fecha_desde?: string | null;
+                fecha_hasta?: string | null;
+                tipo?: string | null;
+                estado?: string | null;
+            };
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashFlowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_company_cash_flow_api_v1_companies__company_id__cash_flow_export_csv_get: {
+        parameters: {
+            query?: {
+                fecha_corte?: string | null;
+                fecha_desde?: string | null;
+                fecha_hasta?: string | null;
+                tipo?: string | null;
+                estado?: string | null;
+            };
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_cash_movement_api_v1_companies__company_id__cash_flow_movements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashMovementCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_cash_movement_api_v1_companies__company_id__cash_flow_movements__movement_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+                movement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashMovementUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_cancel_cash_movement_api_v1_companies__company_id__cash_flow_movements__movement_id__cancel_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+                movement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashMovementCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_cash_settlement_api_v1_companies__company_id__cash_flow_movements__movement_id__settlements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+                movement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashSettlementWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_cash_settlement_reversal_api_v1_companies__company_id__cash_flow_movements__movement_id__settlements__execution_id__reverse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+                movement_id: string;
+                execution_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashSettlementReversal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_cash_opening_balance_api_v1_companies__company_id__cash_flow_opening_balance_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashOpeningBalanceWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
                     };
                 };
             };

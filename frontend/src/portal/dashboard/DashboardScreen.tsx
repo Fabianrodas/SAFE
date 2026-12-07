@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, FlaskConical, Plus, RotateCcw, TriangleAlert } from 'lucide-react'
+import { ArrowRight, FlaskConical, Plus, RotateCcw, TriangleAlert, Wallet } from 'lucide-react'
 import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
@@ -41,6 +41,14 @@ function Saludo({
       </div>
       {acciones && (
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/app/caja')}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line bg-card px-3.5 text-[13.5px] font-semibold text-ink-700 transition-colors hover:bg-surface"
+          >
+            <Wallet className="size-4" aria-hidden="true" />
+            Ver caja
+          </button>
           <button
             type="button"
             onClick={() => navigate('/app/simulador')}

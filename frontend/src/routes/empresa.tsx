@@ -4,6 +4,7 @@ import {
   AdministrarSuscripcionScreen,
   AlertasScreen,
   CambiarPlanScreen,
+  CajaScreen,
   CompararIndicadoresScreen,
   CompararPeriodosScreen,
   DetalleObligacionScreen,
@@ -36,6 +37,7 @@ export const empresaRoutes = (
     <Route path="empresa/registrar" element={<RoleRoute allow={['EMPRESA']}><EmpresaRegistrarScreen /></RoleRoute>} />
     <Route path="empresa/editar" element={<RoleRoute allow={['EMPRESA']}><EmpresaEditarScreen /></RoleRoute>} />
     <Route path="financiero" element={<RoleRoute allow={['EMPRESA']}><FinancieroScreen /></RoleRoute>} />
+    <Route path="caja" element={<RoleRoute allow={['EMPRESA']}><CajaScreen /></RoleRoute>} />
     <Route path="financiero/nuevo" element={<RoleRoute allow={['EMPRESA']}><NuevaCargaScreen /></RoleRoute>} />
     <Route path="financiero/comparar" element={<RoleRoute allow={['EMPRESA']}><CompararPeriodosScreen /></RoleRoute>} />
     <Route path="financiero/:id/editar" element={<RoleRoute allow={['EMPRESA']}><NuevaCargaScreen /></RoleRoute>} />
