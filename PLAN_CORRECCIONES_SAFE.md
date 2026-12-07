@@ -549,7 +549,9 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-27. Incorporar ingresos, egresos y proyección de caja
 
-- [ ] Entregar un flujo mínimo de caja que funcione para una empresa con pocos datos.
+- [ ] Entregar un flujo mínimo de caja que funcione para una empresa con pocos datos. Implementación lista en `codex/safe-c-plan-admin-caja`; SAFE-27 queda pendiente de la puerta global de estilo porque Ruff incluye `backend/scripts/create_local_qa_admin.py`, archivo preexistente sin seguimiento que se conserva intacto.
+
+**Evidencia de esta rama (2026-12-06).** La migración `0053_cash_flow`, API de empresa con CSRF/auditoría, ejecuciones y reversiones inmutables, proyección de 31 cierres diarios, deduplicación de obligaciones, CSV y pantalla Empresa `/app/caja` están implementados. Commits: `9bc33449` (persistencia), `29eafcbc` (API/proyección) y `2d023ba8` (interfaz). En `safe_test`, el backend integral ejecutó 901 pruebas aprobadas; mypy, compileall y Alembic heads/current pasaron. Ruff check/formato focalizados pasan en todos los archivos de SAFE-27. El chequeo global solo encontró cinco líneas largas/formato en el archivo local no seguido `backend/scripts/create_local_qa_admin.py`; no se modificó ni se agregó. Frontend: 697 pruebas, TypeScript, OpenAPI, lint (0 errores) y build aprobados. El ejemplo confirma USD 900 proyectados y USD 1.000 reales antes de ejecutar movimientos.
 
 **Limitación.** Un cierre mensual muestra el desempeño pasado. La persona que debe decidir si puede pagar nómina, proveedores o impuestos necesita ingresos y egresos, fechas reales de cobro y pago y cuánto efectivo le queda proyectado. Obligar a empezar con estados financieros completos es una barrera para algunos negocios. [SRI, registro de ingresos y egresos](https://www.sri.gob.ec/web/intersri/voy-a-emprender-mi-negocio) · [IFRS para PYMES, flujo de efectivo](https://www.ifrs.org/content/dam/ifrs/supporting-implementation/2025-modules/module-7.pdf)
 
