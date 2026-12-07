@@ -450,7 +450,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-20. Convertir avisos y preferencias de los tres perfiles en acciones reales
 
-- [ ] Comprobar que cada aviso tiene destino y que cada preferencia se conecta a un evento; quedan pendientes correo de cambios, canales independientes, destinos multiempresa y sincronización del contador (ver traspaso).
+- [ ] Comprobar que cada aviso tiene destino y que cada preferencia se conecta a un evento. Resueltos en la rama de B: correo de cambios de cita, canales independientes, destinos multiempresa (con E2E) y contador sincronizado. Siguen abiertas dos decisiones de producto: la bandeja de avisos de Administración (postulaciones e incidencias) y un proceso programado para «Recordatorios de citas» y «Novedades» del colaborador.
 
 **Hallazgos.** Al pulsar una nueva solicitud solo cambia a leída. Los enlaces profundos se pierden y el contador o la bandeja pueden quedar desactualizados. Los recordatorios tributarios apuntan a una URL distinta de la ruta de detalle. El listado se limita a 50 registros sin recorrido del histórico. Faltan avisos de cambios de citas y solicitudes para Empresa, y algunas preferencias de Colaborador y Administración prometen eventos sin entrega asociada.
 
@@ -524,7 +524,7 @@ La primera integración reveló dos defectos de la migración: el identificador 
 
 ### SAFE-26. Publicar comunicaciones y tutoriales que se puedan consumir
 
-- [ ] Verificar publicación, persistencia y consumo de tutoriales también detrás del CSP de despliegue; queda permitir solo los orígenes oficiales de video (ver traspaso).
+- [ ] Verificar publicación, persistencia y consumo de tutoriales y comunicaciones. Tutoriales: reproductor y CSP de despliegue resueltos en la rama de B; falta verificar la cabecera en un despliegue real. Comunicaciones: `AdminContentScreen` solo guarda en el estado del navegador sobre datos de ejemplo, no hay backend y lo publicado no llega a ningún perfil; falta decidir si se implementa, lo que requiere una tabla que C debe migrar.
 
 **Hallazgos.** Administración admite enlaces de página de YouTube o Vimeo y el portal intenta reproducirlos como archivos. El error no ofrece una salida clara. Hay acciones de catálogos editoriales y preferencias cuya conexión real debe quedar explícita.
 
