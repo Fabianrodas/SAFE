@@ -4,8 +4,10 @@ Cada aviso se emite desde una transición ya guardada de la solicitud o la cita,
 transacción. La bandeja de Empresa deduplica por clave; la del colaborador se apoya en el guardia
 de estado de cada transición. Reintentos y eventos repetidos no duplican avisos.
 
-Preferencias: la bandeja de Empresa exige `notificaciones_internas` y `notificaciones_contacto`;
-el correo, además, `notificaciones_correo`. El colaborador decide por categoría
+Preferencias de Empresa: `notificaciones_contacto` habilita el evento; después cada canal es
+independiente. `notificaciones_internas` decide si aparece en la bandeja (canal `INTERNO`) y
+`notificaciones_correo` si se encola el correo. Con solo correo, el registro queda con canal
+`CORREO`, fuera de la bandeja y del contador. El colaborador decide por categoría
 (`CANCELLATION_RESCHEDULE` para cambios y cancelaciones).
 
 Eventos (destinatario → destino):
@@ -17,9 +19,6 @@ Eventos (destinatario → destino):
   (reservas, pagos y reseñas), con destino a la solicitud o a /app/perfil/resenas.
 """
 
-import base64
-import binascii
-from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
@@ -27,7 +26,6 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import BadRequestError
 from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
 from app.modules.collaborators.notifications import create_collaborator_notification
 from app.modules.notifications.outbox import enqueue_outbox_event
@@ -113,8 +111,11 @@ _COMPANY_PREFERENCES = text(
 _INSERT_COMPANY_NOTIFICATION = text(
     "INSERT INTO public.notificacion_empresa (empresa_id,destinatario_usuario_id,dedupe_key,"
     "tipo,titulo,mensaje,prioridad,canal,estado_envio,leida,enlace_destino,sent_at) "
-    "VALUES (:company_id,:user_id,:dedupe_key,:tipo,:title,:message,:priority,'INTERNO',"
-    "'ENVIADO',false,:destination,now()) "
+    "VALUES (:company_id,:user_id,:dedupe_key,:tipo,:title,:message,:priority,"
+    "CAST(:channel AS varchar),"
+    "CASE WHEN CAST(:channel AS varchar)='INTERNO' THEN 'ENVIADO' ELSE 'PENDIENTE' END,"
+    "CAST(:channel AS varchar)<>'INTERNO',:destination,"
+    "CASE WHEN CAST(:channel AS varchar)='INTERNO' THEN now() END) "
     "ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING "
     "RETURNING notificacion_empresa_id"
 )
@@ -135,7 +136,7 @@ async def create_company_notification(
 ) -> UUID | None:
     """Guarda un aviso de bandeja de Empresa y, si corresponde, su correo en la misma transacción.
 
-    Devuelve `None` cuando la preferencia lo apaga o el evento ya se había emitido.
+    Devuelve `None` cuando las preferencias lo apagan o el evento ya se había emitido.
     """
     if preference not in _COMPANY_PREFERENCE_COLUMNS:
         raise ValueError(f"Preferencia de aviso desconocida: {preference}")
@@ -143,8 +144,11 @@ async def create_company_notification(
         (await session.execute(_COMPANY_PREFERENCES, {"user_id": user_id})).mappings().one_or_none()
     )
     # Sin fila guardada rigen los valores por defecto del producto: todo encendido.
-    allowed = stored is None or (stored["notificaciones_internas"] and stored[preference])
-    if not allowed:
+    if stored is not None and not stored[preference]:
+        return None
+    internal = stored is None or bool(stored["notificaciones_internas"])
+    email = stored is None or bool(stored["notificaciones_correo"])
+    if not internal and not email:
         return None
     notification_id: UUID | None = await session.scalar(
         _INSERT_COMPANY_NOTIFICATION,
@@ -157,9 +161,10 @@ async def create_company_notification(
             "message": message,
             "priority": priority,
             "destination": destination,
+            "channel": "INTERNO" if internal else "CORREO",
         },
     )
-    if notification_id is not None and (stored is None or stored["notificaciones_correo"]):
+    if notification_id is not None and email:
         await enqueue_outbox_event(
             session,
             event_type="notification.email_requested",
@@ -226,21 +231,6 @@ async def notify_request_event(
     )
 
 
-def encode_cursor(created_at: datetime, notification_id: UUID) -> str:
-    raw = f"{created_at.isoformat()}|{notification_id}".encode()
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
-
-
-def decode_cursor(cursor: str) -> tuple[datetime, UUID]:
-    try:
-        padded = cursor + "=" * (-len(cursor) % 4)
-        raw = base64.urlsafe_b64decode(padded.encode()).decode()
-        created_at, notification_id = raw.split("|", 1)
-        return datetime.fromisoformat(created_at), UUID(notification_id)
-    except (ValueError, binascii.Error, UnicodeDecodeError) as error:
-        raise BadRequestError("INVALID_CURSOR", "El cursor de paginación no es válido.") from error
-
-
 def normalize_destination(destination: str | None) -> str | None:
     """Avisos antiguos apuntaban a `/app/obligaciones?obligation=ID`; la ruta real es `/ID`."""
     if destination and destination.startswith("/app/obligaciones?obligation="):
@@ -251,8 +241,6 @@ def normalize_destination(destination: str | None) -> str | None:
 __all__: list[Any] = [
     "RequestEvent",
     "create_company_notification",
-    "decode_cursor",
-    "encode_cursor",
     "normalize_destination",
     "notify_request_event",
 ]

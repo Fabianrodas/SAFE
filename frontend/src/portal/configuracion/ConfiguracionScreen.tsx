@@ -230,7 +230,7 @@ export function ConfiguracionScreen() {
 
   const filasNotificacion: { key: 'notificacionesInternas' | 'notificacionesCorreo' | 'recordatoriosTributarios' | 'notificacionesContacto' | 'notificacionesSuscripcion'; titulo: string; detalle: string; icono: LucideIcon }[] = [
     { key: 'notificacionesInternas', titulo: 'Notificaciones internas', detalle: 'Avisos en la campana dentro de SAFE.', icono: Bell },
-    { key: 'notificacionesCorreo', titulo: 'Notificaciones por correo', detalle: `Copias de los avisos importantes en ${user.correo}.`, icono: Mail },
+    { key: 'notificacionesCorreo', titulo: 'Notificaciones por correo', detalle: `Avisos importantes en ${user.correo}, aunque apagues los de la campana.`, icono: Mail },
     { key: 'recordatoriosTributarios', titulo: 'Alertas tributarias', detalle: 'Vencimientos de obligaciones con el SRI.', icono: CalendarClock },
     { key: 'notificacionesContacto', titulo: 'Solicitudes y contacto', detalle: 'Respuestas de profesionales del Marketplace.', icono: MessagesSquare },
     { key: 'notificacionesSuscripcion', titulo: 'Suscripción y pagos', detalle: 'Renovaciones, cobros y cambios de plan.', icono: CreditCard },

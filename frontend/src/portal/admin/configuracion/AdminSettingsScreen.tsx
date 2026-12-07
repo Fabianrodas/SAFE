@@ -21,8 +21,8 @@ const FRECUENCIAS: { value: UserPreferences['frecuencia_resumen']; label: string
   { value: 'NINGUNA', label: 'Ninguna' }, { value: 'SEMANAL', label: 'Semanal' }, { value: 'MENSUAL', label: 'Mensual' },
 ]
 const NOTIFICACIONES: { key: 'notificaciones_internas' | 'notificaciones_correo'; label: string; description: string }[] = [
-  { key: 'notificaciones_internas', label: 'Notificaciones internas', description: 'Avisos dentro de SAFE: postulaciones nuevas, incidencias y alertas.' },
-  { key: 'notificaciones_correo', label: 'Notificaciones por correo', description: 'Los mismos avisos en tu correo electrónico.' },
+  { key: 'notificaciones_internas', label: 'Notificaciones internas', description: 'La campana muestra alertas de seguridad; avisos de postulaciones o incidencias todavía no se generan.' },
+  { key: 'notificaciones_correo', label: 'Notificaciones por correo', description: 'El envío de avisos administrativos de postulaciones o incidencias por correo todavía no está disponible.' },
 ]
 const SECCIONES: SeccionIndice[] = [
   { id: 'adm-cuenta', etiqueta: 'Cuenta', icono: UserRound },
@@ -181,10 +181,9 @@ export function AdminSettingsScreen() {
         </AdminCard>
 
         <AdminCard id="adm-notificaciones" className="scroll-mt-24 p-5" role="region" aria-labelledby="adm-notificaciones-titulo">
-          <EncabezadoSeccion id="adm-notificaciones-titulo" icono={Bell} titulo="Notificaciones" detalle="Elige qué avisos recibes y cada cuánto." />
+          <EncabezadoSeccion id="adm-notificaciones-titulo" icono={Bell} titulo="Notificaciones" detalle="Configura preferencias para los avisos administrativos disponibles más adelante." />
           <p className="mt-3 rounded-lg border border-line bg-surface/60 p-3 text-[12.5px] text-ink-700">
-            Hoy los avisos administrativos llegan como alertas de seguridad en la campana de la barra superior.
-            Estas preferencias se guardan, pero todavía no generan avisos propios de postulaciones o incidencias.
+            Por ahora, la campana muestra alertas de seguridad. Los avisos por postulaciones o incidencias aún no se generan; estas preferencias quedan guardadas para cuando estén disponibles.
           </p>
           {cargandoPreferencias}
           {preferencesError && <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-danger-soft px-3.5 py-2.5 text-[13px] text-ink-900"><span>{preferencesError}</span><AdminButton variant="secondary" onClick={retryPreferences}>Reintentar</AdminButton></div>}

@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import text
@@ -18,6 +19,7 @@ from tests.integration.api.test_auth_sessions import (
 )
 
 _OPERATIONS = "/api/v1/admin/operations-audit"
+_ECUADOR = ZoneInfo("America/Guayaquil")
 _SECURITY_ALERTS = "/api/v1/admin/security-alerts"
 
 
@@ -324,6 +326,100 @@ async def test_admin_reads_real_operations_and_only_qualified_security_alerts(
 
 
 @pytest.mark.asyncio
+async def test_admin_filters_old_incidents_before_paging_and_keeps_pages_disjoint(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    prefix = f"SAFE25-PAGE-{uuid4().hex[:10]}"
+    incident_ids = [uuid4() for _ in range(106)]
+    now = datetime.now(UTC)
+    old_at = now - timedelta(days=20)
+    records = [
+        {
+            "id": incident_id,
+            "code": f"{prefix}-{index:03}",
+            "title": f"{prefix} incidencia {index:03}",
+            "module": "identity",
+            "state": "ABIERTA",
+            "created": now - timedelta(seconds=index),
+        }
+        for index, incident_id in enumerate(incident_ids[:-1])
+    ]
+    records.append(
+        {
+            "id": incident_ids[-1],
+            "code": f"{prefix}-OLD",
+            "title": f"{prefix} incidencia antigua",
+            "module": "billing",
+            "state": "ABIERTA",
+            "created": old_at,
+        }
+    )
+    try:
+        await db_session.execute(
+            text(
+                "INSERT INTO public.incidencia "
+                "(incidencia_id,codigo,titulo,descripcion,modulo,estado,created_at) "
+                "VALUES (:id,:code,:title,'Dato ficticio para paginación',:module,:state,:created)"
+            ),
+            records,
+        )
+        await db_session.commit()
+
+        async with api_client(settings) as admin:
+            await _login_admin(admin, email, secret)
+            first = await admin.get(
+                _OPERATIONS,
+                params={"tab": "incidents", "q": prefix, "limit": 100},
+            )
+            second = await admin.get(
+                _OPERATIONS,
+                params={"tab": "incidents", "q": prefix, "limit": 100, "offset": 100},
+            )
+            filtered = await admin.get(
+                _OPERATIONS,
+                params={
+                    "tab": "incidents",
+                    "q": f"{prefix} incidencia antigua",
+                    "status": "ABIERTA",
+                    "secondary": "billing",
+                    # La API interpreta las fechas en hora de Ecuador, no en UTC.
+                    "date_from": old_at.astimezone(_ECUADOR).date().isoformat(),
+                    "date_to": old_at.astimezone(_ECUADOR).date().isoformat(),
+                },
+            )
+
+        assert first.status_code == 200, first.text
+        assert second.status_code == 200, second.text
+        first_body = first.json()
+        second_body = second.json()
+        first_ids = {item["id"] for item in first_body["incidents"]}
+        second_ids = {item["id"] for item in second_body["incidents"]}
+        assert first_body["total"] == second_body["total"] == 106
+        assert len(first_ids) == 100
+        assert len(second_ids) == 6
+        assert first_ids.isdisjoint(second_ids)
+        assert first_body["has_more"]["incidents"] is True
+        assert second_body["has_more"]["incidents"] is False
+        assert first_body["totals"]["incidents"] >= 106
+
+        assert filtered.status_code == 200, filtered.text
+        filtered_body = filtered.json()
+        assert filtered_body["total"] == 1
+        assert [item["id"] for item in filtered_body["incidents"]] == [str(incident_ids[-1])]
+        assert filtered_body["incidents"][0]["modulo"] == "billing"
+        assert filtered_body["incidents"][0]["estado"] == "ABIERTA"
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM public.incidencia WHERE incidencia_id=ANY(:ids)"),
+            {"ids": incident_ids},
+        )
+        await db_session.commit()
+        await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
 async def test_resolving_an_incident_requires_step_up_and_writes_one_audit(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
@@ -402,4 +498,167 @@ async def test_resolving_an_incident_requires_step_up_and_writes_one_audit(
         assert audits[0].valores_nuevos["estado"] == "RESUELTA"
     finally:
         await _delete_incident(db_session, incident_id)
+        await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
+async def test_audit_detail_and_export_hide_personal_contact_data_and_url_credentials(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    """SAFE-25: the detail drawer and the export read the same sanitized API rows."""
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    audit_id = uuid4()
+    record_id = uuid4()
+    incident_id = uuid4()
+    prefix = f"SAFE25-PII-{uuid4().hex[:10]}"
+    try:
+        await db_session.execute(
+            text(
+                "INSERT INTO public.auditoria_cambio "
+                "(auditoria_cambio_id,usuario_id,tabla_afectada,registro_id,accion,"
+                "valores_anteriores,valores_nuevos) "
+                "VALUES (:audit,:actor,'usuario',:record,'UPDATE',CAST(:before AS jsonb),"
+                "CAST(:after AS jsonb))"
+            ),
+            {
+                "audit": audit_id,
+                "actor": admin_id,
+                "record": record_id,
+                "before": (
+                    '{"telefono":"0991112233","ciudad":"Quito","correo_verificado":true,'
+                    '"cedula":"0912345678"}'
+                ),
+                "after": (
+                    '{"telefono":"0998887766","ciudad":"Cuenca","correo":"persona@example.test",'
+                    '"correo_verificado":false,"direccion":"Av. Ficticia 123",'
+                    '"perfil":{"celular":"0987654321"}}'
+                ),
+            },
+        )
+        await db_session.execute(
+            text(
+                "INSERT INTO public.incidencia "
+                "(incidencia_id,codigo,codigo_error,titulo,descripcion,modulo,estado) "
+                "VALUES (:id,:code,'OPS-DB','Conexión rechazada',"
+                "'Fallo en postgresql://safe_app:db-clave-ficticia@db.example.test:5432/safe',"
+                "'identity','ABIERTA')"
+            ),
+            {"id": incident_id, "code": prefix},
+        )
+        await db_session.commit()
+
+        async with api_client(settings) as admin:
+            await _login_admin(admin, email, secret)
+            audits = await admin.get(
+                _OPERATIONS, params={"tab": "audits", "q": str(record_id), "limit": 100}
+            )
+            incidents = await admin.get(
+                _OPERATIONS, params={"tab": "incidents", "q": prefix, "limit": 100}
+            )
+            legacy = await admin.get(_OPERATIONS)
+
+        assert audits.status_code == 200, audits.text
+        assert incidents.status_code == 200, incidents.text
+        assert legacy.status_code == 200, legacy.text
+        row = next(item for item in audits.json()["audits"] if item["id"] == str(audit_id))
+        assert row["valores_anteriores"] == {
+            "telefono": "[dato personal]",
+            "ciudad": "Quito",
+            "correo_verificado": True,
+            "cedula": "[dato personal]",
+        }
+        assert row["valores_nuevos"] == {
+            "telefono": "[dato personal]",
+            "ciudad": "Cuenca",
+            "correo": "[dato personal]",
+            "correo_verificado": False,
+            "direccion": "[dato personal]",
+            "perfil": {"celular": "[dato personal]"},
+        }
+        incident = incidents.json()["incidents"][0]
+        assert incident["descripcion"] == ("Fallo en postgresql://***@db.example.test:5432/safe")
+        for response in (audits, incidents, legacy):
+            for private in (
+                "0991112233",
+                "0998887766",
+                "0987654321",
+                "0912345678",
+                "persona@example.test",
+                "Av. Ficticia 123",
+                "db-clave-ficticia",
+            ):
+                assert private not in response.text
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM public.auditoria_cambio WHERE auditoria_cambio_id=:id"),
+            {"id": audit_id},
+        )
+        await _delete_incident(db_session, incident_id)
+        await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
+async def test_cursor_pages_keep_the_101st_open_incident_after_another_is_resolved(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    """SAFE-25: resolver una incidencia entre dos cargas no debe esconder la siguiente."""
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    prefix = f"SAFE25-CURSOR-{uuid4().hex[:10]}"
+    incident_ids = [uuid4() for _ in range(101)]
+    now = datetime.now(UTC)
+    try:
+        await db_session.execute(
+            text(
+                "INSERT INTO public.incidencia "
+                "(incidencia_id,codigo,titulo,descripcion,modulo,estado,created_at) "
+                "VALUES (:id,:code,:title,'Dato ficticio para cursor','identity','ABIERTA',"
+                ":created)"
+            ),
+            [
+                {
+                    "id": incident_id,
+                    "code": f"{prefix}-{index:03}",
+                    "title": f"{prefix} incidencia {index:03}",
+                    "created": now - timedelta(seconds=index),
+                }
+                for index, incident_id in enumerate(incident_ids)
+            ],
+        )
+        await db_session.commit()
+        params = {"tab": "incidents", "q": prefix, "status": "ABIERTA", "limit": 100}
+
+        async with api_client(settings) as admin:
+            await _login_admin(admin, email, secret)
+            first = await admin.get(_OPERATIONS, params=params)
+            assert first.status_code == 200, first.text
+            # Otra sesión resuelve una de las primeras 100 antes de pedir la segunda página.
+            await db_session.execute(
+                text(
+                    "UPDATE public.incidencia SET estado='RESUELTA',resolved_at=now() "
+                    "WHERE incidencia_id=:id"
+                ),
+                {"id": incident_ids[10]},
+            )
+            await db_session.commit()
+            second = await admin.get(
+                _OPERATIONS, params={**params, "cursor": first.json()["next_cursor"]}
+            )
+            invalid = await admin.get(_OPERATIONS, params={**params, "cursor": "no-es-cursor"})
+
+        assert second.status_code == 200, second.text
+        first_body, second_body = first.json(), second.json()
+        assert len(first_body["incidents"]) == 100
+        assert first_body["has_more"]["incidents"] is True
+        assert [item["id"] for item in second_body["incidents"]] == [str(incident_ids[100])]
+        assert second_body["next_cursor"] is None
+        assert second_body["has_more"]["incidents"] is False
+        assert invalid.status_code == 400
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM public.incidencia WHERE incidencia_id=ANY(:ids)"),
+            {"ids": incident_ids},
+        )
+        await db_session.commit()
         await cleanup_user(db_session, admin_id)

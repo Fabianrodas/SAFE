@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cursor import decode_cursor, encode_cursor
 from app.core.errors import NotFoundError
 from app.modules.collaborators.notification_schemas import (
     CollaboratorNotification,
@@ -158,9 +159,6 @@ async def update_own_notification_preference(
 async def list_own_notifications(
     session: AsyncSession, user_id: UUID, limit: int = 50, cursor: str | None = None
 ) -> CollaboratorNotificationsResponse:
-    # Import tardío: events importa este módulo para emitir avisos del colaborador.
-    from app.modules.notifications.events import decode_cursor, encode_cursor
-
     profile = await get_own_collaborator_profile(session, user_id)
     cursor_at, cursor_id = decode_cursor(cursor) if cursor else (None, None)
     rows = list(

@@ -8,8 +8,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cursor import decode_cursor, encode_cursor
 from app.core.errors import NotFoundError, UnprocessableError
-from app.modules.notifications.events import decode_cursor, encode_cursor, normalize_destination
+from app.modules.notifications.events import normalize_destination
 from app.modules.notifications.outbox import enqueue_outbox_event
 from app.modules.notifications.schemas import (
     MarkNotificationReadResponse,
@@ -46,20 +47,22 @@ _REMINDER_CONTEXT = text(
     "AND instance.retirada_perfil_en IS NULL AND instance.estado_calculo='CALCULADA'"
 )
 _LIST_NOTIFICATIONS = text(
-    "SELECT notificacion_empresa_id,tipo,titulo,mensaje,prioridad,leida,enlace_destino,created_at "
+    "SELECT notificacion_empresa_id,empresa_id,tipo,titulo,mensaje,prioridad,leida,"
+    "enlace_destino,created_at "
     "FROM public.notificacion_empresa WHERE destinatario_usuario_id=:user_id "
-    "AND (CAST(:cursor_at AS timestamptz) IS NULL OR "
+    "AND canal='INTERNO' AND (CAST(:cursor_at AS timestamptz) IS NULL OR "
     "(created_at,notificacion_empresa_id)<(CAST(:cursor_at AS timestamptz),"
     "CAST(:cursor_id AS uuid))) "
     "ORDER BY created_at DESC,notificacion_empresa_id DESC LIMIT :limit"
 )
 _COUNT_UNREAD = text(
     "SELECT count(*) FROM public.notificacion_empresa "
-    "WHERE destinatario_usuario_id=:user_id AND NOT leida"
+    "WHERE destinatario_usuario_id=:user_id AND canal='INTERNO' AND NOT leida"
 )
 _MARK_READ = text(
     "UPDATE public.notificacion_empresa SET leida=true,read_at=COALESCE(read_at,now()) "
-    "WHERE destinatario_usuario_id=:user_id AND notificacion_empresa_id=:notification_id "
+    "WHERE destinatario_usuario_id=:user_id AND canal='INTERNO' "
+    "AND notificacion_empresa_id=:notification_id "
     "RETURNING notificacion_empresa_id,leida,read_at"
 )
 _PREFERENCES = text(
@@ -88,7 +91,10 @@ _INSERT_NOTIFICATION = text(
     "INSERT INTO public.notificacion_empresa (empresa_id,destinatario_usuario_id,dedupe_key,"
     "tipo,titulo,mensaje,prioridad,canal,estado_envio,leida,enlace_destino,sent_at) "
     "VALUES (:company_id,:user_id,:dedupe_key,'RECORDATORIO_TRIBUTARIO',:title,:message,"
-    "'NORMAL','INTERNO','ENVIADO',false,:target,now()) "
+    "'NORMAL',CAST(:channel AS varchar),"
+    "CASE WHEN CAST(:channel AS varchar)='INTERNO' THEN 'ENVIADO' ELSE 'PENDIENTE' END,"
+    "CAST(:channel AS varchar)<>'INTERNO',:target,"
+    "CASE WHEN CAST(:channel AS varchar)='INTERNO' THEN now() END) "
     "ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING "
     "RETURNING notificacion_empresa_id,titulo,mensaje"
 )
@@ -190,6 +196,7 @@ async def list_notifications(
         items=[
             NotificationItem(
                 id=row["notificacion_empresa_id"],
+                empresa_id=row["empresa_id"],
                 tipo=row["tipo"],
                 titulo=row["titulo"],
                 mensaje=row["mensaje"],
@@ -234,18 +241,20 @@ async def process_reminders(
     preferences = (
         (await session.execute(_PREFERENCES, {"user_id": user_id})).mappings().one_or_none()
     )
-    if (
-        preferences is None
-        or not preferences["recordatorios_tributarios"]
-        or not preferences["notificaciones_internas"]
-    ):
+    # Sin fila guardada rigen los valores por defecto del producto (todo encendido), igual
+    # que en los avisos de solicitudes; cada canal se decide por separado.
+    if preferences is not None and not preferences["recordatorios_tributarios"]:
+        return [], None
+    internal = preferences is None or bool(preferences["notificaciones_internas"])
+    wants_email = preferences is None or bool(preferences["notificaciones_correo"])
+    if not internal and not wants_email:
         return [], None
 
     candidates = (
         await session.execute(_REMINDER_CANDIDATES, {"user_id": user_id, "as_of": as_of})
     ).mappings()
     email = None
-    if preferences["notificaciones_correo"]:
+    if wants_email:
         email = await session.scalar(_USER_EMAIL, {"user_id": user_id})
     created: list[dict[str, Any]] = []
     for row in candidates:
@@ -263,6 +272,7 @@ async def process_reminders(
                         "title": title,
                         "message": message,
                         "target": f"/app/obligaciones/{row['obligacion_empresa_id']}",
+                        "channel": "INTERNO" if internal else "CORREO",
                     },
                 )
             )

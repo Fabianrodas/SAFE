@@ -51,7 +51,7 @@ test('Admin tutorial catalog persists safely and keeps D04 content read-only', a
   const consoleErrors: string[] = []
   const catalogStatuses: number[] = []
   const writeStatuses: number[] = []
-  let failFirstCatalog = true
+  let failCatalogReadsUntilRetry = true
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
@@ -69,8 +69,7 @@ test('Admin tutorial catalog persists safely and keeps D04 content read-only', a
   })
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/admin/tutorials', async (route) => {
-    if (failFirstCatalog && route.request().method() === 'GET') {
-      failFirstCatalog = false
+    if (failCatalogReadsUntilRetry && route.request().method() === 'GET') {
       await route.fulfill({
         status: 503,
         contentType: 'application/json',
@@ -103,6 +102,9 @@ test('Admin tutorial catalog persists safely and keeps D04 content read-only', a
   await expect(page.getByRole('alert')).toContainText('Biblioteca temporalmente no disponible.')
   await expect(page.getByRole('button', { name: 'Subir tutorial' })).toBeDisabled()
   await expect(page.getByText('Cómo registrar tu carga financiera', { exact: true })).toHaveCount(0)
+  await page.waitForLoadState('networkidle')
+  expect(catalogStatuses.some((status) => status === 503)).toBe(true)
+  failCatalogReadsUntilRetry = false
 
   const retried = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/admin/tutorials')
@@ -121,7 +123,7 @@ test('Admin tutorial catalog persists safely and keeps D04 content read-only', a
   await expect(fixtureRow).toHaveCount(1)
   await fixtureRow.getByRole('button', { name: `Editar tutorial ${tutorialTitle}` }).click()
   const editDialog = page.getByRole('dialog')
-  await editDialog.getByLabel('Estado').selectOption('PUBLICADO')
+  await editDialog.getByLabel('Estado', { exact: true }).selectOption('PUBLICADO')
   const mutationStep = await nextTotpStep(loginStep)
   await editDialog.getByLabel('Código de autenticación').fill(currentTotp(secret!, mutationStep))
   const updateResponse = page.waitForResponse(
@@ -139,7 +141,7 @@ test('Admin tutorial catalog persists safely and keeps D04 content read-only', a
   expect(updatePayload.estado).toBe('PUBLICADO')
   expect(updatePayload.published_at).toBeTruthy()
   expect((await refreshedAfterUpdate).status()).toBe(200)
-  await expect(page.getByRole('row').filter({ hasText: tutorialTitle! })).toContainText('PUBLICADO')
+  await expect(page.getByRole('row').filter({ hasText: tutorialTitle! })).toContainText(/publicado/i)
 
   const refreshedPage = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/admin/tutorials')
@@ -147,7 +149,7 @@ test('Admin tutorial catalog persists safely and keeps D04 content read-only', a
   )
   await page.reload()
   expect((await refreshedPage).status()).toBe(200)
-  await expect(page.getByRole('row').filter({ hasText: tutorialTitle! })).toContainText('PUBLICADO')
+  await expect(page.getByRole('row').filter({ hasText: tutorialTitle! })).toContainText(/publicado/i)
 
   await page.getByRole('row').filter({ hasText: tutorialTitle! })
     .getByRole('button', { name: `Editar tutorial ${tutorialTitle}` }).click()
@@ -166,7 +168,9 @@ test('Admin tutorial catalog persists safely and keeps D04 content read-only', a
   await expect(page.getByText('Solo lectura')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Crear comunicación' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Nueva plantilla' })).toHaveCount(0)
-  expect(catalogStatuses).toEqual([503, 200, 200, 200])
+  const lastFailedCatalogRead = catalogStatuses.lastIndexOf(503)
+  expect(lastFailedCatalogRead).toBeGreaterThanOrEqual(0)
+  expect(catalogStatuses.slice(lastFailedCatalogRead + 1).every((status) => status === 200)).toBe(true)
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import {
   getCollaboratorNotifications,
@@ -14,7 +14,18 @@ import { HOY_OBLIGACIONES } from '@/portal/obligaciones/calculo'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import type { PanelItem } from './NotificationsPanel'
 
-const COLLABORATOR_NOTIFICATION_READ_EVENT = 'safe:collaborator-notification-read'
+// Topbar y /app/notificaciones usan instancias separadas de este hook. Al marcar un aviso como
+// leído se anuncia una sola vez y cada instancia ajusta su lista y su contador, aunque el aviso
+// esté en una página que esa instancia no cargó.
+const NOTIFICATION_READ_EVENT = 'safe:notification-read'
+
+type NotificationReadDetail = { feed: string; id: string }
+
+function announceRead(feed: string, id: string) {
+  window.dispatchEvent(new CustomEvent<NotificationReadDetail>(NOTIFICATION_READ_EVENT, {
+    detail: { feed, id },
+  }))
+}
 
 export function useAlertItems(): PanelItem[] {
   const { empresaActiva, obligacionesEmpresa, serverOwnedCompanyIds } = usePortalData()
@@ -38,7 +49,7 @@ export function useAlertItems(): PanelItem[] {
 
 export function useNotificationItems(processRemindersOnLoad = false) {
   const { user } = useAuth()
-  const { serverOwnedCompanyIds } = usePortalData()
+  const { serverOwnedCompanyIds, empresaActivaId, setEmpresaActiva } = usePortalData()
   const [persistedItems, setPersistedItems] = useState<ApiNotification[]>([])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -84,24 +95,23 @@ export function useNotificationItems(processRemindersOnLoad = false) {
     }
   }, [esColaborador, feedKey, processRemindersOnLoad])
 
+  // Evita marcar y anunciar dos veces el mismo aviso con un doble clic.
+  const markingRead = useRef(new Set<string>())
+  const readFeed = esColaborador ? `COLABORADOR:${user?.userId ?? ''}` : `EMPRESA:${user?.userId ?? ''}`
+
   useEffect(() => {
-    if (!esColaborador) return
-    const handleCollaboratorNotificationRead = (event: Event) => {
-      const notificationId = (event as CustomEvent<{ id?: string }>).detail?.id
-      if (!notificationId) return
-      setPersistedItems((current) => {
-        if (current.some((notice) => notice.id === notificationId && !notice.leida)) {
-          setUnreadCount((count) => Math.max(0, (count ?? 0) - 1))
-        }
-        return current.map((notice) => notice.id === notificationId ? { ...notice, leida: true } : notice)
-      })
+    if (!esEmpresaPersistida && !esColaborador) return
+    const handleNotificationRead = (event: Event) => {
+      const detail = (event as CustomEvent<NotificationReadDetail>).detail
+      if (!detail?.id || detail.feed !== readFeed) return
+      setPersistedItems((current) => current.map((notice) =>
+        notice.id === detail.id ? { ...notice, leida: true } : notice,
+      ))
+      setUnreadCount((count) => Math.max(0, (count ?? 0) - 1))
     }
-    window.addEventListener(COLLABORATOR_NOTIFICATION_READ_EVENT, handleCollaboratorNotificationRead)
-    return () => window.removeEventListener(
-      COLLABORATOR_NOTIFICATION_READ_EVENT,
-      handleCollaboratorNotificationRead,
-    )
-  }, [esColaborador])
+    window.addEventListener(NOTIFICATION_READ_EVENT, handleNotificationRead)
+    return () => window.removeEventListener(NOTIFICATION_READ_EVENT, handleNotificationRead)
+  }, [esColaborador, esEmpresaPersistida, readFeed])
 
   const isPersistedFeed = esEmpresaPersistida || esColaborador
   const items: PanelItem[] = isPersistedFeed
@@ -112,25 +122,25 @@ export function useNotificationItems(processRemindersOnLoad = false) {
       fecha: formatFecha(item.created_at.slice(0, 10)),
       tono: item.leida ? 'neutro' : item.prioridad === 'URGENTE' ? 'critico' : 'atencion',
       ...(item.enlace_destino ? { destino: item.enlace_destino } : {}),
+      // Un aviso de otra empresa del usuario se abre con esa empresa activa; la API sigue
+      // autorizando cada consulta por la empresa activa.
+      ...(!esColaborador && item.empresa_id && item.empresa_id !== empresaActivaId
+        && serverOwnedCompanyIds.has(item.empresa_id)
+        ? { prepararApertura: () => setEmpresaActiva(item.empresa_id!) }
+        : {}),
       ...(item.leida
         ? {}
         : {
           onSelect: async () => {
+            if (markingRead.current.has(item.id)) return
+            markingRead.current.add(item.id)
             try {
                 if (esColaborador) await markCollaboratorNotificationRead(item.id)
                 else await markNotificationRead(item.id)
-                if (esColaborador) {
-                  window.dispatchEvent(new CustomEvent(COLLABORATOR_NOTIFICATION_READ_EVENT, {
-                    detail: { id: item.id },
-                  }))
-                } else {
-                  setPersistedItems((current) => current.map((notice) =>
-                    notice.id === item.id ? { ...notice, leida: true } : notice,
-                  ))
-                  setUnreadCount((count) => Math.max(0, (count ?? 0) - 1))
-                }
+                announceRead(readFeed, item.id)
                 setLoadError(null)
               } catch (cause) {
+                markingRead.current.delete(item.id)
                 setLoadError(cause instanceof Error ? cause.message : 'No se pudo marcar la notificación como leída.')
               }
             },

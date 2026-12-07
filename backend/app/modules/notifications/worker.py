@@ -15,7 +15,10 @@ from app.core.config import Settings
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.identity.email import EmailAdapter, build_email_adapter
 from app.modules.notifications.digests import DIGEST_EVENT, deliver_digest, enqueue_digest_jobs
-from app.modules.notifications.email_templates import render_collaborator_notification
+from app.modules.notifications.email_templates import (
+    EMAIL_NOTIFICATION_TYPES,
+    render_collaborator_notification,
+)
 from app.modules.notifications.outbox import (
     OutboxEvent,
     OutboxHandler,
@@ -34,9 +37,15 @@ _NOTIFICATION_EMAIL = text(
     "WHERE account.usuario_id=:user_id "
     "AND notification.notificacion_empresa_id=:notification_id"
 )
+# Dueños de empresas activas que no apagaron los recordatorios; sin preferencias guardadas
+# rigen los valores por defecto (todo encendido), como en `process_reminders`.
 _REMINDER_USERS = text(
-    "SELECT usuario_id FROM public.preferencia_usuario "
-    "WHERE notificaciones_internas AND recordatorios_tributarios ORDER BY usuario_id"
+    "SELECT DISTINCT company.usuario_id FROM public.empresa company "
+    "LEFT JOIN public.preferencia_usuario preference USING (usuario_id) "
+    "WHERE company.estado='ACTIVA' "
+    "AND COALESCE(preference.recordatorios_tributarios,true) "
+    "AND (COALESCE(preference.notificaciones_internas,true) "
+    "OR COALESCE(preference.notificaciones_correo,true)) ORDER BY company.usuario_id"
 )
 _COLLABORATOR_NOTIFICATION_EMAIL = text(
     "SELECT account.correo,notification.tipo,notification.titulo,notification.mensaje,"
@@ -50,7 +59,7 @@ _COLLABORATOR_NOTIFICATION_EMAIL = text(
     "ON preference.colaborador_id=notification.colaborador_id "
     "AND preference.categoria=notification.tipo "
     "WHERE notification.notificacion_colaborador_id=CAST(:notification_id AS uuid) "
-    "AND notification.canal='INTERNO' AND notification.tipo IN ('NEW_REQUEST','NEW_REVIEW')"
+    "AND notification.canal='INTERNO' AND notification.tipo=ANY(:email_types)"
 )
 logger = logging.getLogger(__name__)
 
@@ -93,7 +102,10 @@ async def _deliver_collaborator_notification_email(
         (
             await session.execute(
                 _COLLABORATOR_NOTIFICATION_EMAIL,
-                {"notification_id": event.payload["notification_id"]},
+                {
+                    "notification_id": event.payload["notification_id"],
+                    "email_types": list(EMAIL_NOTIFICATION_TYPES),
+                },
             )
         )
         .mappings()

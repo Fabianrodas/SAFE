@@ -36,11 +36,11 @@ _SECRET_ASSIGNMENT = re.compile(
 )
 _BEARER_CREDENTIAL = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*")
 _JWT_CREDENTIAL = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
-_URL = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_URL = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s<>\"']+", re.IGNORECASE)
 
 
 def redact_text(value: str) -> str:
-    """Hide common inline credentials and URL query/fragment values.
+    """Hide common inline credentials, URL userinfo and URL query/fragment values.
 
     Incidents can contain legacy free-form diagnostics rather than structured
     keys, so the dictionary redactor alone cannot protect their descriptions.
@@ -58,8 +58,12 @@ def redact_text(value: str) -> str:
             parts = urlsplit(candidate)
         except ValueError:
             return "***"
+        netloc = parts.netloc
+        if "@" in netloc:
+            netloc = f"***@{netloc.rpartition('@')[2]}"
         return urlunsplit(
             parts._replace(
+                netloc=netloc,
                 query="***" if parts.query else "",
                 fragment="***" if parts.fragment else "",
             )

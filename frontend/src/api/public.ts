@@ -277,6 +277,25 @@ export type AdminOperationsAuditPage = {
   logs: AdminOperationalLog[]
   audits: AdminOperationalAudit[]
   has_more: { incidents: boolean; logs: boolean; audits: boolean }
+  totals: {
+    incidents: number
+    logs: number
+    audits: number
+    incident_states: { ABIERTA: number; REVISADA: number; RESUELTA: number }
+  }
+  total: number | null
+  filter_options: Record<AdminOperationsAuditTab, { status: string[]; secondary: string[] }>
+  /** Cursor de la página siguiente en consultas por pestaña; null cuando no hay más. */
+  next_cursor: string | null
+}
+
+export type AdminOperationsAuditTab = 'incidents' | 'logs' | 'audits'
+export type AdminOperationsAuditFilters = {
+  q?: string
+  status?: string
+  secondary?: string
+  date_from?: string
+  date_to?: string
 }
 
 export type AdminSecurityAlert = {
@@ -1469,6 +1488,8 @@ export type ReminderPreference =
   paths['/api/v1/companies/{company_id}/obligations/{obligation_id}/reminder']['patch']['responses'][200]['content']['application/json']
 export type ApiNotification = {
   id: string
+  /** Solo en avisos de Empresa: la empresa a la que pertenece el destino. */
+  empresa_id?: string
   tipo: string
   titulo: string
   mensaje: string
@@ -2793,8 +2814,18 @@ export function getAdminTutorialCatalog(): Promise<AdminTutorialCatalog> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/tutorials'))
 }
 
-export function getAdminOperationsAudit(offset = 0): Promise<AdminOperationsAuditPage> {
+export function getAdminOperationsAudit(
+  offset = 0,
+  tab?: AdminOperationsAuditTab,
+  filters: AdminOperationsAuditFilters = {},
+  cursor?: string | null,
+): Promise<AdminOperationsAuditPage> {
   const query = new URLSearchParams({ offset: String(offset) })
+  if (tab) query.set('tab', tab)
+  if (cursor) query.set('cursor', cursor)
+  for (const [key, value] of Object.entries(filters)) {
+    if (value?.trim()) query.set(key, value.trim())
+  }
   return request<AdminOperationsAuditPage>(`/admin/operations-audit?${query.toString()}`)
 }
 

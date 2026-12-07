@@ -6844,6 +6844,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Empresa Id
+             * Format: uuid
+             */
+            empresa_id: string;
             /** Enlace Destino */
             enlace_destino: string | null;
             /**
@@ -9507,6 +9512,14 @@ export interface operations {
         parameters: {
             query?: {
                 offset?: number;
+                tab?: ("incidents" | "logs" | "audits") | null;
+                q?: string | null;
+                status?: string | null;
+                secondary?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

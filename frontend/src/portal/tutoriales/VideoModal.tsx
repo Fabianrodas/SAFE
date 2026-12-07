@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useAccessibleDialog } from '@/portal/plan/useAccessibleDialog'
 import type { VideoTutorial } from '@/portal/types'
+import { resolveVideoPlayback } from './videoPlayback'
 
 export function VideoModal({
   tutorial,
@@ -11,10 +12,16 @@ export function VideoModal({
   onCerrar: () => void
 }) {
   const abierto = tutorial !== null
-  const [falloReproduccion, setFalloReproduccion] = useState(false)
+  const [failedTutorialId, setFailedTutorialId] = useState<string | null>(null)
   const { dialogRef, titleRef } = useAccessibleDialog(abierto, onCerrar)
 
   if (!abierto) return null
+
+  const playback = tutorial?.recurso_disponible && tutorial.url_video
+    ? resolveVideoPlayback(tutorial.url_video)
+    : null
+  const playbackFailed = tutorial?.id === failedTutorialId
+  const fallbackUrl = playback?.externalUrl
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -47,18 +54,54 @@ export function VideoModal({
           </button>
         </div>
         <div className="grid aspect-video w-full place-items-center bg-surface">
-          {tutorial?.recurso_disponible && tutorial.url_video && !falloReproduccion ? (
-            <video className="h-full w-full" controls autoPlay src={tutorial.url_video} onError={() => setFalloReproduccion(true)}>
+          {playback && !playbackFailed && playback.kind === 'embed' ? (
+            <iframe
+              className="h-full w-full"
+              title={`Video de ${playback.provider}: ${tutorial.titulo}`}
+              src={playback.src}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          ) : null}
+          {playback && !playbackFailed && playback.kind === 'file' ? (
+            <video
+              aria-label="Reproductor de video"
+              className="h-full w-full"
+              controls
+              playsInline
+              src={playback.src}
+              onError={() => setFailedTutorialId(tutorial.id)}
+            >
               Tu navegador no pudo reproducir este video.
             </video>
-          ) : (
-            <p role="status" className="max-w-[80%] text-center text-sm text-ink-700">
-              {falloReproduccion
-                ? 'No pudimos reproducir este video. Inténtalo más tarde.'
-                : 'Este tutorial todavía no tiene un video disponible. Inténtalo más tarde.'}
-            </p>
-          )}
+          ) : null}
+          {(!playback || playback.kind === 'external' || playbackFailed) ? (
+            <div className="flex max-w-[82%] flex-col items-center gap-3 text-center">
+              <p role="status" className="text-sm text-ink-700">
+                {!tutorial?.recurso_disponible || !tutorial.url_video
+                  ? 'Este tutorial todavía no tiene un video disponible. Inténtalo más tarde.'
+                  : !playback
+                    ? 'Este enlace no está disponible para reproducirlo.'
+                    : playbackFailed
+                      ? 'No pudimos reproducir este video. Puedes abrirlo en otra pestaña.'
+                      : 'Este enlace no se puede reproducir aquí. Puedes abrirlo en otra pestaña.'}
+              </p>
+              {fallbackUrl ? <a
+                href={fallbackUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-10 items-center rounded-lg border border-line px-4 text-sm font-semibold text-ink-800 hover:bg-card"
+              >Abrir video en otra pestaña</a> : null}
+            </div>
+          ) : null}
         </div>
+        {playback?.kind === 'embed' && !playbackFailed ? <div className="border-t border-line-soft px-4 py-3">
+          <a href={playback.externalUrl} target="_blank" rel="noopener noreferrer"
+            className="text-sm font-semibold text-navy-600 hover:text-navy-700">
+            Abrir en {playback.provider}
+          </a>
+        </div> : null}
       </div>
     </div>
   )

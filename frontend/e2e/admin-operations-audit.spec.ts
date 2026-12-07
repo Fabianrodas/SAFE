@@ -58,7 +58,7 @@ test('Admin operational audit resolves an incident and displays derived security
   const operationStatuses: number[] = []
   const alertStatuses: number[] = []
   const resolveStatuses: number[] = []
-  let failFirstOperationsRead = true
+  let failOperationsReadsUntilRetry = true
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('console', async (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) {
@@ -89,19 +89,6 @@ test('Admin operational audit resolves an incident and displays derived security
     if (pathname.endsWith('/resolve')) resolveStatuses.push(response.status())
   })
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
-  await page.route('**/api/v1/admin/operations-audit*', async (route) => {
-    if (failFirstOperationsRead && route.request().method() === 'GET') {
-      failFirstOperationsRead = false
-      await route.fulfill({
-        status: 503,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Historial temporalmente no disponible.' } }),
-      })
-      return
-    }
-    await route.continue()
-  })
-
   await page.goto('/login')
   await page.getByLabel('Correo electrónico').fill(email!)
   await page.locator('#login-password').fill(password!)
@@ -118,6 +105,21 @@ test('Admin operational audit resolves an incident and displays derived security
   await expect(page.locator('main h1, main h2').first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toHaveCount(0)
 
+  // El inicio de Administración puede abrir esta vista al completar el ingreso. Instala el
+  // fallo temporal justo antes de cargarla para que el E2E siempre pruebe su recuperación.
+  await page.route('**/api/v1/admin/operations-audit*', async (route) => {
+    if (failOperationsReadsUntilRetry && route.request().method() === 'GET') {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Historial temporalmente no disponible.' } }),
+      })
+      return
+    }
+    await route.continue()
+  })
+
+  operationStatuses.length = 0
   const initialOperations = page.waitForResponse(
     (response) => response.url().includes('/api/v1/admin/operations-audit')
       && response.request().method() === 'GET',
@@ -126,6 +128,9 @@ test('Admin operational audit resolves an incident and displays derived security
   expect((await initialOperations).status()).toBe(503)
   await expect(page.getByRole('heading', { name: 'Incidencias y auditoría' })).toBeVisible()
   await expect(page.getByRole('alert')).toContainText('Historial temporalmente no disponible.')
+  await page.waitForLoadState('networkidle')
+  expect(operationStatuses.some((status) => status === 503)).toBe(true)
+  failOperationsReadsUntilRetry = false
   const retriedOperations = page.waitForResponse(
     (response) => response.url().includes('/api/v1/admin/operations-audit')
       && response.request().method() === 'GET',
@@ -150,7 +155,7 @@ test('Admin operational audit resolves an incident and displays derived security
   await drawer.getByRole('button', { name: 'Marcar como resuelta' }).click()
   expect((await resolution).status()).toBe(200)
   expect((await refreshedOperations).status()).toBe(200)
-  await expect(page.getByRole('row').filter({ hasText: incidentCode! })).toContainText('RESUELTA')
+  await expect(page.getByRole('row').filter({ hasText: incidentCode! })).toContainText(/resuelta/i)
 
   const securityPage = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/admin/security-alerts')
@@ -175,7 +180,9 @@ test('Admin operational audit resolves an incident and displays derived security
   const reloadedAlertRow = page.getByRole('row').filter({ hasText: alertIp! })
   await expect(reloadedAlertRow).toContainText('3 intentos')
   await Promise.all(pendingConsoleDetails)
-  expect(operationStatuses).toEqual([503, 200, 200])
+  const lastFailedOperationsRead = operationStatuses.lastIndexOf(503)
+  expect(lastFailedOperationsRead).toBeGreaterThanOrEqual(0)
+  expect(operationStatuses.slice(lastFailedOperationsRead + 1).every((status) => status === 200)).toBe(true)
   expect(alertStatuses.every((status) => status === 200)).toBe(true)
   expect(resolveStatuses).toEqual([200])
   expect(pageErrors).toEqual([])

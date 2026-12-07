@@ -63,6 +63,8 @@ describe('AdminSettingsScreen', () => {
     expect(screen.getByText('ada@example.org')).toBeInTheDocument()
     expect(await screen.findByRole('switch', { name: 'Notificaciones internas' })).toHaveAttribute('aria-checked', 'true')
     expect(getAccountPreferences).toHaveBeenCalledOnce()
+    expect(screen.getByText('La campana muestra alertas de seguridad; avisos de postulaciones o incidencias todavía no se generan.')).toBeInTheDocument()
+    expect(screen.getByText('El envío de avisos administrativos de postulaciones o incidencias por correo todavía no está disponible.')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Notificaciones por correo' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('switch', { name: 'Modo guiado' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByRole('combobox', { name: 'Frecuencia del resumen' })).toHaveValue('SEMANAL')

@@ -22,3 +22,14 @@ def test_collaborator_notification_templates_reject_unknown_types() -> None:
         assert str(error) == "unsupported collaborator notification email type"
     else:
         raise AssertionError("unknown notification types must not be sent")
+
+
+def test_cancellation_and_reschedule_changes_have_their_own_email_subject() -> None:
+    rendered = render_collaborator_notification(
+        "CANCELLATION_RESCHEDULE",
+        title="Nueva propuesta de horario",
+        message="Una empresa propone cambiar el horario.",
+    )
+
+    assert rendered.subject == "Hay un cambio en una de tus solicitudes de SAFE"
+    assert rendered.body == "Nueva propuesta de horario\n\nUna empresa propone cambiar el horario."

@@ -8,12 +8,11 @@ test('collaborator notification settings and inbox persist through API and refre
   test.skip(!email || !password || !notificationId, 'run backend/tests/e2e/run_collaborator_browser.py')
 
   const pageErrors: string[] = []
-  let failFirstPreferencesRead = true
+  let failPreferenceReadsUntilRetry = true
   page.on('pageerror', (error) => pageErrors.push(error.message))
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/collaborators/me/notification-preferences', async (route) => {
-    if (route.request().method() === 'GET' && failFirstPreferencesRead) {
-      failFirstPreferencesRead = false
+    if (route.request().method() === 'GET' && failPreferenceReadsUntilRetry) {
       await route.fulfill({
         status: 503,
         json: { error: { code: 'TEMPORARILY_UNAVAILABLE', message: 'Preferencias temporalmente no disponibles.' } },
@@ -33,6 +32,8 @@ test('collaborator notification settings and inbox persist through API and refre
   await page.goto('/app/configuracion')
   await expect(page.getByRole('alert')).toContainText('Preferencias temporalmente no disponibles.')
   await expect(page.getByRole('switch', { name: 'Correo: Nuevas solicitudes de citas' })).toHaveCount(0)
+  await page.waitForLoadState('networkidle')
+  failPreferenceReadsUntilRetry = false
   const preferencesRetry = page.waitForResponse(
     (response) => response.url().endsWith('/notification-preferences') && response.request().method() === 'GET',
   )
