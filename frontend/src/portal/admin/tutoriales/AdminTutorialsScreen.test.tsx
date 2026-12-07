@@ -121,6 +121,40 @@ describe('AdminTutorialsScreen', () => {
     expect(api.create).not.toHaveBeenCalled()
     expect(api.stepUp).not.toHaveBeenCalled()
   })
+  it('rejects links the portal player would refuse, such as hosts without a public domain', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(await screen.findByRole('button', { name: 'Subir tutorial' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Título'), 'Host interno')
+    fireEvent.change(within(dialog).getByLabelText('Enlace HTTPS del video'), {
+      target: { value: 'https://intranet/video.mp4' },
+    })
+    await user.type(within(dialog).getByLabelText('Código de autenticación'), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar tutorial' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Usa un enlace HTTPS público válido.')
+    expect(api.create).not.toHaveBeenCalled()
+  })
+
+  it('tells the admin how each kind of link will play in the portal', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(await screen.findByRole('button', { name: 'Subir tutorial' }))
+    const dialog = screen.getByRole('dialog')
+    const field = within(dialog).getByLabelText('Enlace HTTPS del video')
+
+    fireEvent.change(field, { target: { value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' } })
+    expect(within(dialog).getByText(/Se reproducirá con el reproductor de YouTube/)).toBeVisible()
+
+    fireEvent.change(field, { target: { value: 'https://media.example.test/tutorial.mp4' } })
+    expect(within(dialog).getByText(/Se reproducirá como archivo de video/)).toBeVisible()
+
+    fireEvent.change(field, { target: { value: 'https://media.example.test/curso' } })
+    expect(within(dialog).getByText(/no se puede reproducir dentro de SAFE/)).toBeVisible()
+    expect(within(dialog).queryByText(/Enlace directo HTTPS a un video público/)).not.toBeInTheDocument()
+  })
+
   it('carga el tutorial al editar y deja el formulario vacío al abrir uno nuevo', async () => {
     const user = userEvent.setup()
     renderScreen()

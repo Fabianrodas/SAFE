@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { FileVideo2 } from 'lucide-react'
+import { resolveVideoPlayback } from '@/portal/tutoriales/videoPlayback'
 import { ApiRequestError, type AdminTutorialDto, type AdminTutorialWrite } from '@/api/public'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
@@ -71,9 +72,21 @@ function validPublicHttpsUrl(value: string): boolean {
     const url = new URL(value.trim())
     return url.protocol === 'https:' && Boolean(url.hostname)
       && !url.username && !url.password && !isPrivateAddress(url.hostname)
+      // Misma regla que el reproductor del portal: lo que allí no se abre, aquí no se guarda.
+      && resolveVideoPlayback(value) !== null
   } catch {
     return false
   }
+}
+
+/** Cómo verá el video la audiencia: lo mismo que decide `VideoModal` en el portal. */
+function playbackHint(value: string): string {
+  if (!value.trim()) return 'Enlace HTTPS público a YouTube, Vimeo o un archivo de video (.mp4, .webm…).'
+  const playback = resolveVideoPlayback(value)
+  if (!playback) return 'Usa un enlace HTTPS público válido.'
+  if (playback.kind === 'embed') return `Se reproducirá con el reproductor de ${playback.provider} dentro de SAFE.`
+  if (playback.kind === 'file') return 'Se reproducirá como archivo de video dentro de SAFE.'
+  return 'Este enlace no se puede reproducir dentro de SAFE: se mostrará un botón para abrirlo en otra pestaña.'
 }
 
 function messageFor(error: unknown): string {
@@ -263,7 +276,7 @@ export function AdminTutorialDialog({
             <input id={idFor('url_video')} type="url" inputMode="url" autoComplete="url" required
               placeholder="https://media.ejemplo.com/tutorial.mp4" value={form.url_video}
               onChange={(event) => set('url_video', event.target.value)} aria-describedby={fieldErrorDescription('url_video')} />
-            <small>Enlace directo HTTPS a un video público. La carga de archivos estará disponible cuando exista el almacenamiento seguro.</small>
+            <small aria-live="polite">{playbackHint(form.url_video)}</small>
             {errorFor('url_video')}
           </div>
           <div className="form-field md:col-span-2">
