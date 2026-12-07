@@ -8,6 +8,10 @@ const FOCUSABLE_SELECTOR = [
   'select:not([disabled])',
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
+  // Reproductores: sin ellos, un video dentro de un modal queda fuera del recorrido con Tab.
+  'video[controls]',
+  'audio[controls]',
+  'iframe',
 ].join(',')
 
 /**

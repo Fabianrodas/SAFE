@@ -43,3 +43,19 @@ describe('VideoModal', () => {
     )
   })
 })
+
+describe('VideoModal keyboard access', () => {
+  it('keeps the native video controls reachable with the keyboard inside the dialog', () => {
+    render(<VideoModal tutorial={{ ...tutorial, url_video: 'https://media.example.test/course.mp4' }} onCerrar={vi.fn()} />)
+    const close = screen.getByRole('button', { name: /Cerrar/ })
+    const video = screen.getByLabelText('Reproductor de video')
+
+    // jsdom no enfoca <video>; el navegador sí cuando tiene controles. Basta con ver a quién
+    // apunta la trampa de foco.
+    const focusVideo = vi.spyOn(video, 'focus')
+    close.focus()
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+
+    expect(focusVideo).toHaveBeenCalled()
+  })
+})
