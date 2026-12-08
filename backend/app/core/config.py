@@ -19,6 +19,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+# Valores de ejemplo publicados en el repositorio: nunca deben cifrar secretos reales.
+_EXAMPLE_MFA_KEYS = frozenset({"GENERAR_CLAVE_ALEATORIA_DE_32_CARACTERES_O_MAS"})
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 Environment = Literal["local", "test", "staging", "production"]
@@ -304,6 +306,13 @@ class Settings(BaseSettings):
                 "https://"
             ):
                 raise ValueError("SAFE_UPLOAD_S3_ENDPOINT_URL debe usar HTTPS fuera de local/test")
+        if (
+            self.mfa_encryption_key is not None
+            and self.mfa_encryption_key.get_secret_value() in _EXAMPLE_MFA_KEYS
+        ):
+            raise ValueError(
+                "SAFE_MFA_ENCRYPTION_KEY tiene el valor de ejemplo: genera una clave aleatoria"
+            )
         if self.environment in ("staging", "production") and (
             self.mfa_encryption_key is None or len(self.mfa_encryption_key.get_secret_value()) < 32
         ):

@@ -193,3 +193,10 @@ def test_blank_optional_endpoints_are_treated_as_unset() -> None:
     assert settings.upload_s3_endpoint_url is None
     assert settings.otlp_traces_endpoint is None
     assert settings.clamd_host is None
+
+
+def test_the_published_example_mfa_key_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="valor de ejemplo"):
+        Settings(
+            _env_file=None, mfa_encryption_key="GENERAR_CLAVE_ALEATORIA_DE_32_CARACTERES_O_MAS"
+        )
