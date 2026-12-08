@@ -35,6 +35,16 @@ from app.modules.admin.applications import (
     get_admin_application_file,
     list_admin_applications,
 )
+from app.modules.admin.communication_schemas import (
+    AdminCommunicationResponse,
+    AdminCommunicationWrite,
+)
+from app.modules.admin.communications import (
+    change_admin_communication_state,
+    create_admin_communication,
+    list_admin_communications,
+    update_admin_communication,
+)
 from app.modules.admin.dashboard_metrics import (
     get_admin_dashboard_metrics as read_admin_dashboard_metrics,
 )
@@ -649,6 +659,76 @@ async def delete_admin_tutorial_by_id(
     await delete_admin_tutorial(uow.session, tutorial_id, actor_id=authenticated.user_id)
     await uow.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/communications",
+    response_model=list[AdminCommunicationResponse],
+    summary="Consultar las comunicaciones administrativas",
+)
+async def get_admin_communications(uow: Uow, _access: AdminAccessRequired) -> list[dict[str, Any]]:
+    return await list_admin_communications(uow.session)
+
+
+@router.post(
+    "/communications",
+    response_model=AdminCommunicationResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear una comunicación en borrador",
+)
+async def post_admin_communication(
+    payload: AdminCommunicationWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await create_admin_communication(uow.session, payload, actor_id=authenticated.user_id)
+    await uow.commit()
+    return result
+
+
+@router.put(
+    "/communications/{communication_id}",
+    response_model=AdminCommunicationResponse,
+    summary="Editar una comunicación en borrador",
+)
+async def put_admin_communication(
+    communication_id: UUID,
+    payload: AdminCommunicationWrite,
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await update_admin_communication(
+        uow.session, communication_id, payload, actor_id=authenticated.user_id
+    )
+    await uow.commit()
+    return result
+
+
+@router.post(
+    "/communications/{communication_id}/{action}",
+    response_model=AdminCommunicationResponse,
+    summary="Publicar (y enviar) o archivar una comunicación",
+)
+async def post_admin_communication_state(
+    communication_id: UUID,
+    action: Literal["publish", "archive"],
+    uow: Uow,
+    authenticated: CurrentSession,
+    _access: AdminStepUpRequired,
+    _csrf: CsrfProtected,
+) -> dict[str, Any]:
+    result = await change_admin_communication_state(
+        uow.session,
+        communication_id,
+        target="PUBLICADA" if action == "publish" else "ARCHIVADA",
+        actor_id=authenticated.user_id,
+    )
+    await uow.commit()
+    return result
 
 
 @router.post(

@@ -235,6 +235,8 @@ export type AdminTutorialWrite = Omit<
   orden_visualizacion: number
 }
 export type AdminTutorialDto = components['schemas']['AdminTutorialResponse']
+export type AdminCommunication = components['schemas']['AdminCommunicationResponse']
+export type AdminCommunicationWrite = components['schemas']['AdminCommunicationWrite']
 export type AdminTutorialCatalog = components['schemas']['AdminTutorialCatalogResponse']
 
 export type AdminOperationalIncident = {
@@ -2862,6 +2864,29 @@ export function deleteAdminTutorial(id: string): Promise<void> {
   return getCompanyOpenApiResponse<void>(() => apiClient.DELETE(
     '/api/v1/admin/tutorials/{tutorial_id}',
     { params: { path: { tutorial_id: id } } },
+  ))
+}
+
+export function getAdminCommunications(): Promise<AdminCommunication[]> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/communications'))
+}
+
+export function createAdminCommunication(input: AdminCommunicationWrite): Promise<AdminCommunication> {
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/communications', { body: input }))
+}
+
+export function updateAdminCommunication(id: string, input: AdminCommunicationWrite): Promise<AdminCommunication> {
+  return getCompanyOpenApiResponse(() => apiClient.PUT(
+    '/api/v1/admin/communications/{communication_id}',
+    { params: { path: { communication_id: id } }, body: input },
+  ))
+}
+
+/** Publicar reparte el comunicado a su audiencia; archivar lo retira del listado vigente. */
+export function changeAdminCommunicationState(id: string, action: 'publish' | 'archive'): Promise<AdminCommunication> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/admin/communications/{communication_id}/{action}',
+    { params: { path: { communication_id: id, action } } },
   ))
 }
 

@@ -79,7 +79,7 @@ def count_constraints(connection: Connection, contype: str) -> int:
 def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) -> None:
     # 0051 retains scenario values, 0052 stores public requests, and 0053
     # adds the opening balance, movement, and settlement ledger.
-    assert count_tables(sync_connection) == BASELINE_TABLES + 16
+    assert count_tables(sync_connection) == BASELINE_TABLES + 17
     assert count_views(sync_connection) == BASELINE_VIEWS
     assert (
         scalar(
@@ -112,7 +112,9 @@ def test_upgrade_head_rebuilds_the_full_baseline(sync_connection: Connection) ->
 
 
 def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -> None:
-    assert count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 38
+    assert (
+        count_constraints(sync_connection, "f") == BASELINE_FOREIGN_KEYS + 40
+    )  # 0056: autor y editor de cada comunicado
     assert set(
         sync_connection.execute(
             text(
@@ -133,9 +135,9 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     # 0042 adds seven cancellation, expiry and appointment-rescheduling checks;
     # The complete migration history adds 66 checks over the imported baseline;
     # 0049 covers profile retirement, 0050 amount traceability, 0051 simulation
-    # snapshots, 0052 contact-request idempotency, 0053 cash-ledger values, and 0054
-    # requires a recipient for notices without a company.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 81
+    # snapshots, 0052 contact-request idempotency, 0053 cash-ledger values, 0054
+    # requires a recipient for notices without a company and 0056 adds communication rules.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 87
     assert set(
         sync_connection.execute(
             text(
@@ -874,7 +876,7 @@ def test_downgrade_then_upgrade_returns_to_the_same_baseline(
 
     command.upgrade(config, "head")
     sync_connection.rollback()
-    assert count_tables(sync_connection) == BASELINE_TABLES + 16
+    assert count_tables(sync_connection) == BASELINE_TABLES + 17
     assert count_views(sync_connection) == BASELINE_VIEWS
 
 

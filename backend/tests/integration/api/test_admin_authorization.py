@@ -24,6 +24,7 @@ ADMIN_READ_ENDPOINTS = (
     "/api/v1/admin/simulation-catalog",
     "/api/v1/admin/tutorials",
     f"/api/v1/admin/tutorials/{uuid4()}",
+    "/api/v1/admin/communications",
     "/api/v1/admin/operations-audit",
     "/api/v1/admin/security-alerts",
     "/api/v1/admin/normative-catalog",

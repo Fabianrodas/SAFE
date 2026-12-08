@@ -808,6 +808,154 @@
         "title": "AdminAuthorizationResponse",
         "type": "object"
       },
+      "AdminCommunicationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "audiencia": {
+            "enum": [
+              "EMPRESAS",
+              "PROFESIONALES",
+              "TODOS"
+            ],
+            "title": "Audiencia",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destinatarios": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destinatarios"
+          },
+          "estado": {
+            "enum": [
+              "BORRADOR",
+              "PUBLICADA",
+              "ARCHIVADA"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "tipo": {
+            "enum": [
+              "AVISO",
+              "CAMBIO_NORMATIVO",
+              "NOTICIA"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "mensaje",
+          "tipo",
+          "audiencia",
+          "estado",
+          "destinatarios",
+          "published_at",
+          "archived_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AdminCommunicationResponse",
+        "type": "object"
+      },
+      "AdminCommunicationWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "audiencia": {
+            "enum": [
+              "EMPRESAS",
+              "PROFESIONALES",
+              "TODOS"
+            ],
+            "title": "Audiencia",
+            "type": "string"
+          },
+          "mensaje": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "AVISO",
+              "CAMBIO_NORMATIVO",
+              "NOTICIA"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "titulo": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "titulo",
+          "mensaje",
+          "tipo",
+          "audiencia"
+        ],
+        "title": "AdminCommunicationWrite",
+        "type": "object"
+      },
       "AdminDeletionRequestItem": {
         "properties": {
           "creado_en": {
@@ -14165,6 +14313,179 @@
           }
         },
         "summary": "Post Admin Application Review",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/communications": {
+      "get": {
+        "operationId": "get_admin_communications_api_v1_admin_communications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminCommunicationResponse"
+                  },
+                  "title": "Response Get Admin Communications Api V1 Admin Communications Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar las comunicaciones administrativas",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_admin_communication_api_v1_admin_communications_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCommunicationWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommunicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear una comunicación en borrador",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/communications/{communication_id}": {
+      "put": {
+        "operationId": "put_admin_communication_api_v1_admin_communications__communication_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "communication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Communication Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCommunicationWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommunicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Editar una comunicación en borrador",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/communications/{communication_id}/{action}": {
+      "post": {
+        "operationId": "post_admin_communication_state_api_v1_admin_communications__communication_id___action__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "communication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Communication Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "publish",
+                "archive"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommunicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publicar (y enviar) o archivar una comunicación",
         "tags": [
           "admin"
         ]

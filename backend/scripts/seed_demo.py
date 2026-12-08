@@ -107,6 +107,7 @@ RUNTIME_TABLES = (
     "cita_reprogramacion",
     "colaborador",
     "colaborador_especialidad",
+    "comunicado",
     "detalle_diagnostico",
     "diagnostico_empresarial",
     "empresa",

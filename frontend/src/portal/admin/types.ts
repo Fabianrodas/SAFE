@@ -159,18 +159,6 @@ export interface PlanRecord extends EntityRecord {
   limits: Record<string, number>
 }
 
-export interface CommunicationRecord extends EntityRecord {
-  id: string
-  title: string
-  type: string
-  audience: string
-  status: string
-  schedule: string
-  updated: string
-  description: string
-  channels: string[]
-}
-
 export interface SecurityAlertRecord extends EntityRecord {
   id: string
   tipo: string
@@ -307,7 +295,6 @@ export interface AdminData {
   clusterIndicators: EntityRecord[]
   benchmarks: EntityRecord[]
   scenarios: EntityRecord[]
-  communications: CommunicationRecord[]
   securityAlerts: SecurityAlertRecord[]
   incidents: IncidentRecord[]
   logs: LogRecord[]
@@ -339,7 +326,6 @@ export type AdminCollectionKey =
   | 'clusterIndicators'
   | 'benchmarks'
   | 'scenarios'
-  | 'communications'
   | 'securityAlerts'
   | 'incidents'
   | 'logs'

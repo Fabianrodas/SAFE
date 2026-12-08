@@ -251,6 +251,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/communications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar las comunicaciones administrativas */
+        get: operations["get_admin_communications_api_v1_admin_communications_get"];
+        put?: never;
+        /** Crear una comunicación en borrador */
+        post: operations["post_admin_communication_api_v1_admin_communications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/communications/{communication_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar una comunicación en borrador */
+        put: operations["put_admin_communication_api_v1_admin_communications__communication_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/communications/{communication_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar (y enviar) o archivar una comunicación */
+        post: operations["post_admin_communication_state_api_v1_admin_communications__communication_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/dashboard-metrics": {
         parameters: {
             query?: never;
@@ -3273,6 +3325,66 @@ export interface components {
             permissions: string[];
             /** Step Up Valid Until */
             step_up_valid_until: string | null;
+        };
+        /** AdminCommunicationResponse */
+        AdminCommunicationResponse: {
+            /** Archived At */
+            archived_at: string | null;
+            /**
+             * Audiencia
+             * @enum {string}
+             */
+            audiencia: "EMPRESAS" | "PROFESIONALES" | "TODOS";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Destinatarios */
+            destinatarios: number | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "BORRADOR" | "PUBLICADA" | "ARCHIVADA";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mensaje */
+            mensaje: string;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "AVISO" | "CAMBIO_NORMATIVO" | "NOTICIA";
+            /** Titulo */
+            titulo: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminCommunicationWrite */
+        AdminCommunicationWrite: {
+            /**
+             * Audiencia
+             * @enum {string}
+             */
+            audiencia: "EMPRESAS" | "PROFESIONALES" | "TODOS";
+            /** Mensaje */
+            mensaje: string;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "AVISO" | "CAMBIO_NORMATIVO" | "NOTICIA";
+            /** Titulo */
+            titulo: string;
         };
         /** AdminDeletionRequestItem */
         AdminDeletionRequestItem: {
@@ -8213,6 +8325,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminApplicationReviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_communications_api_v1_admin_communications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommunicationResponse"][];
+                };
+            };
+        };
+    };
+    post_admin_communication_api_v1_admin_communications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCommunicationWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommunicationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_admin_communication_api_v1_admin_communications__communication_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCommunicationWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommunicationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_admin_communication_state_api_v1_admin_communications__communication_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communication_id: string;
+                action: "publish" | "archive";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommunicationResponse"];
                 };
             };
             /** @description Validation Error */
