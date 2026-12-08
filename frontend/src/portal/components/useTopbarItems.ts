@@ -10,9 +10,9 @@ import {
 } from '@/api/public'
 import { notificaciones, obligaciones } from '@/portal/data/semilla-portal'
 import { usePortalData } from '@/portal/PortalDataContext'
-import { HOY_OBLIGACIONES } from '@/portal/obligaciones/calculo'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import type { PanelItem } from './NotificationsPanel'
+import { hoyEcuador } from '@/lib/fecha-ecuador'
 
 // Topbar y /app/notificaciones usan instancias separadas de este hook. Al marcar un aviso como
 // leído se anuncia una sola vez y cada instancia ajusta su lista y su contador, aunque el aviso
@@ -43,7 +43,7 @@ export function useAlertItems(): PanelItem[] {
       titulo: item.obligacionCodigo,
       mensaje: `Vence ${formatFecha(item.fechaLimite)}`,
       fecha: item.recordatorioActivo ? `Recordatorio · ${item.diasAnticipacion ?? 7} días` : 'Sin recordatorio',
-      tono: item.fechaLimite < HOY_OBLIGACIONES ? 'critico' : 'atencion',
+      tono: item.fechaLimite < hoyEcuador() ? 'critico' : 'atencion',
     }))
 }
 

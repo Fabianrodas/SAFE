@@ -1,12 +1,11 @@
+import { hoyEcuador } from '@/lib/fecha-ecuador'
 import type { EstadoObligacion, ObligacionEmpresa } from '@/portal/types'
 
 export const HOY_OBLIGACIONES = '2026-08-13'
 
-/** Fecha de referencia: hoy (local) para empresas reales; la fecha fija de la semilla en demostración. */
+/** Fecha de referencia: hoy en Ecuador para empresas reales; la fecha fija de la semilla en demostración. */
 export function hoyObligaciones(esEmpresaPersistida: boolean): string {
-  if (!esEmpresaPersistida) return HOY_OBLIGACIONES
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  return esEmpresaPersistida ? hoyEcuador() : HOY_OBLIGACIONES
 }
 
 const DIA_POR_NOVENO_DIGITO: Record<number, number> = {

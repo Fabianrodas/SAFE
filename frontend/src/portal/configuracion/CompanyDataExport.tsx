@@ -4,6 +4,7 @@ import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { descargarArchivo } from './descargarArchivo'
+import { hoyEcuador } from '@/lib/fecha-ecuador'
 
 const EXPORT_OPTIONS: { value: CompanyExportKind; label: string }[] = [
   { value: 'financial', label: 'Finanzas' },
@@ -29,7 +30,7 @@ export function CompanyDataExport() {
     setFeedback(null)
     try {
       const blob = await getCompanyExport(empresaActiva.id, kind)
-      descargarArchivo(blob, `safe-${kind}-${new Date().toISOString().slice(0, 10)}.json`)
+      descargarArchivo(blob, `safe-${kind}-${hoyEcuador()}.json`)
       setFeedback({ message: 'La descarga comenzó.', error: false })
     } catch (error) {
       setFeedback({

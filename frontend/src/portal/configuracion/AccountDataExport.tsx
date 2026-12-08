@@ -3,6 +3,7 @@ import { getAccountExport } from '@/api/public'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { descargarArchivo } from './descargarArchivo'
+import { hoyEcuador } from '@/lib/fecha-ecuador'
 
 /** Exportación JSON de los datos personales y de perfil de la cuenta (PROD-13). */
 export function AccountDataExport({ deshabilitado = false }: { deshabilitado?: boolean }) {
@@ -15,7 +16,7 @@ export function AccountDataExport({ deshabilitado = false }: { deshabilitado?: b
     setFeedback(null)
     try {
       const blob = await getAccountExport()
-      descargarArchivo(blob, `safe-cuenta-${new Date().toISOString().slice(0, 10)}.json`)
+      descargarArchivo(blob, `safe-cuenta-${hoyEcuador()}.json`)
       setFeedback({ message: 'La descarga comenzó.', error: false })
     } catch (error) {
       setFeedback({

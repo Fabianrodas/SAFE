@@ -13,6 +13,7 @@ import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_PLAN } from './ayudas-campos'
 import { PlanBillingNotice } from './PlanBillingNotice'
+import { hoyEcuador } from '@/lib/fecha-ecuador'
 
 function fechaSuscripcion(value: string | null): string {
   return value ? formatFecha(value) : '—'
@@ -73,7 +74,7 @@ export function AdministrarSuscripcionScreen() {
   const estadoTexto = ESTADO[subscription.estado] ?? 'Sin estado'
   const fin = subscription.proxima_renovacion ?? subscription.fecha_fin
   const totalDias = fin ? Math.max(1, diasEntre(subscription.fecha_inicio, fin)) : null
-  const transcurridos = totalDias ? Math.min(totalDias, Math.max(0, diasEntre(subscription.fecha_inicio, new Date().toISOString().slice(0, 10)))) : 0
+  const transcurridos = totalDias ? Math.min(totalDias, Math.max(0, diasEntre(subscription.fecha_inicio, hoyEcuador()))) : 0
   const restantes = totalDias ? totalDias - transcurridos : null
 
   return (

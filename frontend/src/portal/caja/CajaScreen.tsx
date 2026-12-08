@@ -18,7 +18,8 @@ import {
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { MovimientoCajaDialog } from './MovimientoCajaDialog'
-import { cashFlowTourExample, fechaHoyEcuador, fechaVisible, formatUsd, labelEstado } from './modelo'
+import { hoyEcuador } from '@/lib/fecha-ecuador'
+import { cashFlowTourExample, fechaVisible, formatUsd, labelEstado } from './modelo'
 
 type ModalState = { mode: 'movement'; movement?: CashMovementItem; linkedObligation?: string } | { mode: 'settlement'; movement: CashMovementItem } | null
 
@@ -75,7 +76,7 @@ function TarjetaSaldo({ label, amount, note, emphasis = false }: { label: string
 
 export function CajaScreen() {
   const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable } = usePortalData()
-  const today = fechaHoyEcuador()
+  const today = hoyEcuador()
   const [flow, setFlow] = useState<CashFlowResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

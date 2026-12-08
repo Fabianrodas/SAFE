@@ -1,12 +1,5 @@
 import type { CashFlowResponse, CashMovementItem } from '@/api/public'
-
-export function fechaHoyEcuador(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Guayaquil', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date())
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '00'
-  return `${part('year')}-${part('month')}-${part('day')}`
-}
+import { hoyEcuador } from '@/lib/fecha-ecuador'
 
 export function fechaVisible(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -31,7 +24,7 @@ export function labelEstado(state: CashMovementItem['estado']): string {
 }
 
 export function cashFlowTourExample(): CashFlowResponse {
-  const today = fechaHoyEcuador()
+  const today = hoyEcuador()
   const future = (days: number) => {
     const value = new Date(`${today}T12:00:00-05:00`)
     value.setDate(value.getDate() + days)

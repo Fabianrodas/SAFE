@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { CashMovementItem, CashMovementWrite, CashSettlementWrite } from '@/api/public'
+import { hoyEcuador } from '@/lib/fecha-ecuador'
 
 type LinkedObligation = { id: string; label: string }
 
@@ -25,7 +26,7 @@ export function MovimientoCajaDialog({
   const [tipo, setTipo] = useState<'COBRO' | 'PAGO'>(initial?.tipo ?? 'COBRO')
   const [concepto, setConcepto] = useState(initial?.concepto ?? '')
   const [monto, setMonto] = useState(mode === 'settlement' ? initial?.monto_pendiente ?? '' : initial?.monto ?? '')
-  const [fecha, setFecha] = useState(mode === 'settlement' ? new Date().toISOString().slice(0, 10) : initial?.fecha_prevista ?? '')
+  const [fecha, setFecha] = useState(mode === 'settlement' ? hoyEcuador() : initial?.fecha_prevista ?? '')
   const [obligationId, setObligationId] = useState(linkedObligation ?? initial?.obligacion?.obligacion_empresa_id ?? '')
   const editing = mode === 'movement' && initial?.revision !== null && initial?.revision !== undefined
 

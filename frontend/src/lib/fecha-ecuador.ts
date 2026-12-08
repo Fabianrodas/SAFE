@@ -1,6 +1,7 @@
 const TIME_ZONE = 'America/Guayaquil'
 
-export function fechaHoyColaborador(now = new Date()): string {
+/** Fecha de hoy (YYYY-MM-DD) en Ecuador, sin depender de la zona del navegador ni de UTC. */
+export function hoyEcuador(now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: TIME_ZONE,
     year: 'numeric',
