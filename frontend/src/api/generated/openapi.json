@@ -11122,9 +11122,16 @@
             "type": "string"
           },
           "empresa_id": {
-            "format": "uuid",
-            "title": "Empresa Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empresa Id"
           },
           "enlace_destino": {
             "anyOf": [

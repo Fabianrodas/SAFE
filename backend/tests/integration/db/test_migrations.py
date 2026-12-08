@@ -133,8 +133,9 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     # 0042 adds seven cancellation, expiry and appointment-rescheduling checks;
     # The complete migration history adds 66 checks over the imported baseline;
     # 0049 covers profile retirement, 0050 amount traceability, 0051 simulation
-    # snapshots, 0052 contact-request idempotency, and 0053 cash-ledger values.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 80
+    # snapshots, 0052 contact-request idempotency, 0053 cash-ledger values, and 0054
+    # requires a recipient for notices without a company.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 81
     assert set(
         sync_connection.execute(
             text(

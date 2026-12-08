@@ -53,7 +53,7 @@ export default function App() {
             <Route
               path="notificaciones"
               element={
-                <RoleRoute allow={['EMPRESA', 'COLABORADOR']}>
+                <RoleRoute allow={['EMPRESA', 'COLABORADOR', 'ADMIN']}>
                   <NotificacionesScreen />
                 </RoleRoute>
               }

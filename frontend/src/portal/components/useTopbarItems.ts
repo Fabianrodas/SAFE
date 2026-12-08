@@ -59,7 +59,9 @@ export function useNotificationItems(processRemindersOnLoad = false) {
   const [loadingMore, setLoadingMore] = useState(false)
   const esEmpresaPersistida = user?.role === 'EMPRESA' && serverOwnedCompanyIds.size > 0
   const esColaborador = user?.role === 'COLABORADOR'
-  const feedKey = esEmpresaPersistida || esColaborador
+  // Administración usa la misma bandeja por usuario (avisos de postulaciones e incidencias).
+  const esAdmin = user?.role === 'ADMIN'
+  const feedKey = esEmpresaPersistida || esColaborador || esAdmin
     ? `${user?.role}:${user?.userId ?? ''}:${version}:${processRemindersOnLoad ? 1 : 0}`
     : null
 
@@ -68,7 +70,7 @@ export function useNotificationItems(processRemindersOnLoad = false) {
     let active = true
     const load = esColaborador
       ? getCollaboratorNotifications()
-      : processRemindersOnLoad
+      : processRemindersOnLoad && !esAdmin
         ? processTaxReminders().catch(() => undefined).then(() => getNotifications())
         : getNotifications()
     void load
@@ -93,14 +95,14 @@ export function useNotificationItems(processRemindersOnLoad = false) {
     return () => {
       active = false
     }
-  }, [esColaborador, feedKey, processRemindersOnLoad])
+  }, [esAdmin, esColaborador, feedKey, processRemindersOnLoad])
 
   // Evita marcar y anunciar dos veces el mismo aviso con un doble clic.
   const markingRead = useRef(new Set<string>())
   const readFeed = esColaborador ? `COLABORADOR:${user?.userId ?? ''}` : `EMPRESA:${user?.userId ?? ''}`
 
   useEffect(() => {
-    if (!esEmpresaPersistida && !esColaborador) return
+    if (!esEmpresaPersistida && !esColaborador && !esAdmin) return
     const handleNotificationRead = (event: Event) => {
       const detail = (event as CustomEvent<NotificationReadDetail>).detail
       if (!detail?.id || detail.feed !== readFeed) return
@@ -111,9 +113,9 @@ export function useNotificationItems(processRemindersOnLoad = false) {
     }
     window.addEventListener(NOTIFICATION_READ_EVENT, handleNotificationRead)
     return () => window.removeEventListener(NOTIFICATION_READ_EVENT, handleNotificationRead)
-  }, [esColaborador, esEmpresaPersistida, readFeed])
+  }, [esAdmin, esColaborador, esEmpresaPersistida, readFeed])
 
-  const isPersistedFeed = esEmpresaPersistida || esColaborador
+  const isPersistedFeed = esEmpresaPersistida || esColaborador || esAdmin
   const items: PanelItem[] = isPersistedFeed
     ? loadedKey === feedKey ? persistedItems.map((item) => ({
       id: item.id,

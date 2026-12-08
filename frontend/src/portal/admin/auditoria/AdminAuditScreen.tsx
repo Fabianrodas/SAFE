@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Clock3, Download, Eye, RefreshCcw, ShieldAlert } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, getAdminOperationsAudit, type AdminOperationsAuditFilters, type AdminOperationsAuditPage, type AdminOperationsAuditTab, type AdminOperationalAudit, type AdminOperationalIncident, type AdminOperationalLog } from '@/api/public'
 import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { displayValue, formatDate, titleCase } from '@/portal/admin/lib/format'
@@ -83,7 +83,10 @@ export function AdminAuditScreen() {
     cursor: null, append: false, tab: 'incidents', filters: {},
   })
   const [tab, setTab] = useState<AuditTab>('incidents')
-  const [search, setSearch] = useState('')
+  // Enlace profundo desde un aviso (`?incidencia=CÓDIGO`): se busca por código y se abre al cargar.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [linkedIncident, setLinkedIncident] = useState(() => searchParams.get('incidencia'))
+  const [search, setSearch] = useState(() => linkedIncident ?? '')
   const deferred = useDeferredValue(search)
   const [status, setStatus] = useState('Todos')
   const [secondary, setSecondary] = useState('Todos')
@@ -134,6 +137,18 @@ export function AdminAuditScreen() {
     if (dateError) return
     void load(null, false, tab, filters)
   }, [dateError, filters, load, tab])
+
+  useEffect(() => {
+    if (!linkedIncident || !data) return
+    setLinkedIncident(null)
+    const match = data.incidents.find((incident) => incident.codigo === linkedIncident)
+    if (match) setSelected(match)
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('incidencia')
+      return next
+    }, { replace: true })
+  }, [data, linkedIncident, setSearchParams])
 
   const operations = data ?? EMPTY_PAGE
   const reset = () => { setSearch(''); setStatus('Todos'); setSecondary('Todos'); setFrom(''); setTo('') }

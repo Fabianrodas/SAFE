@@ -22,6 +22,7 @@ from app.core.errors import (
 )
 from app.core.request_context import normalize_incoming_request_id, request_id_context
 from app.core.telemetry import Telemetry, normalized_method
+from app.modules.notifications.events import AdminEvent, notify_admins
 
 logger = logging.getLogger("app.http")
 
@@ -100,20 +101,33 @@ async def _record_operational_incident(
                     ),
                     {"module": module},
                 )
-                await session.execute(
+                code = f"SAFEOPS{uuid4().hex[:12].upper()}"
+                title = f"Error HTTP {status_code} en {module}"[:180]
+                incident_id = await session.scalar(
                     text(
                         "INSERT INTO public.incidencia "
                         "(log_id,codigo,codigo_error,titulo,descripcion,modulo,estado) "
-                        "VALUES (:log_id,:code,:error_code,:title,:description,:module,'ABIERTA')"
+                        "VALUES (:log_id,:code,:error_code,:title,:description,:module,'ABIERTA') "
+                        "RETURNING incidencia_id"
                     ),
                     {
                         "log_id": log_id,
-                        "code": f"SAFEOPS{uuid4().hex[:12].upper()}",
+                        "code": code,
                         "error_code": normalized_code,
-                        "title": f"Error HTTP {status_code} en {module}"[:180],
+                        "title": title,
                         "description": description,
                         "module": module,
                     },
+                )
+                # Solo una incidencia nueva avisa; las repeticiones actualizan la abierta.
+                await notify_admins(
+                    session,
+                    event=AdminEvent.NEW_INCIDENT,
+                    subject_id=incident_id,
+                    title="Nueva incidencia operativa",
+                    message=f"{title} ({code}). Revisa el detalle y su estado.",
+                    destination=f"/app/admin/incidencias-auditoria?incidencia={code}",
+                    priority="ALTA",
                 )
             await session.commit()
     except Exception as exc:

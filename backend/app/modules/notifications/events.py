@@ -124,7 +124,7 @@ _INSERT_COMPANY_NOTIFICATION = text(
 async def create_company_notification(
     session: AsyncSession,
     *,
-    company_id: UUID,
+    company_id: UUID | None,
     user_id: UUID,
     dedupe_key: str,
     tipo: str,
@@ -132,19 +132,20 @@ async def create_company_notification(
     message: str,
     destination: str,
     priority: str = "NORMAL",
-    preference: str = "notificaciones_contacto",
+    preference: str | None = "notificaciones_contacto",
 ) -> UUID | None:
-    """Guarda un aviso de bandeja de Empresa y, si corresponde, su correo en la misma transacción.
+    """Guarda un aviso en la bandeja del usuario y, si corresponde, encola su correo.
 
-    Devuelve `None` cuando las preferencias lo apagan o el evento ya se había emitido.
+    Sin `company_id` el aviso es del usuario (Administración). Con `preference=None` solo deciden
+    los canales. Devuelve `None` cuando las preferencias lo apagan o el evento ya se había emitido.
     """
-    if preference not in _COMPANY_PREFERENCE_COLUMNS:
+    if preference is not None and preference not in _COMPANY_PREFERENCE_COLUMNS:
         raise ValueError(f"Preferencia de aviso desconocida: {preference}")
     stored = (
         (await session.execute(_COMPANY_PREFERENCES, {"user_id": user_id})).mappings().one_or_none()
     )
     # Sin fila guardada rigen los valores por defecto del producto: todo encendido.
-    if stored is not None and not stored[preference]:
+    if stored is not None and preference is not None and not stored[preference]:
         return None
     internal = stored is None or bool(stored["notificaciones_internas"])
     email = stored is None or bool(stored["notificaciones_correo"])
@@ -231,6 +232,48 @@ async def notify_request_event(
     )
 
 
+_ACTIVE_ADMINS = text(
+    "SELECT account.usuario_id FROM public.usuario account "
+    "JOIN public.rol role ON role.rol_id=account.rol_id "
+    "WHERE role.codigo='ADMIN' AND account.estado='ACTIVO' AND account.deleted_at IS NULL "
+    "ORDER BY account.usuario_id"
+)
+
+
+class AdminEvent(StrEnum):
+    NEW_APPLICATION = "NEW_APPLICATION"
+    NEW_INCIDENT = "NEW_INCIDENT"
+
+
+async def notify_admins(
+    session: AsyncSession,
+    *,
+    event: AdminEvent,
+    subject_id: UUID,
+    title: str,
+    message: str,
+    destination: str,
+    priority: str = "NORMAL",
+) -> None:
+    """Avisa a cada administrador activo; cada uno decide bandeja y correo en sus preferencias.
+
+    La clave `admin:{evento}:{id}:{admin}` hace idempotente el reintento de la misma transición.
+    """
+    for admin_id in (await session.execute(_ACTIVE_ADMINS)).scalars():
+        await create_company_notification(
+            session,
+            company_id=None,
+            user_id=admin_id,
+            dedupe_key=f"admin:{event.value}:{subject_id}:{admin_id}",
+            tipo=event.value,
+            title=title,
+            message=message,
+            destination=destination,
+            priority=priority,
+            preference=None,
+        )
+
+
 def normalize_destination(destination: str | None) -> str | None:
     """Avisos antiguos apuntaban a `/app/obligaciones?obligation=ID`; la ruta real es `/ID`."""
     if destination and destination.startswith("/app/obligaciones?obligation="):
@@ -239,8 +282,10 @@ def normalize_destination(destination: str | None) -> str | None:
 
 
 __all__: list[Any] = [
+    "AdminEvent",
     "RequestEvent",
     "create_company_notification",
     "normalize_destination",
+    "notify_admins",
     "notify_request_event",
 ]

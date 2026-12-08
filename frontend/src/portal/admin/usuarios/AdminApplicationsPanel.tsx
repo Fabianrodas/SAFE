@@ -1,4 +1,5 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   getAdminApplication,
   getAdminApplications,
@@ -76,21 +77,35 @@ export function AdminApplicationsPanel() {
     return () => { current = false }
   }, [page, deferredSearch, status, reloadNonce, queryKey])
 
-  const openApplication = async (application: AdminApplicationListItem) => {
-    setSelectedId(application.id)
+  const openApplication = useCallback(async (applicationId: string) => {
+    setSelectedId(applicationId)
     setSelectedApplication(null)
     setDetailLoading(true)
     setDetailError('')
     setReviewError('')
     try {
-      const detail = await getAdminApplication(application.id)
+      const detail = await getAdminApplication(applicationId)
       setSelectedApplication(detail)
     } catch (error) {
       setDetailError(messageFor(error))
     } finally {
       setDetailLoading(false)
     }
-  }
+  }, [])
+
+  // Enlace profundo desde un aviso (`?postulacion=ID`): abre el expediente una vez y limpia la URL
+  // para que cerrar el diálogo no lo vuelva a abrir.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedApplicationId = searchParams.get('postulacion')
+  useEffect(() => {
+    if (!linkedApplicationId) return
+    void openApplication(linkedApplicationId)
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('postulacion')
+      return next
+    }, { replace: true })
+  }, [linkedApplicationId, openApplication, setSearchParams])
 
   const closeApplication = () => {
     if (saving) return
@@ -213,7 +228,7 @@ export function AdminApplicationsPanel() {
       itemLabel="postulaciones en esta página"
       emptyTitle="No hay postulaciones para mostrar"
       emptyDescription="Prueba otros filtros o vuelve a consultar más tarde."
-      renderActions={(row) => <AdminButton size="sm" onClick={() => { void openApplication(row) }}>Revisar</AdminButton>}
+      renderActions={(row) => <AdminButton size="sm" onClick={() => { void openApplication(row.id) }}>Revisar</AdminButton>}
     />}
     {!loading && !loadError && result && result.total_pages > 1 ? <div className="mt-4 flex items-center justify-between">
       <span>Página {result.page} de {result.total_pages} · {result.total} resultados</span>
@@ -229,8 +244,7 @@ export function AdminApplicationsPanel() {
       onClose={closeApplication}
     >
       {detailLoading ? <p role="status">Cargando expediente…</p> : <div role="alert"><p>{detailError}</p><AdminButton onClick={() => {
-        const item = result?.items.find((row) => row.id === selectedId)
-        if (item) void openApplication(item)
+        if (selectedId) void openApplication(selectedId)
       }}>Reintentar</AdminButton></div>}
     </AdminDialog>
     <AdminApplicationReviewDialog

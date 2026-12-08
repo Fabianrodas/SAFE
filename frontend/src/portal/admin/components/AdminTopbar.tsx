@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { Bell, ChevronDown, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { useAdminSecurityAlerts } from '@/portal/admin/security/AdminSecurityAlertsContext'
 import { AccountMenu } from '@/portal/components/AccountMenu'
 import { BotonTema } from '@/portal/components/BotonTema'
 import { NotificationsPanel, type PanelItem } from '@/portal/components/NotificationsPanel'
 import { MobileMenuButton } from '@/portal/components/MobileNavigationDrawer'
+import { useNotificationItems } from '@/portal/components/useTopbarItems'
 import { formatDate } from '@/portal/admin/lib/format'
 
 const GRAVEDAD_TONO: Record<string, PanelItem['tono']> = {
@@ -19,7 +20,8 @@ export function AdminTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { alerts, error, isLoading, reload } = useAdminSecurityAlerts()
-  const [openPanel, setOpenPanel] = useState<'alerts' | 'account' | null>(null)
+  const [openPanel, setOpenPanel] = useState<'alerts' | 'notifications' | 'account' | null>(null)
+  const notificationFeed = useNotificationItems()
 
   const alertItems: PanelItem[] = alerts
     .map((item) => ({
@@ -30,8 +32,13 @@ export function AdminTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       tono: GRAVEDAD_TONO[item.gravedad] ?? 'atencion',
     }))
 
-  const togglePanel = (panel: 'alerts' | 'account') =>
+  const togglePanel = (panel: 'alerts' | 'notifications' | 'account') => {
+    // Al abrir la campana se recarga, para ver postulaciones o incidencias recién llegadas.
+    if (panel === 'notifications' && openPanel !== panel && !notificationFeed.isLoading) {
+      notificationFeed.reload()
+    }
     setOpenPanel((current) => (current === panel ? null : panel))
+  }
 
   const irAAlertasSeguridad = () => {
     setOpenPanel(null)
@@ -80,6 +87,36 @@ export function AdminTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
               isLoading={isLoading}
               error={error}
               onRetry={() => { void reload() }}
+            />
+          )}
+        </div>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => togglePanel('notifications')}
+            aria-label="Notificaciones"
+            aria-expanded={openPanel === 'notifications'}
+            className="relative grid h-11 w-11 place-items-center rounded-lg text-ink-700 hover:bg-surface"
+          >
+            <Bell className="h-[19px] w-[19px]" strokeWidth={1.7} aria-hidden="true" />
+            {notificationFeed.unreadCount > 0 && (
+              <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-navy-500 px-1 text-[10px] font-bold text-white">
+                {notificationFeed.unreadCount > 99 ? '99+' : notificationFeed.unreadCount}
+              </span>
+            )}
+          </button>
+          {openPanel === 'notifications' && (
+            <NotificationsPanel
+              title="Notificaciones"
+              items={notificationFeed.items}
+              emptyMessage="Aún no hay avisos de postulaciones o incidencias."
+              onClose={() => setOpenPanel(null)}
+              onNavigate={() => { setOpenPanel(null); navigate('/app/notificaciones') }}
+              isLoading={notificationFeed.isLoading}
+              error={notificationFeed.error}
+              onRetry={notificationFeed.reload}
+              onLoadMore={notificationFeed.hasMore ? notificationFeed.loadMore : undefined}
             />
           )}
         </div>

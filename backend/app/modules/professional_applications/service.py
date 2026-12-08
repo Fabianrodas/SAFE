@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import UploadFile
 
 from app.core.errors import PayloadTooLargeError, ServiceUnavailableError, UnprocessableError
+from app.modules.notifications.events import AdminEvent, notify_admins
 from app.modules.professional_applications.files import (
     MAX_FILE_BYTES,
     PrivateObjectStorage,
@@ -227,6 +228,17 @@ async def submit_professional_application(
                     "sha256": file.sha256,
                 },
             )
+        await notify_admins(
+            session,
+            event=AdminEvent.NEW_APPLICATION,
+            subject_id=application_id,
+            title="Nueva postulación profesional",
+            message=(
+                f"{form.nombres} {form.apellidos} postuló como {form.especialidad_principal}. "
+                "Revisa su expediente."
+            ),
+            destination=f"/app/admin/usuarios?tab=applications&postulacion={application_id}",
+        )
         response = ProfessionalApplicationResponse(
             id=application_id,
             estado="PENDIENTE",

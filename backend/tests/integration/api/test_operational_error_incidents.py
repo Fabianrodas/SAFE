@@ -23,6 +23,14 @@ async def test_operational_5xx_creates_correlated_deduplicated_incident(
     migrated_database: str, db_session: AsyncSession
 ) -> None:
     settings = Settings(_env_file=None, database_url=migrated_database)
+    admin_id = await db_session.scalar(
+        text(
+            "INSERT INTO public.usuario (rol_id,nombres,apellidos,correo,password_hash,"
+            "correo_verificado,estado) SELECT rol_id,'Ada','Ops','ops-admin@example.test','x',"
+            "true,'ACTIVO' FROM public.rol WHERE codigo='ADMIN' RETURNING usuario_id"
+        )
+    )
+    await db_session.commit()
     try:
         async with api_client(settings, configure=_routes) as client:
             first = await client.get("/api/v1/_test/clamav")
@@ -47,7 +55,28 @@ async def test_operational_5xx_creates_correlated_deduplicated_incident(
         assert "scanner unavailable" not in incidents[0].descripcion
         assert incidents[0].accion == "OPERATIONAL_HTTP_ERROR"
         assert incidents[0].modulo == "_test"
+        # Solo la incidencia nueva avisa al admin; la repetición no agrega otro aviso.
+        notices = (
+            await db_session.execute(
+                text(
+                    "SELECT enlace_destino FROM public.notificacion_empresa "
+                    "WHERE destinatario_usuario_id=:admin AND tipo='NEW_INCIDENT'"
+                ),
+                {"admin": admin_id},
+            )
+        ).scalars()
+        assert [link.split("=")[0] for link in notices] == [
+            "/app/admin/incidencias-auditoria?incidencia"
+        ]
     finally:
+        await db_session.execute(
+            text("DELETE FROM public.outbox_event WHERE idempotency_key LIKE :key"),
+            {"key": f"admin:NEW_INCIDENT:%:{admin_id}:email"},
+        )
+        await db_session.execute(
+            text("DELETE FROM public.usuario WHERE usuario_id=:id"), {"id": admin_id}
+        )
+        await db_session.commit()
         ids = (
             await db_session.execute(
                 text(
