@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from typing import Literal, cast
 
-CollaboratorNotificationType = Literal["NEW_REQUEST", "NEW_REVIEW", "CANCELLATION_RESCHEDULE"]
+CollaboratorNotificationType = Literal[
+    "NEW_REQUEST", "NEW_REVIEW", "CANCELLATION_RESCHEDULE", "APPOINTMENT_REMINDER"
+]
 
 
 @dataclass(frozen=True)
@@ -16,6 +18,7 @@ _SUBJECTS: dict[CollaboratorNotificationType, str] = {
     "NEW_REQUEST": "Tienes una nueva solicitud en SAFE",
     "NEW_REVIEW": "Recibiste una reseña en SAFE",
     "CANCELLATION_RESCHEDULE": "Hay un cambio en una de tus solicitudes de SAFE",
+    "APPOINTMENT_REMINDER": "Recordatorio de tu cita en SAFE",
 }
 # Categorías que el worker puede enviar por correo; el resto solo vive en la bandeja.
 EMAIL_NOTIFICATION_TYPES: tuple[str, ...] = tuple(_SUBJECTS)

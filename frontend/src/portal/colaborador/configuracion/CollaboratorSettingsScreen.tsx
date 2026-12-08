@@ -55,7 +55,7 @@ import { FilaAvanzada } from '@/portal/components/FilaAvanzada'
  */
 const FILAS_NOTIFICACION: { categoria: CollaboratorNotificationCategory; label: string; detalle: string; icono: LucideIcon; pendiente?: boolean }[] = [
   { categoria: 'NEW_REQUEST', label: 'Nuevas solicitudes de citas', detalle: 'Cuando una empresa paga y te envía una solicitud.', icono: Inbox },
-  { categoria: 'APPOINTMENT_REMINDER', label: 'Confirmaciones y recordatorios', detalle: 'Citas confirmadas y avisos antes de cada cita.', icono: CalendarClock, pendiente: true },
+  { categoria: 'APPOINTMENT_REMINDER', label: 'Recordatorios de citas', detalle: 'Un aviso 24 horas antes de cada cita programada.', icono: CalendarClock },
   { categoria: 'CANCELLATION_RESCHEDULE', label: 'Cancelaciones y reagendamiento', detalle: 'Si una empresa cancela la solicitud o propone un nuevo horario.', icono: CalendarX },
   { categoria: 'NEW_REVIEW', label: 'Nuevas valoraciones', detalle: 'Cuando una empresa publica una reseña tuya.', icono: Star },
   { categoria: 'PRODUCT_UPDATES', label: 'Novedades y actualizaciones', detalle: 'Mejoras de SAFE para profesionales.', icono: Megaphone, pendiente: true },

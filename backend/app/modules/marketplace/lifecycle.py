@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.marketplace.refunds import refund_safe_mock_marketplace_payment
+from app.modules.marketplace.reminders import send_due_appointment_reminders
 
 logger = logging.getLogger("app.marketplace.lifecycle")
 EXPIRATION_INTERVAL_SECONDS = 60
@@ -135,6 +136,7 @@ async def marketplace_expiration_worker(
                 changed = await expire_overdue_marketplace_requests(
                     session, environment=environment
                 )
+                changed += await send_due_appointment_reminders(session, datetime.now(UTC))
                 if changed:
                     await session.commit()
                 else:
