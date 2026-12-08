@@ -47,6 +47,14 @@ def _filters(fecha_desde: date | None, fecha_hasta: date | None) -> None:
         )
 
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def spreadsheet_safe(value: str) -> str:
+    """Evita que una hoja de cálculo interprete texto libre como fórmula."""
+    return f"'{value}" if value.startswith(_FORMULA_PREFIXES) else value
+
+
 @router.get(
     "/{company_id}/cash-flow",
     response_model=CashFlowResponse,
@@ -254,7 +262,7 @@ async def export_company_cash_flow(
                 item.fecha_prevista.isoformat(),
                 item.fecha_efectiva.isoformat() if item.fecha_efectiva else "",
                 item.tipo,
-                item.concepto,
+                spreadsheet_safe(item.concepto),
                 f"{item.monto:.2f}",
                 f"{item.monto_ejecutado:.2f}",
                 f"{item.monto_pendiente:.2f}",
