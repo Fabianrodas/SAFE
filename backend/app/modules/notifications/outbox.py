@@ -25,22 +25,27 @@ _CLAIM = text(
     " SELECT id FROM public.outbox_event WHERE status='PENDING' AND available_at<=:now "
     " AND (CAST(:event_types AS text[]) IS NULL "
     "OR event_type=ANY(CAST(:event_types AS text[]))) "
-    " AND (locked_at IS NULL OR locked_at<:lease_expiry) "
+    " AND (locked_at IS NULL OR locked_at<statement_timestamp() "
+    "-make_interval(secs => :lease_seconds)) "
     " ORDER BY available_at,occurred_at,id FOR UPDATE SKIP LOCKED LIMIT :limit"
-    ") UPDATE public.outbox_event event SET locked_at=:now,attempts=event.attempts+1 "
+    ") UPDATE public.outbox_event event SET locked_at=statement_timestamp(),"
+    "attempts=event.attempts+1 "
     "FROM candidates WHERE event.id=candidates.id "
     "RETURNING event.id,event.event_type,event.idempotency_key,event.payload,event.attempts,"
-    "event.locked_at AS claimed_at"
+    "event.locked_at AS claimed_at,"
+    "event.locked_at+make_interval(secs => :lease_seconds) AS claim_deadline"
 ).bindparams(bindparam("event_types", type_=ARRAY(Text)))
 _COMPLETE = text(
     "UPDATE public.outbox_event SET status='PROCESSED',processed_at=:now,locked_at=NULL,"
     "last_error_code=NULL "
     "WHERE id=:id AND status='PENDING' AND locked_at=:claimed_at"
+    " AND clock_timestamp()<=:claim_deadline"
 )
 _FAIL = text(
     "UPDATE public.outbox_event SET status=:status,available_at=:available_at,"
     "last_error_code=:error_code,locked_at=NULL "
     "WHERE id=:id AND status='PENDING' AND locked_at=:claimed_at"
+    " AND clock_timestamp()<=:claim_deadline"
 )
 
 
@@ -54,6 +59,7 @@ class OutboxEvent:
     # Token de reclamación: si el lease vence y otro worker la reclama, este valor cambia y
     # el worker anterior ya no puede completar ni reprogramar el evento.
     claimed_at: datetime | None = None
+    claim_deadline: datetime | None = None
 
 
 OutboxHandler = Callable[[AsyncSession, OutboxEvent], Awaitable[None]]
@@ -97,7 +103,7 @@ async def claim_outbox_events(
             _CLAIM,
             {
                 "now": now,
-                "lease_expiry": now - timedelta(seconds=lease_seconds),
+                "lease_seconds": lease_seconds,
                 "limit": max(1, min(limit, 100)),
                 "event_types": sorted(event_types) if event_types is not None else None,
             },
@@ -111,6 +117,7 @@ async def claim_outbox_events(
             payload=row["payload"],
             attempts=row["attempts"],
             claimed_at=row["claimed_at"],
+            claim_deadline=row["claim_deadline"],
         )
         for row in rows
     ]
@@ -119,7 +126,13 @@ async def claim_outbox_events(
 async def complete_outbox_event(session: AsyncSession, event: OutboxEvent) -> bool:
     """Completa solo si la reclamación sigue siendo de este worker."""
     result = await session.execute(
-        _COMPLETE, {"id": event.id, "now": datetime.now(UTC), "claimed_at": event.claimed_at}
+        _COMPLETE,
+        {
+            "id": event.id,
+            "now": datetime.now(UTC),
+            "claimed_at": event.claimed_at,
+            "claim_deadline": event.claim_deadline,
+        },
     )
     return bool(getattr(result, "rowcount", 0))
 
@@ -143,6 +156,7 @@ async def retry_outbox_event(
             + timedelta(seconds=delay_seconds),
             "error_code": error_code[:80],
             "claimed_at": event.claimed_at,
+            "claim_deadline": event.claim_deadline,
         },
     )
 
@@ -163,7 +177,7 @@ async def _process_one(
         async with session_factory() as session:
             await handler(session, event)
             if not await complete_outbox_event(session, event):
-                # Otro worker reclamó el evento tras vencer el lease: sus cambios mandan.
+                # La reclamación venció o el evento pasó a otro worker.
                 await session.rollback()
                 logger.warning(
                     "Se perdió la reclamación de un evento de outbox.",

@@ -3,6 +3,7 @@
 import logging
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -10,6 +11,7 @@ from app.modules.notifications.outbox import (
     claim_outbox_events,
     complete_outbox_event,
     enqueue_outbox_event,
+    retry_outbox_event,
     run_outbox_once,
 )
 
@@ -55,6 +57,46 @@ async def test_outbox_enqueue_is_idempotent_and_claim_is_durable(db_session) -> 
     assert await complete_outbox_event(db_session, reclaimed[0]) is True
     await db_session.commit()
     assert await claim_outbox_events(db_session, limit=10) == []
+
+
+@pytest.mark.parametrize("action", ["complete", "retry"])
+async def test_worker_cannot_update_expired_claim_before_reclaim(db_session, action) -> None:
+    event_id = await enqueue_outbox_event(
+        db_session,
+        event_type="test.expired_claim",
+        idempotency_key=f"test:expired-claim:{uuid4()}",
+        payload={},
+    )
+    await db_session.commit()
+    assert event_id is not None
+
+    (event,) = await claim_outbox_events(
+        db_session, lease_seconds=0, event_types={"test.expired_claim"}
+    )
+    await db_session.commit()
+
+    try:
+        if action == "complete":
+            assert await complete_outbox_event(db_session, event) is False
+        else:
+            await retry_outbox_event(db_session, event, error_code="STALE", max_attempts=1)
+        row = (
+            await db_session.execute(
+                text(
+                    "SELECT status, locked_at, last_error_code FROM public.outbox_event "
+                    "WHERE id=:id"
+                ),
+                {"id": event_id},
+            )
+        ).one()
+        assert row.status == "PENDING"
+        assert row.locked_at == event.claimed_at
+        assert row.last_error_code is None
+    finally:
+        await db_session.execute(
+            text("DELETE FROM public.outbox_event WHERE id=:id"), {"id": event_id}
+        )
+        await db_session.commit()
 
 
 async def test_worker_retries_failed_handler_without_leaking_exception(db_session) -> None:
