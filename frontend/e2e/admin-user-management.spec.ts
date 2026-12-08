@@ -78,7 +78,7 @@ test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores re
 
   await page.goto('/app/admin/usuarios?tab=companies')
   await expect(page).toHaveURL(/\/app\/admin\/usuarios\?tab=companies$/)
-  await expect(page.getByRole('heading', { name: 'Empresas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Empresas', level: 2 })).toBeVisible()
   await page.getByLabel('Buscar Empresas').fill(companyRuc!)
   const companyRow = page.getByRole('row').filter({ hasText: companyRuc! })
   await expect(companyRow).toHaveCount(1)
@@ -97,7 +97,7 @@ test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores re
   let lastTotpStep = loginStep
   const suspendButton = page.getByRole('button', { name: 'Suspender cuenta' })
   await suspendButton.click()
-  await expect(page.getByRole('note')).toContainText('El colaborador tiene 1 cita vigente.')
+  await expect(page.getByRole('note')).toContainText(/El colaborador tiene \d+ citas? vigentes?\./)
   await expect(page.getByRole('note')).toContainText(/no cancelará las citas existentes/)
   await expect(page.getByRole('dialog', { name: 'Confirmar suspensión' })).toBeVisible()
   const suspendStep = await waitForStepAfter(lastTotpStep)

@@ -20,10 +20,22 @@ type Method = {
   anio_expiracion: number; predeterminado: boolean; estado: 'ACTIVO'
 }
 
+// Los métodos de pago solo se gestionan con una suscripción real (no simulada) vigente.
+const subscription = {
+  estado: 'ACTIVA', fecha_inicio: '2026-09-01', fecha_fin: '2026-10-01', proxima_renovacion: '2026-10-01',
+  renovacion_automatica: true, fecha_cancelacion: null,
+  plan: { codigo: 'ESENCIAL', nombre: 'Plan Esencial', precio_mensual: '29.00', moneda: 'USD', dias_prueba: 7 },
+  proximo_plan: null, cambio_plan_efectivo_en: null, has_entitlements: true,
+}
+
 async function setup(page, handle: (method: string, path: string, body: unknown) => unknown) {
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
+    if (url.pathname === '/api/v1/me/subscription' && request.method() === 'GET') {
+      await route.fulfill({ json: subscription })
+      return
+    }
     const response = handle(request.method(), url.pathname, request.postDataJSON?.() ?? null)
     if (response === undefined) {
       await route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'No encontrado' } } })
@@ -84,39 +96,39 @@ test('persiste tokenización, default y expiración, sin mostrar datos sensibles
 
   await page.goto('/app/plan/metodos-pago')
   await page.getByRole('button', { name: 'Agregar método' }).click()
-  await page.getByLabel('Número de tarjeta').fill('4242 4242 4242 4242')
-  await page.getByLabel('Mes de expiración').selectOption('09')
-  await page.getByLabel('Año de expiración').selectOption('32')
-  await page.getByLabel('CVC').fill('987')
+  await page.getByLabel('Número de tarjeta', { exact: true }).fill('4242 4242 4242 4242')
+  await page.getByLabel('Mes de expiración', { exact: true }).selectOption('09')
+  await page.getByLabel('Año de expiración', { exact: true }).selectOption('32')
+  await page.getByLabel('CVC', { exact: true }).fill('987')
   await page.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.getByText('Visa ···· 4242')).toBeVisible()
+  await expect(page.getByText('Visa terminada en 4242', { exact: true })).toBeVisible()
   await expect(page.getByText('4242 4242 4242 4242')).toHaveCount(0)
   await expect(page.getByText('987')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Agregar método' }).click()
-  await page.getByLabel('Número de tarjeta').fill('5555 5555 5555 4444')
-  await page.getByLabel('Mes de expiración').selectOption('10')
-  await page.getByLabel('Año de expiración').selectOption('33')
-  await page.getByLabel('CVC').fill('456')
+  await page.getByLabel('Número de tarjeta', { exact: true }).fill('5555 5555 5555 4444')
+  await page.getByLabel('Mes de expiración', { exact: true }).selectOption('10')
+  await page.getByLabel('Año de expiración', { exact: true }).selectOption('33')
+  await page.getByLabel('CVC', { exact: true }).fill('456')
   await page.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.getByText('Mastercard ···· 4444')).toBeVisible()
+  await expect(page.getByText('Mastercard terminada en 4444', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Hacer predeterminado' }).click()
-  await expect(page.getByText('Mastercard ···· 4444').locator('..')).toContainText('Predeterminado')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Mastercard terminada en 4444' })).toContainText('Predeterminada')
   await page.getByRole('button', { name: 'Editar expiración' }).first().click()
   const editDialog = page.getByRole('dialog', { name: 'Editar expiración de la tarjeta' })
-  await editDialog.getByLabel('Mes de expiración').selectOption('11')
-  await editDialog.getByLabel('Año de expiración').selectOption('33')
+  await editDialog.getByLabel('Mes de expiración', { exact: true }).selectOption('11')
+  await editDialog.getByLabel('Año de expiración', { exact: true }).selectOption('33')
   await editDialog.getByRole('button', { name: 'Guardar' }).click()
   await expect(page.getByText('11/2033')).toBeVisible()
   await page.getByRole('button', { name: 'Eliminar' }).first().click()
-  await expect(page.getByText('Visa ···· 4242').locator('..').locator('..')).toContainText('Predeterminado')
-  await expect(page.getByText('Mastercard ···· 4444')).toHaveCount(0)
+  await expect(page.getByRole('listitem').filter({ hasText: 'Visa terminada en 4242' })).toContainText('Predeterminada')
+  await expect(page.getByText('Mastercard terminada en 4444', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Eliminar' }).click()
   await expect(page.getByRole('alert')).toContainText('Agrega otro método de pago')
-  await expect(page.getByText('Visa ···· 4242')).toBeVisible()
+  await expect(page.getByText('Visa terminada en 4242', { exact: true })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByText('Visa ···· 4242')).toBeVisible()
+  await expect(page.getByText('Visa terminada en 4242', { exact: true })).toBeVisible()
   expect(received).toEqual([
     JSON.stringify({ pan: '4242424242424242', cvc: '987', mes_expiracion: 9, anio_expiracion: 2032, tipo: 'Tarjeta de crédito' }),
     JSON.stringify({ pan: '5555555555554444', cvc: '456', mes_expiracion: 10, anio_expiracion: 2033, tipo: 'Tarjeta de crédito' }),

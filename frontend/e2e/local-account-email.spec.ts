@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 test('la recuperación abre el enlace del buzón local y completa el cambio de contraseña', async ({ page }) => {
+  // El acceso al buzón local solo existe en builds de desarrollo (import.meta.env.DEV).
+  test.skip(process.env.SAFE_PLAYWRIGHT_PRODUCTION === '1', 'el buzón local no se publica en el build de producción')
   const requests: string[] = []
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()

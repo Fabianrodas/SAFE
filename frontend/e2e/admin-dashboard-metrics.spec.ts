@@ -121,11 +121,11 @@ test('Admin dashboard loads real aggregate metrics and recovers from a temporary
   await expect(cards).toContainText(String(payload.totals.registered_companies))
   await expect(cards).toContainText(String(payload.totals.active_subscriptions))
   await expect(cards).toContainText(String(payload.totals.validated_professionals))
-  const chart = page.getByLabel('Registros y suscripciones por mes')
-  await expect(chart.locator('> div')).toHaveCount(12)
-  for (const item of payload.monthly) {
-    await expect(chart).toContainText(item.month.slice(0, 4))
-  }
+  // El gráfico de crecimiento recorta los meses vacíos del inicio; sus lecturas resumen el último mes.
+  await expect(page.getByRole('heading', { name: 'Crecimiento de la plataforma' })).toBeVisible()
+  const lecturas = page.getByRole('region', { name: 'Qué dice el periodo' })
+  await expect(lecturas).toContainText('Cuentas nuevas este mes')
+  await expect(lecturas).toContainText(String(payload.monthly[payload.monthly.length - 1].registrations))
   expect(payload.monthly).toHaveLength(12)
 
   const refreshedMetrics = page.waitForResponse(

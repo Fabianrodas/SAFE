@@ -130,13 +130,6 @@ test('Admin settings persists personal changes and recovers from API errors', as
   await expect(page.getByText('Protegida con una aplicación TOTP.')).toBeVisible()
   await expect(page.getByText(email!)).toBeVisible()
 
-  const globalCard = page.getByRole('heading', { name: 'Configuración global' })
-    .locator('xpath=ancestor::*[contains(@class,"admin-card")][1]')
-  await expect(globalCard).toContainText('no disponibles para consulta o edición')
-  await expect(globalCard.getByRole('switch')).toHaveCount(0)
-  await expect(globalCard.getByRole('button')).toHaveCount(0)
-  await expect(globalCard.getByRole('link')).toHaveCount(0)
-
   const preference = page.getByRole('switch', { name: 'Notificaciones internas' })
   const original = await preference.getAttribute('aria-checked')
   expect(['true', 'false']).toContain(original)

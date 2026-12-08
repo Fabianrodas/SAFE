@@ -395,7 +395,7 @@ test('compara resultados financieros guardados y percentiles sectoriales vigente
       revision_borrador: 1, cluster: 'SERVICIOS', utilidad_neta: '5.00', descuadre_balance: '0.00',
       balance_cuadrado: true, observaciones: null, valores: {}, periodo_cerrado: true, sin_actividad: false,
       calidad_datos: 'CIERRE_CONFIRMADO' },
-    { id: recordA, empresa_id: company.id, periodo: '2026-07-01', version: 1, estado: 'REEMPLAZADO',
+    { id: recordA, empresa_id: company.id, periodo: '2026-07-01', version: 1, estado: 'VIGENTE',
       revision_borrador: 1, cluster: 'SERVICIOS', utilidad_neta: '2.00', descuadre_balance: '0.00',
       balance_cuadrado: true, observaciones: null, valores: {}, periodo_cerrado: true, sin_actividad: false,
       calidad_datos: 'CIERRE_CONFIRMADO' },

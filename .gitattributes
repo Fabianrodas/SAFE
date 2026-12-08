@@ -1,0 +1,3 @@
+# Los artefactos generados de OpenAPI se comparan byte a byte (npm run api:check):
+# con core.autocrlf=true en Windows se reescribían con CRLF y la comprobación fallaba sin cambios reales.
+frontend/src/api/generated/* text eol=lf

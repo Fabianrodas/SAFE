@@ -77,6 +77,25 @@ test('Tour etiqueta datos, bloquea mutaciones y recupera errores de contexto', a
       })
       return
     }
+    // Lecturas auxiliares del portal (tema y plan) que no afectan al Tour.
+    if (url.pathname === '/api/v1/public/plans') {
+      await route.fulfill({ json: [] })
+      return
+    }
+    if (url.pathname === '/api/v1/account/preferences' && request.method() === 'GET') {
+      await route.fulfill({
+        json: {
+          notificaciones_internas: true,
+          notificaciones_correo: true,
+          recordatorios_tributarios: true,
+          notificaciones_contacto: true,
+          notificaciones_suscripcion: true,
+          frecuencia_resumen: 'NINGUNA',
+          modo_guiado: false,
+        },
+      })
+      return
+    }
     await route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND' } } })
   })
 

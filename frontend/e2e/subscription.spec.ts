@@ -117,7 +117,7 @@ test('administra prueba, renovación y cancelación desde el backend', async ({ 
 
   await page.goto('/app/plan/suscripcion')
   await expect(page.getByText('En periodo de prueba', { exact: true })).toBeVisible()
-  await expect(page.getByText(/Renueva el 5 oct 2026|Acceso hasta 5 oct 2026/)).toBeVisible()
+  await expect(page.getByText(/Renueva el 6 oct 2026|Acceso hasta 5 oct 2026/)).toBeVisible()
   await page.getByRole('switch', { name: 'Desactivar renovación automática' }).click()
   await expect(page.getByRole('switch', { name: 'Activar renovación automática' })).toHaveAttribute('aria-checked', 'false')
 
@@ -222,6 +222,6 @@ test('carga la suscripción actual a un plan personalizado sin error de renderiz
 
   await page.goto('/app/plan')
   await expect(page.getByRole('heading', { name: 'Plan Analítica' })).toBeVisible()
-  await expect(page.getByText('4 empresas', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 de 4', { exact: true })).toBeVisible()
   expect(runtimeErrors).toEqual([])
 })

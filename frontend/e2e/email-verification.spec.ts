@@ -397,7 +397,7 @@ test('registro y verificaciÃ³n por correo resisten reload y replay', async ({ 
 
     await page.goto('/app/configuracion')
     await expect(page.getByRole('heading', { name: /Configuraci/ })).toBeVisible()
-    await expect(page.getByText('Sin suscripción activa')).toBeVisible()
+    await expect(page.getByText(/· inicio simulado$/)).toBeVisible()
     const emailNotifications = page.getByRole('switch', { name: 'Notificaciones por correo' })
     await expect(emailNotifications).toBeVisible()
     const preferenceSave = page.waitForResponse((response) =>
