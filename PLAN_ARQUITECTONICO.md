@@ -1,0 +1,149 @@
+# Plan de cambios arquitectónicos de SAFE
+
+Plan derivado de [ANALISIS_ARQUITECTONICO.md](ANALISIS_ARQUITECTONICO.md) (base `7659c79a`, 2026-12-08). Los IDs (`DAT-01`, `EMP-01`…) remiten a ese documento; los nuevos de esta pasada usan el prefijo `N-`. Alcance: SAFE como aplicación **local**.
+
+## 0. Antes de empezar
+
+### 0.1 Verificación de los hallazgos «Reportado»
+
+En esta pasada se revisó el código de los hallazgos que el análisis marcaba como «Reportado»:
+
+| ID | Resultado | Evidencia |
+|---|---|---|
+| `EMP-03` | **Confirmado**. Al cambiar de empresa, Caja conserva `flow` y no vuelve a `loading` hasta que llega la respuesta nueva | `frontend/src/portal/caja/CajaScreen.tsx:93-114` |
+| `EMP-04` | **Confirmado** y más grave de lo descrito. La pantalla dice «Se confirma antes de guardar», pero no hay paso de confirmación: `confirmar_datos_sensibles` se envía con el valor calculado | `EmpresaEditarScreen.tsx:144`, `:544` |
+| `IDN-06` | **Confirmado**. El step-up bloquea `sesion_usuario` y luego actualiza `usuario`; el cambio de contraseña actualiza `usuario` y luego `sesion_usuario` | `identity/admin_authorization.py:59`, `identity/recovery.py:153-154` |
+| `CON-04` (recuperación) | **Confirmado**. No hay cursor del último periodo procesado | `notifications/digests.py` |
+| `CON-05` | **Confirmado**. La reversión no compara su fecha con la de la ejecución original. Dos altas simultáneas del saldo inicial chocan en un `INSERT` sin `ON CONFLICT`: el `IntegrityError` sale como 500 y, además, abre una incidencia para los administradores | `cash_flow/service.py:448-510`, `:101-112` |
+| `FUN-09` | **Confirmado**. El sondeo solo se detiene en `ENVIADA` o `RECHAZADO`; en caducada, cancelada o reembolsada consulta cada 2,5 s mientras el modal está abierto | `marketplace/ReservaModal.tsx:202-222` |
+| `REN-02` | **Confirmado**. El backend devuelve todos los movimientos y Caja filtra en el navegador | `CajaScreen.tsx:116-127` |
+| `REN-03` | **Confirmado**. La exportación hace una consulta por registro | `exports/service.py:140` |
+| `OPE-05` | **Confirmado**. El runner E2E fuerza el directorio del buzón, pero no `SAFE_EMAIL_BACKEND`: si el entorno trae `smtp`, el E2E enviaría correos reales | `tests/e2e/run_collaborator_browser.py:1058-1068` |
+| `INF-06` | **Confirmado**. El escaneo lee el contenido en la cabeza del rango | `scripts/staged_secret_scan.py:65-71` |
+| `FUN-08`, `REN-04`, `REN-05`, `DAT-04` (resto) | Siguen como «Reportado». No bloquean ninguna fase; se verifican al abordar su paso | — |
+
+### 0.2 Hallazgos nuevos
+
+| ID | Sev. | Hallazgo | Evidencia |
+|---|---|---|---|
+| `N-01` | Baja | La sesión dura 12 h fijas y no expira por inactividad (solo se actualiza `ultimo_acceso`) | `core/config.py:191`, `identity/sessions.py:62` |
+| `N-02` | Baja | `change_password` lee el hash sin bloquear la fila: dos cambios simultáneos con la contraseña actual correcta se aceptan los dos y gana el último | `identity/recovery.py:140-154` |
+| `N-03` | Media | La carrera del saldo inicial de Caja (`CON-05`) produce un 500 que entra en la bandeja de incidencias del administrador como si fuera un fallo del sistema | `cash_flow/service.py:101`, `api/middleware.py` |
+
+Comprobaciones sin hallazgos: `npm audit --omit=dev` da 0 vulnerabilidades, no hay `TODO`/`FIXME` en el código, y el único uso de `localStorage` es la preferencia de tema. `pip-audit` no está instalado en local; lo cubre `security.yml` en CI.
+
+### 0.3 Decisiones del dueño (bloquean los pasos indicados)
+
+| # | Decisión | Recomendación | Bloquea |
+|---|---|---|---|
+| D1 | ¿Se conserva el Tour? | Sí, aislado en su propio módulo, cargado solo en modo Tour | 2.4 |
+| D2 | ¿Qué workflows de CI se conservan? | Conservar `ci.yml` y `security.yml`; E2E manual o semanal; borrar `images.yml` | 3.4 |
+| D3 | ¿Cómo se manejan las postulaciones sin ClamAV en local? | Instalar ClamAV en local y documentarlo. No crear un modo sin escaneo | 4.1 |
+| D4 | ¿Se mantiene el buzón de desarrollo? | Sí, con bandera explícita y purga | 4.5 |
+| D5 | ¿Cómo se identifica la empresa activa? | ID explícito en la ruta en todas las operaciones privadas | 2.1 |
+| D6 | ¿Qué capa de datos usa el frontend? | Capa propia mínima sobre el cliente tipado. Adoptar TanStack Query solo si la propia no alcanza | 2.5 |
+| D7 | ¿Se reescribe el historial de Git? | No. Basta con reemplazar la foto y aceptar que el historial la conserva. Reescribir obliga a forzar el push | 1.1 |
+
+---
+
+## Fase 0 — Pruebas que no pueden tocar datos reales
+
+Es requisito para todo lo demás. Va en un solo commit.
+
+| Paso | IDs | Cambio | Se verifica con |
+|---|---|---|---|
+| 0.1 | `DAT-01` | Antes del `DROP SCHEMA`, `reset_public_schema()` consulta `current_database()` y aborta si el nombre no termina en `_test` | Prueba: con `SAFE_TEST_DATABASE_URL` apuntando a una base sin `_test`, el fixture falla **antes** de ejecutar DDL |
+| 0.2 | `DAT-02` | El runner E2E usa la misma comprobación: solo admite `safe_test`, nunca `safe_dev` | Ejecutar el runner con `safe_dev` y comprobar que se rechaza |
+| 0.3 | `OPE-05` | Pytest y el E2E fuerzan `SAFE_EMAIL_BACKEND` al buzón local | Prueba de configuración |
+| 0.4 | `OPE-03` | `check.py` falla si `alembic current` no coincide con la cabeza, o si no hay DSN de pruebas y por eso se omitirían las pruebas de base | Ejecutar `check.py` sin DSN: debe dar rojo |
+
+## Fase 1 — Correcciones acotadas
+
+Cada paso es un commit independiente con su prueba. El orden dentro de la fase es libre.
+
+| Paso | IDs | Cambio | Se verifica con |
+|---|---|---|---|
+| 1.1 | `PRV-01` | Reemplazar `public/team/fabian.jpg` por una versión sin metadatos y revisar las demás imágenes de `public/` | Prueba que falla si alguna imagen de `public/` tiene EXIF |
+| 1.2 | `PRV-02` | La postulación repetida responde con el mismo recibo genérico que una nueva | Prueba: respuesta idéntica en ambos casos |
+| 1.3 | `PRV-06` | Neutralizar `= + - @` y tabulador al inicio de los campos libres del CSV de Caja | Prueba unitaria |
+| 1.4 | `FUN-02`, `QA-03` | Corregir los 3 textos corruptos y las tildes que faltan («contraseña»); arreglar las pruebas que fijaban el error | Prueba que busca `Ã` en `backend/app` y `frontend/src` |
+| 1.5 | `FUN-01`, `FUN-05` | Una sola utilidad de «hoy en Ecuador» para Dashboard, campana, Obligaciones y Caja; quitar `HOY_OBLIGACIONES` del flujo real | Vitest con el reloj fijado a las 20:00 de Ecuador |
+| 1.6 | `IDN-01`, `IDN-02`, `N-02` | Cambiar contraseña o correo invalida todos los tokens pendientes en la misma transacción; la emisión de enlaces de recuperación y el cambio de contraseña bloquean la fila del usuario | Pruebas de integración de cada caso |
+| 1.7 | `IDN-04` | Token CSRF estable por sesión: el GET reutiliza la cookie existente y el cliente lo cachea | Prueba con dos mutaciones paralelas: ningún 403 |
+| 1.8 | `IDN-06` | Orden único de bloqueo (primero `usuario`, luego `sesion_usuario`) en el step-up | Revisión de código y prueba existente del step-up |
+| 1.9 | `CON-03` | Publicar un comunicado reparte la fila devuelta por `UPDATE … RETURNING` | Prueba de integración |
+| 1.10 | `CON-04` | Ventanas de los resúmenes calculadas en la zona horaria de Ecuador | Prueba unitaria de `_bounds` |
+| 1.11 | `CON-05`, `N-03` | La reversión exige una fecha mayor o igual que la de la ejecución original; el alta del saldo inicial usa `ON CONFLICT` y responde 409 | Pruebas de integración |
+| 1.12 | `CON-07` | Clave de deduplicación también para el recordatorio de cita del colaborador | Prueba: reprogramar a un horario ya avisado no repite el aviso |
+| 1.13 | `OPE-02` | `/health/ready` compara `alembic_version` con la cabeza | Prueba: con la revisión atrasada responde 503 |
+| 1.14 | `FUN-06` | El detalle del cierre muestra los indicadores que devuelve el backend, incluidos los que el frontend no conoce | Vitest con un indicador desconocido |
+| 1.15 | `FUN-09` | Detener el sondeo en todos los estados terminales | Vitest |
+| 1.16 | `EMP-04` | Paso de confirmación explícito al cambiar datos sensibles, como ya promete la pantalla | Vitest: sin confirmar, no se envía |
+| 1.17 | `EMP-05` | Marcar el aviso como leído solo después de abrirlo con éxito | Vitest: si falla el cambio de empresa, el aviso queda sin leer |
+| 1.18 | `PRV-04` | El placeholder de la clave MFA en `.env.example` es inválido a propósito y la configuración rechaza el valor de ejemplo | Prueba de configuración |
+| 1.19 | `IDN-07` | Una sola validación de sesión por petición | Las pruebas de autenticación siguen en verde |
+
+## Fase 2 — Cambios estructurales
+
+Uno a la vez; cada uno con sus pruebas de frontera (`QA-02`) y un E2E completo sobre `safe_test`.
+
+| Paso | IDs | Cambio | Depende de | Se verifica con |
+|---|---|---|---|---|
+| 2.1 | `EMP-01`, `EMP-02`, `EMP-03` | ID de empresa explícito en las rutas privadas que hoy usan `/me/*`, reautorizado en el servidor; el frontend lo envía siempre; formularios y Caja se reinician cuando cambia el ID | D5, Fase 0 | E2E con dos pestañas y dos empresas: cada escritura queda en la empresa que mostraba su pestaña, comprobado en la base |
+| 2.2 | `IDN-03`, `IDN-05` | Columna de versión de credenciales en `usuario`; la sesión guarda la versión con la que se emitió y se rechaza si no coincide. `AuthContext` distingue «sin sesión» de «servicio caído» | 1.6 | Prueba concurrente: un login durante un cambio de contraseña da una sesión inválida. Vitest: un 503 no cierra la sesión |
+| 2.3 | `CON-01`, `CON-02` | Token de reclamación en la outbox; los 6 envíos directos pasan a la outbox | — | Prueba: un worker con la reclamación vencida no puede completar el evento. Prueba: si el commit falla, no se envía ningún correo |
+| 2.4 | `ARQ-01`, `EMP-06` | Datos del Tour en su propio módulo cargado bajo demanda; ninguna semilla en el flujo real (`PortalDataContext`, `AdminDataContext`, catálogo de Marketplace) | D1 | El build de producción no incluye semillas en los chunks iniciales; E2E del Tour en verde |
+| 2.5 | `ARQ-06`, `ARQ-07`, `FUN-07`, `QA-05` | Un cliente tipado por dominio con tipos derivados de OpenAPI; capa de datos con invalidación por empresa; extraer los 33 componentes definidos en el render | D6, 2.1 | `npm run lint` sin avisos `static-components` ni `set-state-in-effect`; `api:check` en verde |
+| 2.6 | `CON-06` | El bucle de Marketplace sale de la API y pasa al worker: un solo lugar para el trabajo periódico | 2.3, 4.2 | Recordatorios y vencimientos siguen funcionando con la API reiniciándose (`--reload`) |
+| 2.7 | `QA-04` | Cadenas E2E completas con la API real: evento → buzón → enlace → token → base, y evento → campana → contador | 2.3 | E2E en verde sin simular la API |
+| 2.8 | `REN-01` | Procesar las imágenes de las postulaciones en un hilo; escanear y guardar fuera de la transacción con bloqueo | — | Prueba existente de postulación más una prueba de que la transacción no espera al escáner |
+
+## Fase 3 — Limpieza
+
+| Paso | IDs | Cambio | Se verifica con |
+|---|---|---|---|
+| 3.1 | `ARQ-02` | Borrar los 13 archivos del frontend que nadie importa | Build y Vitest en verde |
+| 3.2 | `ARQ-03`, `DAT-06` | Borrar `Base`, `get_session`, `EventDispatcher` y `record_event`; `alembic/env.py` sin `target_metadata` y con una nota de que el esquema es solo SQL | `check.py` en verde |
+| 3.3 | `INF-04` | Borrar el plan viejo de `docs/superpowers/plans/` | — |
+| 3.4 | `INF-01`, `INF-02`, `INF-03`, `INF-06` | Aplicar D2 y documentar el alcance del escaneo de secretos | `gh run list` sin fallos nuevos |
+| 3.5 | `DAT-03` | Las migraciones destructivas rechazan el downgrade si hay datos, igual que las 23 que ya lo hacen | Revisión de las 22 migraciones |
+| 3.6 | `FUN-10` | Retirar `/me/entitlements` y `/obligations/applicability` si siguen sin uso; exponer en el admin la descarga de archivos de una postulación | `api:check` y pruebas de contrato en verde |
+| 3.7 | `ARQ-04` | Romper los 5 ciclos entre módulos con contratos estrechos; el middleware deja de escribir notificaciones directamente | Grafo de imports sin ciclos |
+
+## Fase 4 — Experiencia local y demo
+
+| Paso | IDs | Cambio | Depende de | Se verifica con |
+|---|---|---|---|---|
+| 4.1 | `FUN-03` | ClamAV local documentado en el README y en `.env.example` | D3 | Una postulación de prueba responde 201 en local |
+| 4.2 | `FUN-04`, `OPE-01` | `dev.py` arranca también el worker y, al iniciar, informa qué está listo (API, revisión del esquema, worker, escáner) sin mostrar credenciales | 1.13 | Arranque con el esquema atrasado: `dev.py` lo dice |
+| 4.3 | `OPE-04` | El README instala con `uv sync --locked`, igual que CI | — | Instalación limpia siguiendo el README |
+| 4.4 | `OPE-06` | Fuentes, avatares e imágenes locales; mapa como enlace en vez de iframe | — | Demo completa sin red |
+| 4.5 | `PRV-03`, `DAT-05` | Buzón activado solo con bandera explícita; purga periódica del buzón, de eventos procesados de la outbox, sesiones expiradas, tokens usados y logs antiguos | D4 | Prueba de la purga |
+| 4.6 | `DAT-04` | El respaldo incluye la base, los archivos privados y las secuencias, y se guarda fuera del checkout; `.local-backups` entra en `.gitignore` | — | Ensayo de restauración en una base nueva |
+
+## Fase 5 — Rendimiento, solo con medición previa
+
+`REN-02`, `REN-03`, `REN-04`, `REN-05`, `ARQ-05`. Antes de tocar nada, medir con `EXPLAIN ANALYZE` y datos sembrados en volumen (`REN-06`). Solo se corrige lo que la medición muestre lento. Candidatos: filtrar Caja en SQL y agregar la exportación en una sola consulta.
+
+## Aceptado sin cambios (documentar en el README)
+
+| IDs | Por qué se acepta |
+|---|---|
+| `IDN-08` | Límites en memoria: bastan en local |
+| `IDN-09` | Registro y verificación de correo sin CSRF: son públicos y no usan sesión |
+| `PRV-05` | Clave MFA enviada a PostgreSQL: no se activa el log de sentencias |
+| `PRV-07` | Borrador de registro en `sessionStorage`: se borra al cerrar la pestaña |
+| `OPE-07` | Entorno `local` por defecto |
+| `N-01` | Sesión de 12 h sin expiración por inactividad |
+| `DAT-07` | Downgrade de `0057`: solo afecta datos demo |
+| `ARQ-08`, `ARQ-09`, `ARQ-10` | Tamaño de archivos, idioma de los nombres y nombre de `notificacion_empresa`: se revisan solo al tocar esos archivos |
+| `INF-05` | `node_modules` en el historial: depende de D7 |
+| `QA-01` | Cobertura: medirla una vez para orientar, sin fijar meta |
+| `QA-06` | La prueba del seeder ya existe: solo hay que conservarla |
+
+## Reglas de ejecución
+
+- Antes de cualquier prueba, comprobar que `SAFE_DATABASE_URL` apunta a `safe_test`. Nunca usar `safe_dev`.
+- No imprimir secretos, URLs de bases de datos ni las coordenadas GPS de la foto.
+- Commits en español (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `perf:`); hacer pull antes de cada push.
+- Al cerrar cada fase: `python backend/check.py`, `npm run lint`, `npm run test`, `npm run build`, `npm run api:check` y, en las fases 2 y 4, el E2E completo sobre `safe_test`.
