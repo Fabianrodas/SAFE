@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0036_company_main_indicators"
 down_revision: str | None = "0035_initial_sim_scenarios"
 branch_labels: str | Sequence[str] | None = None
@@ -26,4 +28,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if("indicador_principal_empresa")
     op.execute("DROP TABLE public.indicador_principal_empresa")

@@ -5,6 +5,8 @@ from collections.abc import Sequence
 from alembic import op
 from sqlalchemy import Column, Integer, text
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0030_simulation_rule_versions"
 down_revision: str | None = "0029_norm_param_versions"
 branch_labels: str | Sequence[str] | None = None
@@ -37,6 +39,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "resultado_simulacion",
+        "version_formula_snapshot <> 1",
+    )
+    refuse_downgrade_if(
+        "resultado_escenario",
+        "version_formula <> 1",
+    )
     op.drop_constraint(
         "ck_resultado_simulacion_version_formula_snapshot_positive",
         "resultado_simulacion",

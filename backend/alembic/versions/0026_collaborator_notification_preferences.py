@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0026_col_notif_prefs"
 down_revision: str | None = "0025_mock_payment_refunds"
 branch_labels: str | Sequence[str] | None = None
@@ -32,4 +34,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if("preferencia_notificacion_colaborador")
     op.execute("DROP TABLE public.preferencia_notificacion_colaborador")

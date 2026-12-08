@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0033_transactional_outbox"
 down_revision: str | None = "0032_collab_response_window_idx"
 branch_labels: str | Sequence[str] | None = None
@@ -36,4 +38,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if("outbox_event")
     op.execute("DROP TABLE public.outbox_event")

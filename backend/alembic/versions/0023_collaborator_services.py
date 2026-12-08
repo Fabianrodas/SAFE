@@ -2,6 +2,8 @@
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision = "0023_collaborator_services"
 down_revision = "0022_collaborator_specialties"
 branch_labels = None
@@ -25,6 +27,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "servicio_profesional",
+        "icon_key <> 'accounting' OR create_request_id IS NOT NULL",
+    )
     op.execute("DROP INDEX public.uq_service_create_request")
     op.execute(
         "ALTER TABLE public.servicio_profesional DROP CONSTRAINT ck_service_create_metadata,"

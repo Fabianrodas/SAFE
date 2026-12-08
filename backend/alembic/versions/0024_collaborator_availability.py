@@ -2,6 +2,8 @@
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision = "0024_collaborator_availability"
 down_revision = "0023_collaborator_services"
 branch_labels = None
@@ -40,6 +42,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "colaborador",
+        "availability_version <> 0",
+    )
     op.execute(
         "ALTER TABLE public.horario_disponibilidad "
         "DROP CONSTRAINT ex_horario_disponibilidad_sin_solapamiento"

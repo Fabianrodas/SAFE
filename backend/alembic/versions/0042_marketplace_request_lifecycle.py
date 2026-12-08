@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0042_marketplace_lifecycle"
 down_revision: str | None = "0041_booking_snapshots"
 branch_labels: str | Sequence[str] | None = None
@@ -84,6 +86,16 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if("cita_reprogramacion")
+    refuse_downgrade_if(
+        "cita",
+        "cancelada_en IS NOT NULL OR cancelado_por_usuario_id IS NOT NULL",
+    )
+    refuse_downgrade_if(
+        "solicitud_contacto",
+        "num_nonnulls(caducada_en, cancelada_en, cancelada_por_usuario_id, "
+        "motivo_cancelacion, respuesta_expira_at) > 0",
+    )
     op.execute("DROP INDEX public.idx_cita_reprogramacion_historial")
     op.execute("DROP INDEX public.uq_cita_reprogramacion_pendiente")
     op.execute("DROP TABLE public.cita_reprogramacion")

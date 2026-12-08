@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0019_marketplace_payment"
 down_revision: str | None = "0018_market_res_holds"
 branch_labels: str | Sequence[str] | None = None
@@ -58,6 +60,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "pago",
+        "comision <> 0 OR comision_porcentaje <> 0",
+    )
     op.execute("DROP INDEX public.uq_pago_one_pending_marketplace")
     op.execute("DROP INDEX public.uq_pago_idempotency_marketplace")
     op.execute(

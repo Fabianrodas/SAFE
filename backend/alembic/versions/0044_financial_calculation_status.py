@@ -5,6 +5,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0044_calculation_status"
 down_revision: str | None = "0043_financial_close_quality"
 branch_labels: str | Sequence[str] | None = None
@@ -95,6 +97,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "resultado_indicador",
+        "estado_calculo <> 'SIN_DATO'",
+    )
     op.execute(
         "UPDATE public.indicador "
         "SET formula='CUENTAS_COBRAR * 365 / INGRESOS_OPERACIONALES', "

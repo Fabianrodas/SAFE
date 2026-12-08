@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0041_booking_snapshots"
 down_revision: str | None = "0040_marketplace_paid_slots"
 branch_labels: str | Sequence[str] | None = None
@@ -56,6 +58,15 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "cita",
+        "zona_horaria <> 'America/Guayaquil'",
+    )
+    refuse_downgrade_if(
+        "solicitud_contacto",
+        "num_nonnulls(servicio_nombre_cotizado, servicio_descripcion_cotizada, "
+        "duracion_cotizada_minutos, modalidad_cotizada, zona_horaria_cotizada) > 0",
+    )
     op.execute("ALTER TABLE public.cita DROP CONSTRAINT ck_cita_timezone")
     op.execute("ALTER TABLE public.cita DROP COLUMN zona_horaria")
     op.execute(

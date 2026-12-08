@@ -5,6 +5,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0043_financial_close_quality"
 down_revision: str | None = "0042_marketplace_lifecycle"
 branch_labels: str | Sequence[str] | None = None
@@ -121,5 +123,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "registro_financiero",
+        "cierre_completo OR sin_actividad",
+    )
     op.drop_column("registro_financiero", "cierre_completo", schema="public")
     op.drop_column("registro_financiero", "sin_actividad", schema="public")

@@ -8,6 +8,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0034_account_deletion_requests"
 down_revision: str | None = "0033_transactional_outbox"
 branch_labels: str | Sequence[str] | None = None
@@ -52,4 +54,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if("solicitud_eliminacion_cuenta")
     op.execute("DROP TABLE public.solicitud_eliminacion_cuenta")

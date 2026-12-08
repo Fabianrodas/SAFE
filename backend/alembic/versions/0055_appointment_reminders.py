@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0055_appointment_reminders"
 down_revision: str | None = "0054_admin_notifications"
 branch_labels: str | Sequence[str] | None = None
@@ -19,5 +21,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "cita",
+        "recordatorio_para IS NOT NULL",
+    )
     op.execute("DROP INDEX public.idx_cita_recordatorio_pendiente")
     op.execute("ALTER TABLE public.cita DROP COLUMN recordatorio_para")

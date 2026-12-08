@@ -175,3 +175,8 @@ Decisiones D1–D7: mientras el dueño no diga otra cosa, se aplica la recomenda
 | 1.17 `EMP-05` | Hecho | | Panel y lista completa marcan leído después de abrir |
 | 1.18 `PRV-04` | Hecho | | `.env.example` con la clave vacía; la configuración rechaza el valor viejo; CI genera una clave aleatoria |
 | **Fase 1** | **Hecha** | | |
+| 3.1 `ARQ-05` | Hecho | | 14 archivos del frontend sin importadores y 3 funciones de `public.ts` eliminados |
+| 3.2 `ARQ-02` | Hecho | | Fuera `core/events.py`, `db/base.py` y `get_session`; `alembic/env.py` conserva solo la convención de nombres |
+| 3.3 `ARQ-03` | Hecho | | Plan viejo de caja borrado de `docs/superpowers` |
+| 3.4 `OPE-03` | Hecho | | Sin `images.yml`; E2E semanal (lunes) o manual |
+| 3.5 `DAT-03` | Hecho | | `app/db/migration_guards.py`; las 20 migraciones que borran datos de usuario se niegan si hay datos distintos del valor por omisión. 0027 (permiso de catálogo) y 0037 (metodología sembrada) no llevan guarda: sus filas las recrea el upgrade |

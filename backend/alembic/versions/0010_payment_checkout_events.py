@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0010_payment_checkout"
 down_revision: str | None = "0009_metodo_default_unique"
 branch_labels: str | Sequence[str] | None = None
@@ -62,6 +64,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if("evento_pago_mock")
+    refuse_downgrade_if(
+        "pago",
+        "num_nonnulls(solicitud_hash, clave_idempotencia, metodo_pago_id, plan_id) > 0",
+    )
     op.execute("DROP TABLE public.evento_pago_mock")
     op.execute("DROP INDEX public.uq_pago_one_pending_subscription")
     op.execute("DROP INDEX public.uq_pago_idempotency_subscription")

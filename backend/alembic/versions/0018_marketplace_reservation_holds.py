@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
+from app.db.migration_guards import refuse_downgrade_if
+
 revision: str = "0018_market_res_holds"
 down_revision: str | None = "0017_marketplace_specialties"
 branch_labels: str | Sequence[str] | None = None
@@ -49,6 +51,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    refuse_downgrade_if(
+        "solicitud_contacto",
+        "num_nonnulls(fecha_slot_inicio, fecha_slot_fin, monto_cotizado, hold_expira_at, "
+        "clave_idempotencia, hash_solicitud) > 0",
+    )
     op.execute("DROP INDEX public.idx_solicitud_active_marketplace_holds")
     op.execute("DROP INDEX public.uq_solicitud_empresa_idempotency")
     op.execute(
