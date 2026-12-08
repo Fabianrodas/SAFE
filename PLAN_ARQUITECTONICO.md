@@ -155,3 +155,8 @@ Decisiones D1–D7: mientras el dueño no diga otra cosa, se aplica la recomenda
 | Fase / paso | Estado | Commit | Notas |
 |---|---|---|---|
 | Fase 0 (0.1–0.4) | Hecho | ver `git log` | `tests/disposable.py` es la única política (solo bases `*_test`); el E2E de CI pasa a `safe_test`; `check.py` falla sin `SAFE_TEST_DATABASE_URL` o con Alembic fuera de la cabeza. Backend: 922 pruebas en verde |
+| 1.1 `PRV-01` | Hecho | | También `paula.jpg` y los logos tenían EXIF; `fabian.jpg` reducida a 900×1200. Prueba `test_public_image_metadata.py` |
+| 1.2 `PRV-02` | Hecho | | Respuesta `{estado: RECIBIDA}` para nueva y repetida; la pantalla muestra un solo mensaje |
+| 1.3 `PRV-06` | Hecho | | `spreadsheet_safe()` en el concepto del CSV |
+| 1.4 `FUN-02`, `QA-03` | Hecho | | Prueba `test_text_encoding.py` sobre backend y frontend |
+| 1.5 `FUN-01`, `FUN-05` | Hecho | | `src/lib/fecha-ecuador.ts` (antes `fecha-hoy.ts`, que no usaba nadie) |
