@@ -434,11 +434,7 @@ export type ProfessionalApplicationUploads = {
   foto?: File | null
 }
 
-export type ProfessionalApplicationResponse = {
-  id: string
-  estado: 'PENDIENTE' | 'EN_REVISION' | 'APROBADA'
-  created_at: string
-}
+export type ProfessionalApplicationResponse = { estado: 'RECIBIDA' }
 
 export type CollaboratorSpecialtyInput = {
   especialidad_id: string

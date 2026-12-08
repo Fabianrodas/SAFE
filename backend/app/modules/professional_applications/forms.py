@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import time
 from decimal import Decimal
 from typing import Literal
-from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -61,6 +60,6 @@ class ProfessionalApplicationForm(BaseModel):
 class ProfessionalApplicationResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: UUID
-    estado: Literal["PENDIENTE", "EN_REVISION", "APROBADA"]
-    created_at: datetime
+    # Recibo idéntico para postulaciones nuevas y repetidas: no revela si el correo
+    # ya tenía una postulación ni en qué estado está.
+    estado: Literal["RECIBIDA"] = "RECIBIDA"

@@ -25,11 +25,7 @@ test('postulación conserva el borrador al volver de privacidad y permite reinte
         : {
             status: 201,
             contentType: 'application/json',
-            body: JSON.stringify({
-              id: '00000000-0000-4000-8000-000000000017',
-              estado: 'PENDIENTE',
-              created_at: '2026-12-05T10:00:00Z',
-            }),
+            body: JSON.stringify({ estado: 'RECIBIDA' }),
           })
     }
     if (path.endsWith('/public/plans')) {
@@ -83,6 +79,6 @@ test('postulación conserva el borrador al volver de privacidad y permite reinte
   await expect(page.getByText('ada-cv.pdf')).toBeVisible()
 
   await page.getByRole('button', { name: 'Enviar postulación' }).click()
-  await expect(page.getByRole('heading', { name: '¡Postulación enviada!' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '¡Postulación recibida!' })).toBeVisible()
   expect(attempts).toBe(2)
 })

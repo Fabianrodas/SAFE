@@ -41,7 +41,7 @@ describe('PostulacionPage', () => {
     const user = userEvent.setup()
     submitProfessionalApplication
       .mockRejectedValueOnce(new Error('Intenta nuevamente más tarde.'))
-      .mockResolvedValueOnce({ id: 'application-1', estado: 'PENDIENTE', created_at: '2026-10-01T10:00:00Z' })
+      .mockResolvedValueOnce({ estado: 'RECIBIDA' })
     renderPostulacion()
 
     // Exercise normal typing and paste without spending a timer/render per character
@@ -93,7 +93,7 @@ describe('PostulacionPage', () => {
       credencial: credential,
       foto: photo,
     })
-    expect(await screen.findByRole('heading', { name: '¡Postulación enviada!' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '¡Postulación recibida!' })).toBeInTheDocument()
   })
   it('rejects unsupported extensions and clears the error after a valid replacement', async () => {
     const user = userEvent.setup()
@@ -182,11 +182,7 @@ describe('PostulacionPage', () => {
 
   it('requires the CV before sending and returns to its upload step', async () => {
     const user = userEvent.setup()
-    submitProfessionalApplication.mockResolvedValue({
-      id: 'application-cv-required',
-      estado: 'PENDIENTE',
-      created_at: '2026-10-01T10:00:00Z',
-    })
+    submitProfessionalApplication.mockResolvedValue({ estado: 'RECIBIDA' })
     renderPostulacion()
     await goToProfileStep(user)
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
@@ -206,7 +202,7 @@ describe('PostulacionPage', () => {
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: /Enviar/ }))
 
-    expect(await screen.findByRole('heading', { name: '¡Postulación enviada!' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '¡Postulación recibida!' })).toBeInTheDocument()
     expect(submitProfessionalApplication).toHaveBeenCalledTimes(1)
   })
 

@@ -745,7 +745,7 @@ describe('admin operations and security alerts API', () => {
 
 describe('professional application API', () => {
   it('posts the application as multipart with CSRF and keeps file bytes out of JSON', async () => {
-    const result = { id: 'application-1', estado: 'PENDIENTE', created_at: '2026-10-01T10:00:00Z' }
+    const result = { estado: 'RECIBIDA' }
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-application' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 201 }))

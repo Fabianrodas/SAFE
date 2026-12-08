@@ -4,7 +4,6 @@ import io
 import json
 from pathlib import Path
 from typing import Any
-from uuid import UUID
 
 import httpx
 import pytest
@@ -138,9 +137,13 @@ async def test_application_persists_form_and_three_scanned_private_assets(
         )
 
     assert response.status_code == 201, response.text
-    payload = response.json()
-    application_id = UUID(payload["id"])
-    assert payload["estado"] == "PENDIENTE"
+    assert response.json() == {"estado": "RECIBIDA"}
+    application_id = await db_session.scalar(
+        text(
+            "SELECT postulacion_id FROM public.postulacion_profesional "
+            "WHERE correo='applicant@example.com'"
+        )
+    )
     assert "cv.pdf" not in response.text
     row = (
         (
@@ -181,6 +184,27 @@ async def test_application_persists_form_and_three_scanned_private_assets(
     assert all(polyglot_marker not in content for content in scanner.scanned_contents)
     photo_key = next(asset["storage_key"] for asset in assets if asset["tipo"] == "FOTO")
     assert polyglot_marker not in storage.objects[photo_key][0]
+
+    # Una postulación repetida recibe el mismo recibo: no revela que ya existía.
+    async with api_client(app_settings, configure=configure) as client:
+        csrf = await client.get("/api/v1/security/csrf-token")
+        repeated = await client.post(
+            _ENDPOINT,
+            headers={"X-CSRF-Token": csrf.json()["csrf_token"]},
+            data=_form(),
+            files=_files(),
+        )
+    assert repeated.status_code == 201, repeated.text
+    assert repeated.json() == response.json()
+    assert (
+        await db_session.scalar(
+            text(
+                "SELECT count(*) FROM public.postulacion_profesional "
+                "WHERE correo='applicant@example.com'"
+            )
+        )
+        == 1
+    )
 
     # The API commits through its own session. Remove the test row so the
     # migration downgrade safety test can verify its empty-database path.

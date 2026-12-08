@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, FileText, Mail, ShieldCheck, Upload, X } from 'lucide-react'
 import { ApiRequestError, submitProfessionalApplication } from '@/api/public'
-import type { ProfessionalApplicationResponse } from '@/api/public'
 import type { ApplicationFieldErrors, DraftValues } from './postulacionDraftStore'
 import type { ProfessionalApplicationInput } from '@/api/public'
 import { usePostulacionDraft } from './usePostulacionDraft'
@@ -504,20 +503,9 @@ function PasoConfirmacion({ onEnviar, enviando, onIrPrivacidad, onEditar }: {
   )
 }
 
-function PasoEnviado({ onVolver, estado }: {
-  onVolver: () => void
-  estado: ProfessionalApplicationResponse['estado']
-}) {
-  const title = estado === 'APROBADA'
-    ? 'Tu postulación ya fue aprobada'
-    : estado === 'EN_REVISION'
-      ? 'Tu postulación está en revisión'
-      : '¡Postulación enviada!'
-  const description = estado === 'APROBADA'
-    ? 'El equipo de SAFE ya validó tu perfil profesional.'
-    : estado === 'EN_REVISION'
-      ? 'El equipo de SAFE ya está revisando los datos y documentos que enviaste.'
-      : 'Recibimos tu información. El equipo de SAFE la revisará y te escribirá al correo que registraste con el resultado.'
+function PasoEnviado({ onVolver }: { onVolver: () => void }) {
+  const title = '¡Postulación recibida!'
+  const description = 'El equipo de SAFE revisará tu información y te escribirá al correo que registraste. Si ese correo ya tenía una postulación en curso, seguiremos con esa.'
   return (
     <div className="animate-safe-fade-up space-y-5 py-6 text-center">
       <span className="animate-safe-pop-in mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-soft text-emerald-deep">
@@ -539,7 +527,6 @@ export function PostulacionPage({
 }) {
   const { draft, paso, setPaso, fieldErrors, setFieldErrors, resetDraft } = useApplicationDraft()
   const [enviado, setEnviado] = useState(false)
-  const [estadoEnviado, setEstadoEnviado] = useState<ProfessionalApplicationResponse['estado']>('PENDIENTE')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -594,9 +581,8 @@ export function PostulacionPage({
     setEnviando(true)
     const { cv, credencial, foto, ...payload } = draft
     try {
-      const response = await submitProfessionalApplication(payload, { cv, credencial, foto })
+      await submitProfessionalApplication(payload, { cv, credencial, foto })
       resetDraft()
-      setEstadoEnviado(response.estado)
       setEnviado(true)
     } catch (cause) {
       if (cause instanceof ApiRequestError) {
@@ -673,7 +659,7 @@ export function PostulacionPage({
             </>
           ) : (
             <div className="surface-card p-6 sm:p-8">
-              <PasoEnviado onVolver={() => onVolver?.()} estado={estadoEnviado} />
+              <PasoEnviado onVolver={() => onVolver?.()} />
             </div>
           )}
         </div>

@@ -117,12 +117,7 @@ async def submit_professional_application(
         .first()
     )
     if existing is not None:
-        response = ProfessionalApplicationResponse(
-            id=existing["postulacion_id"],
-            estado=existing["estado"],
-            created_at=existing["created_at"],
-        )
-        return ApplicationSubmission(response=response, storage_keys=())
+        return ApplicationSubmission(response=ProfessionalApplicationResponse(), storage_keys=())
 
     sanitized: list[SanitizedUpload] = []
     for kind, upload in uploads:
@@ -163,49 +158,42 @@ async def submit_professional_application(
                 ) from exc
             metadata.append((asset_id, file, key))
 
-        row = (
-            (
-                await session.execute(
-                    text(
-                        "INSERT INTO public.postulacion_profesional "
-                        "(postulacion_id,nombres,apellidos,correo,telefono,pais,ciudad,"
-                        "area_especializacion,especialidad_principal,trabajo_actual,cv_url,"
-                        "numero_licencia,entidad_emisora,archivo_credencial_url,como_llego_safe,"
-                        "descripcion_profesional,modalidad_atencion,tarifa_referencial,"
-                        "dias_disponibles,hora_inicio_referencial,hora_fin_referencial,"
-                        "acepta_validacion,acepta_terminos,estado) "
-                        "VALUES (:id,:nombres,:apellidos,:correo,:telefono,:pais,:ciudad,"
-                        ":area,:especialidad,:trabajo,NULL,:licencia,:entidad,NULL,:origen,"
-                        ":descripcion,CAST(:modalidad AS public.modalidad_atencion_enum),"
-                        ":tarifa,CAST(:dias AS smallint[]),CAST(:hora_inicio AS time),"
-                        "CAST(:hora_fin AS time),true,true,'PENDIENTE') "
-                        "RETURNING created_at"
-                    ),
-                    {
-                        "id": application_id,
-                        "nombres": form.nombres,
-                        "apellidos": form.apellidos,
-                        "correo": str(form.correo).lower(),
-                        "telefono": form.telefono,
-                        "pais": form.pais,
-                        "ciudad": form.ciudad,
-                        "area": form.area_especializacion,
-                        "especialidad": form.especialidad_principal,
-                        "trabajo": form.trabajo_actual,
-                        "licencia": form.numero_licencia,
-                        "entidad": form.entidad_emisora,
-                        "origen": form.como_llego_safe,
-                        "descripcion": form.descripcion_profesional,
-                        "modalidad": form.modalidad_atencion,
-                        "tarifa": form.tarifa_referencial,
-                        "dias": form.dias_disponibles,
-                        "hora_inicio": form.hora_inicio_referencial,
-                        "hora_fin": form.hora_fin_referencial,
-                    },
-                )
-            )
-            .mappings()
-            .one()
+        await session.execute(
+            text(
+                "INSERT INTO public.postulacion_profesional "
+                "(postulacion_id,nombres,apellidos,correo,telefono,pais,ciudad,"
+                "area_especializacion,especialidad_principal,trabajo_actual,cv_url,"
+                "numero_licencia,entidad_emisora,archivo_credencial_url,como_llego_safe,"
+                "descripcion_profesional,modalidad_atencion,tarifa_referencial,"
+                "dias_disponibles,hora_inicio_referencial,hora_fin_referencial,"
+                "acepta_validacion,acepta_terminos,estado) "
+                "VALUES (:id,:nombres,:apellidos,:correo,:telefono,:pais,:ciudad,"
+                ":area,:especialidad,:trabajo,NULL,:licencia,:entidad,NULL,:origen,"
+                ":descripcion,CAST(:modalidad AS public.modalidad_atencion_enum),"
+                ":tarifa,CAST(:dias AS smallint[]),CAST(:hora_inicio AS time),"
+                "CAST(:hora_fin AS time),true,true,'PENDIENTE')"
+            ),
+            {
+                "id": application_id,
+                "nombres": form.nombres,
+                "apellidos": form.apellidos,
+                "correo": str(form.correo).lower(),
+                "telefono": form.telefono,
+                "pais": form.pais,
+                "ciudad": form.ciudad,
+                "area": form.area_especializacion,
+                "especialidad": form.especialidad_principal,
+                "trabajo": form.trabajo_actual,
+                "licencia": form.numero_licencia,
+                "entidad": form.entidad_emisora,
+                "origen": form.como_llego_safe,
+                "descripcion": form.descripcion_profesional,
+                "modalidad": form.modalidad_atencion,
+                "tarifa": form.tarifa_referencial,
+                "dias": form.dias_disponibles,
+                "hora_inicio": form.hora_inicio_referencial,
+                "hora_fin": form.hora_fin_referencial,
+            },
         )
 
         for asset_id, file, key in metadata:
@@ -239,11 +227,7 @@ async def submit_professional_application(
             ),
             destination=f"/app/admin/usuarios?tab=applications&postulacion={application_id}",
         )
-        response = ProfessionalApplicationResponse(
-            id=application_id,
-            estado="PENDIENTE",
-            created_at=row["created_at"],
-        )
+        response = ProfessionalApplicationResponse()
         return ApplicationSubmission(response=response, storage_keys=tuple(stored_keys))
     except BaseException:
         await cleanup_objects(storage, stored_keys)

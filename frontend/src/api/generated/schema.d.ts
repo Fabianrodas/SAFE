@@ -7127,20 +7127,11 @@ export interface components {
         /** ProfessionalApplicationResponse */
         ProfessionalApplicationResponse: {
             /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
              * Estado
-             * @enum {string}
+             * @default RECIBIDA
+             * @constant
              */
-            estado: "PENDIENTE" | "EN_REVISION" | "APROBADA";
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
+            estado: "RECIBIDA";
         };
         /**
          * PublicContactInput

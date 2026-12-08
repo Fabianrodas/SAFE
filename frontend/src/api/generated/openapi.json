@@ -11762,31 +11762,13 @@
       "ProfessionalApplicationResponse": {
         "additionalProperties": false,
         "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
           "estado": {
-            "enum": [
-              "PENDIENTE",
-              "EN_REVISION",
-              "APROBADA"
-            ],
+            "const": "RECIBIDA",
+            "default": "RECIBIDA",
             "title": "Estado",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
             "type": "string"
           }
         },
-        "required": [
-          "id",
-          "estado",
-          "created_at"
-        ],
         "title": "ProfessionalApplicationResponse",
         "type": "object"
       },
