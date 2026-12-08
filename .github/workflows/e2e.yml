@@ -2,9 +2,11 @@
 # Solo en push a main y a mano (no en PR, por decisión del usuario).
 name: E2E
 
+# Unos 14 minutos por corrida: semanal y a demanda, no en cada push. Antes de una
+# entrega se corre a mano (Actions → E2E → Run workflow) o en local contra safe_test.
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "41 6 * * 1" # lunes 06:41 UTC
   workflow_dispatch:
 
 concurrency:

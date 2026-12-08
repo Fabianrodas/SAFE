@@ -2,6 +2,10 @@
 """Busca secretos en lo staged (local) o en un rango de commits (CI).
 
 Uso: staged_secret_scan.py <repo> [--range BASE..HEAD]
+
+Alcance con --range: revisa el contenido de cada archivo tocado tal como queda en
+HEAD, no cada commit intermedio. Un secreto agregado y borrado dentro del mismo
+rango no se detecta; el hook local (modo staged) es la defensa para ese caso.
 """
 
 from __future__ import annotations
