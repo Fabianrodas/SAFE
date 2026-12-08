@@ -110,7 +110,7 @@ class _NoopScanner:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("estado", ["PENDIENTE", "EN_REVISION", "APROBADA"])
-async def test_retry_returns_existing_application_without_duplicates(estado: str) -> None:
+async def test_retry_returns_the_generic_receipt_without_duplicates(estado: str) -> None:
     application_id = uuid4()
     session = _ExistingApplicationSession(application_id, estado)
     scanner = _NoopScanner()
@@ -130,8 +130,7 @@ async def test_retry_returns_existing_application_without_duplicates(estado: str
         scanner=scanner,
     )
 
-    assert submission.response.id == application_id
-    assert submission.response.estado == estado
+    assert submission.response.model_dump() == {"estado": "RECIBIDA"}
     assert submission.storage_keys == ()
     assert scanner.calls == 0
     assert len(session.calls) == 2
