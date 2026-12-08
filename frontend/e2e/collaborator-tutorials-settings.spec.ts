@@ -152,7 +152,7 @@ test('collaborator tutorials and account preferences integrate with the backend'
   )
   await page.getByRole('button', { name: 'Cambiar contrase\u00f1a' }).click()
   expect((await rejectedPassword).status()).toBe(401)
-  await expect(page.getByRole('alert')).toContainText('La contrasena actual no es correcta.')
+  await expect(page.getByRole('alert')).toContainText('La contraseña actual no es correcta.')
   await expect(page).toHaveURL(/\/app\/configuracion$/)
 
   await page.locator('#collab-mfa-current-password').fill(password!)

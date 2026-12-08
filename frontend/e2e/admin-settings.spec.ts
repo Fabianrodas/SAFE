@@ -165,7 +165,7 @@ test('Admin settings persists personal changes and recovers from API errors', as
   )
   await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
   expect((await wrongPassword).status()).toBe(401)
-  await expect(page.getByRole('alert')).toContainText('La contrasena actual no es correcta.')
+  await expect(page.getByRole('alert')).toContainText('La contraseña actual no es correcta.')
   await expect(page.getByRole('heading', { name: 'Configuración', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Editar cuenta' })).toBeEnabled()
 
