@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiClient } from './client'
+import { apiClient, setTabCompanyId } from './client'
 import {
   getCurrentLegalDocuments,
   getMarketplaceProfessionals,
@@ -2163,5 +2163,26 @@ describe('public SAFE API client', () => {
 
     await expect(getAdminDashboardMetrics()).resolves.toEqual(payload)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/dashboard-metrics', { credentials: 'include' })
+  })
+})
+
+describe('financial records company context', () => {
+  afterEach(() => setTabCompanyId(null))
+
+  it('does not share an in-flight financial record list between companies', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ empresa_id: 'empresa-a' }]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ empresa_id: 'empresa-b' }]), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    setTabCompanyId('empresa-a')
+    const first = getMyFinancialRecords()
+    setTabCompanyId('empresa-b')
+    const second = getMyFinancialRecords()
+
+    await expect(first).resolves.toEqual([{ empresa_id: 'empresa-a' }])
+    await expect(second).resolves.toEqual([{ empresa_id: 'empresa-b' }])
+    const companyHeaders = fetchMock.mock.calls.map(([, init]) => new Headers(init.headers).get('X-Empresa-Id'))
+    expect(companyHeaders).toEqual(['empresa-a', 'empresa-b'])
   })
 })

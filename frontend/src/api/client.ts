@@ -29,11 +29,17 @@ export function setTabCompanyId(id: string | null): void {
   tabCompanyId = id
 }
 
+export function getTabCompanyId(): string | null {
+  return tabCompanyId
+}
+
 const middleware: Middleware = {
-  async onRequest({ request }) {
+  async onRequest({ request, schemaPath }) {
     const method = request.method.toUpperCase()
     const headers = new Headers(request.headers)
-    if (tabCompanyId) headers.set('X-Empresa-Id', tabCompanyId)
+    if (tabCompanyId && schemaPath !== '/api/v1/companies/{company_id}/activate') {
+      headers.set('X-Empresa-Id', tabCompanyId)
+    }
     if (method !== 'GET' && method !== 'HEAD') headers.set('X-CSRF-Token', await getCsrfToken())
     return new Request(request, { credentials: 'include', headers })
   },

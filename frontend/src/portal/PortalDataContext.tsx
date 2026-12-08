@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   activateOwnedCompany,
   completeCompanyObligation,
@@ -425,16 +425,15 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
 
   const setEmpresaActiva = async (id: string) => {
     if (!isReadOnlyTour && serverOwnedCompanyIds.has(id)) {
-      // La activación cambia la empresa de la sesión: no se envía la empresa anterior.
-      setTabCompanyId(null)
       await activateOwnedCompany(id)
+      setTabCompanyId(id)
     }
     setEmpresaActivaId(id)
   }
 
   const tabCompanyId =
     !isReadOnlyTour && serverOwnedCompanyIds.has(empresaActiva.id) ? empresaActiva.id : null
-  useEffect(() => {
+  useLayoutEffect(() => {
     setTabCompanyId(tabCompanyId)
     return () => setTabCompanyId(null)
   }, [tabCompanyId])

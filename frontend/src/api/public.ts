@@ -1,5 +1,5 @@
 import type { ServiceIconKey } from '@/portal/colaborador/iconos-servicio'
-import { apiClient, ApiRequestError } from './client'
+import { apiClient, ApiRequestError, getTabCompanyId } from './client'
 import type { components, paths } from './generated/schema'
 export { ApiRequestError } from './client'
 
@@ -1033,12 +1033,13 @@ async function subscriptionMutation<T>(
   method: 'POST' | 'PATCH' | 'DELETE',
   body?: unknown,
 ): Promise<T> {
+  const companyId = getTabCompanyId()
   const csrfToken = await getCsrfToken()
   return request<T>(path, {
     method,
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  }, companyId)
 }
 
 export function setSubscriptionRenewal(enabled: boolean): Promise<MySubscription> {
@@ -1537,16 +1538,18 @@ export type SaveFinancialDraft = {
   sin_actividad?: boolean
 }
 
-let financialRecordListRequest: Promise<FinancialDraftRecord[]> | null = null
+const financialRecordListRequests = new Map<string | null, Promise<FinancialDraftRecord[]>>()
 const financialDraftRequests = new Map<string, Promise<FinancialDraftRecord>>()
 const financialRecordHistoryRequests = new Map<string, Promise<FinancialRecordVersion[]>>()
 
 export function getMyFinancialRecords(): Promise<FinancialDraftRecord[]> {
-  if (!financialRecordListRequest) {
-    financialRecordListRequest = request<FinancialDraftRecord[]>('/me/financial-records')
-      .finally(() => { financialRecordListRequest = null })
-  }
-  return financialRecordListRequest
+  const companyId = getTabCompanyId()
+  const existing = financialRecordListRequests.get(companyId)
+  if (existing) return existing
+  const pending = request<FinancialDraftRecord[]>('/me/financial-records', undefined, companyId)
+    .finally(() => { financialRecordListRequests.delete(companyId) })
+  financialRecordListRequests.set(companyId, pending)
+  return pending
 }
 
 export function getCompanyFinancialDraft(companyId: string, draftId: string): Promise<FinancialDraftRecord> {
@@ -1714,6 +1717,7 @@ export async function createCheckoutIntent(
   planCode: PublicPlan['codigo'],
   idempotencyKey: string,
 ): Promise<PaymentHistoryRecord> {
+  const companyId = getTabCompanyId()
   const csrfToken = await getCsrfToken()
   return request<PaymentHistoryRecord>('/me/subscription/checkout-intents', {
     method: 'POST',
@@ -1724,7 +1728,7 @@ export async function createCheckoutIntent(
       'Idempotency-Key': idempotencyKey,
     },
     body: JSON.stringify({ plan_code: planCode }),
-  })
+  }, companyId)
 }
 
 type PaymentMethodRecord = {
@@ -1751,15 +1755,17 @@ function mapPaymentMethods(records: PaymentMethodRecord[]): PaymentMethod[] {
   }))
 }
 
-let paymentMethodsRequest: Promise<PaymentMethod[]> | null = null
+const paymentMethodsRequests = new Map<string | null, Promise<PaymentMethod[]>>()
 
 export function getPaymentMethods(): Promise<PaymentMethod[]> {
-  if (!paymentMethodsRequest) {
-    paymentMethodsRequest = request<PaymentMethodRecord[]>('/me/payment-methods')
-      .then(mapPaymentMethods)
-      .finally(() => { paymentMethodsRequest = null })
-  }
-  return paymentMethodsRequest
+  const companyId = getTabCompanyId()
+  const existing = paymentMethodsRequests.get(companyId)
+  if (existing) return existing
+  const pending = request<PaymentMethodRecord[]>('/me/payment-methods', undefined, companyId)
+    .then(mapPaymentMethods)
+    .finally(() => { paymentMethodsRequests.delete(companyId) })
+  paymentMethodsRequests.set(companyId, pending)
+  return pending
 }
 
 async function paymentMethodMutation(
@@ -1767,12 +1773,13 @@ async function paymentMethodMutation(
   method: 'POST' | 'PATCH' | 'DELETE',
   body?: unknown,
 ): Promise<PaymentMethod[]> {
+  const companyId = getTabCompanyId()
   const csrfToken = await getCsrfToken()
   const records = await request<PaymentMethodRecord[]>(path, {
     method,
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  }, companyId)
   return mapPaymentMethods(records)
 }
 
@@ -1977,10 +1984,20 @@ export function getAccountExport(): Promise<Blob> {
   return downloadJsonExport('/account/export')
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  companyId = path.startsWith('/me/') ? getTabCompanyId() : null,
+): Promise<T> {
+  const options: RequestInit = { ...init, credentials: 'include' }
+  if (companyId) {
+    const headers = new Headers(init?.headers)
+    headers.set('X-Empresa-Id', companyId)
+    options.headers = headers
+  }
   let response: Response
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...init, credentials: 'include' })
+    response = await fetch(`${API_BASE_URL}${path}`, options)
   } catch {
     throw new ApiRequestError(
       'No pudimos conectar con SAFE. Verifica tu conexión e intenta nuevamente.',
