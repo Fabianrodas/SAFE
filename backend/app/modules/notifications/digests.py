@@ -2,13 +2,14 @@
 
 El worker agenda cada día un job idempotente por destinatario y periodo vencido.
 Al entregarlo se vuelve a comprobar la preferencia (pudo cambiar) y no se envía
-nada si el periodo no tuvo notificaciones. Los periodos usan fechas UTC, igual
-que el agendado diario de recordatorios.
+nada si el periodo no tuvo notificaciones. Los periodos son días de Ecuador,
+igual que el agendado diario: un día va de medianoche a medianoche en Guayaquil.
 """
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any, Protocol
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.notifications.outbox import OutboxEvent, enqueue_outbox_event
 
 DIGEST_EVENT = "notification.digest_requested"
+ECUADOR = ZoneInfo("America/Guayaquil")
+# ponytail: recupera hasta una semana sin el worker encendido; la purga de la outbox
+# (DAT-05) debe conservar los eventos al menos este tiempo para no repetir resúmenes.
+CATCH_UP_DAYS = 7
 MAX_ITEMS = 20
 _LABEL = {"DIARIA": "diario", "SEMANAL": "semanal", "MENSUAL": "mensual"}
 _COLLABORATOR_CATEGORIES = (
@@ -48,9 +53,20 @@ def digest_windows(today: date) -> dict[str, tuple[date, date]]:
 
 def _bounds(payload: dict[str, Any]) -> dict[str, datetime]:
     return {
-        "desde": datetime.combine(date.fromisoformat(payload["desde"]), time.min, tzinfo=UTC),
-        "hasta": datetime.combine(date.fromisoformat(payload["hasta"]), time.min, tzinfo=UTC),
+        "desde": datetime.combine(date.fromisoformat(payload["desde"]), time.min, tzinfo=ECUADOR),
+        "hasta": datetime.combine(date.fromisoformat(payload["hasta"]), time.min, tzinfo=ECUADOR),
     }
+
+
+async def enqueue_recent_digest_jobs(session: AsyncSession, today: date) -> int:
+    """Agenda los periodos de hoy y de los días anteriores que el worker no vio encendido.
+
+    Las claves de idempotencia hacen que repetir un día ya agendado no cree nada.
+    """
+    created = 0
+    for offset in range(CATCH_UP_DAYS - 1, -1, -1):
+        created += await enqueue_digest_jobs(session, today - timedelta(days=offset))
+    return created
 
 
 async def enqueue_digest_jobs(session: AsyncSession, today: date) -> int:

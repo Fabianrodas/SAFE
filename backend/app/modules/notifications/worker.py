@@ -14,7 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.identity.email import EmailAdapter, build_email_adapter
-from app.modules.notifications.digests import DIGEST_EVENT, deliver_digest, enqueue_digest_jobs
+from app.modules.notifications.digests import (
+    DIGEST_EVENT,
+    deliver_digest,
+    enqueue_recent_digest_jobs,
+)
 from app.modules.notifications.email_templates import (
     EMAIL_NOTIFICATION_TYPES,
     render_collaborator_notification,
@@ -199,7 +203,7 @@ async def run() -> None:
                 if today != scheduled_date:
                     await _enqueue_daily_reminder_jobs(session_factory, today)
                     async with session_factory() as session:
-                        await enqueue_digest_jobs(session, today)
+                        await enqueue_recent_digest_jobs(session, today)
                         await session.commit()
                     scheduled_date = today
                 await run_outbox_once(
