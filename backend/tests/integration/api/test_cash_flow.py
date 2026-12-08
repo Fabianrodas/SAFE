@@ -269,9 +269,19 @@ async def test_cash_flow_projects_once_and_keeps_real_balance_until_settlement(
             assert Decimal(after.json()["saldo_real"]) == Decimal("1100.00")
             assert Decimal(after.json()["saldo_proyectado_30_dias"]) == Decimal("950.00")
 
-            reversed_settlement = await client.post(
+            reversal_url = (
                 f"/api/v1/companies/{company_id}/cash-flow/movements/"
-                f"{income.json()['movimiento_id']}/settlements/{settlement_id}/reverse",
+                f"{income.json()['movimiento_id']}/settlements/{settlement_id}/reverse"
+            )
+            backdated = await client.post(
+                reversal_url,
+                json={"fecha_efectiva": (today - timedelta(days=365)).isoformat()},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert backdated.status_code == 422, backdated.text
+            assert backdated.json()["error"]["code"] == "CASH_REVERSAL_BEFORE_SETTLEMENT"
+            reversed_settlement = await client.post(
+                reversal_url,
                 json={"fecha_efectiva": today.isoformat()},
                 headers={"X-CSRF-Token": csrf},
             )

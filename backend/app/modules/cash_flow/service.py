@@ -104,7 +104,8 @@ async def set_opening_balance(
                     text(
                         "INSERT INTO public.saldo_inicial_caja "
                         "(empresa_id,monto,fecha_corte,revision) "
-                        "VALUES (:company_id,:amount,:cutoff,1) RETURNING *"
+                        "VALUES (:company_id,:amount,:cutoff,1) "
+                        "ON CONFLICT DO NOTHING RETURNING *"
                     ),
                     {
                         "company_id": company_id,
@@ -114,8 +115,14 @@ async def set_opening_balance(
                 )
             )
             .mappings()
-            .one()
+            .one_or_none()
         )
+        if inserted is None:
+            # Otra petición creó el saldo inicial al mismo tiempo: es un conflicto esperado.
+            raise ConflictError(
+                "CASH_OPENING_BALANCE_REVISION_CONFLICT",
+                "El saldo inicial cambió. Actualiza la página y vuelve a intentarlo.",
+            )
         result = dict(inserted)
         await record_change(
             session,
@@ -459,7 +466,8 @@ async def reverse_settlement(
         (
             await session.execute(
                 text(
-                    "SELECT event.ejecucion_id,event.movimiento_id,event.tipo_evento,event.monto "
+                    "SELECT event.ejecucion_id,event.movimiento_id,event.tipo_evento,event.monto,"
+                    "event.fecha_efectiva "
                     "FROM public.ejecucion_movimiento_caja event "
                     "WHERE event.ejecucion_id=:execution_id AND event.movimiento_id=:movement_id "
                     "FOR UPDATE"
@@ -486,6 +494,11 @@ async def reverse_settlement(
     if payload.fecha_efectiva > datetime.now(_ECUADOR_TIMEZONE).date():
         raise UnprocessableError(
             "CASH_SETTLEMENT_DATE_IN_FUTURE", "La fecha de reversión no puede estar en el futuro."
+        )
+    if payload.fecha_efectiva < original["fecha_efectiva"]:
+        raise UnprocessableError(
+            "CASH_REVERSAL_BEFORE_SETTLEMENT",
+            "La reversión no puede tener una fecha anterior a la del movimiento que revierte.",
         )
     event_id = uuid4()
     row = (
