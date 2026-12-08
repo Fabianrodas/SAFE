@@ -29,7 +29,7 @@ import {
   type AdminSimulationCollection,
   type CompanyOnboardingCatalogs,
 } from '@/api/public'
-import { COLLECTION_TABLE_NAME, useAdminData } from '@/portal/admin/data/AdminDataContext'
+import { COLLECTION_TABLE_NAME } from './tablas'
 import { AdminDataTable, type AdminTableColumn } from '@/portal/admin/components/data/AdminDataTable'
 import { AdminFilterBar } from '@/portal/admin/components/data/AdminFilterBar'
 import { AdminSelectFilter } from '@/portal/admin/components/data/AdminSelectFilter'
@@ -42,11 +42,11 @@ import { downloadExcel } from '@/portal/admin/lib/exportExcel'
 import { normalizeText, uniqueValues } from '@/portal/admin/lib/filtering'
 import { displayValue, formatCompanySize, formatDate } from '@/portal/admin/lib/format'
 import { etiqueta } from '@/portal/admin/lib/etiquetas'
-import type { AdminData, AuditRecord, EntityRecord } from '@/portal/admin/types'
+import type { AuditRecord, EntityRecord } from '@/portal/admin/types'
 import { AdminParameterFormDialog } from './AdminParameterFormDialog'
 import { AdminRuleWorkflowDialog, type RuleWorkflowAction } from './AdminRuleWorkflowDialog'
 import { HealthMethodologyPanel } from './HealthMethodologyPanel'
-import { getCollectionKey, getParameterRows } from './parameterUtils'
+import { getCollectionKey, getParameterRows, type AdminParameterData } from './parameterUtils'
 import { parameterGroups, type ColumnSchema, type ParameterEntityId, type ParameterEntitySchema } from './schemas'
 
 type AreaId = 'tax' | 'indicators' | 'simulator' | 'catalogs'
@@ -66,19 +66,6 @@ const taxCollectionByEntity: Partial<Record<ParameterEntityId, AdminNormativeCol
   obligationRules: 'rules',
   normativeParams: 'parameters',
 }
-const normativeTables = new Set(['norma_legal', 'obligacion', 'regla_obligacion', 'parametro_normativo'])
-const financialTables = new Set(['concepto_financiero', 'cluster_concepto_financiero', 'magnitud_derivada', 'indicador', 'cluster_indicador', 'benchmark_indicador'])
-const simulationTables = new Set(['escenario_simulacion', 'variable_escenario', 'resultado_escenario'])
-const databaseCatalogTables = new Set([
-  ...normativeTables,
-  ...financialTables,
-  ...simulationTables,
-  'cluster_industria',
-  'actividad_economica',
-  'estructura_societaria',
-  'tipo_contribuyente',
-  'especialidad_profesional',
-])
 const tableByEntity: Partial<Record<ParameterEntityId, string>> = {
   scenarios: 'escenario_simulacion',
   scenarioVariables: 'variable_escenario',
@@ -123,14 +110,14 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'No pudimos completar la operación. Intenta nuevamente.'
 }
 
-function relationLabel(data: AdminData, relation: ParameterEntityId | 'modules' | undefined, id: unknown, labelKey = 'nombre') {
+function relationLabel(data: AdminParameterData, relation: ParameterEntityId | 'modules' | undefined, id: unknown, labelKey = 'nombre') {
   if (!relation || !id) return '—'
   if (relation === 'modules') return data.modules.find((item) => item.codigo === id)?.nombre ?? String(id)
   const row = getParameterRows(data, relation).find((item) => item.id === id)
   return row ? String(row[labelKey] ?? row.codigo ?? row.id) : String(id)
 }
 
-function displayCell(row: EntityRecord, column: ColumnSchema, data: AdminData) {
+function displayCell(row: EntityRecord, column: ColumnSchema, data: AdminParameterData) {
   const value = row[column.key]
   const secondary = column.secondaryKey ? row[column.secondaryKey] : undefined
   if (column.type === 'status') return <AdminStatusBadge status={typeof value === 'boolean' ? (value ? 'ACTIVO' : 'INACTIVO') : String(value ?? '—')} />
@@ -160,7 +147,6 @@ function nombrePrimero(columns: ColumnSchema[]): ColumnSchema[] {
 }
 
 export function AdminParametersScreen() {
-  const { data: seedData } = useAdminData()
   const [normativeCatalog, setNormativeCatalog] = useState<AdminNormativeCatalog | null>(null)
   const [financialCatalog, setFinancialCatalog] = useState<AdminFinancialCatalog | null>(null)
   const [simulationCatalog, setSimulationCatalog] = useState<AdminSimulationCatalog | null>(null)
@@ -285,43 +271,40 @@ export function AdminParametersScreen() {
   const catalogLoading = area.id === 'tax' ? taxLoading : area.id === 'indicators' ? financialLoading : area.id === 'simulator' ? simulationLoading : masterLoading
   const catalogError = area.id === 'tax' ? taxError : area.id === 'indicators' ? financialError : area.id === 'simulator' ? simulationError : masterError
   const retryCatalog = area.id === 'tax' ? reloadNormativeCatalog : area.id === 'indicators' ? reloadFinancialCatalog : area.id === 'simulator' ? reloadSimulationCatalog : reloadMasterCatalog
-  const data = useMemo<AdminData>(() => ({
-    ...seedData,
+  const data = useMemo<AdminParameterData>(() => ({
+    modules: [],
     industryClusters: areaId === 'indicators'
-      ? (financialCatalog?.clusters ?? []) as AdminData['industryClusters']
-      : (masterCatalog?.clusters ?? []) as AdminData['industryClusters'],
-    economicActivities: (masterCatalog?.activities ?? []) as AdminData['economicActivities'],
-    corporateStructures: (masterCatalog?.structures ?? []) as AdminData['corporateStructures'],
-    taxpayerTypes: (masterCatalog?.taxpayer_types ?? []) as AdminData['taxpayerTypes'],
-    professionalSpecialties: (masterCatalog?.specialties ?? []) as AdminData['professionalSpecialties'],
-    norms: (normativeCatalog?.norms ?? []) as AdminData['norms'],
-    obligations: (normativeCatalog?.obligations ?? []) as AdminData['obligations'],
-    obligationRules: (normativeCatalog?.rules ?? []) as AdminData['obligationRules'],
-    normativeParams: (normativeCatalog?.parameters ?? []) as AdminData['normativeParams'],
-    financialConcepts: (financialCatalog?.concepts ?? []) as AdminData['financialConcepts'],
-    clusterConcepts: (financialCatalog?.cluster_concepts ?? []) as AdminData['clusterConcepts'],
-    derivedMagnitudes: (financialCatalog?.magnitudes ?? []) as AdminData['derivedMagnitudes'],
-    indicators: (financialCatalog?.indicators ?? []) as AdminData['indicators'],
-    clusterIndicators: (financialCatalog?.cluster_indicators ?? []) as AdminData['clusterIndicators'],
-    benchmarks: (financialCatalog?.benchmarks ?? []) as AdminData['benchmarks'],
+      ? (financialCatalog?.clusters ?? []) as AdminParameterData['industryClusters']
+      : (masterCatalog?.clusters ?? []) as AdminParameterData['industryClusters'],
+    economicActivities: (masterCatalog?.activities ?? []) as AdminParameterData['economicActivities'],
+    corporateStructures: (masterCatalog?.structures ?? []) as AdminParameterData['corporateStructures'],
+    taxpayerTypes: (masterCatalog?.taxpayer_types ?? []) as AdminParameterData['taxpayerTypes'],
+    professionalSpecialties: (masterCatalog?.specialties ?? []) as AdminParameterData['professionalSpecialties'],
+    norms: (normativeCatalog?.norms ?? []) as AdminParameterData['norms'],
+    obligations: (normativeCatalog?.obligations ?? []) as AdminParameterData['obligations'],
+    obligationRules: (normativeCatalog?.rules ?? []) as AdminParameterData['obligationRules'],
+    normativeParams: (normativeCatalog?.parameters ?? []) as AdminParameterData['normativeParams'],
+    financialConcepts: (financialCatalog?.concepts ?? []) as AdminParameterData['financialConcepts'],
+    clusterConcepts: (financialCatalog?.cluster_concepts ?? []) as AdminParameterData['clusterConcepts'],
+    derivedMagnitudes: (financialCatalog?.magnitudes ?? []) as AdminParameterData['derivedMagnitudes'],
+    indicators: (financialCatalog?.indicators ?? []) as AdminParameterData['indicators'],
+    clusterIndicators: (financialCatalog?.cluster_indicators ?? []) as AdminParameterData['clusterIndicators'],
+    benchmarks: (financialCatalog?.benchmarks ?? []) as AdminParameterData['benchmarks'],
     scenarios: (simulationCatalog?.scenarios ?? []).map((scenario) => ({
       ...scenario,
       results: scenario.resultados,
-    })) as AdminData['scenarios'],
+    })) as AdminParameterData['scenarios'],
     audits: [
-      ...((normativeCatalog?.audits ?? []) as AdminData['audits']),
-      ...((financialCatalog?.audits ?? []) as AdminData['audits']),
-      ...((simulationCatalog?.audits ?? []) as AdminData['audits']),
-      ...((masterCatalog?.audits ?? []) as AdminData['audits']),
-      ...seedData.audits.filter((audit) =>
-        !databaseCatalogTables.has(audit.tabla_afectada),
-      ),
+      ...((normativeCatalog?.audits ?? []) as AdminParameterData['audits']),
+      ...((financialCatalog?.audits ?? []) as AdminParameterData['audits']),
+      ...((simulationCatalog?.audits ?? []) as AdminParameterData['audits']),
+      ...((masterCatalog?.audits ?? []) as AdminParameterData['audits']),
     ],
-  }), [areaId, financialCatalog, masterCatalog, normativeCatalog, seedData, simulationCatalog])
+  }), [areaId, financialCatalog, masterCatalog, normativeCatalog, simulationCatalog])
   const schema = schemaById(entityByArea[area.id])
-  const relationshipData = useMemo<AdminData>(() => ({
+  const relationshipData = useMemo<AdminParameterData>(() => ({
     ...data,
-    industryClusters: ((masterCatalog?.clusters.length ? masterCatalog.clusters : financialCatalog?.clusters) ?? []) as AdminData['industryClusters'],
+    industryClusters: ((masterCatalog?.clusters.length ? masterCatalog.clusters : financialCatalog?.clusters) ?? []) as AdminParameterData['industryClusters'],
     economicActivities: (companyCatalog?.actividades_economicas ?? []).map((item) => ({
       id: item.id,
       codigo_ciiu: item.codigo,
@@ -329,14 +312,14 @@ export function AdminParametersScreen() {
       sector: item.sector,
       categoria: item.categoria,
       activo: true,
-    })) as AdminData['economicActivities'],
+    })) as AdminParameterData['economicActivities'],
     corporateStructures: (companyCatalog?.estructuras_societarias ?? []).map((item) => ({
       id: item.id,
       codigo: item.codigo,
       nombre: item.nombre,
       tipo_persona: item.tipo_persona,
       activo: true,
-    })) as AdminData['corporateStructures'],
+    })) as AdminParameterData['corporateStructures'],
     taxpayerTypes: (companyCatalog?.tipos_contribuyente ?? []).map((item) => ({
       id: item.id,
       codigo: item.codigo,
@@ -344,7 +327,7 @@ export function AdminParametersScreen() {
       tipo_persona: item.tipo_persona,
       regimen_tributario: item.regimen_tributario,
       activo: true,
-    })) as AdminData['taxpayerTypes'],
+    })) as AdminParameterData['taxpayerTypes'],
   }), [companyCatalog, data, financialCatalog, masterCatalog])
   const dialogData = schema.id === 'obligationRules' ? relationshipData : data
   const ruleReferenceCatalogLoading = schema.id === 'obligationRules'

@@ -23,7 +23,6 @@ import type {
 } from '@/portal/types'
 import { formatEstadoDisponibilidad } from '@/portal/colaborador/formato'
 import { formatUSD } from '@/portal/financiero/formato'
-import { especialidadesDeColaborador } from './catalogo'
 import {
   formatDuracion,
   formatModalidad,
@@ -88,7 +87,7 @@ export function PerfilProfesionalContenido({
   onSolicitarContacto?: () => void
   tituloRef?: RefObject<HTMLHeadingElement>
 }) {
-  const especialidades = especialidadesPublicas ?? especialidadesDeColaborador(profesional)
+  const especialidades = especialidadesPublicas ?? []
   const puedeSolicitarContacto = modo === 'marketplace' && servicios.length > 0
   const nombreCompleto = `${profesional.nombres} ${profesional.apellidos}`
   const sinResenas = profesional.cantidadResenas === 0

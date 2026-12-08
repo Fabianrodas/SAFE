@@ -7,7 +7,6 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { DesempenoFinanciero, HealthHero, KpiTile, Reveal, SemaforoHeatmap, Skeleton, formatMesLargo } from '@/portal/viz'
 import { celdasSemaforo, kpisDashboard, obligacionesDashboard, saludFinanciera, tendenciaFinanciera } from './modelo'
-import { dashboardTour, diagnosticoTour } from './datos-tour'
 import { ObligacionesPanel } from './ObligacionesPanel'
 import { EvidenciaDiagnostico } from './EvidenciaDiagnostico'
 import { AYUDA_DASHBOARD } from './ayudas-campos'
@@ -265,6 +264,7 @@ export function DashboardScreen() {
   const {
     empresaActiva,
     isReadOnlyTour,
+    tourData,
     companyContextUnavailable,
     companyContextLoading,
   } = usePortalData()
@@ -309,7 +309,7 @@ export function DashboardScreen() {
     return () => { cancelled = true }
   }, [empresaActiva.id, isReadOnlyTour, companyContextLoading, companyContextUnavailable, diagnosticRetryCount])
 
-  const tour = useMemo(() => (isReadOnlyTour ? { dashboard: dashboardTour(hoy), diagnostico: diagnosticoTour(hoy) } : null), [isReadOnlyTour, hoy])
+  const tour = useMemo(() => (tourData ? { dashboard: tourData.dashboardTour(hoy), diagnostico: tourData.diagnosticoTour(hoy) } : null), [tourData, hoy])
 
   if (companyContextUnavailable || companyContextLoading) {
     return (

@@ -19,7 +19,7 @@ import {
 import { usePortalData } from '@/portal/PortalDataContext'
 import { MovimientoCajaDialog } from './MovimientoCajaDialog'
 import { hoyEcuador } from '@/lib/fecha-ecuador'
-import { cashFlowTourExample, fechaVisible, formatUsd, labelEstado } from './modelo'
+import { fechaVisible, formatUsd, labelEstado } from './modelo'
 
 type ModalState = { mode: 'movement'; movement?: CashMovementItem; linkedObligation?: string } | { mode: 'settlement'; movement: CashMovementItem } | null
 
@@ -81,7 +81,7 @@ export function CajaScreen() {
 }
 
 function CajaScreenForCompany() {
-  const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable } = usePortalData()
+  const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable, tourData } = usePortalData()
   const today = hoyEcuador()
   const [flow, setFlow] = useState<CashFlowResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -95,7 +95,8 @@ function CajaScreenForCompany() {
   const [openingSaving, setOpeningSaving] = useState(false)
   const [openingError, setOpeningError] = useState<string | null>(null)
   const [filters, setFilters] = useState<CashMovementFilters>({ fecha_corte: today })
-  const tourFlow = useMemo(() => cashFlowTourExample(), [])
+  const demoCashFlow = tourData?.cashFlowTourExample
+  const tourFlow = useMemo(() => demoCashFlow?.() ?? null, [demoCashFlow])
 
   useEffect(() => {
     if (companyContextLoading || companyContextUnavailable) return

@@ -15,14 +15,18 @@ import {
 
 const portal = vi.hoisted(() => ({ tour: false, loading: false }))
 
-vi.mock('@/portal/PortalDataContext', () => ({
-  usePortalData: () => ({
-    empresaActiva: { id: 'company-1', nombre: 'Acme' },
-    isReadOnlyTour: portal.tour,
-    companyContextLoading: portal.loading,
-    companyContextUnavailable: false,
-  }),
-}))
+vi.mock('@/portal/PortalDataContext', async () => {
+  const tour = await import('@/portal/tour/datos')
+  return {
+    usePortalData: () => ({
+      empresaActiva: { id: 'company-1', nombre: 'Acme' },
+      isReadOnlyTour: portal.tour,
+      tourData: portal.tour ? tour : null,
+      companyContextLoading: portal.loading,
+      companyContextUnavailable: false,
+    }),
+  }
+})
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
   getSimulationScenarios: vi.fn(),

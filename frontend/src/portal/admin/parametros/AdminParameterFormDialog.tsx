@@ -2,9 +2,9 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { AHORA_ADMIN } from '@/portal/admin/catalogo'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminDialog } from '@/portal/admin/components/ui/AdminDialog'
-import type { AdminData, EntityRecord } from '@/portal/admin/types'
+import type { EntityRecord } from '@/portal/admin/types'
 import { displayValue } from '@/portal/admin/lib/format'
-import { getParameterRows } from './parameterUtils'
+import { getParameterRows, type AdminParameterData } from './parameterUtils'
 import { isRequiredParameterValueBlank, type FormFieldSchema, type ParameterEntityId, type ParameterEntitySchema } from './schemas'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_PARAMETROS } from './ayudas-campos'
@@ -25,7 +25,7 @@ function initialValues(
   }))
 }
 
-function relationOptions(data: AdminData, source: ParameterEntityId | 'modules', labelKey = 'nombre') {
+function relationOptions(data: AdminParameterData, source: ParameterEntityId | 'modules', labelKey = 'nombre') {
   if (source === 'modules') {
     return data.modules.map((row) => ({ value: row.codigo, label: row.nombre || row.codigo }))
   }
@@ -56,7 +56,7 @@ function EtiquetaCampo({ field, id }: { field: FormFieldSchema; id: string }) {
 function Field({ field, value, data, error, id, onChange }: {
   field: FormFieldSchema
   value: unknown
-  data: AdminData
+  data: AdminParameterData
   error?: string
   id: string
   onChange: (value: unknown) => void
@@ -104,7 +104,7 @@ export function AdminParameterFormDialog({
   onClose: () => void
   schema: ParameterEntitySchema
   record: EntityRecord | null
-  data: AdminData
+  data: AdminParameterData
   requiresStepUp?: boolean
   defaultValues?: Record<string, unknown>
   titleOverride?: string

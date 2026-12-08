@@ -20,7 +20,6 @@ import { calcularIndicadores } from '@/portal/financiero/calculo'
 import { formatPeriodo } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { vigentesPorPeriodo } from '@/portal/financiero/viz-model'
-import { diagnosticoTour } from '@/portal/data/semilla-indicadores'
 import { BulletIndicator, SmallMultiples } from '@/portal/viz'
 import { SeverityIcon } from '@/portal/components/SeverityIcon'
 import { Card } from '@/portal/components/Card'
@@ -43,6 +42,7 @@ export function IndicadoresScreen() {
     companyContextLoading,
     companyContextUnavailable,
     isReadOnlyTour,
+    tourData,
   } = usePortalData()
   const { codigos: codigosPrincipales } = useIndicadoresPrincipales()
 
@@ -250,7 +250,7 @@ export function IndicadoresScreen() {
     return fila?.comparable ? numeroDe(fila.a.valor) : null
   }
   const diagnosticoVisible = isReadOnlyTour
-    ? diagnosticoTour(empresaActiva.id, registro.periodo, indicadores)
+    ? tourData?.diagnosticoDeIndicadores(empresaActiva.id, registro.periodo, indicadores) ?? null
     : diagnostico?.companyId === empresaActiva.id ? diagnostico.value : null
   const historial = historyPersisted?.companyId === empresaActiva.id
     ? [...historyPersisted.rows].filter((r) => r.estado === 'VIGENTE').sort((x, y) => x.periodo.localeCompare(y.periodo))

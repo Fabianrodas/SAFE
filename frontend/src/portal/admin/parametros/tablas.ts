@@ -1,0 +1,27 @@
+import type { AdminCollectionKey } from '@/portal/admin/types'
+
+export const COLLECTION_TABLE_NAME: Partial<Record<AdminCollectionKey | 'settings' | 'applications', string>> = {
+  users: 'usuario',
+  companies: 'empresa',
+  collaborators: 'colaborador',
+  applications: 'postulacion_profesional',
+  plans: 'plan',
+  industryClusters: 'cluster_industria',
+  economicActivities: 'actividad_economica',
+  corporateStructures: 'estructura_societaria',
+  taxpayerTypes: 'tipo_contribuyente',
+  professionalSpecialties: 'especialidad_profesional',
+  obligations: 'obligacion',
+  obligationRules: 'regla_obligacion',
+  norms: 'norma_legal',
+  normativeParams: 'parametro_normativo',
+  financialConcepts: 'concepto_financiero',
+  clusterConcepts: 'cluster_concepto_financiero',
+  derivedMagnitudes: 'magnitud_derivada',
+  indicators: 'indicador',
+  clusterIndicators: 'cluster_indicador',
+  benchmarks: 'benchmark_indicador',
+  scenarios: 'escenario_simulacion',
+  incidents: 'incidencia',
+  tutorials: 'video_tutorial',
+}

@@ -26,7 +26,6 @@ import { Card } from '@/portal/components/Card'
 import { ProgressRing } from '@/portal/viz'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatZonaHoraria, pasosCompletitud } from './formato-perfil'
-import { especialidadProfesionalPorId } from '@/portal/marketplace/catalogo'
 import { agruparDisponibilidadPorDia, calcularCalificacionPromedio, inicialesDeNombre } from '@/portal/colaborador/calculo'
 import { formatDuracion, formatModalidad } from '@/portal/marketplace/formato'
 import { formatEstadoDisponibilidad, formatModalidadEtiqueta } from '@/portal/colaborador/formato'
@@ -96,7 +95,7 @@ export function PerfilColaboradorScreen() {
 
   const otrasEspecialidades = colaboradorPerfil.especialidades
     .filter((relacion) => !relacion.esPrincipal)
-    .map((relacion) => relacion.nombre ?? especialidadProfesionalPorId(relacion.especialidadId)?.nombre)
+    .map((relacion) => relacion.nombre)
     .filter((nombre): nombre is string => Boolean(nombre))
     .join(', ')
 

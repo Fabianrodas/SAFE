@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Download, Eye, Lock, RefreshCcw } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { useAdminData } from '@/portal/admin/data/AdminDataContext'
+import { plantillasReferencia } from './plantillas-referencia'
 import { AdminDataTable, type AdminTableColumn } from '@/portal/admin/components/data/AdminDataTable'
 import { AdminFilterBar } from '@/portal/admin/components/data/AdminFilterBar'
 import { AdminSelectFilter } from '@/portal/admin/components/data/AdminSelectFilter'
@@ -25,7 +25,6 @@ const contentTabs: ContentTab[] = ['communications', 'templates']
 const tabIsValid = (value: string | null): value is ContentTab => value !== null && contentTabs.includes(value as ContentTab)
 
 export function AdminContentScreen() {
-  const { data } = useAdminData()
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
   const [tab, setTab] = useState<ContentTab>(tabIsValid(requestedTab) ? requestedTab : 'communications')
@@ -46,11 +45,11 @@ export function AdminContentScreen() {
     setSearchParams({ tab: value }, { replace: true })
     reset()
   }
-  const templates = useMemo(() => data.emailTemplates.filter((row) =>
+  const templates = useMemo(() => plantillasReferencia.filter((row) =>
     matchesQuery(row, deferredSearch, ['name', 'event', 'subject'])
       && (status === 'Todos' || row.status === status)
       && (templateType === 'Todos' || row.type === templateType),
-  ), [data.emailTemplates, deferredSearch, status, templateType])
+  ), [plantillasReferencia, deferredSearch, status, templateType])
 
   const templateColumns: AdminTableColumn<EmailTemplateRecord>[] = [
     { id: 'name', header: 'Nombre', sortValue: (row) => row.name, cell: (row) => <strong className="font-semibold text-ink-900">{row.name}</strong> },
@@ -61,10 +60,10 @@ export function AdminContentScreen() {
     { id: 'status', header: 'Estado', cell: (row) => <AdminStatusBadge status={row.status} /> },
   ]
   const filtrosActivos = Boolean(search.trim()) || status !== 'Todos' || templateType !== 'Todos'
-  const conteoPorEstado = data.emailTemplates.reduce<Record<string, number>>((acc, row) => {
+  const conteoPorEstado = plantillasReferencia.reduce<Record<string, number>>((acc, row) => {
     acc[row.status] = (acc[row.status] ?? 0) + 1
     return acc
-  }, { Todos: data.emailTemplates.length })
+  }, { Todos: plantillasReferencia.length })
   const exportRows = templates.map((row) => [row.name, row.type, row.channel, row.event, row.updated, row.status])
 
   return <>
@@ -75,14 +74,14 @@ export function AdminContentScreen() {
     <AdminCard className="mt-5">
       <AdminTabs ariaLabel="Contenido" value={tab} onChange={selectTab} items={[
         { value: 'communications', label: 'Comunicaciones' },
-        { value: 'templates', label: 'Plantillas', count: data.emailTemplates.length },
+        { value: 'templates', label: 'Plantillas', count: plantillasReferencia.length },
       ]}>
         {tab === 'communications' ? <AdminCommunicationsPanel /> : <>
           <p role="note" className="admin-readonly m-4" title="Las plantillas de correo viven en el código del backend; aquí se consultan como referencia.">
             <Lock aria-hidden="true" size={14} />Plantillas de referencia · solo lectura
           </p>
           <div className="admin-pill-row">
-            <AdminPillFilter label="Filtrar por estado" value={status} options={['Todos', ...new Set(data.emailTemplates.map((row) => row.status))]} counts={conteoPorEstado} onChange={setStatus} />
+            <AdminPillFilter label="Filtrar por estado" value={status} options={['Todos', ...new Set(plantillasReferencia.map((row) => row.status))]} counts={conteoPorEstado} onChange={setStatus} />
           </div>
           <AdminFilterBar search={search} onSearch={setSearch} searchPlaceholder="Buscar plantilla"
             actions={<>
@@ -91,7 +90,7 @@ export function AdminContentScreen() {
                 <Download aria-hidden="true" size={15} />Exportar Excel
               </AdminButton>
             </>}>
-            <AdminSelectFilter label="Tipo" value={templateType} options={['Todos', ...uniqueValues(data.emailTemplates, 'type')]} onChange={setTemplateType} />
+            <AdminSelectFilter label="Tipo" value={templateType} options={['Todos', ...uniqueValues(plantillasReferencia, 'type')]} onChange={setTemplateType} />
           </AdminFilterBar>
           <AdminDataTable rows={templates} columns={templateColumns} rowKey={(row) => row.id}
             caption="Plantillas de correo de referencia" filtered={filtrosActivos} pageSize={7} itemLabel="plantillas" actionsLabel="Ver plantilla"

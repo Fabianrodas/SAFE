@@ -8,7 +8,6 @@ import {
   processTaxReminders,
   type ApiNotification,
 } from '@/api/public'
-import { notificaciones, obligaciones } from '@/portal/data/semilla-portal'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import type { PanelItem } from './NotificationsPanel'
@@ -28,11 +27,11 @@ function announceRead(feed: string, id: string) {
 }
 
 export function useAlertItems(): PanelItem[] {
-  const { empresaActiva, obligacionesEmpresa, serverOwnedCompanyIds } = usePortalData()
+  const { empresaActiva, obligacionesEmpresa, serverOwnedCompanyIds, tourData } = usePortalData()
   const persisted = serverOwnedCompanyIds.has(empresaActiva.id)
 
   if (!persisted) {
-    return obligaciones
+    return (tourData?.obligaciones ?? [])
       .filter((o) => o.tono !== 'positivo')
       .map((o) => ({ id: o.id, titulo: o.nombre, mensaje: `Vence ${o.vence} · ${o.monto}`, fecha: o.estado, tono: o.tono }))
   }
@@ -49,7 +48,7 @@ export function useAlertItems(): PanelItem[] {
 
 export function useNotificationItems(processRemindersOnLoad = false) {
   const { user } = useAuth()
-  const { serverOwnedCompanyIds, empresaActivaId, setEmpresaActiva } = usePortalData()
+  const { serverOwnedCompanyIds, empresaActivaId, setEmpresaActiva, tourData } = usePortalData()
   const [persistedItems, setPersistedItems] = useState<ApiNotification[]>([])
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -115,6 +114,7 @@ export function useNotificationItems(processRemindersOnLoad = false) {
     return () => window.removeEventListener(NOTIFICATION_READ_EVENT, handleNotificationRead)
   }, [esAdmin, esColaborador, esEmpresaPersistida, readFeed])
 
+  const notificaciones = tourData?.notificaciones ?? []
   const isPersistedFeed = esEmpresaPersistida || esColaborador || esAdmin
   const items: PanelItem[] = isPersistedFeed
     ? loadedKey === feedKey ? persistedItems.map((item) => ({

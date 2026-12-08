@@ -6,9 +6,12 @@ import { MarketplaceScreen } from './MarketplaceScreen'
 
 const portal = vi.hoisted(() => ({ tour: false }))
 
-vi.mock('@/portal/PortalDataContext', () => ({
-  usePortalData: () => ({ isReadOnlyTour: portal.tour }),
-}))
+vi.mock('@/portal/PortalDataContext', async () => {
+  const tour = await import('@/portal/tour/datos')
+  return {
+    usePortalData: () => ({ isReadOnlyTour: portal.tour, tourData: portal.tour ? tour : null }),
+  }
+})
 
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),

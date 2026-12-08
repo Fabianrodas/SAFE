@@ -32,7 +32,6 @@ import {
 } from './calculo'
 import { DestacadosCarousel } from './DestacadosCarousel'
 import { ProfesionalCard } from './ProfesionalCard'
-import { COLABORADORES_MARKETPLACE, ESPECIALIDADES_PROFESIONALES } from './catalogo'
 
 const OPCIONES_ORDEN: { value: OrdenMarketplace; label: string }[] = [
   { value: 'RELEVANCIA', label: 'Relevancia' },
@@ -123,7 +122,7 @@ function mapearProfesional(dto: MarketplaceProfessionalDto): ColaboradorMarketpl
 
 export function MarketplaceScreen() {
   const navigate = useNavigate()
-  const { isReadOnlyTour } = usePortalData()
+  const { isReadOnlyTour, tourData, companyContextLoading, companyContextUnavailable } = usePortalData()
   const [filtros, setFiltros] = useState<FiltrosMarketplace>(FILTROS_INICIALES)
   const [pagina, setPagina] = useState(1)
   const [respuesta, setRespuesta] = useState<MarketplaceSearchResponse | null>(null)
@@ -138,6 +137,7 @@ export function MarketplaceScreen() {
       setRespuesta(null)
       return
     }
+    if (companyContextLoading || companyContextUnavailable) return
     let vigente = true
     const temporizador = window.setTimeout(() => {
       if (!vigente) return
@@ -168,22 +168,23 @@ export function MarketplaceScreen() {
       vigente = false
       window.clearTimeout(temporizador)
     }
-  }, [filtros, pagina, reintento, isReadOnlyTour])
+  }, [filtros, pagina, reintento, isReadOnlyTour, companyContextLoading, companyContextUnavailable])
 
-  const especialidadesTour = useMemo(() => ESPECIALIDADES_PROFESIONALES, [])
+  const especialidadesTour = tourData?.ESPECIALIDADES_PROFESIONALES ?? []
   const profesionalesTour = useMemo(() => {
+    if (!tourData) return []
     const filtrados = filtrarProfesionales({
-      profesionales: COLABORADORES_MARKETPLACE,
-      especialidades: ESPECIALIDADES_PROFESIONALES,
+      profesionales: tourData.COLABORADORES_MARKETPLACE,
+      especialidades: tourData.ESPECIALIDADES_PROFESIONALES,
       filtros,
     })
     return ordenarProfesionales({
       profesionales: filtrados,
-      especialidades: ESPECIALIDADES_PROFESIONALES,
+      especialidades: tourData.ESPECIALIDADES_PROFESIONALES,
       orden: filtros.orden,
       busqueda: filtros.busqueda,
     })
-  }, [filtros])
+  }, [filtros, tourData])
   const paginaTour = useMemo(() => paginar({ profesionales: profesionalesTour, paginaSolicitada: pagina, porPagina: 6 }), [profesionalesTour, pagina])
 
   const especialidades = isReadOnlyTour ? especialidadesTour : respuesta?.especialidades.map((especialidad) => ({

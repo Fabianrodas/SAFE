@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCompanyCashFlow, recordCashSettlement, updateCashMovement } from '@/api/public'
 import { CajaScreen } from './CajaScreen'
-import { cashFlowTourExample, formatUsd } from './modelo'
+import { cashFlowTourExample } from '@/portal/tour/caja'
+import { formatUsd } from './modelo'
 
 const portal = vi.hoisted(() => ({ tour: false }))
 
@@ -11,6 +12,7 @@ vi.mock('@/portal/PortalDataContext', () => ({
   usePortalData: () => ({
     empresaActiva: { id: portal.tour ? 'tour-company' : 'company-1', nombre: portal.tour ? 'Textiles Andina' : 'QA Uno' },
     isReadOnlyTour: portal.tour,
+    tourData: portal.tour ? { cashFlowTourExample } : null,
     companyContextLoading: false,
     companyContextUnavailable: false,
   }),

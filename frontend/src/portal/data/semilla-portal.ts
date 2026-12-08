@@ -1,19 +1,7 @@
 import {
-  Building2,
   CalendarClock,
-  Calculator,
-  ClipboardList,
-  CreditCard,
-  Gauge,
-  Landmark,
-  LayoutDashboard,
-  LineChart,
-  Settings,
   ShieldCheck,
-  Store,
   TrendingUp,
-  UserRound,
-  Video,
   Wallet,
 } from 'lucide-react'
 import type {
@@ -22,7 +10,6 @@ import type {
   Indicador,
   Kpi,
   MetodoPago,
-  NavItem,
   Notificacion,
   Obligacion,
   ObligacionEmpresa,
@@ -115,29 +102,6 @@ export const empresasDisponibles: Empresa[] = [
       fechaRegistroSafe: '12 feb 2026',
     },
   },
-]
-
-export const navItemsEmpresa: NavItem[] = [
-  { key: 'dashboard', label: 'Dashboard', path: '/app/dashboard', icon: LayoutDashboard },
-  { key: 'empresa', label: 'Mi Empresa', path: '/app/empresa', icon: Building2 },
-  { key: 'financiero', label: 'Financiero', path: '/app/financiero', icon: LineChart },
-  { key: 'caja', label: 'Caja', path: '/app/caja', icon: Wallet },
-  { key: 'indicadores', label: 'Indicadores', path: '/app/indicadores', icon: Gauge },
-  { key: 'obligaciones', label: 'Obligaciones', path: '/app/obligaciones', icon: Landmark },
-    { key: 'simulador', label: 'Simulador', path: '/app/simulador', icon: Calculator },
-    { key: 'marketplace', label: 'Marketplace', path: '/app/marketplace', icon: Store },
-    { key: 'marketplace-requests', label: 'Mis solicitudes', path: '/app/marketplace/solicitudes', icon: ClipboardList },
-    { key: 'plan', label: 'Plan', path: '/app/plan', icon: CreditCard },
-  { key: 'configuracion', label: 'Configuración', path: '/app/configuracion', icon: Settings },
-  { key: 'tutoriales', label: 'Video Tutoriales', path: '/app/tutoriales', icon: Video },
-]
-
-export const navItemsColaborador: NavItem[] = [
-  { key: 'dashboard', label: 'Dashboard', path: '/app/dashboard', icon: LayoutDashboard },
-  { key: 'perfil', label: 'Perfil profesional', path: '/app/perfil', icon: UserRound },
-  { key: 'solicitudes', label: 'Solicitudes y citas', path: '/app/solicitudes', icon: ClipboardList },
-  { key: 'configuracion', label: 'Configuración', path: '/app/configuracion', icon: Settings },
-  { key: 'tutoriales', label: 'Video tutoriales', path: '/app/tutoriales', icon: Video },
 ]
 
 export const kpis: Kpi[] = [

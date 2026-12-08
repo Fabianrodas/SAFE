@@ -23,7 +23,6 @@ import { ResultadosSimulacion } from './ResultadosSimulacion'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_SIMULADOR } from './ayudas-campos'
 import { ultimoRegistroVigente, valoresIniciales } from './sugerencias'
-import { DETALLE_ESCENARIO_VENTAS_TOUR, ESCENARIOS_SIMULADOR_TOUR, VALORES_ESCENARIO_VENTAS_TOUR } from './semilla-tour'
 
 const ESCENARIO_ICON: Record<string, typeof TrendingUp> = {
   CONTRATACION_PERSONAL: UserPlus,
@@ -74,7 +73,7 @@ function validar(
 
 export function SimuladorScreen() {
   const navigate = useNavigate()
-  const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable } = usePortalData()
+  const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable, tourData } = usePortalData()
   const habilitado = !isReadOnlyTour && !companyContextLoading && !companyContextUnavailable
 
   const [step, setStep] = useState<Paso>(1)
@@ -98,7 +97,7 @@ export function SimuladorScreen() {
 
   useEffect(() => {
     if (isReadOnlyTour) {
-      setCatalogo({ estado: 'listo', escenarios: ESCENARIOS_SIMULADOR_TOUR })
+      setCatalogo({ estado: 'listo', escenarios: tourData?.ESCENARIOS_SIMULADOR_TOUR ?? [] })
       setHistorial({ items: [], total: 0, page: 1, page_size: 10 })
       setErrorHistorial('')
       return
@@ -116,7 +115,7 @@ export function SimuladorScreen() {
         )
       })
     return () => { vigente = false }
-  }, [habilitado, isReadOnlyTour, catalogoIntento])
+  }, [habilitado, isReadOnlyTour, catalogoIntento, tourData])
 
   const cargarHistorial = useCallback((page: number) => {
     if (!habilitado) return () => {}
@@ -169,9 +168,9 @@ export function SimuladorScreen() {
     if ((registroBaseCargando || registroBaseError) && !isReadOnlyTour) return
     setCargandoEscenario(true)
     setErrorAccion('')
-    if (isReadOnlyTour && resumen.id === DETALLE_ESCENARIO_VENTAS_TOUR.id) {
-      setEscenario(DETALLE_ESCENARIO_VENTAS_TOUR)
-      setValores(VALORES_ESCENARIO_VENTAS_TOUR)
+    if (tourData && resumen.id === tourData.DETALLE_ESCENARIO_VENTAS_TOUR.id) {
+      setEscenario(tourData.DETALLE_ESCENARIO_VENTAS_TOUR)
+      setValores(tourData.VALORES_ESCENARIO_VENTAS_TOUR)
       setErroresCampo({})
       setResultado(null)
       setStep(2)
