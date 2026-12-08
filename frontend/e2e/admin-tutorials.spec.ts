@@ -43,7 +43,7 @@ async function nextTotpStep(previousStep: number): Promise<number> {
   return stepNow()
 }
 
-test('Admin tutorial catalog persists safely and keeps D04 content read-only', async ({ page }) => {
+test('Admin tutorial catalog persists safely and keeps email templates read-only', async ({ page }) => {
   test.skip(!email || !password || !secret || !tutorialTitle, 'run backend/tests/e2e/run_collaborator_browser.py')
   test.setTimeout(120_000)
 
@@ -165,8 +165,10 @@ test('Admin tutorial catalog persists safely and keeps D04 content read-only', a
   await validationDialog.getByRole('button', { name: 'Cancelar' }).click()
 
   await page.goto('/app/admin/alertas-contenido')
-  await expect(page.getByText('Solo lectura')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Crear comunicación' })).toHaveCount(0)
+  // Las comunicaciones ya se gestionan con datos reales; las plantillas de correo siguen de referencia.
+  await expect(page.getByRole('button', { name: 'Nueva comunicación' })).toBeVisible()
+  await page.getByRole('tab', { name: /Plantillas/ }).click()
+  await expect(page.getByText(/solo lectura/i)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nueva plantilla' })).toHaveCount(0)
   const lastFailedCatalogRead = catalogStatuses.lastIndexOf(503)
   expect(lastFailedCatalogRead).toBeGreaterThanOrEqual(0)
