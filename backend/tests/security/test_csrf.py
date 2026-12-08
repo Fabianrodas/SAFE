@@ -127,3 +127,23 @@ def test_cookies_are_secure_outside_local_by_default() -> None:
         clamd_host="clamav-test.internal",
     )
     assert produccion.cookie_secure is True
+
+
+async def test_token_is_stable_so_concurrent_mutations_do_not_invalidate_each_other() -> None:
+    async with api_client(LOCAL, configure=add_protected_routes) as client:
+        first = (await client.get("/api/v1/security/csrf-token")).json()["csrf_token"]
+        second = (await client.get("/api/v1/security/csrf-token")).json()["csrf_token"]
+        client.cookies.set(SESSION_COOKIE, "sesion-simulada")
+        earlier = await client.post("/api/v1/_test/mutar", headers={CSRF_HEADER: first})
+        later = await client.post("/api/v1/_test/mutar", headers={CSRF_HEADER: second})
+
+    assert first == second
+    assert earlier.status_code == later.status_code == 200
+
+
+async def test_a_malformed_cookie_is_replaced() -> None:
+    async with api_client(LOCAL) as client:
+        client.cookies.set(CSRF_COOKIE, OTRO_TOKEN[:10])
+        issued = (await client.get("/api/v1/security/csrf-token")).json()["csrf_token"]
+
+    assert len(issued) >= 32
