@@ -6,14 +6,11 @@ es lo que hacen los tests contra la base desechable.
 """
 
 from logging.config import fileConfig
-from typing import Literal
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
-from sqlalchemy.sql.schema import SchemaItem
+from sqlalchemy import MetaData, engine_from_config, pool
 
 from app.core.config import Settings
-from app.db.base import Base
 
 config = context.config
 
@@ -22,7 +19,19 @@ if config.config_file_name is not None:
     # la aplicación cuando Alembic corre en el mismo proceso.
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-target_metadata = Base.metadata
+# El esquema vive solo en SQL (baseline + migraciones escritas a mano): no hay modelos
+# ORM y --autogenerate no se usa. La metadata vacía solo aporta la convención de nombres
+# que `op.create_check_constraint` y compañía aplican (`ck_<tabla>_<nombre>`), igual a la
+# del esquema heredado; sin ella las restricciones nuevas cambiarían de nombre.
+target_metadata = MetaData(
+    naming_convention={
+        "pk": "%(table_name)s_pkey",
+        "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+        "ck": "ck_%(table_name)s_%(constraint_name)s",
+        "fk": "fk_%(table_name)s_%(column_0_N_name)s",
+        "ix": "idx_%(table_name)s_%(column_0_N_name)s",
+    }
+)
 
 
 def resolve_url() -> str:
@@ -32,35 +41,6 @@ def resolve_url() -> str:
     return Settings().sync_database_url()
 
 
-IncludeObjectType = Literal[
-    "schema",
-    "table",
-    "column",
-    "index",
-    "unique_constraint",
-    "foreign_key_constraint",
-    "check_constraint",
-]
-
-
-def include_object(
-    obj: SchemaItem,
-    name: str | None,
-    type_: IncludeObjectType,
-    reflected: bool,
-    compare_to: SchemaItem | None,
-) -> bool:
-    """Impide que `--autogenerate` proponga borrar el esquema heredado.
-
-    Mientras los modelos ORM se agregan módulo por módulo, `Base.metadata` solo
-    conoce una parte de las 58 tablas del baseline. Sin este filtro, Alembic
-    interpretaría el resto como tablas sobrantes y generaría `DROP TABLE`.
-    """
-    if type_ != "table":
-        return True
-    return name in target_metadata.tables
-
-
 def run_migrations_offline() -> None:
     context.configure(
         url=resolve_url(),
@@ -68,7 +48,6 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
-        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -85,7 +64,6 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             compare_type=True,
-            include_object=include_object,
         )
         with context.begin_transaction():
             context.run_migrations()

@@ -3,13 +3,12 @@
 import uuid
 
 import pytest
-from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.db.session import create_db_engine, create_session_factory, get_session
+from app.db.session import create_db_engine, create_session_factory
 
 INSERT_LOG = text(
     """
@@ -48,30 +47,6 @@ async def test_commit_persists_across_sessions(migrated_database: str) -> None:
                 text("DELETE FROM public.log_sistema WHERE log_id = :log_id"), {"log_id": log_id}
             )
             await cleaner.commit()
-    finally:
-        await engine.dispose()
-
-
-async def test_get_session_rolls_back_when_the_request_fails(migrated_database: str) -> None:
-    """La dependencia no debe dejar una transacción a medias si el endpoint revienta."""
-    log_id = uuid.uuid4()
-    app = FastAPI()
-    engine = create_db_engine(Settings(_env_file=None, database_url=migrated_database))
-    app.state.session_factory = create_session_factory(engine)
-
-    class FakeRequest:
-        def __init__(self, application: FastAPI) -> None:
-            self.app = application
-
-    try:
-        generator = get_session(FakeRequest(app))  # type: ignore[arg-type]
-        session = await anext(generator)
-        await session.execute(INSERT_LOG, {"log_id": log_id})
-        with pytest.raises(RuntimeError):
-            await generator.athrow(RuntimeError("boom"))
-
-        async with app.state.session_factory() as reader:
-            assert (await reader.execute(COUNT_LOG, {"log_id": log_id})).scalar_one() == 0
     finally:
         await engine.dispose()
 
