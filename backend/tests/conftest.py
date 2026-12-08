@@ -5,6 +5,7 @@ apuntada por `SAFE_TEST_DATABASE_URL`. Nunca se toca la base de desarrollo ni
 la base heredada `safe_db`.
 """
 
+import os
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -20,6 +21,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.config import Settings, to_async_url, to_sync_url
 from app.main import create_app
+from tests.disposable import require_disposable_connection, require_disposable_url
+
+# Las pruebas nunca envían correo real aunque el proceso herede SMTP del entorno.
+for _variable in (
+    "SAFE_EMAIL_BACKEND",
+    "SAFE_SMTP_HOST",
+    "SAFE_SMTP_USERNAME",
+    "SAFE_SMTP_PASSWORD",
+):
+    os.environ.pop(_variable, None)
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
@@ -33,6 +44,7 @@ def settings() -> Settings:
 def test_database_url(settings: Settings) -> str:
     if settings.test_database_url is None:
         pytest.skip("SAFE_TEST_DATABASE_URL no está configurada: sin base desechable")
+    require_disposable_url(settings.test_database_url)
     return settings.test_database_url
 
 
@@ -46,9 +58,11 @@ def alembic_config(url: str) -> Config:
 
 def reset_public_schema(url: str) -> None:
     """Deja la base desechable vacía, sin extensiones ni tipos residuales."""
+    require_disposable_url(url)
     engine = create_engine(to_sync_url(url), isolation_level="AUTOCOMMIT")
     try:
         with engine.connect() as connection:
+            require_disposable_connection(connection)
             connection.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
             connection.execute(text("CREATE SCHEMA public"))
     finally:

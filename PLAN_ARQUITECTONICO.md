@@ -147,3 +147,11 @@ Uno a la vez; cada uno con sus pruebas de frontera (`QA-02`) y un E2E completo s
 - No imprimir secretos, URLs de bases de datos ni las coordenadas GPS de la foto.
 - Commits en español (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `perf:`); hacer pull antes de cada push.
 - Al cerrar cada fase: `python backend/check.py`, `npm run lint`, `npm run test`, `npm run build`, `npm run api:check` y, en las fases 2 y 4, el E2E completo sobre `safe_test`.
+
+## Progreso
+
+Decisiones D1–D7: mientras el dueño no diga otra cosa, se aplica la recomendación de la tabla 0.3.
+
+| Fase / paso | Estado | Commit | Notas |
+|---|---|---|---|
+| Fase 0 (0.1–0.4) | Hecho | ver `git log` | `tests/disposable.py` es la única política (solo bases `*_test`); el E2E de CI pasa a `safe_test`; `check.py` falla sin `SAFE_TEST_DATABASE_URL` o con Alembic fuera de la cabeza. Backend: 922 pruebas en verde |

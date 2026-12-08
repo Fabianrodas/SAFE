@@ -39,6 +39,7 @@ from app.modules.notifications.service import ecuador_today, process_reminders
 from app.modules.professional_applications.files import LocalPrivateObjectStorage
 from app.modules.professional_applications.lifecycle import review_professional_application
 from tests.conftest import api_client
+from tests.disposable import require_disposable_name
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_admin_authorization import MFA_KEY
 from tests.integration.api.test_auth_sessions import VALID_CREDENTIAL, cleanup_user, create_user
@@ -61,14 +62,10 @@ _APPLICATION_REVIEW_PDF = b"%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n"
 
 
 def validate_browser_fixture_target(database: str, environment: str, host: str | None) -> None:
-    allowed_environments = {("safe_dev", "local"), ("safe_test", "local")}
+    require_disposable_name(database)
     loopback_hosts = {"127.0.0.1", "localhost", "::1"}
-    if (database, environment) not in allowed_environments or (
-        host is not None and host.lower() not in loopback_hosts
-    ):
-        raise RuntimeError(
-            "Browser fixtures require safe_dev/local or safe_test/local on loopback."
-        )
+    if environment != "local" or (host is not None and host.lower() not in loopback_hosts):
+        raise RuntimeError("Browser fixtures require a local environment on loopback.")
     if any(os.environ.get(name) for name in ("PGHOST", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")):
         raise RuntimeError("Browser fixtures reject PostgreSQL host overrides.")
 
@@ -1065,6 +1062,7 @@ async def run(
                     SAFE_UPLOAD_STORAGE_BACKEND="local",
                     SAFE_UPLOAD_STORAGE_DIR=str(upload_root),
                     SAFE_EMAIL_SINK_DIR=str(email_root),
+                    SAFE_EMAIL_BACKEND="sink",
                     SAFE_PLAYWRIGHT_PRODUCTION="1" if production else "0",
                 )
                 npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")

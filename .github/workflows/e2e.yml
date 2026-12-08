@@ -21,18 +21,18 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        # Misma versión que deploy/compose.yaml. La base se llama safe_dev porque el
-        # runner rechaza cualquier otra; el contenedor es efímero y se destruye al final.
+        # Misma versión que deploy/compose.yaml. La base se llama safe_test porque el
+        # runner solo acepta bases desechables (*_test); el contenedor es efímero.
         image: postgres:17.6-bookworm
         env:
           POSTGRES_USER: safe_app
           # Credencial desechable solo para el contenedor efímero de CI.
           POSTGRES_PASSWORD: ci-only-password # pragma: allowlist secret
-          POSTGRES_DB: safe_dev
+          POSTGRES_DB: safe_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U safe_app -d safe_dev"
+          --health-cmd "pg_isready -U safe_app -d safe_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -62,12 +62,12 @@ jobs:
           (cd backend && uv sync --locked --extra dev --python 3.13)
           (cd frontend && npm ci)
 
-      - name: Preparar configuración y migrar safe_dev
+      - name: Preparar configuración y migrar safe_test
         working-directory: backend
         run: |
           cp .env.example .env
           sed -i '/^SAFE_DATABASE_URL=/d;/^SAFE_TEST_DATABASE_URL=/d' .env
-          echo "SAFE_DATABASE_URL=postgresql://safe_app:${PGPASSWORD}@localhost:5432/safe_dev" >> .env
+          echo "SAFE_DATABASE_URL=postgresql://safe_app:${PGPASSWORD}@localhost:5432/safe_test" >> .env
           uv run --locked alembic upgrade head
 
       # El runner de ubuntu-24.04 trae Google Chrome en /usr/bin/google-chrome, el

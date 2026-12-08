@@ -25,8 +25,34 @@ GATES: list[Gate] = [
     ("mypy", [PYTHON, "-m", "mypy", "app", "alembic", "check.py"], False),
     ("compileall", [PYTHON, "-m", "compileall", "-q", "app", "tests", "alembic"], False),
     ("pytest", [PYTHON, "-m", "pytest"], True),
-    ("alembic heads", [PYTHON, "-m", "alembic", "heads"], True),
-    ("alembic current", [PYTHON, "-m", "alembic", "current"], True),
+]
+
+
+def test_database_configured() -> bool:
+    """Sin base desechable pytest omite las pruebas de PostgreSQL y daría un falso verde."""
+    from app.core.config import Settings
+
+    if Settings().test_database_url is None:
+        print("SAFE_TEST_DATABASE_URL no está configurada: las pruebas de base se omitirían.")
+        return False
+    return True
+
+
+def alembic_at_head() -> bool:
+    completed = subprocess.run(  # noqa: S603
+        [PYTHON, "-m", "alembic", "current"],
+        cwd=BACKEND_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    print(completed.stdout.strip() or completed.stderr.strip())
+    return completed.returncode == 0 and "(head)" in completed.stdout
+
+
+CHECKS = [
+    ("base de pruebas configurada", test_database_configured),
+    ("alembic en la cabeza", alembic_at_head),
 ]
 
 
@@ -45,6 +71,12 @@ def main(argv: list[str]) -> int:
             print(f"\n=== {name}: OMITIDA por --fast")
             continue
         results[name] = run(name, command)
+    if fast:
+        print("\n=== comprobaciones de PostgreSQL: OMITIDAS por --fast")
+    else:
+        for name, check in CHECKS:
+            print(f"\n=== {name} " + "=" * max(0, 60 - len(name)))
+            results[name] = check()
 
     print("\n" + "=" * 68)
     for name, passed in results.items():
