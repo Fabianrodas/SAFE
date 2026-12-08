@@ -28,7 +28,7 @@ Decisiones del usuario: construir los avisos de Administración, el recordatorio
 | P1 | Hecho | El runner E2E usa el build de producción por defecto (`--dev` para el servidor de desarrollo); README actualizado. |
 | P3.1 Avisos de Administración | Hecho | Migración `0054_admin_notifications` (`notificacion_empresa.empresa_id` opcional + destinatario obligatorio). `notify_admins` avisa a cada admin activo al crear una postulación o una incidencia **nueva** (no en repeticiones), con bandeja/correo según sus preferencias e idempotencia por clave. Campana en la barra de Administración, `/app/notificaciones` para admin y enlaces profundos `?postulacion=ID` y `?incidencia=CÓDIGO`. Pruebas: `test_admin_notifications.py`, incidencia en `test_operational_error_incidents.py`, `AdminTopbar.test.tsx`, migraciones 19/19; verificado en navegador con la cuenta demo. |
 | P3.2 Recordatorio de citas | Hecho | Migración `0055_appointment_reminders` (`cita.recordatorio_para`). `send_due_appointment_reminders` corre en el ciclo de Marketplace cada 60 s: avisa a Empresa (preferencia `notificaciones_contacto`) y Colaborador (categoría `APPOINTMENT_REMINDER`, con plantilla de correo) 24 h antes de cada cita activa; una reprogramación genera un nuevo aviso; `SKIP LOCKED` y clave por inicio evitan duplicados. Prueba `test_appointment_reminders.py`. |
-| P3.3 Comunicaciones y Novedades | Pendiente | — |
+| P3.3 Comunicaciones y Novedades | Hecho | Migración `0056_communications` (tabla `comunicado`). API admin `/admin/communications` (listar, crear y editar borrador, `publish`, `archive`) con MFA, step-up, CSRF y auditoría. Publicar reparte una vez (guardia de estado): Empresa en su bandeja por usuario (`COMUNICADO`) y Colaborador como «Novedades» (`PRODUCT_UPDATES`, con plantilla de correo). La pestaña Comunicaciones de «Alertas y contenido» usa datos reales; las plantillas de correo siguen como referencia de solo lectura (viven en código). Se retiraron los datos de muestra de comunicaciones. Pruebas: `test_admin_communications.py`, `AdminContentScreen.test.tsx`; `check.py` 7/7, Vitest 725/725. |
 
 ## Pendientes
 
@@ -49,7 +49,7 @@ El código está en `main` (`0ff9f2f`, `184ab7d`, `672ea2f`, `9f1ed6e`, `373886a
 
 - SAFE-25 (incidencias y auditoría con cursor): implementado y probado; falta la segunda revisión de otra persona.
 - SAFE-26 (tutoriales): falta comprobar la cabecera CSP (`frame-src` de YouTube/Vimeo) en un despliegue real y la segunda revisión.
-- Comunicaciones y plantillas siguen de solo lectura por D04. La rama `codex/safe-b-comunicaciones` citada en el plan **no existe** ni en local ni en `origin`: si alguien la tiene, debe publicarla; si no, hay que rehacer ese backend.
+- ~~Comunicaciones de solo lectura por D04~~: resuelto con el módulo nuevo (P3.3); la rama `codex/safe-b-comunicaciones` ya no hace falta.
 
 ### P5. Cerrar SAFE-27 (caja)
 
