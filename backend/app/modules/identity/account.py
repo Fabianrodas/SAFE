@@ -207,7 +207,7 @@ async def update_account(
             raise UnauthenticatedError("CURRENT_PASSWORD_INVALID", "Confirma tu contraseña actual.")
         if email_adapter is None:
             raise ServiceUnavailableError(
-                "EMAIL_DELIVERY_NOT_CONFIGURED", "El envio de correo no esta configurado."
+                "EMAIL_DELIVERY_NOT_CONFIGURED", "El envío de correo no está configurado."
             )
         before["correo_verificado"] = bool(row["correo_verificado"])
         db_updates["correo"] = next_email
@@ -215,8 +215,10 @@ async def update_account(
         verification_token = secrets.token_urlsafe(32)
         await session.execute(
             text(
+                # Todo enlace pendiente (verificación, recuperación) apuntaba al correo
+                # anterior: deja de servir al cambiarlo.
                 "UPDATE public.token_usuario SET used_at=now() WHERE usuario_id=:id "
-                "AND tipo='VERIFICACION_CORREO' AND used_at IS NULL"
+                "AND used_at IS NULL"
             ),
             {"id": user_id},
         )

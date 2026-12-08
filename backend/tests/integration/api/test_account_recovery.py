@@ -225,3 +225,86 @@ async def test_change_password_requires_current_secret_and_revokes_current_sessi
         assert new_login.status_code == 200
     finally:
         await cleanup_user(db_session, user_id)
+
+
+async def _pending_reset_link(client, adapter: CapturingEmailAdapter, email: str) -> str:
+    forgot = await client.post(
+        "/api/v1/auth/password/forgot",
+        json={"correo": email},
+        headers={"X-CSRF-Token": await csrf_token(client)},
+    )
+    assert forgot.status_code == 202
+    return adapter.messages[-1]["token"]
+
+
+async def _login(client, email: str) -> str:
+    login = await client.post(
+        "/api/v1/auth/login",
+        json={"correo": email, "password": VALID_CREDENTIAL, "recordarme": False},
+        headers={"X-CSRF-Token": await csrf_token(client)},
+    )
+    assert login.status_code == 200
+    return login.cookies["safe_csrf"]
+
+
+async def test_change_password_invalidates_pending_reset_links(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_user(db_session)
+    adapter = CapturingEmailAdapter()
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    try:
+        async with api_client(settings, configure_email(adapter)) as client:
+            token = await _pending_reset_link(client, adapter, email)
+            csrf = await _login(client, email)
+            changed = await client.post(
+                "/api/v1/account/password/change",
+                json={"current_password": VALID_CREDENTIAL, "new_password": "UpdatedPassword456!"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            reset = await client.post(
+                "/api/v1/auth/password/reset",
+                json={"token": token, "password": "AttackerPassword789!"},
+                headers={"X-CSRF-Token": await csrf_token(client)},
+            )
+
+        assert changed.status_code == 204
+        assert reset.status_code == 400
+        assert reset.json()["error"]["code"] == "PASSWORD_RESET_TOKEN_INVALID"
+    finally:
+        await cleanup_user(db_session, user_id)
+
+
+async def test_email_change_invalidates_links_sent_to_the_previous_address(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_user(db_session)
+    adapter = CapturingEmailAdapter()
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    try:
+        async with api_client(settings, configure_email(adapter)) as client:
+            token = await _pending_reset_link(client, adapter, email)
+            csrf = await _login(client, email)
+            changed = await client.patch(
+                "/api/v1/account",
+                json={"correo": f"new-{uuid.uuid4()}@example.org", "password": VALID_CREDENTIAL},
+                headers={"X-CSRF-Token": csrf},
+            )
+            reset = await client.post(
+                "/api/v1/auth/password/reset",
+                json={"token": token, "password": "AttackerPassword789!"},
+                headers={"X-CSRF-Token": await csrf_token(client)},
+            )
+
+        assert changed.status_code == 200, changed.text
+        assert reset.status_code == 400
+        pending = await db_session.scalar(
+            text(
+                "SELECT count(*) FROM public.token_usuario "
+                "WHERE usuario_id=:id AND used_at IS NULL AND tipo<>'VERIFICACION_CORREO'"
+            ),
+            {"id": user_id},
+        )
+        assert pending == 0
+    finally:
+        await cleanup_user(db_session, user_id)

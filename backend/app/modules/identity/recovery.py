@@ -21,6 +21,7 @@ _FIND_RECOVERABLE_USER = text(
     WHERE lower(correo)=:email AND correo_verificado=true
       AND estado='ACTIVO' AND deleted_at IS NULL
     LIMIT 1
+    FOR UPDATE
     """
 )
 _INVALIDATE_RESET_TOKENS = text(
@@ -62,7 +63,7 @@ _REVOKE_SESSIONS = text(
 )
 _FIND_PASSWORD = text(
     "SELECT password_hash FROM public.usuario WHERE usuario_id=:user_id "
-    "AND estado='ACTIVO' AND deleted_at IS NULL"
+    "AND estado='ACTIVO' AND deleted_at IS NULL FOR UPDATE"
 )
 
 
@@ -121,6 +122,7 @@ async def reset_password(session: AsyncSession, payload: ResetPasswordRequest) -
             "PASSWORD_RESET_TOKEN_INVALID",
             "El enlace es inv\u00e1lido, ya se us\u00f3 o venci\u00f3.",
         )
+    await session.execute(_INVALIDATE_RESET_TOKENS, {"user_id": user_id})
     await session.execute(_REVOKE_SESSIONS, {"user_id": user_id})
     await record_change(
         session,
@@ -151,6 +153,7 @@ async def change_password(
         )
     password_hash = await asyncio.to_thread(PASSWORD_HASHER.hash, password)
     await session.execute(_UPDATE_PASSWORD, {"user_id": user_id, "password_hash": password_hash})
+    await session.execute(_INVALIDATE_RESET_TOKENS, {"user_id": user_id})
     await session.execute(_REVOKE_SESSIONS, {"user_id": user_id})
     await record_change(
         session,
