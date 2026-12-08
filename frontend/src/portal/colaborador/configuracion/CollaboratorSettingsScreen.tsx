@@ -49,16 +49,12 @@ import { AccountDataExport } from '@/portal/configuracion/AccountDataExport'
 import { EncabezadoSeccion } from '@/portal/components/EncabezadoSeccion'
 import { FilaAvanzada } from '@/portal/components/FilaAvanzada'
 
-/**
- * `pendiente`: categorías para las que SAFE todavía no genera avisos. La preferencia se guarda,
- * pero no se promete entrega; así la pantalla no ofrece eventos que nunca llegan (SAFE-20).
- */
-const FILAS_NOTIFICACION: { categoria: CollaboratorNotificationCategory; label: string; detalle: string; icono: LucideIcon; pendiente?: boolean }[] = [
+const FILAS_NOTIFICACION: { categoria: CollaboratorNotificationCategory; label: string; detalle: string; icono: LucideIcon }[] = [
   { categoria: 'NEW_REQUEST', label: 'Nuevas solicitudes de citas', detalle: 'Cuando una empresa paga y te envía una solicitud.', icono: Inbox },
   { categoria: 'APPOINTMENT_REMINDER', label: 'Recordatorios de citas', detalle: 'Un aviso 24 horas antes de cada cita programada.', icono: CalendarClock },
   { categoria: 'CANCELLATION_RESCHEDULE', label: 'Cancelaciones y reagendamiento', detalle: 'Si una empresa cancela la solicitud o propone un nuevo horario.', icono: CalendarX },
   { categoria: 'NEW_REVIEW', label: 'Nuevas valoraciones', detalle: 'Cuando una empresa publica una reseña tuya.', icono: Star },
-  { categoria: 'PRODUCT_UPDATES', label: 'Novedades y actualizaciones', detalle: 'Mejoras de SAFE para profesionales.', icono: Megaphone, pendiente: true },
+  { categoria: 'PRODUCT_UPDATES', label: 'Novedades y actualizaciones', detalle: 'Comunicados de SAFE para profesionales: avisos, cambios normativos y noticias.', icono: Megaphone },
 ]
 
 const OPCIONES_FRECUENCIA: { valor: CollaboratorNotificationFrequency; etiqueta: string }[] = [
@@ -321,11 +317,6 @@ export function CollaboratorSettingsScreen() {
                     <div className="min-w-0">
                       <p className="text-[13.5px] font-semibold text-ink-900">{fila.label}</p>
                       <p className="text-[12.5px] text-ink-500">{fila.detalle}</p>
-                      {fila.pendiente && (
-                        <p className="mt-0.5 text-[12px] font-semibold text-ink-700">
-                          Aún no enviamos este tipo de aviso; tu preferencia queda guardada para cuando esté disponible.
-                        </p>
-                      )}
                     </div>
                     <Switch
                       checked={pref.correo_activo}
