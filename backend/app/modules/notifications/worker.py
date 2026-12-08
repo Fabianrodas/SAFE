@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.email import EmailAdapter, build_email_adapter
+from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.notifications.digests import (
     DIGEST_EVENT,
@@ -167,6 +168,7 @@ PeriodicTask = Callable[[async_sessionmaker[AsyncSession], Settings], Awaitable[
 async def run(periodic: Sequence[PeriodicTask] = ()) -> None:
     """Bucle del worker; `periodic` corre en cada ciclo, cada tarea aislada de las demás."""
     settings = Settings()
+    configure_logging(settings.log_level)
     engine = create_db_engine(settings)
     session_factory = create_session_factory(engine)
     adapter = build_email_adapter(settings)
