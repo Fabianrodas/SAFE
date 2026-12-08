@@ -46,12 +46,19 @@ export function NotificationsPanel({
   const navigate = useNavigate()
   const abrir = async (item: PanelItem) => {
     const destino = destinoInterno(item.destino)
-    await Promise.resolve(item.onSelect?.())
     if (destino) {
-      await item.prepararApertura?.()
+      // Primero se prepara la apertura (p. ej. cambiar a la empresa del aviso): si falla,
+      // el aviso no se marca como leído porque el usuario no llegó a verlo.
+      try {
+        await item.prepararApertura?.()
+      } catch {
+        return
+      }
+      await Promise.resolve(item.onSelect?.())
       onClose()
       navigate(destino)
     } else {
+      await Promise.resolve(item.onSelect?.())
       onNavigate()
     }
   }

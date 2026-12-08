@@ -68,10 +68,16 @@ export function AlertsNotificationsScreen({
                       <Link
                         to={destino}
                         onClick={(event) => {
-                          void item.onSelect?.()
-                          if (!item.prepararApertura) return
+                          if (!item.prepararApertura) {
+                            void item.onSelect?.()
+                            return
+                          }
+                          // Se marca leído solo si se pudo abrir (p. ej. cambiar a su empresa).
                           event.preventDefault()
-                          void item.prepararApertura().then(() => navigate(destino))
+                          void item.prepararApertura().then(async () => {
+                            await item.onSelect?.()
+                            navigate(destino)
+                          }, () => undefined)
                         }}
                         className="min-h-9 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-navy-600 hover:bg-surface">
                         Abrir

@@ -53,6 +53,17 @@ describe('NotificationsPanel', () => {
     expect(pasos).toEqual(['preparar', 'empresa activa'])
   })
 
+  it('si no se puede abrir el aviso, no lo marca como leído', async () => {
+    const onSelect = vi.fn()
+    const prepararApertura = vi.fn(() => Promise.reject(new Error('sin acceso')))
+    montar([{ ...base, destino: '/app/obligaciones/xyz', onSelect, prepararApertura }])
+    fireEvent.click(screen.getByText('Tu solicitud fue aceptada'))
+    await waitFor(() => expect(prepararApertura).toHaveBeenCalledOnce())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/app/dashboard')
+  })
+
   it('marcar como leída es una acción aparte y no navega', async () => {
     const onSelect = vi.fn()
     montar([{ ...base, destino: '/app/marketplace/solicitudes/abc', onSelect }])
