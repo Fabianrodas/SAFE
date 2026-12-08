@@ -169,3 +169,9 @@ Decisiones D1–D7: mientras el dueño no diga otra cosa, se aplica la recomenda
 | 1.11 `CON-05`, `N-03` | Hecho | | Reversión con fecha anterior → 422 `CASH_REVERSAL_BEFORE_SETTLEMENT`; alta concurrente del saldo → 409. La parte de «historial con la dirección actual» de `CON-05` queda pendiente |
 | 1.12 `CON-07` | Hecho | | Migración `0058_collab_notification_dedupe`; `safe_dev` ya migrada |
 | 1.13 `OPE-02` | Hecho | | Readiness devuelve `schema: ok` o 503 `DATABASE_SCHEMA_OUTDATED` |
+| 1.14 `FUN-06` | Hecho | | El detalle construye cada indicador desde la fila del backend |
+| 1.15 `FUN-09` | Hecho | | Solo sondea con la solicitud en `PENDIENTE_PAGO` o `PAGADA` |
+| 1.16 `EMP-04` | Hecho | | Casilla «Confirmo el cambio de datos sensibles»; sin ella no se guarda |
+| 1.17 `EMP-05` | Hecho | | Panel y lista completa marcan leído después de abrir |
+| 1.18 `PRV-04` | Hecho | | `.env.example` con la clave vacía; la configuración rechaza el valor viejo; CI genera una clave aleatoria |
+| **Fase 1** | **Hecha** | | |
