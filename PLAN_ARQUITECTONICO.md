@@ -164,3 +164,8 @@ Decisiones D1–D7: mientras el dueño no diga otra cosa, se aplica la recomenda
 | 1.7 `IDN-04` | Hecho | | El GET reutiliza la cookie vigente; el login sigue rotándola. El cliente sigue pidiendo el token antes de cada mutación (sin caché: ya no hay carrera) |
 | 1.8 `IDN-06` | Hecho | | `_LOCK_USER` antes de bloquear la sesión |
 | 1.19 `IDN-07` | Hecho | | `AuthenticatedSession` lleva rol y MFA. Backend: 954 pruebas en verde |
+| 1.9 `CON-03` | Hecho | | Reparte la fila leída tras el UPDATE. Sin prueba de concurrencia dedicada (la de publicación sigue en verde) |
+| 1.10 `CON-04` | Hecho | | Límites en hora de Ecuador y recuperación de 7 días (`CATCH_UP_DAYS`); la purga de `DAT-05` debe conservar eventos al menos 7 días |
+| 1.11 `CON-05`, `N-03` | Hecho | | Reversión con fecha anterior → 422 `CASH_REVERSAL_BEFORE_SETTLEMENT`; alta concurrente del saldo → 409. La parte de «historial con la dirección actual» de `CON-05` queda pendiente |
+| 1.12 `CON-07` | Hecho | | Migración `0058_collab_notification_dedupe`; `safe_dev` ya migrada |
+| 1.13 `OPE-02` | Hecho | | Readiness devuelve `schema: ok` o 503 `DATABASE_SCHEMA_OUTDATED` |
