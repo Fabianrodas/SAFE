@@ -1162,16 +1162,13 @@ describe('marketplace profile API', () => {
     await expect(getMarketplaceRequests({ estado: 'RECHAZADA', page: 1, pageSize: 10 }))
       .resolves.toEqual(response)
     await expect(getMarketplaceRequest('request/1')).resolves.toEqual(detail)
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
-      '/api/v1/marketplace/requests?page=1&page_size=10&estado=RECHAZADA',
-      { credentials: 'include' },
-    )
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/marketplace/requests/request%2F1',
-      { credentials: 'include' },
-    )
+    const [listRequest, detailsRequest] = fetchMock.mock.calls.map(([request]) => request as Request)
+    const listUrl = new URL(listRequest!.url)
+    expect(listUrl.pathname).toBe('/api/v1/marketplace/requests')
+    expect(Object.fromEntries(listUrl.searchParams)).toEqual({ page: '1', page_size: '10', estado: 'RECHAZADA' })
+    expect(listRequest!.credentials).toBe('include')
+    expect(new URL(detailsRequest!.url).pathname).toBe('/api/v1/marketplace/requests/request%2F1')
+    expect(detailsRequest!.credentials).toBe('include')
   })
 })
 
