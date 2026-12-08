@@ -350,8 +350,15 @@ test.describe('PROD-17 barrido multi-perfil', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     const problems = await watch(page)
     const overflow = async (route: string) => {
-      const width = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-      expect(width, `${route} desborda ${width}px en móvil`).toBeLessThanOrEqual(1)
+      const { width, culpables } = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth - window.innerWidth,
+        // Elementos cuyo borde derecho sale de la pantalla: nombra al culpable si hay desborde.
+        culpables: [...document.querySelectorAll('body *')]
+          .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+          .slice(0, 5)
+          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)}`),
+      }))
+      expect(width, `${route} desborda ${width}px en móvil: ${culpables.join(' | ')}`).toBeLessThanOrEqual(1)
     }
     for (const route of ['/', '/planes', '/login']) {
       await visit(page, route, 'body')

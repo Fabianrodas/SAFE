@@ -23,10 +23,11 @@ function Celda({ celda, orden, onSeleccionar }: { celda: SemaforoCelda; orden: n
   const contenido = (
     <>
       <Icono className="h-4 w-4" aria-hidden="true" strokeWidth={2.4} />
-      {/* Etiqueta flotante al pasar o enfocar; el valor también está en la lista de abajo. */}
+      {/* Etiqueta flotante al pasar o enfocar; el valor también está en la lista de abajo.
+          Oculta con display (no solo opacidad) para que no ensanche la página en móvil. */}
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-max max-w-[220px] -translate-x-1/2 translate-y-1 rounded-md bg-ink-900 px-2 py-1 text-[12px] text-card opacity-0 transition-[opacity,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-strong)] group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
+        className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden w-max max-w-[220px] -translate-x-1/2 rounded-md bg-ink-900 px-2 py-1 text-[12px] text-card group-hover:block group-focus-visible:block"
       >
         {celda.nombre} · {celda.valorFormateado}
       </span>
