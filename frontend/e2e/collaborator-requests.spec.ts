@@ -63,6 +63,15 @@ test('requests stay private before release and the owned deep link survives refr
     (response) => response.url().endsWith(`/api/v1/collaborators/me/requests/${pendingRequestId}`),
   )
   const legacyPendingCard = pendingList.locator('article').filter({ hasText: '09:30' })
+  // El panel muestra 3 pendientes por página, las más recientes primero. En la suite completa otros
+  // specs crean solicitudes para el mismo colaborador y la de las 09:30 puede quedar en otra página.
+  const nextPage = pendingList.getByRole('button', { name: 'Ir a la página siguiente' })
+  await expect(pendingList.locator('article').first()).toBeVisible()
+  for (let step = 0; step < 10 && (await legacyPendingCard.count()) === 0; step += 1) {
+    // Sin paginador (una sola página) o en la última página no hay más dónde buscar.
+    if ((await nextPage.count()) === 0 || (await nextPage.isDisabled())) break
+    await nextPage.click()
+  }
   await legacyPendingCard.getByRole('button', { name: 'Ver detalles' }).click()
   expect((await pendingDetail).status()).toBe(200)
   await expect(page.getByRole('dialog')).toContainText('Browser SAFE S6-07 pendiente')

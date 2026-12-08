@@ -44,7 +44,7 @@ test('profile loads from the backend, retries a failed save, and persists after 
   await expect(names).toHaveValue('Browser Ada')
   await expect(page.getByLabel('Correo electrónico')).toBeDisabled()
   await expect(page.getByText('Hoja de vida recibida en tu postulación')).toBeVisible()
-  expect(await page.getByText('Foreign Profile').count()).toBe(0)
+  await expect(page.getByText('Foreign Profile')).toHaveCount(0)
 
   await names.fill('Browser Ada Actualizada')
   await page.getByLabel('Número de licencia').fill('PRIVATE-E2E-LICENSE')
@@ -71,7 +71,7 @@ test('profile loads from the backend, retries a failed save, and persists after 
   await expect(page).toHaveURL(/\/app\/perfil$/)
   await expect(page.getByRole('heading', { name: 'Browser Ada Actualizada Lovelace' })).toBeVisible()
   await expect(page.getByText('Cargada (privada)')).toBeVisible()
-  expect(await page.locator('a[href*="e2e-only-key"]').count()).toBe(0)
+  await expect(page.locator('a[href*="e2e-only-key"]')).toHaveCount(0)
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Browser Ada Actualizada Lovelace' })).toBeVisible()
@@ -97,8 +97,10 @@ test('profile loads from the backend, retries a failed save, and persists after 
   expect(profile).not.toHaveProperty('cv_url')
   expect(profile).not.toHaveProperty('archivo_credencial_url')
   await page.getByRole('button', { name: 'Vista previa' }).click()
+  // «Tributario · Principal» también está en /app/perfil: esperar la URL evita revisar la pantalla anterior.
+  await expect(page).toHaveURL(/\/app\/perfil\/vista-previa$/)
   await expect(page.getByText('Tributario · Principal')).toBeVisible()
-  expect(await page.getByText('PRIVATE-E2E-LICENSE').count()).toBe(0)
-  expect(await page.getByText('PRIVATE-E2E-ISSUER').count()).toBe(0)
+  await expect(page.getByText('PRIVATE-E2E-LICENSE')).toHaveCount(0)
+  await expect(page.getByText('PRIVATE-E2E-ISSUER')).toHaveCount(0)
   expect(pageErrors).toEqual([])
 })
