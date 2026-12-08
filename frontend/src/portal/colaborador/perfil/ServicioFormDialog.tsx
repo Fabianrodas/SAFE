@@ -183,6 +183,8 @@ export function ServicioFormDialog({
         if (document.querySelector('[aria-modal="true"]')) return
         // Tras guardar, la lista cambió: el foco va al encabezado sin depender de si el botón
         // que abrió el diálogo ya se rehabilitó (antes variaba según la velocidad del equipo).
+        // Se lee el valor vigente al cerrar a propósito: el editor lo marca justo antes de cerrar.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         if (enfocarRespaldoAlCerrar?.current && focoDeRespaldo) {
           focoDeRespaldo.focus()
           return
