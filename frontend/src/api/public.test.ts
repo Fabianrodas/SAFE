@@ -22,7 +22,6 @@ import {
   getMyTutorials,
   getMyCollaboratorTutorials,
   getMyFinancialInputSchema,
-  getMyFinancialDrafts,
   getCompanyFinancialDraft,
   getMyFinancialRecords,
   getCompanyFinancialRecord,
@@ -48,7 +47,6 @@ import {
   logoutAccount,
   registerAccount,
   registerCompany,
-  getAccount,
   getAccountPreferences,
   updateAccount,
   updateAccountPreferences,
@@ -1465,7 +1463,7 @@ describe('financial input schema API', () => {
 })
 
 describe('financial drafts API', () => {
-  it('loads persisted drafts and fetches a draft for direct edit routes', async () => {
+  it('fetches a draft for direct edit routes', async () => {
     const draft = {
       id: 'draft-1', empresa_id: 'company-1', periodo: '2026-08-01', version: 1,
       estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00',
@@ -1474,15 +1472,12 @@ describe('financial drafts API', () => {
     }
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify([draft]), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(draft), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(getMyFinancialDrafts()).resolves.toEqual([draft])
     await expect(getCompanyFinancialDraft('company-1', 'draft-1')).resolves.toEqual(draft)
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/me/financial-drafts', { credentials: 'include' })
     expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
+      1,
       '/api/v1/companies/company-1/financial-drafts/draft-1',
       { credentials: 'include' },
     )
@@ -1926,22 +1921,19 @@ describe('public SAFE API client', () => {
     const account = { email: 'ana@example.org', nombres: 'Ana' }
     const preferences = { notificaciones_correo: false }
     const getSpy = vi.spyOn(apiClient, 'GET')
-      .mockResolvedValueOnce({ data: account, response: new Response(JSON.stringify(account), { status: 200 }) } as never)
       .mockResolvedValueOnce({ data: preferences, response: new Response(JSON.stringify(preferences), { status: 200 }) } as never)
     const patchSpy = vi.spyOn(apiClient, 'PATCH')
       .mockResolvedValueOnce({ data: account, response: new Response(JSON.stringify(account), { status: 200 }) } as never)
       .mockResolvedValueOnce({ data: preferences, response: new Response(JSON.stringify(preferences), { status: 200 }) } as never)
 
-    await expect(getAccount()).resolves.toEqual(account)
     await expect(updateAccount({ email: 'ana@example.org', nombres: 'Ana' })).resolves.toEqual(account)
     await expect(getAccountPreferences()).resolves.toEqual(preferences)
     await expect(updateAccountPreferences({ notificaciones_correo: false })).resolves.toEqual(preferences)
 
-    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/account')
     expect(patchSpy).toHaveBeenNthCalledWith(1, '/api/v1/account', {
       body: { nombres: 'Ana', correo: 'ana@example.org' },
     })
-    expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v1/account/preferences')
+    expect(getSpy).toHaveBeenNthCalledWith(1, '/api/v1/account/preferences')
     expect(patchSpy).toHaveBeenNthCalledWith(2, '/api/v1/account/preferences', {
       body: { notificaciones_correo: false },
     })

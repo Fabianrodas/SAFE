@@ -1537,18 +1537,9 @@ export type SaveFinancialDraft = {
   sin_actividad?: boolean
 }
 
-let financialDraftListRequest: Promise<FinancialDraftRecord[]> | null = null
 let financialRecordListRequest: Promise<FinancialDraftRecord[]> | null = null
 const financialDraftRequests = new Map<string, Promise<FinancialDraftRecord>>()
 const financialRecordHistoryRequests = new Map<string, Promise<FinancialRecordVersion[]>>()
-
-export function getMyFinancialDrafts(): Promise<FinancialDraftRecord[]> {
-  if (!financialDraftListRequest) {
-    financialDraftListRequest = request<FinancialDraftRecord[]>('/me/financial-drafts')
-      .finally(() => { financialDraftListRequest = null })
-  }
-  return financialDraftListRequest
-}
 
 export function getMyFinancialRecords(): Promise<FinancialDraftRecord[]> {
   if (!financialRecordListRequest) {
@@ -1859,10 +1850,6 @@ export type CompanyOnboardingState =
   | 'COMPLETADO'
 export type CompanyOnboardingPlanCode = 'ESENCIAL' | 'CRECIMIENTO' | 'CORPORATIVO'
 export type CompanyOnboardingSnapshot = components['schemas']['CompanyOnboardingResponse']
-
-export function getCompanyOnboarding(): Promise<CompanyOnboardingSnapshot> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/auth/onboarding'))
-}
 
 export function completeCompanyTour(): Promise<CompanyOnboardingSnapshot> {
   return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/auth/onboarding/tour-complete'))
@@ -3134,10 +3121,6 @@ export async function loginAccount(
 
 export async function logoutAccount(): Promise<void> {
   await getCompanyOpenApiResponse<void>(() => apiClient.POST('/api/v1/auth/logout'))
-}
-
-export function getAccount(): Promise<AccountResponse> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/account'))
 }
 
 export async function updateAccount(payload: AccountPatch): Promise<AccountResponse> {
