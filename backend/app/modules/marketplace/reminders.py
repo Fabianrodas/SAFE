@@ -57,11 +57,12 @@ async def send_due_appointment_reminders(session: AsyncSession, now: datetime) -
     for row in rows.all():
         when = _local_start(row["fecha_inicio"], row["zona_horaria"])
         request_id = row["solicitud_contacto_id"]
+        dedupe_key = f"appointment:{row['cita_id']}:reminder:{row['fecha_inicio'].isoformat()}"
         await create_company_notification(
             session,
             company_id=row["empresa_id"],
             user_id=row["company_user_id"],
-            dedupe_key=f"appointment:{row['cita_id']}:reminder:{row['fecha_inicio'].isoformat()}",
+            dedupe_key=dedupe_key,
             tipo="APPOINTMENT_REMINDER",
             title="Tu cita es pronto",
             message=f"Tu cita de {row['servicio']} con {row['profesional']} es el {when}.",
@@ -75,6 +76,7 @@ async def send_due_appointment_reminders(session: AsyncSession, now: datetime) -
             message=f"Tu cita de {row['servicio']} con {row['empresa']} es el {when}.",
             priority="ALTA",
             destination=f"/app/solicitudes/{request_id}",
+            dedupe_key=dedupe_key,
         )
         await session.execute(_MARK_SENT, {"id": row["cita_id"]})
         sent += 1

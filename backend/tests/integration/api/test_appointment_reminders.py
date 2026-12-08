@@ -70,3 +70,10 @@ async def test_reminder_reaches_both_parties_once_and_again_after_reschedule(
     await session.commit()
     assert await _count(session, "notificacion_empresa", request_id) == 2
     assert await _count(session, "notificacion_colaborador", request_id) == 2
+
+    # Volver a un horario ya avisado no repite el aviso a ninguna de las partes.
+    await session.execute(move, {"start": now + timedelta(hours=3), "id": appointment_id})
+    await send_due_appointment_reminders(session, now)
+    await session.commit()
+    assert await _count(session, "notificacion_empresa", request_id) == 2
+    assert await _count(session, "notificacion_colaborador", request_id) == 2

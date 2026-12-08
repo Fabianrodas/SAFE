@@ -85,9 +85,12 @@ _MARK_READ = text(
 )
 _CREATE_NOTIFICATION = text(
     "INSERT INTO public.notificacion_colaborador "
-    "(colaborador_id,tipo,titulo,mensaje,prioridad,canal,estado_envio,sent_at,enlace_destino) "
+    "(colaborador_id,tipo,titulo,mensaje,prioridad,canal,estado_envio,sent_at,enlace_destino,"
+    "dedupe_key) "
     "VALUES (:collaborator_id,:category,:title,:message,:priority,'INTERNO','ENVIADO',"
-    "clock_timestamp(),:link) RETURNING notificacion_colaborador_id"
+    "clock_timestamp(),:link,:dedupe_key) "
+    "ON CONFLICT (colaborador_id,dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING "
+    "RETURNING notificacion_colaborador_id"
 )
 _GET_DELIVERY_PREFERENCE = text(
     "SELECT COALESCE(preference.correo_activo,:default_email) AS correo_activo,"
@@ -231,6 +234,7 @@ async def create_collaborator_notification(
     message: str,
     priority: str,
     destination: str,
+    dedupe_key: str | None = None,
 ) -> None:
     """Persist an in-app notification and eligible email job in the same transaction."""
     notification_id = await session.scalar(
@@ -242,6 +246,7 @@ async def create_collaborator_notification(
             "message": message,
             "priority": priority,
             "link": destination,
+            "dedupe_key": dedupe_key,
         },
     )
     if notification_id is None:
