@@ -5,9 +5,9 @@ from email.message import EmailMessage
 import pytest
 from pydantic import ValidationError
 
+from app.core import email as email_module
 from app.core.config import Settings
-from app.modules.identity import email as email_module
-from app.modules.identity.email import LocalFileEmailAdapter, SmtpEmailAdapter, build_email_adapter
+from app.core.email import LocalFileEmailAdapter, SmtpEmailAdapter, build_email_adapter
 
 SMTP = {
     "email_backend": "smtp",

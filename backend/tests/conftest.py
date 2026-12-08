@@ -48,9 +48,14 @@ def test_database_url(settings: Settings) -> str:
     return settings.test_database_url
 
 
-def alembic_config(url: str) -> Config:
-    """Alembic siempre corre sincrónico, con la forma psycopg de la URL."""
+def alembic_config(url: str, *, allow_data_loss: bool = True) -> Config:
+    """Alembic siempre corre sincrónico, con la forma psycopg de la URL.
+
+    La base de pruebas acumula filas de toda la sesión; los downgrades de prueba aceptan
+    perderlas salvo cuando la prueba verifica justamente esa guarda.
+    """
     config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.attributes["allow_data_loss"] = allow_data_loss
     config.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
     config.set_main_option("sqlalchemy.url", to_sync_url(url))
     return config

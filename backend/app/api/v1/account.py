@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.v1.auth import require_authenticated_session, require_current_session
 from app.core.audit import record_system_log
 from app.core.csrf import require_csrf_token
+from app.core.email import EmailAdapter
 from app.core.errors import ConflictError, ForbiddenError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.exports.account import build_account_export
@@ -29,7 +30,6 @@ from app.modules.identity.deletion_requests import (
     create_deletion_request,
     read_own_deletion_request,
 )
-from app.modules.identity.email import EmailAdapter
 from app.modules.identity.recovery import change_password
 from app.modules.identity.registration import is_duplicate_email_violation
 from app.modules.identity.schemas import (

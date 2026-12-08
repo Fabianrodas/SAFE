@@ -6,10 +6,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
-from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
-from app.modules.collaborators.notifications import create_collaborator_notification
 from app.modules.marketplace.company_requests import _company_scope
 from app.modules.marketplace.schemas import MarketplaceCompanyReview, MarketplaceCompanyReviewCreate
+from app.modules.notifications.collaborator import create_collaborator_notification
+from app.modules.notifications.collaborator_schemas import CollaboratorNotificationCategory
 
 
 async def create_company_marketplace_review(

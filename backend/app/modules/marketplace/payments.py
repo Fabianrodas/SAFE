@@ -12,14 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.modules.billing.payment_gateway import MockPaymentGateway, mock_payments_enabled
-from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
-from app.modules.collaborators.notifications import create_collaborator_notification
 from app.modules.marketplace.availability import lock_marketplace_date
 from app.modules.marketplace.schemas import (
     MarketplacePaymentStatusResponse,
     MarketplacePaymentSummary,
 )
 from app.modules.marketplace.search import _require_marketplace_access
+from app.modules.notifications.collaborator import create_collaborator_notification
+from app.modules.notifications.collaborator_schemas import CollaboratorNotificationCategory
 
 MARKETPLACE_COMMISSION_RATE = Decimal("0.00")
 _USD_CENT = Decimal("0.01")
@@ -560,9 +560,7 @@ async def simulate_marketplace_payment_event(
     signature = gateway.sign_webhook(raw_body)
     if not gateway.verify_webhook(raw_body, signature):
         raise UnprocessableError("PAYMENT_SIGNATURE_INVALID", "La firma mock no es válida.")
-    from app.modules.billing.payment_checkout import apply_mock_webhook
-
-    await apply_mock_webhook(
+    await apply_marketplace_mock_webhook(
         session,
         event_id=event["event_id"],
         event_type=event_type,

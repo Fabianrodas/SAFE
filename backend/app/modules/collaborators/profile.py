@@ -2,7 +2,7 @@
 
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import column, func, table, text, update
@@ -137,6 +137,11 @@ async def _require_own_profile(
             "El perfil de colaborador no está disponible para esta cuenta.",
         )
     return dict(row)
+
+
+async def own_collaborator_id(session: AsyncSession, user_id: UUID) -> UUID:
+    """Id del colaborador de la cuenta; falla igual que el resto del perfil propio."""
+    return cast(UUID, (await _require_own_profile(session, user_id))["id"])
 
 
 async def get_own_collaborator_profile(

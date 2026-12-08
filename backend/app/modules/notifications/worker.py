@@ -12,8 +12,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
+from app.core.email import EmailAdapter, build_email_adapter
 from app.db.session import create_db_engine, create_session_factory
-from app.modules.identity.email import EmailAdapter, build_email_adapter
 from app.modules.notifications.digests import (
     DIGEST_EVENT,
     deliver_digest,

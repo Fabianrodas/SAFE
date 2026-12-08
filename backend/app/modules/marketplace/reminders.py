@@ -11,8 +11,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
-from app.modules.collaborators.notifications import create_collaborator_notification
+from app.modules.notifications.collaborator import create_collaborator_notification
+from app.modules.notifications.collaborator_schemas import CollaboratorNotificationCategory
 from app.modules.notifications.events import create_company_notification
 
 REMINDER_WINDOW = timedelta(hours=24)

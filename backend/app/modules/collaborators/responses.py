@@ -20,7 +20,7 @@ from app.modules.marketplace.availability import (
     lock_marketplace_date,
 )
 from app.modules.marketplace.refunds import refund_safe_mock_marketplace_payment
-from app.modules.notifications.events import RequestEvent, notify_request_event
+from app.modules.marketplace.request_events import RequestEvent, notify_request_event
 
 
 def _not_actionable() -> ConflictError:

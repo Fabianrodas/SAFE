@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from app.api.v1.auth import require_current_session
 from app.core.authorization import AdminAccess, require_admin_permissions
 from app.core.csrf import require_csrf_token
+from app.core.email import LocalFileEmailAdapter
 from app.core.errors import (
     BadRequestError,
     ForbiddenError,
@@ -166,7 +167,6 @@ from app.modules.identity.deletion_requests import (
     list_deletion_requests,
     resolve_deletion_request,
 )
-from app.modules.identity.email import LocalFileEmailAdapter
 from app.modules.identity.schemas import MfaCodeRequest
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.professional_applications.files import PrivateObjectStorage

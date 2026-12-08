@@ -1,6 +1,6 @@
 """Validaciones conservadoras para RUC ecuatoriano y catálogos de onboarding."""
 
-from app.modules.companies.catalogs import validate_ruc_format
+from app.core.ruc import validate_ruc_format
 
 
 def test_accepts_thirteen_digits_with_primary_establishment_suffix() -> None:

@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from app.core.config import Settings
-from app.modules.identity.email import LocalFileEmailAdapter
+from app.core.email import LocalFileEmailAdapter
 
 
 @pytest.mark.asyncio

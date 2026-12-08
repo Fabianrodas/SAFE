@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import record_change
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.admin.communication_schemas import AdminCommunicationWrite
-from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
-from app.modules.collaborators.notifications import create_collaborator_notification
+from app.modules.notifications.collaborator import create_collaborator_notification
+from app.modules.notifications.collaborator_schemas import CollaboratorNotificationCategory
 from app.modules.notifications.events import create_company_notification
 
 _TABLE = "comunicado"

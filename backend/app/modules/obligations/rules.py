@@ -10,7 +10,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Any
 
-from app.modules.companies.catalogs import validate_ruc_format
+from app.core.ruc import validate_ruc_format
 
 _PARAMETER_REFERENCE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
 

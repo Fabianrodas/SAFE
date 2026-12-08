@@ -12,8 +12,6 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableError
-from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
-from app.modules.collaborators.notifications import create_collaborator_notification
 from app.modules.marketplace.availability import lock_marketplace_date
 from app.modules.marketplace.profiles import (
     _public_profile_row,
@@ -24,6 +22,8 @@ from app.modules.marketplace.schemas import (
     MarketplaceReservationResponse,
 )
 from app.modules.marketplace.search import _require_marketplace_access
+from app.modules.notifications.collaborator import create_collaborator_notification
+from app.modules.notifications.collaborator_schemas import CollaboratorNotificationCategory
 
 RESERVATION_HOLD_MINUTES = 10
 

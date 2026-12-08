@@ -39,7 +39,8 @@ async def test_seeded_collaborator_inbox_loads_with_real_categories(
 ) -> None:
     """La bandeja del colaborador demo respondía 500 por avisos sembrados con tipo='DEMO'."""
     from app.core.config import Settings
-    from app.modules.collaborators.notifications import list_own_notifications
+    from app.modules.collaborators.profile import own_collaborator_id
+    from app.modules.notifications.collaborator import list_own_notifications
     from scripts.seed_demo import seed
 
     settings = Settings(
@@ -50,7 +51,9 @@ async def test_seeded_collaborator_inbox_loads_with_real_categories(
         collaborator_user = await db_session.scalar(
             text("SELECT usuario_id FROM public.usuario WHERE correo='colaborador@safe.ec'")
         )
-        inbox = await list_own_notifications(db_session, collaborator_user)
+        inbox = await list_own_notifications(
+            db_session, await own_collaborator_id(db_session, collaborator_user)
+        )
         assert {item.tipo for item in inbox.items} == {
             "NEW_REQUEST",
             "APPOINTMENT_REMINDER",

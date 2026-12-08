@@ -14,12 +14,14 @@ from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.billing.payment_checkout import (
     apply_mock_webhook,
     list_user_payments,
+    payment_type,
     require_valid_mock_signature,
     start_checkout,
 )
 from app.modules.billing.payment_gateway import mock_payments_enabled
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.marketplace.payments import (
+    apply_marketplace_mock_webhook,
     marketplace_mock_checkout_enabled,
     simulate_marketplace_payment_event,
 )
@@ -133,7 +135,12 @@ async def post_payment_webhook(
         raise UnprocessableError(
             "PAYMENT_EVENT_INVALID", "El evento de pago no es válido."
         ) from error
-    duplicate = await apply_mock_webhook(
+    apply = (
+        apply_marketplace_mock_webhook
+        if await payment_type(uow.session, event.payment_id) == "CONTACTO_PROFESIONAL"
+        else apply_mock_webhook
+    )
+    duplicate = await apply(
         uow.session,
         event_id=event.event_id,
         event_type=event.type,

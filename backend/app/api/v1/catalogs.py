@@ -6,11 +6,9 @@ from fastapi import APIRouter, Depends, status
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
+from app.core.ruc import validate_ruc_format
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
-from app.modules.companies.catalogs import (
-    get_company_onboarding_catalogs,
-    validate_ruc_format,
-)
+from app.modules.companies.catalogs import get_company_onboarding_catalogs
 from app.modules.companies.schemas import (
     CompanyOnboardingCatalogResponse,
     RucFormatValidationRequest,

@@ -893,10 +893,13 @@ def test_running_alembic_in_process_does_not_silence_application_logging(
     assert app_logger.disabled is False
 
 
-def test_destructive_downgrade_refuses_while_its_table_holds_rows(
+_GUARD_ROW_COUNT = "SELECT count(*) FROM public.outbox_event WHERE idempotency_key='guard-test'"
+
+
+def test_destructive_downgrade_refuses_while_data_would_be_lost(
     migrated_database: str, sync_connection: Connection
 ) -> None:
-    config = alembic_config(migrated_database)
+    config = alembic_config(migrated_database, allow_data_loss=False)
     sync_connection.execute(
         text(
             "INSERT INTO public.outbox_event "
@@ -906,10 +909,13 @@ def test_destructive_downgrade_refuses_while_its_table_holds_rows(
     )
     sync_connection.commit()
 
-    with pytest.raises(RuntimeError, match="public.outbox_event has data"):
+    # La base es de toda la sesión: puede saltar antes otra guarda; basta con que una frene.
+    with pytest.raises(RuntimeError, match="Cannot downgrade: public"):
         command.downgrade(config, "0032_collab_response_window_idx")
     sync_connection.rollback()
-    assert scalar(sync_connection, "SELECT count(*) FROM public.outbox_event") == 1
+    assert scalar(sync_connection, _GUARD_ROW_COUNT) == 1
 
-    sync_connection.execute(text("DELETE FROM public.outbox_event"))
+    sync_connection.execute(
+        text("DELETE FROM public.outbox_event WHERE idempotency_key='guard-test'")
+    )
     sync_connection.commit()

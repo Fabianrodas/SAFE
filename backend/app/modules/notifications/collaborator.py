@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.errors import NotFoundError
-from app.modules.collaborators.notification_schemas import (
+from app.modules.notifications.collaborator_schemas import (
     CollaboratorNotification,
     CollaboratorNotificationCategory,
     CollaboratorNotificationFrequency,
@@ -17,7 +17,6 @@ from app.modules.collaborators.notification_schemas import (
     CollaboratorNotificationReadResponse,
     CollaboratorNotificationsResponse,
 )
-from app.modules.collaborators.profile import get_own_collaborator_profile
 from app.modules.notifications.outbox import enqueue_outbox_event
 
 _DEFAULTS: tuple[CollaboratorNotificationPreference, ...] = (
@@ -104,10 +103,9 @@ _GET_DELIVERY_PREFERENCE = text(
 
 
 async def get_own_notification_preferences(
-    session: AsyncSession, user_id: UUID
+    session: AsyncSession, collaborator_id: UUID
 ) -> CollaboratorNotificationPreferencesResponse:
-    profile = await get_own_collaborator_profile(session, user_id)
-    stored_rows = (await session.execute(_READ_PREFERENCES, {"id": profile.id})).mappings()
+    stored_rows = (await session.execute(_READ_PREFERENCES, {"id": collaborator_id})).mappings()
     stored = {
         row["categoria"]: CollaboratorNotificationPreference(
             categoria=row["categoria"],
@@ -123,18 +121,17 @@ async def get_own_notification_preferences(
 
 async def update_own_notification_preference(
     session: AsyncSession,
-    user_id: UUID,
+    collaborator_id: UUID,
     category: CollaboratorNotificationCategory,
     payload: CollaboratorNotificationPreferencePatch,
 ) -> CollaboratorNotificationPreference:
-    profile = await get_own_collaborator_profile(session, user_id)
     default = next(item for item in _DEFAULTS if item.categoria == category)
     row = (
         (
             await session.execute(
                 _UPSERT_PREFERENCE,
                 {
-                    "id": profile.id,
+                    "id": collaborator_id,
                     "category": category.value,
                     "email": payload.correo_activo
                     if payload.correo_activo is not None
@@ -160,16 +157,15 @@ async def update_own_notification_preference(
 
 
 async def list_own_notifications(
-    session: AsyncSession, user_id: UUID, limit: int = 50, cursor: str | None = None
+    session: AsyncSession, collaborator_id: UUID, limit: int = 50, cursor: str | None = None
 ) -> CollaboratorNotificationsResponse:
-    profile = await get_own_collaborator_profile(session, user_id)
     cursor_at, cursor_id = decode_cursor(cursor) if cursor else (None, None)
     rows = list(
         (
             await session.execute(
                 _LIST_INBOX,
                 {
-                    "id": profile.id,
+                    "id": collaborator_id,
                     "limit": limit + 1,
                     "cursor_at": cursor_at,
                     "cursor_id": cursor_id,
@@ -178,7 +174,7 @@ async def list_own_notifications(
         ).mappings()
     )
     page = rows[:limit]
-    unread = await session.scalar(_COUNT_UNREAD, {"id": profile.id})
+    unread = await session.scalar(_COUNT_UNREAD, {"id": collaborator_id})
     return CollaboratorNotificationsResponse(
         items=[
             CollaboratorNotification(
@@ -203,14 +199,13 @@ async def list_own_notifications(
 
 
 async def mark_own_notification_read(
-    session: AsyncSession, user_id: UUID, notification_id: UUID
+    session: AsyncSession, collaborator_id: UUID, notification_id: UUID
 ) -> CollaboratorNotificationReadResponse:
-    profile = await get_own_collaborator_profile(session, user_id)
     row = (
         (
             await session.execute(
                 _MARK_READ,
-                {"collaborator_id": profile.id, "notification_id": notification_id},
+                {"collaborator_id": collaborator_id, "notification_id": notification_id},
             )
         )
         .mappings()

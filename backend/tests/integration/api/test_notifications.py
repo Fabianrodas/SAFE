@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
-from app.modules.identity.email import LocalFileEmailAdapter
+from app.core.email import LocalFileEmailAdapter
 from app.modules.notifications.outbox import OutboxEvent, enqueue_outbox_event, run_outbox_once
 from app.modules.notifications.service import ecuador_today, process_reminders
 from app.modules.notifications.worker import (

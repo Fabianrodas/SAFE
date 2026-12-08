@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_change
 from app.core.config import Settings
+from app.core.email import EmailAdapter
 from app.core.errors import (
     BadRequestError,
     ConflictError,
@@ -21,7 +22,6 @@ from app.core.errors import (
     ServiceUnavailableError,
     UnauthenticatedError,
 )
-from app.modules.identity.email import EmailAdapter
 from app.modules.identity.registration import is_duplicate_email_violation
 from app.modules.identity.schemas import (
     AccountPatchRequest,

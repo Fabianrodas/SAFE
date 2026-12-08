@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.marketplace.refunds import refund_safe_mock_marketplace_payment
+from app.modules.marketplace.request_events import RequestEvent, notify_request_event
 from app.modules.marketplace.reservations import _active_company_id
 from app.modules.marketplace.schemas import (
     MarketplaceCompanyRequest,
@@ -25,7 +26,6 @@ from app.modules.marketplace.schemas import (
     MarketplaceRescheduleProposal,
 )
 from app.modules.marketplace.search import _require_marketplace_access
-from app.modules.notifications.events import RequestEvent, notify_request_event
 
 _CONTACT_RELEASE_STATES = ("CONTACTO_LIBERADO", "FINALIZADA")
 

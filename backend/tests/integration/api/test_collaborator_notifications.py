@@ -11,9 +11,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
-from app.modules.collaborators.notification_schemas import CollaboratorNotificationCategory
-from app.modules.collaborators.notifications import create_collaborator_notification
-from app.modules.identity.email import LocalFileEmailAdapter
+from app.core.email import LocalFileEmailAdapter
+from app.modules.notifications.collaborator import create_collaborator_notification
+from app.modules.notifications.collaborator_schemas import CollaboratorNotificationCategory
 from app.modules.notifications.outbox import OutboxEvent, run_outbox_once
 from app.modules.notifications.worker import _deliver_collaborator_notification_email
 from tests.conftest import api_client

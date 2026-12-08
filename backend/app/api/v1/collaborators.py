@@ -10,22 +10,9 @@ from app.core.csrf import require_csrf_token
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.collaborators.dashboard import get_own_collaborator_dashboard
 from app.modules.collaborators.dashboard_schemas import CollaboratorDashboardResponse
-from app.modules.collaborators.notification_schemas import (
-    CollaboratorNotificationCategory,
-    CollaboratorNotificationPreference,
-    CollaboratorNotificationPreferencePatch,
-    CollaboratorNotificationPreferencesResponse,
-    CollaboratorNotificationReadResponse,
-    CollaboratorNotificationsResponse,
-)
-from app.modules.collaborators.notifications import (
-    get_own_notification_preferences,
-    list_own_notifications,
-    mark_own_notification_read,
-    update_own_notification_preference,
-)
 from app.modules.collaborators.profile import (
     get_own_collaborator_profile,
+    own_collaborator_id,
     update_own_collaborator_profile,
 )
 from app.modules.collaborators.request_schemas import (
@@ -69,6 +56,20 @@ from app.modules.marketplace.schemas import (
     MarketplaceRescheduleProposal,
     MarketplaceRescheduleProposalRequest,
 )
+from app.modules.notifications.collaborator import (
+    get_own_notification_preferences,
+    list_own_notifications,
+    mark_own_notification_read,
+    update_own_notification_preference,
+)
+from app.modules.notifications.collaborator_schemas import (
+    CollaboratorNotificationCategory,
+    CollaboratorNotificationPreference,
+    CollaboratorNotificationPreferencePatch,
+    CollaboratorNotificationPreferencesResponse,
+    CollaboratorNotificationReadResponse,
+    CollaboratorNotificationsResponse,
+)
 from app.modules.tutorials.catalog import list_collaborator_tutorials
 from app.modules.tutorials.schemas import TutorialResponse
 
@@ -101,7 +102,9 @@ async def get_my_profile(uow: Uow, authenticated: CurrentSession) -> Collaborato
 async def get_my_notification_preferences(
     uow: Uow, authenticated: CurrentSession
 ) -> CollaboratorNotificationPreferencesResponse:
-    return await get_own_notification_preferences(uow.session, authenticated.user_id)
+    return await get_own_notification_preferences(
+        uow.session, await own_collaborator_id(uow.session, authenticated.user_id)
+    )
 
 
 @router.patch(
@@ -116,7 +119,10 @@ async def patch_my_notification_preference(
     _csrf: CsrfProtected,
 ) -> CollaboratorNotificationPreference:
     preference = await update_own_notification_preference(
-        uow.session, authenticated.user_id, category, payload
+        uow.session,
+        await own_collaborator_id(uow.session, authenticated.user_id),
+        category,
+        payload,
     )
     await uow.commit()
     return preference
@@ -129,7 +135,9 @@ async def get_my_notifications(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
 ) -> CollaboratorNotificationsResponse:
-    return await list_own_notifications(uow.session, authenticated.user_id, limit, cursor)
+    return await list_own_notifications(
+        uow.session, await own_collaborator_id(uow.session, authenticated.user_id), limit, cursor
+    )
 
 
 @router.patch(
@@ -142,7 +150,9 @@ async def patch_my_notification_read(
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
 ) -> CollaboratorNotificationReadResponse:
-    result = await mark_own_notification_read(uow.session, authenticated.user_id, notification_id)
+    result = await mark_own_notification_read(
+        uow.session, await own_collaborator_id(uow.session, authenticated.user_id), notification_id
+    )
     await uow.commit()
     return result
 
@@ -289,6 +299,7 @@ async def post_my_reschedule_proposal(
         session_id=None,
         request_id=request_id,
         party="COLABORADOR",
+        collaborator_id=await own_collaborator_id(uow.session, authenticated.user_id),
         payload=payload,
     )
     await uow.commit()
@@ -314,6 +325,7 @@ async def post_my_reschedule_response(
         request_id=request_id,
         proposal_id=proposal_id,
         party="COLABORADOR",
+        collaborator_id=await own_collaborator_id(uow.session, authenticated.user_id),
         payload=payload,
     )
     await uow.commit()
@@ -338,6 +350,7 @@ async def post_my_reschedule_withdrawal(
         request_id=request_id,
         proposal_id=proposal_id,
         party="COLABORADOR",
+        collaborator_id=await own_collaborator_id(uow.session, authenticated.user_id),
     )
     await uow.commit()
     return proposal

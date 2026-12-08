@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 
 from app.core.csrf import issue_csrf_cookie, require_csrf_token
+from app.core.email import EmailAdapter
 from app.core.errors import (
     ConflictError,
     ForbiddenError,
@@ -20,7 +21,6 @@ from app.modules.identity.company_onboarding import (
     get_company_onboarding,
     simulate_company_checkout,
 )
-from app.modules.identity.email import EmailAdapter
 from app.modules.identity.login_throttle import LoginThrottle, account_key, ip_key
 from app.modules.identity.recovery import issue_password_reset, reset_password
 from app.modules.identity.registration import (

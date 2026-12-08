@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.modules.identity.email import EmailAdapter
+from app.core.email import EmailAdapter
 from tests.conftest import api_client
 
 

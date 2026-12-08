@@ -42,12 +42,12 @@ from app.api.v1.tour import router as tour_router
 from app.api.v1.tutorials import router as tutorials_router
 from app.core.config import Settings, get_settings
 from app.core.csrf import CSRF_HEADER
+from app.core.email import build_email_adapter
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.telemetry import Telemetry
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.billing.payment_gateway import MockPaymentGateway
-from app.modules.identity.email import build_email_adapter
 from app.modules.identity.login_throttle import LoginThrottle
 from app.modules.marketplace.lifecycle import marketplace_expiration_worker
 from app.modules.professional_applications.files import ClamAVScanner, build_object_storage

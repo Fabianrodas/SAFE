@@ -1,7 +1,7 @@
 """Bilateral appointment rescheduling for company and collaborator accounts."""
 
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any, Literal, cast
+from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -9,28 +9,33 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
-from app.modules.collaborators.profile import _require_own_profile
 from app.modules.marketplace.availability import lock_marketplace_date
 from app.modules.marketplace.company_requests import _company_scope
+from app.modules.marketplace.request_events import RequestEvent, notify_request_event
 from app.modules.marketplace.schemas import (
     MarketplaceRescheduleDecisionRequest,
     MarketplaceRescheduleProposal,
     MarketplaceRescheduleProposalRequest,
 )
-from app.modules.notifications.events import RequestEvent, notify_request_event
 
 Party = Literal["EMPRESA", "COLABORADOR"]
 
 
 async def _scope(
-    session: AsyncSession, *, user_id: UUID, session_id: UUID | None, party: Party
+    session: AsyncSession,
+    *,
+    user_id: UUID,
+    session_id: UUID | None,
+    party: Party,
+    collaborator_id: UUID | None,
 ) -> UUID:
     if party == "EMPRESA":
         if session_id is None:
             raise NotFoundError("MARKETPLACE_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
         return await _company_scope(session, user_id=user_id, session_id=session_id)
-    profile = await _require_own_profile(session, user_id)
-    return cast(UUID, profile["id"])
+    if collaborator_id is None:
+        raise NotFoundError("MARKETPLACE_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
+    return collaborator_id
 
 
 def _proposal_response(row: Any, *, viewer_user_id: UUID) -> MarketplaceRescheduleProposal:
@@ -202,9 +207,16 @@ async def create_reschedule_proposal(
     session_id: UUID | None,
     request_id: UUID,
     party: Party,
+    collaborator_id: UUID | None = None,
     payload: MarketplaceRescheduleProposalRequest,
 ) -> MarketplaceRescheduleProposal:
-    owner_id = await _scope(session, user_id=user_id, session_id=session_id, party=party)
+    owner_id = await _scope(
+        session,
+        user_id=user_id,
+        session_id=session_id,
+        party=party,
+        collaborator_id=collaborator_id,
+    )
     initial = await _request_for_party(
         session,
         request_id=request_id,
@@ -330,9 +342,16 @@ async def decide_reschedule_proposal(
     request_id: UUID,
     proposal_id: UUID,
     party: Party,
+    collaborator_id: UUID | None = None,
     payload: MarketplaceRescheduleDecisionRequest,
 ) -> MarketplaceRescheduleProposal:
-    owner_id = await _scope(session, user_id=user_id, session_id=session_id, party=party)
+    owner_id = await _scope(
+        session,
+        user_id=user_id,
+        session_id=session_id,
+        party=party,
+        collaborator_id=collaborator_id,
+    )
     initial = await _request_for_party(
         session,
         request_id=request_id,
@@ -535,8 +554,15 @@ async def withdraw_reschedule_proposal(
     request_id: UUID,
     proposal_id: UUID,
     party: Party,
+    collaborator_id: UUID | None = None,
 ) -> MarketplaceRescheduleProposal:
-    owner_id = await _scope(session, user_id=user_id, session_id=session_id, party=party)
+    owner_id = await _scope(
+        session,
+        user_id=user_id,
+        session_id=session_id,
+        party=party,
+        collaborator_id=collaborator_id,
+    )
     request = await _request_for_party(
         session,
         request_id=request_id,

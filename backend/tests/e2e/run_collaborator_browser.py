@@ -32,8 +32,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import Settings
+from app.core.ruc import validate_ruc_format
 from app.modules.admin.integrity import run_integrity_audit, summarize
-from app.modules.companies.catalogs import validate_ruc_format
 from app.modules.identity.totp import new_secret
 from app.modules.notifications.service import ecuador_today, process_reminders
 from app.modules.professional_applications.files import LocalPrivateObjectStorage
