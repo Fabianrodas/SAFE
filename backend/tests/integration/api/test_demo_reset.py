@@ -31,3 +31,31 @@ async def test_reset_runtime_data_clears_company_onboarding(
     await reset_runtime_data(db_session)
 
     assert await db_session.scalar(text("SELECT count(*) FROM public.onboarding_empresa")) == 0
+
+
+@pytest.mark.asyncio
+async def test_seeded_collaborator_inbox_loads_with_real_categories(
+    db_session: AsyncSession,
+) -> None:
+    """La bandeja del colaborador demo respondía 500 por avisos sembrados con tipo='DEMO'."""
+    from app.core.config import Settings
+    from app.modules.collaborators.notifications import list_own_notifications
+    from scripts.seed_demo import seed
+
+    settings = Settings(
+        _env_file=None, mfa_encryption_key="mfa-integration-test-key-with-32-bytes-minimum"
+    )
+    try:
+        await seed(db_session, settings)
+        collaborator_user = await db_session.scalar(
+            text("SELECT usuario_id FROM public.usuario WHERE correo='colaborador@safe.ec'")
+        )
+        inbox = await list_own_notifications(db_session, collaborator_user)
+        assert {item.tipo for item in inbox.items} == {
+            "NEW_REQUEST",
+            "APPOINTMENT_REMINDER",
+            "NEW_REVIEW",
+        }
+        assert inbox.unread_count == 3
+    finally:
+        await db_session.rollback()

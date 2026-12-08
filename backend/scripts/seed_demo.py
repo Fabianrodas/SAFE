@@ -843,7 +843,20 @@ async def seed_obligations(session: AsyncSession, company_id: UUID) -> None:
     )
     for slug, code, days_until_due, state, base, amount in rows:
         due = today + timedelta(days=days_until_due)
-        period = date(due.year, due.month, 1)
+        annual = code == "IR_SOCIEDADES"
+        # El periodo declarado y su cierre son obligatorios desde SAFE-13/14. Un mes se declara
+        # el mes siguiente; el IVA vencido corresponde al ciclo anterior al del IVA próximo, así
+        # no comparten el mismo periodo activo.
+        months_back = 2 if slug == "iva-vencido" else 1
+        month_index = due.year * 12 + due.month - 1 - months_back
+        period = (
+            date(due.year - 1, 1, 1) if annual else date(month_index // 12, month_index % 12 + 1, 1)
+        )
+        period_end = (
+            date(due.year - 1, 12, 31)
+            if annual
+            else (period.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+        )
         completed = (
             datetime.combine(today - timedelta(days=20), time(12), tzinfo=UTC)
             if state == "CUMPLIDA"
@@ -852,10 +865,12 @@ async def seed_obligations(session: AsyncSession, company_id: UUID) -> None:
         await session.execute(
             text(
                 "INSERT INTO public.obligacion_empresa "
-                "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,fecha_limite,base_calculo,"
+                "(obligacion_empresa_id,empresa_id,obligacion_id,periodo,periodo_hasta,"
+                "periodicidad_aplicada,fecha_limite,base_calculo,"
                 "monto_estimado,estado,recordatorio_activo,antelacion_dias,"
                 "fecha_cumplimiento,notas) "
-                "VALUES (:id,:company_id,:obligation_id,:period,:due,:base,:amount,:state,true,5,"
+                "VALUES (:id,:company_id,:obligation_id,:period,:period_end,:periodicity,:due,"
+                ":base,:amount,:state,true,5,"
                 ":completed,'Registro de demostración: no constituye una fecha ni cálculo "
                 "oficial del SRI.')"
             ),
@@ -864,6 +879,8 @@ async def seed_obligations(session: AsyncSession, company_id: UUID) -> None:
                 "company_id": company_id,
                 "obligation_id": obligation_ids[code],
                 "period": period,
+                "period_end": period_end,
+                "periodicity": "ANUAL" if annual else "MENSUAL",
                 "due": due,
                 "base": base,
                 "amount": amount,
@@ -1120,36 +1137,48 @@ async def seed_notifications_and_preferences(
                 "key": f"demo-company-{slug}",
             },
         )
+    # Cada aviso usa una categoría real de la bandeja: una categoría desconocida hacía fallar
+    # la lectura completa con 500 (la migración 0057 ahora lo impide en la base).
     collaborator_notifications = (
         (
             "new-request",
+            "NEW_REQUEST",
             "Nueva solicitud de servicio",
             "Café Sierra Norte solicita un diagnóstico financiero.",
+            "/app/solicitudes",
         ),
         (
             "appointment",
+            "APPOINTMENT_REMINDER",
             "Sesión confirmada",
             "Tienes una sesión virtual agendada con Café Sierra Norte.",
+            "/app/solicitudes",
         ),
-        ("review", "Nueva reseña", "Una empresa publicó una reseña sobre un servicio completado."),
+        (
+            "review",
+            "NEW_REVIEW",
+            "Nueva reseña",
+            "Una empresa publicó una reseña sobre un servicio completado.",
+            "/app/perfil/resenas",
+        ),
     )
-    for slug, title, message in collaborator_notifications:
+    for slug, category, title, message, link in collaborator_notifications:
         await session.execute(
             text(
                 "INSERT INTO public.notificacion_colaborador "
                 "(notificacion_colaborador_id,colaborador_id,tipo,titulo,mensaje,prioridad,canal,"
                 "estado_envio,leida,enlace_destino,sent_at) "
                 "VALUES (:id,:collaborator_id,:type,:title,:message,'NORMAL',"
-                "'INTERNO','ENVIADA',false,"
+                "'INTERNO','ENVIADO',false,"
                 ":link,clock_timestamp())"
             ),
             {
                 "id": stable_id(f"notification:collaborator:{slug}"),
                 "collaborator_id": collaborator_id,
-                "type": "DEMO",
+                "type": category,
                 "title": title,
                 "message": message,
-                "link": "/app/solicitudes",
+                "link": link,
             },
         )
 

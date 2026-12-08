@@ -136,8 +136,9 @@ def test_upgrade_head_preserves_integrity_objects(sync_connection: Connection) -
     # The complete migration history adds 66 checks over the imported baseline;
     # 0049 covers profile retirement, 0050 amount traceability, 0051 simulation
     # snapshots, 0052 contact-request idempotency, 0053 cash-ledger values, 0054
-    # requires a recipient for notices without a company and 0056 adds communication rules.
-    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 87
+    # requires a recipient for notices without a company, 0056 adds communication rules
+    # and 0057 limits collaborator notices to known categories.
+    assert count_constraints(sync_connection, "c") == BASELINE_CHECK_CONSTRAINTS + 88
     assert set(
         sync_connection.execute(
             text(
