@@ -44,9 +44,9 @@ Decisiones del usuario: construir los avisos de Administración, el recordatorio
 
 Desplegar con `deploy/compose.yaml` y confirmar con `curl -I https://<host>/` que la cabecera `Content-Security-Policy` incluye `frame-src ... https://www.youtube-nocookie.com https://player.vimeo.com`, y reproducir un tutorial de YouTube y otro de Vimeo en el portal. Requiere la infraestructura del equipo.
 
-### Q2. Reducir el bundle inicial (aviso de chunk > 500 kB)
+### ~~Q2. Reducir el bundle inicial~~ (hecho)
 
-Diagnóstico medido: el chunk de entrada pesa 655 kB minificado y su mayor parte es `motion` (`motion-dom` + `framer-motion`, ~436 kB sin minificar) porque 23 archivos usan `motion.*` completo. Arreglo propuesto: envolver la app en `<LazyMotion features={domAnimation}>` y cambiar `motion.` por `m.` (revisar si algún uso necesita `domMax` por `layout`/`drag`); verificar visualmente las animaciones del landing y del portal.
+`motion.*` → `m.*` en 21 archivos con `<LazyMotion strict>` en `main.tsx` y `domMax` (por `layout`/`layoutId`) cargado aparte (`src/lib/motion-features.ts`); React y React Router en su propio chunk (`manualChunks`). Resultado: chunk de la app 365 kB + framework 182 kB (antes un solo chunk de 655 kB) y sin aviso de tamaño; `motion-dom` en la entrada bajó de ~385 kB a ~80 kB sin minificar. Animaciones verificadas en navegador (dashboard, pestañas de rango con `layoutId`, ayudas con `AnimatePresence`); Vitest 725/725.
 
 ### Q3. Higiene
 
