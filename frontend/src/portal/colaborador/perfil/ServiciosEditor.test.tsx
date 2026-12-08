@@ -64,6 +64,31 @@ describe('ServiciosEditor backend integration', () => {
     expect(calls[0][1]).toMatch(/^[0-9a-f-]{36}$/)
   })
 
+  it('tras guardar devuelve el foco al encabezado Servicios aunque el botón de apertura ya esté habilitado', async () => {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByText('Servicio real')
+    await user.click(screen.getByRole('button', { name: 'Agregar servicio' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Servicio nuevo')
+    await user.click(within(dialog).getByRole('button', { name: 'Agregar servicio' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // El botón «Agregar servicio» vuelve a estar habilitado: antes el foco podía quedarse ahí.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Agregar servicio' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Servicios' })).toHaveFocus())
+  })
+
+  it('al cancelar devuelve el foco al botón que abrió el diálogo', async () => {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByText('Servicio real')
+    const opener = screen.getByRole('button', { name: 'Agregar servicio' })
+    await user.click(opener)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(opener).toHaveFocus())
+  })
+
   it('rejects fractional duration and excessive or imprecise prices without API writes', async () => {
     const user = userEvent.setup()
     mount()

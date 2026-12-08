@@ -21,6 +21,7 @@ export function ServiciosEditor() {
   const lock = useRef(false)
   const failedSave = useRef(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const focusHeadingOnClose = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [retryLocked, setRetryLocked] = useState(false)
@@ -33,6 +34,7 @@ export function ServiciosEditor() {
   }
   const openDialog = (service: CollaboratorServiceDto | null) => {
     failedSave.current = false
+    focusHeadingOnClose.current = false
     setEditing(service); setCreationKey(crypto.randomUUID()); setDialogError(null); setRetryLocked(false); setOpen(true)
   }
   const save = async (values: ServicioFormValues) => {
@@ -47,6 +49,7 @@ export function ServiciosEditor() {
     try {
       if (editing) await updateMyCollaboratorService(editing.id, payload)
       else await createMyCollaboratorService(payload, creationKey)
+      focusHeadingOnClose.current = true
       setOpen(false); setEditing(null); own.reload()
     } catch (cause) {
       failedSave.current = true
@@ -105,7 +108,7 @@ export function ServiciosEditor() {
       </nav>}
       <ServicioFormDialog abierto={open} servicio={editing ? mapOwnService(editing) : null}
         iconKeyInicial={editing?.icon_key ?? 'accounting'} onCerrar={close} onConfirmar={save}
-        guardando={busy} errorGuardado={dialogError} borradorBloqueado={retryLocked} focoAlternativo={headingRef} />
+        guardando={busy} errorGuardado={dialogError} borradorBloqueado={retryLocked} focoAlternativo={headingRef} enfocarRespaldoAlCerrar={focusHeadingOnClose} />
     </Card>
   )
 }

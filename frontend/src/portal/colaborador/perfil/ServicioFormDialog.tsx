@@ -51,6 +51,8 @@ type ServicioFormDialogProps = {
   errorGuardado?: string | null
   borradorBloqueado?: boolean
   focoAlternativo?: RefObject<HTMLElement | null>
+  /** Si vale `true` al cerrar (p. ej. tras guardar), el foco va siempre a `focoAlternativo`. */
+  enfocarRespaldoAlCerrar?: RefObject<boolean>
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -96,6 +98,7 @@ export function ServicioFormDialog({
   errorGuardado,
   borradorBloqueado = false,
   focoAlternativo,
+  enfocarRespaldoAlCerrar,
 }: ServicioFormDialogProps) {
   const modoEdicion = Boolean(servicio)
 
@@ -178,6 +181,12 @@ export function ServicioFormDialog({
       document.body.style.overflow = overflowAnterior
       window.requestAnimationFrame(() => {
         if (document.querySelector('[aria-modal="true"]')) return
+        // Tras guardar, la lista cambió: el foco va al encabezado sin depender de si el botón
+        // que abrió el diálogo ya se rehabilitó (antes variaba según la velocidad del equipo).
+        if (enfocarRespaldoAlCerrar?.current && focoDeRespaldo) {
+          focoDeRespaldo.focus()
+          return
+        }
         const previousFocusIsRestorable = Boolean(
           focoAnterior?.isConnected
           && focoAnterior !== document.body
@@ -188,7 +197,7 @@ export function ServicioFormDialog({
         if (!previousFocusIsRestorable || document.activeElement !== focoAnterior) focoDeRespaldo?.focus()
       })
     }
-  }, [abierto, cerrar, focoAlternativo])
+  }, [abierto, cerrar, focoAlternativo, enfocarRespaldoAlCerrar])
 
   const errores = useMemo(() => {
     const errs: Record<string, string> = {}
