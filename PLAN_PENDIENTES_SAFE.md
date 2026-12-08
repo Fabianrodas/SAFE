@@ -19,6 +19,17 @@ Reemplaza a `PLAN_CORRECCIONES_SAFE.md` (borrado el 2026-12-07; su historia comp
 - **16 specs E2E desactualizados por los rediseños** (sin defecto de producto): gráfico nuevo del dashboard admin, tarjeta «Configuración global» retirada, títulos de KPI que repiten «Empresas», `AyudaInfo` dentro de las etiquetas (`getByLabel` ambiguo), comparación solo de cierres vigentes, plan simulado elegido en el registro, métodos de pago que exigen suscripción real y nuevo texto de tarjetas, fecha de renovación desde `proxima_renovacion`, cupo «1 de 4», y lecturas auxiliares (`/account/preferences`, `/public/plans`) en el Tour.
 - **`local-account-email` nunca había corrido con `--production`** (lo usa CI): el botón del buzón local solo existe en builds de desarrollo, como debe ser. El spec se omite en producción y pasa en dev.
 
+## Avance de la ejecución (2026-12-07)
+
+Decisiones del usuario: construir los avisos de Administración, el recordatorio de citas 24 h antes y el módulo de Comunicaciones con «Novedades».
+
+| Ítem | Estado | Evidencia |
+|---|---|---|
+| P1 | Hecho | El runner E2E usa el build de producción por defecto (`--dev` para el servidor de desarrollo); README actualizado. |
+| P3.1 Avisos de Administración | Hecho | Migración `0054_admin_notifications` (`notificacion_empresa.empresa_id` opcional + destinatario obligatorio). `notify_admins` avisa a cada admin activo al crear una postulación o una incidencia **nueva** (no en repeticiones), con bandeja/correo según sus preferencias e idempotencia por clave. Campana en la barra de Administración, `/app/notificaciones` para admin y enlaces profundos `?postulacion=ID` y `?incidencia=CÓDIGO`. Pruebas: `test_admin_notifications.py`, incidencia en `test_operational_error_incidents.py`, `AdminTopbar.test.tsx`, migraciones 19/19; verificado en navegador con la cuenta demo. |
+| P3.2 Recordatorio de citas | Pendiente | — |
+| P3.3 Comunicaciones y Novedades | Pendiente | — |
+
 ## Pendientes
 
 ### P1. Ejecutar el E2E siempre con `--production`
