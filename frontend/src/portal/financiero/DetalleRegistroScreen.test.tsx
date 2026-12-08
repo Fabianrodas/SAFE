@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCompanyFinancialRecord } from '@/api/public'
+import { getCompanyFinancialIndicators, getCompanyFinancialRecord } from '@/api/public'
 import type { FinancialDraftRecord } from '@/api/public'
 import { DetalleRegistroScreen } from './DetalleRegistroScreen'
 
@@ -35,6 +35,7 @@ vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
   getCompanyFinancialRecord: vi.fn(),
   getCompanyFinancialRecordHistory: vi.fn().mockResolvedValue(history.rows),
+  getCompanyFinancialIndicators: vi.fn(),
 }))
 
 function registroActual(): FinancialDraftRecord {
@@ -66,6 +67,27 @@ describe('DetalleRegistroScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(getCompanyFinancialRecord).mockResolvedValue(registroActual())
+    vi.mocked(getCompanyFinancialIndicators).mockResolvedValue([])
+  })
+
+  it('shows indicators the backend computed even if the frontend does not know them', async () => {
+    vi.mocked(getCompanyFinancialIndicators).mockResolvedValue([{
+      id: 'ind-1', registro_financiero_id: '00000000-0000-0000-0000-000000000003',
+      codigo: 'NUEVO_99', factor: 'LIQUIDEZ', nombre: 'Indicador nuevo del catálogo', descripcion: null,
+      unidad: 'RATIO', valor: '1.2500', semaforo: 'VERDE', estado_calculo: 'CALCULADO', version_formula: '1',
+      formula: 'A / B', magnitudes: [], metadata_snapshot_completa: true, fecha_corte: '2026-10-31',
+      umbral_bueno: '1', umbral_regular: '0.5', mejor_si_mayor: true,
+    }])
+    render(
+      <MemoryRouter initialEntries={['/app/financiero/00000000-0000-0000-0000-000000000003']}>
+        <Routes>
+          <Route path="/app/financiero/:id" element={<DetalleRegistroScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Indicadores (1)' }))
+    expect(screen.getByText('Indicador nuevo del catálogo')).toBeInTheDocument()
   })
 
   it('loads every confirmed version and the replacement dates from a direct record link', async () => {

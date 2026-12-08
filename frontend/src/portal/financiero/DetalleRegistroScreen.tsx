@@ -345,20 +345,23 @@ export function DetalleRegistroScreen() {
     ? []
     : isReadOnlyTour
       ? indicadoresLocales
-      : filasGuardadas?.flatMap((row) => {
+      : filasGuardadas?.map((row) => {
+          // El backend es la fuente: un indicador nuevo del catálogo se muestra aunque el
+          // frontend no lo conozca; lo local solo completa datos que la fila no trae.
           const local = indicadoresLocales.find((item) => item.codigo === row.codigo)
-          if (!local) return []
           const valor = numeroDe(row.valor)
-          return [{
-            ...local,
+          return {
+            codigo: row.codigo,
+            factor: row.factor,
+            mejorSiMayor: row.mejor_si_mayor ?? local?.mejorSiMayor ?? true,
             nombre: row.nombre,
-            unidad: row.unidad ?? local.unidad,
+            unidad: row.unidad ?? local?.unidad ?? null,
             valor,
             valorFormateado: valor === null
               ? row.estado_calculo === 'NO_INTERPRETABLE' ? 'No interpretable' : 'Sin dato'
               : formatValor(valor, unidadViz(row.unidad)),
             semaforo: semaforoDe(row.valor, row.semaforo, row.estado_calculo),
-          }]
+          }
         }) ?? []
   const rojos = indicadores.filter((item) => item.semaforo === 'ROJO')
   const verdes = indicadores.filter((item) => item.semaforo === 'VERDE')
