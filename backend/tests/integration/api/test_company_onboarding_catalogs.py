@@ -1,4 +1,4 @@
-"""Contrato pÃºblico de catÃ¡logos y RUC para onboarding de empresa."""
+"""Contrato público de catálogos y RUC para onboarding de empresa."""
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

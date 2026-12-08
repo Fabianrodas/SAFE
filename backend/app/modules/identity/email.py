@@ -56,7 +56,7 @@ class LocalFileEmailAdapter:
         query = urlencode({"token": token})
         message = {
             "to": email,
-            "subject": "Restablece tu contrasena de SAFE",
+            "subject": "Restablece tu contraseña de SAFE",
             "password_reset_url": f"{self._frontend_base_url}/reset-password?{query}",
         }
         await asyncio.to_thread(self._write_message, message)

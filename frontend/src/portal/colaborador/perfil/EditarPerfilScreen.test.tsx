@@ -242,11 +242,11 @@ describe('EditarPerfilScreen', () => {
     montarPantalla()
     const name = await screen.findByLabelText('Nombres')
     await user.clear(name)
-    await user.type(name, 'Ada MarÃ­a')
+    await user.type(name, 'Ada María')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(updateMyCollaboratorProfile).toHaveBeenCalledOnce())
-    expect(updateMyCollaboratorProfile).toHaveBeenCalledWith({ nombres: 'Ada MarÃ­a' })
+    expect(updateMyCollaboratorProfile).toHaveBeenCalledWith({ nombres: 'Ada María' })
   })
 
   it('blocks changing the profile mode while a saved window is incompatible', async () => {

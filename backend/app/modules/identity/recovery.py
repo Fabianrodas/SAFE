@@ -1,4 +1,4 @@
-"""Recuperacion y cambio de contrasena con tokens de un solo uso."""
+"""Recuperación y cambio de contraseña con tokens de un solo uso."""
 
 import asyncio
 import hashlib
@@ -142,12 +142,12 @@ async def change_password(
         str(encoded), payload.current_password.get_secret_value()
     ):
         raise UnauthenticatedError(
-            "CURRENT_PASSWORD_INVALID", "La contrasena actual no es correcta."
+            "CURRENT_PASSWORD_INVALID", "La contraseña actual no es correcta."
         )
     password = payload.new_password.get_secret_value()
     if len(password) < 12 or len(password) > 128:
         raise BadRequestError(
-            "PASSWORD_POLICY", "La contrasena debe tener entre 12 y 128 caracteres."
+            "PASSWORD_POLICY", "La contraseña debe tener entre 12 y 128 caracteres."
         )
     password_hash = await asyncio.to_thread(PASSWORD_HASHER.hash, password)
     await session.execute(_UPDATE_PASSWORD, {"user_id": user_id, "password_hash": password_hash})

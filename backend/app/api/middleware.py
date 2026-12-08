@@ -174,7 +174,7 @@ class RequestBodyLimitMiddleware:
                 if received_bytes > self.max_bytes:
                     raise PayloadTooLargeError(
                         "PROFESSIONAL_APPLICATION_REQUEST_TOO_LARGE",
-                        "La postulaciÃ³n supera el tamaÃ±o mÃ¡ximo permitido.",
+                        "La postulación supera el tamaño máximo permitido.",
                     )
             return message
 

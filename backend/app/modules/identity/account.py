@@ -204,7 +204,7 @@ async def update_account(
         if payload.password is None or not await _verify_password(
             row["password_hash"], payload.password.get_secret_value()
         ):
-            raise UnauthenticatedError("CURRENT_PASSWORD_INVALID", "Confirma tu contrasena actual.")
+            raise UnauthenticatedError("CURRENT_PASSWORD_INVALID", "Confirma tu contraseña actual.")
         if email_adapter is None:
             raise ServiceUnavailableError(
                 "EMAIL_DELIVERY_NOT_CONFIGURED", "El envio de correo no esta configurado."
@@ -324,7 +324,7 @@ async def setup_mfa(
         raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
     if not await _verify_password(row["password_hash"], payload.password.get_secret_value()):
         raise UnauthenticatedError(
-            "CURRENT_PASSWORD_INVALID", "La contrasena actual no es correcta."
+            "CURRENT_PASSWORD_INVALID", "La contraseña actual no es correcta."
         )
     if row["mfa_habilitado"]:
         raise ConflictError("MFA_ALREADY_ENABLED", "La autenticación en dos pasos ya está activa.")

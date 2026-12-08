@@ -572,7 +572,7 @@ async def _ensure_formula_dependencies_survive(
         except FormulaSyntaxError as exc:
             raise ConflictError(
                 "ADMIN_FINANCIAL_FORMULA_DEPENDENCY",
-                "Una fÃ³rmula activa requiere revisiÃ³n antes de desactivar una variable.",
+                "Una fórmula activa requiere revisión antes de desactivar una variable.",
             ) from exc
 
 

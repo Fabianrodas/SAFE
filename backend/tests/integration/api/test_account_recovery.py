@@ -1,4 +1,4 @@
-"""Contratos de recuperacion segura de cuenta."""
+"""Contratos de recuperación segura de cuenta."""
 
 import uuid
 from hashlib import sha256

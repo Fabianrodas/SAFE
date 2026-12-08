@@ -151,7 +151,7 @@ async def verify_email_endpoint(payload: VerifyEmailRequest, uow: Uow) -> Verify
     "/password/forgot",
     response_model=ForgotPasswordResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Solicitar un enlace de recuperacion de contrasena",
+    summary="Solicitar un enlace de recuperación de contraseña",
 )
 async def forgot_password(
     payload: ForgotPasswordRequest,
@@ -180,7 +180,7 @@ async def forgot_password(
 @router.post(
     "/password/reset",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Restablecer contrasena mediante token de un solo uso",
+    summary="Restablecer contraseña mediante token de un solo uso",
 )
 async def reset_password_endpoint(
     payload: ResetPasswordRequest,

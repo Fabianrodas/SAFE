@@ -122,7 +122,7 @@ async def test_deactivating_a_reference_fails_closed_when_an_active_formula_is_i
     rows.mappings.return_value = [{"expression": "TEST_CONCEPT + )"}]
     session.execute.return_value = rows
 
-    with pytest.raises(ConflictError, match="fÃ³rmula activa requiere revisiÃ³n"):
+    with pytest.raises(ConflictError, match="fórmula activa requiere revisión"):
         await _ensure_formula_dependencies_survive(
             session,
             "concepts",

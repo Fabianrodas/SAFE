@@ -319,7 +319,7 @@ async def post_marketplace_reservation(
     ):
         raise ServiceUnavailableError(
             "PAYMENT_PROVIDER_NOT_CONFIGURED",
-            "El proveedor de pago de Marketplace todavÃ­a no estÃ¡ habilitado.",
+            "El proveedor de pago de Marketplace todavía no está habilitado.",
         )
     reservation = await create_marketplace_reservation(
         uow.session,
