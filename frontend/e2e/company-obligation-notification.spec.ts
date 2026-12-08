@@ -19,7 +19,14 @@ test('company opens a tax-reminder notification at its obligation detail', async
   await page.getByRole('button', { name: 'Ingresar' }).click()
   expect((await login).status()).toBe(200)
 
-  await page.getByRole('button', { name: 'Notificaciones' }).click()
+  const bell = page.getByRole('button', { name: 'Notificaciones', exact: true })
+  const before = await page.request.get('/api/v1/notifications')
+  expect(before.status()).toBe(200)
+  const initialCount = (await before.json() as { unread_count: number }).unread_count
+  expect(initialCount).toBeGreaterThan(0)
+  await expect(bell).toHaveText(String(initialCount))
+
+  await bell.click()
   const panel = page.getByRole('menu')
   const reminder = panel.getByRole('button', { name: /^Vence pronto: Declaración de IVA/ })
   await expect(reminder).toBeVisible()
@@ -30,6 +37,13 @@ test('company opens a tax-reminder notification at its obligation detail', async
   expect((await read).status()).toBe(200)
   await expect(page).toHaveURL(new RegExp(`/app/obligaciones/${obligationId}$`))
   await expect(page.getByRole('heading', { name: /Declaración de IVA/ })).toBeVisible()
+  await expect(bell).toHaveText(initialCount > 1 ? String(initialCount - 1) : '')
+
+  const after = await page.request.get('/api/v1/notifications')
+  expect(after.status()).toBe(200)
+  const inbox = await after.json() as { unread_count: number; items: Array<{ id: string; leida: boolean }> }
+  expect(inbox.unread_count).toBe(initialCount - 1)
+  expect(inbox.items.find((item) => item.id === notificationId)?.leida).toBe(true)
   expect(pageErrors).toEqual([])
 })
 

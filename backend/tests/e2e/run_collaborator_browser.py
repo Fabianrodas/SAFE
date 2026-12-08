@@ -390,7 +390,7 @@ async def run(
             settings_admin_email = settings_admin_secret = None
             tutorial_admin_email = tutorial_admin_secret = None
             application_admin_email = application_admin_secret = None
-            company_user_id = company_id = service_id = None
+            company_user_id = company_id = service_id = recovery_user_id = None
             company_obligation_id: UUID | None = None
             company_obligation_instance_id: UUID | None = None
             company_obligation_calendar_id: UUID | None = None
@@ -573,6 +573,8 @@ async def run(
                     )
                 await session.commit()
 
+                recovery_user_id, recovery_email = await create_user(session)
+                await session.commit()
                 company_user_id, company_email = await create_company_user(session)
                 async with api_client(settings) as company_client:
                     company_id, company_csrf = await _register_company(
@@ -1043,6 +1045,7 @@ async def run(
                     SAFE_E2E_COMPANY_TUTORIAL_TITLE=company_tutorial_title,
                     SAFE_E2E_COMPANY_RUC=company_ruc,
                     SAFE_E2E_REGISTRATION_RUC=registration_ruc,
+                    SAFE_E2E_RECOVERY_EMAIL=recovery_email,
                     SAFE_E2E_COMPANY_EMAIL=company_email,
                     SAFE_E2E_COMPANY_PASSWORD=VALID_CREDENTIAL,
                     SAFE_E2E_OBLIGATION_ID=str(company_obligation_instance_id),
@@ -1291,6 +1294,8 @@ async def run(
                             await _cleanup_registration(session, multi_company_user_id, None)
                         if company_user_id is not None:
                             await _cleanup_registration(session, company_user_id, company_id)
+                        if recovery_user_id is not None:
+                            await cleanup_user(session, recovery_user_id)
                         if user_id is not None and application_id is not None:
                             await _cleanup(
                                 session,
