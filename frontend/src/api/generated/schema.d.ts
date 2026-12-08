@@ -1338,7 +1338,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Solicitar un enlace de recuperacion de contrasena */
+        /** Solicitar un enlace de recuperación de contraseña */
         post: operations["forgot_password_api_v1_auth_password_forgot_post"];
         delete?: never;
         options?: never;
@@ -1355,7 +1355,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restablecer contrasena mediante token de un solo uso */
+        /** Restablecer contraseña mediante token de un solo uso */
         post: operations["reset_password_endpoint_api_v1_auth_password_reset_post"];
         delete?: never;
         options?: never;
@@ -2966,7 +2966,9 @@ export interface paths {
          * @description Devuelve el token y lo deja en cookie legible.
          *
          *     El token no es un secreto frente al propio frontend: la protección viene de
-         *     que un origen ajeno no puede leer esta respuesta ni la cookie.
+         *     que un origen ajeno no puede leer esta respuesta ni la cookie. Si la cookie
+         *     ya existe se reutiliza: rotarla en cada lectura hacía fallar con 403 la
+         *     primera de dos mutaciones simultáneas. El login sí emite uno nuevo.
          */
         get: operations["read_csrf_token_api_v1_security_csrf_token_get"];
         put?: never;
@@ -7192,6 +7194,11 @@ export interface components {
              * @constant
              */
             database: "ok";
+            /**
+             * Schema
+             * @constant
+             */
+            schema: "ok";
             /**
              * Status
              * @constant

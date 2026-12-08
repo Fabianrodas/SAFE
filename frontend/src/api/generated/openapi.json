@@ -11896,6 +11896,11 @@
             "title": "Database",
             "type": "string"
           },
+          "schema": {
+            "const": "ok",
+            "title": "Schema",
+            "type": "string"
+          },
           "status": {
             "const": "ready",
             "title": "Status",
@@ -11904,7 +11909,8 @@
         },
         "required": [
           "status",
-          "database"
+          "database",
+          "schema"
         ],
         "title": "ReadinessResponse",
         "type": "object"
@@ -17648,7 +17654,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Solicitar un enlace de recuperacion de contrasena",
+        "summary": "Solicitar un enlace de recuperación de contraseña",
         "tags": [
           "identity"
         ]
@@ -17682,7 +17688,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Restablecer contrasena mediante token de un solo uso",
+        "summary": "Restablecer contraseña mediante token de un solo uso",
         "tags": [
           "identity"
         ]
@@ -22849,7 +22855,7 @@
     },
     "/api/v1/security/csrf-token": {
       "get": {
-        "description": "Devuelve el token y lo deja en cookie legible.\n\nEl token no es un secreto frente al propio frontend: la protección viene de\nque un origen ajeno no puede leer esta respuesta ni la cookie.",
+        "description": "Devuelve el token y lo deja en cookie legible.\n\nEl token no es un secreto frente al propio frontend: la protección viene de\nque un origen ajeno no puede leer esta respuesta ni la cookie. Si la cookie\nya existe se reutiliza: rotarla en cada lectura hacía fallar con 403 la\nprimera de dos mutaciones simultáneas. El login sí emite uno nuevo.",
         "operationId": "read_csrf_token_api_v1_security_csrf_token_get",
         "responses": {
           "200": {
