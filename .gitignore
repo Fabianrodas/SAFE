@@ -15,6 +15,7 @@ Thumbs.db
 # Local-only development email sink may contain active verification links
 backend/.email-sink/
 backend/.private-uploads/
+.local-backups/
 frontend/test-results/
 frontend/playwright-report/
 artifacts/sbom/

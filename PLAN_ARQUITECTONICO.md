@@ -180,3 +180,11 @@ Decisiones D1–D7: mientras el dueño no diga otra cosa, se aplica la recomenda
 | 3.3 `ARQ-03` | Hecho | | Plan viejo de caja borrado de `docs/superpowers` |
 | 3.4 `OPE-03` | Hecho | | Sin `images.yml`; E2E semanal (lunes) o manual |
 | 3.5 `DAT-03` | Hecho | | `app/db/migration_guards.py`; las 20 migraciones que borran datos de usuario se niegan si hay datos distintos del valor por omisión. 0027 (permiso de catálogo) y 0037 (metodología sembrada) no llevan guarda: sus filas las recrea el upgrade |
+| 3.6 `FUN-10` | Hecho (sin cambios) | | La descarga de archivos ya está en el diálogo de revisión del admin (`descarga`). `/me/entitlements` y `/obligations/applicability` se quedan: no los usa la UI, pero son el punto de observación de 5 suites de integración (planes, suscripciones, onboarding, aplicabilidad) |
+| 3.7 `ARQ-04` | Hecho | | Grafo de `app/modules` sin ciclos: el webhook mock se enruta en la API; el adaptador de correo pasa a `app/core/email.py`; la validación de RUC a `app/core/ruc.py`; los avisos de solicitud a `marketplace/request_events.py`; los avisos de colaborador a `notifications/collaborator*.py`, que reciben el id del colaborador desde la API. El middleware sigue avisando a los admins de una incidencia nueva: es la capa API y comparte la transacción de la incidencia |
+| **Fase 3** | **Hecha** | | |
+| 4.1 `FUN-03` | Hecho | | README «ClamAV local» (Windows, macOS, Linux) y `SAFE_CLAMD_HOST/PORT` en `.env.example` |
+| 4.2 `FUN-04`, `OPE-01` | Hecho | | `dev.py` abre API, worker y frontend y luego informa API (base y esquema vía `/health/ready`), worker y escáner, sin mostrar credenciales |
+| 4.3 `OPE-04` | Hecho | | README instala con `uv sync --locked --extra dev --python 3.13` |
+| 4.4 `OPE-06` | Parcial | | Avatares y fondo ahora son imágenes de `public/`; el mapa es un enlace. Pendiente: las fuentes siguen en Google Fonts; servirlas localmente requiere añadir `@fontsource` (nueva dependencia) |
+| 4.6 `DAT-04` | Hecho | | `.local-backups/` en `.gitignore`; el ensayo guarda por omisión en `~/safe-backups`, fuera del checkout, y empaqueta los archivos privados junto al dump. `pg_dump` ya incluye los valores de las secuencias |

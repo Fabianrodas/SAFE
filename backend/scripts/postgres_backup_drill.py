@@ -188,7 +188,18 @@ def _start_postgres_command(
     ]
 
 
-def run_backup_drill(database_url: str, backup_dir: Path) -> dict[str, object]:
+def archive_private_files(source_dir: Path, backup_dir: Path, stamp: str) -> Path | None:
+    """Copia comprimida de los archivos privados (postulaciones); la base solo guarda su clave."""
+    if not source_dir.is_dir():
+        return None
+    archive = shutil.make_archive(str(backup_dir / f"private-files-{stamp}"), "gztar", source_dir)
+    os.chmod(archive, 0o600)
+    return Path(archive)
+
+
+def run_backup_drill(
+    database_url: str, backup_dir: Path, files_dir: Path | None = None
+) -> dict[str, object]:
     url = make_url(database_url)
     validate_source_url(url)
 
@@ -216,6 +227,7 @@ def run_backup_drill(database_url: str, backup_dir: Path) -> dict[str, object]:
         env=source_env,
     )
     os.chmod(archive_path, 0o600)
+    files_archive = archive_private_files(files_dir, backup_dir, timestamp) if files_dir else None
 
     archive_entries = _run([tools["pg_restore"], "--list", str(archive_path)])
     if " TABLE " not in archive_entries or " TABLE DATA " not in archive_entries:
@@ -309,6 +321,7 @@ def run_backup_drill(database_url: str, backup_dir: Path) -> dict[str, object]:
         "source_database": "safe_test",
         "backup_file": str(archive_path),
         "manifest_file": str(manifest_path),
+        "private_files_archive": str(files_archive) if files_archive else None,
         "sha256": checksum,
         "table_count": len(source_counts),
         "total_rows": sum(source_counts.values()),
@@ -320,13 +333,16 @@ def run_backup_drill(database_url: str, backup_dir: Path) -> dict[str, object]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--backup-dir", type=Path, default=Path(".local-backups"), help="directorio local privado"
+        "--backup-dir",
+        type=Path,
+        default=Path.home() / "safe-backups",
+        help="directorio privado fuera del checkout",
     )
     args = parser.parse_args()
     database_url = os.environ.get("SAFE_TEST_DATABASE_URL") or get_settings().test_database_url
     if not database_url:
         parser.error("SAFE_TEST_DATABASE_URL debe apuntar a la base local safe_test")
-    report = run_backup_drill(database_url, args.backup_dir)
+    report = run_backup_drill(database_url, args.backup_dir, get_settings().upload_storage_dir)
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

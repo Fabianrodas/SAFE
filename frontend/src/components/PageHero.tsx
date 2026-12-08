@@ -10,7 +10,7 @@ export function PageHero({
   return (
     <section className="relative overflow-hidden bg-navy-900 px-6 py-16 sm:px-8 lg:py-20">
       <img
-        src="https://images.unsplash.com/photo-1556740758-90de374c12ad?w=1600&q=60&auto=format&fit=crop"
+        src="/auth/office-review.webp"
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-[2px]"

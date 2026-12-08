@@ -44,17 +44,17 @@ function RotatingWords() {
 }
 
 const marqueeTiles = [
-  { kind: 'photo', src: 'https://i.pravatar.cc/400?img=7', h: 'h-40' },
+  { kind: 'photo', src: '/auth/professional-urban.webp', h: 'h-40' },
   { kind: 'icon', icon: Scale },
-  { kind: 'photo', src: 'https://i.pravatar.cc/400?img=11', h: 'h-56' },
-  { kind: 'photo', src: 'https://i.pravatar.cc/400?img=13', h: 'h-44' },
+  { kind: 'photo', src: '/auth/advisory.webp', h: 'h-56' },
+  { kind: 'photo', src: '/auth/professional-rooftop.webp', h: 'h-44' },
   { kind: 'icon', icon: Calculator },
-  { kind: 'photo', src: 'https://i.pravatar.cc/400?img=26', h: 'h-52' },
-  { kind: 'photo', src: 'https://i.pravatar.cc/400?img=32', h: 'h-40' },
-  { kind: 'photo', src: 'https://i.pravatar.cc/400?img=44', h: 'h-56' },
+  { kind: 'photo', src: '/auth/finance-review.webp', h: 'h-52' },
+  { kind: 'photo', src: '/roles/contadores.jpg', h: 'h-40' },
+  { kind: 'photo', src: '/auth/office-review.webp', h: 'h-56' },
   { kind: 'icon', icon: TrendingUp },
-  { kind: 'photo', src: 'https://i.pravatar.cc/400?img=52', h: 'h-44' },
-  { kind: 'photo', src: 'https://i.pravatar.cc/400?img=60', h: 'h-52' },
+  { kind: 'photo', src: '/roles/abogados.jpg', h: 'h-44' },
+  { kind: 'photo', src: '/auth/team-collaboration.webp', h: 'h-52' },
 ] as const
 
 function ProfessionalsMarquee() {

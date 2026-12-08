@@ -26,7 +26,6 @@ const INTERESES = [
 ]
 
 const MAPS_QUERY = encodeURIComponent('Universidad Espíritu Santo, Samborondón, Ecuador')
-const MAPS_EMBED_SRC = `https://www.google.com/maps?q=${MAPS_QUERY}&output=embed`
 const MAPS_DIRECTIONS_HREF = `https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}`
 
 function crearClaveIdempotencia(): string {
@@ -311,14 +310,16 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
             style={inView ? { animationDelay: '180ms' } : undefined}
           >
             <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-line shadow-[var(--shadow-float)] sm:aspect-square">
-              <iframe
-                title="Ubicación de SAFE en la UEES, Samborondón"
-                src={MAPS_EMBED_SRC}
-                className="h-full w-full grayscale-[15%] contrast-[1.05]"
-                style={{ border: 0 }}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+              <a
+                href={MAPS_DIRECTIONS_HREF}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-full w-full flex-col items-center justify-center gap-3 bg-navy-50 p-6 text-center text-navy-900 transition-colors hover:bg-navy-100"
+              >
+                <MapPin className="h-10 w-10 text-navy-500" aria-hidden="true" />
+                <span className="text-lg font-semibold">UEES, Samborondón</span>
+                <span className="text-sm text-navy-600 underline">Abrir ubicación en Google Maps</span>
+              </a>
             </div>
 
             <div className="mt-6 space-y-4">

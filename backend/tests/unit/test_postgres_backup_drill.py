@@ -10,6 +10,7 @@ from scripts.postgres_backup_drill import (
     _source_connection_parameters,
     _start_postgres_command,
     _temporary_restore_paths,
+    archive_private_files,
     validate_source_url,
 )
 
@@ -134,3 +135,20 @@ def test_psycopg_connection_temporarily_clears_pg_environment(
 
     assert os.environ["PGHOSTADDR"] == "192.0.2.10"
     assert os.environ["PGSERVICE"] == "remote-prod"
+
+
+def test_private_files_are_archived_next_to_the_dump(tmp_path) -> None:
+    import tarfile
+
+    source = tmp_path / "uploads"
+    (source / "app").mkdir(parents=True)
+    (source / "app" / "cv.pdf").write_bytes(b"%PDF")
+    backup = tmp_path / "backup"
+    backup.mkdir()
+
+    archive = archive_private_files(source, backup, "stamp")
+
+    assert archive is not None and archive.parent == backup
+    with tarfile.open(archive) as bundle:
+        assert "./app/cv.pdf" in bundle.getnames()
+    assert archive_private_files(tmp_path / "missing", backup, "x") is None

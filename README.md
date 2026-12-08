@@ -79,14 +79,15 @@ El script usa ese entorno virtual y las dependencias ya instaladas. No instala p
 
 PostgreSQL debe estar iniciado y las bases `safe_dev` y `safe_test` deben existir. La suite puede borrar y recrear todo el esquema de `safe_test`; nunca la apuntes a datos que quieras conservar. Copia [`backend/.env.example`](backend/.env.example) a `backend/.env` si todavía no existe y configura `SAFE_DATABASE_URL` para `safe_dev`, `SAFE_TEST_DATABASE_URL` para `safe_test` y un `SAFE_MFA_ENCRYPTION_KEY` local.
 
+Las dependencias de Python se instalan con [uv](https://docs.astral.sh/uv/) desde `backend/uv.lock`, las mismas versiones que usa CI; `uv` crea `backend/.venv` con Python 3.13.
+
 ### Windows (PowerShell)
 
 Desde la raíz del proyecto:
 
 ```powershell
 Set-Location backend
-python -m venv .venv
-.venv\Scripts\python -m pip install -e ".[dev]"
+uv sync --locked --extra dev --python 3.13
 .venv\Scripts\python -m alembic upgrade head
 Set-Location ..\frontend
 npm ci
@@ -96,12 +97,11 @@ python dev.py
 
 ### macOS y Linux (Terminal)
 
-Desde la raíz del proyecto. Usa Python 3.13 (`python3` si apunta a esa versión):
+Desde la raíz del proyecto:
 
 ```sh
 cd backend
-python3.13 -m venv .venv
-.venv/bin/python -m pip install -e '.[dev]'
+uv sync --locked --extra dev --python 3.13
 .venv/bin/python -m alembic upgrade head
 cd ../frontend
 npm ci
@@ -110,6 +110,16 @@ python3 dev.py
 ```
 
 En Windows, macOS y Linux, `dev.py` abre terminales separadas para la API en <http://localhost:8000> y Vite en <http://localhost:5173>; usa `Ctrl+C` en cada terminal para detener su servicio. En Linux sin un emulador compatible, ambos aparecen en la terminal actual y `Ctrl+C` detiene los dos. Si prefieres iniciar solo el frontend, ejecuta `npm run dev` desde `frontend/`. Usa `localhost` en frontend y API para que funcionen las cookies de sesión y CSRF. La API local muestra OpenAPI en <http://localhost:8000/docs>.
+
+### ClamAV local
+
+Las postulaciones de profesionales escanean cada archivo con ClamAV antes de guardarlo. Sin el escáner, el envío responde 503 y no se guarda nada. Instálalo una vez:
+
+- Windows: instala ClamAV desde <https://www.clamav.net/downloads>, copia `conf_examples\clamd.conf.sample` y `freshclam.conf.sample` a `clamd.conf` y `freshclam.conf`, borra la línea `Example` de ambos, añade `TCPSocket 3310` y `TCPAddr 127.0.0.1` a `clamd.conf`, ejecuta `freshclam.exe` y luego `clamd.exe`.
+- macOS: `brew install clamav`, prepara los mismos dos archivos en `$(brew --prefix)/etc/clamav/`, `freshclam` y `clamd`.
+- Linux (Debian/Ubuntu): `sudo apt install clamav-daemon`, `sudo freshclam` y `sudo systemctl start clamav-daemon`; añade `TCPSocket 3310` y `TCPAddr 127.0.0.1` a `/etc/clamav/clamd.conf` si solo escucha por socket Unix.
+
+`backend/.env` apunta a él con `SAFE_CLAMD_HOST=127.0.0.1` y `SAFE_CLAMD_PORT=3310`.
 
 ## Desarrollo y pruebas
 
