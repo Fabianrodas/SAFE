@@ -209,6 +209,23 @@ describe('ReservaModal', () => {
     expect(screen.queryByRole('button', { name: 'Simular pago aprobado' })).not.toBeInTheDocument()
   })
 
+  it('deja de consultar el pago cuando la solicitud caducó', async () => {
+    vi.mocked(getMarketplacePaymentStatus).mockResolvedValue({ ...pendiente, solicitud_estado: 'CADUCADA', hold_vigente: false })
+    const user = userEvent.setup()
+    montar()
+    await irAAgenda(user)
+    await completarAgenda(user)
+    await user.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
+    await screen.findByRole('heading', { name: 'Confirma el pago de tu solicitud' })
+    await waitFor(() => expect(getMarketplacePaymentStatus).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    const consultas = vi.mocked(getMarketplacePaymentStatus).mock.calls.length
+
+    // El sondeo repite cada 2,5 s mientras el pago sigue en curso.
+    await new Promise((resolve) => setTimeout(resolve, 2700))
+    expect(getMarketplacePaymentStatus).toHaveBeenCalledTimes(consultas)
+  })
+
   it('permite reintentar la consulta de horarios cuando falla', async () => {
     vi.mocked(getMarketplaceAvailability).mockRejectedValueOnce(new Error('Sin conexión'))
     const user = userEvent.setup()

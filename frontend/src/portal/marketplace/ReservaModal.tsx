@@ -214,7 +214,10 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
           setPaso('EXITO')
           return
         }
-        if (estado.pago?.estado === 'RECHAZADO') return
+        // Solo se sigue consultando mientras el pago puede cambiar: en caducada, cancelada,
+        // rechazada o reembolsada ya no hay nada que esperar.
+        const enCurso = estado.solicitud_estado === 'PENDIENTE_PAGO' || estado.solicitud_estado === 'PAGADA'
+        if (!enCurso || estado.pago?.estado === 'RECHAZADO' || estado.pago?.estado === 'REEMBOLSADO') return
         temporizador = window.setTimeout(() => void consultarEstado(), 2500)
       } catch {
         if (vigente) temporizador = window.setTimeout(() => void consultarEstado(), 5000)
