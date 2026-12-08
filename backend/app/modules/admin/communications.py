@@ -173,7 +173,9 @@ async def change_admin_communication_state(
             "La comunicación ya cambió de estado. Actualiza la lista e inténtalo de nuevo.",
         )
     if target == "PUBLICADA":
-        delivered = await _deliver(session, {**before, "estado": target})
+        # Se reparte la fila ya bloqueada por el UPDATE, no la lectura previa: si otro
+        # administrador editó el borrador entre medio, se envía su versión final.
+        delivered = await _deliver(session, await _row(session, communication_id))
         await session.execute(
             text("UPDATE public.comunicado SET destinatarios=:n WHERE comunicado_id=:id"),
             {"n": delivered, "id": communication_id},
