@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Droplet, Gauge, Plus, ShieldCheck, Trash2, TrendingUp } from 'lucide-react'
 import type { CompanyFinancialIndicatorCatalogItem } from '@/api/public'
 import type { FactorIndicador } from '@/portal/types'
@@ -117,7 +117,7 @@ export function IndicadoresPrincipalesScreen() {
             {indicadoresSeleccionados.map((ind, index) => {
               const codigo = ind.codigo
               return (
-                <motion.li
+                <m.li
                   key={codigo}
                   layout
                   initial={reducir ? false : { opacity: 0, scale: 0.96 }}
@@ -181,13 +181,13 @@ export function IndicadoresPrincipalesScreen() {
                       Quitar
                     </button>
                   </div>
-                </motion.li>
+                </m.li>
               )
             })}
             {slotsVacios.map((n) => (
-              <motion.li key={`libre-${n}`} layout transition={transicion} className="grid min-h-[176px] place-items-center rounded-xl border border-dashed border-line bg-surface/60 p-4">
+              <m.li key={`libre-${n}`} layout transition={transicion} className="grid min-h-[176px] place-items-center rounded-xl border border-dashed border-line bg-surface/60 p-4">
                 <span className="text-[13px] text-ink-500">Posición {n} libre</span>
-              </motion.li>
+              </m.li>
             ))}
           </AnimatePresence>
         </ol>

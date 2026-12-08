@@ -1,5 +1,5 @@
 // Dueño: Persona A. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import type { Factor, SemaforoCelda, SemaforoHeatmapProps } from '../types'
 import { DURACION, EASE_OUT, useReducedMotion } from '../core/motion-tokens'
 import { SEMAFORO_META } from '../core/semaforo'
@@ -34,7 +34,7 @@ function Celda({ celda, orden, onSeleccionar }: { celda: SemaforoCelda; orden: n
     </>
   )
   return (
-    <motion.li
+    <m.li
       initial={reducir ? false : { opacity: 0, scale: 0.6 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: reducir ? 0 : DURACION.base, ease: EASE_OUT, delay: reducir ? 0 : orden * 0.02 }}
@@ -53,7 +53,7 @@ function Celda({ celda, orden, onSeleccionar }: { celda: SemaforoCelda; orden: n
           {contenido}
         </span>
       )}
-    </motion.li>
+    </m.li>
   )
 }
 

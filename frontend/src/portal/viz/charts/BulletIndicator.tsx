@@ -1,5 +1,5 @@
 // Dueño: Persona B. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import type { BulletIndicatorProps } from '../types'
 import { formatDelta, formatEje, formatValor } from '../format'
@@ -67,7 +67,7 @@ export function BulletIndicator({ codigo, nombre, valor, unidad, semaforo, umbra
             <div className="absolute inset-0 rounded-[4px] bg-surface" />
           )}
           {hayValor && (
-            <motion.span
+            <m.span
               className="absolute left-0 top-1/2 h-2 -translate-y-1/2 rounded-r-[4px] bg-navy-900 dark:bg-ink-900"
               style={{ width: `${pct(valor)}%`, originX: 0 }}
               initial={reducir ? false : { scaleX: 0 }}

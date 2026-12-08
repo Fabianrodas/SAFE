@@ -1,5 +1,5 @@
 // Dueño: Persona C. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import type { DivergingBarsProps } from '../types'
 import { formatDelta } from '../format'
@@ -33,7 +33,7 @@ export function DivergingBars({ titulo, filas, unidad }: DivergingBarsProps) {
               >
                 <span className="absolute inset-y-0 left-1/2 w-px bg-chart-axis" />
                 {v !== null && v !== 0 && (
-                  <motion.span
+                  <m.span
                     className={`absolute inset-y-1 ${color} ${v > 0 ? 'rounded-r-[4px]' : 'rounded-l-[4px]'}`}
                     style={{ left: v > 0 ? '50%' : `${50 - ancho}%`, width: `${ancho}%`, originX: v > 0 ? 0 : 1 }}
                     initial={reducir ? false : { scaleX: 0 }}

@@ -1,5 +1,5 @@
 // Dueño: Persona B. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import type { Factor, FactorBarsProps, Semaforo } from '../types'
 import { SEMAFORO_META } from './semaforo-meta'
 
@@ -26,7 +26,7 @@ export function FactorBars({ factores }: FactorBarsProps) {
           return (
             <li key={f.factor} className="grid grid-cols-[96px_1fr_auto] items-center gap-3">
               <span className="text-[13px] font-semibold text-ink-900">{FACTOR_LABEL[f.factor]}</span>
-              <motion.div
+              <m.div
                 role="img"
                 aria-label={`${FACTOR_LABEL[f.factor]}: ${texto || 'sin indicadores'}`}
                 title={texto}
@@ -39,7 +39,7 @@ export function FactorBars({ factores }: FactorBarsProps) {
                 {total > 0 && ORDEN.filter((k) => f.conteo[k] > 0).map((k) => (
                   <span key={k} className={SEMAFORO_META[k].marca} style={{ flexGrow: f.conteo[k] }} />
                 ))}
-              </motion.div>
+              </m.div>
               <span className="num w-16 text-right text-[13px] text-ink-700">
                 {conPuntaje ? (f.puntaje === null ? '—' : <strong className="text-ink-900">{Math.round(f.puntaje)}</strong>) : `${f.conteo.VERDE}/${total}`}
               </span>

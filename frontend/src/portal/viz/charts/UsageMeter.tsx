@@ -1,5 +1,5 @@
 // Dueño: Persona C. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import { CircleCheck, OctagonAlert, TriangleAlert } from 'lucide-react'
 import type { UsageMeterProps } from '../types'
 import { nivelUso } from './logica-c'
@@ -48,7 +48,7 @@ export function UsageMeter({ etiqueta, usado, limite, unidad }: UsageMeterProps)
         aria-valuetext={`${entero.format(usado)} de ${entero.format(limite!)}${sufijo}`}
         className="h-2 overflow-hidden rounded-full bg-surface"
       >
-        <motion.div
+        <m.div
           className={`h-full rounded-full ${meta.barra}`}
           style={{ width: `${fraccion * 100}%`, originX: 0 }}
           initial={reducir ? false : { scaleX: 0 }}

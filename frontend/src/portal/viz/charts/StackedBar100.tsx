@@ -1,5 +1,5 @@
 // Dueño: Persona C. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import type { StackedBar100Props } from '../types'
 import { formatValor } from '../format'
 
@@ -23,7 +23,7 @@ export function StackedBar100({ titulo, segmentos }: StackedBar100Props) {
         <span className="num text-[13px] text-ink-500">{formatValor(total, 'MONEDA')}</span>
       </figcaption>
       {total > 0 ? (
-        <motion.div
+        <m.div
           role="img"
           aria-label={`${titulo}: ${visibles.map((s) => `${s.etiqueta} ${formatValor(pct(s.valor), 'PORCENTAJE')}`).join(', ')}`}
           className="flex h-4 gap-[2px] overflow-hidden rounded-[4px]"
@@ -35,7 +35,7 @@ export function StackedBar100({ titulo, segmentos }: StackedBar100Props) {
           {visibles.map((s, i) => (
             <span key={s.id} title={`${s.etiqueta}: ${formatValor(s.valor, 'MONEDA')}`} className={COLORES[i]} style={{ flexGrow: s.valor, flexBasis: 0 }} />
           ))}
-        </motion.div>
+        </m.div>
       ) : (
         <p className="rounded-[4px] bg-surface px-3 py-1.5 text-[12px] text-ink-500">Sin valores para este periodo.</p>
       )}

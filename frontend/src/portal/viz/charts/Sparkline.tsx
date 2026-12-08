@@ -1,6 +1,6 @@
 // Dueño: Persona A.
 import { line, curveMonotoneX } from 'd3-shape'
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import type { SparklineProps } from '../types'
 import { useElementSize } from '../core/useElementSize'
 import { DURACION, EASE_OUT, useReducedMotion } from '../core/motion-tokens'
@@ -38,7 +38,7 @@ export function Sparkline({ valores, ariaLabel, tono = 'neutro', alto = 32 }: Sp
     <div ref={ref} style={{ height: alto }}>
       {ancho > 0 && (
         <svg width={ancho} height={alto} role="img" aria-label={ariaLabel} className="overflow-visible">
-          <motion.path
+          <m.path
             d={d}
             fill="none"
             stroke={color}

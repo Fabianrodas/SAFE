@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import { useTemaPreferencia } from '@/portal/configuracion/useTemaPreferencia'
 
 /**
@@ -19,7 +19,7 @@ export function BotonTema() {
       onClick={() => setTema(oscuro ? 'claro' : 'oscuro')}
       className="relative grid h-11 w-11 place-items-center rounded-lg text-ink-700 transition-[background-color,color,transform] duration-[var(--dur-fast)] hover:bg-surface active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40"
     >
-      <motion.svg
+      <m.svg
         viewBox="0 0 24 24"
         className="h-[19px] w-[19px]"
         aria-hidden="true"
@@ -28,7 +28,7 @@ export function BotonTema() {
       >
         <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
         <path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" />
-      </motion.svg>
+      </m.svg>
     </button>
   )
 }

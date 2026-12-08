@@ -1,6 +1,6 @@
 // Dueño: Persona C. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
 import { useId, useRef, type KeyboardEvent } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import type { RangeTabsProps } from '../types'
 
 /** Control segmentado (radiogroup) con flechas de teclado y un indicador que se desliza. */
@@ -35,7 +35,7 @@ export function RangeTabs<T extends string = string>({ etiqueta, opciones, valor
             className={`relative min-h-8 rounded-md px-3 text-[13px] font-medium transition-colors duration-[var(--dur-fast)] focus-visible:outline-2 focus-visible:outline-ring ${activo ? 'text-ink-900' : 'text-ink-500 hover:text-ink-900'}`}
           >
             {activo && (
-              <motion.span
+              <m.span
                 layoutId={`rango-${grupo}`}
                 className="absolute inset-0 rounded-md bg-card shadow-[0_1px_2px_oklch(0.25_0.02_250/12%)]"
                 transition={reducir ? { duration: 0 } : { duration: 0.24, ease: [0.23, 1, 0.32, 1] }}

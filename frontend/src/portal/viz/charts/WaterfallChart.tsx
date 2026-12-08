@@ -1,7 +1,7 @@
 // Dueño: Persona C. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
 import { useState } from 'react'
 import { scaleBand, scaleLinear } from 'd3-scale'
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import type { WaterfallChartProps } from '../types'
 import { ChartFrame } from '../core/ChartFrame'
 import { formatEje, formatValor } from '../format'
@@ -71,7 +71,7 @@ export function WaterfallChart({ titulo, pasos, unidad, ayudaTema, ayudaTexto }:
                   >
                     <title>{`${t.etiqueta}: ${t.tipo === 'resta' ? '−' : ''}${formatValor(Math.abs(t.valor), unidad)}`}</title>
                     <rect x={x0 - 4} y={0} width={x.bandwidth() + 8} height={altoInterno} fill="transparent" />
-                    <motion.rect
+                    <m.rect
                       x={x0}
                       y={top}
                       width={x.bandwidth()}

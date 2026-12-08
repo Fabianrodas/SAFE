@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useModoGuiado } from '@/portal/useModoGuiado'
@@ -76,7 +76,7 @@ export function AyudaInfo({ tema, texto, className }: { tema: string; texto: str
       {createPortal(
         <AnimatePresence>
           {abierto && pos && (
-            <motion.span
+            <m.span
               id={id}
               role="tooltip"
               initial={reducir ? false : { opacity: 0, y: pos.arriba ? 4 : -4 }}
@@ -88,7 +88,7 @@ export function AyudaInfo({ tema, texto, className }: { tema: string; texto: str
             >
               <span className="mb-0.5 block text-[12px] font-semibold text-white/80">{tema}</span>
               {texto}
-            </motion.span>
+            </m.span>
           )}
         </AnimatePresence>,
         document.body,

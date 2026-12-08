@@ -1,5 +1,5 @@
 // Dueño: Persona B. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import type { DumbbellChartProps } from '../types'
 import { formatDelta, formatValor } from '../format'
@@ -57,7 +57,7 @@ export function DumbbellChart({ etiquetaA, etiquetaB, filas }: DumbbellChartProp
               <div className="relative h-5" role="img" aria-label={resumen} title={resumen}>
                 <span className="absolute inset-y-0 left-1/2 w-px bg-chart-axis" />
                 {rel !== null && (
-                  <motion.span
+                  <m.span
                     className={`absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full ${tono.linea}`}
                     style={{ left: `${Math.min(50, xb)}%`, width: `${Math.abs(xb - 50)}%`, originX: xb >= 50 ? 0 : 1 }}
                     initial={reducir ? false : { scaleX: 0 }}
@@ -69,7 +69,7 @@ export function DumbbellChart({ etiquetaA, etiquetaB, filas }: DumbbellChartProp
                   <span className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-500 bg-card" />
                 )}
                 {rel !== null && (
-                  <motion.span
+                  <m.span
                     className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card ${tono.punto}`}
                     style={{ left: `${xb}%` }}
                     initial={reducir ? false : { opacity: 0 }}

@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { scaleBand, scaleLinear } from 'd3-scale'
 import { line } from 'd3-shape'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, m } from 'motion/react'
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { ChartFrame } from '../core/ChartFrame'
 import { DURACION, EASE_OUT, useReducedMotion } from '../core/motion-tokens'
@@ -127,7 +127,7 @@ function Plot({ ancho, puntos, margenPromedio }: { ancho: number; puntos: PuntoD
                   if (v === null) return null
                   const x0 = (x(pt.periodo) ?? 0) + (sub(k) ?? 0)
                   return (
-                    <motion.rect
+                    <m.rect
                       key={k}
                       x={x0}
                       y={y(Math.max(0, v))}
@@ -144,7 +144,7 @@ function Plot({ ancho, puntos, margenPromedio }: { ancho: number; puntos: PuntoD
                 })}
               </g>
             ))}
-            <motion.path
+            <m.path
               d={caminoUtilidad}
               fill="none"
               strokeWidth={2.5}
@@ -193,7 +193,7 @@ function Plot({ ancho, puntos, margenPromedio }: { ancho: number; puntos: PuntoD
           ))}
           {puntos.map((pt, i) => pt.margen !== null && (
             <g key={pt.periodo} opacity={atenuar(i)}>
-              <motion.rect
+              <m.rect
                 x={(x(pt.periodo) ?? 0) + x.bandwidth() * 0.2}
                 y={ym(Math.max(0, pt.margen))}
                 width={x.bandwidth() * 0.6}
@@ -234,7 +234,7 @@ function Plot({ ancho, puntos, margenPromedio }: { ancho: number; puntos: PuntoD
 
       <AnimatePresence>
         {p && (
-          <motion.div
+          <m.div
             key="tooltip"
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0, left: izq }}
@@ -260,7 +260,7 @@ function Plot({ ancho, puntos, margenPromedio }: { ancho: number; puntos: PuntoD
                 </>
               )}
             </dl>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

@@ -7,7 +7,7 @@
  *  - con prefers-reduced-motion no hay desplazamiento ni conteo: el valor final aparece de inmediato.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { animate, motion, useInView, useReducedMotion } from 'motion/react'
+import { animate, m, useInView, useReducedMotion } from 'motion/react'
 
 import { DURACION, EASE_OUT, PASO_ESCALONADO } from './motion-tokens'
 
@@ -27,7 +27,7 @@ export function Reveal({
   as?: 'div' | 'section' | 'li'
 }) {
   const reducir = useReducedMotion()
-  const Componente = motion[as]
+  const Componente = m[as]
   if (reducir) {
     const Estatico = as
     return <Estatico className={className}>{children}</Estatico>

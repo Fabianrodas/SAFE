@@ -1,6 +1,6 @@
 // Dueño: Persona C. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
 import { Link } from 'react-router-dom'
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import { CircleCheck, Clock, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { EstadoObligacion, ObligacionesTimelineProps } from '../types'
 import { formatValor } from '../format'
@@ -39,7 +39,7 @@ export function ObligacionesTimeline({ hoy, dias = 30, items }: ObligacionesTime
         <div className="relative h-8">
           <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-surface" />
           {enVentana.map((item, i) => (
-            <motion.span
+            <m.span
               key={item.id}
               title={`${item.nombre}: ${fecha(item.vence)}`}
               className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card ${ESTADO[item.estado].marca}`}

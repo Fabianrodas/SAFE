@@ -1,7 +1,7 @@
 // Dueño: Persona B. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { line } from 'd3-shape'
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import type { PeriodoISO, SmallMultiplesProps } from '../types'
 import { crearEscalas } from '../core/scales'
 import { useElementSize } from '../core/useElementSize'
@@ -106,7 +106,7 @@ function Multiple({ item, periodos }: { item: Item; periodos: PeriodoISO[] }) {
                   {formatMesCorto(periodos[i])}
                 </text>
               ))}
-              <motion.path
+              <m.path
                 d={camino}
                 fill="none"
                 strokeWidth={2}

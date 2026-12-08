@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import type { CompanySimulation } from '@/api/public'
 import { formatValor } from '@/portal/viz'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
@@ -49,7 +49,7 @@ export function ResultadosBarras({ simulacion }: { simulacion: CompanySimulation
             <span className="text-[13px] font-semibold text-ink-900">{f.nombre}</span>
             <div className="relative h-6" role="img" aria-label={`${f.nombre}: ${formatValor(f.valor, 'MONEDA')}`}>
               {hayNegativos && <span className="absolute inset-y-0 left-1/2 w-px bg-chart-axis" />}
-              <motion.span
+              <m.span
                 className={`absolute inset-y-1 ${SERIE[f.codigo].color} ${f.valor >= 0 ? 'rounded-r-[4px]' : 'rounded-l-[4px]'}`}
                 style={{
                   left: `${f.valor >= 0 ? cero : cero - ancho(f.valor)}%`,

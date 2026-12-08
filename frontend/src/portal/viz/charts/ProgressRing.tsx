@@ -1,5 +1,5 @@
 // Dueño: Persona A. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import type { ProgressRingProps } from '../types'
 import { DURACION, EASE_OUT, useReducedMotion } from '../core/motion-tokens'
 
@@ -29,7 +29,7 @@ export function ProgressRing({ valor, etiqueta, detalle, tamano = 'md', tono = '
       <div className="relative" style={{ width: lado, height: lado }}>
         <svg width={lado} height={lado} className="-rotate-90" aria-hidden="true">
           <circle cx={lado / 2} cy={lado / 2} r={radio} fill="none" stroke="var(--color-surface)" strokeWidth={grosor} />
-          <motion.circle
+          <m.circle
             cx={lado / 2}
             cy={lado / 2}
             r={radio}

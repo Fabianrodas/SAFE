@@ -1,7 +1,7 @@
 // Dueño: Persona A. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { area, curveMonotoneX, line } from 'd3-shape'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, m } from 'motion/react'
 import type { TrendChartProps, TrendSerie, UnidadValor } from '../types'
 import { capitalizar, formatEje, formatMesCorto, formatMesLargo, formatValor } from '../format'
 import { ChartFrame } from '../core/ChartFrame'
@@ -175,7 +175,7 @@ function Plot({
                   if (typeof v !== 'number' || !Number.isFinite(v)) return null
                   const x0 = x(periodos[i]!) - anchoBanda / 2 + k * (anchoBarra + separacion)
                   return (
-                    <motion.path
+                    <m.path
                       key={`${s.id}-${i}`}
                       d={barra(x0, y(v), yCero, anchoBarra, 4)}
                       fill={COLOR(s)}
@@ -198,7 +198,7 @@ function Plot({
                 return (
                   <g key={s.id}>
                     {relleno && (
-                      <motion.path
+                      <m.path
                         d={relleno}
                         fill={`url(#${gradienteId}-${s.id})`}
                         initial={reducir ? false : { opacity: 0 }}
@@ -206,7 +206,7 @@ function Plot({
                         transition={{ ...transicion, delay: reducir ? 0 : DURACION.grafico * 0.5 }}
                       />
                     )}
-                    <motion.path
+                    <m.path
                       d={trazo}
                       fill="none"
                       stroke={COLOR(s)}
@@ -264,7 +264,7 @@ function Plot({
 
       <AnimatePresence>
         {activo !== null && (
-          <motion.div
+          <m.div
             key="tooltip"
             role="status"
             aria-live="polite"
@@ -287,7 +287,7 @@ function Plot({
                 </li>
               ))}
             </ul>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

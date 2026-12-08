@@ -1,5 +1,5 @@
 // Dueño: Persona A. Nadie más edita este archivo; para cambiar sus props, pídelo a la Persona A (types.ts).
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { ShieldCheck } from 'lucide-react'
 import type { Factor, HealthHeroProps, Semaforo } from '../types'
@@ -31,7 +31,7 @@ function BarraSemaforo({ conteo }: { conteo: HealthHeroProps['conteo'] }) {
   if (total === 0) return null
   return (
     <div className="flex flex-col gap-2.5">
-      <motion.div
+      <m.div
         className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full"
         style={{ originX: 0 }}
         initial={reducir ? false : { scaleX: 0 }}
@@ -42,7 +42,7 @@ function BarraSemaforo({ conteo }: { conteo: HealthHeroProps['conteo'] }) {
         {ORDEN.filter((s) => conteo[s] > 0).map((s) => (
           <span key={s} className={SEMAFORO_META[s].solido} style={{ flexGrow: conteo[s], flexBasis: 0 }} />
         ))}
-      </motion.div>
+      </m.div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1.5" aria-label="Indicadores por estado">
         {ORDEN.filter((s) => conteo[s] > 0).map((s) => {
           const meta = SEMAFORO_META[s]
