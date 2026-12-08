@@ -99,7 +99,7 @@ services:
   worker:
     image: safe-api:${SAFE_RELEASE:-local}
     pull_policy: never
-    command: ["python", "-m", "app.modules.notifications.worker"]
+    command: ["python", "-m", "app.worker"]
     restart: unless-stopped
     # La imagen trae el HEALTHCHECK HTTP de la API (127.0.0.1:8000), que el worker
     # no sirve: quedaba "unhealthy" para siempre (detectado en CI-4). Si el proceso

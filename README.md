@@ -147,7 +147,7 @@ Los pagos locales usan `SAFE_MOCK` y solo simulan los estados del flujo. Staging
 Para procesar trabajos localmente, desde `backend/` ejecuta en una terminal separada:
 
 ```powershell
-.venv\Scripts\python -m app.modules.notifications.worker
+.venv\Scripts\python -m app.worker
 ```
 
 La outbox es idempotente, recupera filas con lease vencido y reintenta errores. Los eventos que agotan sus intentos quedan como `DEAD`; revisa y corrige la causa antes de reencolarlos.

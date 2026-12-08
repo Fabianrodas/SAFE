@@ -50,7 +50,9 @@ async def test_outbox_enqueue_is_idempotent_and_claim_is_durable(db_session) -> 
     assert [event.id for event in reclaimed] == [first_id]
     assert reclaimed[0].attempts == 2
 
-    await complete_outbox_event(db_session, first_id)
+    # The first worker's claim is stale: it can no longer complete the event.
+    assert await complete_outbox_event(db_session, claimed[0]) is False
+    assert await complete_outbox_event(db_session, reclaimed[0]) is True
     await db_session.commit()
     assert await claim_outbox_events(db_session, limit=10) == []
 

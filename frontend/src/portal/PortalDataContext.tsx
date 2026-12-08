@@ -13,6 +13,7 @@ import {
   type CompanyObligationItem,
   type OwnedCompanyRecord,
 } from '@/api/public'
+import { setTabCompanyId } from '@/api/client'
 import { useAuth } from '@/auth/AuthContext'
 import type {
   Cita,
@@ -423,9 +424,20 @@ export function PortalDataProvider({ children }: { children: ReactNode }) {
   }
 
   const setEmpresaActiva = async (id: string) => {
-    if (!isReadOnlyTour && serverOwnedCompanyIds.has(id)) await activateOwnedCompany(id)
+    if (!isReadOnlyTour && serverOwnedCompanyIds.has(id)) {
+      // La activación cambia la empresa de la sesión: no se envía la empresa anterior.
+      setTabCompanyId(null)
+      await activateOwnedCompany(id)
+    }
     setEmpresaActivaId(id)
   }
+
+  const tabCompanyId =
+    !isReadOnlyTour && serverOwnedCompanyIds.has(empresaActiva.id) ? empresaActiva.id : null
+  useEffect(() => {
+    setTabCompanyId(tabCompanyId)
+    return () => setTabCompanyId(null)
+  }, [tabCompanyId])
 
   const refreshCompanyObligations = useCallback(async (
     companyId: string,

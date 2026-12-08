@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ApiRequestError } from '@/api/client'
 import { getCurrentUser, logoutAccount, type CompanyOnboardingPlanCode, type CompanyOnboardingState, type SessionUser } from '@/api/public'
 
 export type AppRole = 'EMPRESA' | 'COLABORADOR' | 'ADMIN'
@@ -25,6 +26,9 @@ export type AuthUser = {
 type AuthContextValue = {
   user: AuthUser | null
   isLoading: boolean
+  /** No se pudo confirmar la sesión porque el servicio no respondió (no es «sin sesión»). */
+  serviceUnavailable: boolean
+  retrySession: () => void
   login: (user: AuthUser) => void
   /** `redirectTo` fija adónde lleva RequireAuth tras un cierre voluntario. */
   logout: (options?: { redirectTo?: string }) => Promise<void>
@@ -61,13 +65,21 @@ export function mapSessionUser(user: SessionUser): AuthUser {
   }
 }
 
-let currentSessionRequest: Promise<AuthUser | null> | null = null
+type SessionLookup = AuthUser | null | 'unavailable'
 
-function loadCurrentSession(): Promise<AuthUser | null> {
+let currentSessionRequest: Promise<SessionLookup> | null = null
+
+/** Un 5xx o un fallo de red no prueban que no haya sesión: no se debe mandar al login. */
+function isServiceFailure(error: unknown): boolean {
+  if (error instanceof ApiRequestError) return error.status === 0 || error.status >= 500
+  return error instanceof TypeError
+}
+
+function loadCurrentSession(): Promise<SessionLookup> {
   if (!currentSessionRequest) {
     currentSessionRequest = getCurrentUser()
-      .then((response) => mapSessionUser(response.user))
-      .catch(() => null)
+      .then((response): SessionLookup => (response.user ? mapSessionUser(response.user) : null))
+      .catch((error: unknown): SessionLookup => (isServiceFailure(error) ? 'unavailable' : null))
       .finally(() => {
         currentSessionRequest = null
       })
@@ -78,6 +90,8 @@ function loadCurrentSession(): Promise<AuthUser | null> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [serviceUnavailable, setServiceUnavailable] = useState(false)
+  const [lookupAttempt, setLookupAttempt] = useState(0)
   const [signOutRedirect, setSignOutRedirect] = useState<string | null>(null)
   const authFlowVersion = useRef(0)
 
@@ -86,17 +100,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const version = authFlowVersion.current
     loadCurrentSession().then((current) => {
       if (!mounted || version !== authFlowVersion.current) return
-      setUser(current)
+      setServiceUnavailable(current === 'unavailable')
+      setUser(current === 'unavailable' ? null : current)
       setIsLoading(false)
     })
     return () => {
       mounted = false
     }
+  }, [lookupAttempt])
+
+  const retrySession = useCallback(() => {
+    setIsLoading(true)
+    setLookupAttempt((attempt) => attempt + 1)
   }, [])
 
   const login = (nextUser: AuthUser) => {
     authFlowVersion.current += 1
     setSignOutRedirect(null)
+    setServiceUnavailable(false)
     setUser(nextUser)
     setIsLoading(false)
   }
@@ -133,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, signOutRedirect, updateUser, toggleMfa }}>
+    <AuthContext.Provider value={{ user, isLoading, serviceUnavailable, retrySession, login, logout, signOutRedirect, updateUser, toggleMfa }}>
       {children}
     </AuthContext.Provider>
   )

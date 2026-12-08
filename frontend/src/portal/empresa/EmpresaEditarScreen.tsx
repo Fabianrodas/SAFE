@@ -146,7 +146,13 @@ function prepararCambios(empresa: Empresa, form: EmpresaEditForm, now = new Date
   return { payload, errors, sensitive, hasChanges: Object.keys(values).length > 0 }
 }
 
+/** EMP-02/EMP-03: al cambiar de empresa se vuelve a montar; no queda estado de la anterior. */
 export function EmpresaEditarScreen() {
+  const { empresaActiva } = usePortalData()
+  return <EmpresaEditarScreenForCompany key={empresaActiva.id} />
+}
+
+function EmpresaEditarScreenForCompany() {
   const navigate = useNavigate()
   const { empresaActiva, updateEmpresa, serverOwnedCompanyIds } = usePortalData()
   const [nombre, setNombre] = useState(empresaActiva.nombre)

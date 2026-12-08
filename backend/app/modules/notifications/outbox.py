@@ -29,17 +29,18 @@ _CLAIM = text(
     " ORDER BY available_at,occurred_at,id FOR UPDATE SKIP LOCKED LIMIT :limit"
     ") UPDATE public.outbox_event event SET locked_at=:now,attempts=event.attempts+1 "
     "FROM candidates WHERE event.id=candidates.id "
-    "RETURNING event.id,event.event_type,event.idempotency_key,event.payload,event.attempts"
+    "RETURNING event.id,event.event_type,event.idempotency_key,event.payload,event.attempts,"
+    "event.locked_at AS claimed_at"
 ).bindparams(bindparam("event_types", type_=ARRAY(Text)))
 _COMPLETE = text(
     "UPDATE public.outbox_event SET status='PROCESSED',processed_at=:now,locked_at=NULL,"
     "last_error_code=NULL "
-    "WHERE id=:id AND status='PENDING'"
+    "WHERE id=:id AND status='PENDING' AND locked_at=:claimed_at"
 )
 _FAIL = text(
     "UPDATE public.outbox_event SET status=:status,available_at=:available_at,"
     "last_error_code=:error_code,locked_at=NULL "
-    "WHERE id=:id AND status='PENDING'"
+    "WHERE id=:id AND status='PENDING' AND locked_at=:claimed_at"
 )
 
 
@@ -50,6 +51,9 @@ class OutboxEvent:
     idempotency_key: str
     payload: dict[str, Any]
     attempts: int
+    # Token de reclamación: si el lease vence y otro worker la reclama, este valor cambia y
+    # el worker anterior ya no puede completar ni reprogramar el evento.
+    claimed_at: datetime | None = None
 
 
 OutboxHandler = Callable[[AsyncSession, OutboxEvent], Awaitable[None]]
@@ -106,13 +110,18 @@ async def claim_outbox_events(
             idempotency_key=row["idempotency_key"],
             payload=row["payload"],
             attempts=row["attempts"],
+            claimed_at=row["claimed_at"],
         )
         for row in rows
     ]
 
 
-async def complete_outbox_event(session: AsyncSession, event_id: UUID) -> None:
-    await session.execute(_COMPLETE, {"id": event_id, "now": datetime.now(UTC)})
+async def complete_outbox_event(session: AsyncSession, event: OutboxEvent) -> bool:
+    """Completa solo si la reclamación sigue siendo de este worker."""
+    result = await session.execute(
+        _COMPLETE, {"id": event.id, "now": datetime.now(UTC), "claimed_at": event.claimed_at}
+    )
+    return bool(getattr(result, "rowcount", 0))
 
 
 async def retry_outbox_event(
@@ -133,6 +142,7 @@ async def retry_outbox_event(
             "available_at": datetime.now(UTC).replace(microsecond=0)
             + timedelta(seconds=delay_seconds),
             "error_code": error_code[:80],
+            "claimed_at": event.claimed_at,
         },
     )
 
@@ -152,7 +162,17 @@ async def _process_one(
     try:
         async with session_factory() as session:
             await handler(session, event)
-            await complete_outbox_event(session, event.id)
+            if not await complete_outbox_event(session, event):
+                # Otro worker reclamó el evento tras vencer el lease: sus cambios mandan.
+                await session.rollback()
+                logger.warning(
+                    "Se perdió la reclamación de un evento de outbox.",
+                    extra={
+                        "event": "outbox_claim_lost",
+                        "context": {"event_type": event.event_type},
+                    },
+                )
+                return False
             await session.commit()
         return True
     except Exception:

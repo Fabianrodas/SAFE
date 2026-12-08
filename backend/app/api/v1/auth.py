@@ -71,9 +71,30 @@ async def require_current_session(request: Request, uow: Uow) -> AuthenticatedSe
     return authenticated
 
 
+TAB_COMPANY_HEADER = "X-Empresa-Id"
+
+
 async def require_authenticated_session(request: Request, uow: Uow) -> AuthenticatedSession:
-    """Require a valid session without blocking the ADMIN's own MFA enrollment flow."""
-    return await get_authenticated_session(uow.session, request, request.app.state.settings)
+    """Require a valid session without blocking the ADMIN's own MFA enrollment flow.
+
+    EMP-01: la empresa activa vive en la sesión, compartida por las pestañas. Cada pestaña
+    envía la empresa que muestra; si otra pestaña la cambió, se rechaza en vez de leer o
+    escribir en una empresa distinta de la que el usuario ve.
+    """
+    authenticated = await get_authenticated_session(
+        uow.session, request, request.app.state.settings
+    )
+    tab_company = request.headers.get(TAB_COMPANY_HEADER)
+    if (
+        tab_company
+        and authenticated.active_company_id is not None
+        and tab_company.lower() != str(authenticated.active_company_id)
+    ):
+        raise ConflictError(
+            "ACTIVE_COMPANY_CHANGED",
+            "La empresa activa cambió en otra pestaña. Recarga la página para continuar.",
+        )
+    return authenticated
 
 
 @router.post(

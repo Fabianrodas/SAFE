@@ -553,3 +553,28 @@ async def test_representative_insert_failure_rolls_back_company_and_audit(
         await db_session.execute(text("DROP FUNCTION public.test_fail_representative_insert()"))
         await db_session.commit()
         await _cleanup_registration(db_session, user_id, None)
+
+
+async def test_tab_company_header_must_match_the_session_active_company(
+    migrated_database: str,
+    db_session: AsyncSession,
+) -> None:
+    """EMP-01: una pestaña que muestra otra empresa no lee ni escribe en la activa."""
+    from uuid import uuid4
+
+    from tests.integration.api.test_financial_drafts import _register_company
+
+    user_id, email = await create_company_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    try:
+        async with api_client(settings) as client:
+            company_id, _ = await _register_company(db_session, client, email)
+            same = await client.get("/api/v1/companies", headers={"X-Empresa-Id": company_id})
+            other = await client.get("/api/v1/companies", headers={"X-Empresa-Id": str(uuid4())})
+            without = await client.get("/api/v1/companies")
+        assert same.status_code == 200
+        assert other.status_code == 409
+        assert other.json()["error"]["code"] == "ACTIVE_COMPANY_CHANGED"
+        assert without.status_code == 200
+    finally:
+        await _cleanup_registration(db_session, user_id, None)

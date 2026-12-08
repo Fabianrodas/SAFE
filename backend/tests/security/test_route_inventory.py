@@ -84,7 +84,9 @@ def test_local_email_verification_route_is_only_mounted_in_local() -> None:
     }
     local_routes = {
         (method, path)
-        for path, route in _routes(Settings(_env_file=None, environment="local"))
+        for path, route in _routes(
+            Settings(_env_file=None, environment="local", dev_mailbox_enabled=True)
+        )
         for method in sorted(route.methods or [])
     }
     test_routes = {

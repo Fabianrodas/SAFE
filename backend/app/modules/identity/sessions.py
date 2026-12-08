@@ -59,10 +59,14 @@ _INSERT_SESSION = text(
     RETURNING sesion_id
     """
 )
+# IDN-03: un cambio o restablecimiento de contraseña bloquea la fila del usuario. Releer el
+# hash con FOR SHARE ordena el login frente a ese cambio: o ve el hash nuevo y se rechaza, o el
+# cambio espera a este commit y revoca también la sesión recién creada.
+_LOCK_PASSWORD = text("SELECT password_hash FROM public.usuario WHERE usuario_id=:id FOR SHARE")
 _TOUCH_USER = text("UPDATE public.usuario SET ultimo_acceso=now() WHERE usuario_id=:id")
 _FIND_SESSION = text(
     """
-    SELECT s.sesion_id, u.usuario_id, r.codigo AS role, u.mfa_habilitado
+    SELECT s.sesion_id, u.usuario_id, r.codigo AS role, u.mfa_habilitado, s.empresa_activa_id
     FROM public.sesion_usuario s
     JOIN public.usuario u ON u.usuario_id=s.usuario_id
     JOIN public.rol r ON r.rol_id=u.rol_id AND r.activo
@@ -122,6 +126,7 @@ class AuthenticatedSession:
     user_id: UUID
     role: str | None = None
     mfa_enabled: bool = False
+    active_company_id: UUID | None = None
 
 
 def _client_ip(request: Request) -> str | None:
@@ -251,6 +256,10 @@ async def login(
                 "MFA_INVALID_CODE", "El código de autenticación no es válido."
             )
 
+    current_hash = await session.scalar(_LOCK_PASSWORD, {"id": row["usuario_id"]})
+    if current_hash != encoded:
+        raise UnauthenticatedError("INVALID_CREDENTIALS", "Correo o contraseña incorrectos.")
+
     raw_session = secrets.token_urlsafe(32)
     duration = (
         settings.remember_session_days if payload.recordarme else settings.session_max_age_hours
@@ -298,6 +307,7 @@ async def get_authenticated_session(
         user_id=row["usuario_id"],
         role=row["role"],
         mfa_enabled=bool(row["mfa_habilitado"]),
+        active_company_id=row["empresa_activa_id"],
     )
 
 

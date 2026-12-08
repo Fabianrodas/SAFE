@@ -153,4 +153,25 @@ describe('EmpresaEditarScreen', () => {
     expect(screen.queryByRole('option', { name: 'RIMPE Negocio Popular' })).not.toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'RIMPE Emprendedor' })).toBeInTheDocument()
   })
+
+  it('vuelve a cargar el formulario cuando llega otra empresa', async () => {
+    const view = montar()
+    await waitFor(() => expect(getCompanyOnboardingCatalogs).toHaveBeenCalled())
+    expect(screen.getByLabelText('Correo')).toHaveValue(portal.empresaActiva.contacto.correo)
+
+    portal.empresaActiva = {
+      ...empresaInicial(),
+      id: 'company-2',
+      contacto: { ...empresaInicial().contacto, correo: 'otra@empresa.ec' },
+    }
+    view.rerender(
+      <MemoryRouter initialEntries={['/app/empresa/editar']}>
+        <Routes>
+          <Route path="/app/empresa/editar" element={<EmpresaEditarScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => expect(screen.getByLabelText('Correo')).toHaveValue('otra@empresa.ec'))
+  })
 })

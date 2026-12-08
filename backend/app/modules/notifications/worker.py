@@ -1,10 +1,11 @@
-"""Worker de la outbox en PostgreSQL: ``python -m app.modules.notifications.worker``.
+"""Worker de la outbox en PostgreSQL; el proceso se arranca con ``python -m app.worker``.
 
 Usa el transporte de correo configurado (D07): sink en local/test, SMTP en despliegues.
 """
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import date
 from uuid import UUID
 
@@ -29,6 +30,7 @@ from app.modules.notifications.outbox import (
     enqueue_outbox_event,
     run_outbox_once,
 )
+from app.modules.notifications.retention import purge_email_sink, purge_expired_records
 from app.modules.notifications.service import ecuador_today, process_reminders
 
 _NOTIFICATION_EMAIL = text(
@@ -159,7 +161,11 @@ async def _enqueue_daily_reminder_jobs(
         await session.commit()
 
 
-async def run() -> None:
+PeriodicTask = Callable[[async_sessionmaker[AsyncSession], Settings], Awaitable[None]]
+
+
+async def run(periodic: Sequence[PeriodicTask] = ()) -> None:
+    """Bucle del worker; `periodic` corre en cada ciclo, cada tarea aislada de las demás."""
     settings = Settings()
     engine = create_db_engine(settings)
     session_factory = create_session_factory(engine)
@@ -205,6 +211,14 @@ async def run() -> None:
                     async with session_factory() as session:
                         await enqueue_recent_digest_jobs(session, today)
                         await session.commit()
+                    async with session_factory() as session:
+                        deleted = await purge_expired_records(session)
+                        await session.commit()
+                    deleted["email_sink"] = purge_email_sink(settings.email_sink_dir)
+                    logger.info(
+                        "Purga diaria de datos vencidos.",
+                        extra={"event": "retention_purge", "context": deleted},
+                    )
                     scheduled_date = today
                 await run_outbox_once(
                     session_factory,
@@ -216,10 +230,14 @@ async def run() -> None:
                     "Falló una iteración del worker; se reintentará en el siguiente ciclo.",
                     extra={"event": "outbox_iteration_failed"},
                 )
+            for task in periodic:
+                try:
+                    await task(session_factory, settings)
+                except Exception:
+                    logger.exception(
+                        "Falló una tarea periódica del worker.",
+                        extra={"event": "worker_periodic_failed"},
+                    )
             await asyncio.sleep(30)
     finally:
         await engine.dispose()
-
-
-if __name__ == "__main__":
-    asyncio.run(run())

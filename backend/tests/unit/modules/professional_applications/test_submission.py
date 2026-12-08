@@ -1,6 +1,4 @@
-from datetime import UTC, datetime
 from io import BytesIO
-from uuid import uuid4
 
 import pytest
 from starlette.datastructures import UploadFile
@@ -61,34 +59,16 @@ def test_model_validation_errors_point_to_consent_and_schedule_fields() -> None:
     assert "hora_fin_referencial" in schedule_error.value.field_errors
 
 
-class _Result:
-    def __init__(self, row):
-        self.row = row
-
-    def mappings(self):
-        return self
-
-    def first(self):
-        return self.row
-
-
 class _ExistingApplicationSession:
-    def __init__(self, application_id, estado="PENDIENTE"):
-        self.application_id = application_id
-        self.estado = estado
+    def __init__(self):
         self.calls = []
 
-    async def execute(self, statement, params=None):
+    async def scalar(self, statement, params=None):
         self.calls.append((str(statement), params))
-        if len(self.calls) == 1:  # transaction-scoped email lock
-            return None
-        return _Result(
-            {
-                "postulacion_id": self.application_id,
-                "created_at": datetime(2026, 10, 1, tzinfo=UTC),
-                "estado": self.estado,
-            }
-        )
+        return 1
+
+    async def execute(self, statement, params=None):
+        raise AssertionError("A duplicate retry must not take the email lock")
 
 
 class _NoopStorage:
@@ -111,8 +91,7 @@ class _NoopScanner:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("estado", ["PENDIENTE", "EN_REVISION", "APROBADA"])
 async def test_retry_returns_the_generic_receipt_without_duplicates(estado: str) -> None:
-    application_id = uuid4()
-    session = _ExistingApplicationSession(application_id, estado)
+    session = _ExistingApplicationSession()
     scanner = _NoopScanner()
     upload = UploadFile(filename="cv.pdf", file=BytesIO(b"%PDF-1.7\n%%EOF"))
     form = ProfessionalApplicationForm.model_validate(
@@ -133,6 +112,52 @@ async def test_retry_returns_the_generic_receipt_without_duplicates(estado: str)
     assert submission.response.model_dump() == {"estado": "RECIBIDA"}
     assert submission.storage_keys == ()
     assert scanner.calls == 0
-    assert len(session.calls) == 2
-    assert "pg_advisory_xact_lock" in session.calls[0][0]
-    assert "estado" in session.calls[1][0]
+    assert len(session.calls) == 1
+    assert "postulacion_profesional" in session.calls[0][0]
+
+
+class _OrderSession:
+    def __init__(self, events):
+        self.events = events
+
+    async def scalar(self, _statement, _params=None):
+        self.events.append("precheck")
+        return None
+
+    async def rollback(self):
+        self.events.append("rollback")
+
+    async def execute(self, statement, _params=None):
+        self.events.append("lock" if "pg_advisory" in str(statement) else "query")
+        raise _Stop
+
+
+class _Stop(Exception):
+    pass
+
+
+class _RecordingScanner:
+    def __init__(self, events):
+        self.events = events
+
+    async def scan(self, _content):
+        self.events.append("scan")
+        return False
+
+
+@pytest.mark.asyncio
+async def test_scanner_runs_with_no_transaction_open() -> None:
+    events: list[str] = []
+    upload = UploadFile(filename="cv.pdf", file=BytesIO(b"%PDF-1.7\n%%EOF"))
+    form = ProfessionalApplicationForm.model_validate({**valid_values(), "dias_disponibles": [1]})
+
+    with pytest.raises(_Stop):
+        await submit_professional_application(
+            _OrderSession(events),
+            form=form,
+            uploads=[(UploadKind.CV, upload)],
+            storage=_NoopStorage(),
+            scanner=_RecordingScanner(events),
+        )
+
+    assert events == ["precheck", "rollback", "scan", "lock"]

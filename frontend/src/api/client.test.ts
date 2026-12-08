@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiRequest } from './client'
+import { apiRequest, setTabCompanyId } from './client'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -83,5 +83,18 @@ describe('typed API client adapter', () => {
       code: 'NETWORK_ERROR',
       status: 0,
     })
+  })
+
+  it('envía la empresa de la pestaña cuando hay una', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('{}', { status: 200 })))
+    vi.stubGlobal('fetch', fetchMock)
+
+    setTabCompanyId('empresa-1')
+    await apiRequest('/api/v1/account')
+    setTabCompanyId(null)
+    await apiRequest('/api/v1/account')
+
+    expect((fetchMock.mock.calls[0]?.[0] as Request).headers.get('X-Empresa-Id')).toBe('empresa-1')
+    expect((fetchMock.mock.calls[1]?.[0] as Request).headers.get('X-Empresa-Id')).toBeNull()
   })
 })

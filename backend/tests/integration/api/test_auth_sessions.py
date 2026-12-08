@@ -298,3 +298,47 @@ async def test_session_cookie_duration_matches_remember_policy(
             assert f"max-age={expected_max_age}" in cookie_header
     finally:
         await cleanup_user(db_session, user_id)
+
+
+async def test_login_racing_a_password_change_gets_no_valid_session(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    """IDN-03: el login verificó el hash viejo mientras otro cambio aún no confirmaba."""
+    import asyncio
+
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from tests.conftest import to_async_url
+
+    user_id, email = await create_user(db_session)
+    settings = Settings(_env_file=None, database_url=migrated_database)
+    engine = create_async_engine(to_async_url(migrated_database))
+    try:
+        async with api_client(settings) as client, engine.connect() as change:
+            token = await csrf_token(client)
+            # Un cambio de contraseña en curso: fila bloqueada y hash nuevo sin confirmar.
+            await change.execute(
+                text("SELECT 1 FROM public.usuario WHERE usuario_id=:id FOR UPDATE"),
+                {"id": user_id},
+            )
+            await change.execute(
+                text("UPDATE public.usuario SET password_hash=:hash WHERE usuario_id=:id"),
+                {"hash": HASHER.hash("OtherHorseBattery456!"), "id": user_id},
+            )
+            login = asyncio.create_task(
+                client.post(
+                    "/api/v1/auth/login",
+                    json={"correo": email, "password": VALID_CREDENTIAL},
+                    headers={"X-CSRF-Token": token},
+                )
+            )
+            await asyncio.sleep(1.5)
+            assert not login.done(), "el login debe esperar al cambio en curso"
+            await change.commit()
+            response = await login
+
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
+    finally:
+        await engine.dispose()
+        await cleanup_user(db_session, user_id)

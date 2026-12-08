@@ -1063,6 +1063,7 @@ async def run(
                     SAFE_UPLOAD_STORAGE_DIR=str(upload_root),
                     SAFE_EMAIL_SINK_DIR=str(email_root),
                     SAFE_EMAIL_BACKEND="sink",
+                    SAFE_DEV_MAILBOX_ENABLED="true",
                     SAFE_PLAYWRIGHT_PRODUCTION="1" if production else "0",
                 )
                 npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")

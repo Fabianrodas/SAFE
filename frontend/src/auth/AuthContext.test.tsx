@@ -8,6 +8,7 @@ const { getCurrentUser, logoutAccount } = vi.hoisted(() => ({
 
 vi.mock('@/api/public', () => ({ getCurrentUser, logoutAccount }))
 
+import { ApiRequestError } from '@/api/client'
 import { AuthProvider, useAuth, type AuthUser } from './AuthContext'
 
 const usuarioValido: AuthUser = {
@@ -23,11 +24,12 @@ const usuarioValido: AuthUser = {
 }
 
 function Sonda() {
-  const { user, isLoading, login, logout, updateUser, toggleMfa } = useAuth()
+  const { user, isLoading, serviceUnavailable, login, logout, updateUser, toggleMfa } = useAuth()
   return (
     <div>
       <span data-testid="estado">{user ? `${user.iniciales}:${user.correo}` : 'sin-sesion'}</span>
       <span data-testid="loading">{isLoading ? 'cargando' : 'listo'}</span>
+      <span data-testid="servicio">{serviceUnavailable ? 'caido' : 'ok'}</span>
       <span data-testid="mfa">{user?.mfaHabilitado ? 'mfa-on' : 'mfa-off'}</span>
       <button onClick={() => login(usuarioValido)}>entrar</button>
       <button onClick={() => void logout()}>salir</button>
@@ -120,6 +122,23 @@ describe('AuthProvider', () => {
     montar()
 
     await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
+    expect(estado()).toBe('sin-sesion')
+  })
+
+  it('distingue un 503 de «sin sesión»', async () => {
+    getCurrentUser.mockRejectedValue(new ApiRequestError('caído', 'DATABASE_UNAVAILABLE', 503))
+    montar()
+
+    await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
+    expect(screen.getByTestId('servicio')).toHaveTextContent('caido')
+  })
+
+  it('un 401 sigue siendo «sin sesión»', async () => {
+    getCurrentUser.mockRejectedValue(new ApiRequestError('no', 'UNAUTHENTICATED', 401))
+    montar()
+
+    await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
+    expect(screen.getByTestId('servicio')).toHaveTextContent('ok')
     expect(estado()).toBe('sin-sesion')
   })
 })

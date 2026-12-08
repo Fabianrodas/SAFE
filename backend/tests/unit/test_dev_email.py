@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
@@ -10,10 +11,11 @@ MFA_KEY = "k" * 40
 RUTA = "/api/v1/dev/correos/verificacion"
 
 
-def _app(tmp_path: Path, environment: str = "local"):
+def _app(tmp_path: Path, environment: str = "local", *, mailbox: bool = True):
     settings = Settings(
         _env_file=None,
         environment=environment,
+        dev_mailbox_enabled=mailbox and environment == "local",
         email_sink_dir=tmp_path,
         mfa_encryption_key=MFA_KEY,
     )
@@ -140,3 +142,14 @@ def test_no_devuelve_rutas_de_correo_que_intentan_salir_del_mismo_origen(tmp_pat
     respuesta = client.get(RUTA, params={"correo": "persona@safe.ec"})
 
     assert respuesta.status_code == 404
+
+
+def test_mailbox_routes_need_the_explicit_flag(tmp_path: Path) -> None:
+    client = TestClient(_app(tmp_path, mailbox=False))
+
+    assert client.get("/api/v1/dev/correos/verificacion").status_code == 404
+
+
+def test_mailbox_flag_is_rejected_outside_local() -> None:
+    with pytest.raises(ValueError, match="SAFE_DEV_MAILBOX_ENABLED"):
+        Settings(_env_file=None, environment="test", dev_mailbox_enabled=True)

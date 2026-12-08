@@ -111,7 +111,7 @@ def service_commands(python: Path, npm: str) -> list[ServiceSpec]:
         "--strictPort",
     ]
 
-    worker_command = [str(python), "-m", "app.modules.notifications.worker"]
+    worker_command = [str(python), "-m", "app.worker"]
     return [
         ServiceSpec("API", backend_command, BACKEND),
         ServiceSpec("Worker", worker_command, BACKEND),

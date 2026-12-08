@@ -1,6 +1,5 @@
-"""Background and request-triggered cleanup for Marketplace reservations."""
+"""Worker- and request-triggered cleanup for Marketplace reservations."""
 
-import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -12,7 +11,6 @@ from app.modules.marketplace.refunds import refund_safe_mock_marketplace_payment
 from app.modules.marketplace.reminders import send_due_appointment_reminders
 
 logger = logging.getLogger("app.marketplace.lifecycle")
-EXPIRATION_INTERVAL_SECONDS = 60
 EXPIRATION_BATCH_SIZE = 100
 
 
@@ -126,23 +124,14 @@ async def expire_overdue_marketplace_requests(
     return expired
 
 
-async def marketplace_expiration_worker(
+async def run_marketplace_maintenance(
     session_factory: async_sessionmaker[AsyncSession], environment: str
 ) -> None:
-    """Run a small idempotent expiration pass without relying on external email."""
-    while True:
-        try:
-            async with session_factory() as session:
-                changed = await expire_overdue_marketplace_requests(
-                    session, environment=environment
-                )
-                changed += await send_due_appointment_reminders(session, datetime.now(UTC))
-                if changed:
-                    await session.commit()
-                else:
-                    await session.rollback()
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("No se pudieron vencer las solicitudes pendientes de Marketplace")
-        await asyncio.sleep(EXPIRATION_INTERVAL_SECONDS)
+    """Una pasada idempotente: vence solicitudes y envía recordatorios (desde el worker)."""
+    async with session_factory() as session:
+        changed = await expire_overdue_marketplace_requests(session, environment=environment)
+        changed += await send_due_appointment_reminders(session, datetime.now(UTC))
+        if changed:
+            await session.commit()
+        else:
+            await session.rollback()

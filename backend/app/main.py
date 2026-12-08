@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -49,7 +49,6 @@ from app.core.telemetry import Telemetry
 from app.db.session import create_db_engine, create_session_factory
 from app.modules.billing.payment_gateway import MockPaymentGateway
 from app.modules.identity.login_throttle import LoginThrottle
-from app.modules.marketplace.lifecycle import marketplace_expiration_worker
 from app.modules.professional_applications.files import ClamAVScanner, build_object_storage
 from app.modules.professional_applications.service import MAX_REQUEST_BYTES
 
@@ -66,18 +65,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        expiration_task = None
-        if engine is not None:
-            expiration_task = asyncio.create_task(
-                marketplace_expiration_worker(app.state.session_factory, settings.environment)
-            )
+        # El trabajo periódico (outbox, vencimientos, recordatorios) vive en `app.worker`.
         try:
             yield
         finally:
-            if expiration_task is not None:
-                expiration_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await expiration_task
             await asyncio.to_thread(telemetry.shutdown)
             if engine is not None:
                 await engine.dispose()
@@ -128,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Idempotency-Key",
             "X-Request-ID",
             "X-SAFE-Mock-Signature",
+            "X-Empresa-Id",
         ],
         expose_headers=["X-Request-ID"],
         max_age=600,
@@ -175,8 +167,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(marketplace_router, prefix=settings.api_v1_prefix)
     app.include_router(professional_applications_router, prefix=settings.api_v1_prefix)
     app.include_router(plans_router, prefix=settings.api_v1_prefix)
-    # Sin proveedor de correo, el enlace de verificación se lee del buzón local (solo `local`).
-    if settings.environment == "local" and settings.effective_email_backend in (None, "sink"):
+    # Sin proveedor de correo, el enlace de verificación se lee del buzón local: solo en `local`
+    # y con SAFE_DEV_MAILBOX_ENABLED=true.
+    if (
+        settings.dev_mailbox_enabled
+        and settings.environment == "local"
+        and settings.effective_email_backend in (None, "sink")
+    ):
         app.include_router(dev_email_router, prefix=settings.api_v1_prefix)
     if settings.payment_provider == "SAFE_MOCK" and settings.environment in ("local", "test"):
         app.include_router(payment_methods_router, prefix=settings.api_v1_prefix)

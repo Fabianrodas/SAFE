@@ -21,14 +21,20 @@ const configuredClientBaseUrl = API_BASE_URL.endsWith(API_VERSION_PATH)
   : API_BASE_URL
 const clientBaseUrl = configuredClientBaseUrl || globalThis.location?.origin || ''
 
+// EMP-01: la empresa que muestra esta pestaña. El servidor rechaza (409 ACTIVE_COMPANY_CHANGED)
+// si otra pestaña cambió la empresa activa de la sesión.
+let tabCompanyId: string | null = null
+
+export function setTabCompanyId(id: string | null): void {
+  tabCompanyId = id
+}
+
 const middleware: Middleware = {
   async onRequest({ request }) {
     const method = request.method.toUpperCase()
-    if (method === 'GET' || method === 'HEAD') return
-
-    const csrfToken = await getCsrfToken()
     const headers = new Headers(request.headers)
-    headers.set('X-CSRF-Token', csrfToken)
+    if (tabCompanyId) headers.set('X-Empresa-Id', tabCompanyId)
+    if (method !== 'GET' && method !== 'HEAD') headers.set('X-CSRF-Token', await getCsrfToken())
     return new Request(request, { credentials: 'include', headers })
   },
   onError({ error }) {

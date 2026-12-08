@@ -1,5 +1,6 @@
 """Application submission orchestration and compensating object cleanup."""
 
+import asyncio
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -64,7 +65,7 @@ async def _read_upload(kind: UploadKind, upload: UploadFile) -> SanitizedUpload:
         raw = await upload.read(MAX_FILE_BYTES[kind] + 1)
         if len(raw) > MAX_FILE_BYTES[kind]:
             raise UploadTooLargeError("File is too large")
-        return validate_upload(kind, filename, raw)
+        return await asyncio.to_thread(validate_upload, kind, filename, raw)
     except UploadTooLargeError as exc:
         raise PayloadTooLargeError(
             "PROFESSIONAL_APPLICATION_FILE_TOO_LARGE",
@@ -79,6 +80,17 @@ async def _read_upload(kind: UploadKind, upload: UploadFile) -> SanitizedUpload:
                 _field_for_upload(kind): ["Revisa el tipo y el contenido de este archivo."]
             },
         ) from exc
+
+
+_RECEIPT = ApplicationSubmission(response=ProfessionalApplicationResponse(), storage_keys=())
+_OPEN_APPLICATION = text(
+    "SELECT 1 FROM public.postulacion_profesional "
+    "WHERE lower(correo)=:email AND estado IN ('PENDIENTE','EN_REVISION','APROBADA') LIMIT 1"
+)
+
+
+async def _has_open_application(session: AsyncSession, email: str) -> bool:
+    return await session.scalar(_OPEN_APPLICATION, {"email": email}) is not None
 
 
 async def submit_professional_application(
@@ -97,27 +109,11 @@ async def submit_professional_application(
         )
 
     email = str(form.correo).strip().lower()
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:email, 0))"),
-        {"email": email},
-    )
-    existing = (
-        (
-            await session.execute(
-                text(
-                    "SELECT postulacion_id,created_at,estado FROM public.postulacion_profesional "
-                    "WHERE lower(correo)=:email AND estado IN "
-                    "('PENDIENTE','EN_REVISION','APROBADA') "
-                    "ORDER BY created_at DESC LIMIT 1"
-                ),
-                {"email": email},
-            )
-        )
-        .mappings()
-        .first()
-    )
-    if existing is not None:
-        return ApplicationSubmission(response=ProfessionalApplicationResponse(), storage_keys=())
+    # Un reintento no vuelve a escanear. La lectura previa no bloquea y su transacción se
+    # cierra: el bloqueo por correo de abajo no espera a Pillow ni a ClamAV.
+    if await _has_open_application(session, email):
+        return _RECEIPT
+    await session.rollback()
 
     sanitized: list[SanitizedUpload] = []
     for kind, upload in uploads:
@@ -138,6 +134,13 @@ async def submit_professional_application(
                 },
             )
         sanitized.append(file)
+
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:email, 0))"),
+        {"email": email},
+    )
+    if await _has_open_application(session, email):
+        return _RECEIPT
 
     application_id = uuid4()
     metadata: list[tuple[UUID, SanitizedUpload, str]] = []

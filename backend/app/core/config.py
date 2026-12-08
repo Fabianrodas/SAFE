@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     mfa_encryption_key: SecretStr | None = None
     frontend_base_url: str = "http://localhost:5173"
     email_sink_dir: Path = BACKEND_ROOT / ".email-sink"
+    # PRV-03: las rutas /dev/correos/* entregan enlaces activos; solo con esta bandera en local.
+    dev_mailbox_enabled: bool = False
 
     payment_provider: PaymentProvider = "SAFE_MOCK"
 
@@ -268,6 +270,8 @@ class Settings(BaseSettings):
             raise ValueError("SAFE_DEBUG no puede estar activo en producción")
         if self.environment in ("staging", "production") and self.payment_provider != "NONE":
             raise ValueError("Los cobros están deshabilitados en staging/production; use NONE")
+        if self.dev_mailbox_enabled and self.environment != "local":
+            raise ValueError("SAFE_DEV_MAILBOX_ENABLED solo está permitido en local")
         if self.payment_provider == "SAFE_MOCK" and self.environment not in ("local", "test"):
             raise ValueError("SAFE_MOCK solo está permitido en local/test; use NONE en despliegues")
         if self.effective_email_backend == "smtp":

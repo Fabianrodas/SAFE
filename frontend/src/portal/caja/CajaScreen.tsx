@@ -74,7 +74,13 @@ function TarjetaSaldo({ label, amount, note, emphasis = false }: { label: string
   )
 }
 
+/** EMP-02/EMP-03: al cambiar de empresa se vuelve a montar; no queda estado de la anterior. */
 export function CajaScreen() {
+  const { empresaActiva } = usePortalData()
+  return <CajaScreenForCompany key={empresaActiva.id} />
+}
+
+function CajaScreenForCompany() {
   const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable } = usePortalData()
   const today = hoyEcuador()
   const [flow, setFlow] = useState<CashFlowResponse | null>(null)
