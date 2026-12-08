@@ -124,6 +124,8 @@ Desde `backend/`:
 
 Desde `frontend/`: `npm run test:run:ci`, `npm run lint` y `npm run api:check`. La suite automatizada está en `frontend/src/`, `frontend/e2e/` y `backend/tests/`.
 
+Los flujos de navegador se ejecutan desde `backend/` con `python -m tests.e2e.run_collaborator_browser --all` contra `safe_test` (apunta `SAFE_DATABASE_URL` a `SAFE_TEST_DATABASE_URL`; nunca a `safe_dev`). Por defecto compila y prueba el build de producción, igual que CI. `--spec e2e/x.spec.ts` (repetible) limita los specs y `--dev` usa el servidor de desarrollo, donde `StrictMode` duplica las lecturas y algunos specs de recuperación de errores fallan sin defecto real.
+
 ## Backend, transacciones y correo
 
 Cada caso de uso confirma su unidad de trabajo explícitamente. La auditoría comparte la transacción del cambio; los trabajos que necesitan reintentos usan outbox de PostgreSQL.

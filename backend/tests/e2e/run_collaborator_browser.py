@@ -1,6 +1,8 @@
 """Run real collaborator browser tests with isolated local fixtures and cleanup.
 
-From backend: python -m tests.e2e.run_collaborator_browser [--all] [--production] [--settings-only]
+From backend: python -m tests.e2e.run_collaborator_browser [--all] [--dev] [--settings-only]
+By default it builds and tests the production preview, as CI does; --dev uses the Vite dev server,
+where React StrictMode doubles reads and one-shot mocked failures hit the discarded request.
 Requires migrated safe_dev/local or safe_test/test and installed frontend/Chrome dependencies.
 Never prints passwords, activation links or the database URL.
 """
@@ -1316,8 +1318,16 @@ async def run(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--all", action="store_true", help="Run the entire Playwright suite.")
-    parser.add_argument(
-        "--production", action="store_true", help="Build fresh assets and test Vite preview."
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--production",
+        action="store_true",
+        help="Build fresh assets and test Vite preview (default; kept for CI compatibility).",
+    )
+    mode.add_argument(
+        "--dev",
+        action="store_true",
+        help="Test the Vite dev server (StrictMode doubles reads; some recovery specs fail).",
     )
     parser.add_argument(
         "--dashboard-only",
@@ -1340,7 +1350,7 @@ if __name__ == "__main__":
         asyncio.run(
             run(
                 all_tests=arguments.all,
-                production=arguments.production,
+                production=not arguments.dev,
                 dashboard_only=arguments.dashboard_only,
                 settings_only=arguments.settings_only,
                 specs=arguments.specs,
