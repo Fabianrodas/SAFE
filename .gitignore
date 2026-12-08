@@ -33,3 +33,7 @@ backend/.pytest-*/
 .coverage
 coverage.xml
 htmlcov/
+
+# Scripts locales de QA: no se versionan ni pasan por las puertas de calidad (ruff respeta este archivo)
+backend/scripts/local_*.py
+backend/scripts/*_local_*.py
