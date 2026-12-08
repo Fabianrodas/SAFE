@@ -160,3 +160,7 @@ Decisiones D1–D7: mientras el dueño no diga otra cosa, se aplica la recomenda
 | 1.3 `PRV-06` | Hecho | | `spreadsheet_safe()` en el concepto del CSV |
 | 1.4 `FUN-02`, `QA-03` | Hecho | | Prueba `test_text_encoding.py` sobre backend y frontend |
 | 1.5 `FUN-01`, `FUN-05` | Hecho | | `src/lib/fecha-ecuador.ts` (antes `fecha-hoy.ts`, que no usaba nadie) |
+| 1.6 `IDN-01`, `IDN-02`, `N-02` | Hecho | | Cambio de contraseña, restablecimiento y cambio de correo invalidan los enlaces pendientes; emisión y cambio bloquean la fila del usuario |
+| 1.7 `IDN-04` | Hecho | | El GET reutiliza la cookie vigente; el login sigue rotándola. El cliente sigue pidiendo el token antes de cada mutación (sin caché: ya no hay carrera) |
+| 1.8 `IDN-06` | Hecho | | `_LOCK_USER` antes de bloquear la sesión |
+| 1.19 `IDN-07` | Hecho | | `AuthenticatedSession` lleva rol y MFA. Backend: 954 pruebas en verde |
