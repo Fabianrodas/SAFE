@@ -33,46 +33,29 @@ Decisiones del usuario: construir los avisos de Administración, el recordatorio
 | P4 SAFE-25 | Revisado | Cursor estable `(created_at,id)` igual al orden, búsqueda parametrizada con `strpos`, tablas y columnas solo de una lista fija; enlace profundo `?incidencia=` agregado. |
 | P4 SAFE-26 | Revisado en código | La CSP de `deploy/Caddyfile` permite `youtube-nocookie` y `player.vimeo`, y `deployCsp.test.ts` la enlaza al reproductor usado. Falta solo comprobar la cabecera en un despliegue real (requiere la infraestructura). |
 | P5 SAFE-27 | Verificado | Sin bloqueo de Ruff (el archivo ya no existe). `test_cash_flow.py` reproduce el ejemplo del plan (1.000 + 500 − 400 − 200 = 900 proyectados, saldo real intacto), cobro vencido, corrección, impuesto sin monto, pago parcial y reversión. `/app/caja` carga en navegador con la empresa demo. |
+| P6 Regresión final | Hecho | `check.py` 7/7 (pytest completo en `safe_test`); Vitest 139 archivos / 725 pruebas; TypeScript, lint (0 errores), OpenAPI y build. E2E `--all` en build de producción: 88 aprobadas y 1 omitida a propósito (buzón local, solo dev); la única falla (`admin-tutorials` esperaba Comunicaciones de solo lectura) se actualizó y pasa, con auditoría de 20 invariantes limpia. |
+| P7 Dependencias | Hecho | `npm audit fix` (cross-spawn, minimatch) → 0 vulnerabilidades; `filelock` 4.3.3 en `uv.lock` → `pip-audit` sin hallazgos y `uv lock --check` correcto. |
 
 > Nota local: si `safe_dev` queda atrás en migraciones, el portal responde 500 (por ejemplo `GET /companies` sin `0053`). Tras cada `git pull`, ejecuta `alembic upgrade head` desde `backend/`.
 
-## Pendientes
+## Pendientes (lo que queda)
 
-### P1. Ejecutar el E2E siempre con `--production`
+### Q1. Comprobar la CSP en un despliegue real (SAFE-26)
 
-En modo dev (`npm run dev`), `StrictMode` duplica cada lectura y el primer 503 simulado lo consume la petición descartada: 7 specs de recuperación de errores fallan solo en dev. CI ya usa `--all --production`. Documentarlo en el README (sección de pruebas) o hacer que el runner use `--production` por defecto.
+Desplegar con `deploy/compose.yaml` y confirmar con `curl -I https://<host>/` que la cabecera `Content-Security-Policy` incluye `frame-src ... https://www.youtube-nocookie.com https://player.vimeo.com`, y reproducir un tutorial de YouTube y otro de Vimeo en el portal. Requiere la infraestructura del equipo.
 
-### P2. Marcar con evidencia lo que A dejó implementado (SAFE-17, 18, 19, 22)
+### Q2. Reducir el bundle inicial (aviso de chunk > 500 kB)
 
-El código está en `main` (`0ff9f2f`, `184ab7d`, `672ea2f`, `9f1ed6e`, `373886a`, `9c2ac5e`, `f03efc5`) y sus E2E pasan, pero nunca se registró la verificación de cada criterio. Repasar los criterios originales (ver `git show 60f0fca1:PLAN_CORRECCIONES_SAFE.md`, Fase 4) y anotar lo que falte, en particular: Google solo si hay inicio federado, borrador de postulación al volver de Privacidad en móvil y no duplicar la postulación al reintentar.
+Diagnóstico medido: el chunk de entrada pesa 655 kB minificado y su mayor parte es `motion` (`motion-dom` + `framer-motion`, ~436 kB sin minificar) porque 23 archivos usan `motion.*` completo. Arreglo propuesto: envolver la app en `<LazyMotion features={domAnimation}>` y cambiar `motion.` por `m.` (revisar si algún uso necesita `domMax` por `layout`/`drag`); verificar visualmente las animaciones del landing y del portal.
 
-### P3. Decisiones de producto de SAFE-20 (avisos)
+### Q3. Higiene
 
-1. Bandeja de avisos de Administración para postulaciones e incidencias: ¿se construye o se retiran esas preferencias?
-2. Proceso programado (tarea periódica) para «Recordatorios de citas» y «Novedades» del colaborador. Hoy esas preferencias no tienen emisor.
-
-### P4. Segunda revisión de SAFE-25 y SAFE-26
-
-- SAFE-25 (incidencias y auditoría con cursor): implementado y probado; falta la segunda revisión de otra persona.
-- SAFE-26 (tutoriales): falta comprobar la cabecera CSP (`frame-src` de YouTube/Vimeo) en un despliegue real y la segunda revisión.
-- ~~Comunicaciones de solo lectura por D04~~: resuelto con el módulo nuevo (P3.3); la rama `codex/safe-b-comunicaciones` ya no hace falta.
-
-### P5. Cerrar SAFE-27 (caja)
-
-El bloqueo era Ruff sobre `backend/scripts/create_local_qa_admin.py`; ese archivo ya no existe y `check.py` pasa 7/7. Falta registrar la verificación funcional del flujo mínimo de caja con una empresa de pocos datos.
-
-### P6. SAFE-29 — regresión final y release
-
-Con P1–P5 resueltos: regresión de los tres perfiles en rutas reales (recargas, permisos, móvil), `check.py`, Vitest, `--all --production` y build de release. Registrar la evidencia.
-
-### P7. Higiene
-
-- **Dependencias:** se borraron las ramas de Dependabot pedidas (`docker` imágenes base, `npm-menores`, `cyclonedx-bom 9.0.2`, `python-menores`) sin fusionarlas. Dependabot las volverá a proponer; revisarlas y fusionarlas con la suite verde.
-- **Lint:** 78 avisos de ESLint (sin errores). Bajarlos por carpeta.
-- **Bundle:** el build avisa de chunks > 500 kB; dividir rutas pesadas con `lazy()`.
+- **Lint:** 79 avisos de ESLint (0 errores), casi todos `react-hooks/set-state-in-effect`. Bajarlos por carpeta.
+- **Dependabot:** se borraron sus ramas sin fusionar. Las vulnerabilidades ya quedaron corregidas aquí (cross-spawn, minimatch, filelock: `npm audit` 0, `pip-audit` sin hallazgos); los demás bumps menores (imágenes Docker, grupos npm/python, `cyclonedx-bom` 9 que exige subir el tope `<9` en `pyproject.toml`) volverán como PR.
+- **Postulación simultánea:** añadir un índice único parcial por correo en estados activos si se quiere blindar contra dos envíos en paralelo (hoy lo evita el botón y la consulta previa).
 
 ## Comandos
 
 - Backend: `cd backend && python check.py` con `SAFE_DATABASE_URL` apuntando a `SAFE_TEST_DATABASE_URL`. Nunca usar `safe_dev` para pruebas.
 - Frontend: `npx tsc -b`, `npm run lint`, `npm run api:check`, `npm run test:run -- --maxWorkers=3`, `npm run build`.
-- E2E: `python -m tests.e2e.run_collaborator_browser --all --production` (o `--spec e2e/x.spec.ts`, repetible), contra `safe_test`.
+- E2E: `python -m tests.e2e.run_collaborator_browser --all` (build de producción por defecto; `--spec e2e/x.spec.ts` repetible; `--dev` para el servidor de desarrollo), contra `safe_test`.
