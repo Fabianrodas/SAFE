@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { usePortalData } from '@/portal/PortalDataContext'
 import {
@@ -161,6 +162,7 @@ export function EmpresaEditarScreen() {
   const [ubicacion, setUbicacion] = useState(empresaActiva.ubicacion)
   const [fiscal, setFiscal] = useState(empresaActiva.fiscal)
   const [sensiblesTocados, setSensiblesTocados] = useState(false)
+  const [sensiblesConfirmados, setSensiblesConfirmados] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [errorGuardar, setErrorGuardar] = useState('')
   const [errores, setErrores] = useState<Record<string, string>>({})
@@ -215,6 +217,10 @@ export function EmpresaEditarScreen() {
     setSensiblesTocados(result.sensitive)
     if (Object.keys(result.errors).length > 0) {
       setErrorGuardar('Revisa los campos señalados antes de guardar.')
+      return
+    }
+    if (result.sensitive && !sensiblesConfirmados) {
+      setErrorGuardar('Confirma el cambio de datos sensibles antes de guardar.')
       return
     }
     setErrorGuardar('')
@@ -550,6 +556,17 @@ export function EmpresaEditarScreen() {
           <p role="status" className="mt-3.5 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[13px] font-semibold text-amber-deep">
             Cambiaste datos fiscales. Al guardar, se recalcularán las obligaciones y el diagnóstico de esta empresa.
           </p>
+        )}
+        {sensiblesTocados && (
+          <label className="mt-3 flex items-start gap-2.5 text-[13px] text-ink-800">
+            <Checkbox
+              checked={sensiblesConfirmados}
+              onCheckedChange={(value) => setSensiblesConfirmados(value === true)}
+              aria-label="Confirmo el cambio de datos sensibles"
+              className="mt-0.5"
+            />
+            <span>Confirmo que estos datos son correctos y que se recalcularán las obligaciones y el diagnóstico.</span>
+          </label>
         )}
         <div className="mt-3.5 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
           <div>

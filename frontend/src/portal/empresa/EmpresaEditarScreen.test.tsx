@@ -115,6 +115,23 @@ describe('EmpresaEditarScreen', () => {
     expect(portal.updateEmpresa).toHaveBeenCalled()
   })
 
+  it('exige confirmar explícitamente el cambio de datos sensibles', async () => {
+    const user = userEvent.setup()
+    montar()
+    await waitFor(() => expect(getCompanyOnboardingCatalogs).toHaveBeenCalled())
+    await user.clear(screen.getByLabelText('Representante legal'))
+    await user.type(screen.getByLabelText('Representante legal'), 'Nueva Representante')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByText('Confirma el cambio de datos sensibles antes de guardar.')).toBeInTheDocument()
+    expect(updateOwnedCompany).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Confirmo el cambio de datos sensibles' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(updateOwnedCompany).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(updateOwnedCompany).mock.calls[0]![1]).toMatchObject({ confirmar_datos_sensibles: true })
+  })
+
   it('muestra el error de correo en español y conserva el valor sin enviar cambios', async () => {
     const user = userEvent.setup()
     montar()
