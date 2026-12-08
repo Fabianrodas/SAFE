@@ -1,7 +1,13 @@
 import type { ServiceIconKey } from '@/portal/colaborador/iconos-servicio'
 import { apiClient, ApiRequestError, getTabCompanyId } from './client'
+import { createCompanyRequests } from './company-requests'
+import { getCompanyOpenApiResponse } from './response'
 import type { components, paths } from './generated/schema'
 export { ApiRequestError } from './client'
+export {
+  getCompanySimulation, getCompanySimulations, getSimulationScenario, getSimulationScenarios, runCompanySimulation,
+  type CompanySimulation, type CompanySimulationPage, type SimulationScenarioDetail, type SimulationScenarioSummary,
+} from './simulations'
 
 export type LegalDocument = {
   id: string
@@ -43,10 +49,6 @@ export type AdminManagedUser = {
 export type AdminManagedCompany = components['schemas']['AdminManagedCompany']
 export type AdminManagedCompaniesPage = components['schemas']['AdminManagedCompaniesPage']
 export type AccountDeletionRequest = components['schemas']['DeletionRequestView']
-export type SimulationScenarioSummary = components['schemas']['SimulationScenarioSummary']
-export type SimulationScenarioDetail = components['schemas']['SimulationScenarioDetail']
-export type CompanySimulation = components['schemas']['SimulationResponse']
-export type CompanySimulationPage = components['schemas']['SimulationHistoryPage']
 export type AccountDeletionRequestState = AccountDeletionRequest['estado']
 export type AdminDeletionRequest = components['schemas']['AdminDeletionRequestItem']
 export type AdminDeletionRequestsPage = components['schemas']['AdminDeletionRequestsPage']
@@ -1538,18 +1540,15 @@ export type SaveFinancialDraft = {
   sin_actividad?: boolean
 }
 
-const financialRecordListRequests = new Map<string | null, Promise<FinancialDraftRecord[]>>()
+const financialRecordListRequests = createCompanyRequests<FinancialDraftRecord[]>()
 const financialDraftRequests = new Map<string, Promise<FinancialDraftRecord>>()
 const financialRecordHistoryRequests = new Map<string, Promise<FinancialRecordVersion[]>>()
 
 export function getMyFinancialRecords(): Promise<FinancialDraftRecord[]> {
   const companyId = getTabCompanyId()
-  const existing = financialRecordListRequests.get(companyId)
-  if (existing) return existing
-  const pending = request<FinancialDraftRecord[]>('/me/financial-records', undefined, companyId)
-    .finally(() => { financialRecordListRequests.delete(companyId) })
-  financialRecordListRequests.set(companyId, pending)
-  return pending
+  return financialRecordListRequests.read(companyId, 'list', () =>
+    request<FinancialDraftRecord[]>('/me/financial-records', undefined, companyId),
+  )
 }
 
 export function getCompanyFinancialDraft(companyId: string, draftId: string): Promise<FinancialDraftRecord> {
@@ -1602,33 +1601,6 @@ export function getCompanyDashboard(companyId: string): Promise<CompanyDashboard
   )).finally(() => { companyDashboardRequests.delete(companyId) })
   companyDashboardRequests.set(companyId, pending)
   return pending
-}
-
-async function getCompanyOpenApiResponse<T>(
-  read: () => Promise<{ data?: unknown; error?: unknown; response: Response }>,
-): Promise<T> {
-  try {
-    const { data, error, response } = await read()
-    if (!response.ok || error !== undefined) {
-      const envelope = typeof error === 'object' && error !== null
-        ? (error as { error?: { message?: string; code?: string; field_errors?: Record<string, string[]> } }).error
-        : undefined
-      throw new ApiRequestError(
-        envelope?.message ?? 'No pudimos completar la solicitud. Revisa los datos e intenta nuevamente.',
-        envelope?.code ?? 'REQUEST_FAILED',
-        response.status,
-        envelope?.field_errors,
-      )
-    }
-    return data as T
-  } catch (error) {
-    if (error instanceof ApiRequestError) throw error
-    throw new ApiRequestError(
-      'No pudimos conectar con SAFE. Verifica tu conexión e intenta nuevamente.',
-      'NETWORK_ERROR',
-      0,
-    )
-  }
 }
 
 export function getCompanyFinancialIndicators(
@@ -1755,17 +1727,13 @@ function mapPaymentMethods(records: PaymentMethodRecord[]): PaymentMethod[] {
   }))
 }
 
-const paymentMethodsRequests = new Map<string | null, Promise<PaymentMethod[]>>()
+const paymentMethodsRequests = createCompanyRequests<PaymentMethod[]>()
 
 export function getPaymentMethods(): Promise<PaymentMethod[]> {
   const companyId = getTabCompanyId()
-  const existing = paymentMethodsRequests.get(companyId)
-  if (existing) return existing
-  const pending = request<PaymentMethodRecord[]>('/me/payment-methods', undefined, companyId)
-    .then(mapPaymentMethods)
-    .finally(() => { paymentMethodsRequests.delete(companyId) })
-  paymentMethodsRequests.set(companyId, pending)
-  return pending
+  return paymentMethodsRequests.read(companyId, 'list', () =>
+    request<PaymentMethodRecord[]>('/me/payment-methods', undefined, companyId).then(mapPaymentMethods),
+  )
 }
 
 async function paymentMethodMutation(
@@ -1780,6 +1748,7 @@ async function paymentMethodMutation(
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }, companyId)
+  paymentMethodsRequests.invalidate(companyId)
   return mapPaymentMethods(records)
 }
 
@@ -2661,56 +2630,6 @@ export async function saveMainIndicators(companyId: string, codigos: string[]): 
     { params: { path: { company_id: companyId } }, body: { codigos } },
   ))
   return result.codigos
-}
-
-// --- Simulador (D65): catálogo publicado por el Admin, ejecución e historial en el servidor ---
-
-export function getSimulationScenarios(): Promise<SimulationScenarioSummary[]> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/simulation-scenarios'))
-}
-
-export function getSimulationScenario(scenarioId: string): Promise<SimulationScenarioDetail> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/simulation-scenarios/{scenario_id}',
-    { params: { path: { scenario_id: scenarioId } } },
-  ))
-}
-
-export function runCompanySimulation(
-  companyId: string,
-  scenarioId: string,
-  inputs: Record<string, number>,
-  financialBaseRecordId?: string,
-): Promise<CompanySimulation> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/companies/{company_id}/simulations',
-    {
-      params: { path: { company_id: companyId } },
-      body: {
-        scenario_id: scenarioId,
-        inputs,
-        ...(financialBaseRecordId ? { registro_financiero_base_id: financialBaseRecordId } : {}),
-      },
-    },
-  ))
-}
-
-export function getCompanySimulations(
-  companyId: string,
-  page = 1,
-  pageSize = 10,
-): Promise<CompanySimulationPage> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/companies/{company_id}/simulations',
-    { params: { path: { company_id: companyId }, query: { page, page_size: pageSize } } },
-  ))
-}
-
-export function getCompanySimulation(companyId: string, simulationId: string): Promise<CompanySimulation> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/companies/{company_id}/simulations/{simulation_id}',
-    { params: { path: { company_id: companyId, simulation_id: simulationId } } },
-  ))
 }
 
 export async function getAccountDeletionRequest(): Promise<AccountDeletionRequest | null> {

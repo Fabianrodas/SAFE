@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { CompanySimulation } from '@/api/public'
+import type { CompanySimulation } from '@/api/simulations'
 import { proporcionCosto, ResultadosSimulacion } from './ResultadosSimulacion'
 
 vi.mock('@/portal/components/AyudaInfo', () => ({

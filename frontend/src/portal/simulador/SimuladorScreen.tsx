@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Building2, Landmark, TrendingUp, UserPlus } from 'lucide-react'
+import { ApiRequestError, getMyFinancialRecords } from '@/api/public'
 import {
-  ApiRequestError,
   getCompanySimulations,
-  getMyFinancialRecords,
   getSimulationScenario,
   getSimulationScenarios,
   runCompanySimulation,
@@ -12,7 +11,7 @@ import {
   type CompanySimulationPage,
   type SimulationScenarioDetail,
   type SimulationScenarioSummary,
-} from '@/api/public'
+} from '@/api/simulations'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
@@ -72,12 +71,17 @@ function validar(
 }
 
 export function SimuladorScreen() {
+  const context = usePortalData()
+  return <SimuladorEmpresa key={context.empresaActiva.id} context={context} />
+}
+
+function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalData> }) {
   const navigate = useNavigate()
-  const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable, tourData } = usePortalData()
+  const { empresaActiva, isReadOnlyTour, companyContextLoading, companyContextUnavailable, tourData } = context
   const habilitado = !isReadOnlyTour && !companyContextLoading && !companyContextUnavailable
 
   const [step, setStep] = useState<Paso>(1)
-  const [catalogo, setCatalogo] = useState<Catalogo>({ estado: 'cargando' })
+  const [catalogoReal, setCatalogo] = useState<Catalogo>({ estado: 'cargando' })
   const [catalogoIntento, setCatalogoIntento] = useState(0)
   const [escenario, setEscenario] = useState<SimulationScenarioDetail | null>(null)
   const [cargandoEscenario, setCargandoEscenario] = useState(false)
@@ -86,22 +90,34 @@ export function SimuladorScreen() {
   const [errorAccion, setErrorAccion] = useState('')
   const [ejecutando, setEjecutando] = useState(false)
   const [resultado, setResultado] = useState<CompanySimulation | null>(null)
-  const [registroBase, setRegistroBase] = useState<RegistroFinanciero | undefined>(undefined)
-  const [registroBaseCargando, setRegistroBaseCargando] = useState(true)
-  const [registroBaseError, setRegistroBaseError] = useState('')
   const [registroBaseIntento, setRegistroBaseIntento] = useState(0)
+  const [baseCargada, setBaseCargada] = useState<{
+    intento: number
+    registro?: RegistroFinanciero
+    error?: string
+  } | null>(null)
   const [baseUsadaId, setBaseUsadaId] = useState<string | undefined>(undefined)
-  const [historial, setHistorial] = useState<CompanySimulationPage | null>(null)
   const [paginaHistorial, setPaginaHistorial] = useState(1)
-  const [errorHistorial, setErrorHistorial] = useState('')
+  const [historialIntento, setHistorialIntento] = useState(0)
+  const [historialCargado, setHistorialCargado] = useState<{
+    clave: string
+    datos?: CompanySimulationPage
+    error?: string
+  } | null>(null)
+
+  const catalogo: Catalogo = tourData
+    ? { estado: 'listo', escenarios: tourData.ESCENARIOS_SIMULADOR_TOUR }
+    : catalogoReal
+  const historialClave = `${paginaHistorial}:${historialIntento}`
+  const historialActual = historialCargado?.clave === historialClave ? historialCargado : null
+  const historial = historialActual?.datos ?? null
+  const errorHistorial = historialActual?.error ?? ''
+  const baseActual = baseCargada?.intento === registroBaseIntento ? baseCargada : null
+  const registroBase = baseActual?.registro
+  const registroBaseCargando = baseActual === null
+  const registroBaseError = baseActual?.error ?? ''
 
   useEffect(() => {
-    if (isReadOnlyTour) {
-      setCatalogo({ estado: 'listo', escenarios: tourData?.ESCENARIOS_SIMULADOR_TOUR ?? [] })
-      setHistorial({ items: [], total: 0, page: 1, page_size: 10 })
-      setErrorHistorial('')
-      return
-    }
     if (!habilitado) return
     let vigente = true
     getSimulationScenarios()
@@ -115,54 +131,45 @@ export function SimuladorScreen() {
         )
       })
     return () => { vigente = false }
-  }, [habilitado, isReadOnlyTour, catalogoIntento, tourData])
-
-  const cargarHistorial = useCallback((page: number) => {
-    if (!habilitado) return () => {}
-    let vigente = true
-    setHistorial(null)
-    setErrorHistorial('')
-    getCompanySimulations(empresaActiva.id, page, 10)
-      .then((response) => { if (vigente) { setHistorial(response); setErrorHistorial('') } })
-      .catch((error: unknown) => {
-        if (vigente) setErrorHistorial(mensajeDe(error, 'No pudimos cargar el historial.'))
-      })
-    return () => { vigente = false }
-  }, [habilitado, empresaActiva.id])
-
-  useEffect(() => cargarHistorial(paginaHistorial), [cargarHistorial, paginaHistorial])
+  }, [habilitado, catalogoIntento])
 
   useEffect(() => {
     if (!habilitado) return
     let vigente = true
-    setRegistroBaseCargando(true)
+    getCompanySimulations(empresaActiva.id, paginaHistorial, 10)
+      .then((datos) => {
+        if (vigente) setHistorialCargado({ clave: historialClave, datos })
+      })
+      .catch((error: unknown) => {
+        if (!vigente) return
+        setHistorialCargado({
+          clave: historialClave,
+          error: mensajeDe(error, 'No pudimos cargar el historial.'),
+        })
+      })
+    return () => { vigente = false }
+  }, [habilitado, empresaActiva.id, historialClave, paginaHistorial])
+
+  useEffect(() => {
+    if (!habilitado) return
+    let vigente = true
     getMyFinancialRecords()
       .then((registros) => {
         if (vigente) {
-          setRegistroBase(ultimoRegistroVigente(registros.map(registroDesdeBorrador)))
-          setRegistroBaseError('')
-          setRegistroBaseCargando(false)
+          const registro = ultimoRegistroVigente(registros.map(registroDesdeBorrador))
+          setBaseCargada({ intento: registroBaseIntento, registro })
         }
       })
       .catch(() => {
         if (vigente) {
-          setRegistroBase(undefined)
-          setRegistroBaseError('No pudimos revisar tus cierres financieros. Inténtalo de nuevo para usar el simulador con una base confiable.')
-          setRegistroBaseCargando(false)
+          setBaseCargada({
+            intento: registroBaseIntento,
+            error: 'No pudimos revisar tus cierres financieros. Inténtalo de nuevo para usar el simulador con una base confiable.',
+          })
         }
       })
     return () => { vigente = false }
   }, [habilitado, empresaActiva.id, registroBaseIntento])
-
-  // Cambiar de empresa reinicia el asistente: el resultado pertenece a la anterior.
-  useEffect(() => {
-    setStep(1)
-    setEscenario(null)
-    setResultado(null)
-    setErrorAccion('')
-    setBaseUsadaId(undefined)
-    setPaginaHistorial(1)
-  }, [empresaActiva.id])
 
   const seleccionar = async (resumen: SimulationScenarioSummary) => {
     if ((registroBaseCargando || registroBaseError) && !isReadOnlyTour) return
@@ -214,8 +221,8 @@ export function SimuladorScreen() {
         : await runCompanySimulation(empresaActiva.id, escenario.id, validacion.entradas)
       setResultado(ejecutada)
       setStep(3)
-      if (paginaHistorial === 1) void cargarHistorial(1)
-      else setPaginaHistorial(1)
+      setPaginaHistorial(1)
+      setHistorialIntento((intento) => intento + 1)
     } catch (error) {
       setErrorAccion(
         error instanceof ApiRequestError && error.code === 'PLAN_LIMIT_REACHED'
@@ -312,11 +319,7 @@ export function SimuladorScreen() {
                   <span>{registroBaseError}</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setRegistroBaseError('')
-                      setRegistroBaseCargando(true)
-                      setRegistroBaseIntento((intento) => intento + 1)
-                    }}
+                    onClick={() => setRegistroBaseIntento((intento) => intento + 1)}
                     className="min-h-9 rounded-lg border border-line bg-card px-3 font-semibold text-navy-700"
                   >
                     Reintentar

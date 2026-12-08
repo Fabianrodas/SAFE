@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ApiRequestError, getCompanySimulation, type CompanySimulation } from '@/api/public'
+import { ApiRequestError } from '@/api/client'
+import { getCompanySimulation, type CompanySimulation } from '@/api/simulations'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import { ResultadosSimulacion } from './ResultadosSimulacion'

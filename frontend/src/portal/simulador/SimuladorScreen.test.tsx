@@ -1,17 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiRequestError, getMyFinancialRecords } from '@/api/public'
 import {
-  ApiRequestError,
   getCompanySimulations,
-  getMyFinancialRecords,
   getSimulationScenario,
   getSimulationScenarios,
   runCompanySimulation,
   type CompanySimulation,
   type CompanySimulationPage,
   type SimulationScenarioDetail,
-} from '@/api/public'
+} from '@/api/simulations'
 
 const portal = vi.hoisted(() => ({ tour: false, loading: false }))
 
@@ -29,11 +28,13 @@ vi.mock('@/portal/PortalDataContext', async () => {
 })
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
+  getMyFinancialRecords: vi.fn(),
+}))
+vi.mock('@/api/simulations', () => ({
   getSimulationScenarios: vi.fn(),
   getSimulationScenario: vi.fn(),
   runCompanySimulation: vi.fn(),
   getCompanySimulations: vi.fn(),
-  getMyFinancialRecords: vi.fn(),
 }))
 
 import { formatUSD } from '@/portal/financiero/formato'

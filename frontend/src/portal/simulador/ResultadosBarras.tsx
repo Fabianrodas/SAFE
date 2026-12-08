@@ -1,5 +1,5 @@
 import { m, useReducedMotion } from 'motion/react'
-import type { CompanySimulation } from '@/api/public'
+import type { CompanySimulation } from '@/api/simulations'
 import { formatValor } from '@/portal/viz'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_SIMULADOR } from './ayudas-campos'

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CalendarRange, Download, Info, TrendingDown, TrendingUp } from 'lucide-react'
-import type { CompanySimulation } from '@/api/public'
+import type { CompanySimulation } from '@/api/simulations'
 import { Card } from '@/portal/components/Card'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
