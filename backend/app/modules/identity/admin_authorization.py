@@ -38,6 +38,9 @@ _LOAD_ACCESS = text(
       AND u.estado='ACTIVO' AND u.deleted_at IS NULL AND u.correo_verificado=true
     """
 )
+# Mismo orden de bloqueo que el cambio de contraseña (usuario y luego sesiones):
+# con el orden inverso, un step-up y un cambio simultáneos podían interbloquearse.
+_LOCK_USER = text("SELECT 1 FROM public.usuario WHERE usuario_id=:user_id FOR UPDATE")
 _LOCK_STEP_UP_SESSION = text(
     """
     SELECT s.admin_step_up_attempts,s.admin_step_up_locked_until,
@@ -118,7 +121,7 @@ async def load_admin_access(
         .one_or_none()
     )
     if row is None:
-        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
+        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesión para continuar.")
     permissions = frozenset(row["permissions"] or ())
     return AdminAccess(
         role=row["role"],
@@ -188,6 +191,7 @@ async def perform_admin_step_up(
     settings: Settings,
 ) -> datetime:
     key = _mfa_encryption_key(settings)
+    await session.execute(_LOCK_USER, {"user_id": authenticated.user_id})
     row = (
         (
             await session.execute(
@@ -203,7 +207,7 @@ async def perform_admin_step_up(
         .one_or_none()
     )
     if row is None:
-        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
+        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesión para continuar.")
     access = AdminAccess(
         role=row["role"],
         mfa_enabled=bool(row["mfa_habilitado"]),
@@ -249,5 +253,5 @@ async def perform_admin_step_up(
         },
     )
     if step_up_at is None:
-        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
+        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesión para continuar.")
     return cast(datetime, step_up_at)

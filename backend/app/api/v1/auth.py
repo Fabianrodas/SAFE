@@ -3,7 +3,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.csrf import issue_csrf_cookie, require_csrf_token
@@ -65,22 +64,7 @@ CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 
 async def require_current_session(request: Request, uow: Uow) -> AuthenticatedSession:
     authenticated = await require_authenticated_session(request, uow)
-    row = (
-        await uow.session.execute(
-            text(
-                "SELECT r.codigo,u.mfa_habilitado FROM public.sesion_usuario s "
-                "JOIN public.usuario u ON u.usuario_id=s.usuario_id "
-                "JOIN public.rol r ON r.rol_id=u.rol_id AND r.activo "
-                "WHERE s.sesion_id=:session_id AND s.usuario_id=:user_id "
-                "AND s.revocada=false AND s.fecha_cierre IS NULL AND s.fecha_expiracion>now() "
-                "AND u.estado='ACTIVO' AND u.deleted_at IS NULL AND u.correo_verificado=true"
-            ),
-            {"session_id": authenticated.session_id, "user_id": authenticated.user_id},
-        )
-    ).one_or_none()
-    if row is None:
-        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
-    if row[0] == "ADMIN" and not row[1]:
+    if authenticated.role == "ADMIN" and not authenticated.mfa_enabled:
         raise ForbiddenError(
             "ADMIN_MFA_REQUIRED", "Activa MFA para acceder a las funciones de tu cuenta."
         )

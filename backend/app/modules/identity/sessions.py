@@ -62,7 +62,7 @@ _INSERT_SESSION = text(
 _TOUCH_USER = text("UPDATE public.usuario SET ultimo_acceso=now() WHERE usuario_id=:id")
 _FIND_SESSION = text(
     """
-    SELECT s.sesion_id, u.usuario_id
+    SELECT s.sesion_id, u.usuario_id, r.codigo AS role, u.mfa_habilitado
     FROM public.sesion_usuario s
     JOIN public.usuario u ON u.usuario_id=s.usuario_id
     JOIN public.rol r ON r.rol_id=u.rol_id AND r.activo
@@ -120,6 +120,8 @@ _PERMISSIONS = text(
 class AuthenticatedSession:
     session_id: UUID
     user_id: UUID
+    role: str | None = None
+    mfa_enabled: bool = False
 
 
 def _client_ip(request: Request) -> str | None:
@@ -291,7 +293,12 @@ async def get_authenticated_session(
     row = result.mappings().one_or_none()
     if row is None:
         raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesión para continuar.")
-    return AuthenticatedSession(session_id=row["sesion_id"], user_id=row["usuario_id"])
+    return AuthenticatedSession(
+        session_id=row["sesion_id"],
+        user_id=row["usuario_id"],
+        role=row["role"],
+        mfa_enabled=bool(row["mfa_habilitado"]),
+    )
 
 
 async def current_user(

@@ -169,7 +169,7 @@ def _account_response(row: RowMapping) -> AccountResponse:
 async def read_account(session: AsyncSession, user_id: UUID) -> AccountResponse:
     row = (await session.execute(_ACCOUNT, {"user_id": user_id})).mappings().one_or_none()
     if row is None:
-        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
+        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesión para continuar.")
     return _account_response(row)
 
 
@@ -183,7 +183,7 @@ async def update_account(
 ) -> tuple[AccountResponse, bool]:
     row = (await session.execute(_ACCOUNT, {"user_id": user_id})).mappings().one_or_none()
     if row is None:
-        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
+        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesión para continuar.")
     updates = payload.model_dump(exclude_unset=True, exclude={"password"})
     if not updates:
         raise BadRequestError("ACCOUNT_PATCH_EMPTY", "Indica al menos un campo para guardar.")
@@ -323,7 +323,7 @@ async def setup_mfa(
     key = _encryption_key(settings)
     row = (await session.execute(_ACCOUNT, {"user_id": user_id})).mappings().one_or_none()
     if row is None:
-        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesion para continuar.")
+        raise UnauthenticatedError("UNAUTHENTICATED", "Inicia sesión para continuar.")
     if not await _verify_password(row["password_hash"], payload.password.get_secret_value()):
         raise UnauthenticatedError(
             "CURRENT_PASSWORD_INVALID", "La contraseña actual no es correcta."
