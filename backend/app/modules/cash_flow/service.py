@@ -292,7 +292,13 @@ async def update_movement(
             "CASH_MOVEMENT_REVISION_CONFLICT",
             "El movimiento cambió. Actualiza la página antes de corregirlo.",
         )
-    if payload.tipo != current["tipo"] and _as_money(current["monto_ejecutado"]) > 0:
+    if payload.tipo != current["tipo"] and await session.scalar(
+        text(
+            "SELECT EXISTS(SELECT 1 FROM public.ejecucion_movimiento_caja "
+            "WHERE movimiento_id=:movement_id)"
+        ),
+        {"movement_id": movement_id},
+    ):
         raise ConflictError(
             "CASH_MOVEMENT_HAS_SETTLEMENTS",
             "No puedes cambiar el tipo de un movimiento con ejecuciones registradas.",

@@ -302,6 +302,21 @@ async def test_cash_flow_projects_once_and_keeps_real_balance_until_settlement(
                 "REVERSO",
             ]
 
+            change_direction = await client.patch(
+                f"/api/v1/companies/{company_id}/cash-flow/movements/"
+                f"{income.json()['movimiento_id']}",
+                json={
+                    "tipo": "PAGO",
+                    "concepto": reversed_income["concepto"],
+                    "monto": reversed_income["monto"],
+                    "fecha_prevista": reversed_income["fecha_prevista"],
+                    "revision": reversed_income["revision"],
+                },
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert change_direction.status_code == 409, change_direction.text
+            assert change_direction.json()["error"]["code"] == "CASH_MOVEMENT_HAS_SETTLEMENTS"
+
             cancellable = await client.post(
                 f"/api/v1/companies/{company_id}/cash-flow/movements",
                 json={

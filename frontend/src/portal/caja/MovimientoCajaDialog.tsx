@@ -30,6 +30,8 @@ export function MovimientoCajaDialog({
   const [obligationId, setObligationId] = useState(linkedObligation ?? initial?.obligacion?.obligacion_empresa_id ?? '')
   const editing = mode === 'movement' && initial?.revision !== null && initial?.revision !== undefined
 
+  const hasExecutionHistory = Boolean(initial?.ejecuciones.length)
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (mode === 'settlement') {
@@ -63,9 +65,10 @@ export function MovimientoCajaDialog({
             <>
               <label className="flex flex-col gap-1.5 text-sm font-medium text-ink-800">
                 Dirección
-                <select value={tipo} onChange={(event) => setTipo(event.target.value as 'COBRO' | 'PAGO')} className="min-h-11 rounded-lg border border-line bg-background px-3">
+                <select value={tipo} disabled={hasExecutionHistory} aria-describedby={hasExecutionHistory ? 'cash-direction-help' : undefined} onChange={(event) => setTipo(event.target.value as 'COBRO' | 'PAGO')} className="min-h-11 rounded-lg border border-line bg-background px-3">
                   <option value="COBRO">Cobro · entrada</option><option value="PAGO">Pago · salida</option>
                 </select>
+                {hasExecutionHistory ? <span id="cash-direction-help" className="font-normal text-ink-500">La dirección se conserva porque este movimiento ya tiene ejecuciones registradas.</span> : null}
               </label>
               <label className="flex flex-col gap-1.5 text-sm font-medium text-ink-800">
                 Concepto
