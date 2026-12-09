@@ -121,6 +121,11 @@ from app.modules.admin.operations import (
     list_admin_security_alerts,
     resolve_admin_incident,
 )
+from app.modules.admin.operations_schemas import (
+    AdminOperationalIncidentResponse,
+    AdminOperationsAuditResponse,
+    AdminSecurityAlertsResponse,
+)
 from app.modules.admin.plan_schemas import AdminPlanWrite
 from app.modules.admin.plans import (
     create_admin_plan,
@@ -538,7 +543,11 @@ async def get_admin_tutorials(
     return await list_admin_tutorial_catalog(uow.session)
 
 
-@router.get("/operations-audit", summary="Consultar incidencias, actividad y auditoría")
+@router.get(
+    "/operations-audit",
+    summary="Consultar incidencias, actividad y auditoría",
+    response_model=AdminOperationsAuditResponse,
+)
 async def get_admin_operations_audit(
     uow: Uow,
     _access: AdminAccessRequired,
@@ -570,7 +579,11 @@ async def get_admin_operations_audit(
     )
 
 
-@router.get("/security-alerts", summary="Consultar alertas derivadas de eventos de autenticación")
+@router.get(
+    "/security-alerts",
+    summary="Consultar alertas derivadas de eventos de autenticación",
+    response_model=AdminSecurityAlertsResponse,
+)
 async def get_admin_security_alerts(
     uow: Uow,
     _access: AdminAccessRequired,
@@ -581,6 +594,7 @@ async def get_admin_security_alerts(
 @router.post(
     "/operations-audit/incidents/{incident_id}/resolve",
     summary="Resolver una incidencia administrativa",
+    response_model=AdminOperationalIncidentResponse,
 )
 async def post_resolve_admin_incident(
     incident_id: UUID,

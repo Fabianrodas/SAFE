@@ -705,11 +705,13 @@ describe('admin operations and security alerts API', () => {
       date_from: '2026-11-16', date_to: '2026-11-16',
     })).resolves.toEqual(operations)
 
-    const request = fetchMock.mock.calls[0]?.[0] as string
-    expect(Object.fromEntries(new URL(request, 'http://localhost').searchParams)).toEqual({
+    const request = fetchMock.mock.calls[0]?.[0] as Request
+    expect(request).toBeInstanceOf(Request)
+    expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
       offset: '0', tab: 'incidents', q: 'incidencia antigua', status: 'ABIERTA',
       secondary: 'billing', date_from: '2026-11-16', date_to: '2026-11-16',
     })
+    expect(request.credentials).toBe('include')
   })
 
   it('loads paged operations, derived alerts, and resolves incidents with CSRF', async () => {
@@ -730,20 +732,22 @@ describe('admin operations and security alerts API', () => {
     await expect(getAdminSecurityAlerts()).resolves.toEqual(alerts)
     await expect(resolveAdminIncident('incident/1')).resolves.toEqual(incident)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/operations-audit?offset=100', {
+    const operationsRequest = fetchMock.mock.calls[0]?.[0] as Request
+    const alertsRequest = fetchMock.mock.calls[1]?.[0] as Request
+    expect(new URL(operationsRequest.url).pathname).toBe('/api/v1/admin/operations-audit')
+    expect(new URL(operationsRequest.url).searchParams.get('offset')).toBe('100')
+    expect(operationsRequest.credentials).toBe('include')
+    expect(new URL(alertsRequest.url).pathname).toBe('/api/v1/admin/security-alerts')
+    expect(alertsRequest.credentials).toBe('include')
+
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/security/csrf-token', {
       credentials: 'include',
     })
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/security-alerts', {
-      credentials: 'include',
-    })
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      4,
-      '/api/v1/admin/operations-audit/incidents/incident%2F1/resolve',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-ops' }),
-      }),
-    )
+    const incidentRequest = fetchMock.mock.calls[3]?.[0] as Request
+    expect(incidentRequest).toBeInstanceOf(Request)
+    expect(incidentRequest.url).toContain('/api/v1/admin/operations-audit/incidents/incident%2F1/resolve')
+    expect(incidentRequest.method).toBe('POST')
+    expect(incidentRequest.headers.get('X-CSRF-Token')).toBe('csrf-ops')
   })
 })
 

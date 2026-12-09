@@ -1834,6 +1834,33 @@
         "title": "AdminHealthMethodologyWrite",
         "type": "object"
       },
+      "AdminIncidentStateTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "ABIERTA": {
+            "minimum": 0.0,
+            "title": "Abierta",
+            "type": "integer"
+          },
+          "RESUELTA": {
+            "minimum": 0.0,
+            "title": "Resuelta",
+            "type": "integer"
+          },
+          "REVISADA": {
+            "minimum": 0.0,
+            "title": "Revisada",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ABIERTA",
+          "REVISADA",
+          "RESUELTA"
+        ],
+        "title": "AdminIncidentStateTotals",
+        "type": "object"
+      },
       "AdminManagedCollaborator": {
         "properties": {
           "account_email_verified": {
@@ -3329,6 +3356,389 @@
         "title": "AdminNormativeRuleWrite",
         "type": "object"
       },
+      "AdminOperationFilterOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "secondary": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Secondary",
+            "type": "array"
+          },
+          "status": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Status",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "secondary"
+        ],
+        "title": "AdminOperationFilterOptions",
+        "type": "object"
+      },
+      "AdminOperationalAuditResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accion": {
+            "enum": [
+              "INSERT",
+              "UPDATE",
+              "DELETE"
+            ],
+            "title": "Accion",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "registro_id": {
+            "title": "Registro Id",
+            "type": "string"
+          },
+          "tabla_afectada": {
+            "title": "Tabla Afectada",
+            "type": "string"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "valores_anteriores": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valores Anteriores"
+          },
+          "valores_nuevos": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valores Nuevos"
+          }
+        },
+        "required": [
+          "id",
+          "usuario_id",
+          "tabla_afectada",
+          "registro_id",
+          "accion",
+          "valores_anteriores",
+          "valores_nuevos",
+          "created_at"
+        ],
+        "title": "AdminOperationalAuditResponse",
+        "type": "object"
+      },
+      "AdminOperationalIncidentResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "codigo_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Error"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "ABIERTA",
+              "REVISADA",
+              "RESUELTA"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "log_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Id"
+          },
+          "modulo": {
+            "title": "Modulo",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "codigo_error",
+          "titulo",
+          "descripcion",
+          "modulo",
+          "estado",
+          "created_at",
+          "updated_at",
+          "resolved_at",
+          "log_id"
+        ],
+        "title": "AdminOperationalIncidentResponse",
+        "type": "object"
+      },
+      "AdminOperationalLogResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accion": {
+            "title": "Accion",
+            "type": "string"
+          },
+          "correo_usuario": {
+            "title": "Correo Usuario",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "direccion_ip": {
+            "title": "Direccion Ip",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "modulo": {
+            "title": "Modulo",
+            "type": "string"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          }
+        },
+        "required": [
+          "id",
+          "usuario_id",
+          "correo_usuario",
+          "direccion_ip",
+          "accion",
+          "modulo",
+          "created_at"
+        ],
+        "title": "AdminOperationalLogResponse",
+        "type": "object"
+      },
+      "AdminOperationsAuditResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "audits": {
+            "items": {
+              "$ref": "#/components/schemas/AdminOperationalAuditResponse"
+            },
+            "title": "Audits",
+            "type": "array"
+          },
+          "filter_options": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AdminOperationFilterOptions"
+            },
+            "propertyNames": {
+              "enum": [
+                "incidents",
+                "logs",
+                "audits"
+              ]
+            },
+            "title": "Filter Options",
+            "type": "object"
+          },
+          "has_more": {
+            "$ref": "#/components/schemas/AdminOperationsHasMore"
+          },
+          "incidents": {
+            "items": {
+              "$ref": "#/components/schemas/AdminOperationalIncidentResponse"
+            },
+            "title": "Incidents",
+            "type": "array"
+          },
+          "logs": {
+            "items": {
+              "$ref": "#/components/schemas/AdminOperationalLogResponse"
+            },
+            "title": "Logs",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AdminOperationsTotals"
+          }
+        },
+        "required": [
+          "incidents",
+          "logs",
+          "audits",
+          "has_more",
+          "totals",
+          "total",
+          "filter_options",
+          "next_cursor"
+        ],
+        "title": "AdminOperationsAuditResponse",
+        "type": "object"
+      },
+      "AdminOperationsHasMore": {
+        "additionalProperties": false,
+        "properties": {
+          "audits": {
+            "title": "Audits",
+            "type": "boolean"
+          },
+          "incidents": {
+            "title": "Incidents",
+            "type": "boolean"
+          },
+          "logs": {
+            "title": "Logs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "incidents",
+          "logs",
+          "audits"
+        ],
+        "title": "AdminOperationsHasMore",
+        "type": "object"
+      },
+      "AdminOperationsTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "audits": {
+            "minimum": 0.0,
+            "title": "Audits",
+            "type": "integer"
+          },
+          "incident_states": {
+            "$ref": "#/components/schemas/AdminIncidentStateTotals"
+          },
+          "incidents": {
+            "minimum": 0.0,
+            "title": "Incidents",
+            "type": "integer"
+          },
+          "logs": {
+            "minimum": 0.0,
+            "title": "Logs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "incidents",
+          "logs",
+          "audits",
+          "incident_states"
+        ],
+        "title": "AdminOperationsTotals",
+        "type": "object"
+      },
       "AdminPlanWrite": {
         "additionalProperties": false,
         "properties": {
@@ -3437,6 +3847,115 @@
           "limits"
         ],
         "title": "AdminPlanWrite",
+        "type": "object"
+      },
+      "AdminSecurityAlertResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "cuenta": {
+            "const": "No identificada",
+            "title": "Cuenta",
+            "type": "string"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "direccion_ip": {
+            "title": "Direccion Ip",
+            "type": "string"
+          },
+          "estado": {
+            "const": "ABIERTA",
+            "title": "Estado",
+            "type": "string"
+          },
+          "gravedad": {
+            "enum": [
+              "MEDIA",
+              "ALTA"
+            ],
+            "title": "Gravedad",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "intentos": {
+            "minimum": 3.0,
+            "title": "Intentos",
+            "type": "integer"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "tipo": {
+            "const": "AUTENTICACION",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "ubicacion": {
+            "const": "No disponible",
+            "title": "Ubicacion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "titulo",
+          "descripcion",
+          "gravedad",
+          "estado",
+          "cuenta",
+          "direccion_ip",
+          "ubicacion",
+          "created_at",
+          "last_seen_at",
+          "intentos"
+        ],
+        "title": "AdminSecurityAlertResponse",
+        "type": "object"
+      },
+      "AdminSecurityAlertsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSecurityAlertResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "umbral_intentos": {
+            "const": 3,
+            "title": "Umbral Intentos",
+            "type": "integer"
+          },
+          "ventana_minutos": {
+            "const": 10,
+            "title": "Ventana Minutos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ventana_minutos",
+          "umbral_intentos",
+          "items"
+        ],
+        "title": "AdminSecurityAlertsResponse",
         "type": "object"
       },
       "AdminSimulationResultWrite": {
@@ -18498,9 +19017,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Operations Audit Api V1 Admin Operations Audit Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminOperationsAuditResponse"
                 }
               }
             },
@@ -18543,9 +19060,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Resolve Admin Incident Api V1 Admin Operations Audit Incidents  Incident Id  Resolve Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminOperationalIncidentResponse"
                 }
               }
             },
@@ -18752,9 +19267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Security Alerts Api V1 Admin Security Alerts Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminSecurityAlertsResponse"
                 }
               }
             },

@@ -3722,6 +3722,15 @@ export interface components {
             /** Validada */
             validada: boolean;
         };
+        /** AdminIncidentStateTotals */
+        AdminIncidentStateTotals: {
+            /** Abierta */
+            ABIERTA: number;
+            /** Resuelta */
+            RESUELTA: number;
+            /** Revisada */
+            REVISADA: number;
+        };
         /** AdminManagedCollaborator */
         AdminManagedCollaborator: {
             /** Account Email Verified */
@@ -4196,6 +4205,134 @@ export interface components {
             /** Vigente Hasta */
             vigente_hasta?: string | null;
         };
+        /** AdminOperationFilterOptions */
+        AdminOperationFilterOptions: {
+            /** Secondary */
+            secondary: string[];
+            /** Status */
+            status: string[];
+        };
+        /** AdminOperationalAuditResponse */
+        AdminOperationalAuditResponse: {
+            /**
+             * Accion
+             * @enum {string}
+             */
+            accion: "INSERT" | "UPDATE" | "DELETE";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Registro Id */
+            registro_id: string;
+            /** Tabla Afectada */
+            tabla_afectada: string;
+            /** Usuario Id */
+            usuario_id: string | null;
+            /** Valores Anteriores */
+            valores_anteriores: {
+                [key: string]: unknown;
+            } | null;
+            /** Valores Nuevos */
+            valores_nuevos: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** AdminOperationalIncidentResponse */
+        AdminOperationalIncidentResponse: {
+            /** Codigo */
+            codigo: string;
+            /** Codigo Error */
+            codigo_error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Descripcion */
+            descripcion: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "ABIERTA" | "REVISADA" | "RESUELTA";
+            /** Id */
+            id: string;
+            /** Log Id */
+            log_id: string | null;
+            /** Modulo */
+            modulo: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Titulo */
+            titulo: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminOperationalLogResponse */
+        AdminOperationalLogResponse: {
+            /** Accion */
+            accion: string;
+            /** Correo Usuario */
+            correo_usuario: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Direccion Ip */
+            direccion_ip: string;
+            /** Id */
+            id: string;
+            /** Modulo */
+            modulo: string;
+            /** Usuario Id */
+            usuario_id: string | null;
+        };
+        /** AdminOperationsAuditResponse */
+        AdminOperationsAuditResponse: {
+            /** Audits */
+            audits: components["schemas"]["AdminOperationalAuditResponse"][];
+            /** Filter Options */
+            filter_options: {
+                [key: string]: components["schemas"]["AdminOperationFilterOptions"];
+            };
+            has_more: components["schemas"]["AdminOperationsHasMore"];
+            /** Incidents */
+            incidents: components["schemas"]["AdminOperationalIncidentResponse"][];
+            /** Logs */
+            logs: components["schemas"]["AdminOperationalLogResponse"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number | null;
+            totals: components["schemas"]["AdminOperationsTotals"];
+        };
+        /** AdminOperationsHasMore */
+        AdminOperationsHasMore: {
+            /** Audits */
+            audits: boolean;
+            /** Incidents */
+            incidents: boolean;
+            /** Logs */
+            logs: boolean;
+        };
+        /** AdminOperationsTotals */
+        AdminOperationsTotals: {
+            /** Audits */
+            audits: number;
+            incident_states: components["schemas"]["AdminIncidentStateTotals"];
+            /** Incidents */
+            incidents: number;
+            /** Logs */
+            logs: number;
+        };
         /** AdminPlanWrite */
         AdminPlanWrite: {
             /** Activo */
@@ -4226,6 +4363,69 @@ export interface components {
             precio_mensual: number | string;
             /** Renovacion Automatica Default */
             renovacion_automatica_default: boolean;
+        };
+        /** AdminSecurityAlertResponse */
+        AdminSecurityAlertResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Cuenta
+             * @constant
+             */
+            cuenta: "No identificada";
+            /** Descripcion */
+            descripcion: string;
+            /** Direccion Ip */
+            direccion_ip: string;
+            /**
+             * Estado
+             * @constant
+             */
+            estado: "ABIERTA";
+            /**
+             * Gravedad
+             * @enum {string}
+             */
+            gravedad: "MEDIA" | "ALTA";
+            /** Id */
+            id: string;
+            /** Intentos */
+            intentos: number;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /**
+             * Tipo
+             * @constant
+             */
+            tipo: "AUTENTICACION";
+            /** Titulo */
+            titulo: string;
+            /**
+             * Ubicacion
+             * @constant
+             */
+            ubicacion: "No disponible";
+        };
+        /** AdminSecurityAlertsResponse */
+        AdminSecurityAlertsResponse: {
+            /** Items */
+            items: components["schemas"]["AdminSecurityAlertResponse"][];
+            /**
+             * Umbral Intentos
+             * @constant
+             */
+            umbral_intentos: 3;
+            /**
+             * Ventana Minutos
+             * @constant
+             */
+            ventana_minutos: 10;
         };
         /** AdminSimulationResultWrite */
         AdminSimulationResultWrite: {
@@ -10421,9 +10621,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminOperationsAuditResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10454,9 +10652,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminOperationalIncidentResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10630,9 +10826,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminSecurityAlertsResponse"];
                 };
             };
         };
