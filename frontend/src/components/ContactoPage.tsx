@@ -23,7 +23,7 @@ const INTERESES = [
   'Simulador tributario',
   'Asesoría legal y contable',
   'Otro',
-]
+] as const
 
 const MAPS_QUERY = encodeURIComponent('Universidad Espíritu Santo, Samborondón, Ecuador')
 const MAPS_DIRECTIONS_HREF = `https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}`

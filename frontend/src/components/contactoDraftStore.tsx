@@ -1,3 +1,4 @@
+import type { PublicContactRequestInput } from '@/api/public'
 import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 
 export type ContactoDraft = {
@@ -5,7 +6,7 @@ export type ContactoDraft = {
   apellidos: string
   empresa: string
   correo: string
-  intereses: string[]
+  intereses: NonNullable<PublicContactRequestInput['intereses']>
   mensaje: string
   aceptaTratamiento: boolean
 }

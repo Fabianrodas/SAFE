@@ -357,3 +357,15 @@ export function resolveAdminIncident(id: string): Promise<AdminOperationalIncide
     { params: { path: { incident_id: id } } },
   ))
 }
+
+export type AdminHealthMethodology = components['schemas']['AdminHealthMethodologyResponse']
+
+export function getAdminHealthMethodology(): Promise<AdminHealthMethodology> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/financial-catalog/health-methodology'))
+}
+
+export function updateAdminHealthMethodology(
+  input: components['schemas']['AdminHealthMethodologyWrite'],
+): Promise<AdminHealthMethodology> {
+  return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/financial-catalog/health-methodology', { body: input }))
+}
