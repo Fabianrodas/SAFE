@@ -91,54 +91,6 @@ export type AdminAuthorization = {
 }
 
 
-export type AdminPlanDto = {
-  id: string
-  codigo: string
-  nombre: string
-  descripcion: string
-  precio_mensual: string
-  moneda: string
-  dias_prueba: number
-  nivel_soporte: string
-  renovacion_automatica_default: boolean
-  orden_visualizacion: number
-  activo: boolean
-  disponible_venta: boolean
-  disponible_comercialmente: boolean
-  updated_at: string
-  users: number
-  suscripciones_protegidas: number
-  current_users: number
-  current_subscriptions: number
-  trial_users: number
-  trial_subscriptions: number
-  scheduled_users: number
-  scheduled_subscriptions: number
-  historical_users: number
-  pagos_pendientes: number
-  modules: string[]
-  limits: Record<string, number>
-}
-
-export type AdminPlanWrite = Omit<
-  AdminPlanDto,
-  | 'disponible_comercialmente' | 'id' | 'updated_at' | 'users' | 'suscripciones_protegidas'
-  | 'current_users' | 'current_subscriptions' | 'trial_users' | 'trial_subscriptions'
-  | 'scheduled_users' | 'scheduled_subscriptions' | 'historical_users' | 'pagos_pendientes'
->
-
-export type AdminPlanModule = { codigo: string; nombre: string; descripcion: string | null }
-
-export type AdminPlansCatalog = {
-  items: AdminPlanDto[]
-  modules: AdminPlanModule[]
-  accounts_with_plan: number
-}
-
-export type AdminRolePermissions = {
-  roles: Array<{ codigo: string; nombre: string; permissions: string[] }>
-}
-
 export type AdminNormativeRecord = Record<string, unknown> & { id: string }
 
 export type AdminNormativeCatalog = {
@@ -1424,14 +1376,6 @@ export function resolveAdminDeletionRequest(
   ))
 }
 
-export function getAdminPlans(): Promise<AdminPlansCatalog> {
-  return request<AdminPlansCatalog>('/admin/plans')
-}
-
-export function getAdminRolePermissions(): Promise<AdminRolePermissions> {
-  return request<AdminRolePermissions>('/admin/roles/permissions')
-}
-
 export function getAdminNormativeCatalog(): Promise<AdminNormativeCatalog> {
   return request<AdminNormativeCatalog>('/admin/normative-catalog')
 }
@@ -1710,43 +1654,6 @@ export async function publishAdminNormativeRule(
       body: JSON.stringify(input),
     },
   )
-}
-
-export async function createAdminPlan(input: AdminPlanWrite): Promise<AdminPlanDto> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminPlanDto>('/admin/plans', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(input),
-  })
-}
-
-export async function updateAdminPlan(
-  id: string,
-  input: AdminPlanWrite,
-): Promise<AdminPlanDto> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminPlanDto>(`/admin/plans/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(input),
-  })
-}
-
-export async function deleteAdminPlan(id: string): Promise<void> {
-  const csrfToken = await getCsrfToken()
-  await request<null>(`/admin/plans/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-  })
 }
 
 async function getCsrfToken(): Promise<string> {

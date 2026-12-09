@@ -449,8 +449,14 @@ describe('admin plans API', () => {
 
     await expect(getAdminPlans()).resolves.toEqual(plans)
     await expect(getAdminRolePermissions()).resolves.toEqual(permissions)
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/plans', { credentials: 'include' })
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/roles/permissions', { credentials: 'include' })
+    const plansRequest = fetchMock.mock.calls[0]?.[0] as Request
+    const permissionsRequest = fetchMock.mock.calls[1]?.[0] as Request
+    expect(new URL(plansRequest.url).pathname).toBe('/api/v1/admin/plans')
+    expect(plansRequest.method).toBe('GET')
+    expect(plansRequest.credentials).toBe('include')
+    expect(new URL(permissionsRequest.url).pathname).toBe('/api/v1/admin/roles/permissions')
+    expect(permissionsRequest.method).toBe('GET')
+    expect(permissionsRequest.credentials).toBe('include')
   })
 
   it('sends create, update and delete mutations with CSRF protection', async () => {
@@ -467,23 +473,23 @@ describe('admin plans API', () => {
     await expect(updateAdminPlan('plan-1', input)).resolves.toEqual(plan)
     await expect(deleteAdminPlan('plan-1')).resolves.toBeUndefined()
 
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/plans', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
-      body: JSON.stringify(input),
-      credentials: 'include',
-    })
-    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/admin/plans/plan-1', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
-      body: JSON.stringify(input),
-      credentials: 'include',
-    })
-    expect(fetchMock).toHaveBeenNthCalledWith(6, '/api/v1/admin/plans/plan-1', {
-      method: 'DELETE',
-      headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
-      credentials: 'include',
-    })
+    const createRequest = fetchMock.mock.calls[1]?.[0] as Request
+    const updateRequest = fetchMock.mock.calls[3]?.[0] as Request
+    const deleteRequest = fetchMock.mock.calls[5]?.[0] as Request
+    expect(new URL(createRequest.url).pathname).toBe('/api/v1/admin/plans')
+    expect(createRequest.method).toBe('POST')
+    expect(createRequest.credentials).toBe('include')
+    expect(createRequest.headers.get('X-CSRF-Token')).toBe('csrf-plan')
+    await expect(createRequest.clone().json()).resolves.toEqual(input)
+    expect(new URL(updateRequest.url).pathname).toBe('/api/v1/admin/plans/plan-1')
+    expect(updateRequest.method).toBe('PUT')
+    expect(updateRequest.credentials).toBe('include')
+    expect(updateRequest.headers.get('X-CSRF-Token')).toBe('csrf-plan')
+    await expect(updateRequest.clone().json()).resolves.toEqual(input)
+    expect(new URL(deleteRequest.url).pathname).toBe('/api/v1/admin/plans/plan-1')
+    expect(deleteRequest.method).toBe('DELETE')
+    expect(deleteRequest.credentials).toBe('include')
+    expect(deleteRequest.headers.get('X-CSRF-Token')).toBe('csrf-plan')
   })
 })
 

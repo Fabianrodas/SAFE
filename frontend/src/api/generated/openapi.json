@@ -3739,6 +3739,195 @@
         "title": "AdminOperationsTotals",
         "type": "object"
       },
+      "AdminPlanModuleResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "descripcion"
+        ],
+        "title": "AdminPlanModuleResponse",
+        "type": "object"
+      },
+      "AdminPlanResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "current_subscriptions": {
+            "minimum": 0.0,
+            "title": "Current Subscriptions",
+            "type": "integer"
+          },
+          "current_users": {
+            "minimum": 0.0,
+            "title": "Current Users",
+            "type": "integer"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "dias_prueba": {
+            "minimum": 0.0,
+            "title": "Dias Prueba",
+            "type": "integer"
+          },
+          "disponible_comercialmente": {
+            "title": "Disponible Comercialmente",
+            "type": "boolean"
+          },
+          "disponible_venta": {
+            "title": "Disponible Venta",
+            "type": "boolean"
+          },
+          "historical_users": {
+            "minimum": 0.0,
+            "title": "Historical Users",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "moneda": {
+            "title": "Moneda",
+            "type": "string"
+          },
+          "nivel_soporte": {
+            "title": "Nivel Soporte",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "orden_visualizacion": {
+            "minimum": 0.0,
+            "title": "Orden Visualizacion",
+            "type": "integer"
+          },
+          "pagos_pendientes": {
+            "minimum": 0.0,
+            "title": "Pagos Pendientes",
+            "type": "integer"
+          },
+          "precio_mensual": {
+            "title": "Precio Mensual",
+            "type": "string"
+          },
+          "renovacion_automatica_default": {
+            "title": "Renovacion Automatica Default",
+            "type": "boolean"
+          },
+          "scheduled_subscriptions": {
+            "minimum": 0.0,
+            "title": "Scheduled Subscriptions",
+            "type": "integer"
+          },
+          "scheduled_users": {
+            "minimum": 0.0,
+            "title": "Scheduled Users",
+            "type": "integer"
+          },
+          "suscripciones_protegidas": {
+            "minimum": 0.0,
+            "title": "Suscripciones Protegidas",
+            "type": "integer"
+          },
+          "trial_subscriptions": {
+            "minimum": 0.0,
+            "title": "Trial Subscriptions",
+            "type": "integer"
+          },
+          "trial_users": {
+            "minimum": 0.0,
+            "title": "Trial Users",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "users": {
+            "minimum": 0.0,
+            "title": "Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "descripcion",
+          "precio_mensual",
+          "moneda",
+          "dias_prueba",
+          "nivel_soporte",
+          "renovacion_automatica_default",
+          "orden_visualizacion",
+          "activo",
+          "disponible_venta",
+          "disponible_comercialmente",
+          "updated_at",
+          "users",
+          "suscripciones_protegidas",
+          "current_users",
+          "current_subscriptions",
+          "trial_users",
+          "trial_subscriptions",
+          "scheduled_users",
+          "scheduled_subscriptions",
+          "historical_users",
+          "pagos_pendientes",
+          "modules",
+          "limits"
+        ],
+        "title": "AdminPlanResponse",
+        "type": "object"
+      },
       "AdminPlanWrite": {
         "additionalProperties": false,
         "properties": {
@@ -3847,6 +4036,81 @@
           "limits"
         ],
         "title": "AdminPlanWrite",
+        "type": "object"
+      },
+      "AdminPlansCatalogResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts_with_plan": {
+            "minimum": 0.0,
+            "title": "Accounts With Plan",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPlanResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPlanModuleResponse"
+            },
+            "title": "Modules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "modules",
+          "accounts_with_plan"
+        ],
+        "title": "AdminPlansCatalogResponse",
+        "type": "object"
+      },
+      "AdminRolePermissionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "permissions"
+        ],
+        "title": "AdminRolePermissionResponse",
+        "type": "object"
+      },
+      "AdminRolePermissionsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/AdminRolePermissionResponse"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "title": "AdminRolePermissionsResponse",
         "type": "object"
       },
       "AdminSecurityAlertResponse": {
@@ -19091,9 +19355,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Plans Api V1 Admin Plans Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminPlansCatalogResponse"
                 }
               }
             },
@@ -19122,9 +19384,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Plan Api V1 Admin Plans Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminPlanResponse"
                 }
               }
             },
@@ -19211,9 +19471,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Plan Api V1 Admin Plans  Plan Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminPlanResponse"
                 }
               }
             },
@@ -19244,9 +19502,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Role Permissions Api V1 Admin Roles Permissions Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminRolePermissionsResponse"
                 }
               }
             },

@@ -22,6 +22,36 @@ export type AdminOperationsAuditFilters = {
 }
 export type AdminSecurityAlert = components['schemas']['AdminSecurityAlertResponse']
 export type AdminSecurityAlertsResponse = components['schemas']['AdminSecurityAlertsResponse']
+export type AdminPlanDto = components['schemas']['AdminPlanResponse']
+export type AdminPlanWrite = components['schemas']['AdminPlanWrite']
+export type AdminPlanModule = components['schemas']['AdminPlanModuleResponse']
+export type AdminPlansCatalog = components['schemas']['AdminPlansCatalogResponse']
+export type AdminRolePermissions = components['schemas']['AdminRolePermissionsResponse']
+
+export function getAdminPlans(): Promise<AdminPlansCatalog> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/plans'))
+}
+
+export function getAdminRolePermissions(): Promise<AdminRolePermissions> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/roles/permissions'))
+}
+
+export function createAdminPlan(input: AdminPlanWrite): Promise<AdminPlanDto> {
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/plans', { body: input }))
+}
+
+export function updateAdminPlan(id: string, input: AdminPlanWrite): Promise<AdminPlanDto> {
+  return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/plans/{plan_id}', {
+    params: { path: { plan_id: id } },
+    body: input,
+  }))
+}
+
+export function deleteAdminPlan(id: string): Promise<void> {
+  return getCompanyOpenApiResponse(() => apiClient.DELETE('/api/v1/admin/plans/{plan_id}', {
+    params: { path: { plan_id: id } },
+  }))
+}
 
 export function getAdminOperationsAudit(
   offset = 0,

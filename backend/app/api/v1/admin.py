@@ -126,6 +126,11 @@ from app.modules.admin.operations_schemas import (
     AdminOperationsAuditResponse,
     AdminSecurityAlertsResponse,
 )
+from app.modules.admin.plan_response_schemas import (
+    AdminPlanResponse,
+    AdminPlansCatalogResponse,
+    AdminRolePermissionsResponse,
+)
 from app.modules.admin.plan_schemas import AdminPlanWrite
 from app.modules.admin.plans import (
     create_admin_plan,
@@ -1058,7 +1063,11 @@ async def put_admin_normative_parameter(
     return result
 
 
-@router.get("/plans", summary="Consultar planes, módulos y uso administrativo")
+@router.get(
+    "/plans",
+    response_model=AdminPlansCatalogResponse,
+    summary="Consultar planes, módulos y uso administrativo",
+)
 async def get_admin_plans(
     uow: Uow,
     _access: AdminAccessRequired,
@@ -1069,6 +1078,7 @@ async def get_admin_plans(
 @router.post(
     "/plans",
     status_code=status.HTTP_201_CREATED,
+    response_model=AdminPlanResponse,
     summary="Crear un plan con sus módulos y límites",
 )
 async def post_admin_plan(
@@ -1083,7 +1093,11 @@ async def post_admin_plan(
     return result
 
 
-@router.put("/plans/{plan_id}", summary="Actualizar un plan y su agregado")
+@router.put(
+    "/plans/{plan_id}",
+    response_model=AdminPlanResponse,
+    summary="Actualizar un plan y su agregado",
+)
 async def put_admin_plan(
     plan_id: UUID,
     payload: AdminPlanWrite,
@@ -1115,7 +1129,11 @@ async def delete_admin_plan_route(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/roles/permissions", summary="Consultar permisos asignados por rol")
+@router.get(
+    "/roles/permissions",
+    response_model=AdminRolePermissionsResponse,
+    summary="Consultar permisos asignados por rol",
+)
 async def get_role_permissions(
     uow: Uow,
     _access: AdminAccessRequired,

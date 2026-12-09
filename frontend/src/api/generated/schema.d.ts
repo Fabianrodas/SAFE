@@ -4333,6 +4333,75 @@ export interface components {
             /** Logs */
             logs: number;
         };
+        /** AdminPlanModuleResponse */
+        AdminPlanModuleResponse: {
+            /** Codigo */
+            codigo: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Nombre */
+            nombre: string;
+        };
+        /** AdminPlanResponse */
+        AdminPlanResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Codigo */
+            codigo: string;
+            /** Current Subscriptions */
+            current_subscriptions: number;
+            /** Current Users */
+            current_users: number;
+            /** Descripcion */
+            descripcion: string;
+            /** Dias Prueba */
+            dias_prueba: number;
+            /** Disponible Comercialmente */
+            disponible_comercialmente: boolean;
+            /** Disponible Venta */
+            disponible_venta: boolean;
+            /** Historical Users */
+            historical_users: number;
+            /** Id */
+            id: string;
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Modules */
+            modules: string[];
+            /** Moneda */
+            moneda: string;
+            /** Nivel Soporte */
+            nivel_soporte: string;
+            /** Nombre */
+            nombre: string;
+            /** Orden Visualizacion */
+            orden_visualizacion: number;
+            /** Pagos Pendientes */
+            pagos_pendientes: number;
+            /** Precio Mensual */
+            precio_mensual: string;
+            /** Renovacion Automatica Default */
+            renovacion_automatica_default: boolean;
+            /** Scheduled Subscriptions */
+            scheduled_subscriptions: number;
+            /** Scheduled Users */
+            scheduled_users: number;
+            /** Suscripciones Protegidas */
+            suscripciones_protegidas: number;
+            /** Trial Subscriptions */
+            trial_subscriptions: number;
+            /** Trial Users */
+            trial_users: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Users */
+            users: number;
+        };
         /** AdminPlanWrite */
         AdminPlanWrite: {
             /** Activo */
@@ -4363,6 +4432,29 @@ export interface components {
             precio_mensual: number | string;
             /** Renovacion Automatica Default */
             renovacion_automatica_default: boolean;
+        };
+        /** AdminPlansCatalogResponse */
+        AdminPlansCatalogResponse: {
+            /** Accounts With Plan */
+            accounts_with_plan: number;
+            /** Items */
+            items: components["schemas"]["AdminPlanResponse"][];
+            /** Modules */
+            modules: components["schemas"]["AdminPlanModuleResponse"][];
+        };
+        /** AdminRolePermissionResponse */
+        AdminRolePermissionResponse: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Permissions */
+            permissions: string[];
+        };
+        /** AdminRolePermissionsResponse */
+        AdminRolePermissionsResponse: {
+            /** Roles */
+            roles: components["schemas"]["AdminRolePermissionResponse"][];
         };
         /** AdminSecurityAlertResponse */
         AdminSecurityAlertResponse: {
@@ -10681,9 +10773,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminPlansCatalogResponse"];
                 };
             };
         };
@@ -10707,9 +10797,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminPlanResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10744,9 +10832,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminPlanResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10804,9 +10890,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminRolePermissionsResponse"];
                 };
             };
         };
