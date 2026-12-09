@@ -565,6 +565,7 @@ async def get_cash_flow(
     date_to: date | None = None,
     direction: CashDirection | None = None,
     state: CashMovementState | None = None,
+    include_history: bool = True,
 ) -> CashFlowResponse:
     await _require_company(session, user_id, company_id)
     horizon = as_of + timedelta(days=30)
@@ -627,59 +628,6 @@ async def get_cash_flow(
         .mappings()
         .all()
     )
-    movement_history: dict[UUID, list[dict[str, object]]] = defaultdict(list)
-    movement_executions: dict[UUID, list[dict[str, object]]] = defaultdict(list)
-    ids = [row["movimiento_id"] for row in movement_rows]
-    if ids:
-        audit_rows = (
-            (
-                await session.execute(
-                    text(
-                        "SELECT registro_id,accion,valores_anteriores,valores_nuevos,created_at "
-                        "FROM public.auditoria_cambio WHERE tabla_afectada='movimiento_caja' "
-                        "AND registro_id=ANY(:ids) ORDER BY created_at,auditoria_cambio_id"
-                    ),
-                    {"ids": ids},
-                )
-            )
-            .mappings()
-            .all()
-        )
-        for event in audit_rows:
-            movement_history[event["registro_id"]].append(
-                {
-                    "accion": event["accion"],
-                    "valores_anteriores": event["valores_anteriores"],
-                    "valores_nuevos": event["valores_nuevos"],
-                    "fecha": event["created_at"],
-                }
-            )
-        execution_rows = (
-            (
-                await session.execute(
-                    text(
-                        "SELECT ejecucion_id,movimiento_id,tipo_evento,monto,fecha_efectiva,"
-                        "revierte_ejecucion_id FROM public.ejecucion_movimiento_caja "
-                        "WHERE movimiento_id=ANY(:ids) "
-                        "ORDER BY fecha_efectiva,created_at,ejecucion_id"
-                    ),
-                    {"ids": ids},
-                )
-            )
-            .mappings()
-            .all()
-        )
-        for event in execution_rows:
-            movement_executions[event["movimiento_id"]].append(
-                {
-                    "ejecucion_id": event["ejecucion_id"],
-                    "tipo_evento": event["tipo_evento"],
-                    "monto": _as_money(event["monto"]),
-                    "fecha_efectiva": event["fecha_efectiva"],
-                    "revierte_ejecucion_id": event["revierte_ejecucion_id"],
-                }
-            )
-
     items: list[dict[str, Any]] = []
     forecast_changes: dict[date, Decimal] = defaultdict(Decimal)
     actual_balance = opening_amount
@@ -723,8 +671,6 @@ async def get_cash_flow(
                 "origen": "OBLIGACION" if obligation else "MANUAL",
                 "revision": row["revision"],
                 "obligacion": obligation,
-                "historial": movement_history.get(row["movimiento_id"], []),
-                "ejecuciones": movement_executions.get(row["movimiento_id"], []),
                 "_fecha_corte": row["fecha_prevista"],
             }
         )
@@ -825,6 +771,64 @@ async def get_cash_flow(
     if state is not None:
         visible = [item for item in visible if item["estado"] == state]
     visible.sort(key=lambda item: (item["_fecha_corte"], item["concepto"]))
+    if include_history:
+        movement_history: dict[UUID, list[dict[str, object]]] = defaultdict(list)
+        movement_executions: dict[UUID, list[dict[str, object]]] = defaultdict(list)
+        ids = [item["movimiento_id"] for item in visible if item["revision"] is not None]
+        if ids:
+            audit_rows = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT registro_id,accion,valores_anteriores,valores_nuevos,"
+                            "created_at "
+                            "FROM public.auditoria_cambio WHERE tabla_afectada='movimiento_caja' "
+                            "AND registro_id=ANY(:ids) ORDER BY created_at,auditoria_cambio_id"
+                        ),
+                        {"ids": ids},
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            for event in audit_rows:
+                movement_history[event["registro_id"]].append(
+                    {
+                        "accion": event["accion"],
+                        "valores_anteriores": event["valores_anteriores"],
+                        "valores_nuevos": event["valores_nuevos"],
+                        "fecha": event["created_at"],
+                    }
+                )
+            execution_rows = (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT ejecucion_id,movimiento_id,tipo_evento,monto,fecha_efectiva,"
+                            "revierte_ejecucion_id FROM public.ejecucion_movimiento_caja "
+                            "WHERE movimiento_id=ANY(:ids) "
+                            "ORDER BY fecha_efectiva,created_at,ejecucion_id"
+                        ),
+                        {"ids": ids},
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            for event in execution_rows:
+                movement_executions[event["movimiento_id"]].append(
+                    {
+                        "ejecucion_id": event["ejecucion_id"],
+                        "tipo_evento": event["tipo_evento"],
+                        "monto": _as_money(event["monto"]),
+                        "fecha_efectiva": event["fecha_efectiva"],
+                        "revierte_ejecucion_id": event["revierte_ejecucion_id"],
+                    }
+                )
+
+        for item in visible:
+            item["historial"] = movement_history.get(item["movimiento_id"], [])
+            item["ejecuciones"] = movement_executions.get(item["movimiento_id"], [])
     for item in visible:
         item.pop("_fecha_corte", None)
     if opening is not None:
@@ -853,7 +857,9 @@ async def get_cash_flow(
                 )
                 .mappings()
                 .all()
-            ],
+            ]
+            if include_history
+            else [],
         }
     return CashFlowResponse(
         empresa_id=company_id,

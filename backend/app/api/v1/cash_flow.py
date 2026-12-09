@@ -231,6 +231,7 @@ async def export_company_cash_flow(
         date_to=fecha_hasta,
         direction=tipo,  # type: ignore[arg-type]
         state=estado,  # type: ignore[arg-type]
+        include_history=False,
     )
     content = io.StringIO(newline="")
     writer = csv.writer(content)
