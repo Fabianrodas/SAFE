@@ -1,14 +1,13 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { ArrowLeft, CircleCheck, TriangleAlert } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   getCompanyFinancialIndicators,
   getCompanyFinancialRecord,
   getCompanyFinancialRecordHistory,
-  type FinancialRecordVersion,
-  type PersistedFinancialIndicator,
 } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { useConsultaEmpresa } from '@/portal/useConsultaEmpresa'
 import { Badge } from '@/portal/components/Badge'
 import type { FactorIndicador, RegistroFinanciero, SemaforoIndicador } from '@/portal/types'
 import {
@@ -162,6 +161,18 @@ const FACTOR_LABEL: Record<FactorIndicador, string> = {
 }
 
 
+function cargarDetalleEmpresa(empresaId: string, registroId: string) {
+  return getCompanyFinancialRecord(empresaId, registroId).then(registroDesdeBorrador)
+}
+
+function cargarHistorialRegistro(empresaId: string, registroId: string) {
+  return getCompanyFinancialRecordHistory(empresaId, registroId)
+}
+
+function cargarIndicadoresRegistro(empresaId: string, registroId: string) {
+  return getCompanyFinancialIndicators(empresaId, registroId)
+}
+
 export function DetalleRegistroScreen() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
@@ -169,111 +180,23 @@ export function DetalleRegistroScreen() {
 
   const registros = registrosFinancieros[empresaActiva.id] ?? []
   const local = registros.find((r) => r.id === id)
-  const [remoto, setRemoto] = useState<RegistroFinanciero | null>(null)
-  const [error, setError] = useState(false)
-  const [retryCount, setRetryCount] = useState(0)
-  const [historialRemoto, setHistorialRemoto] = useState<{
-    recordId: string
-    rows: FinancialRecordVersion[]
-  } | null>(null)
-  const [historialCargando, setHistorialCargando] = useState(false)
-  const [historialError, setHistorialError] = useState(false)
-  const [historialRetry, setHistorialRetry] = useState(0)
-  const [indicadoresGuardados, setIndicadoresGuardados] = useState<{
-    recordId: string
-    rows: PersistedFinancialIndicator[]
-  } | null>(null)
-  const [indicadoresError, setIndicadoresError] = useState(false)
-  const [indicadoresRetry, setIndicadoresRetry] = useState(0)
-  const registro = local ?? (remoto?.id === id ? remoto : undefined)
+  const empresaHabilitada = !isReadOnlyTour && !companyContextLoading && !companyContextUnavailable
+  const empresaId = empresaActiva.id
+  const consultaRegistro = useConsultaEmpresa(
+    empresaHabilitada && Boolean(id) && !local, cargarDetalleEmpresa, empresaId, id,
+  )
+  const registro = local ?? consultaRegistro.datos ?? undefined
+  const registroId = registro?.id ?? ''
+  const consultaServidor = empresaHabilitada && /^[0-9a-f-]{36}$/i.test(registroId)
+  const consultaHistorial = useConsultaEmpresa(
+    consultaServidor && registro?.estado !== 'BORRADOR', cargarHistorialRegistro, empresaId, registroId,
+  )
+  const consultaIndicadores = useConsultaEmpresa(
+    consultaServidor && Boolean(registro && cierreUtilizable(registro)),
+    cargarIndicadoresRegistro, empresaId, registroId,
+  )
   const [tab, setTab] = useState<TabKey>('balance')
   const tabsId = useId()
-
-  useEffect(() => {
-    if (!id || companyContextLoading || companyContextUnavailable || local) return
-    let cancelled = false
-    getCompanyFinancialRecord(empresaActiva.id, id)
-      .then((response) => {
-        if (!cancelled) setRemoto(registroDesdeBorrador(response))
-      })
-      .catch(() => {
-        if (!cancelled) setError(true)
-      })
-    return () => { cancelled = true }
-  }, [id, empresaActiva.id, local, retryCount, companyContextLoading, companyContextUnavailable])
-
-  useEffect(() => {
-    if (
-      !registro
-      || registro.estado === 'BORRADOR'
-      || isReadOnlyTour
-      || companyContextLoading
-      || companyContextUnavailable
-      || !/^[0-9a-f-]{36}$/i.test(registro.id)
-    ) return
-    let cancelled = false
-    setHistorialCargando(true)
-    setHistorialError(false)
-    getCompanyFinancialRecordHistory(empresaActiva.id, registro.id)
-      .then((rows) => {
-        if (!cancelled) setHistorialRemoto({ recordId: registro.id, rows })
-      })
-      .catch(() => {
-        if (!cancelled) setHistorialError(true)
-      })
-      .finally(() => {
-        if (!cancelled) setHistorialCargando(false)
-      })
-    return () => { cancelled = true }
-  }, [
-    registro?.id,
-    registro?.estado,
-    empresaActiva.id,
-    companyContextLoading,
-    companyContextUnavailable,
-    isReadOnlyTour,
-    historialRetry,
-  ])
-
-  useEffect(() => {
-    if (
-      !registro
-      || !cierreUtilizable(registro)
-      || isReadOnlyTour
-      || companyContextLoading
-      || companyContextUnavailable
-      || !/^[0-9a-f-]{36}$/i.test(registro.id)
-    ) {
-      setIndicadoresGuardados(null)
-      setIndicadoresError(false)
-      return
-    }
-    let cancelled = false
-    getCompanyFinancialIndicators(empresaActiva.id, registro.id)
-      .then((rows) => {
-        if (!cancelled) {
-          setIndicadoresGuardados({ recordId: registro.id, rows })
-          setIndicadoresError(false)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setIndicadoresGuardados(null)
-          setIndicadoresError(true)
-        }
-      })
-    return () => { cancelled = true }
-  }, [
-    registro?.id,
-    registro?.estado,
-    registro?.cierreCompleto,
-    registro?.periodoCerrado,
-    empresaActiva.id,
-    isReadOnlyTour,
-    companyContextLoading,
-    companyContextUnavailable,
-    indicadoresRetry,
-  ])
 
   if (companyContextLoading) {
     return <p role="status" className="py-6 text-sm text-ink-500">Verificando empresa activa…</p>
@@ -295,18 +218,18 @@ export function DetalleRegistroScreen() {
     )
   }
 
-  if (!registro && id && !error) {
+  if (!registro && consultaRegistro.cargando) {
     return <p role="status" className="py-6 text-sm text-ink-500">Cargando registro financiero…</p>
   }
 
-  if (!registro && error) {
+  if (!registro && consultaRegistro.error) {
     return (
       <section role="alert" className="flex flex-col gap-4">
         <h1 className="text-[28px] font-bold leading-tight">Registro financiero</h1>
         <p className="text-[14px] text-destructive">No pudimos cargar este registro. Comprueba tu conexión e intenta de nuevo.</p>
         <button
           type="button"
-          onClick={() => { setError(false); setRetryCount((attempt) => attempt + 1) }}
+          onClick={consultaRegistro.reintentar}
           className="min-h-11 w-fit rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700"
         >
           Reintentar
@@ -340,7 +263,7 @@ export function DetalleRegistroScreen() {
 
   const usable = cierreUtilizable(registro)
   const indicadoresLocales = usable ? calcularIndicadores(registro) : []
-  const filasGuardadas = indicadoresGuardados?.recordId === registro.id ? indicadoresGuardados.rows : null
+  const filasGuardadas = consultaIndicadores.datos
   const indicadores = !usable
     ? []
     : isReadOnlyTour
@@ -370,7 +293,7 @@ export function DetalleRegistroScreen() {
     : isReadOnlyTour
       ? calcularDiagnostico(registro)
       : filasGuardadas === null
-        ? [indicadoresError
+        ? [consultaIndicadores.error
             ? 'No pudimos cargar los indicadores guardados de este cierre.'
             : 'Cargando los indicadores guardados de este cierre…']
         : [
@@ -382,8 +305,8 @@ export function DetalleRegistroScreen() {
   const versionesLocales = registros
     .filter((r) => r.periodo === registro.periodo)
     .sort((a, b) => a.version - b.version)
-  const versionesHistorial: VersionHistorial[] = historialRemoto?.recordId === registro.id
-    ? historialRemoto.rows.map((version) => ({
+  const versionesHistorial: VersionHistorial[] = consultaHistorial.datos
+    ? consultaHistorial.datos.map((version) => ({
         id: version.id,
         version: version.version,
         estado: version.estado,
@@ -630,10 +553,10 @@ export function DetalleRegistroScreen() {
                     {usable && !isReadOnlyTour && filasGuardadas === null && (
                       <tr className="border-t border-line">
                         <td colSpan={4} className="px-4 py-4 text-center text-ink-700">
-                          {indicadoresError ? (
+                          {consultaIndicadores.error ? (
                             <span role="alert" className="inline-flex flex-wrap items-center justify-center gap-2">
                               No pudimos cargar los indicadores guardados.
-                              <button type="button" onClick={() => setIndicadoresRetry((attempt) => attempt + 1)} className="font-semibold text-navy-600 underline">
+                              <button type="button" onClick={consultaIndicadores.reintentar} className="font-semibold text-navy-600 underline">
                                 Reintentar
                               </button>
                             </span>
@@ -668,14 +591,14 @@ export function DetalleRegistroScreen() {
                 </section>
                 <section className="rounded-xl border border-line bg-card p-4">
                   <h3 className="text-[14px] font-semibold">Historial de versiones</h3>
-                  {historialCargando && otrasVersiones.length === 0 ? (
+                  {consultaHistorial.cargando && otrasVersiones.length === 0 ? (
                     <p role="status" className="mt-2.5 text-[13px] text-ink-500">Cargando historial de versiones…</p>
-                  ) : historialError && otrasVersiones.length === 0 ? (
+                  ) : consultaHistorial.error && otrasVersiones.length === 0 ? (
                     <div role="alert" className="mt-2.5 flex flex-col items-start gap-2 text-[13px] text-destructive">
                       <span>No pudimos cargar el historial de este periodo.</span>
                       <button
                         type="button"
-                        onClick={() => setHistorialRetry((attempt) => attempt + 1)}
+                        onClick={consultaHistorial.reintentar}
                         className="font-semibold text-navy-600 underline"
                       >
                         Reintentar historial

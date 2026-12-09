@@ -14,7 +14,8 @@ import { Card } from '@/portal/components/Card'
 import { SaludFinancieraCard } from './SaludFinancieraCard'
 import { indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroDe, umbralesDe, unidadViz } from './viz-model'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
-import { cargarDiagnostico, cargarHistorialIndicadores, cargarIndicadores, cargarRegistrosIndicadores, useConsultaIndicadores } from './useConsultaIndicadores'
+import { cargarDiagnostico, cargarHistorialIndicadores, cargarIndicadores, cargarRegistrosIndicadores } from './useConsultaIndicadores'
+import { useConsultaEmpresa } from '@/portal/useConsultaEmpresa'
 
 const ESPECIALIDAD_POR_FACTOR: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Contador',
@@ -37,8 +38,8 @@ export function IndicadoresScreen() {
 
   const empresaId = empresaActiva.id
   const empresaHabilitada = !isReadOnlyTour && !companyContextLoading && !companyContextUnavailable
-  const consultaRegistros = useConsultaIndicadores(empresaHabilitada, cargarRegistrosIndicadores, empresaId)
-  const consultaHistorial = useConsultaIndicadores(
+  const consultaRegistros = useConsultaEmpresa(empresaHabilitada, cargarRegistrosIndicadores, empresaId)
+  const consultaHistorial = useConsultaEmpresa(
     empresaHabilitada, cargarHistorialIndicadores, empresaId,
   )
   const registros = consultaRegistros.datos ?? registrosFinancieros[empresaId] ?? []
@@ -51,15 +52,15 @@ export function IndicadoresScreen() {
     : undefined
   const registroId = registro?.id ?? ''
   const anteriorId = anterior?.id ?? ''
-  const consultaIndicadores = useConsultaIndicadores(
+  const consultaIndicadores = useConsultaEmpresa(
     empresaHabilitada && /^[0-9a-f-]{36}$/i.test(registroId),
     cargarIndicadores, empresaId, registroId,
   )
-  const consultaComparacion = useConsultaIndicadores(
+  const consultaComparacion = useConsultaEmpresa(
     empresaHabilitada && Boolean(anteriorId && registroId) && anteriorId !== registroId,
     getCompanyFinancialRecordComparison, empresaId, anteriorId, registroId,
   )
-  const consultaDiagnostico = useConsultaIndicadores(
+  const consultaDiagnostico = useConsultaEmpresa(
     empresaHabilitada && Boolean(registroId), cargarDiagnostico, empresaId,
   )
 

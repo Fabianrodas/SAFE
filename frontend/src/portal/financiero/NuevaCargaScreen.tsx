@@ -151,7 +151,10 @@ export function NuevaCargaScreen() {
   const [schemaRetry, setSchemaRetry] = useState(0)
   const activeSchemaRequestKey = useRef<string | null>(null)
   const activeDraftRequestKey = useRef<string | null>(null)
-  const [registroRemoto, setRegistroRemoto] = useState<RegistroFinanciero | null>(null)
+  const [registroRemoto, setRegistroRemoto] = useState<{
+    empresaId: string
+    registro: RegistroFinanciero
+  } | null>(null)
   const [draftLoadError, setDraftLoadError] = useState(false)
   const [draftRetry, setDraftRetry] = useState(0)
   const [draftSaveError, setDraftSaveError] = useState('')
@@ -165,9 +168,11 @@ export function NuevaCargaScreen() {
   const registroLocal = id
     ? (registrosFinancieros[empresaActiva.id] ?? []).find((r) => r.id === id)
     : undefined
-  const registroExistente = registroLocal ?? (registroRemoto?.id === id ? registroRemoto : undefined)
+  const registroRemotoVigente = registroRemoto?.empresaId === empresaActiva.id && registroRemoto.registro.id === id
+    ? registroRemoto.registro : undefined
+  const registroExistente = registroLocal ?? registroRemotoVigente
 
-  const [draft, setDraft] = useState<RegistroFinanciero>(registroExistente ?? crearRegistroVacio())
+  const [draft, setDraft] = useState<RegistroFinanciero>(() => registroExistente ?? crearRegistroVacio())
   const [step, setStep] = useState<WizardStep>(1)
   const [maxStepReached, setMaxStepReached] = useState<WizardStep>(1)
   const [errores, setErrores] = useState<Record<string, string>>({})
@@ -228,7 +233,7 @@ export function NuevaCargaScreen() {
     getCompanyFinancialDraft(empresaActiva.id, id)
       .then((remote) => {
         if (activeDraftRequestKey.current === requestKey) {
-          setRegistroRemoto(registroDesdeBorrador(remote))
+          setRegistroRemoto({ empresaId: empresaActiva.id, registro: registroDesdeBorrador(remote) })
         }
       })
       .catch(() => {
@@ -236,19 +241,16 @@ export function NuevaCargaScreen() {
       })
   }, [id, empresaActiva.id, registroLocal, companyContextLoading, companyContextUnavailable, draftRetry])
 
-  // Si la empresa activa cambia (p. ej. desde el CompanySwitcher del Topbar) o la ruta
-  // apunta a un :id distinto, el draft local (congelado por useState) queda desincronizado
-  // de `registroExistente` (que sí se recalcula en cada render). Sin este efecto, "Guardar
-  // borrador" podría persistir el draft de la empresa anterior en la empresa nueva.
-  useEffect(() => {
+  const [origenDraft, setOrigenDraft] = useState({ empresaId: empresaActiva.id, id, remoto: registroRemotoVigente })
+  if (origenDraft.empresaId !== empresaActiva.id || origenDraft.id !== id || origenDraft.remoto !== registroRemotoVigente) {
+    setOrigenDraft({ empresaId: empresaActiva.id, id, remoto: registroRemotoVigente })
     setDraft(registroExistente ?? crearRegistroVacio())
     setPendingConfirmationId(null)
     setStep(1)
     setMaxStepReached(1)
     setErrores({})
     setConceptosEliminados([])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaActiva.id, id, registroRemoto])
+  }
 
   const esEdicion = Boolean(registroExistente)
 

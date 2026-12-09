@@ -11,7 +11,8 @@ import { FACTOR_LABEL, indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroD
 import { MiniBullet } from './MiniBullet'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
-import { cargarHistorialIndicadores, cargarIndicadores, cargarRegistrosIndicadores, useConsultaIndicadores } from './useConsultaIndicadores'
+import { cargarHistorialIndicadores, cargarIndicadores, cargarRegistrosIndicadores } from './useConsultaIndicadores'
+import { useConsultaEmpresa } from '@/portal/useConsultaEmpresa'
 
 const SEMAFOROS: SemaforoIndicador[] = ['ROJO', 'AMARILLO', 'VERDE', 'NO_DISPONIBLE', 'NO_INTERPRETABLE']
 const RANGO_SEMAFORO: Record<SemaforoIndicador, number> = { ROJO: 0, AMARILLO: 1, VERDE: 2, NO_DISPONIBLE: 3, NO_INTERPRETABLE: 4 }
@@ -24,17 +25,17 @@ export function TodosIndicadoresScreen() {
   const [semaforoFiltro, setSemaforoFiltro] = useState<'todos' | SemaforoIndicador>('todos')
   const empresaId = empresaActiva.id
   const empresaHabilitada = !isReadOnlyTour && !companyContextLoading && !companyContextUnavailable
-  const consultaRegistros = useConsultaIndicadores(empresaHabilitada, cargarRegistrosIndicadores, empresaId)
+  const consultaRegistros = useConsultaEmpresa(empresaHabilitada, cargarRegistrosIndicadores, empresaId)
   const registros = consultaRegistros.datos ?? registrosFinancieros[empresaId] ?? []
   const registro = [...registros]
     .filter((r) => r.estado === 'VIGENTE' && r.cierreCompleto !== false && periodoEsElegible(r.periodo, r.periodoCerrado))
     .sort((a, b) => b.periodo.localeCompare(a.periodo))[0]
   const registroId = registro?.id ?? ''
-  const consultaIndicadores = useConsultaIndicadores(
+  const consultaIndicadores = useConsultaEmpresa(
     empresaHabilitada && /^[0-9a-f-]{36}$/i.test(registroId),
     cargarIndicadores, empresaId, registroId,
   )
-  const consultaHistorial = useConsultaIndicadores(
+  const consultaHistorial = useConsultaEmpresa(
     empresaHabilitada && Boolean(registroId), cargarHistorialIndicadores, empresaId,
   )
   const persistidos = consultaIndicadores.datos
