@@ -258,6 +258,7 @@ export function ContactoPage({ onIrPrivacidad }: { onIrPrivacidad?: () => void }
                 <div className="flex items-start gap-2.5">
                   <Checkbox
                     id="contacto-acepto"
+                    aria-label="He leído y acepto la Política de Privacidad y el tratamiento de mis datos personales"
                     checked={draft.aceptaTratamiento}
                     onCheckedChange={(checked) => cambiarCampo('aceptaTratamiento', checked === true)}
                     disabled={privacyLoading || !privacyDocumentId || enviando}

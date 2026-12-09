@@ -253,6 +253,7 @@ export function SignupPage({
             <div className="flex items-start gap-2.5">
               <Checkbox
                 id="signup-acepto"
+                aria-label="Acepto los Términos y Condiciones y la Política de Privacidad, incluyendo el tratamiento de mis datos personales"
                 required
                 disabled={!legalReady || legalLoading || submitting}
                 checked={aceptoLegal}

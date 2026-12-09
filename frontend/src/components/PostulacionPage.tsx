@@ -14,6 +14,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils'
 
 const pasos = ['Datos personales', 'Perfil profesional', 'Atención y disponibilidad', 'Confirmación']
+const MODALIDADES: Record<DraftValues['modalidad_atencion'], string> = {
+  VIRTUAL: 'Virtual',
+  PRESENCIAL: 'Presencial',
+  AMBAS: 'Virtual y presencial',
+}
 const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
 const FIELD_STEP: Record<string, number> = {
@@ -348,9 +353,7 @@ function PasoAtencion() {
         <Select value={draft.modalidad_atencion} onValueChange={(value) => update('modalidad_atencion', value as DraftValues['modalidad_atencion'])}>
           <SelectTrigger id="modalidad" className="mt-1.5"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="VIRTUAL">Virtual</SelectItem>
-            <SelectItem value="PRESENCIAL">Presencial</SelectItem>
-            <SelectItem value="AMBAS">Virtual y presencial</SelectItem>
+            {Object.entries(MODALIDADES).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -446,7 +449,7 @@ function PasoConfirmacion({ onEnviar, enviando, onIrPrivacidad, onEditar }: {
           ['Credencial', draft.credencial?.name ?? 'No adjunta'], ['Foto de perfil', draft.foto?.name ?? 'No adjunta'],
         ]} />
         <ResumenGrupo titulo="Atención y disponibilidad" paso={2} onEditar={onEditar} filas={[
-          ['Descripción profesional', draft.descripcion_profesional], ['Modalidad', draft.modalidad_atencion],
+          ['Descripción profesional', draft.descripcion_profesional], ['Modalidad', MODALIDADES[draft.modalidad_atencion]],
           ['Tarifa referencial', draft.tarifa_referencial ? `$${draft.tarifa_referencial} por hora` : 'No registrada'],
           ['Días disponibles', days || 'No registrados'],
           ['Horario', draft.hora_inicio_referencial && draft.hora_fin_referencial ? `${draft.hora_inicio_referencial} a ${draft.hora_fin_referencial}` : 'No registrado'],
@@ -479,6 +482,7 @@ function PasoConfirmacion({ onEnviar, enviando, onIrPrivacidad, onEditar }: {
         <div className="flex items-start gap-2.5 text-left">
           <Checkbox
             id="postulacion-acepto"
+            aria-label="He leído y acepto la Política de Privacidad y autorizo el tratamiento de mis datos personales y de mis documentos para fines de validación profesional"
             checked={acepta}
             onCheckedChange={(value) => setAceptacion(value === true)}
             className="mt-0.5"

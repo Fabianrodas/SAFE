@@ -3,7 +3,7 @@ import { CalendarRange, Download, Info, TrendingDown, TrendingUp } from 'lucide-
 import type { CompanySimulation } from '@/api/simulations'
 import { Card } from '@/portal/components/Card'
 import { formatUSD } from '@/portal/financiero/formato'
-import { formatFecha } from '@/portal/obligaciones/formato'
+import { formatMesLargo } from '@/portal/viz/format'
 import { cn } from '@/lib/utils'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_SIMULADOR } from './ayudas-campos'
@@ -15,7 +15,7 @@ function formatearValor(valor: string | number, tipo: string): string {
   const numero = Number(valor)
   if (!Number.isFinite(numero)) return String(valor)
   if (tipo === 'MONEDA') return formatUSD(numero)
-  if (tipo === 'PORCENTAJE') return `${numero.toFixed(1)}%`
+  if (tipo === 'PORCENTAJE') return `${new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 }).format(numero)}%`
   return new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(numero)
 }
 
@@ -195,7 +195,7 @@ export function ResultadosSimulacion({
               <p className="text-sm font-semibold">Periodo simulado</p>
             </div>
             <p className="flex items-baseline gap-2 leading-none">
-              <span className="num font-display text-[48px] font-bold tracking-tight">{meses}</span>
+              <span className="num font-display text-[48px] font-bold tracking-tight">{meses}</span>{' '}
               <span className="text-xl font-semibold text-white/85">{meses === 1 ? 'mes' : 'meses'}</span>
             </p>
             <p className="text-[13px] text-white/75">Los montos con «total» acumulan este periodo; los valores mensuales se muestran por mes.</p>
@@ -250,7 +250,7 @@ export function ResultadosSimulacion({
 
       {simulacion.base_financiera && (
         <p role="note" className="rounded-lg border border-line bg-surface p-3 text-sm text-ink-700">
-          Los valores iniciales de esta simulación se sugirieron con el cierre de {formatFecha(simulacion.base_financiera.periodo)} (versión {simulacion.base_financiera.version}).
+          Los valores iniciales de esta simulación se sugirieron con el cierre de {formatMesLargo(simulacion.base_financiera.periodo)} (versión {simulacion.base_financiera.version}).
         </p>
       )}
 
@@ -295,7 +295,7 @@ export function ResultadosSimulacion({
                 <dd className="num text-xl font-semibold text-ink-900">
                   {formatearValor(i.value, i.tipo_dato)}
                   {i.tipo_dato === 'NUMERO' && i.unidad ? (
-                    <span className="ml-1 text-sm font-medium text-ink-500">{i.unidad}</span>
+                    <>{' '}<span className="text-sm font-medium text-ink-500">{i.unidad}</span></>
                   ) : null}
                 </dd>
               </div>

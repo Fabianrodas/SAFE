@@ -17,6 +17,7 @@ import { Card } from '@/portal/components/Card'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
+import { formatMesLargo } from '@/portal/viz/format'
 import type { RegistroFinanciero } from '@/portal/types'
 import { ResultadosSimulacion } from './ResultadosSimulacion'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
@@ -461,7 +462,7 @@ function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalDat
                   <p role="status" className="mt-3 text-sm text-ink-500">Esperando el último cierre financiero antes de sugerir valores…</p>
                 ) : baseUsadaId && registroBase ? (
                   <p role="status" className="mt-3 text-sm text-ink-500">
-                    Los valores iniciales se basan en el cierre de {formatFecha(registroBase.periodo)} (versión {registroBase.version}). Puedes cambiarlos antes de ejecutar.
+                    Los valores iniciales se basan en el cierre de {formatMesLargo(registroBase.periodo)} (versión {registroBase.version}). Puedes cambiarlos antes de ejecutar.
                   </p>
                 ) : null}
                 <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
