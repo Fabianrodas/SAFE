@@ -167,3 +167,19 @@ def test_seed_creates_a_company_only_for_the_populated_company_account(monkeypat
     assert user_ids["empresa-vacia@safe.ec"] not in created_company_users
     assert created_collaborator_users == [user_ids["colaborador@safe.ec"]]
     assert user_ids["colaborador-vacio@safe.ec"] not in created_collaborator_users
+
+
+def test_demo_holiday_calendar_passes_admin_validation() -> None:
+    from datetime import date
+
+    from app.modules.obligations.calendar import holiday_calendar_validation_error
+
+    calendar = seed_demo.demo_holiday_calendar()
+
+    assert (
+        holiday_calendar_validation_error(
+            calendar, effective_from=date(2026, 1, 1), effective_until=date(2027, 12, 31)
+        )
+        is None
+    )
+    assert "PICHINCHA|QUITO" in calendar["localidades_cubiertas"]

@@ -28,7 +28,7 @@ El seeder crea estas cinco cuentas en la base local `safe_dev`. Las cuentas `emp
 | Colaborador vacío (sin perfil de colaborador) | `colaborador-vacio@safe.ec` | `ColaboradorSAFE2026!` |
 | Administrador | `admin@safe.ec` | `AdministradorSAFE2026!` |
 
-Al crear las cuentas, imprime la URI para configurar MFA del administrador en una app autenticadora. Si no tienes la app, `python backend/scripts/codigo_admin.py` imprime el código vigente de `admin@safe.ec` (solo sobre `safe_dev` local). Los datos son ficticios; el método de pago usa `SAFE_MOCK` y no realiza cargos. Las obligaciones y normas de muestra no son fechas ni reglas oficiales.
+Al crear las cuentas, imprime la URI para configurar MFA del administrador en una app autenticadora. Si no tienes la app, `python backend/scripts/codigo_admin.py` imprime el código vigente de `admin@safe.ec` (solo sobre `safe_dev` local). Los datos son ficticios; el método de pago usa `SAFE_MOCK` y no realiza cargos. Las obligaciones y normas de muestra no son fechas ni reglas oficiales: el IVA mensual usa una regla de demostración (día por noveno dígito y feriados nacionales aproximados 2026-2027) que cubre solo las capitales provinciales.
 
 Para reconstruir el conjunto demo desde cero, usa `--reset-runtime`:
 

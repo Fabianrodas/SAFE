@@ -36,6 +36,7 @@ sys.path.insert(0, str(BACKEND_ROOT))
 from app.core.config import Settings, to_async_url  # noqa: E402
 from app.modules.finance.drafts import confirm_financial_record, save_financial_draft  # noqa: E402
 from app.modules.identity.totp import new_secret  # noqa: E402
+from app.modules.obligations.calendar import normalize_holiday_location_key  # noqa: E402
 from app.modules.simulations.execution import create_simulation  # noqa: E402
 
 
@@ -183,6 +184,72 @@ KEEP_TABLES = (
 
 SCENARIO_CHILD_TABLES = ("resultado_escenario", "variable_escenario")
 PASSWORD_HASHER = PasswordHasher(type=Type.ID)
+
+
+# Datos de demostración, no oficiales: capitales provinciales sin feriados locales
+# cargados y feriados nacionales 2026-2027 aproximados para probar el calendario.
+DEMO_PROVINCIAL_CAPITALS = (
+    ("Azuay", "Cuenca"),
+    ("Bolívar", "Guaranda"),
+    ("Cañar", "Azogues"),
+    ("Carchi", "Tulcán"),
+    ("Chimborazo", "Riobamba"),
+    ("Cotopaxi", "Latacunga"),
+    ("El Oro", "Machala"),
+    ("Esmeraldas", "Esmeraldas"),
+    ("Galápagos", "Puerto Baquerizo Moreno"),
+    ("Guayas", "Guayaquil"),
+    ("Imbabura", "Ibarra"),
+    ("Loja", "Loja"),
+    ("Los Ríos", "Babahoyo"),
+    ("Manabí", "Portoviejo"),
+    ("Morona Santiago", "Macas"),
+    ("Napo", "Tena"),
+    ("Orellana", "Puerto Francisco de Orellana"),
+    ("Pastaza", "Puyo"),
+    ("Pichincha", "Quito"),
+    ("Santa Elena", "Santa Elena"),
+    ("Santo Domingo de los Tsáchilas", "Santo Domingo"),
+    ("Sucumbíos", "Nueva Loja"),
+    ("Tungurahua", "Ambato"),
+    ("Zamora Chinchipe", "Zamora"),
+)
+DEMO_NATIONAL_HOLIDAYS = [
+    "2026-01-01",
+    "2026-02-16",
+    "2026-02-17",
+    "2026-04-03",
+    "2026-05-01",
+    "2026-05-25",
+    "2026-08-10",
+    "2026-10-09",
+    "2026-11-02",
+    "2026-11-03",
+    "2026-12-25",
+    "2027-01-01",
+    "2027-02-08",
+    "2027-02-09",
+    "2027-03-26",
+    "2027-05-01",
+    "2027-05-24",
+    "2027-08-10",
+    "2027-10-08",
+    "2027-11-02",
+    "2027-11-03",
+    "2027-12-25",
+]
+
+
+def demo_holiday_calendar() -> dict[str, object]:
+    covered = [normalize_holiday_location_key(*place) for place in DEMO_PROVINCIAL_CAPITALS]
+    return {
+        "version": "demo-2026-2027",
+        "desde": "2026-01-01",
+        "hasta": "2027-12-31",
+        "feriados_nacionales": DEMO_NATIONAL_HOLIDAYS,
+        "feriados_locales": {location: [] for location in covered},
+        "localidades_cubiertas": covered,
+    }
 
 
 def validate_seed_target(
@@ -1251,12 +1318,17 @@ async def seed_admin_workspace(session: AsyncSession, admin_user_id: UUID) -> No
         text(
             "INSERT INTO public.regla_obligacion "
             "(regla_obligacion_id,obligacion_id,norma_legal_id,nombre,descripcion,"
+            "noveno_digito_desde,noveno_digito_hasta,"
             "formula_fecha,formula_fecha_validada,formula_monto,formula_monto_validada,"
-            "prioridad,activo,created_by,updated_by) "
-            "VALUES (:id,:obligation_id,:norm_id,'Regla de demostración (desactivada)',"
-            "'Regla de muestra sin validación legal ni ejecución automática.',"
-            "NULL,false,NULL,false,"
-            "0,false,:admin,:admin)"
+            "prioridad,vigente_desde,estado_publicacion,revision_aprobada,revisada_por,"
+            "revisada_en,publicada_por,publicada_en,motivo_publicacion,activo,"
+            "created_by,updated_by) "
+            "VALUES (:id,:obligation_id,:norm_id,'Regla de demostración (no oficial)',"
+            "'Regla local para probar el calendario por noveno dígito. "
+            "No reemplaza el calendario oficial del SRI.',"
+            "0,9,'FECHA_SEGUN_NOVENO_DIGITO(periodo, noveno_digito)',true,NULL,false,"
+            "0,'2026-01-01','PUBLICADA',true,:admin,now(),:admin,now(),"
+            "'Publicación local de demostración; no es una regla oficial.',true,:admin,:admin)"
         ),
         {
             "id": stable_id("normative:demo-rule"),
@@ -1265,6 +1337,41 @@ async def seed_admin_workspace(session: AsyncSession, admin_user_id: UUID) -> No
             "admin": admin_user_id,
         },
     )
+    for key, code, name, value in (
+        (
+            "normative:demo-due-days",
+            "DIA_VENCIMIENTO_RUC",
+            "Día de vencimiento por noveno dígito (demostración)",
+            {str(digit): 28 if digit == 0 else 8 + 2 * digit for digit in range(10)},
+        ),
+        (
+            "normative:demo-holidays",
+            "CALENDARIO_FERIADOS_EC",
+            "Calendario de feriados (demostración)",
+            demo_holiday_calendar(),
+        ),
+    ):
+        await session.execute(
+            text(
+                "INSERT INTO public.parametro_normativo "
+                "(parametro_normativo_id,norma_legal_id,codigo,nombre,categoria,descripcion,"
+                "tipo_valor,valor,fuente,vigente_desde,vigente_hasta,activo,"
+                "created_by,updated_by) "
+                "VALUES (:id,:norm_id,:code,:name,'TRIBUTARIO',"
+                "'Dato local de demostración; verifica el calendario oficial del SRI.',"
+                "'TABLA',CAST(:value AS jsonb),"
+                "'https://www.sri.gob.ec/calendario-responsabilidades-tributarias',"
+                "'2026-01-01','2027-12-31',true,:admin,:admin)"
+            ),
+            {
+                "id": stable_id(key),
+                "norm_id": norm_id,
+                "code": code,
+                "name": name,
+                "value": json.dumps(value, ensure_ascii=False),
+                "admin": admin_user_id,
+            },
+        )
 
     await session.execute(
         text(
