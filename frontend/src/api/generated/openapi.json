@@ -3497,6 +3497,289 @@
         "title": "AdminManagedUsersPage",
         "type": "object"
       },
+      "AdminNormativeAuditResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accion": {
+            "title": "Accion",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "registro_id": {
+            "title": "Registro Id",
+            "type": "string"
+          },
+          "tabla_afectada": {
+            "title": "Tabla Afectada",
+            "type": "string"
+          },
+          "usuario_correo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Correo"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "valores_anteriores": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valores Anteriores"
+          },
+          "valores_nuevos": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valores Nuevos"
+          }
+        },
+        "required": [
+          "id",
+          "usuario_id",
+          "usuario_correo",
+          "tabla_afectada",
+          "registro_id",
+          "accion",
+          "valores_anteriores",
+          "valores_nuevos",
+          "created_at"
+        ],
+        "title": "AdminNormativeAuditResponse",
+        "type": "object"
+      },
+      "AdminNormativeCatalogResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "audits": {
+            "items": {
+              "$ref": "#/components/schemas/AdminNormativeAuditResponse"
+            },
+            "title": "Audits",
+            "type": "array"
+          },
+          "current_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Date"
+          },
+          "formulas_require_expert_review": {
+            "title": "Formulas Require Expert Review",
+            "type": "boolean"
+          },
+          "norms": {
+            "items": {
+              "$ref": "#/components/schemas/AdminNormativeNormResponse"
+            },
+            "title": "Norms",
+            "type": "array"
+          },
+          "obligations": {
+            "items": {
+              "$ref": "#/components/schemas/AdminNormativeObligationResponse"
+            },
+            "title": "Obligations",
+            "type": "array"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/AdminNormativeParameterResponse"
+            },
+            "title": "Parameters",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/AdminNormativeRuleResponse"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "norms",
+          "obligations",
+          "rules",
+          "parameters",
+          "audits",
+          "formulas_require_expert_review",
+          "current_date"
+        ],
+        "title": "AdminNormativeCatalogResponse",
+        "type": "object"
+      },
+      "AdminNormativeNormResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "estado": {
+            "enum": [
+              "VIGENTE",
+              "DEROGADA",
+              "BORRADOR"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_publicacion": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Publicacion"
+          },
+          "fecha_vigencia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vigencia"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "institucion": {
+            "title": "Institucion",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "url_fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url Fuente"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "tipo",
+          "institucion",
+          "estado"
+        ],
+        "title": "AdminNormativeNormResponse",
+        "type": "object"
+      },
       "AdminNormativeNormWrite": {
         "additionalProperties": false,
         "properties": {
@@ -3621,6 +3904,177 @@
         "title": "AdminNormativeNormWrite",
         "type": "object"
       },
+      "AdminNormativeObligationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "categoria": {
+            "enum": [
+              "TRIBUTARIA",
+              "LABORAL",
+              "SOCIETARIA",
+              "MUNICIPAL"
+            ],
+            "title": "Categoria",
+            "type": "string"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "estado_reglas": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PUBLICADA",
+                  "PENDIENTE_REVISION",
+                  "SIN_REGLA_PUBLICADA"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Reglas"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "institucion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institucion"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "periodicidad": {
+            "enum": [
+              "MENSUAL",
+              "BIMESTRAL",
+              "TRIMESTRAL",
+              "SEMESTRAL",
+              "ANUAL",
+              "EVENTUAL"
+            ],
+            "title": "Periodicidad",
+            "type": "string"
+          },
+          "permite_monto_estimado": {
+            "title": "Permite Monto Estimado",
+            "type": "boolean"
+          },
+          "reglas_pendientes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reglas Pendientes"
+          },
+          "reglas_publicadas": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reglas Publicadas"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "usa_noveno_digito": {
+            "title": "Usa Noveno Digito",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "categoria",
+          "periodicidad",
+          "usa_noveno_digito",
+          "permite_monto_estimado",
+          "activo"
+        ],
+        "title": "AdminNormativeObligationResponse",
+        "type": "object"
+      },
       "AdminNormativeObligationWrite": {
         "additionalProperties": false,
         "properties": {
@@ -3740,6 +4194,176 @@
           "periodicidad"
         ],
         "title": "AdminNormativeObligationWrite",
+        "type": "object"
+      },
+      "AdminNormativeParameterResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "categoria": {
+            "enum": [
+              "TRIBUTARIO",
+              "LABORAL",
+              "SOCIETARIO",
+              "MUNICIPAL"
+            ],
+            "title": "Categoria",
+            "type": "string"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "norma_legal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Norma Legal Id"
+          },
+          "tipo_valor": {
+            "enum": [
+              "NUMERO",
+              "PORCENTAJE",
+              "MONTO",
+              "TEXTO",
+              "TABLA"
+            ],
+            "title": "Tipo Valor",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "valor": {
+            "title": "Valor"
+          },
+          "vigente_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Desde"
+          },
+          "vigente_hasta": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Hasta"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "categoria",
+          "tipo_valor",
+          "valor",
+          "activo"
+        ],
+        "title": "AdminNormativeParameterResponse",
         "type": "object"
       },
       "AdminNormativeParameterWrite": {
@@ -3908,6 +4532,380 @@
           "motivo"
         ],
         "title": "AdminNormativeRulePublish",
+        "type": "object"
+      },
+      "AdminNormativeRuleResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "actividad_economica_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Economica Id"
+          },
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "cluster_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "estado_publicacion": {
+            "enum": [
+              "BORRADOR",
+              "EN_REVISION",
+              "PUBLICADA"
+            ],
+            "title": "Estado Publicacion",
+            "type": "string"
+          },
+          "estructura_societaria_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estructura Societaria Id"
+          },
+          "formula_fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula Fecha"
+          },
+          "formula_fecha_validada": {
+            "default": false,
+            "title": "Formula Fecha Validada",
+            "type": "boolean"
+          },
+          "formula_monto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula Monto"
+          },
+          "formula_monto_validada": {
+            "default": false,
+            "title": "Formula Monto Validada",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "motivo_publicacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Publicacion"
+          },
+          "motivo_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Revision"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "norma_legal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Norma Legal Id"
+          },
+          "noveno_digito_desde": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noveno Digito Desde"
+          },
+          "noveno_digito_hasta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noveno Digito Hasta"
+          },
+          "obligacion_id": {
+            "title": "Obligacion Id",
+            "type": "string"
+          },
+          "prioridad": {
+            "title": "Prioridad",
+            "type": "integer"
+          },
+          "publicada_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicada En"
+          },
+          "publicada_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicada Por"
+          },
+          "requiere_agente_retencion": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requiere Agente Retencion"
+          },
+          "requiere_contabilidad": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requiere Contabilidad"
+          },
+          "requiere_declaracion_impuestos": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requiere Declaracion Impuestos"
+          },
+          "revisada_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revisada En"
+          },
+          "revisada_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revisada Por"
+          },
+          "revision_aprobada": {
+            "default": false,
+            "title": "Revision Aprobada",
+            "type": "boolean"
+          },
+          "revision_solicitada_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Solicitada En"
+          },
+          "revision_solicitada_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Solicitada Por"
+          },
+          "tamano_empresa": {
+            "anyOf": [
+              {
+                "enum": [
+                  "MICRO",
+                  "PEQUENA",
+                  "MEDIANA",
+                  "GRANDE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tamano Empresa"
+          },
+          "tipo_contribuyente_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Contribuyente Id"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "vigente_desde": {
+            "format": "date",
+            "title": "Vigente Desde",
+            "type": "string"
+          },
+          "vigente_hasta": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Hasta"
+          }
+        },
+        "required": [
+          "id",
+          "obligacion_id",
+          "nombre",
+          "prioridad",
+          "vigente_desde",
+          "activo",
+          "estado_publicacion"
+        ],
+        "title": "AdminNormativeRuleResponse",
         "type": "object"
       },
       "AdminNormativeRuleReviewRequest": {
@@ -19402,9 +20400,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Normative Catalog Api V1 Admin Normative Catalog Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeCatalogResponse"
                 }
               }
             },
@@ -19435,9 +20431,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Normative Norm Api V1 Admin Normative Catalog Norms Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeNormResponse"
                 }
               }
             },
@@ -19490,9 +20484,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Normative Norm Api V1 Admin Normative Catalog Norms  Norm Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeNormResponse"
                 }
               }
             },
@@ -19533,9 +20525,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Normative Obligation Api V1 Admin Normative Catalog Obligations Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeObligationResponse"
                 }
               }
             },
@@ -19588,9 +20578,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Normative Obligation Api V1 Admin Normative Catalog Obligations  Obligation Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeObligationResponse"
                 }
               }
             },
@@ -19631,9 +20619,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Normative Parameter Api V1 Admin Normative Catalog Parameters Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeParameterResponse"
                 }
               }
             },
@@ -19686,9 +20672,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Normative Parameter Api V1 Admin Normative Catalog Parameters  Param Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeParameterResponse"
                 }
               }
             },
@@ -19729,9 +20713,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Normative Rule Api V1 Admin Normative Catalog Rules Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeRuleResponse"
                 }
               }
             },
@@ -19784,9 +20766,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Normative Rule Api V1 Admin Normative Catalog Rules  Rule Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeRuleResponse"
                 }
               }
             },
@@ -19839,9 +20819,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Normative Rule Publish Api V1 Admin Normative Catalog Rules  Rule Id  Publish Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeRuleResponse"
                 }
               }
             },
@@ -19894,9 +20872,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Normative Rule Review Api V1 Admin Normative Catalog Rules  Rule Id  Review Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeRuleResponse"
                 }
               }
             },
@@ -19949,9 +20925,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Normative Rule Review Request Api V1 Admin Normative Catalog Rules  Rule Id  Submit Review Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminNormativeRuleResponse"
                 }
               }
             },

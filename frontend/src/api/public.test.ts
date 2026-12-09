@@ -94,6 +94,9 @@ import {
   getAdminNormativeCatalog,
   createAdminNormativeRecord,
   updateAdminNormativeRecord,
+  submitAdminNormativeRuleReview,
+  reviewAdminNormativeRule,
+  publishAdminNormativeRule,
   getAdminFinancialCatalog,
   createAdminFinancialRecord,
   updateAdminFinancialRecord,
@@ -510,9 +513,10 @@ describe('admin normative catalog API', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(getAdminNormativeCatalog()).resolves.toEqual(catalog)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/normative-catalog', {
-      credentials: 'include',
-    })
+    const catalogRequest = requestAt(fetchMock, 0)
+    expect(new URL(catalogRequest.url).pathname).toBe('/api/v1/admin/normative-catalog')
+    expect(catalogRequest.method).toBe('GET')
+    expect(catalogRequest.credentials).toBe('include')
   })
 
   it('sends CSRF-protected create and version/update requests', async () => {
@@ -529,30 +533,61 @@ describe('admin normative catalog API', () => {
     await expect(createAdminNormativeRecord('norms', input)).resolves.toEqual(created)
     await expect(updateAdminNormativeRecord('norms', 'norm-1/unsafe', input)).resolves.toEqual(updated)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/admin/normative-catalog/norms', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': 'csrf-normative',
-      },
-      body: JSON.stringify(input),
-      credentials: 'include',
-    })
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      4,
-      '/api/v1/admin/normative-catalog/norms/norm-1%2Funsafe',
-      {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          'X-CSRF-Token': 'csrf-normative',
-        },
-        body: JSON.stringify(input),
-        credentials: 'include',
-      },
-    )
+    const createRequest = requestAt(fetchMock, 1)
+    const updateRequest = requestAt(fetchMock, 3)
+    expect(new URL(createRequest.url).pathname).toBe('/api/v1/admin/normative-catalog/norms')
+    expect(createRequest.method).toBe('POST')
+    expect(createRequest.credentials).toBe('include')
+    expect(createRequest.headers.get('X-CSRF-Token')).toBe('csrf-normative')
+    await expect(createRequest.clone().json()).resolves.toEqual(input)
+    expect(new URL(updateRequest.url).pathname)
+      .toBe('/api/v1/admin/normative-catalog/norms/norm-1%2Funsafe')
+    expect(updateRequest.method).toBe('PUT')
+    expect(updateRequest.credentials).toBe('include')
+    expect(updateRequest.headers.get('X-CSRF-Token')).toBe('csrf-normative')
+    await expect(updateRequest.clone().json()).resolves.toEqual(input)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/security/csrf-token', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/security/csrf-token', { credentials: 'include' })
+  })
+
+  it('uses generated rule workflow routes and CSRF for submit, review, and publish', async () => {
+    const result = { id: 'rule-1', estado_publicacion: 'EN_REVISION' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-normative' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-normative' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-normative' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const submit = { motivo: 'Revisar fuente y vigencia' }
+    const review = {
+      decision: 'APROBAR' as const,
+      formula_fecha_validada: true,
+      formula_monto_validada: false,
+      motivo: 'La fórmula de fecha fue revisada',
+    }
+    const publish = { motivo: 'Publicar la versión revisada' }
+    await expect(submitAdminNormativeRuleReview('rule-1/unsafe', submit)).resolves.toEqual(result)
+    await expect(reviewAdminNormativeRule('rule-1/unsafe', review)).resolves.toEqual(result)
+    await expect(publishAdminNormativeRule('rule-1/unsafe', publish)).resolves.toEqual(result)
+
+    for (const index of [1, 3, 5]) {
+      const request = requestAt(fetchMock, index)
+      expect(request.method).toBe('POST')
+      expect(request.credentials).toBe('include')
+      expect(request.headers.get('X-CSRF-Token')).toBe('csrf-normative')
+    }
+    expect(new URL(requestAt(fetchMock, 1).url).pathname)
+      .toBe('/api/v1/admin/normative-catalog/rules/rule-1%2Funsafe/submit-review')
+    expect(new URL(requestAt(fetchMock, 3).url).pathname)
+      .toBe('/api/v1/admin/normative-catalog/rules/rule-1%2Funsafe/review')
+    expect(new URL(requestAt(fetchMock, 5).url).pathname)
+      .toBe('/api/v1/admin/normative-catalog/rules/rule-1%2Funsafe/publish')
+    await expect(requestAt(fetchMock, 1).clone().json()).resolves.toEqual(submit)
+    await expect(requestAt(fetchMock, 3).clone().json()).resolves.toEqual(review)
+    await expect(requestAt(fetchMock, 5).clone().json()).resolves.toEqual(publish)
   })
 })
 

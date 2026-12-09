@@ -116,6 +116,13 @@ from app.modules.admin.normative import (
     update_admin_normative_parameter,
     update_admin_normative_rule,
 )
+from app.modules.admin.normative_responses import (
+    AdminNormativeCatalogResponse,
+    AdminNormativeNormResponse,
+    AdminNormativeObligationResponse,
+    AdminNormativeParameterResponse,
+    AdminNormativeRuleResponse,
+)
 from app.modules.admin.normative_schemas import (
     AdminNormativeNormWrite,
     AdminNormativeObligationWrite,
@@ -892,7 +899,11 @@ async def put_admin_simulation_result(
     return result
 
 
-@router.get("/normative-catalog", summary="Consultar normas, obligaciones y parámetros")
+@router.get(
+    "/normative-catalog",
+    response_model=AdminNormativeCatalogResponse,
+    summary="Consultar normas, obligaciones y parámetros",
+)
 async def get_admin_normative_catalog(
     uow: Uow,
     _access: AdminAccessRequired,
@@ -902,6 +913,8 @@ async def get_admin_normative_catalog(
 
 @router.post(
     "/normative-catalog/norms",
+    response_model=AdminNormativeNormResponse,
+    response_model_exclude_unset=True,
     status_code=status.HTTP_201_CREATED,
     summary="Registrar una norma legal",
 )
@@ -917,7 +930,12 @@ async def post_admin_normative_norm(
     return result
 
 
-@router.put("/normative-catalog/norms/{norm_id}", summary="Actualizar una norma legal")
+@router.put(
+    "/normative-catalog/norms/{norm_id}",
+    response_model=AdminNormativeNormResponse,
+    response_model_exclude_unset=True,
+    summary="Actualizar una norma legal",
+)
 async def put_admin_normative_norm(
     norm_id: UUID,
     payload: AdminNormativeNormWrite,
@@ -935,6 +953,8 @@ async def put_admin_normative_norm(
 
 @router.post(
     "/normative-catalog/obligations",
+    response_model=AdminNormativeObligationResponse,
+    response_model_exclude_unset=True,
     status_code=status.HTTP_201_CREATED,
     summary="Registrar una obligación",
 )
@@ -952,7 +972,12 @@ async def post_admin_normative_obligation(
     return result
 
 
-@router.put("/normative-catalog/obligations/{obligation_id}", summary="Actualizar una obligación")
+@router.put(
+    "/normative-catalog/obligations/{obligation_id}",
+    response_model=AdminNormativeObligationResponse,
+    response_model_exclude_unset=True,
+    summary="Actualizar una obligación",
+)
 async def put_admin_normative_obligation(
     obligation_id: UUID,
     payload: AdminNormativeObligationWrite,
@@ -970,6 +995,8 @@ async def put_admin_normative_obligation(
 
 @router.post(
     "/normative-catalog/rules",
+    response_model=AdminNormativeRuleResponse,
+    response_model_exclude_unset=True,
     status_code=status.HTTP_201_CREATED,
     summary="Registrar una regla con vigencia futura",
 )
@@ -985,7 +1012,12 @@ async def post_admin_normative_rule(
     return result
 
 
-@router.put("/normative-catalog/rules/{rule_id}", summary="Crear una nueva versión de regla")
+@router.put(
+    "/normative-catalog/rules/{rule_id}",
+    response_model=AdminNormativeRuleResponse,
+    response_model_exclude_unset=True,
+    summary="Crear una nueva versión de regla",
+)
 async def put_admin_normative_rule(
     rule_id: UUID,
     payload: AdminNormativeRuleWrite,
@@ -1003,6 +1035,8 @@ async def put_admin_normative_rule(
 
 @router.post(
     "/normative-catalog/rules/{rule_id}/submit-review",
+    response_model=AdminNormativeRuleResponse,
+    response_model_exclude_unset=True,
     summary="Enviar un borrador de regla a revisión",
 )
 async def post_admin_normative_rule_review_request(
@@ -1022,6 +1056,8 @@ async def post_admin_normative_rule_review_request(
 
 @router.post(
     "/normative-catalog/rules/{rule_id}/review",
+    response_model=AdminNormativeRuleResponse,
+    response_model_exclude_unset=True,
     summary="Aprobar una revisión de regla o devolverla a borrador",
 )
 async def post_admin_normative_rule_review(
@@ -1041,6 +1077,8 @@ async def post_admin_normative_rule_review(
 
 @router.post(
     "/normative-catalog/rules/{rule_id}/publish",
+    response_model=AdminNormativeRuleResponse,
+    response_model_exclude_unset=True,
     summary="Publicar una regla revisada con su vigencia",
 )
 async def post_admin_normative_rule_publish(
@@ -1060,6 +1098,8 @@ async def post_admin_normative_rule_publish(
 
 @router.post(
     "/normative-catalog/parameters",
+    response_model=AdminNormativeParameterResponse,
+    response_model_exclude_unset=True,
     status_code=status.HTTP_201_CREATED,
     summary="Registrar una versión futura de parámetro",
 )
@@ -1078,7 +1118,10 @@ async def post_admin_normative_parameter(
 
 
 @router.put(
-    "/normative-catalog/parameters/{param_id}", summary="Crear una nueva versión de parámetro"
+    "/normative-catalog/parameters/{param_id}",
+    response_model=AdminNormativeParameterResponse,
+    response_model_exclude_unset=True,
+    summary="Crear una nueva versión de parámetro",
 )
 async def put_admin_normative_parameter(
     param_id: UUID,

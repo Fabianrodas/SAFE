@@ -42,6 +42,100 @@ export type AdminFinancialRecordResponse =
   | components['schemas']['AdminFinancialIndicatorResponse']
   | components['schemas']['AdminFinancialClusterIndicatorResponse']
   | components['schemas']['AdminFinancialBenchmarkResponse']
+export type AdminNormativeCatalogResponse = components['schemas']['AdminNormativeCatalogResponse']
+export type AdminNormativeCollection = 'norms' | 'obligations' | 'rules' | 'parameters'
+export type AdminNormativeRecordResponse =
+  | components['schemas']['AdminNormativeNormResponse']
+  | components['schemas']['AdminNormativeObligationResponse']
+  | components['schemas']['AdminNormativeRuleResponse']
+  | components['schemas']['AdminNormativeParameterResponse']
+
+export function getAdminNormativeCatalog(): Promise<AdminNormativeCatalogResponse> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/normative-catalog'))
+}
+
+export function createAdminNormativeRecord(
+  collection: AdminNormativeCollection,
+  input: Record<string, unknown>,
+): Promise<AdminNormativeRecordResponse> {
+  switch (collection) {
+    case 'norms':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/normative-catalog/norms', {
+        body: input as components['schemas']['AdminNormativeNormWrite'],
+      }))
+    case 'obligations':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/normative-catalog/obligations', {
+        body: input as components['schemas']['AdminNormativeObligationWrite'],
+      }))
+    case 'rules':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/normative-catalog/rules', {
+        body: input as components['schemas']['AdminNormativeRuleWrite'],
+      }))
+    case 'parameters':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/normative-catalog/parameters', {
+        body: input as components['schemas']['AdminNormativeParameterWrite'],
+      }))
+  }
+}
+
+export function updateAdminNormativeRecord(
+  collection: AdminNormativeCollection,
+  id: string,
+  input: Record<string, unknown>,
+): Promise<AdminNormativeRecordResponse> {
+  switch (collection) {
+    case 'norms':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/normative-catalog/norms/{norm_id}', {
+        params: { path: { norm_id: id } },
+        body: input as components['schemas']['AdminNormativeNormWrite'],
+      }))
+    case 'obligations':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/normative-catalog/obligations/{obligation_id}', {
+        params: { path: { obligation_id: id } },
+        body: input as components['schemas']['AdminNormativeObligationWrite'],
+      }))
+    case 'rules':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/normative-catalog/rules/{rule_id}', {
+        params: { path: { rule_id: id } },
+        body: input as components['schemas']['AdminNormativeRuleWrite'],
+      }))
+    case 'parameters':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/normative-catalog/parameters/{param_id}', {
+        params: { path: { param_id: id } },
+        body: input as components['schemas']['AdminNormativeParameterWrite'],
+      }))
+  }
+}
+
+export function submitAdminNormativeRuleReview(
+  id: string,
+  input: components['schemas']['AdminNormativeRuleReviewRequest'],
+): Promise<AdminNormativeRecordResponse> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/admin/normative-catalog/rules/{rule_id}/submit-review',
+    { params: { path: { rule_id: id } }, body: input },
+  ))
+}
+
+export function reviewAdminNormativeRule(
+  id: string,
+  input: components['schemas']['AdminNormativeRuleReviewWrite'],
+): Promise<AdminNormativeRecordResponse> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/admin/normative-catalog/rules/{rule_id}/review',
+    { params: { path: { rule_id: id } }, body: input },
+  ))
+}
+
+export function publishAdminNormativeRule(
+  id: string,
+  input: components['schemas']['AdminNormativeRulePublish'],
+): Promise<AdminNormativeRecordResponse> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/admin/normative-catalog/rules/{rule_id}/publish',
+    { params: { path: { rule_id: id } }, body: input },
+  ))
+}
 
 export function getAdminFinancialCatalog(): Promise<AdminFinancialCatalog> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/financial-catalog'))

@@ -3,6 +3,15 @@ import { apiClient, ApiRequestError, getTabCompanyId } from './client'
 import { getCompanyOpenApiResponse } from './response'
 import type { components, paths } from './generated/schema'
 import type { MarketplaceRescheduleProposalDto } from './marketplace'
+import {
+  createAdminNormativeRecord as createAdminNormativeRecordFromOpenApi,
+  getAdminNormativeCatalog as getAdminNormativeCatalogFromOpenApi,
+  publishAdminNormativeRule as publishAdminNormativeRuleFromOpenApi,
+  reviewAdminNormativeRule as reviewAdminNormativeRuleFromOpenApi,
+  submitAdminNormativeRuleReview as submitAdminNormativeRuleReviewFromOpenApi,
+  updateAdminNormativeRecord as updateAdminNormativeRecordFromOpenApi,
+} from './admin'
+import type { AdminNormativeCollection } from './admin'
 export { ApiRequestError } from './client'
 export * from './notifications'
 export * from './billing'
@@ -93,6 +102,7 @@ export type AdminAuthorization = {
 
 export type AdminNormativeRecord = Record<string, unknown> & { id: string }
 
+/** Compatibility type for the generic Admin tables; the wire DTO is defined in api/admin.ts. */
 export type AdminNormativeCatalog = {
   norms: AdminNormativeRecord[]
   obligations: AdminNormativeRecord[]
@@ -112,8 +122,6 @@ export type AdminNormativeCatalog = {
   formulas_require_expert_review: boolean
   current_date: string | null
 }
-
-export type AdminNormativeCollection = 'norms' | 'obligations' | 'rules' | 'parameters'
 
 export type AdminFinancialRecord = Record<string, unknown> & { id: string }
 
@@ -1356,8 +1364,50 @@ export function resolveAdminDeletionRequest(
   ))
 }
 
+// Generic Admin tables keep their legacy row shape; api/admin.ts retains the generated DTOs.
 export function getAdminNormativeCatalog(): Promise<AdminNormativeCatalog> {
-  return request<AdminNormativeCatalog>('/admin/normative-catalog')
+  return getAdminNormativeCatalogFromOpenApi() as Promise<AdminNormativeCatalog>
+}
+
+export function createAdminNormativeRecord(
+  collection: AdminNormativeCollection,
+  input: Record<string, unknown>,
+): Promise<AdminNormativeRecord> {
+  return createAdminNormativeRecordFromOpenApi(collection, input) as Promise<AdminNormativeRecord>
+}
+
+export function updateAdminNormativeRecord(
+  collection: AdminNormativeCollection,
+  id: string,
+  input: Record<string, unknown>,
+): Promise<AdminNormativeRecord> {
+  return updateAdminNormativeRecordFromOpenApi(collection, id, input) as Promise<AdminNormativeRecord>
+}
+
+export function submitAdminNormativeRuleReview(
+  id: string,
+  input: { motivo: string },
+): Promise<AdminNormativeRecord> {
+  return submitAdminNormativeRuleReviewFromOpenApi(id, input) as Promise<AdminNormativeRecord>
+}
+
+export function reviewAdminNormativeRule(
+  id: string,
+  input: {
+    decision: 'APROBAR' | 'DEVOLVER'
+    formula_fecha_validada: boolean
+    formula_monto_validada: boolean
+    motivo: string
+  },
+): Promise<AdminNormativeRecord> {
+  return reviewAdminNormativeRuleFromOpenApi(id, input) as Promise<AdminNormativeRecord>
+}
+
+export function publishAdminNormativeRule(
+  id: string,
+  input: { motivo: string },
+): Promise<AdminNormativeRecord> {
+  return publishAdminNormativeRuleFromOpenApi(id, input) as Promise<AdminNormativeRecord>
 }
 
 export function getAdminMasterCatalog(): Promise<AdminMasterCatalog> {
@@ -1496,104 +1546,6 @@ export async function updateAdminHealthMethodology(input: {
     },
     body: JSON.stringify(input),
   })
-}
-
-export async function createAdminNormativeRecord(
-  collection: AdminNormativeCollection,
-  input: Record<string, unknown>,
-): Promise<AdminNormativeRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminNormativeRecord>(`/admin/normative-catalog/${collection}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(input),
-  })
-}
-
-export async function updateAdminNormativeRecord(
-  collection: AdminNormativeCollection,
-  id: string,
-  input: Record<string, unknown>,
-): Promise<AdminNormativeRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminNormativeRecord>(
-    `/admin/normative-catalog/${collection}/${encodeURIComponent(id)}`,
-    {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-      },
-      body: JSON.stringify(input),
-    },
-  )
-}
-
-export async function submitAdminNormativeRuleReview(
-  id: string,
-  input: { motivo: string },
-): Promise<AdminNormativeRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminNormativeRecord>(
-    `/admin/normative-catalog/rules/${encodeURIComponent(id)}/submit-review`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-      },
-      body: JSON.stringify(input),
-    },
-  )
-}
-
-export async function reviewAdminNormativeRule(
-  id: string,
-  input: {
-    decision: 'APROBAR' | 'DEVOLVER'
-    formula_fecha_validada: boolean
-    formula_monto_validada: boolean
-    motivo: string
-  },
-): Promise<AdminNormativeRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminNormativeRecord>(
-    `/admin/normative-catalog/rules/${encodeURIComponent(id)}/review`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-      },
-      body: JSON.stringify(input),
-    },
-  )
-}
-
-export async function publishAdminNormativeRule(
-  id: string,
-  input: { motivo: string },
-): Promise<AdminNormativeRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminNormativeRecord>(
-    `/admin/normative-catalog/rules/${encodeURIComponent(id)}/publish`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-      },
-      body: JSON.stringify(input),
-    },
-  )
 }
 
 async function getCsrfToken(): Promise<string> {

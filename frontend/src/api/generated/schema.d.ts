@@ -4273,6 +4273,83 @@ export interface components {
             /** Total Pages */
             total_pages: number;
         };
+        /** AdminNormativeAuditResponse */
+        AdminNormativeAuditResponse: {
+            /** Accion */
+            accion: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Registro Id */
+            registro_id: string;
+            /** Tabla Afectada */
+            tabla_afectada: string;
+            /** Usuario Correo */
+            usuario_correo: string | null;
+            /** Usuario Id */
+            usuario_id: string | null;
+            /** Valores Anteriores */
+            valores_anteriores: {
+                [key: string]: unknown;
+            } | null;
+            /** Valores Nuevos */
+            valores_nuevos: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** AdminNormativeCatalogResponse */
+        AdminNormativeCatalogResponse: {
+            /** Audits */
+            audits: components["schemas"]["AdminNormativeAuditResponse"][];
+            /** Current Date */
+            current_date: string | null;
+            /** Formulas Require Expert Review */
+            formulas_require_expert_review: boolean;
+            /** Norms */
+            norms: components["schemas"]["AdminNormativeNormResponse"][];
+            /** Obligations */
+            obligations: components["schemas"]["AdminNormativeObligationResponse"][];
+            /** Parameters */
+            parameters: components["schemas"]["AdminNormativeParameterResponse"][];
+            /** Rules */
+            rules: components["schemas"]["AdminNormativeRuleResponse"][];
+        };
+        /** AdminNormativeNormResponse */
+        AdminNormativeNormResponse: {
+            /** Created At */
+            created_at?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "VIGENTE" | "DEROGADA" | "BORRADOR";
+            /** Fecha Publicacion */
+            fecha_publicacion?: string | null;
+            /** Fecha Vigencia */
+            fecha_vigencia?: string | null;
+            /** Id */
+            id: string;
+            /** Institucion */
+            institucion: string;
+            /** Nombre */
+            nombre: string;
+            /** Numero */
+            numero?: string | null;
+            /** Tipo */
+            tipo: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+            /** Url Fuente */
+            url_fuente?: string | null;
+        };
         /** AdminNormativeNormWrite */
         AdminNormativeNormWrite: {
             /** Created At */
@@ -4301,6 +4378,49 @@ export interface components {
             updated_at?: string | null;
             /** Url Fuente */
             url_fuente?: string | null;
+        };
+        /** AdminNormativeObligationResponse */
+        AdminNormativeObligationResponse: {
+            /** Activo */
+            activo: boolean;
+            /**
+             * Categoria
+             * @enum {string}
+             */
+            categoria: "TRIBUTARIA" | "LABORAL" | "SOCIETARIA" | "MUNICIPAL";
+            /** Codigo */
+            codigo: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Descripcion */
+            descripcion?: string | null;
+            /** Estado Reglas */
+            estado_reglas?: ("PUBLICADA" | "PENDIENTE_REVISION" | "SIN_REGLA_PUBLICADA") | null;
+            /** Id */
+            id: string;
+            /** Institucion */
+            institucion?: string | null;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Periodicidad
+             * @enum {string}
+             */
+            periodicidad: "MENSUAL" | "BIMESTRAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL" | "EVENTUAL";
+            /** Permite Monto Estimado */
+            permite_monto_estimado: boolean;
+            /** Reglas Pendientes */
+            reglas_pendientes?: number | null;
+            /** Reglas Publicadas */
+            reglas_publicadas?: number | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+            /** Usa Noveno Digito */
+            usa_noveno_digito: boolean;
         };
         /** AdminNormativeObligationWrite */
         AdminNormativeObligationWrite: {
@@ -4343,6 +4463,49 @@ export interface components {
              * @default false
              */
             usa_noveno_digito: boolean;
+        };
+        /** AdminNormativeParameterResponse */
+        AdminNormativeParameterResponse: {
+            /** Activo */
+            activo: boolean;
+            /**
+             * Categoria
+             * @enum {string}
+             */
+            categoria: "TRIBUTARIO" | "LABORAL" | "SOCIETARIO" | "MUNICIPAL";
+            /** Codigo */
+            codigo: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Descripcion */
+            descripcion?: string | null;
+            /** Fuente */
+            fuente?: string | null;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Norma Legal Id */
+            norma_legal_id?: string | null;
+            /**
+             * Tipo Valor
+             * @enum {string}
+             */
+            tipo_valor: "NUMERO" | "PORCENTAJE" | "MONTO" | "TEXTO" | "TABLA";
+            /** Unidad */
+            unidad?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+            /** Valor */
+            valor: unknown;
+            /** Vigente Desde */
+            vigente_desde?: string | null;
+            /** Vigente Hasta */
+            vigente_hasta?: string | null;
         };
         /** AdminNormativeParameterWrite */
         AdminNormativeParameterWrite: {
@@ -4393,6 +4556,98 @@ export interface components {
         AdminNormativeRulePublish: {
             /** Motivo */
             motivo: string;
+        };
+        /** AdminNormativeRuleResponse */
+        AdminNormativeRuleResponse: {
+            /** Actividad Economica Id */
+            actividad_economica_id?: string | null;
+            /** Activo */
+            activo: boolean;
+            /** Cluster Id */
+            cluster_id?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Descripcion */
+            descripcion?: string | null;
+            /**
+             * Estado Publicacion
+             * @enum {string}
+             */
+            estado_publicacion: "BORRADOR" | "EN_REVISION" | "PUBLICADA";
+            /** Estructura Societaria Id */
+            estructura_societaria_id?: string | null;
+            /** Formula Fecha */
+            formula_fecha?: string | null;
+            /**
+             * Formula Fecha Validada
+             * @default false
+             */
+            formula_fecha_validada: boolean;
+            /** Formula Monto */
+            formula_monto?: string | null;
+            /**
+             * Formula Monto Validada
+             * @default false
+             */
+            formula_monto_validada: boolean;
+            /** Id */
+            id: string;
+            /** Motivo Publicacion */
+            motivo_publicacion?: string | null;
+            /** Motivo Revision */
+            motivo_revision?: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Norma Legal Id */
+            norma_legal_id?: string | null;
+            /** Noveno Digito Desde */
+            noveno_digito_desde?: number | null;
+            /** Noveno Digito Hasta */
+            noveno_digito_hasta?: number | null;
+            /** Obligacion Id */
+            obligacion_id: string;
+            /** Prioridad */
+            prioridad: number;
+            /** Publicada En */
+            publicada_en?: string | null;
+            /** Publicada Por */
+            publicada_por?: string | null;
+            /** Requiere Agente Retencion */
+            requiere_agente_retencion?: boolean | null;
+            /** Requiere Contabilidad */
+            requiere_contabilidad?: boolean | null;
+            /** Requiere Declaracion Impuestos */
+            requiere_declaracion_impuestos?: boolean | null;
+            /** Revisada En */
+            revisada_en?: string | null;
+            /** Revisada Por */
+            revisada_por?: string | null;
+            /**
+             * Revision Aprobada
+             * @default false
+             */
+            revision_aprobada: boolean;
+            /** Revision Solicitada En */
+            revision_solicitada_en?: string | null;
+            /** Revision Solicitada Por */
+            revision_solicitada_por?: string | null;
+            /** Tamano Empresa */
+            tamano_empresa?: ("MICRO" | "PEQUENA" | "MEDIANA" | "GRANDE") | null;
+            /** Tipo Contribuyente Id */
+            tipo_contribuyente_id?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+            /**
+             * Vigente Desde
+             * Format: date
+             */
+            vigente_desde: string;
+            /** Vigente Hasta */
+            vigente_hasta?: string | null;
         };
         /** AdminNormativeRuleReviewRequest */
         AdminNormativeRuleReviewRequest: {
@@ -10543,9 +10798,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeCatalogResponse"];
                 };
             };
         };
@@ -10569,9 +10822,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeNormResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10606,9 +10857,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeNormResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10641,9 +10890,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeObligationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10678,9 +10925,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeObligationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10713,9 +10958,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeParameterResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10750,9 +10993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeParameterResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10785,9 +11026,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeRuleResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10822,9 +11061,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeRuleResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10859,9 +11096,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeRuleResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10896,9 +11131,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeRuleResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10933,9 +11166,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminNormativeRuleResponse"];
                 };
             };
             /** @description Validation Error */
