@@ -4060,6 +4060,78 @@
         "title": "CashDailyProjection",
         "type": "object"
       },
+      "CashExecutionRecordResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "ejecucion_id": {
+            "format": "uuid",
+            "title": "Ejecucion Id",
+            "type": "string"
+          },
+          "fecha_efectiva": {
+            "format": "date",
+            "title": "Fecha Efectiva",
+            "type": "string"
+          },
+          "monto": {
+            "title": "Monto",
+            "type": "number"
+          },
+          "movimiento_id": {
+            "format": "uuid",
+            "title": "Movimiento Id",
+            "type": "string"
+          },
+          "revierte_ejecucion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revierte Ejecucion Id"
+          },
+          "tipo_evento": {
+            "enum": [
+              "EJECUCION",
+              "REVERSO"
+            ],
+            "title": "Tipo Evento",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ejecucion_id",
+          "movimiento_id",
+          "tipo_evento",
+          "monto",
+          "fecha_efectiva",
+          "revierte_ejecucion_id",
+          "created_by",
+          "created_at"
+        ],
+        "title": "CashExecutionRecordResponse",
+        "type": "object"
+      },
       "CashFlowResponse": {
         "properties": {
           "empresa_id": {
@@ -4341,6 +4413,122 @@
         "title": "CashMovementItem",
         "type": "object"
       },
+      "CashMovementRecordResponse": {
+        "properties": {
+          "concepto": {
+            "title": "Concepto",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "empresa_id": {
+            "format": "uuid",
+            "title": "Empresa Id",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "PROGRAMADO",
+              "CANCELADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_prevista": {
+            "format": "date",
+            "title": "Fecha Prevista",
+            "type": "string"
+          },
+          "moneda": {
+            "const": "USD",
+            "title": "Moneda",
+            "type": "string"
+          },
+          "monto": {
+            "title": "Monto",
+            "type": "number"
+          },
+          "movimiento_id": {
+            "format": "uuid",
+            "title": "Movimiento Id",
+            "type": "string"
+          },
+          "obligacion_empresa_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obligacion Empresa Id"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "tipo": {
+            "enum": [
+              "COBRO",
+              "PAGO"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "movimiento_id",
+          "empresa_id",
+          "tipo",
+          "concepto",
+          "monto",
+          "moneda",
+          "fecha_prevista",
+          "obligacion_empresa_id",
+          "estado",
+          "revision",
+          "created_by",
+          "updated_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CashMovementRecordResponse",
+        "type": "object"
+      },
       "CashMovementUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -4494,6 +4682,48 @@
           "revision"
         ],
         "title": "CashOpeningBalance",
+        "type": "object"
+      },
+      "CashOpeningBalanceResponse": {
+        "properties": {
+          "empresa_id": {
+            "format": "uuid",
+            "title": "Empresa Id",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "format": "date",
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "moneda": {
+            "const": "USD",
+            "title": "Moneda",
+            "type": "string"
+          },
+          "monto": {
+            "title": "Monto",
+            "type": "number"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "empresa_id",
+          "monto",
+          "moneda",
+          "fecha_corte",
+          "revision",
+          "updated_at"
+        ],
+        "title": "CashOpeningBalanceResponse",
         "type": "object"
       },
       "CashOpeningBalanceWrite": {
@@ -19264,9 +19494,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Cash Movement Api V1 Companies  Company Id  Cash Flow Movements Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CashMovementRecordResponse"
                 }
               }
             },
@@ -19329,9 +19557,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Patch Cash Movement Api V1 Companies  Company Id  Cash Flow Movements  Movement Id  Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CashMovementRecordResponse"
                 }
               }
             },
@@ -19394,9 +19620,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Patch Cancel Cash Movement Api V1 Companies  Company Id  Cash Flow Movements  Movement Id  Cancel Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CashMovementRecordResponse"
                 }
               }
             },
@@ -19459,9 +19683,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Cash Settlement Api V1 Companies  Company Id  Cash Flow Movements  Movement Id  Settlements Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CashExecutionRecordResponse"
                 }
               }
             },
@@ -19534,9 +19756,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Cash Settlement Reversal Api V1 Companies  Company Id  Cash Flow Movements  Movement Id  Settlements  Execution Id  Reverse Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CashExecutionRecordResponse"
                 }
               }
             },
@@ -19589,9 +19809,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Cash Opening Balance Api V1 Companies  Company Id  Cash Flow Opening Balance Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CashOpeningBalanceResponse"
                 }
               }
             },

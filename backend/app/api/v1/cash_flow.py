@@ -14,10 +14,13 @@ from app.core.csrf import require_csrf_token
 from app.core.errors import UnprocessableError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.cash_flow.schemas import (
+    CashExecutionRecordResponse,
     CashFlowResponse,
     CashMovementCancel,
     CashMovementCreate,
+    CashMovementRecordResponse,
     CashMovementUpdate,
+    CashOpeningBalanceResponse,
     CashOpeningBalanceWrite,
     CashSettlementReversal,
     CashSettlementWrite,
@@ -87,6 +90,7 @@ async def get_company_cash_flow(
 
 @router.put(
     "/{company_id}/cash-flow/opening-balance",
+    response_model=CashOpeningBalanceResponse,
     summary="Crear o corregir el saldo inicial de caja",
 )
 async def put_cash_opening_balance(
@@ -95,14 +99,15 @@ async def put_cash_opening_balance(
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
-) -> dict[str, object]:
+) -> CashOpeningBalanceResponse:
     result = await set_opening_balance(uow.session, authenticated.user_id, company_id, payload)
     await uow.commit()
-    return result
+    return CashOpeningBalanceResponse.model_validate(result)
 
 
 @router.post(
     "/{company_id}/cash-flow/movements",
+    response_model=CashMovementRecordResponse,
     status_code=201,
     summary="Programar un cobro o pago",
 )
@@ -112,14 +117,15 @@ async def post_cash_movement(
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
-) -> dict[str, object]:
+) -> CashMovementRecordResponse:
     result = await create_movement(uow.session, authenticated.user_id, company_id, payload)
     await uow.commit()
-    return result
+    return CashMovementRecordResponse.model_validate(result)
 
 
 @router.patch(
     "/{company_id}/cash-flow/movements/{movement_id}",
+    response_model=CashMovementRecordResponse,
     summary="Corregir un movimiento programado y guardar su historial",
 )
 async def patch_cash_movement(
@@ -129,16 +135,17 @@ async def patch_cash_movement(
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
-) -> dict[str, object]:
+) -> CashMovementRecordResponse:
     result = await update_movement(
         uow.session, authenticated.user_id, company_id, movement_id, payload
     )
     await uow.commit()
-    return result
+    return CashMovementRecordResponse.model_validate(result)
 
 
 @router.patch(
     "/{company_id}/cash-flow/movements/{movement_id}/cancel",
+    response_model=CashMovementRecordResponse,
     summary="Cancelar un movimiento sin borrar su historial",
 )
 async def patch_cancel_cash_movement(
@@ -148,16 +155,17 @@ async def patch_cancel_cash_movement(
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
-) -> dict[str, object]:
+) -> CashMovementRecordResponse:
     result = await cancel_movement(
         uow.session, authenticated.user_id, company_id, movement_id, payload.revision
     )
     await uow.commit()
-    return result
+    return CashMovementRecordResponse.model_validate(result)
 
 
 @router.post(
     "/{company_id}/cash-flow/movements/{movement_id}/settlements",
+    response_model=CashExecutionRecordResponse,
     status_code=201,
     summary="Registrar un cobro o pago total o parcial",
 )
@@ -168,16 +176,17 @@ async def post_cash_settlement(
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
-) -> dict[str, object]:
+) -> CashExecutionRecordResponse:
     result = await add_settlement(
         uow.session, authenticated.user_id, company_id, movement_id, payload
     )
     await uow.commit()
-    return result
+    return CashExecutionRecordResponse.model_validate(result)
 
 
 @router.post(
     "/{company_id}/cash-flow/movements/{movement_id}/settlements/{execution_id}/reverse",
+    response_model=CashExecutionRecordResponse,
     status_code=201,
     summary="Revertir una ejecución con un evento compensatorio",
 )
@@ -189,7 +198,7 @@ async def post_cash_settlement_reversal(
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
-) -> dict[str, object]:
+) -> CashExecutionRecordResponse:
     result = await reverse_settlement(
         uow.session,
         authenticated.user_id,
@@ -199,7 +208,7 @@ async def post_cash_settlement_reversal(
         payload,
     )
     await uow.commit()
-    return result
+    return CashExecutionRecordResponse.model_validate(result)
 
 
 @router.get(

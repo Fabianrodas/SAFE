@@ -828,78 +828,16 @@ export type CashObligationSource = {
   estado_monto: 'NO_APLICA' | 'SIN_DATOS_PARA_ESTIMAR' | 'PENDIENTE_REVISION' | 'CERO_COMPROBADO' | 'ESTIMADO'
   traza_monto: Record<string, unknown> | null
 }
-export type CashMovementItem = {
-  movimiento_id: string
-  tipo: CashDirection
-  concepto: string
-  monto: string
-  moneda: 'USD'
-  fecha_prevista: string
-  fecha_efectiva: string | null
-  monto_ejecutado: string
-  monto_pendiente: string
-  estado: CashMovementState
-  origen: 'MANUAL' | 'OBLIGACION'
-  revision: number | null
-  obligacion: CashObligationSource | null
-  historial: Array<Record<string, unknown>>
-  ejecuciones: Array<{
-    ejecucion_id: string
-    tipo_evento: 'EJECUCION' | 'REVERSO'
-    monto: string
-    fecha_efectiva: string
-    revierte_ejecucion_id: string | null
-  }>
+type GeneratedCashMovementItem = paths['/api/v1/companies/{company_id}/cash-flow']['get']['responses'][200]['content']['application/json']['movimientos'][number]
+export type CashMovementItem = GeneratedCashMovementItem & {
+  historial: NonNullable<GeneratedCashMovementItem['historial']>
+  ejecuciones: NonNullable<GeneratedCashMovementItem['ejecuciones']>
 }
-export type CashFlowResponse = {
-  empresa_id: string
-  fecha_corte: string
-  fecha_fin_proyeccion: string
-  moneda: 'USD'
-  saldo_inicial: {
-    monto: string
-    moneda: 'USD'
-    fecha_corte: string
-    revision: number
-    historial: Array<Record<string, unknown>>
-  } | null
-  saldo_real: string
-  saldo_proyectado_30_dias: string
-  proyeccion: Array<{ fecha: string; saldo_cierre: string }>
-  movimientos: CashMovementItem[]
-  obligaciones_sin_monto: Array<{
-    obligacion_empresa_id: string
-    codigo: string
-    nombre: string
-    fecha_limite: string
-    estado_monto: 'SIN_DATOS_PARA_ESTIMAR' | 'PENDIENTE_REVISION'
-    traza_monto: Record<string, unknown> | null
-  }>
-}
-export type CashOpeningBalanceRecord = {
-  empresa_id: string
-  monto: string
-  moneda: 'USD'
-  fecha_corte: string
-  revision: number
-  updated_at: string
-}
-export type CashMovementRecord = {
-  movimiento_id: string
-  empresa_id: string
-  tipo: CashDirection
-  concepto: string
-  monto: string
-  moneda: 'USD'
-  fecha_prevista: string
-  obligacion_empresa_id: string | null
-  estado: 'PROGRAMADO' | 'CANCELADO'
-  revision: number
-  created_by: string | null
-  updated_by: string | null
-  created_at: string
-  updated_at: string
-}
+type GeneratedCashFlowResponse = paths['/api/v1/companies/{company_id}/cash-flow']['get']['responses'][200]['content']['application/json']
+export type CashFlowResponse = Omit<GeneratedCashFlowResponse, 'movimientos'> & { movimientos: CashMovementItem[] }
+export type CashOpeningBalanceRecord = paths['/api/v1/companies/{company_id}/cash-flow/opening-balance']['put']['responses'][200]['content']['application/json']
+export type CashMovementRecord = paths['/api/v1/companies/{company_id}/cash-flow/movements']['post']['responses'][201]['content']['application/json']
+export type CashExecutionRecord = paths['/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements']['post']['responses'][201]['content']['application/json']
 export type CashMovementWrite = {
   tipo: CashDirection
   concepto: string
@@ -922,27 +860,27 @@ function cashFlowQuery(filters: CashMovementFilters): string {
 }
 
 export function getCompanyCashFlow(companyId: string, filters: CashMovementFilters = {}): Promise<CashFlowResponse> {
-  return request<CashFlowResponse>(`${cashFlowPath(companyId)}${cashFlowQuery(filters)}`)
-}
-
-async function mutateCashFlow<T>(path: string, method: 'POST' | 'PUT' | 'PATCH', payload: unknown): Promise<T> {
-  const csrfToken = await getCsrfToken()
-  return request<T>(path, {
-    method,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify(payload),
-  })
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/cash-flow',
+    { params: { path: { company_id: companyId }, query: filters } },
+  ))
 }
 
 export function setCashOpeningBalance(
   companyId: string,
   payload: { monto: string; fecha_corte: string; revision?: number },
 ): Promise<CashOpeningBalanceRecord> {
-  return mutateCashFlow(cashFlowPath(companyId) + '/opening-balance', 'PUT', payload)
+  return getCompanyOpenApiResponse(() => apiClient.PUT(
+    '/api/v1/companies/{company_id}/cash-flow/opening-balance',
+    { params: { path: { company_id: companyId } }, body: payload },
+  ))
 }
 
 export function createCashMovement(companyId: string, payload: CashMovementWrite): Promise<CashMovementRecord> {
-  return mutateCashFlow(cashFlowPath(companyId) + '/movements', 'POST', payload)
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/companies/{company_id}/cash-flow/movements',
+    { params: { path: { company_id: companyId } }, body: { ...payload, moneda: payload.moneda ?? 'USD' } },
+  ))
 }
 
 export function updateCashMovement(
@@ -950,31 +888,28 @@ export function updateCashMovement(
   movementId: string,
   payload: CashMovementWrite & { revision: number },
 ): Promise<CashMovementRecord> {
-  return mutateCashFlow(
-    `${cashFlowPath(companyId)}/movements/${encodeURIComponent(movementId)}`,
-    'PATCH',
-    payload,
-  )
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}',
+    { params: { path: { company_id: companyId, movement_id: movementId } }, body: { ...payload, moneda: payload.moneda ?? 'USD' } },
+  ))
 }
 
 export function cancelCashMovement(companyId: string, movementId: string, revision: number): Promise<CashMovementRecord> {
-  return mutateCashFlow(
-    `${cashFlowPath(companyId)}/movements/${encodeURIComponent(movementId)}/cancel`,
-    'PATCH',
-    { revision },
-  )
+  return getCompanyOpenApiResponse(() => apiClient.PATCH(
+    '/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/cancel',
+    { params: { path: { company_id: companyId, movement_id: movementId } }, body: { revision } },
+  ))
 }
 
 export function recordCashSettlement(
   companyId: string,
   movementId: string,
   payload: CashSettlementWrite,
-): Promise<Record<string, unknown>> {
-  return mutateCashFlow(
-    `${cashFlowPath(companyId)}/movements/${encodeURIComponent(movementId)}/settlements`,
-    'POST',
-    payload,
-  )
+): Promise<CashExecutionRecord> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements',
+    { params: { path: { company_id: companyId, movement_id: movementId } }, body: payload },
+  ))
 }
 
 export function reverseCashSettlement(
@@ -982,12 +917,11 @@ export function reverseCashSettlement(
   movementId: string,
   executionId: string,
   payload: { fecha_efectiva: string },
-): Promise<Record<string, unknown>> {
-  return mutateCashFlow(
-    `${cashFlowPath(companyId)}/movements/${encodeURIComponent(movementId)}/settlements/${encodeURIComponent(executionId)}/reverse`,
-    'POST',
-    payload,
-  )
+): Promise<CashExecutionRecord> {
+  return getCompanyOpenApiResponse(() => apiClient.POST(
+    '/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements/{execution_id}/reverse',
+    { params: { path: { company_id: companyId, movement_id: movementId, execution_id: executionId } }, body: payload },
+  ))
 }
 
 export async function exportCompanyCashFlow(companyId: string, filters: CashMovementFilters = {}): Promise<Blob> {

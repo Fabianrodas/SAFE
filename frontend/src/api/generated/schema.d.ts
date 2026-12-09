@@ -4440,6 +4440,40 @@ export interface components {
             /** Saldo Cierre */
             saldo_cierre: string;
         };
+        /** CashExecutionRecordResponse */
+        CashExecutionRecordResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Ejecucion Id
+             * Format: uuid
+             */
+            ejecucion_id: string;
+            /**
+             * Fecha Efectiva
+             * Format: date
+             */
+            fecha_efectiva: string;
+            /** Monto */
+            monto: number;
+            /**
+             * Movimiento Id
+             * Format: uuid
+             */
+            movimiento_id: string;
+            /** Revierte Ejecucion Id */
+            revierte_ejecucion_id: string | null;
+            /**
+             * Tipo Evento
+             * @enum {string}
+             */
+            tipo_evento: "EJECUCION" | "REVERSO";
+        };
         /** CashFlowResponse */
         CashFlowResponse: {
             /**
@@ -4557,6 +4591,61 @@ export interface components {
              */
             tipo: "COBRO" | "PAGO";
         };
+        /** CashMovementRecordResponse */
+        CashMovementRecordResponse: {
+            /** Concepto */
+            concepto: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Empresa Id
+             * Format: uuid
+             */
+            empresa_id: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "PROGRAMADO" | "CANCELADO";
+            /**
+             * Fecha Prevista
+             * Format: date
+             */
+            fecha_prevista: string;
+            /**
+             * Moneda
+             * @constant
+             */
+            moneda: "USD";
+            /** Monto */
+            monto: number;
+            /**
+             * Movimiento Id
+             * Format: uuid
+             */
+            movimiento_id: string;
+            /** Obligacion Empresa Id */
+            obligacion_empresa_id: string | null;
+            /** Revision */
+            revision: number;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "COBRO" | "PAGO";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+        };
         /** CashMovementUpdate */
         CashMovementUpdate: {
             /** Concepto */
@@ -4625,6 +4714,33 @@ export interface components {
             monto: string;
             /** Revision */
             revision: number;
+        };
+        /** CashOpeningBalanceResponse */
+        CashOpeningBalanceResponse: {
+            /**
+             * Empresa Id
+             * Format: uuid
+             */
+            empresa_id: string;
+            /**
+             * Fecha Corte
+             * Format: date
+             */
+            fecha_corte: string;
+            /**
+             * Moneda
+             * @constant
+             */
+            moneda: "USD";
+            /** Monto */
+            monto: number;
+            /** Revision */
+            revision: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** CashOpeningBalanceWrite */
         CashOpeningBalanceWrite: {
@@ -11610,9 +11726,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CashMovementRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11648,9 +11762,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CashMovementRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11686,9 +11798,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CashMovementRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11724,9 +11834,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CashExecutionRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11763,9 +11871,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CashExecutionRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11800,9 +11906,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CashOpeningBalanceResponse"];
                 };
             };
             /** @description Validation Error */

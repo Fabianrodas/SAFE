@@ -31,7 +31,16 @@ describe('CajaScreen', () => {
     portal.tour = false
     vi.mocked(getCompanyCashFlow).mockResolvedValue(cashFlowTourExample())
     vi.mocked(updateCashMovement).mockResolvedValue({} as never)
-    vi.mocked(recordCashSettlement).mockResolvedValue({})
+    vi.mocked(recordCashSettlement).mockResolvedValue({
+      created_at: '2026-12-08T00:00:00Z',
+      created_by: null,
+      ejecucion_id: 'execution-1',
+      fecha_efectiva: '2026-12-08',
+      monto: 1,
+      movimiento_id: 'movement-1',
+      revierte_ejecucion_id: null,
+      tipo_evento: 'EJECUCION',
+    })
   })
 
   it('shows the USD 900 projection separately from the USD 1,000 real balance and keeps unknown tax visible', async () => {

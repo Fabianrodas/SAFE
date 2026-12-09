@@ -1,6 +1,6 @@
 """Strict API contracts for the company cash ledger."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -136,3 +136,40 @@ class CashMovementCancel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     revision: int = Field(ge=1)
+
+
+class CashOpeningBalanceResponse(BaseModel):
+    empresa_id: UUID
+    monto: float
+    moneda: Literal["USD"]
+    fecha_corte: date
+    revision: int
+    updated_at: datetime
+
+
+class CashMovementRecordResponse(BaseModel):
+    movimiento_id: UUID
+    empresa_id: UUID
+    tipo: CashDirection
+    concepto: str
+    monto: float
+    moneda: Literal["USD"]
+    fecha_prevista: date
+    obligacion_empresa_id: UUID | None
+    estado: Literal["PROGRAMADO", "CANCELADO"]
+    revision: int
+    created_by: UUID | None
+    updated_by: UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class CashExecutionRecordResponse(BaseModel):
+    ejecucion_id: UUID
+    movimiento_id: UUID
+    tipo_evento: Literal["EJECUCION", "REVERSO"]
+    monto: float
+    fecha_efectiva: date
+    revierte_ejecucion_id: UUID | None
+    created_by: UUID | None
+    created_at: datetime

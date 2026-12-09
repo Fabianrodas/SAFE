@@ -30,7 +30,7 @@ export function MovimientoCajaDialog({
   const [obligationId, setObligationId] = useState(linkedObligation ?? initial?.obligacion?.obligacion_empresa_id ?? '')
   const editing = mode === 'movement' && initial?.revision !== null && initial?.revision !== undefined
 
-  const hasExecutionHistory = Boolean(initial?.ejecuciones.length)
+  const hasExecutionHistory = Boolean(initial?.ejecuciones?.length)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

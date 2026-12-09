@@ -184,3 +184,27 @@ def test_no_response_schema_exposes_secrets() -> None:
     # Las contraseñas solo pueden aparecer en modelos de entrada (Request/Body/Patch).
     exposed = [e for e in exposed if not re.search(r"(Request|Body|Patch|Create|Change)\.", e)]
     assert exposed == []
+
+
+def test_cash_flow_mutations_publish_closed_response_schemas() -> None:
+    schema = create_app(Settings(_env_file=None, environment="test")).openapi()
+    expected = {
+        ("put", "/api/v1/companies/{company_id}/cash-flow/opening-balance"),
+        ("post", "/api/v1/companies/{company_id}/cash-flow/movements"),
+        ("patch", "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}"),
+        ("patch", "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/cancel"),
+        ("post", "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements"),
+        (
+            "post",
+            "/api/v1/companies/{company_id}/cash-flow/movements/{movement_id}/settlements/{execution_id}/reverse",
+        ),
+    }
+
+    open_responses = []
+    for method, path in expected:
+        response = schema["paths"][path][method]["responses"]["200" if method != "post" else "201"]
+        response_schema = response["content"]["application/json"]["schema"]
+        if not ("$ref" in response_schema or response_schema.get("type") == "array"):
+            open_responses.append((method.upper(), path, response_schema))
+
+    assert open_responses == []
