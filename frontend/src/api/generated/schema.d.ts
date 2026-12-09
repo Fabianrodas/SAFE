@@ -3147,6 +3147,35 @@ export interface components {
              */
             tipo: "Tarjeta de crédito" | "Tarjeta de débito";
         };
+        /** AdminActivityResponse */
+        AdminActivityResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Categoria */
+            categoria: string | null;
+            /** Cluster Predeterminado Id */
+            cluster_predeterminado_id: string | null;
+            /** Codigo Ciiu */
+            codigo_ciiu: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Sector */
+            sector: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** AdminApplicationActivationResendResponse */
         AdminApplicationActivationResendResponse: {
             /**
@@ -3344,6 +3373,29 @@ export interface components {
             permissions: string[];
             /** Step Up Valid Until */
             step_up_valid_until: string | null;
+        };
+        /** AdminClusterResponse */
+        AdminClusterResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Codigo */
+            codigo: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** AdminCommunicationResponse */
         AdminCommunicationResponse: {
@@ -4273,6 +4325,26 @@ export interface components {
             /** Total Pages */
             total_pages: number;
         };
+        /** AdminMasterCatalogResponse */
+        AdminMasterCatalogResponse: {
+            /** Activities */
+            activities: components["schemas"]["AdminActivityResponse"][];
+            /** Audits */
+            audits: components["schemas"]["AdminNormativeAuditResponse"][];
+            /** Clusters */
+            clusters: components["schemas"]["AdminClusterResponse"][];
+            /** Specialties */
+            specialties: components["schemas"]["AdminSpecialtyResponse"][];
+            /** Structures */
+            structures: components["schemas"]["AdminStructureResponse"][];
+            /** Taxpayer Types */
+            taxpayer_types: components["schemas"]["AdminTaxpayerTypeResponse"][];
+        };
+        /**
+         * AdminMasterRecordResponse
+         * @description A record from one of the five typed, closed master collections.
+         */
+        AdminMasterRecordResponse: components["schemas"]["AdminClusterResponse"] | components["schemas"]["AdminActivityResponse"] | components["schemas"]["AdminStructureResponse"] | components["schemas"]["AdminTaxpayerTypeResponse"] | components["schemas"]["AdminSpecialtyResponse"];
         /** AdminNormativeAuditResponse */
         AdminNormativeAuditResponse: {
             /** Accion */
@@ -5061,6 +5133,49 @@ export interface components {
              */
             ventana_minutos: 10;
         };
+        /** AdminSimulationCatalogResponse */
+        AdminSimulationCatalogResponse: {
+            /** Audits */
+            audits: components["schemas"]["AdminNormativeAuditResponse"][];
+            /** Scenarios */
+            scenarios: components["schemas"]["AdminSimulationScenarioResponse"][];
+        };
+        /** AdminSimulationResultResponse */
+        AdminSimulationResultResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Codigo */
+            codigo: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Descripcion */
+            descripcion?: string | null;
+            /** Escenario Id */
+            escenario_id: string;
+            /** Estado Publicacion */
+            estado_publicacion?: ("PUBLICADO" | "BORRADOR") | null;
+            /** Formula */
+            formula: string;
+            /** Formula Validada */
+            formula_validada: boolean;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Orden Visualizacion */
+            orden_visualizacion: number;
+            /**
+             * Tipo Resultado
+             * @enum {string}
+             */
+            tipo_resultado: "NUMERO" | "PORCENTAJE" | "MONEDA" | "TEXTO";
+            /** Unidad */
+            unidad?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Version Formula */
+            version_formula: number;
+        };
         /** AdminSimulationResultWrite */
         AdminSimulationResultWrite: {
             /**
@@ -5094,6 +5209,43 @@ export interface components {
             /** Unidad */
             unidad?: string | null;
         };
+        /** AdminSimulationScenarioResponse */
+        AdminSimulationScenarioResponse: {
+            /** Activo */
+            activo: boolean;
+            /**
+             * Categoria
+             * @enum {string}
+             */
+            categoria: "FINANCIERO" | "TRIBUTARIO" | "LABORAL" | "SOCIETARIO";
+            /** Codigo */
+            codigo: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Descripcion */
+            descripcion?: string | null;
+            /**
+             * Estado Publicacion
+             * @enum {string}
+             */
+            estado_publicacion: "PUBLICADO" | "BORRADOR";
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Publicable */
+            publicable?: boolean | null;
+            /** Resultados */
+            resultados?: components["schemas"]["AdminSimulationResultResponse"][] | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+            /** Variables */
+            variables?: components["schemas"]["AdminSimulationVariableResponse"][] | null;
+        };
         /** AdminSimulationScenarioWrite */
         AdminSimulationScenarioWrite: {
             /**
@@ -5112,6 +5264,42 @@ export interface components {
             descripcion?: string | null;
             /** Nombre */
             nombre: string;
+        };
+        /** AdminSimulationVariableResponse */
+        AdminSimulationVariableResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Codigo */
+            codigo: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Descripcion */
+            descripcion?: string | null;
+            /** Escenario Id */
+            escenario_id: string;
+            /** Estado Publicacion */
+            estado_publicacion?: ("PUBLICADO" | "BORRADOR") | null;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Obligatoria */
+            obligatoria: boolean;
+            /** Orden Visualizacion */
+            orden_visualizacion: number;
+            /**
+             * Tipo Dato
+             * @enum {string}
+             */
+            tipo_dato: "NUMERO" | "PORCENTAJE" | "MONEDA" | "FECHA" | "TEXTO" | "BOOLEANO";
+            /** Unidad */
+            unidad?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Valor Maximo */
+            valor_maximo?: string | null;
+            /** Valor Minimo */
+            valor_minimo?: string | null;
         };
         /** AdminSimulationVariableWrite */
         AdminSimulationVariableWrite: {
@@ -5152,6 +5340,112 @@ export interface components {
             valor_maximo?: number | string | null;
             /** Valor Minimo */
             valor_minimo?: number | string | null;
+        };
+        /** AdminSpecialtyResponse */
+        AdminSpecialtyResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Categoria */
+            categoria: string | null;
+            /** Codigo */
+            codigo: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+        };
+        /** AdminStructureResponse */
+        AdminStructureResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Codigo */
+            codigo: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Tipo Persona
+             * @enum {string}
+             */
+            tipo_persona: "NATURAL" | "JURIDICA";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminTaxpayerTypeResponse */
+        AdminTaxpayerTypeResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Agente Retencion */
+            agente_retencion: boolean;
+            /** Codigo */
+            codigo: string;
+            /** Contribuyente Especial */
+            contribuyente_especial: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Declara Iva */
+            declara_iva: boolean;
+            /** Declara Renta */
+            declara_renta: boolean;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Emite Factura */
+            emite_factura: boolean;
+            /** Gran Contribuyente */
+            gran_contribuyente: boolean;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Obligado Contabilidad */
+            obligado_contabilidad: boolean;
+            /**
+             * Periodicidad Iva
+             * @enum {string}
+             */
+            periodicidad_iva: "NO_APLICA" | "MENSUAL" | "SEMESTRAL" | "ANUAL";
+            /** Regimen Tributario */
+            regimen_tributario: string;
+            /**
+             * Tipo Persona
+             * @enum {string}
+             */
+            tipo_persona: "NATURAL" | "JURIDICA";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** AdminTutorialAuditResponse */
         AdminTutorialAuditResponse: {
@@ -10677,9 +10971,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminMasterCatalogResponse"];
                 };
             };
         };
@@ -10707,9 +10999,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminMasterRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10747,9 +11037,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminMasterRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11422,9 +11710,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminSimulationCatalogResponse"];
                 };
             };
         };
@@ -11448,9 +11734,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminSimulationResultResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11485,9 +11769,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminSimulationResultResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11520,9 +11802,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminSimulationScenarioResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11557,9 +11837,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminSimulationScenarioResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11592,9 +11870,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminSimulationVariableResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11629,9 +11905,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminSimulationVariableResponse"];
                 };
             };
             /** @description Validation Error */

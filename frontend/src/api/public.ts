@@ -5,13 +5,22 @@ import type { components, paths } from './generated/schema'
 import type { MarketplaceRescheduleProposalDto } from './marketplace'
 import {
   createAdminNormativeRecord as createAdminNormativeRecordFromOpenApi,
+  createAdminMasterRecord as createAdminMasterRecordFromOpenApi,
+  createAdminSimulationRecord as createAdminSimulationRecordFromOpenApi,
   getAdminNormativeCatalog as getAdminNormativeCatalogFromOpenApi,
+  getAdminMasterCatalog as getAdminMasterCatalogFromOpenApi,
+  getAdminSimulationCatalog as getAdminSimulationCatalogFromOpenApi,
   publishAdminNormativeRule as publishAdminNormativeRuleFromOpenApi,
   reviewAdminNormativeRule as reviewAdminNormativeRuleFromOpenApi,
   submitAdminNormativeRuleReview as submitAdminNormativeRuleReviewFromOpenApi,
+  updateAdminMasterRecord as updateAdminMasterRecordFromOpenApi,
+  updateAdminSimulationRecord as updateAdminSimulationRecordFromOpenApi,
   updateAdminNormativeRecord as updateAdminNormativeRecordFromOpenApi,
 } from './admin'
-import type { AdminNormativeCollection } from './admin'
+import type {
+  AdminNormativeCollection,
+  AdminSimulationWrite as AdminSimulationWriteFromOpenApi,
+} from './admin'
 export { ApiRequestError } from './client'
 export * from './notifications'
 export * from './billing'
@@ -1411,18 +1420,14 @@ export function publishAdminNormativeRule(
 }
 
 export function getAdminMasterCatalog(): Promise<AdminMasterCatalog> {
-  return request<AdminMasterCatalog>('/admin/master-catalog')
+  return getAdminMasterCatalogFromOpenApi() as unknown as Promise<AdminMasterCatalog>
 }
 
 export async function createAdminMasterCatalogRecord(
   collection: AdminMasterCollection,
   input: Record<string, unknown>,
 ): Promise<AdminFinancialRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminFinancialRecord>(`/admin/master-catalog/${collection}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify(input),
-  })
+  return createAdminMasterRecordFromOpenApi(collection, input) as Promise<AdminFinancialRecord>
 }
 
 export async function updateAdminMasterCatalogRecord(
@@ -1430,15 +1435,11 @@ export async function updateAdminMasterCatalogRecord(
   id: string,
   input: Record<string, unknown>,
 ): Promise<AdminFinancialRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminFinancialRecord>(`/admin/master-catalog/${collection}/${encodeURIComponent(id)}`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify(input),
-  })
+  return updateAdminMasterRecordFromOpenApi(collection, id, input) as Promise<AdminFinancialRecord>
 }
 
 export function getAdminSimulationCatalog(): Promise<AdminSimulationCatalog> {
-  return request<AdminSimulationCatalog>('/admin/simulation-catalog')
+  return getAdminSimulationCatalogFromOpenApi() as unknown as Promise<AdminSimulationCatalog>
 }
 
 export function getAdminTutorialCatalog(): Promise<AdminTutorialCatalog> {
@@ -1493,16 +1494,10 @@ export async function createAdminSimulationRecord(
   collection: AdminSimulationCollection,
   input: Record<string, unknown>,
 ): Promise<AdminSimulationRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminSimulationRecord>(`/admin/simulation-catalog/${collection}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(input),
-  })
+  return createAdminSimulationRecordFromOpenApi(
+    collection,
+    input as unknown as AdminSimulationWriteFromOpenApi,
+  ) as Promise<AdminSimulationRecord>
 }
 
 export async function updateAdminSimulationRecord(
@@ -1510,19 +1505,11 @@ export async function updateAdminSimulationRecord(
   id: string,
   input: Record<string, unknown>,
 ): Promise<AdminSimulationRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<AdminSimulationRecord>(
-    `/admin/simulation-catalog/${collection}/${encodeURIComponent(id)}`,
-    {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': csrfToken,
-      },
-      body: JSON.stringify(input),
-    },
-  )
+  return updateAdminSimulationRecordFromOpenApi(
+    collection,
+    id,
+    input as unknown as AdminSimulationWriteFromOpenApi,
+  ) as Promise<AdminSimulationRecord>
 }
 
 export type AdminHealthMethodology =

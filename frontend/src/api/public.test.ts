@@ -100,6 +100,9 @@ import {
   getAdminFinancialCatalog,
   createAdminFinancialRecord,
   updateAdminFinancialRecord,
+  getAdminMasterCatalog,
+  createAdminMasterCatalogRecord,
+  updateAdminMasterCatalogRecord,
   getAdminSimulationCatalog,
   createAdminSimulationRecord,
   updateAdminSimulationRecord,
@@ -652,17 +655,101 @@ describe('admin simulation catalog API', () => {
     await expect(createAdminSimulationRecord('scenarios', input)).resolves.toEqual(created)
     await expect(updateAdminSimulationRecord('scenarios', 'scenario/1', input)).resolves.toEqual(updated)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/simulation-catalog', {
-      credentials: 'include',
-    })
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/admin/simulation-catalog/scenarios', expect.objectContaining({
-      method: 'POST', body: JSON.stringify(input),
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-simulation' }),
-    }))
-    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/admin/simulation-catalog/scenarios/scenario%2F1', expect.objectContaining({
-      method: 'PUT', body: JSON.stringify(input),
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-simulation' }),
-    }))
+    const catalogRequest = requestAt(fetchMock, 0)
+    const createRequest = requestAt(fetchMock, 2)
+    const updateRequest = requestAt(fetchMock, 4)
+    expect(new URL(catalogRequest.url).pathname).toBe('/api/v1/admin/simulation-catalog')
+    expect(catalogRequest.credentials).toBe('include')
+    expect(new URL(createRequest.url).pathname).toBe('/api/v1/admin/simulation-catalog/scenarios')
+    expect(createRequest.method).toBe('POST')
+    expect(createRequest.credentials).toBe('include')
+    expect(createRequest.headers.get('X-CSRF-Token')).toBe('csrf-simulation')
+    await expect(createRequest.clone().json()).resolves.toEqual(input)
+    expect(new URL(updateRequest.url).pathname)
+      .toBe('/api/v1/admin/simulation-catalog/scenarios/scenario%2F1')
+    expect(updateRequest.method).toBe('PUT')
+    expect(updateRequest.credentials).toBe('include')
+    expect(updateRequest.headers.get('X-CSRF-Token')).toBe('csrf-simulation')
+    await expect(updateRequest.clone().json()).resolves.toEqual(input)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/security/csrf-token', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/security/csrf-token', { credentials: 'include' })
+  })
+
+  it('routes variable and result writes through their typed endpoints', async () => {
+    const variableInput = { escenario_id: 'scenario-1', codigo: 'ingreso', nombre: 'Ingreso' }
+    const variable = { id: 'variable-1', ...variableInput }
+    const resultInput = {
+      escenario_id: 'scenario-1', codigo: 'total', nombre: 'Total', formula: 'ingreso',
+    }
+    const result = { id: 'result-1', ...resultInput }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-simulation' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(variable), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-simulation' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(variable), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-simulation' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-simulation' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createAdminSimulationRecord('variables', variableInput)).resolves.toEqual(variable)
+    await expect(updateAdminSimulationRecord('variables', 'variable-1', variableInput)).resolves.toEqual(variable)
+    await expect(createAdminSimulationRecord('results', resultInput)).resolves.toEqual(result)
+    await expect(updateAdminSimulationRecord('results', 'result-1', resultInput)).resolves.toEqual(result)
+
+    for (const [index, method, path, body] of [
+      [1, 'POST', '/api/v1/admin/simulation-catalog/variables', variableInput],
+      [3, 'PUT', '/api/v1/admin/simulation-catalog/variables/variable-1', variableInput],
+      [5, 'POST', '/api/v1/admin/simulation-catalog/results', resultInput],
+      [7, 'PUT', '/api/v1/admin/simulation-catalog/results/result-1', resultInput],
+    ] as const) {
+      const request = requestAt(fetchMock, index)
+      expect(request.method).toBe(method)
+      expect(new URL(request.url).pathname).toBe(path)
+      expect(request.credentials).toBe('include')
+      expect(request.headers.get('X-CSRF-Token')).toBe('csrf-simulation')
+      await expect(request.clone().json()).resolves.toEqual(body)
+    }
+  })
+})
+
+describe('admin master catalog API', () => {
+  it('loads the aggregate and protects create/update writes with CSRF', async () => {
+    const catalog = {
+      clusters: [], activities: [], structures: [], taxpayer_types: [], specialties: [], audits: [],
+    }
+    const created = { id: 'cluster-1', codigo: 'TEST_CLUSTER' }
+    const updated = { ...created, nombre: 'Cluster actualizado' }
+    const input = { codigo: 'TEST_CLUSTER', nombre: 'Cluster de prueba', activo: true }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(catalog), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-master' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(created), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-master' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getAdminMasterCatalog()).resolves.toEqual(catalog)
+    await expect(createAdminMasterCatalogRecord('clusters', input)).resolves.toEqual(created)
+    await expect(updateAdminMasterCatalogRecord('clusters', 'cluster/1', input)).resolves.toEqual(updated)
+
+    const catalogRequest = requestAt(fetchMock, 0)
+    const createRequest = requestAt(fetchMock, 2)
+    const updateRequest = requestAt(fetchMock, 4)
+    expect(new URL(catalogRequest.url).pathname).toBe('/api/v1/admin/master-catalog')
+    expect(catalogRequest.credentials).toBe('include')
+    expect(new URL(createRequest.url).pathname).toBe('/api/v1/admin/master-catalog/clusters')
+    expect(createRequest.method).toBe('POST')
+    expect(createRequest.credentials).toBe('include')
+    expect(createRequest.headers.get('X-CSRF-Token')).toBe('csrf-master')
+    await expect(createRequest.clone().json()).resolves.toEqual(input)
+    expect(new URL(updateRequest.url).pathname)
+      .toBe('/api/v1/admin/master-catalog/clusters/cluster%2F1')
+    expect(updateRequest.method).toBe('PUT')
+    expect(updateRequest.credentials).toBe('include')
+    expect(updateRequest.headers.get('X-CSRF-Token')).toBe('csrf-master')
+    await expect(updateRequest.clone().json()).resolves.toEqual(input)
   })
 })
 

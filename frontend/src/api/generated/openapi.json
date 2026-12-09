@@ -221,6 +221,96 @@
         "title": "AddPaymentMethodRequest",
         "type": "object"
       },
+      "AdminActivityResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "categoria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria"
+          },
+          "cluster_predeterminado_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster Predeterminado Id"
+          },
+          "codigo_ciiu": {
+            "title": "Codigo Ciiu",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cluster_predeterminado_id",
+          "codigo_ciiu",
+          "nombre",
+          "descripcion",
+          "sector",
+          "categoria",
+          "activo",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AdminActivityResponse",
+        "type": "object"
+      },
       "AdminApplicationActivationResendResponse": {
         "additionalProperties": false,
         "properties": {
@@ -806,6 +896,59 @@
           "step_up_valid_until"
         ],
         "title": "AdminAuthorizationResponse",
+        "type": "object"
+      },
+      "AdminClusterResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "descripcion",
+          "activo",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AdminClusterResponse",
         "type": "object"
       },
       "AdminCommunicationResponse": {
@@ -3497,6 +3640,84 @@
         "title": "AdminManagedUsersPage",
         "type": "object"
       },
+      "AdminMasterCatalogResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/AdminActivityResponse"
+            },
+            "title": "Activities",
+            "type": "array"
+          },
+          "audits": {
+            "items": {
+              "$ref": "#/components/schemas/AdminNormativeAuditResponse"
+            },
+            "title": "Audits",
+            "type": "array"
+          },
+          "clusters": {
+            "items": {
+              "$ref": "#/components/schemas/AdminClusterResponse"
+            },
+            "title": "Clusters",
+            "type": "array"
+          },
+          "specialties": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSpecialtyResponse"
+            },
+            "title": "Specialties",
+            "type": "array"
+          },
+          "structures": {
+            "items": {
+              "$ref": "#/components/schemas/AdminStructureResponse"
+            },
+            "title": "Structures",
+            "type": "array"
+          },
+          "taxpayer_types": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTaxpayerTypeResponse"
+            },
+            "title": "Taxpayer Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clusters",
+          "activities",
+          "structures",
+          "taxpayer_types",
+          "specialties",
+          "audits"
+        ],
+        "title": "AdminMasterCatalogResponse",
+        "type": "object"
+      },
+      "AdminMasterRecordResponse": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AdminClusterResponse"
+          },
+          {
+            "$ref": "#/components/schemas/AdminActivityResponse"
+          },
+          {
+            "$ref": "#/components/schemas/AdminStructureResponse"
+          },
+          {
+            "$ref": "#/components/schemas/AdminTaxpayerTypeResponse"
+          },
+          {
+            "$ref": "#/components/schemas/AdminSpecialtyResponse"
+          }
+        ],
+        "description": "A record from one of the five typed, closed master collections.",
+        "title": "AdminMasterRecordResponse"
+      },
       "AdminNormativeAuditResponse": {
         "additionalProperties": false,
         "properties": {
@@ -6096,6 +6317,157 @@
         "title": "AdminSecurityAlertsResponse",
         "type": "object"
       },
+      "AdminSimulationCatalogResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "audits": {
+            "items": {
+              "$ref": "#/components/schemas/AdminNormativeAuditResponse"
+            },
+            "title": "Audits",
+            "type": "array"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSimulationScenarioResponse"
+            },
+            "title": "Scenarios",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenarios",
+          "audits"
+        ],
+        "title": "AdminSimulationCatalogResponse",
+        "type": "object"
+      },
+      "AdminSimulationResultResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "escenario_id": {
+            "title": "Escenario Id",
+            "type": "string"
+          },
+          "estado_publicacion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PUBLICADO",
+                  "BORRADOR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Publicacion"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "formula_validada": {
+            "title": "Formula Validada",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "orden_visualizacion": {
+            "title": "Orden Visualizacion",
+            "type": "integer"
+          },
+          "tipo_resultado": {
+            "enum": [
+              "NUMERO",
+              "PORCENTAJE",
+              "MONEDA",
+              "TEXTO"
+            ],
+            "title": "Tipo Resultado",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "escenario_id",
+          "codigo",
+          "nombre",
+          "formula",
+          "formula_validada",
+          "tipo_resultado",
+          "orden_visualizacion",
+          "activo",
+          "version_formula"
+        ],
+        "title": "AdminSimulationResultResponse",
+        "type": "object"
+      },
       "AdminSimulationResultWrite": {
         "additionalProperties": false,
         "properties": {
@@ -6180,6 +6552,153 @@
         "title": "AdminSimulationResultWrite",
         "type": "object"
       },
+      "AdminSimulationScenarioResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "categoria": {
+            "enum": [
+              "FINANCIERO",
+              "TRIBUTARIO",
+              "LABORAL",
+              "SOCIETARIO"
+            ],
+            "title": "Categoria",
+            "type": "string"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "estado_publicacion": {
+            "enum": [
+              "PUBLICADO",
+              "BORRADOR"
+            ],
+            "title": "Estado Publicacion",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "publicable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicable"
+          },
+          "resultados": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AdminSimulationResultResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultados"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "variables": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AdminSimulationVariableResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variables"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "categoria",
+          "activo",
+          "estado_publicacion"
+        ],
+        "title": "AdminSimulationScenarioResponse",
+        "type": "object"
+      },
       "AdminSimulationScenarioWrite": {
         "additionalProperties": false,
         "properties": {
@@ -6230,6 +6749,146 @@
           "categoria"
         ],
         "title": "AdminSimulationScenarioWrite",
+        "type": "object"
+      },
+      "AdminSimulationVariableResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "escenario_id": {
+            "title": "Escenario Id",
+            "type": "string"
+          },
+          "estado_publicacion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PUBLICADO",
+                  "BORRADOR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Publicacion"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "obligatoria": {
+            "title": "Obligatoria",
+            "type": "boolean"
+          },
+          "orden_visualizacion": {
+            "title": "Orden Visualizacion",
+            "type": "integer"
+          },
+          "tipo_dato": {
+            "enum": [
+              "NUMERO",
+              "PORCENTAJE",
+              "MONEDA",
+              "FECHA",
+              "TEXTO",
+              "BOOLEANO"
+            ],
+            "title": "Tipo Dato",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "valor_maximo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Maximo"
+          },
+          "valor_minimo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Minimo"
+          }
+        },
+        "required": [
+          "id",
+          "escenario_id",
+          "codigo",
+          "nombre",
+          "tipo_dato",
+          "obligatoria",
+          "orden_visualizacion",
+          "activo"
+        ],
+        "title": "AdminSimulationVariableResponse",
         "type": "object"
       },
       "AdminSimulationVariableWrite": {
@@ -6342,6 +7001,272 @@
           "tipo_dato"
         ],
         "title": "AdminSimulationVariableWrite",
+        "type": "object"
+      },
+      "AdminSpecialtyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "categoria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "categoria",
+          "descripcion",
+          "activo",
+          "created_at",
+          "updated_at",
+          "created_by",
+          "updated_by"
+        ],
+        "title": "AdminSpecialtyResponse",
+        "type": "object"
+      },
+      "AdminStructureResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "tipo_persona": {
+            "enum": [
+              "NATURAL",
+              "JURIDICA"
+            ],
+            "title": "Tipo Persona",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "descripcion",
+          "tipo_persona",
+          "activo",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AdminStructureResponse",
+        "type": "object"
+      },
+      "AdminTaxpayerTypeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "agente_retencion": {
+            "title": "Agente Retencion",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "contribuyente_especial": {
+            "title": "Contribuyente Especial",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "declara_iva": {
+            "title": "Declara Iva",
+            "type": "boolean"
+          },
+          "declara_renta": {
+            "title": "Declara Renta",
+            "type": "boolean"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "emite_factura": {
+            "title": "Emite Factura",
+            "type": "boolean"
+          },
+          "gran_contribuyente": {
+            "title": "Gran Contribuyente",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "obligado_contabilidad": {
+            "title": "Obligado Contabilidad",
+            "type": "boolean"
+          },
+          "periodicidad_iva": {
+            "enum": [
+              "NO_APLICA",
+              "MENSUAL",
+              "SEMESTRAL",
+              "ANUAL"
+            ],
+            "title": "Periodicidad Iva",
+            "type": "string"
+          },
+          "regimen_tributario": {
+            "title": "Regimen Tributario",
+            "type": "string"
+          },
+          "tipo_persona": {
+            "enum": [
+              "NATURAL",
+              "JURIDICA"
+            ],
+            "title": "Tipo Persona",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "descripcion",
+          "tipo_persona",
+          "regimen_tributario",
+          "obligado_contabilidad",
+          "contribuyente_especial",
+          "agente_retencion",
+          "gran_contribuyente",
+          "declara_iva",
+          "periodicidad_iva",
+          "declara_renta",
+          "emite_factura",
+          "activo",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AdminTaxpayerTypeResponse",
         "type": "object"
       },
       "AdminTutorialAuditResponse": {
@@ -20220,9 +21145,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Master Catalog Api V1 Admin Master Catalog Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminMasterCatalogResponse"
                 }
               }
             },
@@ -20273,9 +21196,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Master Catalog Record Api V1 Admin Master Catalog  Collection  Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminMasterRecordResponse"
                 }
               }
             },
@@ -20346,9 +21267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Master Catalog Record Api V1 Admin Master Catalog  Collection   Record Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminMasterRecordResponse"
                 }
               }
             },
@@ -21368,9 +22287,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Simulation Catalog Api V1 Admin Simulation Catalog Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminSimulationCatalogResponse"
                 }
               }
             },
@@ -21401,9 +22318,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Simulation Result Api V1 Admin Simulation Catalog Results Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminSimulationResultResponse"
                 }
               }
             },
@@ -21456,9 +22371,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Simulation Result Api V1 Admin Simulation Catalog Results  Result Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminSimulationResultResponse"
                 }
               }
             },
@@ -21499,9 +22412,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Simulation Scenario Api V1 Admin Simulation Catalog Scenarios Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminSimulationScenarioResponse"
                 }
               }
             },
@@ -21554,9 +22465,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Simulation Scenario Api V1 Admin Simulation Catalog Scenarios  Scenario Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminSimulationScenarioResponse"
                 }
               }
             },
@@ -21597,9 +22506,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Simulation Variable Api V1 Admin Simulation Catalog Variables Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminSimulationVariableResponse"
                 }
               }
             },
@@ -21652,9 +22559,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Simulation Variable Api V1 Admin Simulation Catalog Variables  Variable Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminSimulationVariableResponse"
                 }
               }
             },

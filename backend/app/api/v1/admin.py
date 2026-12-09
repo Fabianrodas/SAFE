@@ -101,6 +101,10 @@ from app.modules.admin.master_catalog import (
     list_admin_master_catalog,
     update_admin_master_record,
 )
+from app.modules.admin.master_catalog_responses import (
+    AdminMasterCatalogResponse,
+    AdminMasterRecordResponse,
+)
 from app.modules.admin.master_catalog_schemas import MasterCollection
 from app.modules.admin.normative import (
     create_admin_normative_norm,
@@ -163,6 +167,12 @@ from app.modules.admin.simulation_catalog import (
     update_admin_simulation_result,
     update_admin_simulation_scenario,
     update_admin_simulation_variable,
+)
+from app.modules.admin.simulation_catalog_responses import (
+    AdminSimulationCatalogResponse,
+    AdminSimulationResultResponse,
+    AdminSimulationScenarioResponse,
+    AdminSimulationVariableResponse,
 )
 from app.modules.admin.simulation_catalog_schemas import (
     AdminSimulationResultWrite,
@@ -295,7 +305,12 @@ async def get_admin_financial_catalog(
     return await list_admin_financial_catalog(uow.session)
 
 
-@router.get("/master-catalog", summary="Consultar los catálogos maestros administrativos")
+@router.get(
+    "/master-catalog",
+    response_model=AdminMasterCatalogResponse,
+    response_model_exclude_unset=True,
+    summary="Consultar los catálogos maestros administrativos",
+)
 async def get_admin_master_catalog(
     uow: Uow,
     _access: AdminAccessRequired,
@@ -305,6 +320,8 @@ async def get_admin_master_catalog(
 
 @router.post(
     "/master-catalog/{collection}",
+    response_model=AdminMasterRecordResponse,
+    response_model_exclude_unset=True,
     status_code=status.HTTP_201_CREATED,
     summary="Crear un registro en un catálogo maestro",
 )
@@ -323,7 +340,12 @@ async def post_admin_master_catalog_record(
     return result
 
 
-@router.put("/master-catalog/{collection}/{record_id}", summary="Actualizar un catálogo maestro")
+@router.put(
+    "/master-catalog/{collection}/{record_id}",
+    response_model=AdminMasterRecordResponse,
+    response_model_exclude_unset=True,
+    summary="Actualizar un catálogo maestro",
+)
 async def put_admin_master_catalog_record(
     collection: MasterCollection,
     record_id: UUID,
@@ -566,7 +588,10 @@ async def put_admin_financial_benchmark(
 
 
 @router.get(
-    "/simulation-catalog", summary="Consultar escenarios, entradas y resultados de simulación"
+    "/simulation-catalog",
+    response_model=AdminSimulationCatalogResponse,
+    response_model_exclude_unset=True,
+    summary="Consultar escenarios, entradas y resultados de simulación",
 )
 async def get_admin_simulation_catalog(
     uow: Uow,
@@ -796,6 +821,8 @@ async def post_admin_communication_state(
 
 @router.post(
     "/simulation-catalog/scenarios",
+    response_model=AdminSimulationScenarioResponse,
+    response_model_exclude_unset=True,
     status_code=status.HTTP_201_CREATED,
     summary="Crear un escenario de simulación como borrador",
 )
@@ -813,7 +840,11 @@ async def post_admin_simulation_scenario(
     return result
 
 
-@router.put("/simulation-catalog/scenarios/{scenario_id}")
+@router.put(
+    "/simulation-catalog/scenarios/{scenario_id}",
+    response_model=AdminSimulationScenarioResponse,
+    response_model_exclude_unset=True,
+)
 async def put_admin_simulation_scenario(
     scenario_id: UUID,
     payload: AdminSimulationScenarioWrite,
@@ -831,6 +862,8 @@ async def put_admin_simulation_scenario(
 
 @router.post(
     "/simulation-catalog/variables",
+    response_model=AdminSimulationVariableResponse,
+    response_model_exclude_unset=True,
     status_code=status.HTTP_201_CREATED,
     summary="Crear una variable de entrada de simulación",
 )
@@ -848,7 +881,11 @@ async def post_admin_simulation_variable(
     return result
 
 
-@router.put("/simulation-catalog/variables/{variable_id}")
+@router.put(
+    "/simulation-catalog/variables/{variable_id}",
+    response_model=AdminSimulationVariableResponse,
+    response_model_exclude_unset=True,
+)
 async def put_admin_simulation_variable(
     variable_id: UUID,
     payload: AdminSimulationVariableWrite,
@@ -866,6 +903,8 @@ async def put_admin_simulation_variable(
 
 @router.post(
     "/simulation-catalog/results",
+    response_model=AdminSimulationResultResponse,
+    response_model_exclude_unset=True,
     status_code=status.HTTP_201_CREATED,
     summary="Crear un resultado de simulación con fórmula validada por el servidor",
 )
@@ -883,7 +922,11 @@ async def post_admin_simulation_result(
     return result
 
 
-@router.put("/simulation-catalog/results/{result_id}")
+@router.put(
+    "/simulation-catalog/results/{result_id}",
+    response_model=AdminSimulationResultResponse,
+    response_model_exclude_unset=True,
+)
 async def put_admin_simulation_result(
     result_id: UUID,
     payload: AdminSimulationResultWrite,

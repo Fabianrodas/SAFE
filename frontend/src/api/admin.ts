@@ -50,6 +50,94 @@ export type AdminNormativeRecordResponse =
   | components['schemas']['AdminNormativeRuleResponse']
   | components['schemas']['AdminNormativeParameterResponse']
 
+export type AdminMasterCatalog = components['schemas']['AdminMasterCatalogResponse']
+export type AdminMasterCollection = 'clusters' | 'activities' | 'structures' | 'taxpayer-types' | 'specialties'
+export type AdminMasterRecordResponse = components['schemas']['AdminMasterRecordResponse']
+
+export function getAdminMasterCatalog(): Promise<AdminMasterCatalog> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/master-catalog'))
+}
+
+export function createAdminMasterRecord(
+  collection: AdminMasterCollection,
+  input: Record<string, unknown>,
+): Promise<AdminMasterRecordResponse> {
+  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/master-catalog/{collection}', {
+    params: { path: { collection } },
+    body: input,
+  }))
+}
+
+export function updateAdminMasterRecord(
+  collection: AdminMasterCollection,
+  id: string,
+  input: Record<string, unknown>,
+): Promise<AdminMasterRecordResponse> {
+  return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/master-catalog/{collection}/{record_id}', {
+    params: { path: { collection, record_id: id } },
+    body: input,
+  }))
+}
+
+export type AdminSimulationCatalog = components['schemas']['AdminSimulationCatalogResponse']
+export type AdminSimulationCollection = 'scenarios' | 'variables' | 'results'
+export type AdminSimulationRecordResponse =
+  | components['schemas']['AdminSimulationScenarioResponse']
+  | components['schemas']['AdminSimulationVariableResponse']
+  | components['schemas']['AdminSimulationResultResponse']
+export type AdminSimulationWrite =
+  | components['schemas']['AdminSimulationScenarioWrite']
+  | components['schemas']['AdminSimulationVariableWrite']
+  | components['schemas']['AdminSimulationResultWrite']
+
+export function getAdminSimulationCatalog(): Promise<AdminSimulationCatalog> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/simulation-catalog'))
+}
+
+export function createAdminSimulationRecord(
+  collection: AdminSimulationCollection,
+  input: AdminSimulationWrite,
+): Promise<AdminSimulationRecordResponse> {
+  switch (collection) {
+    case 'scenarios':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/simulation-catalog/scenarios', {
+        body: input as components['schemas']['AdminSimulationScenarioWrite'],
+      }))
+    case 'variables':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/simulation-catalog/variables', {
+        body: input as components['schemas']['AdminSimulationVariableWrite'],
+      }))
+    case 'results':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/simulation-catalog/results', {
+        body: input as components['schemas']['AdminSimulationResultWrite'],
+      }))
+  }
+}
+
+export function updateAdminSimulationRecord(
+  collection: AdminSimulationCollection,
+  id: string,
+  input: AdminSimulationWrite,
+): Promise<AdminSimulationRecordResponse> {
+  switch (collection) {
+    case 'scenarios':
+      return getCompanyOpenApiResponse(() => apiClient.PUT(
+        '/api/v1/admin/simulation-catalog/scenarios/{scenario_id}',
+        { params: { path: { scenario_id: id } }, body: input as components['schemas']['AdminSimulationScenarioWrite'] },
+      ))
+    case 'variables':
+      return getCompanyOpenApiResponse(() => apiClient.PUT(
+        '/api/v1/admin/simulation-catalog/variables/{variable_id}',
+        { params: { path: { variable_id: id } }, body: input as components['schemas']['AdminSimulationVariableWrite'] },
+      ))
+    case 'results':
+      return getCompanyOpenApiResponse(() => apiClient.PUT(
+        '/api/v1/admin/simulation-catalog/results/{result_id}',
+        { params: { path: { result_id: id } }, body: input as components['schemas']['AdminSimulationResultWrite'] },
+      ))
+  }
+}
+
 export function getAdminNormativeCatalog(): Promise<AdminNormativeCatalogResponse> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/normative-catalog'))
 }
