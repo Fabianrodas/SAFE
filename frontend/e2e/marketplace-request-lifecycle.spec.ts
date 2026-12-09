@@ -59,12 +59,10 @@ test('company and collaborator cancel, refund and reschedule through the real Ma
 
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   const collaboratorContext = await browser.newContext()
   const collaboratorPage = await collaboratorContext.newPage()
   collaboratorPage.on('pageerror', (error) => pageErrors.push(error.message))
-  await collaboratorPage.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   try {
     await login(page, companyEmail!, companyPassword!)

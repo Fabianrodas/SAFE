@@ -88,7 +88,6 @@ test('Admin operational audit resolves an incident and displays derived security
     if (pathname === '/api/v1/admin/security-alerts') alertStatuses.push(response.status())
     if (pathname.endsWith('/resolve')) resolveStatuses.push(response.status())
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.goto('/login')
   await page.getByLabel('Correo electrónico').fill(email!)
   await page.locator('#login-password').fill(password!)

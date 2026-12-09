@@ -54,7 +54,6 @@ test('Admin revisa adjuntos privados, registra evidencia y aprueba con auditorí
     const path = new URL(response.url()).pathname
     if (path.startsWith('/api/v1/admin/applications')) apiResponses.push({ path, status: response.status() })
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   await page.goto('/login')
   await page.getByLabel('Correo electrónico').fill(email!)

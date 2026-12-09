@@ -64,7 +64,6 @@ test('collaborator tutorials and account preferences integrate with the backend'
       failedApiRequests.push(`${request.method()} ${new URL(request.url()).pathname}: ${request.failure()?.errorText ?? 'unknown'}`)
     }
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   page.on('response', (response) => {
     if (new URL(response.url()).pathname === '/api/v1/collaborators/me/tutorials') {
       tutorialStatuses.push(response.status())

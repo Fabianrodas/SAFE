@@ -31,7 +31,6 @@ test('accept and reject persist through the API with recoverable errors and one 
   let acceptCalls = 0
   let rejectCalls = 0
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route(`**/api/v1/collaborators/me/requests/${acceptedRequestId}/accept`, async (route) => {
     acceptCalls += 1
     await route.continue()

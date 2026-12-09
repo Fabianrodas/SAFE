@@ -89,9 +89,6 @@ test('Admin settings persists personal changes and recovers from API errors', as
     }
     if (path === '/api/v1/account/password/change') statuses.password!.push(response.status())
   })
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
-  )
   await page.route('**/api/v1/account/preferences', async (route) => {
     if (failFirstPreferencePatch && route.request().method() === 'PATCH') {
       failFirstPreferencePatch = false

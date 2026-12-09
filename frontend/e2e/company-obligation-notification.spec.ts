@@ -10,7 +10,6 @@ test('company opens a tax-reminder notification at its obligation detail', async
 
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   await page.goto('/login')
   await page.locator('#login-email').fill(email!)
@@ -61,7 +60,6 @@ test('a notice from another owned company opens with that company active (SAFE-2
 
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   await page.goto('/login')
   await page.locator('#login-email').fill(multiEmail!)

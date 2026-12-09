@@ -15,7 +15,6 @@ test('requests stay private before release and the owned deep link survives refr
   let pendingDetailCalls = 0
   const detailStatuses: number[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/collaborators/me/requests**', async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/requests')) {

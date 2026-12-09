@@ -67,7 +67,6 @@ test('Admin tutorial catalog persists safely and keeps email templates read-only
       writeStatuses.push(response.status())
     }
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/admin/tutorials', async (route) => {
     if (failCatalogReadsUntilRetry && route.request().method() === 'GET') {
       await route.fulfill({

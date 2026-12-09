@@ -60,7 +60,6 @@ test('Admin carga el catálogo financiero persistido, recupera errores y conserv
     if (new URL(response.url()).pathname === '/api/v1/admin/financial-catalog'
       && response.request().method() === 'GET') catalogResponses.push(response.status())
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/admin/financial-catalog', async (route) => {
     if (failFirstLoad && route.request().method() === 'GET') {
       failFirstLoad = false

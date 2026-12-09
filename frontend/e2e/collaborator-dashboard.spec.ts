@@ -10,7 +10,6 @@ test('collaborator dashboard loads private metrics, recovers and stays correct a
   const dashboardStatuses: number[] = []
   let failFirstRead = true
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   await page.goto('/login')
   await page.getByLabel('Correo electrónico').fill(email!)

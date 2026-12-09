@@ -61,7 +61,6 @@ test('Admin carga el catálogo de simulación persistido y permite recuperar un 
     if (new URL(response.url()).pathname === '/api/v1/admin/simulation-catalog'
       && response.request().method() === 'GET') catalogResponses.push(response.status())
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/admin/simulation-catalog', async (route) => {
     if (failFirstLoad && route.request().method() === 'GET') {
       failFirstLoad = false

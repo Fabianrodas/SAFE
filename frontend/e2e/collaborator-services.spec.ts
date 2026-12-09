@@ -5,7 +5,6 @@ const email = process.env.SAFE_E2E_COLLABORATOR_EMAIL
 const password = process.env.SAFE_E2E_COLLABORATOR_PASSWORD
 
 async function login(page: Page) {
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.goto('/login')
   await page.getByLabel('Correo electrónico').fill(email!)
   await page.locator('#login-password').fill(password!)

@@ -11,7 +11,6 @@ test('profile loads from the backend, retries a failed save, and persists after 
   let profileWrites = 0
   let failNextWrite = true
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   page.on('response', (response) => {
     if (response.url().includes('/api/v1/collaborators/me/profile')) {
       if (response.request().method() === 'GET') profileReads += 1

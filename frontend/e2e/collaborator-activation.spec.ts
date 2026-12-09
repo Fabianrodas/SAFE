@@ -9,7 +9,6 @@ test('activation link survives refresh, hides its fragment after success and set
   let activationReferer: string | undefined
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/v1/auth/me') {
@@ -49,7 +48,6 @@ test('activation link survives refresh, hides its fragment after success and set
 })
 
 test('an expired activation remains visible and can be retried without losing the link', async ({ page }) => {
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/v1/auth/me') {
@@ -87,7 +85,6 @@ test('real backend activation persists the account and does not create a session
   const realToken = process.env.SAFE_E2E_ACTIVATION_TOKEN
   const realEmail = process.env.SAFE_E2E_ACTIVATION_EMAIL
   test.skip(!realToken || !realEmail, 'run backend/tests/e2e/run_collaborator_browser.py to seed disposable accounts')
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   await page.goto(`/activate-account#token=${realToken}`)
   await page.getByLabel('Nueva contraseña').fill(password)

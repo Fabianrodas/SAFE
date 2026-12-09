@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const email = process.env.SAFE_E2E_MANAGEMENT_ADMIN_EMAIL
 const password = process.env.SAFE_E2E_MANAGEMENT_ADMIN_PASSWORD
@@ -45,10 +45,26 @@ async function waitForStepAfter(previousStep: number): Promise<number> {
   return stepNow()
 }
 
+// El colaborador suspendido es compartido por los demás specs: si este falla a mitad,
+// se reactiva por API para no dejar a la suite sin poder iniciar sesión.
+async function restoreCollaborator(page: Page, userId: string, previousStep: number): Promise<void> {
+  const csrf = async () => ((await (await page.request.get('/api/v1/security/csrf-token')).json()) as { csrf_token: string }).csrf_token
+  const step = await waitForStepAfter(previousStep)
+  await page.request.post('/api/v1/admin/step-up', {
+    headers: { 'X-CSRF-Token': await csrf() },
+    data: { code: currentTotp(secret!, step - Math.floor(Date.now() / 30_000)) },
+  })
+  const restored = await page.request.patch(`/api/v1/admin/management/users/${userId}/state`, {
+    headers: { 'X-CSRF-Token': await csrf() },
+    data: { estado: 'ACTIVO' },
+  })
+  if (!restored.ok()) console.error(`No se pudo reactivar al colaborador compartido (${restored.status()}).`)
+}
+
 test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores recuperables', async ({ page }) => {
   test.skip(!email || !password || !secret || !companyRuc || !tourEmail || !collaboratorEmail, 'run backend/tests/e2e/run_collaborator_browser.py')
-  // Tres pasos TOTP distintos (login, suspender, reactivar) pueden sumar ~90 s de espera.
-  test.setTimeout(150_000)
+  // Tres pasos TOTP distintos (login, suspender, reactivar) y la restauración pueden sumar ~120 s de espera.
+  test.setTimeout(190_000)
 
   const pageErrors: string[] = []
   const managementResponses: Array<{ path: string; status: number }> = []
@@ -59,7 +75,6 @@ test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores re
       managementResponses.push({ path, status: response.status() })
     }
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   await page.goto('/login')
   await page.getByLabel('Correo electrónico').fill(email!)
@@ -106,20 +121,29 @@ test('Admin gestiona cuentas respaldadas por API, con TOTP, recarga y errores re
   const suspendResponse = page.waitForResponse((response) => response.url().includes('/management/users/') && response.request().method() === 'PATCH')
   await page.getByRole('button', { name: 'Confirmar cambio' }).click()
   expect((await stepUpResponse).status()).toBe(200)
-  expect((await suspendResponse).status()).toBe(200)
+  const suspended = await suspendResponse
+  expect(suspended.status()).toBe(200)
+  const suspendedUserId = new URL(suspended.url()).pathname.split('/').at(-2)!
   lastTotpStep = suspendStep
-  await expect(page.getByRole('button', { name: 'Reactivar cuenta' })).toBeVisible()
-  await page.reload()
-  await expect(page.getByRole('tab', { name: 'Colaboradores' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('button', { name: 'Reactivar cuenta' })).toBeVisible()
+  let reactivated = false
+  try {
+    await expect(page.getByRole('button', { name: 'Reactivar cuenta' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('tab', { name: 'Colaboradores' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('button', { name: 'Reactivar cuenta' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Reactivar cuenta' }).click()
-  await expect(page.getByRole('dialog', { name: 'Confirmar reactivación' })).toBeVisible()
-  const reactivateStep = await waitForStepAfter(lastTotpStep)
-  await page.getByLabel('Código de autenticación').fill(currentTotp(secret!, reactivateStep - Math.floor(Date.now() / 30_000)))
-  const reactivationResponse = page.waitForResponse((response) => response.url().includes('/management/users/') && response.request().method() === 'PATCH')
-  await page.getByRole('button', { name: 'Confirmar cambio' }).click()
-  expect((await reactivationResponse).status()).toBe(200)
+    await page.getByRole('button', { name: 'Reactivar cuenta' }).click()
+    await expect(page.getByRole('dialog', { name: 'Confirmar reactivación' })).toBeVisible()
+    const reactivateStep = await waitForStepAfter(lastTotpStep)
+    lastTotpStep = reactivateStep
+    await page.getByLabel('Código de autenticación').fill(currentTotp(secret!, reactivateStep - Math.floor(Date.now() / 30_000)))
+    const reactivationResponse = page.waitForResponse((response) => response.url().includes('/management/users/') && response.request().method() === 'PATCH')
+    await page.getByRole('button', { name: 'Confirmar cambio' }).click()
+    expect((await reactivationResponse).status()).toBe(200)
+    reactivated = true
+  } finally {
+    if (!reactivated) await restoreCollaborator(page, suspendedUserId, lastTotpStep)
+  }
 
   let failUsersOnce = true
   await page.route('**/api/v1/admin/management/users**', async (route) => {

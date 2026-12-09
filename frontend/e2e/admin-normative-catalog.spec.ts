@@ -56,7 +56,6 @@ test('Admin ve el catálogo normativo persistido después de navegar y refrescar
       catalogResponses.push(response.status())
     }
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/admin/normative-catalog', async (route) => {
     if (failFirstCatalogLoad && route.request().method() === 'GET') {
       failFirstCatalogLoad = false

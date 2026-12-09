@@ -63,7 +63,6 @@ test('Admin dashboard loads real aggregate metrics and recovers from a temporary
       statuses.push(response.status())
     }
   })
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/admin/dashboard-metrics', async (route) => {
     if (failFirstRead && route.request().method() === 'GET') {
       failFirstRead = false

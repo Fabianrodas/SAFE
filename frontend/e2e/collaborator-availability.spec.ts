@@ -8,7 +8,6 @@ test('weekly availability persists, rejects overlap in the editor, and survives 
   const pageErrors: string[] = []
   const writes: number[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   page.on('response', (response) => {
     if (
       response.url().includes('/api/v1/collaborators/me/profile') &&

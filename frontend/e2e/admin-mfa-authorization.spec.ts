@@ -47,7 +47,6 @@ test('Admin sin MFA queda limitado al enrolamiento y luego entra con permiso', a
 
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
   await page.goto('/login')
   await page.getByLabel('Correo electrónico').fill(email!)

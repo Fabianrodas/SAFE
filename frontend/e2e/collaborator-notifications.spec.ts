@@ -10,7 +10,6 @@ test('collaborator notification settings and inbox persist through API and refre
   const pageErrors: string[] = []
   let failPreferenceReadsUntilRetry = true
   page.on('pageerror', (error) => pageErrors.push(error.message))
-  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/api/v1/collaborators/me/notification-preferences', async (route) => {
     if (route.request().method() === 'GET' && failPreferenceReadsUntilRetry) {
       await route.fulfill({
