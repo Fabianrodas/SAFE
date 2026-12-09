@@ -1,24 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
-import {
-  getCompanyDiagnostic,
-  getCompanyFinancialIndicators,
-  getCompanyFinancialIndicatorHistory,
-  getCompanyFinancialRecordComparison,
-  getMyFinancialRecords,
-  type CompanyDiagnostic,
-  type FinancialDraftRecord,
-  type FinancialIndicatorComparison,
-  type FinancialIndicatorHistoryRecord,
-  type PersistedFinancialIndicator,
-} from '@/api/public'
+import { getCompanyFinancialRecordComparison } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { useIndicadoresPrincipales } from './useIndicadoresPrincipales'
 import type { FactorIndicador } from '@/portal/types'
 import { calcularIndicadores } from '@/portal/financiero/calculo'
 import { formatPeriodo } from '@/portal/financiero/formato'
-import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
 import { vigentesPorPeriodo } from '@/portal/financiero/viz-model'
 import { BulletIndicator, SmallMultiples } from '@/portal/viz'
 import { SeverityIcon } from '@/portal/components/SeverityIcon'
@@ -26,6 +14,7 @@ import { Card } from '@/portal/components/Card'
 import { SaludFinancieraCard } from './SaludFinancieraCard'
 import { indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroDe, umbralesDe, unidadViz } from './viz-model'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
+import { cargarDiagnostico, cargarHistorialIndicadores, cargarIndicadores, cargarRegistrosIndicadores, useConsultaIndicadores } from './useConsultaIndicadores'
 
 const ESPECIALIDAD_POR_FACTOR: Record<FactorIndicador, string> = {
   LIQUIDEZ: 'Contador',
@@ -46,72 +35,13 @@ export function IndicadoresScreen() {
   } = usePortalData()
   const { codigos: codigosPrincipales } = useIndicadoresPrincipales()
 
-  const [registrosPersistidos, setRegistrosPersistidos] = useState<{
-    companyId: string
-    rows: ReturnType<typeof registroDesdeBorrador>[]
-  } | null>(null)
-  const [registrosApiError, setRegistrosApiError] = useState(false)
-  const [registrosRetry, setRegistrosRetry] = useState(0)
-  const [historyPersisted, setHistoryPersisted] = useState<{
-    companyId: string
-    rows: FinancialIndicatorHistoryRecord[]
-  } | null>(null)
-  const [historyApiError, setHistoryApiError] = useState(false)
-  const [historyRetry, setHistoryRetry] = useState(0)
-  useEffect(() => {
-    if (isReadOnlyTour) {
-      setRegistrosPersistidos(null)
-      setRegistrosApiError(false)
-      return
-    }
-    if (companyContextLoading || companyContextUnavailable) return
-    let cancelled = false
-    getMyFinancialRecords()
-      .then((rows: FinancialDraftRecord[]) => {
-        if (!cancelled) {
-          setRegistrosPersistidos({
-            companyId: empresaActiva.id,
-            rows: rows.map(registroDesdeBorrador),
-          })
-          setRegistrosApiError(false)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setRegistrosPersistidos(null)
-          setRegistrosApiError(true)
-        }
-      })
-    return () => { cancelled = true }
-  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, registrosRetry, isReadOnlyTour])
-
-  useEffect(() => {
-    if (isReadOnlyTour) {
-      setHistoryPersisted(null)
-      setHistoryApiError(false)
-      return
-    }
-    if (companyContextLoading || companyContextUnavailable) return
-    let cancelled = false
-    getCompanyFinancialIndicatorHistory(empresaActiva.id)
-      .then((rows) => {
-        if (!cancelled) {
-          setHistoryPersisted({ companyId: empresaActiva.id, rows })
-          setHistoryApiError(false)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setHistoryPersisted(null)
-          setHistoryApiError(true)
-        }
-      })
-    return () => { cancelled = true }
-  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable, historyRetry, isReadOnlyTour])
-
-  const registros = registrosPersistidos?.companyId === empresaActiva.id
-    ? registrosPersistidos.rows
-    : registrosFinancieros[empresaActiva.id] ?? []
+  const empresaId = empresaActiva.id
+  const empresaHabilitada = !isReadOnlyTour && !companyContextLoading && !companyContextUnavailable
+  const consultaRegistros = useConsultaIndicadores(empresaHabilitada, cargarRegistrosIndicadores, empresaId)
+  const consultaHistorial = useConsultaIndicadores(
+    empresaHabilitada, cargarHistorialIndicadores, empresaId,
+  )
+  const registros = consultaRegistros.datos ?? registrosFinancieros[empresaId] ?? []
   const elegibles = vigentesPorPeriodo(registros)
 
   const [periodoId, setPeriodoId] = useState(elegibles[0]?.id ?? '')
@@ -119,91 +49,29 @@ export function IndicadoresScreen() {
   const anterior = registro
     ? vigentesPorPeriodo(registros).find((r) => r.periodo < registro.periodo)
     : undefined
-  const [indicadoresPersistidos, setIndicadoresPersistidos] = useState<{
-    recordId: string
-    rows: PersistedFinancialIndicator[]
-  } | null>(null)
-  const [indicadoresApiErrorRecordId, setIndicadoresApiErrorRecordId] = useState<string | null>(null)
-  const [indicadoresRetry, setIndicadoresRetry] = useState(0)
-  const [comparacionPersistida, setComparacionPersistida] = useState<{
-    key: string
-    value: FinancialIndicatorComparison
-  } | null>(null)
-  const [comparisonApiError, setComparisonApiError] = useState(false)
-  const [comparisonRetry, setComparisonRetry] = useState(0)
-
-  const selectedRecordId = registro?.id
-  useEffect(() => {
-    if (isReadOnlyTour || !selectedRecordId || !/^[0-9a-f-]{36}$/i.test(selectedRecordId)) {
-      setIndicadoresPersistidos(null)
-      setIndicadoresApiErrorRecordId(null)
-      return
-    }
-    let cancelled = false
-    getCompanyFinancialIndicators(empresaActiva.id, selectedRecordId)
-      .then((rows) => {
-        if (!cancelled) {
-          setIndicadoresApiErrorRecordId(null)
-          setIndicadoresPersistidos({ recordId: selectedRecordId, rows })
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setIndicadoresApiErrorRecordId(selectedRecordId)
-      })
-    return () => { cancelled = true }
-  }, [empresaActiva.id, selectedRecordId, indicadoresRetry, isReadOnlyTour])
-
-  const previousRecordId = anterior?.id
-  const comparisonKey = previousRecordId && selectedRecordId
-    ? `${empresaActiva.id}:${previousRecordId}:${selectedRecordId}`
-    : ''
-  useEffect(() => {
-    if (isReadOnlyTour || !previousRecordId || !selectedRecordId || previousRecordId === selectedRecordId) {
-      setComparacionPersistida(null)
-      setComparisonApiError(false)
-      return
-    }
-    let cancelled = false
-    getCompanyFinancialRecordComparison(empresaActiva.id, previousRecordId, selectedRecordId)
-      .then((value) => {
-        if (!cancelled) {
-          setComparacionPersistida({ key: comparisonKey, value })
-          setComparisonApiError(false)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setComparisonApiError(true)
-      })
-    return () => { cancelled = true }
-  }, [empresaActiva.id, previousRecordId, selectedRecordId, comparisonKey, comparisonRetry, isReadOnlyTour])
-
-  const [diagnostico, setDiagnostico] = useState<{ companyId: string; value: CompanyDiagnostic } | null>(null)
-  const [diagnosticoError, setDiagnosticoError] = useState(false)
-  const [diagnosticoRetry, setDiagnosticoRetry] = useState(0)
-  const hayRegistro = Boolean(selectedRecordId)
-  useEffect(() => {
-    if (isReadOnlyTour || !hayRegistro || companyContextLoading || companyContextUnavailable) return
-    let cancelled = false
-    getCompanyDiagnostic(empresaActiva.id)
-      .then((value) => {
-        if (!cancelled) {
-          setDiagnostico({ companyId: empresaActiva.id, value })
-          setDiagnosticoError(false)
-        }
-      })
-      .catch(() => { if (!cancelled) setDiagnosticoError(true) })
-    return () => { cancelled = true }
-  }, [empresaActiva.id, isReadOnlyTour, hayRegistro, companyContextLoading, companyContextUnavailable, diagnosticoRetry])
+  const registroId = registro?.id ?? ''
+  const anteriorId = anterior?.id ?? ''
+  const consultaIndicadores = useConsultaIndicadores(
+    empresaHabilitada && /^[0-9a-f-]{36}$/i.test(registroId),
+    cargarIndicadores, empresaId, registroId,
+  )
+  const consultaComparacion = useConsultaIndicadores(
+    empresaHabilitada && Boolean(anteriorId && registroId) && anteriorId !== registroId,
+    getCompanyFinancialRecordComparison, empresaId, anteriorId, registroId,
+  )
+  const consultaDiagnostico = useConsultaIndicadores(
+    empresaHabilitada && Boolean(registroId), cargarDiagnostico, empresaId,
+  )
 
   if (!registro) {
     return (
       <section className="flex flex-col gap-4">
         <div>
           <h1 className="text-[28px] font-bold leading-tight">Indicadores financieros</h1>
-          {registrosApiError ? (
+          {consultaRegistros.error ? (
             <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-brand/40 bg-amber-brand/10 p-3 text-sm text-ink-900">
               <span>No pudimos cargar los periodos financieros.</span>
-              <button type="button" onClick={() => setRegistrosRetry((attempt) => attempt + 1)} className="font-semibold underline">
+              <button type="button" onClick={() => consultaRegistros.reintentar()} className="font-semibold underline">
                 Reintentar
               </button>
             </div>
@@ -225,7 +93,7 @@ export function IndicadoresScreen() {
   }
 
   const indicadoresLocales = calcularIndicadores(registro)
-  const persistedRows = indicadoresPersistidos?.recordId === registro.id ? indicadoresPersistidos.rows : null
+  const persistedRows = consultaIndicadores.datos
   const indicadoresTour = isReadOnlyTour
     ? indicadoresLocales
     : indicadoresLocales.map((item) => ({
@@ -244,17 +112,16 @@ export function IndicadoresScreen() {
     .filter((i): i is NonNullable<typeof i> => Boolean(i))
 
   const filaPersistida = (codigo: string) => persistedRows?.find((row) => row.codigo === codigo)
-  const comparacion = comparacionPersistida?.key === comparisonKey ? comparacionPersistida.value : null
+  const comparacion = consultaComparacion.datos
   const valorAnterior = (codigo: string): number | null => {
     const fila = comparacion?.indicadores.find((row) => row.codigo === codigo)
     return fila?.comparable ? numeroDe(fila.a.valor) : null
   }
   const diagnosticoVisible = isReadOnlyTour
     ? tourData?.diagnosticoDeIndicadores(empresaActiva.id, registro.periodo, indicadores) ?? null
-    : diagnostico?.companyId === empresaActiva.id ? diagnostico.value : null
-  const historial = historyPersisted?.companyId === empresaActiva.id
-    ? [...historyPersisted.rows].filter((r) => r.estado === 'VIGENTE').sort((x, y) => x.periodo.localeCompare(y.periodo))
-    : []
+    : consultaDiagnostico.datos
+  const historial = (consultaHistorial.datos ?? [])
+    .filter((r) => r.estado === 'VIGENTE').sort((x, y) => x.periodo.localeCompare(y.periodo))
   const periodosHistorial = historial.map((r) => r.periodo)
   const rojos = indicadores.filter((i) => i.semaforo === 'ROJO')
   const amarillos = indicadores.filter((i) => i.semaforo === 'AMARILLO').slice(0, 3)
@@ -299,24 +166,24 @@ export function IndicadoresScreen() {
         </div>
       </div>
 
-      {(registrosApiError || historyApiError || comparisonApiError || indicadoresApiErrorRecordId === registro.id) && (
+      {(consultaRegistros.error || consultaHistorial.error || consultaComparacion.error || consultaIndicadores.error) && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-brand/40 bg-amber-brand/10 p-3 text-sm text-ink-900">
-          <span>{registrosApiError
+          <span>{consultaRegistros.error
             ? 'No pudimos cargar los registros guardados. La vista local es provisional.'
-            : historyApiError
+            : consultaHistorial.error
               ? 'No pudimos cargar el historial de indicadores guardados.'
-              : comparisonApiError
+              : consultaComparacion.error
                 ? 'No pudimos cargar la variación histórica guardada.'
                 : 'No pudimos verificar los indicadores guardados. Los valores visibles son una vista provisional.'}</span>
           <button
             type="button"
-            onClick={() => registrosApiError
-              ? setRegistrosRetry((attempt) => attempt + 1)
-              : historyApiError
-                ? setHistoryRetry((attempt) => attempt + 1)
-                : comparisonApiError
-                  ? setComparisonRetry((attempt) => attempt + 1)
-                  : setIndicadoresRetry((attempt) => attempt + 1)}
+            onClick={() => consultaRegistros.error
+              ? consultaRegistros.reintentar()
+              : consultaHistorial.error
+                ? consultaHistorial.reintentar()
+                : consultaComparacion.error
+                  ? consultaComparacion.reintentar()
+                  : consultaIndicadores.reintentar()}
             className="font-semibold underline"
           >
             Reintentar
@@ -326,9 +193,9 @@ export function IndicadoresScreen() {
 
       <SaludFinancieraCard
         diagnostico={diagnosticoVisible}
-        cargando={!isReadOnlyTour && diagnosticoVisible === null && !diagnosticoError}
-        error={!isReadOnlyTour && diagnosticoError}
-        onReintentar={() => setDiagnosticoRetry((attempt) => attempt + 1)}
+        cargando={!isReadOnlyTour && diagnosticoVisible === null && !consultaDiagnostico.error}
+        error={!isReadOnlyTour && consultaDiagnostico.error}
+        onReintentar={() => consultaDiagnostico.reintentar()}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -391,7 +258,7 @@ export function IndicadoresScreen() {
         </div>
         {isReadOnlyTour ? (
           <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-[13px] text-ink-500">El historial guardado no está disponible en el modo demostración.</p>
-        ) : historyPersisted?.companyId !== empresaActiva.id && !historyApiError ? (
+        ) : consultaHistorial.cargando ? (
           <p role="status" className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-[13px] text-ink-500">Cargando historial…</p>
         ) : (
           <SmallMultiples
