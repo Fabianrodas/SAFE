@@ -45,6 +45,14 @@ test('renovación reintenta con la misma clave y el historial muestra el estado 
         { codigo: 'ESENCIAL', nombre: 'Plan Esencial', descripcion: null, precio_mensual: '29.00', moneda: 'USD', dias_prueba: 7, nivel_soporte: null, destacado: false, limits: {}, modules: [] },
       ] })
     }
+    if (path === '/api/v1/companies/company-1/financial-usage') {
+      return route.fulfill({ json: { registros: 2, vigentes: 1 } })
+    }
+    if (path === '/api/v1/companies/company-1/simulations') {
+      return route.fulfill({
+        status: 403, json: { error: { code: 'SIMULATION_MODULE_FORBIDDEN', message: 'Sin acceso al simulador.' } },
+      })
+    }
     if (path === '/api/v1/me/subscription') return route.fulfill({ json: subscription })
     if (path === '/api/v1/me/payment-methods') {
       return route.fulfill({ json: [{ id: 'method-1', tipo: 'Tarjeta de crédito', marca: 'Visa', ultimos_cuatro: '4242', mes_expiracion: 12, anio_expiracion: 2032, predeterminado: true, estado: 'ACTIVO' }] })
@@ -65,9 +73,9 @@ test('renovación reintenta con la misma clave y el historial muestra el estado 
   await page.goto('/app/plan')
   await expect(page.getByRole('heading', { name: 'Renueva tu plan' })).toBeVisible()
   await page.getByRole('button', { name: 'Solicitar renovación' }).click()
-  await expect(page.getByRole('alert')).toContainText('Intenta nuevamente')
+  await expect(page.getByRole('alert').filter({ hasText: 'Intenta nuevamente' })).toBeVisible()
   await page.getByRole('button', { name: 'Solicitar renovación' }).click()
-  await expect(page.getByRole('status')).toContainText('registrado como pendiente')
+  await expect(page.getByRole('status').filter({ hasText: 'registrado como pendiente' })).toBeVisible()
   expect(idempotencyKeys).toHaveLength(2)
   expect(idempotencyKeys[0]).toBeTruthy()
   expect(idempotencyKeys[1]).toBe(idempotencyKeys[0])
@@ -77,4 +85,47 @@ test('renovación reintenta con la misma clave y el historial muestra el estado 
   await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: /29 sep 2026.*Pendiente.*\$29/ })).toBeVisible()
   expect(runtimeErrors).toEqual([])
+})
+
+test('muestra los conteos financieros reales de la empresa en Plan', async ({ page }) => {
+  const email = process.env.SAFE_E2E_COMPANY_EMAIL
+  const password = process.env.SAFE_E2E_COMPANY_PASSWORD
+  test.skip(!email || !password, 'Requiere los datos temporales del runner de navegador')
+
+  await page.goto('/login')
+  await page.locator('#login-email').fill(email!)
+  await page.locator('#login-password').fill(password!)
+  await page.getByRole('button', { name: 'Ingresar' }).click()
+  await expect(page).toHaveURL(/\/app\/dashboard/)
+
+  const usageRequest = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith('/financial-usage'),
+  )
+  await page.goto('/app/plan')
+  const usageResponse = await usageRequest
+  expect(usageResponse.status()).toBe(200)
+  const usage = await usageResponse.json() as { registros: number; vigentes: number }
+  expect(usage.registros).toBeGreaterThan(0)
+  expect(usage.vigentes).toBeGreaterThan(0)
+  await expect(page.getByText('Registros financieros guardados', { exact: true })
+    .locator('..').getByText(String(usage.registros), { exact: true })).toBeVisible()
+  await expect(page.getByText('Cierres financieros vigentes', { exact: true })
+    .locator('..').getByText(String(usage.vigentes), { exact: true })).toBeVisible()
+
+  await page.route('**/api/v1/auth/logout', (route) => route.fulfill({
+    status: 503,
+    json: { error: { code: 'TEMPORARY_FAILURE', message: 'Intenta nuevamente.' } },
+  }), { times: 1 })
+  await page.getByRole('button', { name: /^Menú de cuenta de/ }).click()
+  await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click()
+  await expect(page.getByRole('alert')).toContainText('No pudimos confirmar el cierre de sesión')
+  await expect(page.getByRole('heading', { name: 'Mi plan' })).toHaveCount(0)
+
+  const logout = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/auth/logout') && response.status() === 204,
+  )
+  await page.getByRole('button', { name: 'Reintentar cierre de sesión' }).click()
+  await logout
+  await expect(page).toHaveURL(new URL('/', page.url()).toString())
+  expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401)
 })

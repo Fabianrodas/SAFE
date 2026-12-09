@@ -121,8 +121,9 @@ test('Admin operational audit resolves an incident and displays derived security
 
   operationStatuses.length = 0
   const initialOperations = page.waitForResponse(
-    (response) => response.url().includes('/api/v1/admin/operations-audit')
-      && response.request().method() === 'GET',
+    (response) => new URL(response.url()).pathname === '/api/v1/admin/operations-audit'
+      && response.request().method() === 'GET'
+      && response.status() === 503,
   )
   await page.goto('/app/admin/incidencias-auditoria')
   expect((await initialOperations).status()).toBe(503)
@@ -156,6 +157,13 @@ test('Admin operational audit resolves an incident and displays derived security
   expect((await resolution).status()).toBe(200)
   expect((await refreshedOperations).status()).toBe(200)
   await expect(page.getByRole('row').filter({ hasText: incidentCode! })).toContainText(/resuelta/i)
+
+  await page.goto(`/app/admin/incidencias-auditoria?incidencia=${encodeURIComponent(incidentCode!)}`)
+  const linkedDrawer = page.getByRole('dialog', { name: incidentCode! })
+  await expect(linkedDrawer).toBeVisible()
+  await linkedDrawer.getByRole('button', { name: 'Cerrar panel' }).click()
+  await expect(linkedDrawer).toHaveCount(0)
+  await expect(page).toHaveURL(/\/incidencias-auditoria$/)
 
   const securityPage = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/admin/security-alerts')

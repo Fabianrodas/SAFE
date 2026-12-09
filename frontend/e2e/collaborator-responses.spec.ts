@@ -1,9 +1,23 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const email = process.env.SAFE_E2E_COLLABORATOR_EMAIL
 const password = process.env.SAFE_E2E_COLLABORATOR_PASSWORD
 const acceptedRequestId = process.env.SAFE_E2E_ACCEPT_REQUEST_ID
 const rejectedRequestId = process.env.SAFE_E2E_REJECT_REQUEST_ID
+
+async function findPendingSlot(page: Page, time: string) {
+  const pending = page.getByRole('region', { name: /^Solicitudes pendientes/ })
+  await expect(pending.locator('article').first()).toBeVisible()
+  const slot = pending.locator('article').filter({ hasText: time })
+  const next = pending.getByRole('button', { name: 'Ir a la página siguiente' })
+
+  if ((await slot.count()) === 0 && (await next.count()) !== 0 && await next.isEnabled()) {
+    await next.click()
+  }
+
+  await expect(slot).toHaveCount(1)
+  return slot
+}
 
 test('accept and reject persist through the API with recoverable errors and one refund', async ({ page }) => {
   test.skip(
@@ -74,8 +88,7 @@ test('accept and reject persist through the API with recoverable errors and one 
   }
 
   await page.goto('/app/solicitudes')
-  const acceptedCard = page.locator('article').filter({ hasText: '09:00' })
-  await expect(acceptedCard).toHaveCount(1)
+  const acceptedCard = await findPendingSlot(page, '09:00')
   await acceptedCard.getByRole('button', { name: 'Aceptar solicitud' }).click()
   const acceptDialog = page.getByRole('dialog', { name: 'Aceptar solicitud' })
   await expect(acceptDialog).toContainText('09:00')
@@ -98,9 +111,7 @@ test('accept and reject persist through the API with recoverable errors and one 
   await expect(page.getByRole('dialog').getByText('contacto@acme.example')).toBeVisible()
 
   await page.goto('/app/solicitudes')
-  const pendingList = page.getByRole('region', { name: 'Solicitudes pendientes' })
-  const rejectedCard = pendingList.locator('article').filter({ hasText: '10:00' })
-  await expect(rejectedCard).toHaveCount(1)
+  const rejectedCard = await findPendingSlot(page, '10:00')
   await rejectedCard.getByRole('button', { name: 'Rechazar solicitud' }).click()
   const rejectDialog = page.getByRole('dialog', { name: 'Rechazar solicitud' })
   const reason = 'No puedo atender durante ese horario.'
