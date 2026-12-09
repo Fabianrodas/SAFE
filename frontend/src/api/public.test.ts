@@ -117,6 +117,12 @@ import {
 
 afterEach(() => vi.unstubAllGlobals())
 
+function requestAt(fetchMock: ReturnType<typeof vi.fn>, index: number): Request {
+  const request = fetchMock.mock.calls[index]?.[0]
+  expect(request).toBeInstanceOf(Request)
+  return request as Request
+}
+
 describe('company dashboard OpenAPI facade', () => {
   afterEach(() => vi.restoreAllMocks())
 
@@ -1360,7 +1366,9 @@ describe('subscription payments API', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(getMyPayments()).resolves.toEqual(rows)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/payments', { credentials: 'include' })
+    const request = requestAt(fetchMock, 0)
+    expect(new URL(request.url).pathname).toBe('/api/v1/me/payments')
+    expect(request.method).toBe('GET')
   })
 
   it('posts checkout with CSRF and a stable idempotency key', async () => {
@@ -1372,17 +1380,12 @@ describe('subscription payments API', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(createCheckoutIntent('ESENCIAL', 'same-key-on-retry')).resolves.toEqual(payment)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/me/subscription/checkout-intents', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-CSRF-Token': 'csrf-payment',
-        'Idempotency-Key': 'same-key-on-retry',
-      },
-      credentials: 'include',
-      body: JSON.stringify({ plan_code: 'ESENCIAL' }),
-    })
+    const request = requestAt(fetchMock, 1)
+    expect(new URL(request.url).pathname).toBe('/api/v1/me/subscription/checkout-intents')
+    expect(request.method).toBe('POST')
+    expect(request.headers.get('X-CSRF-Token')).toBe('csrf-payment')
+    expect(request.headers.get('Idempotency-Key')).toBe('same-key-on-retry')
+    await expect(request.clone().json()).resolves.toEqual({ plan_code: 'ESENCIAL' })
   })
 
   it('accepts backend-configured plan codes for checkout and scheduled changes', async () => {
@@ -1396,12 +1399,12 @@ describe('subscription payments API', () => {
 
     await expect(createCheckoutIntent('ANALITICA', 'custom-plan-key')).resolves.toEqual({ id: 'payment-custom' })
     await expect(scheduleSubscriptionPlan('ANALITICA')).resolves.toEqual(subscription)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/me/subscription/checkout-intents', expect.objectContaining({
-      body: JSON.stringify({ plan_code: 'ANALITICA' }),
-    }))
-    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/me/subscription/change-plan', expect.objectContaining({
-      body: JSON.stringify({ plan_code: 'ANALITICA' }),
-    }))
+    const checkout = requestAt(fetchMock, 1)
+    expect(new URL(checkout.url).pathname).toBe('/api/v1/me/subscription/checkout-intents')
+    await expect(checkout.clone().json()).resolves.toEqual({ plan_code: 'ANALITICA' })
+    const changePlan = requestAt(fetchMock, 3)
+    expect(new URL(changePlan.url).pathname).toBe('/api/v1/me/subscription/change-plan')
+    await expect(changePlan.clone().json()).resolves.toEqual({ plan_code: 'ANALITICA' })
   })
 })
 
@@ -1660,7 +1663,9 @@ describe('public SAFE API client', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(getPublicPlans()).resolves.toEqual(plans)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/public/plans', { credentials: 'include' })
+    const request = requestAt(fetchMock, 0)
+    expect(new URL(request.url).pathname).toBe('/api/v1/public/plans')
+    expect(request.method).toBe('GET')
   })
 
   it('loads the current subscription from the authenticated backend endpoint', async () => {
@@ -1669,7 +1674,9 @@ describe('public SAFE API client', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(getMySubscription()).resolves.toEqual(subscription)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/subscription', { credentials: 'include' })
+    const request = requestAt(fetchMock, 0)
+    expect(new URL(request.url).pathname).toBe('/api/v1/me/subscription')
+    expect(request.method).toBe('GET')
   })
 
   it('obtains CSRF and deletes a scheduled subscription plan change', async () => {
@@ -1681,10 +1688,10 @@ describe('public SAFE API client', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(cancelScheduledSubscriptionPlan()).resolves.toEqual(subscription)
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/me/subscription/change-plan', expect.objectContaining({
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-plan' },
-    }))
+    const request = requestAt(fetchMock, 1)
+    expect(new URL(request.url).pathname).toBe('/api/v1/me/subscription/change-plan')
+    expect(request.method).toBe('DELETE')
+    expect(request.headers.get('X-CSRF-Token')).toBe('csrf-plan')
   })
 
   it('loads only safe payment-method metadata and maps it for the portal', async () => {
@@ -1699,7 +1706,9 @@ describe('public SAFE API client', () => {
       id: 'method-1', tipo: 'Tarjeta de crédito', marca: 'Visa', ultimosCuatro: '4242',
       mesExpiracion: 9, anioExpiracion: 2032, predeterminado: true, estado: 'ACTIVO',
     }])
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/me/payment-methods', { credentials: 'include' })
+    const request = requestAt(fetchMock, 0)
+    expect(new URL(request.url).pathname).toBe('/api/v1/me/payment-methods')
+    expect(request.method).toBe('GET')
   })
 
   it('obtains CSRF and sends card data only to the mock tokenization endpoint', async () => {
@@ -1715,12 +1724,14 @@ describe('public SAFE API client', () => {
 
     await expect(createPaymentMethod({ pan: '4242 4242 4242 4242', cvc: '123', month: 9, year: 2032 }))
       .resolves.toMatchObject([{ id: 'method-1', ultimosCuatro: '4242' }])
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/me/payment-methods', expect.objectContaining({
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-card' },
-      body: JSON.stringify({ pan: '4242424242424242', cvc: '123', mes_expiracion: 9, anio_expiracion: 2032, tipo: 'Tarjeta de crédito' }),
-    }))
-    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('token_proveedor')
+    const request = requestAt(fetchMock, 1)
+    expect(new URL(request.url).pathname).toBe('/api/v1/me/payment-methods')
+    expect(request.method).toBe('POST')
+    expect(request.headers.get('X-CSRF-Token')).toBe('csrf-card')
+    await expect(request.clone().json()).resolves.toEqual({
+      pan: '4242424242424242', cvc: '123', mes_expiracion: 9, anio_expiracion: 2032, tipo: 'Tarjeta de crédito',
+    })
+    expect(await request.clone().text()).not.toContain('token_proveedor')
   })
 
   it('loads server-owned onboarding catalogs through the generated API', async () => {

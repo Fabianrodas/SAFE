@@ -18,6 +18,7 @@ from app.modules.billing.payment_methods import (
     set_default_payment_method,
     update_payment_method_expiration,
 )
+from app.modules.billing.response_schemas import PaymentMethodResponse
 from app.modules.identity.sessions import AuthenticatedSession
 
 router = APIRouter(prefix="/me/payment-methods", tags=["payment-methods"])
@@ -50,7 +51,9 @@ def _require_mock_provider(request: Request) -> None:
         )
 
 
-@router.get("", summary="Consultar métodos de pago propios")
+@router.get(
+    "", response_model=list[PaymentMethodResponse], summary="Consultar métodos de pago propios"
+)
 async def get_payment_methods(uow: Uow, authenticated: CurrentSession) -> list[dict[str, object]]:
     return await list_payment_methods(uow.session, authenticated.user_id)
 
@@ -58,6 +61,7 @@ async def get_payment_methods(uow: Uow, authenticated: CurrentSession) -> list[d
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
+    response_model=list[PaymentMethodResponse],
     summary="Tokenizar y guardar un método de pago",
 )
 async def post_payment_method(
@@ -82,7 +86,11 @@ async def post_payment_method(
     return result
 
 
-@router.patch("/{method_id}/default", summary="Seleccionar método de pago predeterminado")
+@router.patch(
+    "/{method_id}/default",
+    response_model=list[PaymentMethodResponse],
+    summary="Seleccionar método de pago predeterminado",
+)
 async def patch_default_payment_method(
     method_id: UUID,
     request: Request,
@@ -96,7 +104,11 @@ async def patch_default_payment_method(
     return result
 
 
-@router.patch("/{method_id}/expiration", summary="Actualizar expiración del método de pago")
+@router.patch(
+    "/{method_id}/expiration",
+    response_model=list[PaymentMethodResponse],
+    summary="Actualizar expiración del método de pago",
+)
 async def patch_payment_method_expiration(
     method_id: UUID,
     payload: ExpirationRequest,
@@ -117,7 +129,9 @@ async def patch_payment_method_expiration(
     return result
 
 
-@router.delete("/{method_id}", summary="Eliminar un método de pago")
+@router.delete(
+    "/{method_id}", response_model=list[PaymentMethodResponse], summary="Eliminar un método de pago"
+)
 async def delete_owned_payment_method(
     method_id: UUID,
     request: Request,

@@ -6,6 +6,7 @@ import type { components, paths } from './generated/schema'
 import type { MarketplaceRescheduleProposalDto } from './marketplace'
 export { ApiRequestError } from './client'
 export * from './notifications'
+export * from './billing'
 export * from './marketplace'
 export {
   getCompanySimulation, getCompanySimulations, getSimulationScenario, getSimulationScenarios, runCompanySimulation,
@@ -533,100 +534,6 @@ export type CollaboratorProfilePatch = Partial<{
   estado_disponibilidad: 'DISPONIBLE' | 'NO_DISPONIBLE'
 }>
 
-export type PublicPlan = {
-  codigo: string
-  nombre: string
-  descripcion: string | null
-  precio_mensual: string
-  moneda: string
-  dias_prueba: number
-  nivel_soporte: string | null
-  destacado: boolean
-  limits: Record<string, number>
-  modules: string[]
-}
-
-export function getPublicPlans(): Promise<PublicPlan[]> {
-  return request<PublicPlan[]>('/public/plans')
-}
-
-export type MySubscription = {
-  estado: 'PRUEBA' | 'ACTIVA' | 'CANCELADA' | 'VENCIDA' | 'SUSPENDIDA' | 'PENDIENTE'
-  fecha_inicio: string
-  fecha_fin: string | null
-  proxima_renovacion: string | null
-  renovacion_automatica: boolean
-  fecha_cancelacion: string | null
-  plan: { codigo: PublicPlan['codigo']; nombre: string; precio_mensual: string; moneda: string; dias_prueba: number }
-  proximo_plan: { codigo: PublicPlan['codigo']; nombre: string; precio_mensual: string; moneda: string } | null
-  cambio_plan_efectivo_en: string | null
-  has_entitlements: boolean
-}
-
-export function getMySubscription(): Promise<MySubscription> {
-  return request<MySubscription>('/me/subscription')
-}
-
-async function subscriptionMutation<T>(
-  path: string,
-  method: 'POST' | 'PATCH' | 'DELETE',
-  body?: unknown,
-): Promise<T> {
-  const companyId = getTabCompanyId()
-  const csrfToken = await getCsrfToken()
-  return request<T>(path, {
-    method,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }, companyId)
-}
-
-export function setSubscriptionRenewal(enabled: boolean): Promise<MySubscription> {
-  return subscriptionMutation('/me/subscription/renewal', 'PATCH', { enabled })
-}
-
-export function cancelCurrentSubscription(reason?: string): Promise<MySubscription> {
-  return subscriptionMutation('/me/subscription/cancel', 'POST', { reason: reason?.trim() || null })
-}
-
-export function scheduleSubscriptionPlan(planCode: PublicPlan['codigo']): Promise<MySubscription> {
-  return subscriptionMutation('/me/subscription/change-plan', 'POST', { plan_code: planCode })
-}
-
-export function cancelScheduledSubscriptionPlan(): Promise<MySubscription> {
-  return subscriptionMutation('/me/subscription/change-plan', 'DELETE')
-}
-
-export type PaymentMethod = {
-  id: string
-  tipo: 'Tarjeta de crédito' | 'Tarjeta de débito'
-  marca: 'Visa' | 'Mastercard' | 'Tarjeta'
-  ultimosCuatro: string
-  mesExpiracion: number
-  anioExpiracion: number
-  predeterminado: boolean
-  estado: 'ACTIVO'
-}
-
-export type PaymentHistoryRecord = {
-  id: string
-  estado: 'APROBADO' | 'PENDIENTE' | 'RECHAZADO' | 'REEMBOLSADO'
-  monto: string
-  moneda: 'USD'
-  referencia: string
-  fecha_intento: string
-  fecha_confirmacion: string | null
-  plan_codigo: PublicPlan['codigo']
-  plan_nombre: string
-  proveedor: string
-  factura: string | null
-  mensaje: string | null
-}
-
-export function getMyPayments(): Promise<PaymentHistoryRecord[]> {
-  return request<PaymentHistoryRecord[]>('/me/payments')
-}
-
 export type TutorialCatalogItem = {
   id: string
   titulo: string
@@ -1113,107 +1020,6 @@ export async function confirmCompanyFinancialRecord(
       headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
     },
   )
-}
-
-export async function createCheckoutIntent(
-  planCode: PublicPlan['codigo'],
-  idempotencyKey: string,
-): Promise<PaymentHistoryRecord> {
-  const companyId = getTabCompanyId()
-  const csrfToken = await getCsrfToken()
-  return request<PaymentHistoryRecord>('/me/subscription/checkout-intents', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-      'Idempotency-Key': idempotencyKey,
-    },
-    body: JSON.stringify({ plan_code: planCode }),
-  }, companyId)
-}
-
-type PaymentMethodRecord = {
-  id: string
-  tipo: PaymentMethod['tipo']
-  marca: PaymentMethod['marca']
-  ultimos_cuatro: string
-  mes_expiracion: number
-  anio_expiracion: number
-  predeterminado: boolean
-  estado: 'ACTIVO'
-}
-
-function mapPaymentMethods(records: PaymentMethodRecord[]): PaymentMethod[] {
-  return records.map((method) => ({
-    id: method.id,
-    tipo: method.tipo,
-    marca: method.marca,
-    ultimosCuatro: method.ultimos_cuatro,
-    mesExpiracion: method.mes_expiracion,
-    anioExpiracion: method.anio_expiracion,
-    predeterminado: method.predeterminado,
-    estado: method.estado,
-  }))
-}
-
-const paymentMethodsRequests = createCompanyRequests<PaymentMethod[]>()
-
-export function getPaymentMethods(): Promise<PaymentMethod[]> {
-  const companyId = getTabCompanyId()
-  return paymentMethodsRequests.read(companyId, 'list', () =>
-    request<PaymentMethodRecord[]>('/me/payment-methods', undefined, companyId).then(mapPaymentMethods),
-  )
-}
-
-async function paymentMethodMutation(
-  path: string,
-  method: 'POST' | 'PATCH' | 'DELETE',
-  body?: unknown,
-): Promise<PaymentMethod[]> {
-  const companyId = getTabCompanyId()
-  const csrfToken = await getCsrfToken()
-  const records = await request<PaymentMethodRecord[]>(path, {
-    method,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }, companyId)
-  paymentMethodsRequests.invalidate(companyId)
-  return mapPaymentMethods(records)
-}
-
-export function createPaymentMethod(card: {
-  pan: string
-  cvc: string
-  month: number
-  year: number
-}): Promise<PaymentMethod[]> {
-  return paymentMethodMutation('/me/payment-methods', 'POST', {
-    pan: card.pan.replace(/\s+/g, ''),
-    cvc: card.cvc,
-    mes_expiracion: card.month,
-    anio_expiracion: card.year,
-    tipo: 'Tarjeta de crédito',
-  })
-}
-
-export function setDefaultPaymentMethod(id: string): Promise<PaymentMethod[]> {
-  return paymentMethodMutation(`/me/payment-methods/${encodeURIComponent(id)}/default`, 'PATCH')
-}
-
-export function updatePaymentMethodExpiration(
-  id: string,
-  month: number,
-  year: number,
-): Promise<PaymentMethod[]> {
-  return paymentMethodMutation(`/me/payment-methods/${encodeURIComponent(id)}/expiration`, 'PATCH', {
-    mes_expiracion: month,
-    anio_expiracion: year,
-  })
-}
-
-export function deletePaymentMethod(id: string): Promise<PaymentMethod[]> {
-  return paymentMethodMutation(`/me/payment-methods/${encodeURIComponent(id)}`, 'DELETE')
 }
 
 export type RegistrationRequest = {

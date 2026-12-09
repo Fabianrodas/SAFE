@@ -6057,6 +6057,20 @@ export interface components {
             /** Sector */
             sector: string | null;
         };
+        /** EntitlementsResponse */
+        EntitlementsResponse: {
+            /** Has Entitlements */
+            has_entitlements: boolean;
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Modules */
+            modules: string[];
+            plan: components["schemas"]["PlanSummaryResponse"] | null;
+            /** Subscription State */
+            subscription_state: string | null;
+        };
         /** ExpirationRequest */
         ExpirationRequest: {
             /** Anio Expiracion */
@@ -7208,12 +7222,93 @@ export interface components {
              */
             new_password: string;
         };
+        /** PaymentHistoryResponse */
+        PaymentHistoryResponse: {
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "PENDIENTE" | "APROBADO" | "RECHAZADO" | "REEMBOLSADO";
+            /** Factura */
+            factura: string | null;
+            /** Fecha Confirmacion */
+            fecha_confirmacion: string | null;
+            /**
+             * Fecha Intento
+             * Format: date-time
+             */
+            fecha_intento: string;
+            /** Id */
+            id: string;
+            /** Mensaje */
+            mensaje: string | null;
+            /** Moneda */
+            moneda: string;
+            /** Monto */
+            monto: string;
+            /** Plan Codigo */
+            plan_codigo: string;
+            /** Plan Nombre */
+            plan_nombre: string;
+            /** Proveedor */
+            proveedor: string;
+            /** Referencia */
+            referencia: string;
+        };
+        /** PaymentMethodResponse */
+        PaymentMethodResponse: {
+            /** Anio Expiracion */
+            anio_expiracion: number;
+            /**
+             * Estado
+             * @constant
+             */
+            estado: "ACTIVO";
+            /** Id */
+            id: string;
+            /**
+             * Marca
+             * @enum {string}
+             */
+            marca: "Visa" | "Mastercard" | "Tarjeta";
+            /** Mes Expiracion */
+            mes_expiracion: number;
+            /** Predeterminado */
+            predeterminado: boolean;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "Tarjeta de crédito" | "Tarjeta de débito";
+            /** Ultimos Cuatro */
+            ultimos_cuatro: string | null;
+        };
+        /** PaymentWebhookResponse */
+        PaymentWebhookResponse: {
+            /** Accepted */
+            accepted: boolean;
+            /** Duplicate */
+            duplicate: boolean;
+        };
         /** PersonTypeOption */
         PersonTypeOption: {
             /** Codigo */
             codigo: string;
             /** Nombre */
             nombre: string;
+        };
+        /** PlanSummaryResponse */
+        PlanSummaryResponse: {
+            /** Codigo */
+            codigo: string;
+            /** Dias Prueba */
+            dias_prueba: number;
+            /** Moneda */
+            moneda: string;
+            /** Nombre */
+            nombre: string;
+            /** Precio Mensual */
+            precio_mensual: string;
         };
         /** PreferencesPatchRequest */
         PreferencesPatchRequest: {
@@ -7326,6 +7421,31 @@ export interface components {
              * Format: uuid
              */
             solicitud_id: string;
+        };
+        /** PublicPlanResponse */
+        PublicPlanResponse: {
+            /** Codigo */
+            codigo: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Destacado */
+            destacado: boolean;
+            /** Dias Prueba */
+            dias_prueba: number;
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Modules */
+            modules: string[];
+            /** Moneda */
+            moneda: string;
+            /** Nivel Soporte */
+            nivel_soporte: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Precio Mensual */
+            precio_mensual: string;
         };
         /** ReadinessResponse */
         ReadinessResponse: {
@@ -7876,6 +7996,30 @@ export interface components {
             /** Nombre */
             nombre: string;
         };
+        /** SubscriptionResponse */
+        SubscriptionResponse: {
+            /** Cambio Plan Efectivo En */
+            cambio_plan_efectivo_en: string | null;
+            /** Estado */
+            estado: string;
+            /** Fecha Cancelacion */
+            fecha_cancelacion: string | null;
+            /** Fecha Fin */
+            fecha_fin: string | null;
+            /**
+             * Fecha Inicio
+             * Format: date
+             */
+            fecha_inicio: string;
+            /** Has Entitlements */
+            has_entitlements: boolean;
+            plan: components["schemas"]["PlanSummaryResponse"];
+            /** Proxima Renovacion */
+            proxima_renovacion: string | null;
+            proximo_plan: components["schemas"]["UpcomingPlanResponse"] | null;
+            /** Renovacion Automatica */
+            renovacion_automatica: boolean;
+        };
         /** TaxpayerTypeOption */
         TaxpayerTypeOption: {
             /** Codigo */
@@ -7921,6 +8065,17 @@ export interface components {
             url_miniatura: string | null;
             /** Url Video */
             url_video: string | null;
+        };
+        /** UpcomingPlanResponse */
+        UpcomingPlanResponse: {
+            /** Codigo */
+            codigo: string;
+            /** Moneda */
+            moneda: string;
+            /** Nombre */
+            nombre: string;
+            /** Precio Mensual */
+            precio_mensual: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -13315,9 +13470,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["EntitlementsResponse"];
                 };
             };
         };
@@ -13436,9 +13589,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PaymentMethodResponse"][];
                 };
             };
         };
@@ -13462,9 +13613,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PaymentMethodResponse"][];
                 };
             };
             /** @description Validation Error */
@@ -13495,9 +13644,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PaymentMethodResponse"][];
                 };
             };
             /** @description Validation Error */
@@ -13528,9 +13675,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PaymentMethodResponse"][];
                 };
             };
             /** @description Validation Error */
@@ -13565,9 +13710,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PaymentMethodResponse"][];
                 };
             };
             /** @description Validation Error */
@@ -13596,9 +13739,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PaymentHistoryResponse"][];
                 };
             };
         };
@@ -13618,9 +13759,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SubscriptionResponse"];
                 };
             };
         };
@@ -13644,9 +13783,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SubscriptionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13679,9 +13816,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SubscriptionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13710,9 +13845,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SubscriptionResponse"];
                 };
             };
         };
@@ -13738,9 +13871,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PaymentHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13773,9 +13904,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SubscriptionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13973,9 +14102,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PublicPlanResponse"][];
                 };
             };
         };
@@ -14090,9 +14217,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: boolean;
-                    };
+                    "application/json": components["schemas"]["PaymentWebhookResponse"];
                 };
             };
             /** @description Validation Error */

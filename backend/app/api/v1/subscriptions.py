@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.billing.response_schemas import SubscriptionResponse
 from app.modules.billing.subscriptions import (
     cancel_scheduled_plan_change,
     cancel_subscription,
@@ -38,14 +39,16 @@ class ChangePlanRequest(BaseModel):
     plan_code: str = Field(min_length=2, max_length=50)
 
 
-@router.get("", summary="Consultar la suscripción actual")
+@router.get("", response_model=SubscriptionResponse, summary="Consultar la suscripción actual")
 async def get_my_subscription(uow: Uow, authenticated: CurrentSession) -> dict[str, object]:
     result = await subscription_view(uow.session, authenticated.user_id)
     await uow.commit()
     return result
 
 
-@router.patch("/renewal", summary="Configurar renovación automática")
+@router.patch(
+    "/renewal", response_model=SubscriptionResponse, summary="Configurar renovación automática"
+)
 async def patch_renewal(
     payload: RenewalRequest,
     uow: Uow,
@@ -57,7 +60,9 @@ async def patch_renewal(
     return result
 
 
-@router.post("/cancel", summary="Cancelar al final del periodo vigente")
+@router.post(
+    "/cancel", response_model=SubscriptionResponse, summary="Cancelar al final del periodo vigente"
+)
 async def post_cancel_subscription(
     payload: CancelSubscriptionRequest,
     uow: Uow,
@@ -69,7 +74,11 @@ async def post_cancel_subscription(
     return result
 
 
-@router.post("/change-plan", summary="Programar un cambio para el siguiente ciclo")
+@router.post(
+    "/change-plan",
+    response_model=SubscriptionResponse,
+    summary="Programar un cambio para el siguiente ciclo",
+)
 async def post_change_plan(
     payload: ChangePlanRequest,
     uow: Uow,
@@ -81,7 +90,11 @@ async def post_change_plan(
     return result
 
 
-@router.delete("/change-plan", summary="Deshacer el cambio de plan programado")
+@router.delete(
+    "/change-plan",
+    response_model=SubscriptionResponse,
+    summary="Deshacer el cambio de plan programado",
+)
 async def delete_scheduled_plan_change(
     uow: Uow,
     authenticated: CurrentSession,

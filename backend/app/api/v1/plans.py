@@ -8,6 +8,7 @@ from sqlalchemy import text
 from app.api.v1.auth import require_current_session
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.billing.entitlements import get_entitlements
+from app.modules.billing.response_schemas import EntitlementsResponse, PublicPlanResponse
 from app.modules.identity.sessions import AuthenticatedSession
 
 router = APIRouter(tags=["plans"])
@@ -15,7 +16,9 @@ Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
 CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
 
 
-@router.get("/public/plans", summary="Consultar planes disponibles")
+@router.get(
+    "/public/plans", response_model=list[PublicPlanResponse], summary="Consultar planes disponibles"
+)
 async def public_plans(uow: Uow) -> list[dict[str, object]]:
     plans = (
         (
@@ -72,6 +75,10 @@ async def public_plans(uow: Uow) -> list[dict[str, object]]:
     return result
 
 
-@router.get("/me/entitlements", summary="Consultar permisos del plan vigente")
+@router.get(
+    "/me/entitlements",
+    response_model=EntitlementsResponse,
+    summary="Consultar permisos del plan vigente",
+)
 async def my_entitlements(uow: Uow, authenticated: CurrentSession) -> dict[str, object]:
     return await get_entitlements(uow.session, authenticated.user_id)

@@ -8824,6 +8824,58 @@
         "title": "EconomicActivityOption",
         "type": "object"
       },
+      "EntitlementsResponse": {
+        "properties": {
+          "has_entitlements": {
+            "title": "Has Entitlements",
+            "type": "boolean"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSummaryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subscription_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscription State"
+          }
+        },
+        "required": [
+          "has_entitlements",
+          "subscription_state",
+          "plan",
+          "modules",
+          "limits"
+        ],
+        "title": "EntitlementsResponse",
+        "type": "object"
+      },
       "ExpirationRequest": {
         "additionalProperties": false,
         "properties": {
@@ -11823,6 +11875,186 @@
         "title": "PasswordChangeRequest",
         "type": "object"
       },
+      "PaymentHistoryResponse": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "PENDIENTE",
+              "APROBADO",
+              "RECHAZADO",
+              "REEMBOLSADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "factura": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Factura"
+          },
+          "fecha_confirmacion": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Confirmacion"
+          },
+          "fecha_intento": {
+            "format": "date-time",
+            "title": "Fecha Intento",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensaje"
+          },
+          "moneda": {
+            "title": "Moneda",
+            "type": "string"
+          },
+          "monto": {
+            "title": "Monto",
+            "type": "string"
+          },
+          "plan_codigo": {
+            "title": "Plan Codigo",
+            "type": "string"
+          },
+          "plan_nombre": {
+            "title": "Plan Nombre",
+            "type": "string"
+          },
+          "proveedor": {
+            "title": "Proveedor",
+            "type": "string"
+          },
+          "referencia": {
+            "title": "Referencia",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "estado",
+          "monto",
+          "moneda",
+          "referencia",
+          "fecha_intento",
+          "fecha_confirmacion",
+          "plan_codigo",
+          "plan_nombre",
+          "proveedor",
+          "factura",
+          "mensaje"
+        ],
+        "title": "PaymentHistoryResponse",
+        "type": "object"
+      },
+      "PaymentMethodResponse": {
+        "properties": {
+          "anio_expiracion": {
+            "title": "Anio Expiracion",
+            "type": "integer"
+          },
+          "estado": {
+            "const": "ACTIVO",
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "marca": {
+            "enum": [
+              "Visa",
+              "Mastercard",
+              "Tarjeta"
+            ],
+            "title": "Marca",
+            "type": "string"
+          },
+          "mes_expiracion": {
+            "title": "Mes Expiracion",
+            "type": "integer"
+          },
+          "predeterminado": {
+            "title": "Predeterminado",
+            "type": "boolean"
+          },
+          "tipo": {
+            "enum": [
+              "Tarjeta de crédito",
+              "Tarjeta de débito"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "ultimos_cuatro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimos Cuatro"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "marca",
+          "ultimos_cuatro",
+          "mes_expiracion",
+          "anio_expiracion",
+          "predeterminado",
+          "estado"
+        ],
+        "title": "PaymentMethodResponse",
+        "type": "object"
+      },
+      "PaymentWebhookResponse": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted",
+          "duplicate"
+        ],
+        "title": "PaymentWebhookResponse",
+        "type": "object"
+      },
       "PersonTypeOption": {
         "properties": {
           "codigo": {
@@ -11839,6 +12071,39 @@
           "nombre"
         ],
         "title": "PersonTypeOption",
+        "type": "object"
+      },
+      "PlanSummaryResponse": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "dias_prueba": {
+            "title": "Dias Prueba",
+            "type": "integer"
+          },
+          "moneda": {
+            "title": "Moneda",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "precio_mensual": {
+            "title": "Precio Mensual",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "precio_mensual",
+          "moneda",
+          "dias_prueba"
+        ],
+        "title": "PlanSummaryResponse",
         "type": "object"
       },
       "PreferencesPatchRequest": {
@@ -12135,6 +12400,84 @@
           "recibida_en"
         ],
         "title": "PublicContactReceipt",
+        "type": "object"
+      },
+      "PublicPlanResponse": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "destacado": {
+            "title": "Destacado",
+            "type": "boolean"
+          },
+          "dias_prueba": {
+            "title": "Dias Prueba",
+            "type": "integer"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "moneda": {
+            "title": "Moneda",
+            "type": "string"
+          },
+          "nivel_soporte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Soporte"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "precio_mensual": {
+            "title": "Precio Mensual",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "precio_mensual",
+          "moneda",
+          "dias_prueba",
+          "descripcion",
+          "nivel_soporte",
+          "destacado",
+          "limits",
+          "modules"
+        ],
+        "title": "PublicPlanResponse",
         "type": "object"
       },
       "ReadinessResponse": {
@@ -13654,6 +13997,102 @@
         "title": "SpecialtyCatalogItem",
         "type": "object"
       },
+      "SubscriptionResponse": {
+        "properties": {
+          "cambio_plan_efectivo_en": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cambio Plan Efectivo En"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_cancelacion": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Cancelacion"
+          },
+          "fecha_fin": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Fin"
+          },
+          "fecha_inicio": {
+            "format": "date",
+            "title": "Fecha Inicio",
+            "type": "string"
+          },
+          "has_entitlements": {
+            "title": "Has Entitlements",
+            "type": "boolean"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanSummaryResponse"
+          },
+          "proxima_renovacion": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxima Renovacion"
+          },
+          "proximo_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UpcomingPlanResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "renovacion_automatica": {
+            "title": "Renovacion Automatica",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "estado",
+          "fecha_inicio",
+          "fecha_fin",
+          "proxima_renovacion",
+          "renovacion_automatica",
+          "fecha_cancelacion",
+          "plan",
+          "proximo_plan",
+          "cambio_plan_efectivo_en",
+          "has_entitlements"
+        ],
+        "title": "SubscriptionResponse",
+        "type": "object"
+      },
       "TaxpayerTypeOption": {
         "properties": {
           "codigo": {
@@ -13783,6 +14222,34 @@
           "recurso_disponible"
         ],
         "title": "TutorialResponse",
+        "type": "object"
+      },
+      "UpcomingPlanResponse": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "moneda": {
+            "title": "Moneda",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "precio_mensual": {
+            "title": "Precio Mensual",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "precio_mensual",
+          "moneda"
+        ],
+        "title": "UpcomingPlanResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -22232,9 +22699,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response My Entitlements Api V1 Me Entitlements Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/EntitlementsResponse"
                 }
               }
             },
@@ -22382,8 +22847,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PaymentMethodResponse"
                   },
                   "title": "Response Get Payment Methods Api V1 Me Payment Methods Get",
                   "type": "array"
@@ -22416,8 +22880,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PaymentMethodResponse"
                   },
                   "title": "Response Post Payment Method Api V1 Me Payment Methods Post",
                   "type": "array"
@@ -22464,8 +22927,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PaymentMethodResponse"
                   },
                   "title": "Response Delete Owned Payment Method Api V1 Me Payment Methods  Method Id  Delete",
                   "type": "array"
@@ -22512,8 +22974,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PaymentMethodResponse"
                   },
                   "title": "Response Patch Default Payment Method Api V1 Me Payment Methods  Method Id  Default Patch",
                   "type": "array"
@@ -22570,8 +23031,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PaymentMethodResponse"
                   },
                   "title": "Response Patch Payment Method Expiration Api V1 Me Payment Methods  Method Id  Expiration Patch",
                   "type": "array"
@@ -22606,8 +23066,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PaymentHistoryResponse"
                   },
                   "title": "Response Get My Payments Api V1 Me Payments Get",
                   "type": "array"
@@ -22631,9 +23090,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get My Subscription Api V1 Me Subscription Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SubscriptionResponse"
                 }
               }
             },
@@ -22664,9 +23121,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Cancel Subscription Api V1 Me Subscription Cancel Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SubscriptionResponse"
                 }
               }
             },
@@ -22697,9 +23152,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Delete Scheduled Plan Change Api V1 Me Subscription Change Plan Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SubscriptionResponse"
                 }
               }
             },
@@ -22728,9 +23181,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Change Plan Api V1 Me Subscription Change Plan Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SubscriptionResponse"
                 }
               }
             },
@@ -22784,9 +23235,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Checkout Intent Api V1 Me Subscription Checkout Intents Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PaymentHistoryResponse"
                 }
               }
             },
@@ -22827,9 +23276,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Patch Renewal Api V1 Me Subscription Renewal Patch",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SubscriptionResponse"
                 }
               }
             },
@@ -23115,8 +23562,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PublicPlanResponse"
                   },
                   "title": "Response Public Plans Api V1 Public Plans Get",
                   "type": "array"
@@ -23278,11 +23724,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "boolean"
-                  },
-                  "title": "Response Post Payment Webhook Api V1 Webhooks Payments  Provider  Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PaymentWebhookResponse"
                 }
               }
             },

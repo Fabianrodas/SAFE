@@ -19,6 +19,7 @@ from app.modules.billing.payment_checkout import (
     start_checkout,
 )
 from app.modules.billing.payment_gateway import mock_payments_enabled
+from app.modules.billing.response_schemas import PaymentHistoryResponse, PaymentWebhookResponse
 from app.modules.identity.sessions import AuthenticatedSession
 from app.modules.marketplace.payments import (
     apply_marketplace_mock_webhook,
@@ -50,7 +51,11 @@ class MockWebhookEvent(BaseModel):
     currency: Literal["USD"]
 
 
-@router.get("/me/payments", summary="Consultar el historial propio de pagos")
+@router.get(
+    "/me/payments",
+    response_model=list[PaymentHistoryResponse],
+    summary="Consultar el historial propio de pagos",
+)
 async def get_my_payments(uow: Uow, authenticated: CurrentSession) -> list[dict[str, object]]:
     return await list_user_payments(uow.session, authenticated.user_id)
 
@@ -58,6 +63,7 @@ async def get_my_payments(uow: Uow, authenticated: CurrentSession) -> list[dict[
 @router.post(
     "/me/subscription/checkout-intents",
     status_code=status.HTTP_201_CREATED,
+    response_model=PaymentHistoryResponse,
     summary="Crear un intento de renovación idempotente",
 )
 async def post_checkout_intent(
@@ -114,7 +120,11 @@ async def post_mock_marketplace_payment_event(
     return payment_status
 
 
-@router.post("/webhooks/payments/{provider}", summary="Aplicar evento de pago firmado")
+@router.post(
+    "/webhooks/payments/{provider}",
+    response_model=PaymentWebhookResponse,
+    summary="Aplicar evento de pago firmado",
+)
 async def post_payment_webhook(
     provider: str,
     request: Request,
