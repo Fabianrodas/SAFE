@@ -75,84 +75,103 @@ function getLoadError(error: unknown): string {
 
 export function AdminAuditScreen() {
   const [data, setData] = useState<AdminOperationsAuditPage | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [manualLoading, setManualLoading] = useState(false)
+  const [settledKey, setSettledKey] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null)
   const requestVersion = useRef(0)
   const retryRequest = useRef<{ cursor: string | null; append: boolean; tab: AuditTab; filters: AdminOperationsAuditFilters }>({
     cursor: null, append: false, tab: 'incidents', filters: {},
   })
-  const [tab, setTab] = useState<AuditTab>('incidents')
+  const [selectedTab, setTab] = useState<AuditTab>('incidents')
   // Enlace profundo desde un aviso (`?incidencia=CÓDIGO`): se busca por código y se abre al cargar.
   const [searchParams, setSearchParams] = useSearchParams()
-  const [linkedIncident, setLinkedIncident] = useState(() => searchParams.get('incidencia'))
+  const linkedIncident = searchParams.get('incidencia')
+  const tab = linkedIncident ? 'incidents' : selectedTab
   const [search, setSearch] = useState(() => linkedIncident ?? '')
   const deferred = useDeferredValue(search)
   const [status, setStatus] = useState('Todos')
   const [secondary, setSecondary] = useState('Todos')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [selected, setSelected] = useState<AdminOperationalIncident | null>(null)
+  const [selectedFromTable, setSelected] = useState<AdminOperationalIncident | null>(null)
+  const selected = selectedFromTable ?? data?.incidents.find((incident) => incident.codigo === linkedIncident) ?? null
   const [selectedAudit, setSelectedAudit] = useState<AdminOperationalAudit | null>(null)
 
   const dateError = from && to && from > to ? 'La fecha inicial no puede ser posterior a la final.' : null
   const filters = useMemo<AdminOperationsAuditFilters>(() => ({
-    q: deferred.trim().slice(0, MAX_SEARCH_LENGTH) || undefined,
+    q: (linkedIncident ?? deferred).trim().slice(0, MAX_SEARCH_LENGTH) || undefined,
     status: status === 'Todos' ? undefined : status,
     secondary: secondary === 'Todos' ? undefined : secondary,
     date_from: from || undefined,
     date_to: to || undefined,
-  }), [deferred, from, secondary, status, to])
+  }), [deferred, from, linkedIncident, secondary, status, to])
 
-  const load = useCallback(async (
+  const queryKey = JSON.stringify([tab, filters])
+  const loading = manualLoading || (!dateError && settledKey !== queryKey)
+  const error = failure?.key === queryKey ? failure.message : null
+
+  const fetchAudit = useCallback((
     requestedCursor: string | null,
-    append = false,
-    requestedTab: AuditTab = tab,
-    requestedFilters: AdminOperationsAuditFilters = filters,
+    append: boolean,
+    requestedTab: AuditTab,
+    requestedFilters: AdminOperationsAuditFilters,
   ) => {
     const currentVersion = ++requestVersion.current
+    const key = JSON.stringify([requestedTab, requestedFilters])
     retryRequest.current = { cursor: requestedCursor, append, tab: requestedTab, filters: requestedFilters }
-    setLoading(true)
-    setError(null)
-    // Se conservan las filas anteriores mientras llega la respuesta: la barra de filtros y el
-    // foco de la búsqueda no se desmontan con cada consulta.
-    try {
-      const response = await getAdminOperationsAudit(0, requestedTab, requestedFilters, requestedCursor)
-      if (currentVersion !== requestVersion.current) return
-      setData((current) => append && current ? combinePages(current, response) : response)
-    } catch (cause) {
-      if (currentVersion !== requestVersion.current) return
-      if (!append) setData(null)
-      // Un fallo al pedir más filas no invalida las ya cargadas; se dice explícitamente para
-      // no confundirlo con un fallo completo del historial.
-      setError(append
-        ? `No se pudieron cargar los registros anteriores. ${getLoadError(cause)} Los registros ya cargados siguen visibles.`
-        : getLoadError(cause))
-    } finally {
-      if (currentVersion === requestVersion.current) setLoading(false)
+    return getAdminOperationsAudit(0, requestedTab, requestedFilters, requestedCursor)
+      .then((response) => {
+        if (currentVersion !== requestVersion.current) return
+        setFailure(null)
+        setData((current) => append && current ? combinePages(current, response) : response)
+      })
+      .catch((cause: unknown) => {
+        if (currentVersion !== requestVersion.current) return
+        if (!append) setData(null)
+        setFailure({
+          key,
+          message: append
+            ? `No se pudieron cargar los registros anteriores. ${getLoadError(cause)} Los registros ya cargados siguen visibles.`
+            : getLoadError(cause),
+        })
+      })
+      .finally(() => {
+        if (currentVersion !== requestVersion.current) return
+        setManualLoading(false)
+        setSettledKey(key)
+      })
+  }, [])
+
+  useEffect(() => {
+    if (!dateError) void fetchAudit(null, false, tab, filters)
+  }, [dateError, fetchAudit, filters, tab])
+
+  const load = (cursor: string | null, append: boolean, auditTab: AuditTab, auditFilters: AdminOperationsAuditFilters) => {
+    setManualLoading(true)
+    setFailure(null)
+    return fetchAudit(cursor, append, auditTab, auditFilters)
+  }
+
+  const clearIncidentLink = () => {
+    if (!linkedIncident) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('incidencia')
+    setSearchParams(next, { replace: true })
+  }
+
+  const closeIncident = () => {
+    setSelected(null)
+    if (linkedIncident) {
+      setSearch(linkedIncident)
+      setTab('incidents')
+      clearIncidentLink()
     }
-  }, [filters, tab])
-
-  useEffect(() => {
-    if (dateError) return
-    void load(null, false, tab, filters)
-  }, [dateError, filters, load, tab])
-
-  useEffect(() => {
-    if (!linkedIncident || !data) return
-    setLinkedIncident(null)
-    const match = data.incidents.find((incident) => incident.codigo === linkedIncident)
-    if (match) setSelected(match)
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current)
-      next.delete('incidencia')
-      return next
-    }, { replace: true })
-  }, [data, linkedIncident, setSearchParams])
+  }
 
   const operations = data ?? EMPTY_PAGE
   const reset = () => { setSearch(''); setStatus('Todos'); setSecondary('Todos'); setFrom(''); setTo('') }
-  const changeTab = (value: AuditTab) => { setTab(value); reset(); setSelected(null); setSelectedAudit(null) }
+  const changeTab = (value: AuditTab) => { clearIncidentLink(); setTab(value); reset(); setSelected(null); setSelectedAudit(null) }
   const incidentColumns: AdminTableColumn<AdminOperationalIncident>[] = [
     { id: 'title', header: 'Incidencia', sortValue: (row) => row.titulo, cell: (row) => <div><strong>{conModulosLegibles(row.titulo)}</strong><small>{row.codigo_error ? `${etiqueta(row.codigo_error)} · ${row.codigo}` : row.codigo}</small></div> },
     { id: 'module', header: 'Módulo', cell: (row) => modulo(row.modulo) },
@@ -186,7 +205,7 @@ export function AdminAuditScreen() {
   const exportCurrentTab = async () => {
     if (exporting || !data) return
     setExporting(true)
-    setError(null)
+    setFailure(null)
     try {
       // Recorre desde el inicio con el cursor del servidor: cada página empieza después de la
       // última fila vista, así que no se saltan ni repiten filas aunque la lista cambie.
@@ -216,7 +235,7 @@ export function AdminAuditScreen() {
           ])
       downloadExcel('Auditoría', exportHeaders, exportRows, `safe-${tab}`)
     } catch (cause) {
-      setError(getLoadError(cause))
+      setFailure({ key: queryKey, message: getLoadError(cause) })
     } finally {
       setExporting(false)
     }
@@ -259,7 +278,7 @@ export function AdminAuditScreen() {
         {loading && data ? <p className="p-3 text-center text-sm text-ink-500" role="status">Actualizando registros…</p> : null}
       </AdminTabs>
     </AdminCard>
-    <AdminIncidentDrawer incident={selected} onClose={() => setSelected(null)} onResolved={() => { void load(null, false, tab, filters) }} />
+    <AdminIncidentDrawer incident={selected} onClose={closeIncident} onResolved={() => { void load(null, false, tab, filters) }} />
     <AdminAuditChangeDrawer audit={selectedAudit} onClose={() => setSelectedAudit(null)} />
   </>
 }

@@ -23,24 +23,32 @@ export function AdminSecurityAlertsProvider({ children }: { children: ReactNode 
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null)
   const requestVersion = useRef(0)
 
-  const reload = useCallback(async () => {
+  const loadAlerts = useCallback(() => {
     const currentVersion = ++requestVersion.current
-    setIsLoading(true)
-    setError(null)
-    try {
-      const response = await getAdminSecurityAlerts()
-      if (currentVersion !== requestVersion.current) return
-      setAlerts(response.items)
-      setLastUpdatedAt(new Date().toISOString())
-    } catch (cause) {
-      if (currentVersion !== requestVersion.current) return
-      setError(loadErrorMessage(cause))
-    } finally {
-      if (currentVersion === requestVersion.current) setIsLoading(false)
-    }
+    return getAdminSecurityAlerts()
+      .then((response) => {
+        if (currentVersion !== requestVersion.current) return
+        setAlerts(response.items)
+        setLastUpdatedAt(new Date().toISOString())
+      })
+      .catch((cause: unknown) => {
+        if (currentVersion === requestVersion.current) setError(loadErrorMessage(cause))
+      })
+      .finally(() => {
+        if (currentVersion === requestVersion.current) setIsLoading(false)
+      })
   }, [])
 
-  useEffect(() => { void reload() }, [reload])
+  const reload = useCallback(() => {
+    setIsLoading(true)
+    setError(null)
+    return loadAlerts()
+  }, [loadAlerts])
+
+  useEffect(() => {
+    void loadAlerts()
+    return () => { requestVersion.current += 1 }
+  }, [loadAlerts])
 
   useEffect(() => {
     const refreshWhenVisible = () => {

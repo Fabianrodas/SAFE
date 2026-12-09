@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   getAdminApplication,
@@ -43,10 +43,21 @@ export function AdminApplicationsPanel() {
   const [result, setResult] = useState<AdminApplicationsPage | null>(null)
   const [loadedQueryKey, setLoadedQueryKey] = useState('')
   const [loadError, setLoadError] = useState('')
-  const [selectedId, setSelectedId] = useState('')
-  const [selectedApplication, setSelectedApplication] = useState<AdminApplicationDetail | null>(null)
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedId = searchParams.get('postulacion')
+  const [selectedFromTable, setSelectedFromTable] = useState('')
+  const selectedId = linkedId ?? selectedFromTable
+  const [detailAttempt, setDetailAttempt] = useState(0)
+  const detailKey = selectedId ? `${selectedId}:${detailAttempt}` : null
+  const [detail, setDetail] = useState<{
+    key: string
+    application: AdminApplicationDetail | null
+    error: string
+  } | null>(null)
+  const currentDetail = detail?.key === detailKey ? detail : null
+  const selectedApplication = currentDetail?.application ?? null
+  const detailError = currentDetail?.error ?? ''
+  const detailLoading = Boolean(selectedId && !currentDetail)
   const [saving, setSaving] = useState(false)
   const [reviewError, setReviewError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
@@ -77,41 +88,42 @@ export function AdminApplicationsPanel() {
     return () => { current = false }
   }, [page, deferredSearch, status, reloadNonce, queryKey])
 
-  const openApplication = useCallback(async (applicationId: string) => {
-    setSelectedId(applicationId)
-    setSelectedApplication(null)
-    setDetailLoading(true)
-    setDetailError('')
-    setReviewError('')
-    try {
-      const detail = await getAdminApplication(applicationId)
-      setSelectedApplication(detail)
-    } catch (error) {
-      setDetailError(messageFor(error))
-    } finally {
-      setDetailLoading(false)
-    }
-  }, [])
-
-  // Enlace profundo desde un aviso (`?postulacion=ID`): abre el expediente una vez y limpia la URL
-  // para que cerrar el diálogo no lo vuelva a abrir.
-  const [searchParams, setSearchParams] = useSearchParams()
-  const linkedApplicationId = searchParams.get('postulacion')
   useEffect(() => {
-    if (!linkedApplicationId) return
-    void openApplication(linkedApplicationId)
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current)
-      next.delete('postulacion')
-      return next
-    }, { replace: true })
-  }, [linkedApplicationId, openApplication, setSearchParams])
+    if (!detailKey) return
+    let current = true
+    void getAdminApplication(selectedId)
+      .then((application) => {
+        if (current) setDetail({ key: detailKey, application, error: '' })
+      })
+      .catch((error: unknown) => {
+        if (current) setDetail({ key: detailKey, application: null, error: messageFor(error) })
+      })
+    return () => { current = false }
+  }, [detailKey, selectedId])
+
+  const clearLink = () => {
+    if (!linkedId) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('postulacion')
+    setSearchParams(next, { replace: true })
+  }
+
+  const openApplication = (applicationId: string) => {
+    clearLink()
+    setSelectedFromTable(applicationId)
+    setReviewError('')
+    setDetailAttempt((attempt) => attempt + 1)
+  }
+
+  const clearSelection = () => {
+    clearLink()
+    setSelectedFromTable('')
+    setDetailAttempt((attempt) => attempt + 1)
+  }
 
   const closeApplication = () => {
     if (saving) return
-    setSelectedId('')
-    setSelectedApplication(null)
-    setDetailError('')
+    clearSelection()
     setReviewError('')
   }
 
@@ -126,8 +138,7 @@ export function AdminApplicationsPanel() {
       setLocalNoticeEmail(response.decision_notice_delivery === 'LOCAL_SINK' ? selectedApplication.correo : '')
       setLocalNotice(null)
       setLocalMailError('')
-      setSelectedId('')
-      setSelectedApplication(null)
+      clearSelection()
       setSuccessMessage(response.activation_delivery === 'LOCAL_SINK'
         ? 'Aprobación registrada. El enlace quedó en el buzón local de este equipo; no se envió correo externo.'
         : response.activation_delivery === 'SMTP_REQUESTED'
@@ -172,8 +183,7 @@ export function AdminApplicationsPanel() {
       setSuccessMessage(response.activation_delivery === 'LOCAL_SINK'
         ? 'Nuevo enlace preparado en el buzón local. El enlace anterior quedó invalidado.'
         : 'Se solicitó un nuevo enlace al canal de correo configurado; el anterior quedó invalidado.')
-      setSelectedId('')
-      setSelectedApplication(null)
+      clearSelection()
       setReloadNonce((value) => value + 1)
     } catch (error) {
       setReviewError(messageFor(error))
@@ -228,7 +238,7 @@ export function AdminApplicationsPanel() {
       itemLabel="postulaciones en esta página"
       emptyTitle="No hay postulaciones para mostrar"
       emptyDescription="Prueba otros filtros o vuelve a consultar más tarde."
-      renderActions={(row) => <AdminButton size="sm" onClick={() => { void openApplication(row.id) }}>Revisar</AdminButton>}
+      renderActions={(row) => <AdminButton size="sm" onClick={() => { openApplication(row.id) }}>Revisar</AdminButton>}
     />}
     {!loading && !loadError && result && result.total_pages > 1 ? <div className="mt-4 flex items-center justify-between">
       <span>Página {result.page} de {result.total_pages} · {result.total} resultados</span>
@@ -244,7 +254,7 @@ export function AdminApplicationsPanel() {
       onClose={closeApplication}
     >
       {detailLoading ? <p role="status">Cargando expediente…</p> : <div role="alert"><p>{detailError}</p><AdminButton onClick={() => {
-        if (selectedId) void openApplication(selectedId)
+        if (selectedId) openApplication(selectedId)
       }}>Reintentar</AdminButton></div>}
     </AdminDialog>
     <AdminApplicationReviewDialog
