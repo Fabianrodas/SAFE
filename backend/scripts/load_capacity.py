@@ -19,8 +19,10 @@ import secrets
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
+from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 import httpx
 from argon2 import PasswordHasher, Type
@@ -30,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.main import create_app
 from app.modules.admin.integrity import run_integrity_audit, summarize
+from app.modules.finance.drafts import FINANCIAL_CLOSE_REQUIRED_CODES
 
 COMPANY_COUNT = 1_000
 HISTORICAL_MONTHS = 24
@@ -91,6 +94,7 @@ async def _measure(
     return {
         **summarize_latencies(latencies, target_ms=target_ms),
         "errors": errors,
+        "http_status_counts": {str(status): statuses.count(status) for status in set(statuses)},
         "wall_seconds": round(wall_seconds, 2),
         "requests_per_second": round(len(requests) / wall_seconds, 2) if wall_seconds else 0,
         "max_db_connections_in_use": pool_state["peak"],
@@ -109,7 +113,7 @@ async def _database_target(settings: Settings) -> tuple[str, str]:
 
 
 async def _seed_synthetic_data(
-    session: AsyncSession, *, company_count: int, ruc_base: int
+    session: AsyncSession, *, company_count: int, ruc_base: int, closing_period: date
 ) -> tuple[uuid.UUID, str, str, list[uuid.UUID]]:
     email = f"prod08-{uuid.uuid4().hex}@example.org"
     password = secrets.token_urlsafe(24)
@@ -183,13 +187,13 @@ async def _seed_synthetic_data(
             "periodo,version,estado,ingresos_operacionales,costo_ventas,gastos_administracion,"
             "utilidad_neta,descuadre_balance,balance_cuadrado) "
             "SELECT company.empresa_id,company.cluster_id,company.tamano_empresa,"
-            "company.etapa_negocio,(date_trunc('month',CURRENT_DATE) "
-            "- ((month_offset-1)*INTERVAL '1 month'))::date,1,'VIGENTE',"
+            "company.etapa_negocio,(CAST(:closing_period AS date) "
+            "- (month_offset*INTERVAL '1 month'))::date,1,'VIGENTE',"
             "1000+(month_offset*10),400,100,500+(month_offset*10),0,true "
             "FROM public.empresa company CROSS JOIN generate_series(1,:months) AS month_offset "
             "WHERE company.usuario_id=:user_id"
         ),
-        {"months": HISTORICAL_MONTHS, "user_id": user_id},
+        {"months": HISTORICAL_MONTHS, "user_id": user_id, "closing_period": closing_period},
     )
     await session.commit()
     return user_id, email, password, company_ids
@@ -297,6 +301,8 @@ async def run_load_test(*, company_count: int = COMPANY_COUNT) -> dict[str, Any]
     event.listen(engine.sync_engine, "checkout", on_checkout)
     event.listen(engine.sync_engine, "checkin", on_checkin)
 
+    current_month = datetime.now(ZoneInfo("America/Guayaquil")).date().replace(day=1)
+    closing_period = (current_month - timedelta(days=1)).replace(day=1)
     user_id: uuid.UUID | None = None
     client: httpx.AsyncClient | None = None
     report: dict[str, Any] = {}
@@ -308,6 +314,7 @@ async def run_load_test(*, company_count: int = COMPANY_COUNT) -> dict[str, Any]
             user_id, email, password, company_ids = await _seed_synthetic_data(
                 session,
                 company_count=company_count,
+                closing_period=closing_period,
                 ruc_base=uuid.uuid4().int % 8_000_000_000 + 1_000_000_000,
             )
 
@@ -335,25 +342,20 @@ async def run_load_test(*, company_count: int = COMPANY_COUNT) -> dict[str, Any]
             dashboard_requests, target_ms=QUERY_TARGET_MS, pool_state=pool_state
         )
 
-        next_period = time.strftime("%Y-%m-01", time.localtime())
-        period_date = time.strptime(next_period, "%Y-%m-%d")
-        next_month_number = period_date.tm_mon % 12 + 1
-        next_year = period_date.tm_year + (period_date.tm_mon // 12)
-        next_period = f"{next_year:04d}-{next_month_number:02d}-01"
         headers = {"X-CSRF-Token": csrf_cookie}
 
         async def create_draft(company_id: uuid.UUID) -> tuple[uuid.UUID, str]:
             response = await client.put(
                 f"/api/v1/companies/{company_id}/financial-drafts",
                 json={
-                    "periodo": next_period,
+                    "periodo": closing_period.isoformat(),
                     "valores": {
+                        **dict.fromkeys(FINANCIAL_CLOSE_REQUIRED_CODES, "0.00"),
                         "EFECTIVO": "1000.00",
                         "CAPITAL_SOCIAL": "1000.00",
                         "INGRESOS_OPERACIONALES": "1000.00",
                         "COSTO_VENTAS": "400.00",
                         "GASTOS_ADMINISTRACION": "100.00",
-                        "IMPUESTO_RENTA": "0.00",
                     },
                 },
                 headers=headers,
