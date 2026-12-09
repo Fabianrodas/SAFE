@@ -27,6 +27,9 @@ export * from './billing'
 export * from './finance'
 export * from './admin'
 export * from './marketplace'
+export * from './companies'
+export * from './collaborators'
+export * from './obligations'
 export {
   getCompanySimulation, getCompanySimulations, getSimulationScenario, getSimulationScenarios, runCompanySimulation,
   type CompanySimulation, type CompanySimulationPage, type SimulationScenarioDetail, type SimulationScenarioSummary,
@@ -107,7 +110,6 @@ export type AdminAuthorization = {
   permissions: string[]
   step_up_valid_until: string | null
 }
-
 
 export type AdminNormativeRecord = Record<string, unknown> & { id: string }
 
@@ -854,130 +856,6 @@ export async function submitProfessionalApplication(
   })
 }
 
-export function getCompanyOnboardingCatalogs(): Promise<CompanyOnboardingCatalogs> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/catalogs/company-onboarding'))
-}
-
-export function validateCompanyRuc(ruc: string): Promise<RucFormatValidation> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/catalogs/company-onboarding/validate-ruc',
-    { body: { ruc } },
-  ))
-}
-
-export async function registerCompany(
-  payload: CompanyRegistrationRequest,
-): Promise<CompanyRegistrationResponse> {
-  return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/companies', { body: payload }))
-}
-
-export function getOwnedCompanies(): Promise<OwnedCompanyRecord[]> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/companies'))
-}
-
-export function getCompanyDemoMarker(): Promise<CompanyDemoMarker> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/tour/company-demo'))
-}
-
-export function activateOwnedCompany(
-  id: string,
-): Promise<components['schemas']['CompanyActivationResponse']> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/companies/{company_id}/activate',
-    { params: { path: { company_id: id } } },
-  ))
-}
-
-export function updateOwnedCompany(
-  id: string,
-  payload: components['schemas']['CompanyPatchRequest'],
-): Promise<components['schemas']['CompanyRecordResponse']> {
-  return getCompanyOpenApiResponse(() => apiClient.PATCH(
-    '/api/v1/companies/{company_id}',
-    { params: { path: { company_id: id } }, body: payload },
-  ))
-}
-
-export function getCompanyObligations(
-  companyId: string,
-  fechaLimiteDesde: string,
-  fechaLimiteHasta: string,
-  asOf: string,
-): Promise<CompanyObligations> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/companies/{company_id}/obligations',
-    {
-      params: {
-        path: { company_id: companyId },
-        query: {
-          fecha_limite_desde: fechaLimiteDesde,
-          fecha_limite_hasta: fechaLimiteHasta,
-          as_of: asOf,
-        },
-      },
-    },
-  ))
-}
-
-export function getCompanyObligation(
-  companyId: string,
-  obligationId: string,
-  asOf: string,
-): Promise<CompanyObligationItem> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/companies/{company_id}/obligations/{obligation_id}',
-    {
-      params: {
-        path: { company_id: companyId, obligation_id: obligationId },
-        query: { as_of: asOf },
-      },
-    },
-  ))
-}
-
-export async function updateCompanyObligationReminder(
-  companyId: string,
-  obligationId: string,
-  activo: boolean,
-  diasAnticipacion = 7,
-): Promise<ReminderPreference> {
-  return getCompanyOpenApiResponse(() => apiClient.PATCH(
-    '/api/v1/companies/{company_id}/obligations/{obligation_id}/reminder',
-    {
-      params: { path: { company_id: companyId, obligation_id: obligationId } },
-      body: { activo, dias_anticipacion: diasAnticipacion },
-    },
-  ))
-}
-
-export function generateCompanyObligations(
-  companyId: string,
-  periodoDesde: string,
-  periodoHasta: string,
-): Promise<ObligationGeneration> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/companies/{company_id}/obligations/generate',
-    {
-      params: { path: { company_id: companyId } },
-      body: { periodo_desde: periodoDesde, periodo_hasta: periodoHasta },
-    },
-  ))
-}
-
-export function completeCompanyObligation(
-  companyId: string,
-  obligationId: string,
-  notas?: string,
-): Promise<ObligationCompletion> {
-  return getCompanyOpenApiResponse(() => apiClient.PATCH(
-    '/api/v1/companies/{company_id}/obligations/{obligation_id}/complete',
-    {
-      params: { path: { company_id: companyId, obligation_id: obligationId } },
-      body: { notas: notas ?? null },
-    },
-  ))
-}
-
 export function registerAccount(payload: RegistrationRequest): Promise<RegistrationResponse> {
   return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/auth/register', { body: payload }))
 }
@@ -988,23 +866,6 @@ export function verifyEmail(token: string): Promise<{ email_verified: true }> {
 
 export function getCurrentUser(): Promise<LoginResponse> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/auth/me'))
-}
-
-export function getMyCollaboratorProfile(): Promise<CollaboratorProfileDto> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/profile'))
-}
-
-export function getMyCollaboratorDashboard(): Promise<CollaboratorDashboard> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/dashboard'))
-}
-
-export async function updateMyCollaboratorProfile(
-  payload: CollaboratorProfilePatch,
-): Promise<CollaboratorProfileDto> {
-  return getCompanyOpenApiResponse(() => apiClient.PATCH(
-    '/api/v1/collaborators/me/profile',
-    { body: payload },
-  ))
 }
 
 export type CollaboratorServiceDto = {
@@ -1090,115 +951,6 @@ export type CollaboratorRequestsPage = {
   page: number
   page_size: number
   total_pages: number
-}
-
-export function getMyCollaboratorRequests(page = 1): Promise<CollaboratorRequestsPage> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/collaborators/me/requests',
-    { params: { query: { page, page_size: 50 } } },
-  ))
-}
-
-export function getMyCollaboratorRequest(id: string): Promise<CollaboratorRequestDto> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/collaborators/me/requests/{request_id}',
-    { params: { path: { request_id: id } } },
-  ))
-}
-
-export async function acceptMyCollaboratorRequest(
-  id: string,
-  payload?: components['schemas']['CollaboratorRequestAcceptRequest'],
-): Promise<CollaboratorRequestDto> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/collaborators/me/requests/{request_id}/accept',
-    {
-      params: { path: { request_id: id } },
-      ...(payload ? { body: payload } : {}),
-    },
-  ))
-}
-
-export async function rejectMyCollaboratorRequest(
-  id: string, motivo: string,
-): Promise<CollaboratorRequestDto> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/collaborators/me/requests/{request_id}/reject',
-    { params: { path: { request_id: id } }, body: { motivo } },
-  ))
-}
-
-export async function completeMyCollaboratorRequest(id: string): Promise<CollaboratorRequestDto> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/collaborators/me/requests/{request_id}/complete',
-    { params: { path: { request_id: id } } },
-  ))
-}
-
-export async function cancelMyCollaboratorAppointment(
-  id: string,
-  motivo: string,
-): Promise<CollaboratorRequestDto> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/collaborators/me/requests/{request_id}/cancel',
-    { params: { path: { request_id: id } }, body: { motivo } },
-  ))
-}
-
-export async function proposeMyCollaboratorReschedule(
-  id: string,
-  payload: { fecha_local: string; motivo: string },
-): Promise<MarketplaceRescheduleProposalDto> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/collaborators/me/requests/{request_id}/reschedule',
-    { params: { path: { request_id: id } }, body: payload },
-  ))
-}
-
-export async function respondMyCollaboratorReschedule(
-  id: string,
-  proposalId: string,
-  payload: { aceptar: boolean; motivo?: string },
-): Promise<MarketplaceRescheduleProposalDto> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/collaborators/me/requests/{request_id}/reschedule/{proposal_id}/respond',
-    { params: { path: { request_id: id, proposal_id: proposalId } }, body: payload },
-  ))
-}
-
-export async function withdrawMyCollaboratorReschedule(
-  id: string,
-  proposalId: string,
-): Promise<MarketplaceRescheduleProposalDto> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/collaborators/me/requests/{request_id}/reschedule/{proposal_id}/withdraw',
-    { params: { path: { request_id: id, proposal_id: proposalId } } },
-  ))
-}
-
-export function getMyCollaboratorServices(page = 1, activeOnly = false): Promise<CollaboratorServicesPage> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/collaborators/me/services',
-    { params: { query: { page, page_size: 100, active_only: activeOnly } } },
-  ))
-}
-
-export async function createMyCollaboratorService(
-  payload: CollaboratorServiceInput, idempotencyKey: string,
-): Promise<CollaboratorServiceDto> {
-  return getCompanyOpenApiResponse(() => apiClient.POST(
-    '/api/v1/collaborators/me/services',
-    { params: { header: { 'Idempotency-Key': idempotencyKey } }, body: payload },
-  ))
-}
-
-export async function updateMyCollaboratorService(
-  id: string, payload: Partial<CollaboratorServiceInput & { activo: boolean }>,
-): Promise<CollaboratorServiceDto> {
-  return getCompanyOpenApiResponse(() => apiClient.PATCH(
-    '/api/v1/collaborators/me/services/{service_id}',
-    { params: { path: { service_id: id } }, body: payload },
-  ))
 }
 
 export function getAdminManagedUsers(
