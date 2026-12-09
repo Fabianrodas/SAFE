@@ -122,28 +122,21 @@ function mapearProfesional(dto: MarketplaceProfessionalDto): ColaboradorMarketpl
 
 export function MarketplaceScreen() {
   const navigate = useNavigate()
-  const { isReadOnlyTour, tourData, companyContextLoading, companyContextUnavailable } = usePortalData()
+  const { empresaActiva, isReadOnlyTour, tourData, companyContextLoading, companyContextUnavailable } = usePortalData()
   const [filtros, setFiltros] = useState<FiltrosMarketplace>(FILTROS_INICIALES)
   const [pagina, setPagina] = useState(1)
-  const [respuesta, setRespuesta] = useState<MarketplaceSearchResponse | null>(null)
-  const [cargando, setCargando] = useState(true)
-  const [errorCarga, setErrorCarga] = useState(false)
+  const [carga, setCarga] = useState<{ clave: string; respuesta: MarketplaceSearchResponse | null } | null>(null)
   const [reintento, setReintento] = useState(0)
+  const clave = JSON.stringify([empresaActiva?.id, filtros, pagina, reintento])
+  const resultadoVigente = !isReadOnlyTour && carga?.clave === clave ? carga : null
+  const respuesta = resultadoVigente?.respuesta ?? null
+  const cargando = !isReadOnlyTour && resultadoVigente === null
+  const errorCarga = resultadoVigente?.respuesta === null
 
   useEffect(() => {
-    if (isReadOnlyTour) {
-      setCargando(false)
-      setErrorCarga(false)
-      setRespuesta(null)
-      return
-    }
-    if (companyContextLoading || companyContextUnavailable) return
+    if (isReadOnlyTour || companyContextLoading || companyContextUnavailable) return
     let vigente = true
     const temporizador = window.setTimeout(() => {
-      if (!vigente) return
-      setCargando(true)
-      setErrorCarga(false)
-      setRespuesta(null)
       void getMarketplaceProfessionals({
         ...(filtros.busqueda ? { q: filtros.busqueda } : {}),
         ...(filtros.especialidadId ? { especialidadId: filtros.especialidadId } : {}),
@@ -156,11 +149,9 @@ export function MarketplaceScreen() {
         page: pagina,
         pageSize: 6,
       }).then((resultado) => {
-        if (vigente) setRespuesta(resultado)
+        if (vigente) setCarga({ clave, respuesta: resultado })
       }).catch(() => {
-        if (vigente) setErrorCarga(true)
-      }).finally(() => {
-        if (vigente) setCargando(false)
+        if (vigente) setCarga({ clave, respuesta: null })
       })
     }, filtros.busqueda ? 250 : 0)
 
@@ -168,7 +159,7 @@ export function MarketplaceScreen() {
       vigente = false
       window.clearTimeout(temporizador)
     }
-  }, [filtros, pagina, reintento, isReadOnlyTour, companyContextLoading, companyContextUnavailable])
+  }, [clave, filtros, pagina, isReadOnlyTour, companyContextLoading, companyContextUnavailable])
 
   const especialidadesTour = tourData?.ESPECIALIDADES_PROFESIONALES ?? []
   const profesionalesTour = useMemo(() => {

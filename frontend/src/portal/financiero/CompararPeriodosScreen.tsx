@@ -49,18 +49,17 @@ export function CompararPeriodosScreen() {
   const { empresaActiva, registrosFinancieros, companyContextLoading, companyContextUnavailable, isReadOnlyTour } = usePortalData()
   const [remotos, setRemotos] = useState<{ companyId: string; rows: RegistroFinanciero[] } | null>(null)
   const [seleccion, setSeleccion] = useState<{ companyId: string; idA: string; idB: string } | null>(null)
-  const [comparacion, setComparacion] = useState<{ key: string; value: FinancialIndicatorComparison } | null>(null)
-  const [comparacionError, setComparacionError] = useState(false)
+  const [comparacion, setComparacion] = useState<{ key: string; value: FinancialIndicatorComparison | null } | null>(null)
   const [retryComparacion, setRetryComparacion] = useState(0)
 
   useEffect(() => {
-    if (companyContextLoading || companyContextUnavailable) return
+    if (isReadOnlyTour || companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getMyFinancialRecords()
       .then((rows) => { if (!cancelled) setRemotos({ companyId: empresaActiva.id, rows: rows.map(registroDesdeBorrador) }) })
       .catch(() => { if (!cancelled) setRemotos(null) })
     return () => { cancelled = true }
-  }, [empresaActiva.id, companyContextLoading, companyContextUnavailable])
+  }, [empresaActiva.id, isReadOnlyTour, companyContextLoading, companyContextUnavailable])
 
   const fuente = remotos?.companyId === empresaActiva.id ? remotos.rows : registrosFinancieros[empresaActiva.id] ?? []
   const opciones = vigentesPorPeriodo(fuente)
@@ -70,29 +69,19 @@ export function CompararPeriodosScreen() {
     && opciones.some((r) => r.id === seleccion.idB)
   const idA = valida ? seleccion.idA : opciones[1]?.id ?? opciones[0]?.id ?? ''
   const idB = valida ? seleccion.idB : opciones[0]?.id ?? ''
-  const comparisonKey = `${empresaActiva.id}:${idA}:${idB}`
+  const comparisonKey = `${empresaActiva.id}:${idA}:${idB}:${retryComparacion}`
   const setIdA = (id: string) => setSeleccion({ companyId: empresaActiva.id, idA: id, idB })
   const setIdB = (id: string) => setSeleccion({ companyId: empresaActiva.id, idA, idB: id })
 
   useEffect(() => {
-    if (isReadOnlyTour || !idA || !idB || idA === idB || companyContextLoading || companyContextUnavailable) {
-      setComparacion(null)
-      setComparacionError(false)
-      return
-    }
+    if (isReadOnlyTour || !idA || !idB || idA === idB || companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getCompanyFinancialRecordComparison(empresaActiva.id, idA, idB)
       .then((value) => {
-        if (!cancelled) {
-          setComparacion({ key: comparisonKey, value })
-          setComparacionError(false)
-        }
+        if (!cancelled) setComparacion({ key: comparisonKey, value })
       })
       .catch(() => {
-        if (!cancelled) {
-          setComparacion(null)
-          setComparacionError(true)
-        }
+        if (!cancelled) setComparacion({ key: comparisonKey, value: null })
       })
     return () => { cancelled = true }
   }, [
@@ -100,7 +89,6 @@ export function CompararPeriodosScreen() {
     idA,
     idB,
     comparisonKey,
-    retryComparacion,
     isReadOnlyTour,
     companyContextLoading,
     companyContextUnavailable,
@@ -129,7 +117,9 @@ export function CompararPeriodosScreen() {
 
   const etiqueta = (r: RegistroFinanciero) => `${formatPeriodo(r.periodo)} (v${r.version})`
   const mismoRegistro = idA === idB
-  const comparison = comparacion?.key === comparisonKey ? comparacion.value : null
+  const resultadoVigente = !isReadOnlyTour && comparacion?.key === comparisonKey ? comparacion : null
+  const comparison = resultadoVigente?.value ?? null
+  const comparacionError = resultadoVigente?.value === null
 
   const kpisResumen = [
     { titulo: 'Ingresos', icon: TrendingUp, a: registroA.ingresosOperacionales, b: registroB.ingresosOperacionales, mejorSiMayor: true },

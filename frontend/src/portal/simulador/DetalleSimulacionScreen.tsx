@@ -7,7 +7,6 @@ import { formatFecha } from '@/portal/obligaciones/formato'
 import { ResultadosSimulacion } from './ResultadosSimulacion'
 
 type Estado =
-  | { tipo: 'cargando' }
   | { tipo: 'lista'; simulacion: CompanySimulation }
   | { tipo: 'no-encontrada' }
   | { tipo: 'error' }
@@ -16,28 +15,31 @@ export function DetalleSimulacionScreen() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const { empresaActiva, companyContextLoading, companyContextUnavailable } = usePortalData()
-  const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
+  const [carga, setCarga] = useState<{ clave: string; resultado: Estado } | null>(null)
   const [intento, setIntento] = useState(0)
+  const clave = JSON.stringify([empresaActiva.id, id, intento])
+  const estado = !id
+    ? { tipo: 'no-encontrada' as const }
+    : carga?.clave === clave
+      ? carga.resultado
+      : { tipo: 'cargando' as const }
 
   useEffect(() => {
-    if (companyContextLoading || companyContextUnavailable) return
-    if (!id) {
-      setEstado({ tipo: 'no-encontrada' })
-      return
-    }
+    if (!id || companyContextLoading || companyContextUnavailable) return
     let vigente = true
     getCompanySimulation(empresaActiva.id, id)
-      .then((simulacion) => { if (vigente) setEstado({ tipo: 'lista', simulacion }) })
+      .then((simulacion) => { if (vigente) setCarga({ clave, resultado: { tipo: 'lista', simulacion } }) })
       .catch((error: unknown) => {
         if (!vigente) return
-        setEstado(
-          error instanceof ApiRequestError && (error.status === 404 || error.status === 422)
+        setCarga({
+          clave,
+          resultado: error instanceof ApiRequestError && (error.status === 404 || error.status === 422)
             ? { tipo: 'no-encontrada' }
             : { tipo: 'error' },
-        )
+        })
       })
     return () => { vigente = false }
-  }, [empresaActiva.id, id, companyContextLoading, companyContextUnavailable, intento])
+  }, [clave, empresaActiva.id, id, companyContextLoading, companyContextUnavailable])
 
   const volver = (
     <button
@@ -60,7 +62,7 @@ export function DetalleSimulacionScreen() {
             <span>No pudimos cargar la simulación.</span>
             <button
               type="button"
-              onClick={() => { setEstado({ tipo: 'cargando' }); setIntento((n) => n + 1) }}
+              onClick={() => setIntento((n) => n + 1)}
               className="min-h-10 rounded-lg border border-line bg-card px-3 font-semibold text-navy-700"
             >
               Reintentar

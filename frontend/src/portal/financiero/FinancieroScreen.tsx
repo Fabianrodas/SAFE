@@ -44,59 +44,51 @@ export function FinancieroScreen() {
     companyContextLoading,
     companyContextUnavailable,
   } = usePortalData()
-  const [registrosApi, setRegistrosApi] = useState<RegistroFinanciero[]>([])
-  const [empresaBorradoresApi, setEmpresaBorradoresApi] = useState<string | null>(null)
-  const [errorEmpresaBorradores, setErrorEmpresaBorradores] = useState<string | null>(null)
-  const [errorRevisionBorradores, setErrorRevisionBorradores] = useState(-1)
+  const [carga, setCarga] = useState<{
+    clave: string
+    registros: RegistroFinanciero[] | null
+  } | null>(null)
   const [reintentoBorradores, setReintentoBorradores] = useState(0)
   const [filtroEstado, setFiltroEstado] = useState<'todos' | RegistroFinanciero['estado']>('todos')
   const [busqueda, setBusqueda] = useState('')
   const [rango, setRango] = useState<Rango>('12')
 
+  const claveCarga = `${empresaActiva.id}:${reintentoBorradores}`
+  const resultado = !isReadOnlyTour && carga?.clave === claveCarga ? carga : null
+
   useEffect(() => {
-    if (companyContextLoading || companyContextUnavailable) return
-    if (isReadOnlyTour) {
-      setRegistrosApi([])
-      setEmpresaBorradoresApi(empresaActiva.id)
-      setErrorEmpresaBorradores(null)
-      return
-    }
+    if (isReadOnlyTour || companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getMyFinancialRecords()
       .then((rows) => {
-        if (!cancelled) {
-          setRegistrosApi(rows.map(registroDesdeBorrador))
-          setEmpresaBorradoresApi(empresaActiva.id)
-          setErrorEmpresaBorradores(null)
-        }
+        if (!cancelled) setCarga({ clave: claveCarga, registros: rows.map(registroDesdeBorrador) })
       })
       .catch(() => {
-        if (!cancelled) {
-          setErrorEmpresaBorradores(empresaActiva.id)
-          setErrorRevisionBorradores(reintentoBorradores)
-        }
+        if (!cancelled) setCarga({ clave: claveCarga, registros: null })
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, reintentoBorradores, companyContextLoading, companyContextUnavailable, isReadOnlyTour])
+  }, [claveCarga, companyContextLoading, companyContextUnavailable, isReadOnlyTour])
 
-  const registrosLocales = registrosFinancieros[empresaActiva.id] ?? []
+  const registrosLocales = useMemo(
+    () => registrosFinancieros[empresaActiva.id] ?? [],
+    [empresaActiva.id, registrosFinancieros],
+  )
   const registros = useMemo(() => {
-    const persisted = empresaBorradoresApi === empresaActiva.id ? registrosApi : []
-    const periodosPersistidos = new Set(persisted.map((registro) => registro.periodo))
+    const persistidos = resultado?.registros ?? []
+    const periodosPersistidos = new Set(persistidos.map((registro) => registro.periodo))
     return [
-      ...persisted,
+      ...persistidos,
       ...registrosLocales.filter((registro) => !periodosPersistidos.has(registro.periodo)),
     ]
-  }, [empresaActiva.id, empresaBorradoresApi, registrosApi, registrosLocales])
-  const errorBorradores =
-    errorEmpresaBorradores === empresaActiva.id && errorRevisionBorradores === reintentoBorradores
+  }, [resultado, registrosLocales])
+  const errorBorradores = resultado?.registros === null
   const elegiblesComparar = vigentesPorPeriodo(registros)
   const vigentes = vigentesOrdenados(registros)
   const ultimoVigente = vigentes[vigentes.length - 1]
   const anteriorVigente = vigentes[vigentes.length - 2]
   const ultimos12 = vigentes.slice(-12)
   const enRango = rango === 'todo' ? vigentes : vigentes.slice(-Number(rango))
-  const cargandoRegistros = empresaBorradoresApi !== empresaActiva.id && !errorEmpresaBorradores && registrosLocales.length === 0
+  const cargandoRegistros = !isReadOnlyTour && resultado === null && registrosLocales.length === 0
 
   const filtrados = useMemo(() => {
     return [...registros]
@@ -110,10 +102,6 @@ export function FinancieroScreen() {
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina))
   const paginaActual = Math.min(pagina, totalPaginas)
   const filtradosPagina = filtrados.slice((paginaActual - 1) * porPagina, paginaActual * porPagina)
-
-  useEffect(() => {
-    setPagina(1)
-  }, [filtroEstado, busqueda])
 
   const borradores = [...registros]
     .filter((r) => r.estado === 'BORRADOR')
@@ -274,7 +262,7 @@ export function FinancieroScreen() {
               id="financiero-buscar"
               type="search"
               value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
+              onChange={(e) => { setBusqueda(e.target.value); setPagina(1) }}
               placeholder="Buscar periodo…"
               className="min-h-10 w-full rounded-lg border border-line bg-card py-2 pl-9 pr-2.5 text-[13.5px] focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/25"
             />
@@ -287,7 +275,7 @@ export function FinancieroScreen() {
                   key={f.value}
                   type="button"
                   aria-pressed={activo}
-                  onClick={() => setFiltroEstado(f.value)}
+                  onClick={() => { setFiltroEstado(f.value); setPagina(1) }}
                   className={`min-h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${
                     activo ? 'border-navy-600 bg-navy-600 text-white' : 'border-line bg-card text-ink-700 hover:border-ink-500'
                   }`}
