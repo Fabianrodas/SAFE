@@ -8293,6 +8293,155 @@
         "title": "CompanyRegistrationResponse",
         "type": "object"
       },
+      "ComparedFinancialPeriodResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "periodo",
+          "version"
+        ],
+        "title": "ComparedFinancialPeriodResponse",
+        "type": "object"
+      },
+      "ComparedIndicatorValueResponse": {
+        "properties": {
+          "estado_calculo": {
+            "enum": [
+              "CALCULADO",
+              "SIN_DATO",
+              "NO_INTERPRETABLE"
+            ],
+            "title": "Estado Calculo",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Corte"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "mejor_si_mayor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor Si Mayor"
+          },
+          "semaforo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "VERDE",
+                  "AMARILLO",
+                  "ROJO",
+                  "NO_DISPONIBLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semaforo"
+          },
+          "umbral_bueno": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Bueno"
+          },
+          "umbral_regular": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Regular"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RATIO",
+                  "PORCENTAJE",
+                  "VECES",
+                  "DIAS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "valor",
+          "semaforo",
+          "estado_calculo",
+          "unidad",
+          "version_formula",
+          "formula",
+          "umbral_bueno",
+          "umbral_regular",
+          "mejor_si_mayor",
+          "fecha_corte"
+        ],
+        "title": "ComparedIndicatorValueResponse",
+        "type": "object"
+      },
       "CompleteObligationRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8360,6 +8509,132 @@
           "mensaje"
         ],
         "title": "CompleteObligationResponse",
+        "type": "object"
+      },
+      "ConfirmedFinancialRecordResponse": {
+        "properties": {
+          "balance_cuadrado": {
+            "title": "Balance Cuadrado",
+            "type": "boolean"
+          },
+          "calidad_datos": {
+            "enum": [
+              "BORRADOR",
+              "PERIODO_ABIERTO",
+              "CIERRE_INCOMPLETO",
+              "SIN_ACTIVIDAD_CONFIRMADA",
+              "CIERRE_CONFIRMADO"
+            ],
+            "title": "Calidad Datos",
+            "type": "string"
+          },
+          "cierre_completo": {
+            "title": "Cierre Completo",
+            "type": "boolean"
+          },
+          "cluster": {
+            "title": "Cluster",
+            "type": "string"
+          },
+          "descuadre_balance": {
+            "title": "Descuadre Balance",
+            "type": "string"
+          },
+          "empresa_id": {
+            "title": "Empresa Id",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "BORRADOR",
+              "VIGENTE",
+              "REEMPLAZADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "indicadores": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialIndicatorResponse"
+            },
+            "title": "Indicadores",
+            "type": "array"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "periodo_cerrado": {
+            "title": "Periodo Cerrado",
+            "type": "boolean"
+          },
+          "revision_borrador": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Borrador"
+          },
+          "sin_actividad": {
+            "title": "Sin Actividad",
+            "type": "boolean"
+          },
+          "utilidad_neta": {
+            "title": "Utilidad Neta",
+            "type": "string"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Valores",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "empresa_id",
+          "periodo",
+          "periodo_cerrado",
+          "sin_actividad",
+          "cierre_completo",
+          "calidad_datos",
+          "version",
+          "revision_borrador",
+          "estado",
+          "cluster",
+          "utilidad_neta",
+          "descuadre_balance",
+          "balance_cuadrado",
+          "observaciones",
+          "valores",
+          "indicadores"
+        ],
+        "title": "ConfirmedFinancialRecordResponse",
         "type": "object"
       },
       "CorporateStructureOption": {
@@ -8899,6 +9174,65 @@
         "title": "ExpirationRequest",
         "type": "object"
       },
+      "FinancialBenchmarkResponse": {
+        "properties": {
+          "cantidad_muestra": {
+            "title": "Cantidad Muestra",
+            "type": "integer"
+          },
+          "fuente": {
+            "title": "Fuente",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "percentil_estimado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percentil Estimado"
+          },
+          "percentiles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Percentiles",
+            "type": "array"
+          },
+          "periodo_referencia": {
+            "format": "date",
+            "title": "Periodo Referencia",
+            "type": "string"
+          },
+          "posicion": {
+            "enum": [
+              "POR_DEBAJO_P10",
+              "DENTRO_P10_P90",
+              "POR_ENCIMA_P90"
+            ],
+            "title": "Posicion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "periodo_referencia",
+          "fuente",
+          "cantidad_muestra",
+          "percentiles",
+          "percentil_estimado",
+          "posicion"
+        ],
+        "title": "FinancialBenchmarkResponse",
+        "type": "object"
+      },
       "FinancialConceptInput": {
         "properties": {
           "bloque": {
@@ -9050,6 +9384,124 @@
         "title": "FinancialDraftRequest",
         "type": "object"
       },
+      "FinancialDraftResponse": {
+        "properties": {
+          "balance_cuadrado": {
+            "title": "Balance Cuadrado",
+            "type": "boolean"
+          },
+          "calidad_datos": {
+            "enum": [
+              "BORRADOR",
+              "PERIODO_ABIERTO",
+              "CIERRE_INCOMPLETO",
+              "SIN_ACTIVIDAD_CONFIRMADA",
+              "CIERRE_CONFIRMADO"
+            ],
+            "title": "Calidad Datos",
+            "type": "string"
+          },
+          "cierre_completo": {
+            "title": "Cierre Completo",
+            "type": "boolean"
+          },
+          "cluster": {
+            "title": "Cluster",
+            "type": "string"
+          },
+          "descuadre_balance": {
+            "title": "Descuadre Balance",
+            "type": "string"
+          },
+          "empresa_id": {
+            "title": "Empresa Id",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "BORRADOR",
+              "VIGENTE",
+              "REEMPLAZADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "periodo_cerrado": {
+            "title": "Periodo Cerrado",
+            "type": "boolean"
+          },
+          "revision_borrador": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Borrador"
+          },
+          "sin_actividad": {
+            "title": "Sin Actividad",
+            "type": "boolean"
+          },
+          "utilidad_neta": {
+            "title": "Utilidad Neta",
+            "type": "string"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Valores",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "empresa_id",
+          "periodo",
+          "periodo_cerrado",
+          "sin_actividad",
+          "cierre_completo",
+          "calidad_datos",
+          "version",
+          "revision_borrador",
+          "estado",
+          "cluster",
+          "utilidad_neta",
+          "descuadre_balance",
+          "balance_cuadrado",
+          "observaciones",
+          "valores"
+        ],
+        "title": "FinancialDraftResponse",
+        "type": "object"
+      },
       "FinancialIndicatorCatalogItem": {
         "properties": {
           "codigo": {
@@ -9170,6 +9622,528 @@
         "title": "FinancialIndicatorCatalogResponse",
         "type": "object"
       },
+      "FinancialIndicatorComparisonItemResponse": {
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/ComparedIndicatorValueResponse"
+          },
+          "b": {
+            "$ref": "#/components/schemas/ComparedIndicatorValueResponse"
+          },
+          "benchmark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinancialBenchmarkResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "comparable": {
+            "title": "Comparable",
+            "type": "boolean"
+          },
+          "factor": {
+            "enum": [
+              "LIQUIDEZ",
+              "SOLVENCIA",
+              "GESTION",
+              "RENTABILIDAD"
+            ],
+            "title": "Factor",
+            "type": "string"
+          },
+          "mejor_si_mayor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor Si Mayor"
+          },
+          "motivo_no_comparable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo No Comparable"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RATIO",
+                  "PORCENTAJE",
+                  "VECES",
+                  "DIAS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "variacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacion"
+          },
+          "variacion_porcentual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacion Porcentual"
+          }
+        },
+        "required": [
+          "codigo",
+          "factor",
+          "nombre",
+          "unidad",
+          "mejor_si_mayor",
+          "a",
+          "b",
+          "comparable",
+          "motivo_no_comparable",
+          "variacion",
+          "variacion_porcentual",
+          "benchmark"
+        ],
+        "title": "FinancialIndicatorComparisonItemResponse",
+        "type": "object"
+      },
+      "FinancialIndicatorComparisonResponse": {
+        "properties": {
+          "indicadores": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialIndicatorComparisonItemResponse"
+            },
+            "title": "Indicadores",
+            "type": "array"
+          },
+          "periodo_a": {
+            "$ref": "#/components/schemas/ComparedFinancialPeriodResponse"
+          },
+          "periodo_b": {
+            "$ref": "#/components/schemas/ComparedFinancialPeriodResponse"
+          }
+        },
+        "required": [
+          "periodo_a",
+          "periodo_b",
+          "indicadores"
+        ],
+        "title": "FinancialIndicatorComparisonResponse",
+        "type": "object"
+      },
+      "FinancialIndicatorHistoryItemResponse": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "estado_calculo": {
+            "enum": [
+              "CALCULADO",
+              "SIN_DATO",
+              "NO_INTERPRETABLE"
+            ],
+            "title": "Estado Calculo",
+            "type": "string"
+          },
+          "factor": {
+            "enum": [
+              "LIQUIDEZ",
+              "SOLVENCIA",
+              "GESTION",
+              "RENTABILIDAD"
+            ],
+            "title": "Factor",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "format": "date",
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "magnitudes": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialMagnitudeResponse"
+            },
+            "title": "Magnitudes",
+            "type": "array"
+          },
+          "mejor_si_mayor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor Si Mayor"
+          },
+          "metadata_snapshot_completa": {
+            "title": "Metadata Snapshot Completa",
+            "type": "boolean"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "semaforo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "VERDE",
+                  "AMARILLO",
+                  "ROJO",
+                  "NO_DISPONIBLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semaforo"
+          },
+          "umbral_bueno": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Bueno"
+          },
+          "umbral_regular": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Regular"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RATIO",
+                  "PORCENTAJE",
+                  "VECES",
+                  "DIAS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "valor",
+          "semaforo",
+          "estado_calculo",
+          "factor",
+          "nombre",
+          "descripcion",
+          "unidad",
+          "version_formula",
+          "formula",
+          "magnitudes",
+          "metadata_snapshot_completa",
+          "fecha_corte",
+          "umbral_bueno",
+          "umbral_regular",
+          "mejor_si_mayor"
+        ],
+        "title": "FinancialIndicatorHistoryItemResponse",
+        "type": "object"
+      },
+      "FinancialIndicatorHistoryResponse": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "VIGENTE",
+              "REEMPLAZADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "indicadores": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialIndicatorHistoryItemResponse"
+            },
+            "title": "Indicadores",
+            "type": "array"
+          },
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "periodo",
+          "version",
+          "estado",
+          "indicadores"
+        ],
+        "title": "FinancialIndicatorHistoryResponse",
+        "type": "object"
+      },
+      "FinancialIndicatorResponse": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "estado_calculo": {
+            "enum": [
+              "CALCULADO",
+              "SIN_DATO",
+              "NO_INTERPRETABLE"
+            ],
+            "title": "Estado Calculo",
+            "type": "string"
+          },
+          "factor": {
+            "enum": [
+              "LIQUIDEZ",
+              "SOLVENCIA",
+              "GESTION",
+              "RENTABILIDAD"
+            ],
+            "title": "Factor",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "format": "date",
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "magnitudes": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialMagnitudeResponse"
+            },
+            "title": "Magnitudes",
+            "type": "array"
+          },
+          "mejor_si_mayor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor Si Mayor"
+          },
+          "metadata_snapshot_completa": {
+            "title": "Metadata Snapshot Completa",
+            "type": "boolean"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "registro_financiero_id": {
+            "title": "Registro Financiero Id",
+            "type": "string"
+          },
+          "semaforo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "VERDE",
+                  "AMARILLO",
+                  "ROJO",
+                  "NO_DISPONIBLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semaforo"
+          },
+          "umbral_bueno": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Bueno"
+          },
+          "umbral_regular": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Regular"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RATIO",
+                  "PORCENTAJE",
+                  "VECES",
+                  "DIAS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "registro_financiero_id",
+          "codigo",
+          "factor",
+          "nombre",
+          "unidad",
+          "descripcion",
+          "valor",
+          "semaforo",
+          "estado_calculo",
+          "version_formula",
+          "formula",
+          "magnitudes",
+          "metadata_snapshot_completa",
+          "fecha_corte",
+          "umbral_bueno",
+          "umbral_regular",
+          "mejor_si_mayor"
+        ],
+        "title": "FinancialIndicatorResponse",
+        "type": "object"
+      },
       "FinancialInputSchema": {
         "properties": {
           "cluster": {
@@ -9202,6 +10176,87 @@
           "conceptos"
         ],
         "title": "FinancialInputSchema",
+        "type": "object"
+      },
+      "FinancialMagnitudeResponse": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "expresion": {
+            "title": "Expresion",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "version",
+          "expresion"
+        ],
+        "title": "FinancialMagnitudeResponse",
+        "type": "object"
+      },
+      "FinancialRecordVersionResponse": {
+        "properties": {
+          "creado_en": {
+            "format": "date-time",
+            "title": "Creado En",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "VIGENTE",
+              "REEMPLAZADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reemplazado_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reemplazado En"
+          },
+          "sustituido_por_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sustituido Por Version"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "estado",
+          "creado_en",
+          "reemplazado_en",
+          "sustituido_por_version"
+        ],
+        "title": "FinancialRecordVersionResponse",
         "type": "object"
       },
       "FinancialUsageResponse": {
@@ -20484,9 +21539,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Financial Draft Api V1 Companies  Company Id  Financial Drafts Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FinancialDraftResponse"
                 }
               }
             },
@@ -20539,9 +21592,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Company Financial Draft Api V1 Companies  Company Id  Financial Drafts  Draft Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FinancialDraftResponse"
                 }
               }
             },
@@ -20594,9 +21645,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Confirm Financial Record Api V1 Companies  Company Id  Financial Drafts  Draft Id  Confirm Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ConfirmedFinancialRecordResponse"
                 }
               }
             },
@@ -20695,8 +21744,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/FinancialIndicatorHistoryResponse"
                   },
                   "title": "Response Get Company Financial Indicator History Api V1 Companies  Company Id  Financial Indicator History Get",
                   "type": "array"
@@ -20762,9 +21810,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Company Financial Record Comparison Api V1 Companies  Company Id  Financial Record Comparison Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FinancialIndicatorComparisonResponse"
                 }
               }
             },
@@ -20817,9 +21863,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Company Financial Record Api V1 Companies  Company Id  Financial Records  Record Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FinancialDraftResponse"
                 }
               }
             },
@@ -20873,8 +21917,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/FinancialRecordVersionResponse"
                   },
                   "title": "Response Get Company Financial Record History Api V1 Companies  Company Id  Financial Records  Record Id  History Get",
                   "type": "array"
@@ -20931,8 +21974,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/FinancialIndicatorResponse"
                   },
                   "title": "Response Get Company Financial Indicators Api V1 Companies  Company Id  Financial Records  Record Id  Indicators Get",
                   "type": "array"
@@ -22721,8 +23763,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/FinancialDraftResponse"
                   },
                   "title": "Response Get My Financial Drafts Api V1 Me Financial Drafts Get",
                   "type": "array"
@@ -22768,8 +23809,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/FinancialDraftResponse"
                   },
                   "title": "Response Get My Financial Records Api V1 Me Financial Records Get",
                   "type": "array"

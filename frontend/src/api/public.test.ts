@@ -1463,31 +1463,24 @@ describe('financial input schema API', () => {
 })
 
 describe('financial drafts API', () => {
-  it('fetches a draft for direct edit routes', async () => {
-    const draft = {
-      id: 'draft-1', empresa_id: 'company-1', periodo: '2026-08-01', version: 1,
-      estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00',
-      descuadre_balance: '0.00', balance_cuadrado: true, observaciones: null,
-      valores: { CAPEX: '1.2500' },
-    }
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(draft), { status: 200 }))
+  const draft = {
+    id: 'draft-1', empresa_id: 'company-1', periodo: '2026-08-01', periodo_cerrado: false,
+    sin_actividad: false, cierre_completo: false, calidad_datos: 'BORRADOR', version: 1,
+    revision_borrador: 3, estado: 'BORRADOR', cluster: 'SERVICIOS', utilidad_neta: '0.00',
+    descuadre_balance: '0.00', balance_cuadrado: true, observaciones: null, valores: { CAPEX: '1.2500' },
+  }
+
+  it('fetches a typed draft for direct edit routes', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(draft), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(getCompanyFinancialDraft('company-1', 'draft-1')).resolves.toEqual(draft)
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
-      '/api/v1/companies/company-1/financial-drafts/draft-1',
-      { credentials: 'include' },
-    )
+    const request = requestAt(fetchMock, 0)
+    expect(new URL(request.url).pathname).toBe('/api/v1/companies/company-1/financial-drafts/draft-1')
+    expect(request.credentials).toBe('include')
   })
 
   it('saves exact decimal strings with CSRF protection', async () => {
-    const draft = {
-      id: 'draft-1', estado: 'BORRADOR', revision_borrador: 3,
-      valores: { CAPEX: '1.2500' },
-    }
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-finance' }), { status: 200 }))
@@ -1498,32 +1491,26 @@ describe('financial drafts API', () => {
       periodo: '2026-08-01', valores: { EFECTIVO: '0.00' }, eliminar: ['CAPEX'],
       revision_borrador: 2, observaciones: null,
     })).resolves.toEqual(draft)
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/companies/company-1/financial-drafts',
-      {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': 'csrf-finance',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          periodo: '2026-08-01', valores: { EFECTIVO: '0.00' }, eliminar: ['CAPEX'],
-          revision_borrador: 2, observaciones: null,
-        }),
-      },
-    )
+    const request = requestAt(fetchMock, 1)
+    expect(new URL(request.url).pathname).toBe('/api/v1/companies/company-1/financial-drafts')
+    expect(request.method).toBe('PUT')
+    expect(request.headers.get('X-CSRF-Token')).toBe('csrf-finance')
+    expect(await request.clone().json()).toEqual({
+      periodo: '2026-08-01', valores: { EFECTIVO: '0.00' }, eliminar: ['CAPEX'],
+      revision_borrador: 2, observaciones: null, sin_actividad: false,
+    })
   })
 })
 
 describe('financial confirmation API', () => {
+  const record = {
+    id: 'record-1', empresa_id: 'company-1', periodo: '2026-08-01', periodo_cerrado: false,
+    sin_actividad: false, cierre_completo: true, calidad_datos: 'CIERRE_CONFIRMADO', version: 1,
+    estado: 'VIGENTE', cluster: 'SERVICIOS', utilidad_neta: '2.00',
+    descuadre_balance: '0.00', balance_cuadrado: true, observaciones: null, valores: { EFECTIVO: '100.00' },
+  }
+
   it('loads all historical record states and exposes version detail', async () => {
-    const record = {
-      id: 'record-1', empresa_id: 'company-1', periodo: '2026-08-01', version: 1,
-      estado: 'REEMPLAZADO', cluster: 'SERVICIOS', utilidad_neta: '2.00',
-      descuadre_balance: '0.50', balance_cuadrado: true, observaciones: null,
-      valores: { EFECTIVO: '100.00' },
-    }
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify([record]), { status: 200 }))
@@ -1532,48 +1519,41 @@ describe('financial confirmation API', () => {
 
     await expect(getMyFinancialRecords()).resolves.toEqual([record])
     await expect(getCompanyFinancialRecord('company-1', 'record-1')).resolves.toEqual(record)
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/me/financial-records', { credentials: 'include' })
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/companies/company-1/financial-records/record-1',
-      { credentials: 'include' },
-    )
+    expect(new URL(requestAt(fetchMock, 0).url).pathname).toBe('/api/v1/me/financial-records')
+    expect(new URL(requestAt(fetchMock, 1).url).pathname)
+      .toBe('/api/v1/companies/company-1/financial-records/record-1')
   })
 
-  it('confirms a draft with CSRF protection', async () => {
-    const record = { id: 'record-1', estado: 'VIGENTE', version: 1 }
+  it('confirms a draft with CSRF protection and returns its persisted indicators', async () => {
+    const confirmed = { ...record, indicadores: [] }
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: 'csrf-confirm' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(record), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(confirmed), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(confirmCompanyFinancialRecord('company-1', 'record-1')).resolves.toEqual(record)
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/companies/company-1/financial-drafts/record-1/confirm',
-      {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'X-CSRF-Token': 'csrf-confirm' },
-        credentials: 'include',
-      },
-    )
+    await expect(confirmCompanyFinancialRecord('company-1', 'draft-1')).resolves.toEqual(confirmed)
+    const request = requestAt(fetchMock, 1)
+    expect(new URL(request.url).pathname)
+      .toBe('/api/v1/companies/company-1/financial-drafts/draft-1/confirm')
+    expect(request.method).toBe('POST')
+    expect(request.headers.get('X-CSRF-Token')).toBe('csrf-confirm')
   })
 
   it('loads persisted financial indicators and formula snapshots for a record', async () => {
     const results = [{
-      codigo: 'LIQ_01', factor: 'LIQUIDEZ', nombre: 'Liquidez corriente', unidad: 'RATIO',
-      valor: '2.000000', semaforo: 'VERDE', version_formula: '1.0',
-      formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE', magnitudes: [],
+      id: 'indicator-1', registro_financiero_id: 'record-1', codigo: 'LIQ_01',
+      factor: 'LIQUIDEZ', nombre: 'Liquidez corriente', descripcion: null, unidad: 'RATIO',
+      valor: 2, semaforo: 'VERDE', estado_calculo: 'CALCULADO', version_formula: '1.0',
+      formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE', magnitudes: [], metadata_snapshot_completa: true,
+      fecha_corte: '2026-08-01', umbral_bueno: 1.5, umbral_regular: 1, mejor_si_mayor: true,
     }]
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(results), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(getCompanyFinancialIndicators('company/1', 'record 1')).resolves.toEqual(results)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/companies/company%2F1/financial-records/record%201/indicators',
-      { credentials: 'include' },
-    )
+    expect(new URL(requestAt(fetchMock, 0).url).pathname)
+      .toBe('/api/v1/companies/company%2F1/financial-records/record%201/indicators')
   })
 
   it('loads a deduplicated historical and benchmark comparison for owned records', async () => {
@@ -1590,25 +1570,20 @@ describe('financial confirmation API', () => {
     await expect(first).resolves.toEqual(result)
     await expect(duplicate).resolves.toEqual(result)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/companies/company%2F1/financial-record-comparison?record_a_id=record+a&record_b_id=record%2Fb',
-      { credentials: 'include' },
-    )
+    expect(new URL(requestAt(fetchMock, 0).url).pathname + new URL(requestAt(fetchMock, 0).url).search)
+      .toBe('/api/v1/companies/company%2F1/financial-record-comparison?record_a_id=record%20a&record_b_id=record%2Fb')
   })
 
   it('loads the capped history of persisted indicators for the active company', async () => {
     const result = [{
-      id: 'record-1', periodo: '2026-10-01', version: 1, estado: 'VIGENTE',
-      indicadores: [{ codigo: 'LIQ_01', valor: '2.000000', semaforo: 'VERDE' }],
+      id: 'record-1', periodo: '2026-10-01', version: 1, estado: 'VIGENTE', indicadores: [],
     }]
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(getCompanyFinancialIndicatorHistory('company/1')).resolves.toEqual(result)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/companies/company%2F1/financial-indicator-history?limit=12',
-      { credentials: 'include' },
-    )
+    expect(new URL(requestAt(fetchMock, 0).url).pathname + new URL(requestAt(fetchMock, 0).url).search)
+      .toBe('/api/v1/companies/company%2F1/financial-indicator-history?limit=12')
   })
 })
 
@@ -2190,7 +2165,7 @@ describe('financial records company context', () => {
 
     await expect(first).resolves.toEqual([{ empresa_id: 'empresa-a' }])
     await expect(second).resolves.toEqual([{ empresa_id: 'empresa-b' }])
-    const companyHeaders = fetchMock.mock.calls.map(([, init]) => new Headers(init.headers).get('X-Empresa-Id'))
+    const companyHeaders = fetchMock.mock.calls.map((_, index) => requestAt(fetchMock, index).headers.get('X-Empresa-Id'))
     expect(companyHeaders).toEqual(['empresa-a', 'empresa-b'])
   })
 })

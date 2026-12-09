@@ -1,12 +1,12 @@
 import type { ServiceIconKey } from '@/portal/colaborador/iconos-servicio'
 import { apiClient, ApiRequestError, getTabCompanyId } from './client'
-import { createCompanyRequests } from './company-requests'
 import { getCompanyOpenApiResponse } from './response'
 import type { components, paths } from './generated/schema'
 import type { MarketplaceRescheduleProposalDto } from './marketplace'
 export { ApiRequestError } from './client'
 export * from './notifications'
 export * from './billing'
+export * from './finance'
 export * from './marketplace'
 export {
   getCompanySimulation, getCompanySimulations, getSimulationScenario, getSimulationScenarios, runCompanySimulation,
@@ -560,165 +560,6 @@ export function getMyCollaboratorTutorials(): Promise<CollaboratorTutorial[]> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/tutorials'))
 }
 
-export type FinancialConceptInput = {
-  id: string
-  codigo: string
-  nombre: string
-  descripcion: string | null
-  bloque: 'ACTIVO' | 'PASIVO' | 'PATRIMONIO' | 'INGRESO' | 'COSTO' | 'GASTO' | 'FLUJO_EFECTIVO' | 'COMPLEMENTARIO'
-  tipo_dato: 'NUMERICO' | 'TEXTO' | 'PORCENTAJE' | 'ENTERO'
-  unidad: string | null
-  obligatorio: boolean
-  regla_validacion: Record<string, string | number | boolean>
-  orden_visualizacion: number
-}
-
-export type FinancialInputSchema = {
-  empresa_id: string
-  cluster: string | null
-  conceptos: FinancialConceptInput[]
-}
-
-export function getMyFinancialInputSchema(): Promise<FinancialInputSchema> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/me/financial-input-schema'))
-}
-
-export type FinancialDraftRecord = {
-  id: string
-  empresa_id: string
-  periodo: string
-  version: number
-  revision_borrador?: number
-  estado: 'BORRADOR' | 'VIGENTE' | 'REEMPLAZADO'
-  cluster: string
-  utilidad_neta: string
-  descuadre_balance: string
-  balance_cuadrado: boolean
-  observaciones: string | null
-  valores: Record<string, string>
-  periodo_cerrado?: boolean
-  sin_actividad?: boolean
-  cierre_completo?: boolean
-  calidad_datos?: 'BORRADOR' | 'PERIODO_ABIERTO' | 'CIERRE_INCOMPLETO' | 'SIN_ACTIVIDAD_CONFIRMADA' | 'CIERRE_CONFIRMADO'
-}
-
-export type FinancialRecordVersion = {
-  id: string
-  version: number
-  estado: 'VIGENTE' | 'REEMPLAZADO'
-  creado_en: string
-  reemplazado_en: string | null
-  sustituido_por_version: number | null
-}
-
-export type CompanyFinancialIndicatorCatalogItem = {
-  codigo: string
-  factor: 'LIQUIDEZ' | 'SOLVENCIA' | 'GESTION' | 'RENTABILIDAD'
-  nombre: string
-  descripcion: string | null
-  formula: string
-  unidad: string | null
-  version_formula: string
-  umbral_bueno: string | null
-  umbral_regular: string | null
-  mejor_si_mayor: boolean | null
-  es_principal: boolean
-}
-
-export type CompanyFinancialIndicatorCatalog = {
-  indicadores: CompanyFinancialIndicatorCatalogItem[]
-}
-
-export type FinancialIndicatorSnapshot = {
-  codigo: string
-  factor: 'LIQUIDEZ' | 'SOLVENCIA' | 'GESTION' | 'RENTABILIDAD'
-  nombre: string
-  descripcion: string | null
-  unidad: 'RATIO' | 'PORCENTAJE' | 'VECES' | 'DIAS' | null
-  valor: string | null
-  semaforo: 'VERDE' | 'AMARILLO' | 'ROJO' | 'NO_DISPONIBLE' | null
-  estado_calculo: 'CALCULADO' | 'SIN_DATO' | 'NO_INTERPRETABLE'
-  version_formula: string
-  formula: string
-  magnitudes: { codigo: string; version: string; expresion: string }[]
-  metadata_snapshot_completa: boolean
-  fecha_corte: string | null
-  /** Umbrales guardados con este resultado; null para historial legacy sin copia. */
-  umbral_bueno: string | null
-  umbral_regular: string | null
-  mejor_si_mayor: boolean | null
-}
-
-export type PersistedFinancialIndicator = FinancialIndicatorSnapshot & {
-  id: string
-  registro_financiero_id: string
-}
-
-export type FinancialIndicatorComparison = {
-  periodo_a: { id: string; periodo: string; version: number }
-  periodo_b: { id: string; periodo: string; version: number }
-  indicadores: {
-    codigo: string
-    factor: PersistedFinancialIndicator['factor']
-    nombre: string
-    unidad: PersistedFinancialIndicator['unidad']
-    mejor_si_mayor: boolean | null
-    a: {
-      valor: string | null
-      semaforo: PersistedFinancialIndicator['semaforo']
-      estado_calculo: PersistedFinancialIndicator['estado_calculo']
-      unidad: PersistedFinancialIndicator['unidad']
-      version_formula: string
-      formula: string
-      umbral_bueno: string | null
-      umbral_regular: string | null
-      mejor_si_mayor: boolean | null
-      fecha_corte: string | null
-    }
-    b: {
-      valor: string | null
-      semaforo: PersistedFinancialIndicator['semaforo']
-      estado_calculo: PersistedFinancialIndicator['estado_calculo']
-      unidad: PersistedFinancialIndicator['unidad']
-      version_formula: string
-      formula: string
-      umbral_bueno: string | null
-      umbral_regular: string | null
-      mejor_si_mayor: boolean | null
-      fecha_corte: string | null
-    }
-    comparable: boolean
-    motivo_no_comparable: string | null
-    variacion: string | null
-    variacion_porcentual: string | null
-    benchmark: {
-      id: string
-      periodo_referencia: string
-      fuente: string
-      cantidad_muestra: number
-      percentiles: string[]
-      percentil_estimado: string | null
-      posicion: 'POR_DEBAJO_P10' | 'DENTRO_P10_P90' | 'POR_ENCIMA_P90'
-    } | null
-  }[]
-}
-
-export type FinancialIndicatorHistoryRecord = {
-  id: string
-  periodo: string
-  version: number
-  estado: 'VIGENTE' | 'REEMPLAZADO'
-  indicadores: FinancialIndicatorSnapshot[]
-}
-
-export type CompanyDashboard =
-  paths['/api/v1/companies/{company_id}/dashboard']['get']['responses'][200]['content']['application/json']
-
-export type CompanyDiagnostic =
-  paths['/api/v1/companies/{company_id}/diagnostic']['get']['responses'][200]['content']['application/json']
-
-export type CompanyDashboardObligation = CompanyDashboard['obligations']['items'][number]
-
 export type CashDirection = 'COBRO' | 'PAGO'
 export type CashMovementState = 'PROGRAMADO' | 'PARCIAL' | 'EJECUTADO' | 'VENCIDO' | 'CANCELADO'
 export type CashMovementFilters = {
@@ -849,13 +690,6 @@ export async function exportCompanyCashFlow(companyId: string, filters: CashMove
   return response.blob()
 }
 
-export function getCompanyDiagnostic(companyId: string): Promise<CompanyDiagnostic> {
-  return getCompanyOpenApiResponse(() => apiClient.GET(
-    '/api/v1/companies/{company_id}/diagnostic',
-    { params: { path: { company_id: companyId } } },
-  ))
-}
-
 export type CompanyObligations =
   paths['/api/v1/companies/{company_id}/obligations']['get']['responses'][200]['content']['application/json']
 export type CompanyObligationItem = CompanyObligations['items'][number]
@@ -867,160 +701,6 @@ export type ReminderPreference =
   paths['/api/v1/companies/{company_id}/obligations/{obligation_id}/reminder']['patch']['responses'][200]['content']['application/json']
 export type CollaboratorDashboardMetric = components['schemas']['CollaboratorDashboardMetric']
 export type CollaboratorDashboard = components['schemas']['CollaboratorDashboardResponse']
-
-export type SaveFinancialDraft = {
-  periodo: string
-  valores: Record<string, string>
-  eliminar?: string[]
-  revision_borrador?: number
-  observaciones: string | null
-  sin_actividad?: boolean
-}
-
-const financialRecordListRequests = createCompanyRequests<FinancialDraftRecord[]>()
-const financialDraftRequests = new Map<string, Promise<FinancialDraftRecord>>()
-const financialRecordHistoryRequests = new Map<string, Promise<FinancialRecordVersion[]>>()
-
-export function getMyFinancialRecords(): Promise<FinancialDraftRecord[]> {
-  const companyId = getTabCompanyId()
-  return financialRecordListRequests.read(companyId, 'list', () =>
-    request<FinancialDraftRecord[]>('/me/financial-records', undefined, companyId),
-  )
-}
-
-export function getCompanyFinancialDraft(companyId: string, draftId: string): Promise<FinancialDraftRecord> {
-  const key = `draft:${companyId}:${draftId}`
-  const existing = financialDraftRequests.get(key)
-  if (existing) return existing
-  const pending = request<FinancialDraftRecord>(
-    `/companies/${encodeURIComponent(companyId)}/financial-drafts/${encodeURIComponent(draftId)}`,
-  ).finally(() => { financialDraftRequests.delete(key) })
-  financialDraftRequests.set(key, pending)
-  return pending
-}
-
-export function getCompanyFinancialRecord(companyId: string, recordId: string): Promise<FinancialDraftRecord> {
-  const key = `record:${companyId}:${recordId}`
-  const existing = financialDraftRequests.get(key)
-  if (existing) return existing
-  const pending = request<FinancialDraftRecord>(
-    `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}`,
-  ).finally(() => { financialDraftRequests.delete(key) })
-  financialDraftRequests.set(key, pending)
-  return pending
-}
-
-export function getCompanyFinancialRecordHistory(
-  companyId: string,
-  recordId: string,
-): Promise<FinancialRecordVersion[]> {
-  const key = `${companyId}:${recordId}`
-  const existing = financialRecordHistoryRequests.get(key)
-  if (existing) return existing
-  const pending = request<FinancialRecordVersion[]>(
-    `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}/history`,
-  ).finally(() => { financialRecordHistoryRequests.delete(key) })
-  financialRecordHistoryRequests.set(key, pending)
-  return pending
-}
-
-const financialIndicatorRequests = new Map<string, Promise<PersistedFinancialIndicator[]>>()
-const financialComparisonRequests = new Map<string, Promise<FinancialIndicatorComparison>>()
-const financialHistoryRequests = new Map<string, Promise<FinancialIndicatorHistoryRecord[]>>()
-const companyDashboardRequests = new Map<string, Promise<CompanyDashboard>>()
-
-export function getCompanyDashboard(companyId: string): Promise<CompanyDashboard> {
-  const existing = companyDashboardRequests.get(companyId)
-  if (existing) return existing
-  const pending = getCompanyOpenApiResponse<CompanyDashboard>(() => apiClient.GET(
-    '/api/v1/companies/{company_id}/dashboard',
-    { params: { path: { company_id: companyId } } },
-  )).finally(() => { companyDashboardRequests.delete(companyId) })
-  companyDashboardRequests.set(companyId, pending)
-  return pending
-}
-
-export function getCompanyFinancialIndicators(
-  companyId: string,
-  recordId: string,
-): Promise<PersistedFinancialIndicator[]> {
-  const key = `${companyId}:${recordId}`
-  const existing = financialIndicatorRequests.get(key)
-  if (existing) return existing
-  const pending = request<PersistedFinancialIndicator[]>(
-    `/companies/${encodeURIComponent(companyId)}/financial-records/${encodeURIComponent(recordId)}/indicators`,
-  ).finally(() => { financialIndicatorRequests.delete(key) })
-  financialIndicatorRequests.set(key, pending)
-  return pending
-}
-
-export function getCompanyFinancialIndicatorCatalog(
-  companyId: string,
-): Promise<CompanyFinancialIndicatorCatalog> {
-  return request<CompanyFinancialIndicatorCatalog>(
-    `/companies/${encodeURIComponent(companyId)}/financial-indicator-catalog`,
-  )
-}
-
-export function getCompanyFinancialRecordComparison(
-  companyId: string,
-  recordAId: string,
-  recordBId: string,
-): Promise<FinancialIndicatorComparison> {
-  const key = `${companyId}:${recordAId}:${recordBId}`
-  const existing = financialComparisonRequests.get(key)
-  if (existing) return existing
-  const query = new URLSearchParams({ record_a_id: recordAId, record_b_id: recordBId })
-  const pending = request<FinancialIndicatorComparison>(
-    `/companies/${encodeURIComponent(companyId)}/financial-record-comparison?${query.toString()}`,
-  ).finally(() => { financialComparisonRequests.delete(key) })
-  financialComparisonRequests.set(key, pending)
-  return pending
-}
-
-export function getCompanyFinancialIndicatorHistory(
-  companyId: string,
-  limit = 12,
-): Promise<FinancialIndicatorHistoryRecord[]> {
-  const key = `${companyId}:${limit}`
-  const existing = financialHistoryRequests.get(key)
-  if (existing) return existing
-  const pending = request<FinancialIndicatorHistoryRecord[]>(
-    `/companies/${encodeURIComponent(companyId)}/financial-indicator-history?limit=${limit}`,
-  ).finally(() => { financialHistoryRequests.delete(key) })
-  financialHistoryRequests.set(key, pending)
-  return pending
-}
-
-export async function saveCompanyFinancialDraft(
-  companyId: string,
-  payload: SaveFinancialDraft,
-): Promise<FinancialDraftRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<FinancialDraftRecord>(`/companies/${encodeURIComponent(companyId)}/financial-drafts`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify(payload),
-  })
-}
-
-export async function confirmCompanyFinancialRecord(
-  companyId: string,
-  draftId: string,
-): Promise<FinancialDraftRecord> {
-  const csrfToken = await getCsrfToken()
-  return request<FinancialDraftRecord>(
-    `/companies/${encodeURIComponent(companyId)}/financial-drafts/${encodeURIComponent(draftId)}/confirm`,
-    {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-    },
-  )
-}
 
 export type RegistrationRequest = {
   nombres: string
@@ -1794,24 +1474,6 @@ export async function updateAdminManagedUserState(
     '/api/v1/admin/management/users/{user_id}/state',
     { params: { path: { user_id: userId } }, body: { estado: state } },
   ))
-}
-
-// --- Indicadores principales por empresa (antes solo en memoria del navegador) ---
-
-export async function getMainIndicators(companyId: string): Promise<string[]> {
-  const result = await getCompanyOpenApiResponse<{ codigos: string[] }>(() => apiClient.GET(
-    '/api/v1/companies/{company_id}/main-indicators',
-    { params: { path: { company_id: companyId } } },
-  ))
-  return result.codigos
-}
-
-export async function saveMainIndicators(companyId: string, codigos: string[]): Promise<string[]> {
-  const result = await getCompanyOpenApiResponse<{ codigos: string[] }>(() => apiClient.PUT(
-    '/api/v1/companies/{company_id}/main-indicators',
-    { params: { path: { company_id: companyId } }, body: { codigos } },
-  ))
-  return result.codigos
 }
 
 export async function getAccountDeletionRequest(): Promise<AccountDeletionRequest | null> {

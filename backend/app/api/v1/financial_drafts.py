@@ -32,6 +32,14 @@ from app.modules.finance.main_indicators import (
     get_main_indicators,
     save_main_indicators,
 )
+from app.modules.finance.response_schemas import (
+    ConfirmedFinancialRecordResponse,
+    FinancialDraftResponse,
+    FinancialIndicatorComparisonResponse,
+    FinancialIndicatorHistoryResponse,
+    FinancialIndicatorResponse,
+    FinancialRecordVersionResponse,
+)
 from app.modules.identity.sessions import AuthenticatedSession
 
 router = APIRouter(tags=["financial-drafts"])
@@ -58,6 +66,7 @@ async def get_financial_usage_endpoint(
 
 @router.get(
     "/companies/{company_id}/financial-record-comparison",
+    response_model=FinancialIndicatorComparisonResponse,
     summary="Comparar indicadores históricos y referencias sectoriales",
 )
 async def get_company_financial_record_comparison(
@@ -108,6 +117,7 @@ async def get_company_financial_record_comparison(
 
 @router.get(
     "/companies/{company_id}/financial-indicator-history",
+    response_model=list[FinancialIndicatorHistoryResponse],
     summary="Consultar indicadores guardados de periodos confirmados",
 )
 async def get_company_financial_indicator_history(
@@ -143,6 +153,7 @@ class FinancialDraftRequest(BaseModel):
 
 @router.put(
     "/companies/{company_id}/financial-drafts",
+    response_model=FinancialDraftResponse,
     summary="Crear o actualizar el borrador financiero de un periodo",
 )
 async def put_financial_draft(
@@ -167,7 +178,11 @@ async def put_financial_draft(
     return result
 
 
-@router.get("/me/financial-drafts", summary="Listar borradores de la empresa activa")
+@router.get(
+    "/me/financial-drafts",
+    response_model=list[FinancialDraftResponse],
+    summary="Listar borradores de la empresa activa",
+)
 async def get_my_financial_drafts(
     uow: Uow, authenticated: CurrentSession
 ) -> list[dict[str, object]]:
@@ -179,7 +194,11 @@ async def get_my_financial_drafts(
     )
 
 
-@router.get("/me/financial-records", summary="Listar versiones financieras de la empresa activa")
+@router.get(
+    "/me/financial-records",
+    response_model=list[FinancialDraftResponse],
+    summary="Listar versiones financieras de la empresa activa",
+)
 async def get_my_financial_records(
     uow: Uow, authenticated: CurrentSession
 ) -> list[dict[str, object]]:
@@ -193,6 +212,7 @@ async def get_my_financial_records(
 
 @router.get(
     "/companies/{company_id}/financial-drafts/{draft_id}",
+    response_model=FinancialDraftResponse,
     summary="Consultar un borrador propio",
 )
 async def get_company_financial_draft(
@@ -206,6 +226,7 @@ async def get_company_financial_draft(
 
 @router.get(
     "/companies/{company_id}/financial-records/{record_id}",
+    response_model=FinancialDraftResponse,
     summary="Consultar un registro financiero propio",
 )
 async def get_company_financial_record(
@@ -219,6 +240,7 @@ async def get_company_financial_record(
 
 @router.get(
     "/companies/{company_id}/financial-records/{record_id}/history",
+    response_model=list[FinancialRecordVersionResponse],
     summary="Consultar las versiones confirmadas de un mes financiero",
 )
 async def get_company_financial_record_history(
@@ -234,6 +256,7 @@ async def get_company_financial_record_history(
 
 @router.get(
     "/companies/{company_id}/financial-records/{record_id}/indicators",
+    response_model=list[FinancialIndicatorResponse],
     summary="Consultar indicadores financieros versionados",
 )
 async def get_company_financial_indicators(
@@ -258,6 +281,7 @@ async def get_company_financial_indicators(
 
 @router.post(
     "/companies/{company_id}/financial-drafts/{draft_id}/confirm",
+    response_model=ConfirmedFinancialRecordResponse,
     summary="Confirmar un borrador como versión vigente",
 )
 async def post_confirm_financial_record(
