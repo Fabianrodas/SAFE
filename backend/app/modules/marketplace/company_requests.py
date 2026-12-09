@@ -150,9 +150,13 @@ LEFT JOIN public.resena_colaborador review
 """
 
 
-async def _company_scope(session: AsyncSession, *, user_id: UUID, session_id: UUID) -> UUID:
+async def _company_scope(
+    session: AsyncSession, *, user_id: UUID, session_id: UUID, active_company_id: UUID | None
+) -> UUID:
     await _require_marketplace_access(session, user_id)
-    return await _active_company_id(session, user_id=user_id, session_id=session_id)
+    return await _active_company_id(
+        session, user_id=user_id, session_id=session_id, active_company_id=active_company_id
+    )
 
 
 def _request_projection(row: RowMapping, viewer_user_id: UUID) -> MarketplaceCompanyRequest:
@@ -275,11 +279,14 @@ async def list_company_marketplace_requests(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     state: MarketplaceRequestState | None,
     page: int,
     page_size: int,
 ) -> MarketplaceCompanyRequestsResponse:
-    company_id = await _company_scope(session, user_id=user_id, session_id=session_id)
+    company_id = await _company_scope(
+        session, user_id=user_id, session_id=session_id, active_company_id=active_company_id
+    )
     params: dict[str, object] = {
         "company_id": company_id,
         "limit": page_size,
@@ -326,9 +333,12 @@ async def get_company_marketplace_request(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     request_id: UUID,
 ) -> MarketplaceCompanyRequest:
-    company_id = await _company_scope(session, user_id=user_id, session_id=session_id)
+    company_id = await _company_scope(
+        session, user_id=user_id, session_id=session_id, active_company_id=active_company_id
+    )
     row = await _get_company_request_row(session, company_id=company_id, request_id=request_id)
     if row is None:
         raise NotFoundError("MARKETPLACE_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
@@ -340,11 +350,14 @@ async def cancel_company_marketplace_request(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     request_id: UUID,
     payload: MarketplaceRequestCancelRequest,
     environment: str,
 ) -> MarketplaceCompanyRequest:
-    company_id = await _company_scope(session, user_id=user_id, session_id=session_id)
+    company_id = await _company_scope(
+        session, user_id=user_id, session_id=session_id, active_company_id=active_company_id
+    )
     initial = (
         (
             await session.execute(

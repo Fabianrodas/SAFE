@@ -2131,6 +2131,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{company_id}/financial-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar el conteo completo de registros financieros de una empresa propia */
+        get: operations["get_financial_usage_endpoint_api_v1_companies__company_id__financial_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{company_id}/main-indicators": {
         parameters: {
             query?: never;
@@ -6032,6 +6049,13 @@ export interface components {
              * Format: uuid
              */
             empresa_id: string;
+        };
+        /** FinancialUsageResponse */
+        FinancialUsageResponse: {
+            /** Registros */
+            registros: number;
+            /** Vigentes */
+            vigentes: number;
         };
         /** FinancialValueTrace */
         FinancialValueTrace: {
@@ -12210,6 +12234,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_financial_usage_endpoint_api_v1_companies__company_id__financial_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialUsageResponse"];
                 };
             };
             /** @description Validation Error */

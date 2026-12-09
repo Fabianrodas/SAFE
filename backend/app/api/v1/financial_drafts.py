@@ -14,6 +14,7 @@ from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.finance.comparisons import compare_indicator_records
 from app.modules.finance.drafts import (
     confirm_financial_record,
+    get_company_financial_usage,
     get_financial_draft,
     get_financial_record,
     get_financial_record_history,
@@ -37,6 +38,22 @@ router = APIRouter(tags=["financial-drafts"])
 Uow = Annotated[UnitOfWork, Depends(get_unit_of_work)]
 CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session)]
 CsrfProtected = Annotated[None, Depends(require_csrf_token)]
+
+
+class FinancialUsageResponse(BaseModel):
+    registros: int
+    vigentes: int
+
+
+@router.get(
+    "/companies/{company_id}/financial-usage",
+    response_model=FinancialUsageResponse,
+    summary="Consultar el conteo completo de registros financieros de una empresa propia",
+)
+async def get_financial_usage_endpoint(
+    company_id: UUID, uow: Uow, authenticated: CurrentSession
+) -> dict[str, int]:
+    return await get_company_financial_usage(uow.session, authenticated.user_id, company_id)
 
 
 @router.get(
@@ -154,7 +171,12 @@ async def put_financial_draft(
 async def get_my_financial_drafts(
     uow: Uow, authenticated: CurrentSession
 ) -> list[dict[str, object]]:
-    return await list_financial_drafts(uow.session, authenticated.user_id, authenticated.session_id)
+    return await list_financial_drafts(
+        uow.session,
+        authenticated.user_id,
+        authenticated.session_id,
+        authenticated.active_company_id,
+    )
 
 
 @router.get("/me/financial-records", summary="Listar versiones financieras de la empresa activa")
@@ -162,7 +184,10 @@ async def get_my_financial_records(
     uow: Uow, authenticated: CurrentSession
 ) -> list[dict[str, object]]:
     return await list_financial_records(
-        uow.session, authenticated.user_id, authenticated.session_id
+        uow.session,
+        authenticated.user_id,
+        authenticated.session_id,
+        authenticated.active_company_id,
     )
 
 

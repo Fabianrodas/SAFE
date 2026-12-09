@@ -26,13 +26,16 @@ async def _scope(
     *,
     user_id: UUID,
     session_id: UUID | None,
+    active_company_id: UUID | None = None,
     party: Party,
     collaborator_id: UUID | None,
 ) -> UUID:
     if party == "EMPRESA":
         if session_id is None:
             raise NotFoundError("MARKETPLACE_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
-        return await _company_scope(session, user_id=user_id, session_id=session_id)
+        return await _company_scope(
+            session, user_id=user_id, session_id=session_id, active_company_id=active_company_id
+        )
     if collaborator_id is None:
         raise NotFoundError("MARKETPLACE_REQUEST_NOT_FOUND", "No encontramos esta solicitud.")
     return collaborator_id
@@ -205,6 +208,7 @@ async def create_reschedule_proposal(
     *,
     user_id: UUID,
     session_id: UUID | None,
+    active_company_id: UUID | None = None,
     request_id: UUID,
     party: Party,
     collaborator_id: UUID | None = None,
@@ -214,6 +218,7 @@ async def create_reschedule_proposal(
         session,
         user_id=user_id,
         session_id=session_id,
+        active_company_id=active_company_id,
         party=party,
         collaborator_id=collaborator_id,
     )
@@ -339,6 +344,7 @@ async def decide_reschedule_proposal(
     *,
     user_id: UUID,
     session_id: UUID | None,
+    active_company_id: UUID | None = None,
     request_id: UUID,
     proposal_id: UUID,
     party: Party,
@@ -349,6 +355,7 @@ async def decide_reschedule_proposal(
         session,
         user_id=user_id,
         session_id=session_id,
+        active_company_id=active_company_id,
         party=party,
         collaborator_id=collaborator_id,
     )
@@ -551,6 +558,7 @@ async def withdraw_reschedule_proposal(
     *,
     user_id: UUID,
     session_id: UUID | None,
+    active_company_id: UUID | None = None,
     request_id: UUID,
     proposal_id: UUID,
     party: Party,
@@ -560,6 +568,7 @@ async def withdraw_reschedule_proposal(
         session,
         user_id=user_id,
         session_id=session_id,
+        active_company_id=active_company_id,
         party=party,
         collaborator_id=collaborator_id,
     )

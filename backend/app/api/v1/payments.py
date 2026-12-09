@@ -105,6 +105,7 @@ async def post_mock_marketplace_payment_event(
         uow.session,
         user_id=authenticated.user_id,
         session_id=authenticated.session_id,
+        active_company_id=authenticated.active_company_id,
         payment_id=payment_id,
         event_type=payload.type,
         gateway=request.app.state.payment_gateway,

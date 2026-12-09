@@ -168,7 +168,10 @@ async def test_financial_export_contains_persisted_values_and_indicators(
             record_id = UUID(draft.json()["id"])
             confirmed = await _confirm(client, company_id, str(record_id), csrf)
             export = await client.get(f"/api/v1/companies/{company_id}/exports/financial")
+            usage = await client.get(f"/api/v1/companies/{company_id}/financial-usage")
 
+        assert usage.status_code == 200
+        assert usage.json() == {"registros": 1, "vigentes": 1}
         assert confirmed.status_code == 200, confirmed.text
         assert export.status_code == 200, export.text
         records = json.loads(export.content)["data"]
@@ -179,7 +182,7 @@ async def test_financial_export_contains_persisted_values_and_indicators(
         assert record["sin_actividad"] is False
         assert isinstance(record["periodo_cerrado"], bool)
         assert isinstance(record["utilidad_neta"], str)
-        assert isinstance(record["valores"], dict)
+        assert record["valores"]["EFECTIVO"] == "100.00"
         assert isinstance(record["indicadores"], list)
         liquidity = next(item for item in record["indicadores"] if item["codigo"] == "LIQ_01")
         assert liquidity["umbral_bueno"] == "1.500000"

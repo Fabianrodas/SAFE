@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ForbiddenError, NotFoundError, PayloadTooLargeError
 from app.modules.finance.diagnostics import get_company_diagnostic
 from app.modules.finance.drafts import (
-    _draft_response,
+    financial_records_payload,
     list_company_financial_indicator_history,
 )
 from app.modules.simulations.execution import _require_company_and_simulator
@@ -137,7 +137,7 @@ async def _financial_data(
             "La empresa supera el máximo de registros por exportación.",
         )
 
-    records = [await _draft_response(session, row) for row in rows]
+    records = await financial_records_payload(session, rows)
     indicator_history = await list_company_financial_indicator_history(
         session, user_id, company_id, MAX_EXPORT_RECORDS
     )

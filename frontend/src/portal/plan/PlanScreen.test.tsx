@@ -10,7 +10,7 @@ const subscriptionState = vi.hoisted(() => ({
 vi.mock('@/auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('./useMySubscription', () => ({ useMySubscription: () => subscriptionState.result }))
 vi.mock('./usePlanCatalog', () => ({ usePlanCatalog: () => ({ planes: [], loading: false, error: false }) }))
-vi.mock('./useUsoDelPlan', () => ({ useUsoDelPlan: () => null }))
+vi.mock('./useUsoDelPlan', () => ({ useUsoDelPlan: () => ({ estado: 'inactivo', reintentar: () => {} }) }))
 vi.mock('@/portal/PortalDataContext', () => ({ usePortalData: () => ({
   planActivoCodigo: 'CRECIMIENTO', empresaActiva: { id: 'empresa-demo' }, registrosFinancieros: {},
   obligacionesEmpresa: {}, isReadOnlyTour: false, companyContextLoading: false,

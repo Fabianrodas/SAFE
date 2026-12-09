@@ -17,10 +17,13 @@ async def create_company_marketplace_review(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     request_id: UUID,
     payload: MarketplaceCompanyReviewCreate,
 ) -> MarketplaceCompanyReview:
-    company_id = await _company_scope(session, user_id=user_id, session_id=session_id)
+    company_id = await _company_scope(
+        session, user_id=user_id, session_id=session_id, active_company_id=active_company_id
+    )
     request = (
         (
             await session.execute(

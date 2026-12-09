@@ -1,7 +1,7 @@
 """Create and update owned financial drafts with exact decimal validation."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -201,6 +201,23 @@ async def _company_context(session: AsyncSession, user_id: UUID, company_id: UUI
     return row
 
 
+async def get_company_financial_usage(
+    session: AsyncSession, user_id: UUID, company_id: UUID
+) -> dict[str, int]:
+    await _company_context(session, user_id, company_id)
+    counts = (
+        await session.execute(
+            text(
+                "SELECT count(*) AS registros,"
+                "count(*) FILTER (WHERE estado='VIGENTE') AS vigentes "
+                "FROM public.registro_financiero WHERE empresa_id=:company_id"
+            ),
+            {"company_id": company_id},
+        )
+    ).one()
+    return {"registros": counts.registros, "vigentes": counts.vigentes}
+
+
 async def _input_concepts(session: AsyncSession, cluster_id: UUID) -> dict[str, RowMapping]:
     rows = (
         await session.execute(
@@ -222,61 +239,60 @@ async def _input_concepts(session: AsyncSession, cluster_id: UUID) -> dict[str, 
     return {str(row["codigo"]): row for row in rows}
 
 
-async def _record_values(session: AsyncSession, record_id: UUID) -> dict[str, str]:
-    record = (
-        (
-            await session.execute(
-                text(
-                    "SELECT efectivo_equivalentes,cuentas_por_cobrar,inventarios,"
-                    "otros_activos_corrientes,"
-                    "activo_fijo_neto,otros_activos_no_corrientes,cuentas_por_pagar,deuda_corto_plazo,"
-                    "otros_pasivos_corrientes,deuda_largo_plazo,otros_pasivos_no_corrientes,capital_social,"
-                    "resultados_acumulados,ingresos_operacionales,otros_ingresos,costo_ventas,"
-                    "gastos_administracion,gastos_ventas,otros_gastos_operacionales,gastos_financieros,"
-                    "impuesto_renta,flujo_operacion,flujo_inversion,flujo_financiamiento,"
-                    "compras_periodo,conceptos_ingresados "
-                    "FROM public.registro_financiero WHERE registro_financiero_id=:id"
-                ),
-                {"id": record_id},
-            )
+async def _record_values_by_id(
+    session: AsyncSession, record_ids: list[UUID]
+) -> dict[UUID, dict[str, str]]:
+    records = (
+        await session.execute(
+            text(
+                "SELECT registro_financiero_id,efectivo_equivalentes,cuentas_por_cobrar,"
+                "inventarios,otros_activos_corrientes,"
+                "activo_fijo_neto,otros_activos_no_corrientes,cuentas_por_pagar,deuda_corto_plazo,"
+                "otros_pasivos_corrientes,deuda_largo_plazo,otros_pasivos_no_corrientes,capital_social,"
+                "resultados_acumulados,ingresos_operacionales,otros_ingresos,costo_ventas,"
+                "gastos_administracion,gastos_ventas,otros_gastos_operacionales,gastos_financieros,"
+                "impuesto_renta,flujo_operacion,flujo_inversion,flujo_financiamiento,"
+                "compras_periodo,conceptos_ingresados "
+                "FROM public.registro_financiero WHERE registro_financiero_id=ANY(:ids)"
+            ),
+            {"ids": record_ids},
         )
-        .mappings()
-        .one()
-    )
-    entered_codes = set(record["conceptos_ingresados"] or ())
-    values = {
-        code: format(record[column], "f")
-        for code, column in FIXED_COLUMNS.items()
-        if code in entered_codes and record[column] is not None
-    }
+    ).mappings()
+    values_by_id: dict[UUID, dict[str, str]] = {}
+    for record in records:
+        entered_codes = set(record["conceptos_ingresados"] or ())
+        values_by_id[record["registro_financiero_id"]] = {
+            code: format(record[column], "f")
+            for code, column in FIXED_COLUMNS.items()
+            if code in entered_codes and record[column] is not None
+        }
+
     extra_rows = (
         await session.execute(
             text(
-                "SELECT concept.codigo,financial_value.valor_numerico,financial_value.valor_texto "
+                "SELECT financial_value.registro_financiero_id,concept.codigo,"
+                "financial_value.valor_numerico,financial_value.valor_texto "
                 "FROM public.valor_financiero financial_value "
                 "JOIN public.concepto_financiero concept USING (concepto_financiero_id) "
-                "WHERE financial_value.registro_financiero_id=:id"
+                "WHERE financial_value.registro_financiero_id=ANY(:ids)"
             ),
-            {"id": record_id},
+            {"ids": record_ids},
         )
     ).mappings()
-    values.update(
-        {
-            str(item["codigo"]): (
-                str(item["valor_texto"])
-                if item["valor_texto"] is not None
-                else format(item["valor_numerico"], "f")
-            )
-            for item in extra_rows
-        }
-    )
-    return values
+    for item in extra_rows:
+        values_by_id[item["registro_financiero_id"]][str(item["codigo"])] = (
+            str(item["valor_texto"])
+            if item["valor_texto"] is not None
+            else format(item["valor_numerico"], "f")
+        )
+    return values_by_id
 
 
-async def _draft_response(session: AsyncSession, row: RowMapping) -> dict[str, object]:
-    record_id = row["registro_financiero_id"]
-    if not isinstance(record_id, UUID):
-        raise RuntimeError("El identificador del registro financiero no es UUID")
+async def _record_values(session: AsyncSession, record_id: UUID) -> dict[str, str]:
+    return (await _record_values_by_id(session, [record_id]))[record_id]
+
+
+def _draft_payload(row: RowMapping, values: dict[str, str]) -> dict[str, object]:
     period = row["periodo"]
     current_month = datetime.now(ECUADOR_TIMEZONE).date().replace(day=1)
     period_closed = period < current_month
@@ -294,7 +310,7 @@ async def _draft_response(session: AsyncSession, row: RowMapping) -> dict[str, o
         else "CIERRE_CONFIRMADO"
     )
     return {
-        "id": str(record_id),
+        "id": str(row["registro_financiero_id"]),
         "empresa_id": str(row["empresa_id"]),
         "periodo": period.isoformat(),
         "periodo_cerrado": period_closed,
@@ -309,8 +325,23 @@ async def _draft_response(session: AsyncSession, row: RowMapping) -> dict[str, o
         "descuadre_balance": format(row["descuadre_balance"], "f"),
         "balance_cuadrado": row["balance_cuadrado"],
         "observaciones": row["observaciones"],
-        "valores": await _record_values(session, record_id),
+        "valores": values,
     }
+
+
+async def _draft_response(session: AsyncSession, row: RowMapping) -> dict[str, object]:
+    return _draft_payload(row, await _record_values(session, row["registro_financiero_id"]))
+
+
+async def financial_records_payload(
+    session: AsyncSession, rows: Sequence[RowMapping]
+) -> list[dict[str, object]]:
+    if not rows:
+        return []
+    values_by_id = await _record_values_by_id(
+        session, [row["registro_financiero_id"] for row in rows]
+    )
+    return [_draft_payload(row, values_by_id[row["registro_financiero_id"]]) for row in rows]
 
 
 async def _load_draft(session: AsyncSession, draft_id: UUID, company_id: UUID) -> RowMapping | None:
@@ -629,7 +660,7 @@ async def save_financial_draft(
 
 
 async def list_financial_drafts(
-    session: AsyncSession, user_id: UUID, session_id: UUID
+    session: AsyncSession, user_id: UUID, session_id: UUID, active_company_id: UUID | None
 ) -> list[dict[str, object]]:
     active = (
         (
@@ -641,12 +672,16 @@ async def list_financial_drafts(
                     "AND session.sesion_id=:session_id AND NOT session.revocada "
                     "AND session.fecha_cierre IS NULL AND session.fecha_expiracion>now() "
                     "LEFT JOIN public.empresa company "
-                    "ON company.empresa_id=session.empresa_activa_id "
+                    "ON company.empresa_id=:active_company_id "
                     "AND company.usuario_id=account.usuario_id AND company.estado='ACTIVA' "
                     "WHERE account.usuario_id=:user_id AND account.estado='ACTIVO' "
                     "AND account.deleted_at IS NULL"
                 ),
-                {"user_id": user_id, "session_id": session_id},
+                {
+                    "user_id": user_id,
+                    "session_id": session_id,
+                    "active_company_id": active_company_id,
+                },
             )
         )
         .mappings()
@@ -675,11 +710,11 @@ async def list_financial_drafts(
             {"company_id": active["empresa_id"]},
         )
     ).mappings()
-    return [await _draft_response(session, row) for row in rows]
+    return await financial_records_payload(session, rows.all())
 
 
 async def list_financial_records(
-    session: AsyncSession, user_id: UUID, session_id: UUID
+    session: AsyncSession, user_id: UUID, session_id: UUID, active_company_id: UUID | None
 ) -> list[dict[str, object]]:
     active = (
         (
@@ -691,12 +726,16 @@ async def list_financial_records(
                     "AND session.sesion_id=:session_id AND NOT session.revocada "
                     "AND session.fecha_cierre IS NULL AND session.fecha_expiracion>now() "
                     "LEFT JOIN public.empresa company "
-                    "ON company.empresa_id=session.empresa_activa_id "
+                    "ON company.empresa_id=:active_company_id "
                     "AND company.usuario_id=account.usuario_id AND company.estado='ACTIVA' "
                     "WHERE account.usuario_id=:user_id AND account.estado='ACTIVO' "
                     "AND account.deleted_at IS NULL"
                 ),
-                {"user_id": user_id, "session_id": session_id},
+                {
+                    "user_id": user_id,
+                    "session_id": session_id,
+                    "active_company_id": active_company_id,
+                },
             )
         )
         .mappings()
@@ -726,7 +765,7 @@ async def list_financial_records(
             {"company_id": active["empresa_id"]},
         )
     ).mappings()
-    return [await _draft_response(session, row) for row in rows]
+    return await financial_records_payload(session, rows.all())
 
 
 async def list_company_financial_indicator_history(

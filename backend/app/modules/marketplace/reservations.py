@@ -52,6 +52,7 @@ async def _active_company_id(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
 ) -> UUID:
     company_id = cast(
         UUID | None,
@@ -59,13 +60,13 @@ async def _active_company_id(
             text(
                 "SELECT company.empresa_id FROM public.sesion_usuario active "
                 "JOIN public.empresa company "
-                "ON company.empresa_id=active.empresa_activa_id "
+                "ON company.empresa_id=:active_company_id "
                 "AND company.usuario_id=active.usuario_id AND company.estado='ACTIVA' "
                 "WHERE active.sesion_id=:session_id AND active.usuario_id=:user_id "
                 "AND active.revocada=false AND active.fecha_cierre IS NULL "
                 "AND active.fecha_expiracion>now()"
             ),
-            {"session_id": session_id, "user_id": user_id},
+            {"session_id": session_id, "user_id": user_id, "active_company_id": active_company_id},
         ),
     )
     if company_id is None:
@@ -103,12 +104,15 @@ async def create_marketplace_reservation(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     professional_id: UUID,
     request: MarketplaceReservationRequest,
     idempotency_key: str,
 ) -> MarketplaceReservationResponse:
     await _require_marketplace_access(session, user_id)
-    company_id = await _active_company_id(session, user_id=user_id, session_id=session_id)
+    company_id = await _active_company_id(
+        session, user_id=user_id, session_id=session_id, active_company_id=active_company_id
+    )
     request_hash = _request_fingerprint(professional_id, request)
 
     # The first lock makes a retry safe even if it changes the requested date.

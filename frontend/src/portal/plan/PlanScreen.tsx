@@ -14,11 +14,9 @@ import {
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
-import { listarIndicadores } from '@/portal/financiero/calculo'
 import { Card } from '@/portal/components/Card'
 import { Badge } from '@/portal/components/Badge'
 import { PREGUNTAS_PLAN, planPorCodigo } from './catalogo'
-import { estadisticasDeUso } from './calculo'
 import { TarjetaVisual } from './TarjetaVisual'
 import { usePlanCatalog } from './usePlanCatalog'
 import { useUsoDelPlan } from './useUsoDelPlan'
@@ -31,7 +29,6 @@ import {
   type PaymentMethod,
 } from '@/api/public'
 
-const TOTAL_INDICADORES_MVP = listarIndicadores().length
 
 /** Días que faltan hasta una fecha AAAA-MM-DD, contados en el calendario local. */
 function diasHasta(fecha: string): number | null {
@@ -97,7 +94,6 @@ function PlanScreenConSuscripcion() {
     planActivoCodigo,
     empresaActiva,
     registrosFinancieros,
-    obligacionesEmpresa,
     isReadOnlyTour,
     companyContextLoading,
     companyContextUnavailable,
@@ -147,17 +143,17 @@ function PlanScreenConSuscripcion() {
     incluido: ('moduleCodes' in plan ? plan.moduleCodes : []).includes(code),
   }))
 
-  // En Tour se muestran los datos de demostración; con una empresa real, los del servidor.
   const registrosTour = registrosFinancieros[empresaActiva.id] ?? []
-  const registros = usoReal?.registros ?? (isReadOnlyTour ? registrosTour.length : 0)
-  const vigentes = usoReal?.vigentes ?? (isReadOnlyTour ? registrosTour.filter((r) => r.estado === 'VIGENTE').length : 0)
-  const obligaciones = obligacionesEmpresa[empresaActiva.id] ?? []
-  const stats = estadisticasDeUso({
-    registrosFinancieros: registros,
-    indicadoresCalculados: TOTAL_INDICADORES_MVP * vigentes,
-    diagnosticosGenerados: vigentes,
-    vencimientosCalendarizados: obligaciones.length,
-  })
+  const uso = isReadOnlyTour
+    ? { registros: registrosTour.length, vigentes: registrosTour.filter((r) => r.estado === 'VIGENTE').length, simulaciones: null }
+    : usoReal.estado === 'listo' ? usoReal.datos : null
+  const stats = uso ? [
+    { titulo: 'Registros financieros guardados', valor: uso.registros, icono: Receipt },
+    { titulo: 'Cierres financieros vigentes', valor: uso.vigentes, icono: Calculator },
+    ...(uso.simulaciones === null ? [] : [
+      { titulo: 'Simulaciones ejecutadas', valor: uso.simulaciones, icono: FlaskConical },
+    ]),
+  ] : []
 
   const limiteEmpresas = planConfigurado?.limiteEmpresas ?? null
   const empresasUsadas = empresas.length
@@ -166,13 +162,6 @@ function PlanScreenConSuscripcion() {
   const precioMensual = Number(subscription?.plan.precio_mensual ?? plan.precio)
   const incluidos = modulos.filter((m) => m.incluido)
   const noIncluidos = modulos.filter((m) => !m.incluido)
-
-  const STAT_ICON: Record<string, typeof Calculator> = {
-    'Periodos financieros procesados': Receipt,
-    'Indicadores calculados por SAFE': Calculator,
-    'Diagnósticos generados': FlaskConical,
-    'Vencimientos calendarizados': ShieldCheck,
-  }
 
   if (billingMode === 'NO_SUBSCRIPTION') {
     return (
@@ -468,9 +457,18 @@ function PlanScreenConSuscripcion() {
 
       <section>
         <h2 className="text-lg font-semibold text-ink-900">Estadísticas de uso</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        {usoReal.estado === 'cargando' && (
+          <p role="status" className="mt-3 text-sm text-ink-600">Consultando el uso de tu empresa…</p>
+        )}
+        {usoReal.estado === 'error' && (
+          <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <p>No pudimos consultar las estadísticas de uso.</p>
+            <Button variant="outline" onClick={usoReal.reintentar}>Reintentar consulta de uso</Button>
+          </div>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-3.5 lg:grid-cols-3">
           {stats.map((s) => {
-            const StatIcon = STAT_ICON[s.titulo] ?? Calculator
+            const StatIcon = s.icono
             return (
               <Card
                 key={s.titulo}

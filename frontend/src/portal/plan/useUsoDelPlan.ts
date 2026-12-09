@@ -1,37 +1,47 @@
 import { useEffect, useState } from 'react'
-import { getCompanySimulations, getMyFinancialRecords } from '@/api/public'
-import { simulacionesDelMes } from './uso-model'
+import { ApiRequestError } from '@/api/client'
+import { getFinancialUsage, type FinancialUsage } from '@/api/finance'
+import { getCompanySimulations } from '@/api/simulations'
 
-export type UsoDelPlan = { registros: number; vigentes: number; simulaciones: number; simulacionesMes: number }
+type UsoDelPlan = FinancialUsage & { simulaciones: number | null }
+type UsoResuelto = { estado: 'listo'; datos: UsoDelPlan } | { estado: 'error' }
+type EstadoUso = UsoResuelto | { estado: 'inactivo' | 'cargando' }
 
-// ponytail: cuenta las del mes entre las 50 más recientes (máximo de la API); si un plan
-// llega a superar 50 simulaciones al mes, pedir un conteo mensual al backend.
-const PAGINA_SIMULACIONES = 50
-
-/** Uso real del plan para la empresa activa; `null` mientras carga o si está deshabilitado. */
-export function useUsoDelPlan(empresaId: string, habilitado: boolean): UsoDelPlan | null {
-  const [uso, setUso] = useState<{ empresaId: string; valor: UsoDelPlan } | null>(null)
+/** Cuenta solo datos confirmados por la API. Un plan sin Simulador no tiene un contador de simulaciones. */
+export function useUsoDelPlan(empresaId: string, habilitado: boolean): EstadoUso & { reintentar: () => void } {
+  const [intento, setIntento] = useState(0)
+  const [carga, setCarga] = useState<{ empresaId: string; intento: number; resultado: UsoResuelto } | null>(null)
 
   useEffect(() => {
     if (!habilitado) return
     let vigente = true
-    Promise.all([
-      getMyFinancialRecords().catch(() => []),
-      getCompanySimulations(empresaId, 1, PAGINA_SIMULACIONES).catch(() => ({ items: [], total: 0 })),
-    ]).then(([registros, simulaciones]) => {
-      if (!vigente) return
-      setUso({
-        empresaId,
-        valor: {
-          registros: registros.length,
-          vigentes: registros.filter((registro) => registro.estado === 'VIGENTE').length,
-          simulaciones: simulaciones.total,
-          simulacionesMes: simulacionesDelMes(simulaciones.items.map((s) => s.created_at), new Date()),
-        },
-      })
+    const simulaciones = getCompanySimulations(empresaId, 1, 1).catch((error: unknown) => {
+      if (error instanceof ApiRequestError && error.code === 'SIMULATION_MODULE_FORBIDDEN') return null
+      throw error
     })
-    return () => { vigente = false }
-  }, [empresaId, habilitado])
 
-  return habilitado && uso?.empresaId === empresaId ? uso.valor : null
+    void Promise.all([getFinancialUsage(empresaId), simulaciones])
+      .then(([registros, simulaciones]) => {
+        if (!vigente) return
+        setCarga({
+          empresaId, intento,
+          resultado: {
+            estado: 'listo',
+            datos: {
+              ...registros,
+              simulaciones: simulaciones?.total ?? null,
+            },
+          },
+        })
+      })
+      .catch(() => {
+        if (vigente) setCarga({ empresaId, intento, resultado: { estado: 'error' } })
+      })
+    return () => { vigente = false }
+  }, [empresaId, habilitado, intento])
+
+  const reintentar = () => setIntento((valor) => valor + 1)
+  if (!habilitado) return { estado: 'inactivo', reintentar }
+  if (carga?.empresaId !== empresaId || carga.intento !== intento) return { estado: 'cargando', reintentar }
+  return { ...carga.resultado, reintentar }
 }

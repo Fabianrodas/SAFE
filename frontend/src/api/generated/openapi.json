@@ -8922,6 +8922,24 @@
         "title": "FinancialInputSchema",
         "type": "object"
       },
+      "FinancialUsageResponse": {
+        "properties": {
+          "registros": {
+            "title": "Registros",
+            "type": "integer"
+          },
+          "vigentes": {
+            "title": "Vigentes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "registros",
+          "vigentes"
+        ],
+        "title": "FinancialUsageResponse",
+        "type": "object"
+      },
       "FinancialValueTrace": {
         "additionalProperties": false,
         "properties": {
@@ -20250,6 +20268,49 @@
           }
         },
         "summary": "Consultar indicadores financieros versionados",
+        "tags": [
+          "financial-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/financial-usage": {
+      "get": {
+        "operationId": "get_financial_usage_endpoint_api_v1_companies__company_id__financial_usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consultar el conteo completo de registros financieros de una empresa propia",
         "tags": [
           "financial-drafts"
         ]

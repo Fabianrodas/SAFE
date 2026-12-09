@@ -55,6 +55,7 @@ async def _owned_reservation(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     request_id: UUID,
     lock: bool = False,
 ) -> RowMapping:
@@ -67,7 +68,7 @@ async def _owned_reservation(
         "JOIN public.empresa company ON company.empresa_id=reservation.empresa_id "
         "AND company.usuario_id=:user_id AND company.estado='ACTIVA' "
         "JOIN public.sesion_usuario active ON active.sesion_id=:session_id "
-        "AND active.usuario_id=:user_id AND active.empresa_activa_id=company.empresa_id "
+        "AND active.usuario_id=:user_id AND company.empresa_id=:active_company_id "
         "AND active.revocada=false AND active.fecha_cierre IS NULL "
         "AND active.fecha_expiracion>clock_timestamp() "
         "WHERE reservation.solicitud_contacto_id=:request_id"
@@ -78,7 +79,12 @@ async def _owned_reservation(
         (
             await session.execute(
                 text(query),
-                {"user_id": user_id, "session_id": session_id, "request_id": request_id},
+                {
+                    "user_id": user_id,
+                    "session_id": session_id,
+                    "request_id": request_id,
+                    "active_company_id": active_company_id,
+                },
             )
         )
         .mappings()
@@ -186,6 +192,7 @@ async def create_marketplace_checkout(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     request_id: UUID,
     idempotency_key: str,
     simulacion_permitida: bool,
@@ -199,6 +206,7 @@ async def create_marketplace_checkout(
         session,
         user_id=user_id,
         session_id=session_id,
+        active_company_id=active_company_id,
         request_id=request_id,
         lock=True,
     )
@@ -308,6 +316,7 @@ async def create_marketplace_checkout(
         session,
         user_id=user_id,
         session_id=session_id,
+        active_company_id=active_company_id,
         request_id=request_id,
     )
     return await _status_response(
@@ -323,6 +332,7 @@ async def get_marketplace_payment_status(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     request_id: UUID,
     simulacion_permitida: bool,
 ) -> MarketplacePaymentStatusResponse:
@@ -331,6 +341,7 @@ async def get_marketplace_payment_status(
         session,
         user_id=user_id,
         session_id=session_id,
+        active_company_id=active_company_id,
         request_id=request_id,
     )
     return await _status_response(
@@ -535,6 +546,7 @@ async def simulate_marketplace_payment_event(
     *,
     user_id: UUID,
     session_id: UUID,
+    active_company_id: UUID | None,
     payment_id: UUID,
     event_type: Literal["payment.succeeded", "payment.failed"],
     gateway: MockPaymentGateway,
@@ -546,6 +558,7 @@ async def simulate_marketplace_payment_event(
         session,
         user_id=user_id,
         session_id=session_id,
+        active_company_id=active_company_id,
         request_id=payment["solicitud_contacto_id"],
     )
     await _require_marketplace_access(session, user_id)
@@ -573,6 +586,7 @@ async def simulate_marketplace_payment_event(
         session,
         user_id=user_id,
         session_id=session_id,
+        active_company_id=active_company_id,
         request_id=reservation["solicitud_contacto_id"],
     )
     return await _status_response(session, reservation=reservation, simulacion_permitida=True)

@@ -9,7 +9,7 @@ from app.core.errors import ConflictError, ForbiddenError
 
 
 async def get_company_input_schema(
-    session: AsyncSession, user_id: UUID, session_id: UUID
+    session: AsyncSession, user_id: UUID, session_id: UUID, active_company_id: UUID | None
 ) -> dict[str, object]:
     context = (
         (
@@ -25,7 +25,7 @@ async def get_company_input_schema(
                     "AND NOT user_session.revocada AND user_session.fecha_cierre IS NULL "
                     "AND user_session.fecha_expiracion>now() "
                     "LEFT JOIN public.empresa company "
-                    "ON company.empresa_id=user_session.empresa_activa_id "
+                    "ON company.empresa_id=:active_company_id "
                     "AND company.usuario_id=user_account.usuario_id AND company.estado='ACTIVA' "
                     "LEFT JOIN public.actividad_economica activity "
                     "ON activity.actividad_economica_id=company.actividad_economica_id "
@@ -34,7 +34,11 @@ async def get_company_input_schema(
                     "WHERE user_account.usuario_id=:user_id AND user_account.estado='ACTIVO' "
                     "AND user_account.deleted_at IS NULL"
                 ),
-                {"user_id": user_id, "session_id": session_id},
+                {
+                    "user_id": user_id,
+                    "session_id": session_id,
+                    "active_company_id": active_company_id,
+                },
             )
         )
         .mappings()

@@ -51,5 +51,8 @@ class FinancialInputSchema(BaseModel):
 )
 async def my_financial_input_schema(uow: Uow, authenticated: CurrentSession) -> dict[str, object]:
     return await get_company_input_schema(
-        uow.session, authenticated.user_id, authenticated.session_id
+        uow.session,
+        authenticated.user_id,
+        authenticated.session_id,
+        authenticated.active_company_id,
     )

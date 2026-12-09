@@ -6,7 +6,6 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy import text
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
@@ -56,11 +55,9 @@ CsrfProtected = Annotated[None, Depends(require_csrf_token)]
 
 @router.get("", response_model=list[CompanyRecordResponse], summary="Consultar empresas propias")
 async def get_companies(uow: Uow, authenticated: CurrentSession) -> list[CompanyRecordResponse]:
-    active_id = await uow.session.scalar(
-        text("SELECT empresa_activa_id FROM public.sesion_usuario WHERE sesion_id=:id"),
-        {"id": authenticated.session_id},
+    return await list_owned_companies(
+        uow.session, authenticated.user_id, authenticated.active_company_id
     )
-    return await list_owned_companies(uow.session, authenticated.user_id, active_id)
 
 
 @router.get(
