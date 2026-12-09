@@ -166,7 +166,11 @@ function EmpresaEditarScreenForCompany() {
   const [contacto, setContacto] = useState(empresaActiva.contacto)
   const [representante, setRepresentante] = useState(empresaActiva.representante)
   const [ubicacion, setUbicacion] = useState(empresaActiva.ubicacion)
-  const [fiscal, setFiscal] = useState(empresaActiva.fiscal)
+  const [fiscal, setFiscal] = useState(() => ({
+    ...empresaActiva.fiscal,
+    obligadoContabilidad: empresaActiva.general.tipoContribuyente === 'Persona Jurídica'
+      ? 'Sí' as const : empresaActiva.fiscal.obligadoContabilidad,
+  }))
   const [sensiblesTocados, setSensiblesTocados] = useState(false)
   const [sensiblesConfirmados, setSensiblesConfirmados] = useState(false)
   const [guardando, setGuardando] = useState(false)
@@ -186,12 +190,6 @@ function EmpresaEditarScreenForCompany() {
     const key = Object.keys(errores).find((field) => ID_CAMPO_ERROR[field])
     if (key) document.getElementById(ID_CAMPO_ERROR[key]!)?.focus()
   }, [errores])
-
-  useEffect(() => {
-    if (general.tipoContribuyente === 'Persona Jurídica' && fiscal.obligadoContabilidad !== 'Sí') {
-      setFiscal((current) => ({ ...current, obligadoContabilidad: 'Sí' }))
-    }
-  }, [fiscal.obligadoContabilidad, general.tipoContribuyente])
 
   const updateFiscal = (patch: Partial<typeof fiscal>) => {
     setFiscal((f) => ({ ...f, ...patch }))

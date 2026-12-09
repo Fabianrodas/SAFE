@@ -15,8 +15,12 @@ function mensaje(error: unknown, fallback: string): string {
 
 /** Solicitud de eliminación revisable (D11): no borra datos ni cierra la sesión. */
 export function SolicitudEliminacionCuenta({ deshabilitado = false, modoTour = false }: { deshabilitado?: boolean; modoTour?: boolean }) {
+  return <SolicitudCuenta key={String(modoTour)} deshabilitado={deshabilitado} modoTour={modoTour} />
+}
+
+function SolicitudCuenta({ deshabilitado, modoTour }: { deshabilitado: boolean; modoTour: boolean }) {
   const [solicitud, setSolicitud] = useState<AccountDeletionRequest | null>(null)
-  const [cargando, setCargando] = useState(true)
+  const [cargando, setCargando] = useState(!modoTour)
   const [errorCarga, setErrorCarga] = useState('')
   const [reintento, setReintento] = useState(0)
   const [modalAbierto, setModalAbierto] = useState(false)
@@ -25,12 +29,7 @@ export function SolicitudEliminacionCuenta({ deshabilitado = false, modoTour = f
   const [aviso, setAviso] = useState('')
 
   useEffect(() => {
-    if (modoTour) {
-      setSolicitud(null)
-      setErrorCarga('')
-      setCargando(false)
-      return
-    }
+    if (modoTour) return
     let vigente = true
     void getAccountDeletionRequest()
       .then((resultado) => {
