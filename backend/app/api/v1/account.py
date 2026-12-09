@@ -14,6 +14,7 @@ from app.core.email import EmailAdapter
 from app.core.errors import ConflictError, ForbiddenError
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.exports.account import build_account_export
+from app.modules.exports.response_schemas import AccountExportResponse
 from app.modules.identity.account import (
     disable_mfa,
     enable_mfa,
@@ -278,10 +279,9 @@ async def post_cancel_deletion_request(
 
 @router.get(
     "/export",
+    response_model=AccountExportResponse,
     summary="Descargar la exportación JSON de los datos propios de la cuenta",
-    response_class=Response,
     responses={
-        200: {"content": {"application/json": {"schema": {"type": "object"}}}},
         401: {"description": "Sesión requerida"},
         403: {"description": "Las cuentas Admin no usan esta exportación"},
         413: {"description": "Se superó el límite del recurso"},

@@ -1,6 +1,1075 @@
 {
   "components": {
     "schemas": {
+      "AccountExportAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "apellidos": {
+            "title": "Apellidos",
+            "type": "string"
+          },
+          "ciudad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ciudad"
+          },
+          "correo": {
+            "title": "Correo",
+            "type": "string"
+          },
+          "correo_verificado": {
+            "title": "Correo Verificado",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "estado": {
+            "const": "ACTIVO",
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mfa_habilitado": {
+            "title": "Mfa Habilitado",
+            "type": "boolean"
+          },
+          "nombres": {
+            "title": "Nombres",
+            "type": "string"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "rol": {
+            "enum": [
+              "EMPRESA",
+              "COLABORADOR"
+            ],
+            "title": "Rol",
+            "type": "string"
+          },
+          "telefono": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telefono"
+          },
+          "ultimo_acceso": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Acceso"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rol",
+          "nombres",
+          "apellidos",
+          "correo",
+          "correo_verificado",
+          "telefono",
+          "pais",
+          "ciudad",
+          "mfa_habilitado",
+          "estado",
+          "ultimo_acceso",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AccountExportAccount",
+        "type": "object"
+      },
+      "AccountExportCollaborator": {
+        "additionalProperties": false,
+        "properties": {
+          "anios_experiencia": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anios Experiencia"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "area_especializacion": {
+            "title": "Area Especializacion",
+            "type": "string"
+          },
+          "ciudad_atencion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ciudad Atencion"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "cv_visible": {
+            "title": "Cv Visible",
+            "type": "boolean"
+          },
+          "descripcion_profesional": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion Profesional"
+          },
+          "entidad_emisora": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entidad Emisora"
+          },
+          "especialidades": {
+            "items": {
+              "$ref": "#/components/schemas/AccountExportSpecialty"
+            },
+            "title": "Especialidades",
+            "type": "array"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "estado_disponibilidad": {
+            "title": "Estado Disponibilidad",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "modalidad_atencion": {
+            "title": "Modalidad Atencion",
+            "type": "string"
+          },
+          "numero_licencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Licencia"
+          },
+          "pais_atencion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais Atencion"
+          },
+          "preferencias_notificacion": {
+            "items": {
+              "$ref": "#/components/schemas/AccountExportCollaboratorPreference"
+            },
+            "title": "Preferencias Notificacion",
+            "type": "array"
+          },
+          "profesion": {
+            "title": "Profesion",
+            "type": "string"
+          },
+          "servicios": {
+            "items": {
+              "$ref": "#/components/schemas/AccountExportService"
+            },
+            "title": "Servicios",
+            "type": "array"
+          },
+          "tarifa_referencial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tarifa Referencial"
+          },
+          "tiene_credencial": {
+            "title": "Tiene Credencial",
+            "type": "boolean"
+          },
+          "tiene_cv": {
+            "title": "Tiene Cv",
+            "type": "boolean"
+          },
+          "tiene_foto": {
+            "title": "Tiene Foto",
+            "type": "boolean"
+          },
+          "trabajo_actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trabajo Actual"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "visible_marketplace": {
+            "title": "Visible Marketplace",
+            "type": "boolean"
+          },
+          "zona_horaria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zona Horaria"
+          }
+        },
+        "required": [
+          "id",
+          "area_especializacion",
+          "profesion",
+          "trabajo_actual",
+          "numero_licencia",
+          "entidad_emisora",
+          "descripcion_profesional",
+          "modalidad_atencion",
+          "pais_atencion",
+          "ciudad_atencion",
+          "zona_horaria",
+          "tarifa_referencial",
+          "anios_experiencia",
+          "cv_visible",
+          "estado_disponibilidad",
+          "visible_marketplace",
+          "estado",
+          "approved_at",
+          "created_at",
+          "updated_at",
+          "tiene_cv",
+          "tiene_credencial",
+          "tiene_foto",
+          "servicios",
+          "especialidades",
+          "preferencias_notificacion"
+        ],
+        "title": "AccountExportCollaborator",
+        "type": "object"
+      },
+      "AccountExportCollaboratorPreference": {
+        "additionalProperties": false,
+        "properties": {
+          "categoria": {
+            "title": "Categoria",
+            "type": "string"
+          },
+          "correo_activo": {
+            "title": "Correo Activo",
+            "type": "boolean"
+          },
+          "frecuencia": {
+            "title": "Frecuencia",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "categoria",
+          "correo_activo",
+          "frecuencia",
+          "updated_at"
+        ],
+        "title": "AccountExportCollaboratorPreference",
+        "type": "object"
+      },
+      "AccountExportCompany": {
+        "additionalProperties": false,
+        "properties": {
+          "agente_retencion": {
+            "title": "Agente Retencion",
+            "type": "boolean"
+          },
+          "ciudad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ciudad"
+          },
+          "correo_empresarial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correo Empresarial"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "declara_impuestos": {
+            "title": "Declara Impuestos",
+            "type": "boolean"
+          },
+          "direccion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direccion"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "etapa_negocio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Negocio"
+          },
+          "fecha_constitucion": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Constitucion"
+          },
+          "giro_negocio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Giro Negocio"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lleva_contabilidad": {
+            "title": "Lleva Contabilidad",
+            "type": "boolean"
+          },
+          "meta_financiera": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Financiera"
+          },
+          "nombre_comercial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Comercial"
+          },
+          "numero_empleados": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Empleados"
+          },
+          "objetivo_principal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objetivo Principal"
+          },
+          "provincia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provincia"
+          },
+          "razon_social": {
+            "title": "Razon Social",
+            "type": "string"
+          },
+          "representante_legal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountExportLegalRepresentative"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ruc": {
+            "title": "Ruc",
+            "type": "string"
+          },
+          "sitio_web": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitio Web"
+          },
+          "tamano_empresa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tamano Empresa"
+          },
+          "telefono_empresarial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telefono Empresarial"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ruc",
+          "razon_social",
+          "nombre_comercial",
+          "correo_empresarial",
+          "telefono_empresarial",
+          "direccion",
+          "ciudad",
+          "provincia",
+          "sitio_web",
+          "fecha_constitucion",
+          "giro_negocio",
+          "tamano_empresa",
+          "etapa_negocio",
+          "numero_empleados",
+          "lleva_contabilidad",
+          "declara_impuestos",
+          "agente_retencion",
+          "objetivo_principal",
+          "meta_financiera",
+          "estado",
+          "created_at",
+          "updated_at",
+          "representante_legal"
+        ],
+        "title": "AccountExportCompany",
+        "type": "object"
+      },
+      "AccountExportDeletionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "creado_en": {
+            "format": "date-time",
+            "title": "Creado En",
+            "type": "string"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "nota_resolucion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota Resolucion"
+          },
+          "resuelto_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resuelto En"
+          }
+        },
+        "required": [
+          "id",
+          "estado",
+          "motivo",
+          "creado_en",
+          "resuelto_en",
+          "nota_resolucion"
+        ],
+        "title": "AccountExportDeletionRequest",
+        "type": "object"
+      },
+      "AccountExportLegalAcceptance": {
+        "additionalProperties": false,
+        "properties": {
+          "aceptado_at": {
+            "format": "date-time",
+            "title": "Aceptado At",
+            "type": "string"
+          },
+          "direccion_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direccion Ip"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "titulo",
+          "version",
+          "aceptado_at",
+          "direccion_ip",
+          "user_agent"
+        ],
+        "title": "AccountExportLegalAcceptance",
+        "type": "object"
+      },
+      "AccountExportLegalRepresentative": {
+        "additionalProperties": false,
+        "properties": {
+          "cedula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cedula"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "cedula"
+        ],
+        "title": "AccountExportLegalRepresentative",
+        "type": "object"
+      },
+      "AccountExportPreferences": {
+        "additionalProperties": false,
+        "properties": {
+          "frecuencia_resumen": {
+            "title": "Frecuencia Resumen",
+            "type": "string"
+          },
+          "modo_guiado": {
+            "title": "Modo Guiado",
+            "type": "boolean"
+          },
+          "notificaciones_contacto": {
+            "title": "Notificaciones Contacto",
+            "type": "boolean"
+          },
+          "notificaciones_correo": {
+            "title": "Notificaciones Correo",
+            "type": "boolean"
+          },
+          "notificaciones_internas": {
+            "title": "Notificaciones Internas",
+            "type": "boolean"
+          },
+          "notificaciones_suscripcion": {
+            "title": "Notificaciones Suscripcion",
+            "type": "boolean"
+          },
+          "recordatorios_tributarios": {
+            "title": "Recordatorios Tributarios",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notificaciones_internas",
+          "notificaciones_correo",
+          "recordatorios_tributarios",
+          "notificaciones_contacto",
+          "notificaciones_suscripcion",
+          "frecuencia_resumen",
+          "modo_guiado",
+          "updated_at"
+        ],
+        "title": "AccountExportPreferences",
+        "type": "object"
+      },
+      "AccountExportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "aceptaciones_legales": {
+            "items": {
+              "$ref": "#/components/schemas/AccountExportLegalAcceptance"
+            },
+            "title": "Aceptaciones Legales",
+            "type": "array"
+          },
+          "colaborador": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountExportCollaborator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cuenta": {
+            "$ref": "#/components/schemas/AccountExportAccount"
+          },
+          "empresas": {
+            "items": {
+              "$ref": "#/components/schemas/AccountExportCompany"
+            },
+            "title": "Empresas",
+            "type": "array"
+          },
+          "formato": {
+            "const": "safe-account-export/v1",
+            "title": "Formato",
+            "type": "string"
+          },
+          "generado_en": {
+            "format": "date-time",
+            "title": "Generado En",
+            "type": "string"
+          },
+          "nota": {
+            "title": "Nota",
+            "type": "string"
+          },
+          "preferencias": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountExportPreferences"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sesiones": {
+            "items": {
+              "$ref": "#/components/schemas/AccountExportSession"
+            },
+            "title": "Sesiones",
+            "type": "array"
+          },
+          "solicitudes_eliminacion": {
+            "items": {
+              "$ref": "#/components/schemas/AccountExportDeletionRequest"
+            },
+            "title": "Solicitudes Eliminacion",
+            "type": "array"
+          }
+        },
+        "required": [
+          "formato",
+          "generado_en",
+          "nota",
+          "cuenta",
+          "preferencias",
+          "aceptaciones_legales",
+          "empresas",
+          "colaborador",
+          "solicitudes_eliminacion",
+          "sesiones"
+        ],
+        "title": "AccountExportResponse",
+        "type": "object"
+      },
+      "AccountExportService": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "duracion_estimada_minutos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracion Estimada Minutos"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "modalidad": {
+            "title": "Modalidad",
+            "type": "string"
+          },
+          "moneda": {
+            "title": "Moneda",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "tarifa_referencial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tarifa Referencial"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "descripcion",
+          "duracion_estimada_minutos",
+          "tarifa_referencial",
+          "moneda",
+          "modalidad",
+          "activo",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AccountExportService",
+        "type": "object"
+      },
+      "AccountExportSession": {
+        "additionalProperties": false,
+        "properties": {
+          "direccion_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direccion Ip"
+          },
+          "fecha_cierre": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Cierre"
+          },
+          "fecha_expiracion": {
+            "format": "date-time",
+            "title": "Fecha Expiracion",
+            "type": "string"
+          },
+          "fecha_inicio": {
+            "format": "date-time",
+            "title": "Fecha Inicio",
+            "type": "string"
+          },
+          "recordarme": {
+            "title": "Recordarme",
+            "type": "boolean"
+          },
+          "revocada": {
+            "title": "Revocada",
+            "type": "boolean"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          }
+        },
+        "required": [
+          "fecha_inicio",
+          "fecha_expiracion",
+          "fecha_cierre",
+          "revocada",
+          "recordarme",
+          "direccion_ip",
+          "user_agent"
+        ],
+        "title": "AccountExportSession",
+        "type": "object"
+      },
+      "AccountExportSpecialty": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "anios_experiencia": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anios Experiencia"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "es_principal": {
+            "title": "Es Principal",
+            "type": "boolean"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "es_principal",
+          "anios_experiencia",
+          "activo"
+        ],
+        "title": "AccountExportSpecialty",
+        "type": "object"
+      },
       "AccountPatchRequest": {
         "additionalProperties": false,
         "properties": {
@@ -10257,6 +11326,20 @@
         "title": "CollaboratorSpecialtyResponse",
         "type": "object"
       },
+      "CompanyActivationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_company_id": {
+            "title": "Active Company Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "active_company_id"
+        ],
+        "title": "CompanyActivationResponse",
+        "type": "object"
+      },
       "CompanyDashboardFinancial": {
         "additionalProperties": false,
         "properties": {
@@ -10645,6 +11728,42 @@
         "title": "CompanyDemoResponse",
         "type": "object"
       },
+      "CompanyDiagnosticExport": {
+        "additionalProperties": false,
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CompanyDiagnosticResponse"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "diagnostic",
+            "title": "Kind",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "generated_at",
+          "company_id",
+          "kind",
+          "data"
+        ],
+        "title": "CompanyDiagnosticExport",
+        "type": "object"
+      },
       "CompanyDiagnosticResponse": {
         "additionalProperties": false,
         "properties": {
@@ -10777,6 +11896,385 @@
           "disclaimer"
         ],
         "title": "CompanyDiagnosticResponse",
+        "type": "object"
+      },
+      "CompanyExportResponse": {
+        "description": "Company export envelope whose data contract depends on its kind.",
+        "discriminator": {
+          "mapping": {
+            "diagnostic": "#/components/schemas/CompanyDiagnosticExport",
+            "financial": "#/components/schemas/CompanyFinancialExport",
+            "simulation": "#/components/schemas/CompanySimulationHistoryExport"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CompanyFinancialExport"
+          },
+          {
+            "$ref": "#/components/schemas/CompanyDiagnosticExport"
+          },
+          {
+            "$ref": "#/components/schemas/CompanySimulationHistoryExport"
+          }
+        ],
+        "title": "CompanyExportResponse"
+      },
+      "CompanyFinancialExport": {
+        "additionalProperties": false,
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyFinancialExportRecord"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "financial",
+            "title": "Kind",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "generated_at",
+          "company_id",
+          "kind",
+          "data"
+        ],
+        "title": "CompanyFinancialExport",
+        "type": "object"
+      },
+      "CompanyFinancialExportIndicator": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "estado_calculo": {
+            "enum": [
+              "CALCULADO",
+              "SIN_DATO",
+              "NO_INTERPRETABLE"
+            ],
+            "title": "Estado Calculo",
+            "type": "string"
+          },
+          "factor": {
+            "enum": [
+              "LIQUIDEZ",
+              "SOLVENCIA",
+              "GESTION",
+              "RENTABILIDAD"
+            ],
+            "title": "Factor",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "format": "date",
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "magnitudes": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyFinancialExportMagnitude"
+            },
+            "title": "Magnitudes",
+            "type": "array"
+          },
+          "mejor_si_mayor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor Si Mayor"
+          },
+          "metadata_snapshot_completa": {
+            "title": "Metadata Snapshot Completa",
+            "type": "boolean"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "semaforo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "VERDE",
+                  "AMARILLO",
+                  "ROJO",
+                  "NO_DISPONIBLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semaforo"
+          },
+          "umbral_bueno": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Bueno"
+          },
+          "umbral_regular": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Regular"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RATIO",
+                  "PORCENTAJE",
+                  "VECES",
+                  "DIAS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "factor",
+          "nombre",
+          "unidad",
+          "descripcion",
+          "valor",
+          "semaforo",
+          "estado_calculo",
+          "version_formula",
+          "formula",
+          "magnitudes",
+          "metadata_snapshot_completa",
+          "fecha_corte",
+          "umbral_bueno",
+          "umbral_regular",
+          "mejor_si_mayor"
+        ],
+        "title": "CompanyFinancialExportIndicator",
+        "type": "object"
+      },
+      "CompanyFinancialExportMagnitude": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "expresion": {
+            "title": "Expresion",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "version",
+          "expresion"
+        ],
+        "title": "CompanyFinancialExportMagnitude",
+        "type": "object"
+      },
+      "CompanyFinancialExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "balance_cuadrado": {
+            "title": "Balance Cuadrado",
+            "type": "boolean"
+          },
+          "calidad_datos": {
+            "enum": [
+              "BORRADOR",
+              "PERIODO_ABIERTO",
+              "CIERRE_INCOMPLETO",
+              "SIN_ACTIVIDAD_CONFIRMADA",
+              "CIERRE_CONFIRMADO"
+            ],
+            "title": "Calidad Datos",
+            "type": "string"
+          },
+          "cierre_completo": {
+            "title": "Cierre Completo",
+            "type": "boolean"
+          },
+          "cluster": {
+            "title": "Cluster",
+            "type": "string"
+          },
+          "descuadre_balance": {
+            "title": "Descuadre Balance",
+            "type": "string"
+          },
+          "empresa_id": {
+            "title": "Empresa Id",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "BORRADOR",
+              "VIGENTE",
+              "REEMPLAZADO"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "indicadores": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyFinancialExportIndicator"
+            },
+            "title": "Indicadores",
+            "type": "array"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "periodo_cerrado": {
+            "title": "Periodo Cerrado",
+            "type": "boolean"
+          },
+          "revision_borrador": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Borrador"
+          },
+          "sin_actividad": {
+            "title": "Sin Actividad",
+            "type": "boolean"
+          },
+          "utilidad_neta": {
+            "title": "Utilidad Neta",
+            "type": "string"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Valores",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "empresa_id",
+          "periodo",
+          "periodo_cerrado",
+          "sin_actividad",
+          "cierre_completo",
+          "calidad_datos",
+          "version",
+          "revision_borrador",
+          "estado",
+          "cluster",
+          "utilidad_neta",
+          "descuadre_balance",
+          "balance_cuadrado",
+          "observaciones",
+          "valores",
+          "indicadores"
+        ],
+        "title": "CompanyFinancialExportRecord",
         "type": "object"
       },
       "CompanyObligationApplicabilityResponse": {
@@ -11992,6 +13490,423 @@
           "active_company_id"
         ],
         "title": "CompanyRegistrationResponse",
+        "type": "object"
+      },
+      "CompanySimulationBaseExport": {
+        "additionalProperties": false,
+        "properties": {
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "periodo",
+          "version"
+        ],
+        "title": "CompanySimulationBaseExport",
+        "type": "object"
+      },
+      "CompanySimulationExport": {
+        "additionalProperties": false,
+        "properties": {
+          "base_financiera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanySimulationBaseExport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "baseline_comparison": {
+            "title": "Baseline Comparison",
+            "type": "null"
+          },
+          "baseline_comparison_status": {
+            "const": "NOT_CONFIGURED",
+            "title": "Baseline Comparison Status",
+            "type": "string"
+          },
+          "categoria_escenario": {
+            "enum": [
+              "FINANCIERO",
+              "TRIBUTARIO",
+              "LABORAL",
+              "SOCIETARIO"
+            ],
+            "title": "Categoria Escenario",
+            "type": "string"
+          },
+          "codigo_escenario": {
+            "title": "Codigo Escenario",
+            "type": "string"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "title": "Completed At",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "empresa_id": {
+            "title": "Empresa Id",
+            "type": "string"
+          },
+          "escenario_id": {
+            "title": "Escenario Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/CompanySimulationInputExport"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "nombre_escenario": {
+            "title": "Nombre Escenario",
+            "type": "string"
+          },
+          "parametros_sistema": {
+            "items": {
+              "$ref": "#/components/schemas/CompanySimulationParameterExport"
+            },
+            "title": "Parametros Sistema",
+            "type": "array"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/CompanySimulationResultExport"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "empresa_id",
+          "escenario_id",
+          "codigo_escenario",
+          "nombre_escenario",
+          "categoria_escenario",
+          "created_at",
+          "completed_at",
+          "parametros_sistema",
+          "base_financiera",
+          "inputs",
+          "results",
+          "baseline_comparison_status",
+          "baseline_comparison",
+          "disclaimer"
+        ],
+        "title": "CompanySimulationExport",
+        "type": "object"
+      },
+      "CompanySimulationHistoryExport": {
+        "additionalProperties": false,
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CompanySimulationExport"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "simulation",
+            "title": "Kind",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "generated_at",
+          "company_id",
+          "kind",
+          "data"
+        ],
+        "title": "CompanySimulationHistoryExport",
+        "type": "object"
+      },
+      "CompanySimulationInputExport": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "obligatoria": {
+            "title": "Obligatoria",
+            "type": "boolean"
+          },
+          "tipo_dato": {
+            "enum": [
+              "NUMERO",
+              "PORCENTAJE",
+              "MONEDA"
+            ],
+            "title": "Tipo Dato",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor_maximo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Maximo"
+          },
+          "valor_minimo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Minimo"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "tipo_dato",
+          "unidad",
+          "value",
+          "valor_minimo",
+          "valor_maximo",
+          "obligatoria"
+        ],
+        "title": "CompanySimulationInputExport",
+        "type": "object"
+      },
+      "CompanySimulationParameterExport": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "fuente": {
+            "title": "Fuente",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          },
+          "vigente_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Desde"
+          },
+          "vigente_hasta": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Hasta"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "valor",
+          "unidad",
+          "fuente",
+          "vigente_desde",
+          "vigente_hasta"
+        ],
+        "title": "CompanySimulationParameterExport",
+        "type": "object"
+      },
+      "CompanySimulationResultExport": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "explicacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explicacion"
+          },
+          "formula_sha256": {
+            "title": "Formula Sha256",
+            "type": "string"
+          },
+          "formula_validada": {
+            "title": "Formula Validada",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nivel_riesgo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Riesgo"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "recomendacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recomendacion"
+          },
+          "tipo_resultado": {
+            "enum": [
+              "NUMERO",
+              "PORCENTAJE",
+              "MONEDA"
+            ],
+            "title": "Tipo Resultado",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "tipo_resultado",
+          "unidad",
+          "value",
+          "formula_sha256",
+          "formula_validada",
+          "version_formula",
+          "nivel_riesgo",
+          "explicacion",
+          "recomendacion"
+        ],
+        "title": "CompanySimulationResultExport",
         "type": "object"
       },
       "ComparedFinancialPeriodResponse": {
@@ -19248,7 +21163,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/AccountExportResponse"
                 }
               }
             },
@@ -24317,12 +26232,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "format": "uuid",
-                    "type": "string"
-                  },
-                  "title": "Response Post Activate Company Api V1 Companies  Company Id  Activate Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CompanyActivationResponse"
                 }
               }
             },
@@ -25089,7 +26999,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/CompanyExportResponse"
                 }
               }
             },

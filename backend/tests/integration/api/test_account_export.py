@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.modules.exports.response_schemas import AccountExportResponse
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
 from tests.integration.api.test_admin_user_management import _admin_session, _login_admin
@@ -75,6 +76,7 @@ async def test_company_owner_exports_own_account_data_without_secrets(
             'attachment; filename="safe-cuenta-'
         )
         payload = json.loads(response.content)
+        AccountExportResponse.model_validate(payload)
         assert payload["formato"] == "safe-account-export/v1"
         assert payload["cuenta"]["correo"] == owner_email
         assert payload["cuenta"]["rol"] == "EMPRESA"
@@ -147,6 +149,7 @@ async def test_collaborator_exports_profile_services_and_specialties(
             response = await client.get(_EXPORT)
         assert response.status_code == 200, response.text
         payload = json.loads(response.content)
+        AccountExportResponse.model_validate(payload)
         assert payload["cuenta"]["rol"] == "COLABORADOR"
         assert payload["empresas"] == []
         profile = payload["colaborador"]

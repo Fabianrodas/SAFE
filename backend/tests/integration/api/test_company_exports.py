@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.modules.exports.response_schemas import CompanyExportResponse
 from app.modules.exports.service import MAX_EXPORT_BYTES
 from tests.conftest import api_client
 from tests.integration.api.plan_test_helpers import create_company_user
@@ -61,6 +62,7 @@ async def test_diagnostic_export_is_json_attachment_audited_and_company_scoped(
         assert "attachment" in export.headers["content-disposition"]
         assert export.headers["cache-control"] == "no-store"
         payload = json.loads(export.content)
+        CompanyExportResponse.model_validate(payload)
         assert payload["schema_version"] == 1
         assert payload["kind"] == "diagnostic"
         assert payload["company_id"] == owner_company_id
@@ -175,6 +177,7 @@ async def test_financial_export_contains_persisted_values_and_indicators(
         assert confirmed.status_code == 200, confirmed.text
         assert export.status_code == 200, export.text
         records = json.loads(export.content)["data"]
+        CompanyExportResponse.model_validate(json.loads(export.content))
         assert len(records) == 1
         record = records[0]
         assert record["id"] == str(record_id)
@@ -213,6 +216,7 @@ async def test_simulation_export_preserves_immutable_result_snapshots(
 
         assert export.status_code == 200, export.text
         simulations = json.loads(export.content)["data"]
+        CompanyExportResponse.model_validate(json.loads(export.content))
         assert len(simulations) == 1
         simulation = simulations[0]
         assert simulation["id"] == str(simulation_ids[0])

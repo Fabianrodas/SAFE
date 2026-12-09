@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from app.api.v1.auth import require_current_session
 from app.core.audit import record_system_log
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
+from app.modules.exports.response_schemas import CompanyExportResponse
 from app.modules.exports.service import build_company_export
 from app.modules.identity.sessions import AuthenticatedSession
 
@@ -19,10 +20,9 @@ CurrentSession = Annotated[AuthenticatedSession, Depends(require_current_session
 
 @router.get(
     "/{company_id}/exports/{kind}",
+    response_model=CompanyExportResponse,
     summary="Descargar una exportación JSON propia de una empresa",
-    response_class=Response,
     responses={
-        200: {"content": {"application/json": {"schema": {"type": "object"}}}},
         401: {"description": "Sesión requerida"},
         403: {"description": "Rol no autorizado o falta entitlement"},
         404: {"description": "Empresa propia activa no encontrada"},

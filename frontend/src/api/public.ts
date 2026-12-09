@@ -879,7 +879,9 @@ export function getCompanyDemoMarker(): Promise<CompanyDemoMarker> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/tour/company-demo'))
 }
 
-export function activateOwnedCompany(id: string): Promise<{ active_company_id: string }> {
+export function activateOwnedCompany(
+  id: string,
+): Promise<components['schemas']['CompanyActivationResponse']> {
   return getCompanyOpenApiResponse(() => apiClient.POST(
     '/api/v1/companies/{company_id}/activate',
     { params: { path: { company_id: id } } },

@@ -3068,6 +3068,336 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountExportAccount */
+        AccountExportAccount: {
+            /** Apellidos */
+            apellidos: string;
+            /** Ciudad */
+            ciudad: string | null;
+            /** Correo */
+            correo: string;
+            /** Correo Verificado */
+            correo_verificado: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Estado
+             * @constant
+             */
+            estado: "ACTIVO";
+            /** Id */
+            id: string;
+            /** Mfa Habilitado */
+            mfa_habilitado: boolean;
+            /** Nombres */
+            nombres: string;
+            /** Pais */
+            pais: string | null;
+            /**
+             * Rol
+             * @enum {string}
+             */
+            rol: "EMPRESA" | "COLABORADOR";
+            /** Telefono */
+            telefono: string | null;
+            /** Ultimo Acceso */
+            ultimo_acceso: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AccountExportCollaborator */
+        AccountExportCollaborator: {
+            /** Anios Experiencia */
+            anios_experiencia: number | null;
+            /** Approved At */
+            approved_at: string | null;
+            /** Area Especializacion */
+            area_especializacion: string;
+            /** Ciudad Atencion */
+            ciudad_atencion: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Cv Visible */
+            cv_visible: boolean;
+            /** Descripcion Profesional */
+            descripcion_profesional: string | null;
+            /** Entidad Emisora */
+            entidad_emisora: string | null;
+            /** Especialidades */
+            especialidades: components["schemas"]["AccountExportSpecialty"][];
+            /** Estado */
+            estado: string;
+            /** Estado Disponibilidad */
+            estado_disponibilidad: string;
+            /** Id */
+            id: string;
+            /** Modalidad Atencion */
+            modalidad_atencion: string;
+            /** Numero Licencia */
+            numero_licencia: string | null;
+            /** Pais Atencion */
+            pais_atencion: string | null;
+            /** Preferencias Notificacion */
+            preferencias_notificacion: components["schemas"]["AccountExportCollaboratorPreference"][];
+            /** Profesion */
+            profesion: string;
+            /** Servicios */
+            servicios: components["schemas"]["AccountExportService"][];
+            /** Tarifa Referencial */
+            tarifa_referencial: string | null;
+            /** Tiene Credencial */
+            tiene_credencial: boolean;
+            /** Tiene Cv */
+            tiene_cv: boolean;
+            /** Tiene Foto */
+            tiene_foto: boolean;
+            /** Trabajo Actual */
+            trabajo_actual: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Visible Marketplace */
+            visible_marketplace: boolean;
+            /** Zona Horaria */
+            zona_horaria: string | null;
+        };
+        /** AccountExportCollaboratorPreference */
+        AccountExportCollaboratorPreference: {
+            /** Categoria */
+            categoria: string;
+            /** Correo Activo */
+            correo_activo: boolean;
+            /** Frecuencia */
+            frecuencia: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AccountExportCompany */
+        AccountExportCompany: {
+            /** Agente Retencion */
+            agente_retencion: boolean;
+            /** Ciudad */
+            ciudad: string | null;
+            /** Correo Empresarial */
+            correo_empresarial: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Declara Impuestos */
+            declara_impuestos: boolean;
+            /** Direccion */
+            direccion: string | null;
+            /** Estado */
+            estado: string;
+            /** Etapa Negocio */
+            etapa_negocio: string | null;
+            /** Fecha Constitucion */
+            fecha_constitucion: string | null;
+            /** Giro Negocio */
+            giro_negocio: string | null;
+            /** Id */
+            id: string;
+            /** Lleva Contabilidad */
+            lleva_contabilidad: boolean;
+            /** Meta Financiera */
+            meta_financiera: string | null;
+            /** Nombre Comercial */
+            nombre_comercial: string | null;
+            /** Numero Empleados */
+            numero_empleados: number | null;
+            /** Objetivo Principal */
+            objetivo_principal: string | null;
+            /** Provincia */
+            provincia: string | null;
+            /** Razon Social */
+            razon_social: string;
+            representante_legal: components["schemas"]["AccountExportLegalRepresentative"] | null;
+            /** Ruc */
+            ruc: string;
+            /** Sitio Web */
+            sitio_web: string | null;
+            /** Tamano Empresa */
+            tamano_empresa: string | null;
+            /** Telefono Empresarial */
+            telefono_empresarial: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AccountExportDeletionRequest */
+        AccountExportDeletionRequest: {
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /** Estado */
+            estado: string;
+            /** Id */
+            id: string;
+            /** Motivo */
+            motivo: string | null;
+            /** Nota Resolucion */
+            nota_resolucion: string | null;
+            /** Resuelto En */
+            resuelto_en: string | null;
+        };
+        /** AccountExportLegalAcceptance */
+        AccountExportLegalAcceptance: {
+            /**
+             * Aceptado At
+             * Format: date-time
+             */
+            aceptado_at: string;
+            /** Direccion Ip */
+            direccion_ip: string | null;
+            /** Tipo */
+            tipo: string;
+            /** Titulo */
+            titulo: string;
+            /** User Agent */
+            user_agent: string | null;
+            /** Version */
+            version: string;
+        };
+        /** AccountExportLegalRepresentative */
+        AccountExportLegalRepresentative: {
+            /** Cedula */
+            cedula: string | null;
+            /** Nombre */
+            nombre: string;
+        };
+        /** AccountExportPreferences */
+        AccountExportPreferences: {
+            /** Frecuencia Resumen */
+            frecuencia_resumen: string;
+            /** Modo Guiado */
+            modo_guiado: boolean;
+            /** Notificaciones Contacto */
+            notificaciones_contacto: boolean;
+            /** Notificaciones Correo */
+            notificaciones_correo: boolean;
+            /** Notificaciones Internas */
+            notificaciones_internas: boolean;
+            /** Notificaciones Suscripcion */
+            notificaciones_suscripcion: boolean;
+            /** Recordatorios Tributarios */
+            recordatorios_tributarios: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AccountExportResponse */
+        AccountExportResponse: {
+            /** Aceptaciones Legales */
+            aceptaciones_legales: components["schemas"]["AccountExportLegalAcceptance"][];
+            colaborador: components["schemas"]["AccountExportCollaborator"] | null;
+            cuenta: components["schemas"]["AccountExportAccount"];
+            /** Empresas */
+            empresas: components["schemas"]["AccountExportCompany"][];
+            /**
+             * Formato
+             * @constant
+             */
+            formato: "safe-account-export/v1";
+            /**
+             * Generado En
+             * Format: date-time
+             */
+            generado_en: string;
+            /** Nota */
+            nota: string;
+            preferencias: components["schemas"]["AccountExportPreferences"] | null;
+            /** Sesiones */
+            sesiones: components["schemas"]["AccountExportSession"][];
+            /** Solicitudes Eliminacion */
+            solicitudes_eliminacion: components["schemas"]["AccountExportDeletionRequest"][];
+        };
+        /** AccountExportService */
+        AccountExportService: {
+            /** Activo */
+            activo: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Duracion Estimada Minutos */
+            duracion_estimada_minutos: number | null;
+            /** Id */
+            id: string;
+            /** Modalidad */
+            modalidad: string;
+            /** Moneda */
+            moneda: string;
+            /** Nombre */
+            nombre: string;
+            /** Tarifa Referencial */
+            tarifa_referencial: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AccountExportSession */
+        AccountExportSession: {
+            /** Direccion Ip */
+            direccion_ip: string | null;
+            /** Fecha Cierre */
+            fecha_cierre: string | null;
+            /**
+             * Fecha Expiracion
+             * Format: date-time
+             */
+            fecha_expiracion: string;
+            /**
+             * Fecha Inicio
+             * Format: date-time
+             */
+            fecha_inicio: string;
+            /** Recordarme */
+            recordarme: boolean;
+            /** Revocada */
+            revocada: boolean;
+            /** User Agent */
+            user_agent: string | null;
+        };
+        /** AccountExportSpecialty */
+        AccountExportSpecialty: {
+            /** Activo */
+            activo: boolean;
+            /** Anios Experiencia */
+            anios_experiencia: number | null;
+            /** Codigo */
+            codigo: string;
+            /** Es Principal */
+            es_principal: boolean;
+            /** Nombre */
+            nombre: string;
+        };
         /** AccountPatchRequest */
         AccountPatchRequest: {
             /** Apellidos */
@@ -6468,6 +6798,11 @@ export interface components {
             /** Nombre */
             nombre: string;
         };
+        /** CompanyActivationResponse */
+        CompanyActivationResponse: {
+            /** Active Company Id */
+            active_company_id: string;
+        };
         /** CompanyDashboardFinancial */
         CompanyDashboardFinancial: {
             /** Has Data */
@@ -6596,6 +6931,27 @@ export interface components {
              */
             read_only: true;
         };
+        /** CompanyDiagnosticExport */
+        CompanyDiagnosticExport: {
+            /** Company Id */
+            company_id: string;
+            data: components["schemas"]["CompanyDiagnosticResponse"];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "diagnostic";
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+        };
         /** CompanyDiagnosticResponse */
         CompanyDiagnosticResponse: {
             /**
@@ -6635,6 +6991,134 @@ export interface components {
             status: "NO_FINANCIAL_DATA" | "REGLAS_NO_VALIDADA" | "CALCULADO";
             /** Strengths */
             strengths: string[];
+        };
+        /**
+         * CompanyExportResponse
+         * @description Company export envelope whose data contract depends on its kind.
+         */
+        CompanyExportResponse: components["schemas"]["CompanyFinancialExport"] | components["schemas"]["CompanyDiagnosticExport"] | components["schemas"]["CompanySimulationHistoryExport"];
+        /** CompanyFinancialExport */
+        CompanyFinancialExport: {
+            /** Company Id */
+            company_id: string;
+            /** Data */
+            data: components["schemas"]["CompanyFinancialExportRecord"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "financial";
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /** CompanyFinancialExportIndicator */
+        CompanyFinancialExportIndicator: {
+            /** Codigo */
+            codigo: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /**
+             * Estado Calculo
+             * @enum {string}
+             */
+            estado_calculo: "CALCULADO" | "SIN_DATO" | "NO_INTERPRETABLE";
+            /**
+             * Factor
+             * @enum {string}
+             */
+            factor: "LIQUIDEZ" | "SOLVENCIA" | "GESTION" | "RENTABILIDAD";
+            /**
+             * Fecha Corte
+             * Format: date
+             */
+            fecha_corte: string;
+            /** Formula */
+            formula: string;
+            /** Magnitudes */
+            magnitudes: components["schemas"]["CompanyFinancialExportMagnitude"][];
+            /** Mejor Si Mayor */
+            mejor_si_mayor: boolean | null;
+            /** Metadata Snapshot Completa */
+            metadata_snapshot_completa: boolean;
+            /** Nombre */
+            nombre: string;
+            /** Semaforo */
+            semaforo: ("VERDE" | "AMARILLO" | "ROJO" | "NO_DISPONIBLE") | null;
+            /** Umbral Bueno */
+            umbral_bueno: string | null;
+            /** Umbral Regular */
+            umbral_regular: string | null;
+            /** Unidad */
+            unidad: ("RATIO" | "PORCENTAJE" | "VECES" | "DIAS") | null;
+            /** Valor */
+            valor: string | null;
+            /** Version Formula */
+            version_formula: string;
+        };
+        /** CompanyFinancialExportMagnitude */
+        CompanyFinancialExportMagnitude: {
+            /** Codigo */
+            codigo: string;
+            /** Expresion */
+            expresion: string;
+            /** Version */
+            version: string;
+        };
+        /** CompanyFinancialExportRecord */
+        CompanyFinancialExportRecord: {
+            /** Balance Cuadrado */
+            balance_cuadrado: boolean;
+            /**
+             * Calidad Datos
+             * @enum {string}
+             */
+            calidad_datos: "BORRADOR" | "PERIODO_ABIERTO" | "CIERRE_INCOMPLETO" | "SIN_ACTIVIDAD_CONFIRMADA" | "CIERRE_CONFIRMADO";
+            /** Cierre Completo */
+            cierre_completo: boolean;
+            /** Cluster */
+            cluster: string;
+            /** Descuadre Balance */
+            descuadre_balance: string;
+            /** Empresa Id */
+            empresa_id: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "BORRADOR" | "VIGENTE" | "REEMPLAZADO";
+            /** Id */
+            id: string;
+            /** Indicadores */
+            indicadores: components["schemas"]["CompanyFinancialExportIndicator"][];
+            /** Observaciones */
+            observaciones: string | null;
+            /**
+             * Periodo
+             * Format: date
+             */
+            periodo: string;
+            /** Periodo Cerrado */
+            periodo_cerrado: boolean;
+            /** Revision Borrador */
+            revision_borrador: number | null;
+            /** Sin Actividad */
+            sin_actividad: boolean;
+            /** Utilidad Neta */
+            utilidad_neta: string;
+            /** Valores */
+            valores: {
+                [key: string]: string;
+            };
+            /** Version */
+            version: number;
         };
         /** CompanyObligationApplicabilityResponse */
         CompanyObligationApplicabilityResponse: {
@@ -7023,6 +7507,153 @@ export interface components {
             tamano_empresa: "MICRO" | "PEQUENA" | "MEDIANA" | "GRANDE";
             /** Ventas Anuales */
             ventas_anuales: string | null;
+        };
+        /** CompanySimulationBaseExport */
+        CompanySimulationBaseExport: {
+            /**
+             * Periodo
+             * Format: date
+             */
+            periodo: string;
+            /** Version */
+            version: number;
+        };
+        /** CompanySimulationExport */
+        CompanySimulationExport: {
+            base_financiera: components["schemas"]["CompanySimulationBaseExport"] | null;
+            /** Baseline Comparison */
+            baseline_comparison: null;
+            /**
+             * Baseline Comparison Status
+             * @constant
+             */
+            baseline_comparison_status: "NOT_CONFIGURED";
+            /**
+             * Categoria Escenario
+             * @enum {string}
+             */
+            categoria_escenario: "FINANCIERO" | "TRIBUTARIO" | "LABORAL" | "SOCIETARIO";
+            /** Codigo Escenario */
+            codigo_escenario: string;
+            /**
+             * Completed At
+             * Format: date-time
+             */
+            completed_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /** Empresa Id */
+            empresa_id: string;
+            /** Escenario Id */
+            escenario_id: string;
+            /** Id */
+            id: string;
+            /** Inputs */
+            inputs: components["schemas"]["CompanySimulationInputExport"][];
+            /** Nombre Escenario */
+            nombre_escenario: string;
+            /** Parametros Sistema */
+            parametros_sistema: components["schemas"]["CompanySimulationParameterExport"][];
+            /** Results */
+            results: components["schemas"]["CompanySimulationResultExport"][];
+        };
+        /** CompanySimulationHistoryExport */
+        CompanySimulationHistoryExport: {
+            /** Company Id */
+            company_id: string;
+            /** Data */
+            data: components["schemas"]["CompanySimulationExport"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "simulation";
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /** CompanySimulationInputExport */
+        CompanySimulationInputExport: {
+            /** Codigo */
+            codigo: string;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Obligatoria */
+            obligatoria: boolean;
+            /**
+             * Tipo Dato
+             * @enum {string}
+             */
+            tipo_dato: "NUMERO" | "PORCENTAJE" | "MONEDA";
+            /** Unidad */
+            unidad: string | null;
+            /** Valor Maximo */
+            valor_maximo: string | null;
+            /** Valor Minimo */
+            valor_minimo: string | null;
+            /** Value */
+            value: string;
+        };
+        /** CompanySimulationParameterExport */
+        CompanySimulationParameterExport: {
+            /** Codigo */
+            codigo: string;
+            /** Fuente */
+            fuente: string;
+            /** Nombre */
+            nombre: string;
+            /** Unidad */
+            unidad: string | null;
+            /** Valor */
+            valor: string;
+            /** Vigente Desde */
+            vigente_desde: string | null;
+            /** Vigente Hasta */
+            vigente_hasta: string | null;
+        };
+        /** CompanySimulationResultExport */
+        CompanySimulationResultExport: {
+            /** Codigo */
+            codigo: string;
+            /** Explicacion */
+            explicacion: string | null;
+            /** Formula Sha256 */
+            formula_sha256: string;
+            /** Formula Validada */
+            formula_validada: boolean;
+            /** Id */
+            id: string;
+            /** Nivel Riesgo */
+            nivel_riesgo: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Recomendacion */
+            recomendacion: string | null;
+            /**
+             * Tipo Resultado
+             * @enum {string}
+             */
+            tipo_resultado: "NUMERO" | "PORCENTAJE" | "MONEDA";
+            /** Unidad */
+            unidad: string | null;
+            /** Value */
+            value: string;
+            /** Version Formula */
+            version_formula: number;
         };
         /** ComparedFinancialPeriodResponse */
         ComparedFinancialPeriodResponse: {
@@ -9758,7 +10389,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["AccountExportResponse"];
                 };
             };
             /** @description Sesión requerida */
@@ -13180,9 +13811,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["CompanyActivationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13565,7 +14194,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["CompanyExportResponse"];
                 };
             };
             /** @description Sesión requerida */

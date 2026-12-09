@@ -24,6 +24,7 @@ from app.modules.companies.schemas import (
     CompanyRegistrationRequest,
     CompanyRegistrationResponse,
 )
+from app.modules.exports.response_schemas import CompanyActivationResponse
 from app.modules.finance.dashboard import get_company_dashboard
 from app.modules.finance.diagnostics import get_company_diagnostic
 from app.modules.finance.schemas import CompanyDashboardResponse, CompanyDiagnosticResponse
@@ -241,18 +242,22 @@ async def create_company(
     return result
 
 
-@router.post("/{company_id}/activate", summary="Seleccionar empresa activa para esta sesión")
+@router.post(
+    "/{company_id}/activate",
+    response_model=CompanyActivationResponse,
+    summary="Seleccionar empresa activa para esta sesión",
+)
 async def post_activate_company(
     company_id: UUID,
     uow: Uow,
     authenticated: CurrentSession,
     _csrf: CsrfProtected,
-) -> dict[str, UUID]:
+) -> CompanyActivationResponse:
     result = await activate_company(
         uow.session, authenticated.user_id, authenticated.session_id, company_id
     )
     await uow.commit()
-    return {"active_company_id": result}
+    return CompanyActivationResponse(active_company_id=str(result))
 
 
 @router.patch(
