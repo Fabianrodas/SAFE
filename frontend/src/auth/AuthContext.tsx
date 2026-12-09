@@ -93,6 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [serviceUnavailable, setServiceUnavailable] = useState(false)
   const [lookupAttempt, setLookupAttempt] = useState(0)
   const [signOutRedirect, setSignOutRedirect] = useState<string | null>(null)
+  const [cierre, setCierre] = useState<{ estado: 'enviando' | 'error'; redirectTo?: string } | null>(null)
+  const enviandoCierre = useRef(false)
   const authFlowVersion = useRef(0)
 
   useEffect(() => {
@@ -123,19 +125,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = async (options?: { redirectTo?: string }) => {
+    if (enviandoCierre.current) return
+    enviandoCierre.current = true
     authFlowVersion.current += 1
+    const redirectTo = options?.redirectTo
+    setCierre({ estado: 'enviando', redirectTo })
+    setUser(null)
     try {
-      // Primero se invalida la sesión en el servidor: si la UI redirigiera antes,
-      // la navegación podría cancelar el POST y la cookie seguiría siendo válida.
       await logoutAccount()
-    } catch {
-      // Una caída de red no debe conservar la identidad en memoria del navegador.
+    } catch (error) {
+      if (!(error instanceof ApiRequestError && error.status === 401)) {
+        setCierre({ estado: 'error', redirectTo })
+        return
+      }
     } finally {
-      // Destino y usuario en el mismo render: RequireAuth decide sin competir con
-      // una navegación en transición.
-      setSignOutRedirect(options?.redirectTo ?? null)
-      setUser(null)
+      enviandoCierre.current = false
     }
+    setSignOutRedirect(redirectTo ?? null)
+    setServiceUnavailable(false)
+    setIsLoading(false)
+    setCierre(null)
   }
 
   const updateUser = useCallback((
@@ -151,6 +160,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const toggleMfa = () => {
     setUser((current) => (current ? { ...current, mfaHabilitado: !current.mfaHabilitado } : current))
+  }
+
+  if (cierre) {
+    return (
+      <main className="mx-auto mt-24 max-w-md p-6 text-center">
+        {cierre.estado === 'enviando' ? (
+          <p role="status" className="font-semibold text-ink-900">Cerrando sesión…</p>
+        ) : (
+          <>
+            <div role="alert">
+              <p className="font-semibold text-ink-900">No pudimos confirmar el cierre de sesión.</p>
+              <p className="mt-2 text-sm text-ink-700">Tu sesión puede seguir activa. Revisa tu conexión y vuelve a intentarlo.</p>
+            </div>
+            <button
+              type="button"
+              className="mt-4 rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink-900"
+              onClick={() => { void logout({ redirectTo: cierre.redirectTo }) }}
+            >
+              Reintentar cierre de sesión
+            </button>
+          </>
+        )}
+      </main>
+    )
   }
 
   return (

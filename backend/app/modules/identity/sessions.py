@@ -59,10 +59,15 @@ _INSERT_SESSION = text(
     RETURNING sesion_id
     """
 )
-# IDN-03: un cambio o restablecimiento de contraseña bloquea la fila del usuario. Releer el
-# hash con FOR SHARE ordena el login frente a ese cambio: o ve el hash nuevo y se rechaza, o el
-# cambio espera a este commit y revoca también la sesión recién creada.
-_LOCK_PASSWORD = text("SELECT password_hash FROM public.usuario WHERE usuario_id=:id FOR SHARE")
+# El login verifica Argon2 antes del bloqueo. Bajo el bloqueo vuelve a leer
+# el estado de autenticación y usa la configuración de MFA que está vigente.
+_LOCK_LOGIN_USER = text(
+    "SELECT u.usuario_id,u.password_hash,u.estado,u.correo_verificado,u.mfa_habilitado,"
+    "r.codigo AS role FROM public.usuario u "
+    "JOIN public.rol r ON r.rol_id=u.rol_id AND r.activo "
+    "WHERE u.usuario_id=:id AND lower(u.correo)=:email AND u.deleted_at IS NULL "
+    "FOR NO KEY UPDATE OF u"
+)
 _TOUCH_USER = text("UPDATE public.usuario SET ultimo_acceso=now() WHERE usuario_id=:id")
 _FIND_SESSION = text(
     """
@@ -214,6 +219,10 @@ async def login(
     valid_password = await _verify_password(encoded, payload.password.get_secret_value())
     if row is None or not valid_password or row["estado"] != "ACTIVO":
         raise UnauthenticatedError("INVALID_CREDENTIALS", "Correo o contraseña incorrectos.")
+    locked = await session.execute(_LOCK_LOGIN_USER, {"id": row["usuario_id"], "email": email})
+    row = locked.mappings().one_or_none()
+    if row is None or row["password_hash"] != encoded or row["estado"] != "ACTIVO":
+        raise UnauthenticatedError("INVALID_CREDENTIALS", "Correo o contraseña incorrectos.")
     if not row["correo_verificado"]:
         raise ForbiddenError("EMAIL_NOT_VERIFIED", "Verifica tu correo antes de iniciar sesión.")
     if row["role"] == "EMPRESA":
@@ -255,10 +264,6 @@ async def login(
             raise UnauthenticatedError(
                 "MFA_INVALID_CODE", "El código de autenticación no es válido."
             )
-
-    current_hash = await session.scalar(_LOCK_PASSWORD, {"id": row["usuario_id"]})
-    if current_hash != encoded:
-        raise UnauthenticatedError("INVALID_CREDENTIALS", "Correo o contraseña incorrectos.")
 
     raw_session = secrets.token_urlsafe(32)
     duration = (

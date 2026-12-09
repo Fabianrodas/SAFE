@@ -37,7 +37,9 @@ const middleware: Middleware = {
   async onRequest({ request, schemaPath }) {
     const method = request.method.toUpperCase()
     const headers = new Headers(request.headers)
-    if (tabCompanyId && schemaPath !== '/api/v1/companies/{company_id}/activate') {
+    if (tabCompanyId
+      && schemaPath !== '/api/v1/companies/{company_id}/activate'
+      && schemaPath !== '/api/v1/auth/logout') {
       headers.set('X-Empresa-Id', tabCompanyId)
     }
     if (method !== 'GET' && method !== 'HEAD') headers.set('X-CSRF-Token', await getCsrfToken())

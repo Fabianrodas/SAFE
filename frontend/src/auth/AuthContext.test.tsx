@@ -105,6 +105,32 @@ describe('AuthProvider', () => {
     expect(estado()).toBe('sin-sesion')
   })
 
+  it('oculta el portal y permite reintentar cuando el servidor no confirma el cierre', async () => {
+    logoutAccount.mockRejectedValueOnce(new ApiRequestError('caído', 'DATABASE_UNAVAILABLE', 503))
+    montar()
+    await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
+    act(() => screen.getByText('entrar').click())
+
+    await act(async () => screen.getByText('salir').click())
+    expect(screen.queryByTestId('estado')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('No pudimos confirmar el cierre de sesión')
+
+    await act(async () => screen.getByRole('button', { name: 'Reintentar cierre de sesión' }).click())
+    expect(logoutAccount).toHaveBeenCalledTimes(2)
+    expect(estado()).toBe('sin-sesion')
+  })
+
+  it('trata una sesión ya revocada como un cierre confirmado', async () => {
+    logoutAccount.mockRejectedValueOnce(new ApiRequestError('sesión revocada', 'UNAUTHENTICATED', 401))
+    montar()
+    await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
+    act(() => screen.getByText('entrar').click())
+
+    await act(async () => screen.getByText('salir').click())
+    expect(estado()).toBe('sin-sesion')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('recalcula iniciales y conserva MFA solo en el estado actual', async () => {
     montar()
     await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('listo'))
