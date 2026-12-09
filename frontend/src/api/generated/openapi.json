@@ -1226,6 +1226,248 @@
         "title": "AdminDeletionRequestsPage",
         "type": "object"
       },
+      "AdminFinancialAuditResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accion": {
+            "title": "Accion",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "registro_id": {
+            "title": "Registro Id",
+            "type": "string"
+          },
+          "tabla_afectada": {
+            "title": "Tabla Afectada",
+            "type": "string"
+          },
+          "usuario_correo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Correo"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "valores_anteriores": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valores Anteriores"
+          },
+          "valores_nuevos": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valores Nuevos"
+          }
+        },
+        "required": [
+          "id",
+          "usuario_id",
+          "usuario_correo",
+          "tabla_afectada",
+          "registro_id",
+          "accion",
+          "valores_anteriores",
+          "valores_nuevos",
+          "created_at"
+        ],
+        "title": "AdminFinancialAuditResponse",
+        "type": "object"
+      },
+      "AdminFinancialBenchmarkResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "banda_tamano": {
+            "enum": [
+              "MICRO",
+              "PEQUENA",
+              "MEDIANA",
+              "GRANDE"
+            ],
+            "title": "Banda Tamano",
+            "type": "string"
+          },
+          "cantidad_muestra": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad Muestra"
+          },
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "indicador_id": {
+            "title": "Indicador Id",
+            "type": "string"
+          },
+          "percentil_10": {
+            "title": "Percentil 10",
+            "type": "string"
+          },
+          "percentil_25": {
+            "title": "Percentil 25",
+            "type": "string"
+          },
+          "percentil_50": {
+            "title": "Percentil 50",
+            "type": "string"
+          },
+          "percentil_75": {
+            "title": "Percentil 75",
+            "type": "string"
+          },
+          "percentil_90": {
+            "title": "Percentil 90",
+            "type": "string"
+          },
+          "periodo_referencia": {
+            "format": "date",
+            "title": "Periodo Referencia",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "vigente_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Desde"
+          },
+          "vigente_hasta": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Hasta"
+          }
+        },
+        "required": [
+          "id",
+          "indicador_id",
+          "cluster_id",
+          "banda_tamano",
+          "periodo_referencia",
+          "fuente",
+          "cantidad_muestra",
+          "percentil_10",
+          "percentil_25",
+          "percentil_50",
+          "percentil_75",
+          "percentil_90",
+          "vigente_desde",
+          "vigente_hasta",
+          "activo",
+          "created_at",
+          "updated_at",
+          "created_by",
+          "updated_by"
+        ],
+        "title": "AdminFinancialBenchmarkResponse",
+        "type": "object"
+      },
       "AdminFinancialBenchmarkWrite": {
         "additionalProperties": false,
         "properties": {
@@ -1367,6 +1609,127 @@
         "title": "AdminFinancialBenchmarkWrite",
         "type": "object"
       },
+      "AdminFinancialCatalogResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "audits": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFinancialAuditResponse"
+            },
+            "title": "Audits",
+            "type": "array"
+          },
+          "benchmarks": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFinancialBenchmarkResponse"
+            },
+            "title": "Benchmarks",
+            "type": "array"
+          },
+          "cluster_concepts": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFinancialClusterConceptResponse"
+            },
+            "title": "Cluster Concepts",
+            "type": "array"
+          },
+          "cluster_indicators": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFinancialClusterIndicatorResponse"
+            },
+            "title": "Cluster Indicators",
+            "type": "array"
+          },
+          "clusters": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFinancialClusterResponse"
+            },
+            "title": "Clusters",
+            "type": "array"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFinancialConceptResponse"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "current_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Date"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFinancialIndicatorResponse"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "magnitudes": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFinancialMagnitudeResponse"
+            },
+            "title": "Magnitudes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "concepts",
+          "cluster_concepts",
+          "magnitudes",
+          "indicators",
+          "cluster_indicators",
+          "benchmarks",
+          "clusters",
+          "audits",
+          "current_date"
+        ],
+        "title": "AdminFinancialCatalogResponse",
+        "type": "object"
+      },
+      "AdminFinancialClusterConceptResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "concepto_financiero_id": {
+            "title": "Concepto Financiero Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "obligatorio": {
+            "title": "Obligatorio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "cluster_id",
+          "concepto_financiero_id",
+          "obligatorio",
+          "created_at"
+        ],
+        "title": "AdminFinancialClusterConceptResponse",
+        "type": "object"
+      },
       "AdminFinancialClusterConceptWrite": {
         "additionalProperties": false,
         "properties": {
@@ -1391,6 +1754,46 @@
           "concepto_financiero_id"
         ],
         "title": "AdminFinancialClusterConceptWrite",
+        "type": "object"
+      },
+      "AdminFinancialClusterIndicatorResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "es_principal": {
+            "title": "Es Principal",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "indicador_id": {
+            "title": "Indicador Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cluster_id",
+          "indicador_id",
+          "es_principal",
+          "activo",
+          "created_at"
+        ],
+        "title": "AdminFinancialClusterIndicatorResponse",
         "type": "object"
       },
       "AdminFinancialClusterIndicatorWrite": {
@@ -1422,6 +1825,183 @@
           "indicador_id"
         ],
         "title": "AdminFinancialClusterIndicatorWrite",
+        "type": "object"
+      },
+      "AdminFinancialClusterResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "codigo",
+          "descripcion",
+          "activo"
+        ],
+        "title": "AdminFinancialClusterResponse",
+        "type": "object"
+      },
+      "AdminFinancialConceptResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "bloque": {
+            "enum": [
+              "ACTIVO",
+              "PASIVO",
+              "PATRIMONIO",
+              "INGRESO",
+              "COSTO",
+              "GASTO",
+              "FLUJO_EFECTIVO",
+              "COMPLEMENTARIO"
+            ],
+            "title": "Bloque",
+            "type": "string"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "es_universal": {
+            "title": "Es Universal",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "obligatorio": {
+            "title": "Obligatorio",
+            "type": "boolean"
+          },
+          "orden_visualizacion": {
+            "title": "Orden Visualizacion",
+            "type": "integer"
+          },
+          "regla_validacion": {
+            "additionalProperties": true,
+            "title": "Regla Validacion",
+            "type": "object"
+          },
+          "tipo_dato": {
+            "enum": [
+              "NUMERICO",
+              "TEXTO",
+              "PORCENTAJE",
+              "ENTERO"
+            ],
+            "title": "Tipo Dato",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "bloque",
+          "descripcion",
+          "tipo_dato",
+          "unidad",
+          "es_universal",
+          "obligatorio",
+          "regla_validacion",
+          "orden_visualizacion",
+          "activo",
+          "created_at",
+          "updated_at",
+          "created_by",
+          "updated_by"
+        ],
+        "title": "AdminFinancialConceptResponse",
         "type": "object"
       },
       "AdminFinancialConceptWrite": {
@@ -1523,6 +2103,198 @@
           "tipo_dato"
         ],
         "title": "AdminFinancialConceptWrite",
+        "type": "object"
+      },
+      "AdminFinancialIndicatorResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "factor": {
+            "enum": [
+              "LIQUIDEZ",
+              "SOLVENCIA",
+              "GESTION",
+              "RENTABILIDAD"
+            ],
+            "title": "Factor",
+            "type": "string"
+          },
+          "fase": {
+            "title": "Fase",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "formula_validada": {
+            "title": "Formula Validada",
+            "type": "boolean"
+          },
+          "fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "interpretacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interpretacion"
+          },
+          "mejor_si_mayor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor Si Mayor"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "peso_salud_financiera": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso Salud Financiera"
+          },
+          "umbral_bueno": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Bueno"
+          },
+          "umbral_regular": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbral Regular"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "factor",
+          "nombre",
+          "descripcion",
+          "formula",
+          "formula_validada",
+          "interpretacion",
+          "unidad",
+          "fuente",
+          "fase",
+          "version_formula",
+          "peso_salud_financiera",
+          "activo",
+          "created_at",
+          "updated_at",
+          "created_by",
+          "updated_by",
+          "umbral_bueno",
+          "umbral_regular",
+          "mejor_si_mayor"
+        ],
+        "title": "AdminFinancialIndicatorResponse",
         "type": "object"
       },
       "AdminFinancialIndicatorWrite": {
@@ -1688,6 +2460,110 @@
           "formula"
         ],
         "title": "AdminFinancialIndicatorWrite",
+        "type": "object"
+      },
+      "AdminFinancialMagnitudeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "cluster_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster Id"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "expresion": {
+            "title": "Expresion",
+            "type": "string"
+          },
+          "formula_validada": {
+            "title": "Formula Validada",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cluster_id",
+          "codigo",
+          "nombre",
+          "expresion",
+          "version",
+          "formula_validada",
+          "descripcion",
+          "activo",
+          "created_at",
+          "updated_at",
+          "created_by",
+          "updated_by"
+        ],
+        "title": "AdminFinancialMagnitudeResponse",
         "type": "object"
       },
       "AdminFinancialMagnitudeWrite": {
@@ -17329,9 +18205,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Financial Catalog Api V1 Admin Financial Catalog Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialCatalogResponse"
                 }
               }
             },
@@ -17362,9 +18236,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Financial Benchmark Api V1 Admin Financial Catalog Benchmarks Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialBenchmarkResponse"
                 }
               }
             },
@@ -17417,9 +18289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Financial Benchmark Api V1 Admin Financial Catalog Benchmarks  Record Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialBenchmarkResponse"
                 }
               }
             },
@@ -17460,9 +18330,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Financial Cluster Concept Api V1 Admin Financial Catalog Cluster Concepts Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialClusterConceptResponse"
                 }
               }
             },
@@ -17515,9 +18383,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Financial Cluster Concept Api V1 Admin Financial Catalog Cluster Concepts  Record Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialClusterConceptResponse"
                 }
               }
             },
@@ -17558,9 +18424,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Financial Cluster Indicator Api V1 Admin Financial Catalog Cluster Indicators Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialClusterIndicatorResponse"
                 }
               }
             },
@@ -17613,9 +18477,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Financial Cluster Indicator Api V1 Admin Financial Catalog Cluster Indicators  Record Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialClusterIndicatorResponse"
                 }
               }
             },
@@ -17656,9 +18518,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Financial Concept Api V1 Admin Financial Catalog Concepts Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialConceptResponse"
                 }
               }
             },
@@ -17711,9 +18571,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Financial Concept Api V1 Admin Financial Catalog Concepts  Record Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialConceptResponse"
                 }
               }
             },
@@ -17814,9 +18672,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Financial Indicator Api V1 Admin Financial Catalog Indicators Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialIndicatorResponse"
                 }
               }
             },
@@ -17869,9 +18725,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Financial Indicator Api V1 Admin Financial Catalog Indicators  Record Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialIndicatorResponse"
                 }
               }
             },
@@ -17912,9 +18766,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Admin Financial Magnitude Api V1 Admin Financial Catalog Magnitudes Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialMagnitudeResponse"
                 }
               }
             },
@@ -17967,9 +18819,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Put Admin Financial Magnitude Api V1 Admin Financial Catalog Magnitudes  Record Id  Put",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminFinancialMagnitudeResponse"
                 }
               }
             },

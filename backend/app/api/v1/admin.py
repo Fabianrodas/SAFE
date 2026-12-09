@@ -57,6 +57,15 @@ from app.modules.admin.financial_catalog import (
     list_admin_financial_catalog,
     update_admin_financial_record,
 )
+from app.modules.admin.financial_catalog_responses import (
+    AdminFinancialBenchmarkResponse,
+    AdminFinancialCatalogResponse,
+    AdminFinancialClusterConceptResponse,
+    AdminFinancialClusterIndicatorResponse,
+    AdminFinancialConceptResponse,
+    AdminFinancialIndicatorResponse,
+    AdminFinancialMagnitudeResponse,
+)
 from app.modules.admin.financial_catalog_schemas import (
     AdminFinancialBenchmarkWrite,
     AdminFinancialClusterConceptWrite,
@@ -267,7 +276,11 @@ async def _update_financial_record(
     return result
 
 
-@router.get("/financial-catalog", summary="Consultar configuración financiera administrativa")
+@router.get(
+    "/financial-catalog",
+    response_model=AdminFinancialCatalogResponse,
+    summary="Consultar configuración financiera administrativa",
+)
 async def get_admin_financial_catalog(
     uow: Uow,
     _access: AdminAccessRequired,
@@ -351,6 +364,7 @@ async def put_admin_health_methodology(
 
 @router.post(
     "/financial-catalog/concepts",
+    response_model=AdminFinancialConceptResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Crear un concepto financiero",
 )
@@ -364,7 +378,11 @@ async def post_admin_financial_concept(
     return await _create_financial_record("concepts", payload, uow, authenticated)
 
 
-@router.put("/financial-catalog/concepts/{record_id}", summary="Actualizar un concepto financiero")
+@router.put(
+    "/financial-catalog/concepts/{record_id}",
+    response_model=AdminFinancialConceptResponse,
+    summary="Actualizar un concepto financiero",
+)
 async def put_admin_financial_concept(
     record_id: UUID,
     payload: AdminFinancialConceptWrite,
@@ -378,6 +396,7 @@ async def put_admin_financial_concept(
 
 @router.post(
     "/financial-catalog/cluster-concepts",
+    response_model=AdminFinancialClusterConceptResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Asociar un concepto financiero a un cluster",
 )
@@ -393,6 +412,7 @@ async def post_admin_financial_cluster_concept(
 
 @router.put(
     "/financial-catalog/cluster-concepts/{record_id}",
+    response_model=AdminFinancialClusterConceptResponse,
     summary="Actualizar un concepto asociado a un cluster",
 )
 async def put_admin_financial_cluster_concept(
@@ -410,6 +430,7 @@ async def put_admin_financial_cluster_concept(
 
 @router.post(
     "/financial-catalog/magnitudes",
+    response_model=AdminFinancialMagnitudeResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Crear una magnitud derivada con fórmula compilada",
 )
@@ -425,6 +446,7 @@ async def post_admin_financial_magnitude(
 
 @router.put(
     "/financial-catalog/magnitudes/{record_id}",
+    response_model=AdminFinancialMagnitudeResponse,
     summary="Actualizar una magnitud derivada compilada",
 )
 async def put_admin_financial_magnitude(
@@ -440,6 +462,7 @@ async def put_admin_financial_magnitude(
 
 @router.post(
     "/financial-catalog/indicators",
+    response_model=AdminFinancialIndicatorResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Crear un indicador con fórmula compilada",
 )
@@ -454,7 +477,9 @@ async def post_admin_financial_indicator(
 
 
 @router.put(
-    "/financial-catalog/indicators/{record_id}", summary="Actualizar un indicador compilado"
+    "/financial-catalog/indicators/{record_id}",
+    response_model=AdminFinancialIndicatorResponse,
+    summary="Actualizar un indicador compilado",
 )
 async def put_admin_financial_indicator(
     record_id: UUID,
@@ -469,6 +494,7 @@ async def put_admin_financial_indicator(
 
 @router.post(
     "/financial-catalog/cluster-indicators",
+    response_model=AdminFinancialClusterIndicatorResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Asociar un indicador a un cluster",
 )
@@ -484,6 +510,7 @@ async def post_admin_financial_cluster_indicator(
 
 @router.put(
     "/financial-catalog/cluster-indicators/{record_id}",
+    response_model=AdminFinancialClusterIndicatorResponse,
     summary="Actualizar un indicador asociado a un cluster",
 )
 async def put_admin_financial_cluster_indicator(
@@ -501,6 +528,7 @@ async def put_admin_financial_cluster_indicator(
 
 @router.post(
     "/financial-catalog/benchmarks",
+    response_model=AdminFinancialBenchmarkResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Crear un benchmark con percentiles ordenados y procedencia",
 )
@@ -514,7 +542,11 @@ async def post_admin_financial_benchmark(
     return await _create_financial_record("benchmarks", payload, uow, authenticated)
 
 
-@router.put("/financial-catalog/benchmarks/{record_id}", summary="Actualizar un benchmark")
+@router.put(
+    "/financial-catalog/benchmarks/{record_id}",
+    response_model=AdminFinancialBenchmarkResponse,
+    summary="Actualizar un benchmark",
+)
 async def put_admin_financial_benchmark(
     record_id: UUID,
     payload: AdminFinancialBenchmarkWrite,

@@ -3502,6 +3502,87 @@ export interface components {
             /** Total Pages */
             total_pages: number;
         };
+        /** AdminFinancialAuditResponse */
+        AdminFinancialAuditResponse: {
+            /** Accion */
+            accion: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Registro Id */
+            registro_id: string;
+            /** Tabla Afectada */
+            tabla_afectada: string;
+            /** Usuario Correo */
+            usuario_correo: string | null;
+            /** Usuario Id */
+            usuario_id: string | null;
+            /** Valores Anteriores */
+            valores_anteriores: {
+                [key: string]: unknown;
+            } | null;
+            /** Valores Nuevos */
+            valores_nuevos: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** AdminFinancialBenchmarkResponse */
+        AdminFinancialBenchmarkResponse: {
+            /** Activo */
+            activo: boolean;
+            /**
+             * Banda Tamano
+             * @enum {string}
+             */
+            banda_tamano: "MICRO" | "PEQUENA" | "MEDIANA" | "GRANDE";
+            /** Cantidad Muestra */
+            cantidad_muestra: number | null;
+            /** Cluster Id */
+            cluster_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Fuente */
+            fuente: string | null;
+            /** Id */
+            id: string;
+            /** Indicador Id */
+            indicador_id: string;
+            /** Percentil 10 */
+            percentil_10: string;
+            /** Percentil 25 */
+            percentil_25: string;
+            /** Percentil 50 */
+            percentil_50: string;
+            /** Percentil 75 */
+            percentil_75: string;
+            /** Percentil 90 */
+            percentil_90: string;
+            /**
+             * Periodo Referencia
+             * Format: date
+             */
+            periodo_referencia: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+            /** Vigente Desde */
+            vigente_desde: string | null;
+            /** Vigente Hasta */
+            vigente_hasta: string | null;
+        };
         /** AdminFinancialBenchmarkWrite */
         AdminFinancialBenchmarkWrite: {
             /**
@@ -3548,6 +3629,43 @@ export interface components {
             /** Vigente Hasta */
             vigente_hasta?: string | null;
         };
+        /** AdminFinancialCatalogResponse */
+        AdminFinancialCatalogResponse: {
+            /** Audits */
+            audits: components["schemas"]["AdminFinancialAuditResponse"][];
+            /** Benchmarks */
+            benchmarks: components["schemas"]["AdminFinancialBenchmarkResponse"][];
+            /** Cluster Concepts */
+            cluster_concepts: components["schemas"]["AdminFinancialClusterConceptResponse"][];
+            /** Cluster Indicators */
+            cluster_indicators: components["schemas"]["AdminFinancialClusterIndicatorResponse"][];
+            /** Clusters */
+            clusters: components["schemas"]["AdminFinancialClusterResponse"][];
+            /** Concepts */
+            concepts: components["schemas"]["AdminFinancialConceptResponse"][];
+            /** Current Date */
+            current_date: string | null;
+            /** Indicators */
+            indicators: components["schemas"]["AdminFinancialIndicatorResponse"][];
+            /** Magnitudes */
+            magnitudes: components["schemas"]["AdminFinancialMagnitudeResponse"][];
+        };
+        /** AdminFinancialClusterConceptResponse */
+        AdminFinancialClusterConceptResponse: {
+            /** Cluster Id */
+            cluster_id: string;
+            /** Concepto Financiero Id */
+            concepto_financiero_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Obligatorio */
+            obligatorio: boolean;
+        };
         /** AdminFinancialClusterConceptWrite */
         AdminFinancialClusterConceptWrite: {
             /**
@@ -3565,6 +3683,24 @@ export interface components {
              * @default false
              */
             obligatorio: boolean;
+        };
+        /** AdminFinancialClusterIndicatorResponse */
+        AdminFinancialClusterIndicatorResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Cluster Id */
+            cluster_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Es Principal */
+            es_principal: boolean;
+            /** Id */
+            id: string;
+            /** Indicador Id */
+            indicador_id: string;
         };
         /** AdminFinancialClusterIndicatorWrite */
         AdminFinancialClusterIndicatorWrite: {
@@ -3588,6 +3724,68 @@ export interface components {
              * Format: uuid
              */
             indicador_id: string;
+        };
+        /** AdminFinancialClusterResponse */
+        AdminFinancialClusterResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Codigo */
+            codigo: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+        };
+        /** AdminFinancialConceptResponse */
+        AdminFinancialConceptResponse: {
+            /** Activo */
+            activo: boolean;
+            /**
+             * Bloque
+             * @enum {string}
+             */
+            bloque: "ACTIVO" | "PASIVO" | "PATRIMONIO" | "INGRESO" | "COSTO" | "GASTO" | "FLUJO_EFECTIVO" | "COMPLEMENTARIO";
+            /** Codigo */
+            codigo: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Es Universal */
+            es_universal: boolean;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Obligatorio */
+            obligatorio: boolean;
+            /** Orden Visualizacion */
+            orden_visualizacion: number;
+            /** Regla Validacion */
+            regla_validacion: {
+                [key: string]: unknown;
+            };
+            /**
+             * Tipo Dato
+             * @enum {string}
+             */
+            tipo_dato: "NUMERICO" | "TEXTO" | "PORCENTAJE" | "ENTERO";
+            /** Unidad */
+            unidad: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
         };
         /** AdminFinancialConceptWrite */
         AdminFinancialConceptWrite: {
@@ -3634,6 +3832,60 @@ export interface components {
             /** Unidad */
             unidad?: string | null;
         };
+        /** AdminFinancialIndicatorResponse */
+        AdminFinancialIndicatorResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Codigo */
+            codigo: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Descripcion */
+            descripcion: string | null;
+            /**
+             * Factor
+             * @enum {string}
+             */
+            factor: "LIQUIDEZ" | "SOLVENCIA" | "GESTION" | "RENTABILIDAD";
+            /** Fase */
+            fase: string;
+            /** Formula */
+            formula: string;
+            /** Formula Validada */
+            formula_validada: boolean;
+            /** Fuente */
+            fuente: string | null;
+            /** Id */
+            id: string;
+            /** Interpretacion */
+            interpretacion: string | null;
+            /** Mejor Si Mayor */
+            mejor_si_mayor: boolean | null;
+            /** Nombre */
+            nombre: string;
+            /** Peso Salud Financiera */
+            peso_salud_financiera: string | null;
+            /** Umbral Bueno */
+            umbral_bueno: string | null;
+            /** Umbral Regular */
+            umbral_regular: string | null;
+            /** Unidad */
+            unidad: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+            /** Version Formula */
+            version_formula: string;
+        };
         /** AdminFinancialIndicatorWrite */
         AdminFinancialIndicatorWrite: {
             /**
@@ -3678,6 +3930,41 @@ export interface components {
              * @default 1.0
              */
             version_formula: string;
+        };
+        /** AdminFinancialMagnitudeResponse */
+        AdminFinancialMagnitudeResponse: {
+            /** Activo */
+            activo: boolean;
+            /** Cluster Id */
+            cluster_id: string | null;
+            /** Codigo */
+            codigo: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Expresion */
+            expresion: string;
+            /** Formula Validada */
+            formula_validada: boolean;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+            /** Version */
+            version: string;
         };
         /** AdminFinancialMagnitudeWrite */
         AdminFinancialMagnitudeWrite: {
@@ -9515,9 +9802,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialCatalogResponse"];
                 };
             };
         };
@@ -9541,9 +9826,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialBenchmarkResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9578,9 +9861,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialBenchmarkResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9613,9 +9894,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialClusterConceptResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9650,9 +9929,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialClusterConceptResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9685,9 +9962,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialClusterIndicatorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9722,9 +9997,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialClusterIndicatorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9757,9 +10030,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialConceptResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9794,9 +10065,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialConceptResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9882,9 +10151,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialIndicatorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9919,9 +10186,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialIndicatorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9954,9 +10219,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialMagnitudeResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9991,9 +10254,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminFinancialMagnitudeResponse"];
                 };
             };
             /** @description Validation Error */

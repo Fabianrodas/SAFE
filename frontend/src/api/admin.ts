@@ -27,6 +27,96 @@ export type AdminPlanWrite = components['schemas']['AdminPlanWrite']
 export type AdminPlanModule = components['schemas']['AdminPlanModuleResponse']
 export type AdminPlansCatalog = components['schemas']['AdminPlansCatalogResponse']
 export type AdminRolePermissions = components['schemas']['AdminRolePermissionsResponse']
+export type AdminFinancialCatalog = components['schemas']['AdminFinancialCatalogResponse']
+export type AdminFinancialCollection =
+  | 'concepts'
+  | 'cluster-concepts'
+  | 'magnitudes'
+  | 'indicators'
+  | 'cluster-indicators'
+  | 'benchmarks'
+export type AdminFinancialRecordResponse =
+  | components['schemas']['AdminFinancialConceptResponse']
+  | components['schemas']['AdminFinancialClusterConceptResponse']
+  | components['schemas']['AdminFinancialMagnitudeResponse']
+  | components['schemas']['AdminFinancialIndicatorResponse']
+  | components['schemas']['AdminFinancialClusterIndicatorResponse']
+  | components['schemas']['AdminFinancialBenchmarkResponse']
+
+export function getAdminFinancialCatalog(): Promise<AdminFinancialCatalog> {
+  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/financial-catalog'))
+}
+
+export function createAdminFinancialRecord(
+  collection: AdminFinancialCollection,
+  input: Record<string, unknown>,
+): Promise<AdminFinancialRecordResponse> {
+  switch (collection) {
+    case 'concepts':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/financial-catalog/concepts', {
+        body: input as components['schemas']['AdminFinancialConceptWrite'],
+      }))
+    case 'cluster-concepts':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/financial-catalog/cluster-concepts', {
+        body: input as components['schemas']['AdminFinancialClusterConceptWrite'],
+      }))
+    case 'magnitudes':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/financial-catalog/magnitudes', {
+        body: input as components['schemas']['AdminFinancialMagnitudeWrite'],
+      }))
+    case 'indicators':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/financial-catalog/indicators', {
+        body: input as components['schemas']['AdminFinancialIndicatorWrite'],
+      }))
+    case 'cluster-indicators':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/financial-catalog/cluster-indicators', {
+        body: input as components['schemas']['AdminFinancialClusterIndicatorWrite'],
+      }))
+    case 'benchmarks':
+      return getCompanyOpenApiResponse(() => apiClient.POST('/api/v1/admin/financial-catalog/benchmarks', {
+        body: input as components['schemas']['AdminFinancialBenchmarkWrite'],
+      }))
+  }
+}
+
+export function updateAdminFinancialRecord(
+  collection: AdminFinancialCollection,
+  id: string,
+  input: Record<string, unknown>,
+): Promise<AdminFinancialRecordResponse> {
+  switch (collection) {
+    case 'concepts':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/financial-catalog/concepts/{record_id}', {
+        params: { path: { record_id: id } },
+        body: input as components['schemas']['AdminFinancialConceptWrite'],
+      }))
+    case 'cluster-concepts':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/financial-catalog/cluster-concepts/{record_id}', {
+        params: { path: { record_id: id } },
+        body: input as components['schemas']['AdminFinancialClusterConceptWrite'],
+      }))
+    case 'magnitudes':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/financial-catalog/magnitudes/{record_id}', {
+        params: { path: { record_id: id } },
+        body: input as components['schemas']['AdminFinancialMagnitudeWrite'],
+      }))
+    case 'indicators':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/financial-catalog/indicators/{record_id}', {
+        params: { path: { record_id: id } },
+        body: input as components['schemas']['AdminFinancialIndicatorWrite'],
+      }))
+    case 'cluster-indicators':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/financial-catalog/cluster-indicators/{record_id}', {
+        params: { path: { record_id: id } },
+        body: input as components['schemas']['AdminFinancialClusterIndicatorWrite'],
+      }))
+    case 'benchmarks':
+      return getCompanyOpenApiResponse(() => apiClient.PUT('/api/v1/admin/financial-catalog/benchmarks/{record_id}', {
+        params: { path: { record_id: id } },
+        body: input as components['schemas']['AdminFinancialBenchmarkWrite'],
+      }))
+  }
+}
 
 export function getAdminPlans(): Promise<AdminPlansCatalog> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/admin/plans'))

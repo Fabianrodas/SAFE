@@ -577,17 +577,25 @@ describe('admin financial catalog API', () => {
     await expect(createAdminFinancialRecord('benchmarks', input)).resolves.toEqual(created)
     await expect(updateAdminFinancialRecord('benchmarks', 'benchmark/1', input)).resolves.toEqual(updated)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/admin/financial-catalog', {
-      credentials: 'include',
-    })
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/admin/financial-catalog/benchmarks', expect.objectContaining({
-      method: 'POST', body: JSON.stringify(input),
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-financial' }),
-    }))
-    expect(fetchMock).toHaveBeenNthCalledWith(5, '/api/v1/admin/financial-catalog/benchmarks/benchmark%2F1', expect.objectContaining({
-      method: 'PUT', body: JSON.stringify(input),
-      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-financial' }),
-    }))
+    const catalogRequest = requestAt(fetchMock, 0)
+    const createRequest = requestAt(fetchMock, 2)
+    const updateRequest = requestAt(fetchMock, 4)
+    expect(new URL(catalogRequest.url).pathname).toBe('/api/v1/admin/financial-catalog')
+    expect(catalogRequest.method).toBe('GET')
+    expect(catalogRequest.credentials).toBe('include')
+    expect(new URL(createRequest.url).pathname).toBe('/api/v1/admin/financial-catalog/benchmarks')
+    expect(createRequest.method).toBe('POST')
+    expect(createRequest.credentials).toBe('include')
+    expect(createRequest.headers.get('X-CSRF-Token')).toBe('csrf-financial')
+    await expect(createRequest.clone().json()).resolves.toEqual(input)
+    expect(new URL(updateRequest.url).pathname)
+      .toBe('/api/v1/admin/financial-catalog/benchmarks/benchmark%2F1')
+    expect(updateRequest.method).toBe('PUT')
+    expect(updateRequest.credentials).toBe('include')
+    expect(updateRequest.headers.get('X-CSRF-Token')).toBe('csrf-financial')
+    await expect(updateRequest.clone().json()).resolves.toEqual(input)
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/security/csrf-token', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/security/csrf-token', { credentials: 'include' })
   })
 })
 

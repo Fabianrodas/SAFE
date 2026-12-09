@@ -20,6 +20,7 @@ import {
   stepUpAdminAuthorization,
   submitAdminNormativeRuleReview,
   updateAdminSimulationRecord,
+  type AdminFinancialCatalog,
 } from '@/api/public'
 import { AdminParametersScreen } from './AdminParametersScreen'
 
@@ -222,7 +223,10 @@ describe('AdminParametersScreen', () => {
   it('uses persisted company catalogs for obligation rule relationships', async () => {
     vi.mocked(getAdminFinancialCatalog).mockResolvedValue({
       ...emptyFinancialCatalog,
-      clusters: [{ id: '44444444-4444-4444-8444-444444444444', codigo: 'SERVICIOS', nombre: 'Servicios' }],
+      clusters: [{
+        id: '44444444-4444-4444-8444-444444444444', codigo: 'SERVICIOS', nombre: 'Servicios',
+        descripcion: null, activo: true,
+      }] satisfies AdminFinancialCatalog['clusters'],
     })
     const user = userEvent.setup()
     renderScreen()
@@ -372,16 +376,20 @@ describe('AdminParametersScreen', () => {
   })
 
   it('requires step-up and creates a financial concept through the database API', async () => {
+    const concept: AdminFinancialCatalog['concepts'][number] = {
+      id: 'concept-db-1', codigo: 'DB_CONCEPT', nombre: 'Concepto de base', bloque: 'ACTIVO',
+      descripcion: null, tipo_dato: 'NUMERICO', unidad: null, es_universal: false, obligatorio: false,
+      regla_validacion: {}, orden_visualizacion: 0, activo: true,
+      created_at: '2026-11-24T12:00:00Z', updated_at: '2026-11-24T12:00:00Z',
+      created_by: null, updated_by: null,
+    }
     const catalog = {
       ...emptyFinancialCatalog,
-      concepts: [{
-        id: 'concept-db-1', codigo: 'DB_CONCEPT', nombre: 'Concepto de base', bloque: 'ACTIVO',
-        tipo_dato: 'NUMERICO', activo: true,
-      }],
+      concepts: [concept],
     }
     const saved = {
+      ...concept,
       id: 'concept-db-2', codigo: 'ROADMAP_UI_CONCEPT', nombre: 'Concepto creado desde UI',
-      bloque: 'ACTIVO', tipo_dato: 'NUMERICO', activo: true,
     }
     vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
     vi.mocked(getAdminFinancialCatalog)
@@ -418,13 +426,17 @@ describe('AdminParametersScreen', () => {
   })
 
   it('updates indicator thresholds and maps the direction without exposing formula validation', async () => {
-    const indicator = {
+    const indicator: AdminFinancialCatalog['indicators'][number] = {
       id: 'indicator-db-1', codigo: 'EDITABLE_INDICATOR', nombre: 'Indicador editable',
-      factor: 'LIQUIDEZ', formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE', unidad: 'veces',
-      peso_salud_financiera: 0.5, umbral_bueno: 2, umbral_regular: 5,
-      mejor_si_mayor: false, formula_validada: true, activo: true,
+      factor: 'LIQUIDEZ', descripcion: null,
+      formula: 'ACTIVO_CORRIENTE / PASIVO_CORRIENTE', formula_validada: true,
+      interpretacion: null, unidad: 'veces', fuente: null, fase: 'MVP', version_formula: '1.0',
+      peso_salud_financiera: '0.5', umbral_bueno: '2', umbral_regular: '5',
+      mejor_si_mayor: false, activo: true,
+      created_at: '2026-11-24T12:00:00Z', updated_at: '2026-11-24T12:00:00Z',
+      created_by: null, updated_by: null,
     }
-    const updated = { ...indicator, umbral_bueno: 6, umbral_regular: 3, mejor_si_mayor: true }
+    const updated = { ...indicator, umbral_bueno: '6', umbral_regular: '3', mejor_si_mayor: true }
     const catalog = { ...emptyFinancialCatalog, indicators: [indicator] }
     vi.mocked(getAdminNormativeCatalog).mockResolvedValue(emptyCatalog)
     vi.mocked(getAdminFinancialCatalog)
