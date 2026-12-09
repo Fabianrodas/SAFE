@@ -60,15 +60,19 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-export function ReservaModal({ abierto, profesional, servicios, onCerrar }: ReservaModalProps) {
+export function ReservaModal(props: ReservaModalProps) {
+  if (!props.abierto) return null
+  return <ReservaAbierta key={`${props.profesional.id}:${props.servicios[0]?.id ?? ''}`} {...props} />
+}
+
+function ReservaAbierta({ abierto, profesional, servicios, onCerrar }: ReservaModalProps) {
   const { empresaActiva, empresaActivaId } = usePortalData()
   const colaborador = profesional
   const colaboradorId = profesional.id
 
   const [paso, setPaso] = useState<PasoReserva>(1)
-  const [servicioId, setServicioId] = useState('')
-  const [fechaSeleccionada, setFechaSeleccionada] = useState('')
-  const [horaSeleccionada, setHoraSeleccionada] = useState('')
+  const [servicioId, setServicioId] = useState(servicios[0]?.id ?? '')
+  const [horario, setHorario] = useState<{ clave: string; fecha: string; hora: string } | null>(null)
   const [descripcion, setDescripcion] = useState('')
   const [intentoPasoDos, setIntentoPasoDos] = useState(false)
   const [enviando, setEnviando] = useState(false)
@@ -93,7 +97,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
   const horaGroupRef = useRef<HTMLDivElement>(null)
   const descripcionRef = useRef<HTMLTextAreaElement>(null)
   const pasoAnteriorRef = useRef<PasoReserva | null>(null)
-  const empresaAlAbrirRef = useRef<string | null>(null)
+  const [empresaAlAbrir] = useState(empresaActivaId)
   const enviandoRef = useRef(false)
   const onCerrarRef = useRef(onCerrar)
 
@@ -101,45 +105,11 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     onCerrarRef.current = onCerrar
   }, [onCerrar])
 
-  const reiniciarDraft = useCallback(() => {
-    setPaso(1)
-    setServicioId(servicios[0]?.id ?? '')
-    setFechaSeleccionada('')
-    setHoraSeleccionada('')
-    setDescripcion('')
-    setIntentoPasoDos(false)
-    setEnviando(false)
-    setErrorEnvio('')
-    setSolicitudCreada(null)
-    setEstadoPago(null)
-    setIdempotencyKey(crypto.randomUUID())
-    setClavePago(crypto.randomUUID())
-    setEmpresaOrigenNombre('')
-    enviandoRef.current = false
-    pasoAnteriorRef.current = null
-  }, [servicios])
-
-  const cerrar = useCallback(() => {
-    reiniciarDraft()
-    empresaAlAbrirRef.current = null
-    onCerrarRef.current()
-  }, [reiniciarDraft])
+  const cerrar = useCallback(() => onCerrarRef.current(), [])
 
   useEffect(() => {
-    if (!abierto) return
-    reiniciarDraft()
-    empresaAlAbrirRef.current = empresaActivaId
-  }, [abierto, colaboradorId, reiniciarDraft])
-
-  useEffect(() => {
-    if (
-      abierto &&
-      empresaAlAbrirRef.current !== null &&
-      empresaAlAbrirRef.current !== empresaActivaId
-    ) {
-      cerrar()
-    }
-  }, [abierto, cerrar, empresaActivaId])
+    if (empresaAlAbrir !== empresaActivaId) cerrar()
+  }, [cerrar, empresaActivaId, empresaAlAbrir])
 
   const servicioSeleccionado = useMemo(
     () => servicios.find((servicio) => servicio.id === servicioId),
@@ -179,11 +149,9 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
       .map((dia) => dia.fecha) ?? []
   }, [availability])
 
-  useEffect(() => {
-    if (!abierto || !servicioSeleccionado) return
-    setFechaSeleccionada(fechasDisponibles[0] ?? '')
-    setHoraSeleccionada('')
-  }, [abierto, fechasDisponibles, servicioSeleccionado])
+  const horarioVigente = horario?.clave === claveDisponibilidad ? horario : null
+  const fechaSeleccionada = horarioVigente?.fecha ?? fechasDisponibles[0] ?? ''
+  const horaSeleccionada = horarioVigente?.hora ?? ''
 
   const slots = useMemo(() => {
     const dia = availability?.dias.find((item) => item.fecha === fechaSeleccionada)
@@ -337,8 +305,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
   const seleccionarServicio = (id: string) => {
     if (id === servicioId) return
     setServicioId(id)
-    setFechaSeleccionada('')
-    setHoraSeleccionada('')
+    setHorario(null)
     setVersionSeleccionServicio((version) => version + 1)
     setIntentoPasoDos(false)
     setErrorEnvio('')
@@ -347,15 +314,14 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
   }
 
   const seleccionarFecha = (fecha: string) => {
-    setFechaSeleccionada(fecha)
-    setHoraSeleccionada('')
+    setHorario({ clave: claveDisponibilidad, fecha, hora: '' })
     setErrorEnvio('')
     setIdempotencyKey(crypto.randomUUID())
     setClavePago(crypto.randomUUID())
   }
 
   const seleccionarHora = (hora: string) => {
-    setHoraSeleccionada(hora)
+    setHorario({ clave: claveDisponibilidad, fecha: fechaSeleccionada, hora })
     setErrorEnvio('')
     setIdempotencyKey(crypto.randomUUID())
     setClavePago(crypto.randomUUID())
@@ -429,7 +395,7 @@ export function ReservaModal({ abierto, profesional, servicios, onCerrar }: Rese
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'MARKETPLACE_SLOT_UNAVAILABLE') {
         setPaso(2)
-        setHoraSeleccionada('')
+        setHorario(null)
         setReintentoDisponibilidad((version) => version + 1)
         setErrorEnvio('Ese horario acaba de ocuparse. Elige otro horario disponible.')
       } else if (error instanceof ApiRequestError) {
