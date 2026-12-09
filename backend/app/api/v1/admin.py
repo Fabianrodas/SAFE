@@ -49,6 +49,7 @@ from app.modules.admin.communications import (
 from app.modules.admin.dashboard_metrics import (
     get_admin_dashboard_metrics as read_admin_dashboard_metrics,
 )
+from app.modules.admin.dashboard_schemas import AdminDashboardMetricsResponse
 from app.modules.admin.financial_catalog import (
     FinancialCollection,
     FinancialWrite,
@@ -210,7 +211,11 @@ AdminStepUpRequired = Annotated[
 ]
 
 
-@router.get("/dashboard-metrics", summary="Consultar métricas agregadas del panel Admin")
+@router.get(
+    "/dashboard-metrics",
+    summary="Consultar métricas agregadas del panel Admin",
+    response_model=AdminDashboardMetricsResponse,
+)
 async def get_admin_dashboard_metrics_endpoint(
     uow: Uow,
     _access: AdminAccessRequired,

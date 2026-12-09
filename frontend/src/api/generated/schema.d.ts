@@ -3405,6 +3405,44 @@ export interface components {
             /** Titulo */
             titulo: string;
         };
+        /** AdminDashboardMetricsResponse */
+        AdminDashboardMetricsResponse: {
+            /** Monthly */
+            monthly: components["schemas"]["AdminDashboardMonthlyMetrics"][];
+            totals: components["schemas"]["AdminDashboardTotals"];
+        };
+        /** AdminDashboardMonthlyMetrics */
+        AdminDashboardMonthlyMetrics: {
+            /** Eligible Company Registrations */
+            eligible_company_registrations: number;
+            /** Month */
+            month: string;
+            /** Paid Conversions */
+            paid_conversions: number;
+            /** Paid Subscriptions */
+            paid_subscriptions: number;
+            /** Registrations */
+            registrations: number;
+            /** Simulated Subscriptions */
+            simulated_subscriptions: number;
+            /** Trial Subscriptions */
+            trial_subscriptions: number;
+        };
+        /** AdminDashboardTotals */
+        AdminDashboardTotals: {
+            /** Active Subscriptions */
+            active_subscriptions: number;
+            /** Active Users */
+            active_users: number;
+            /** Registered Companies */
+            registered_companies: number;
+            /** Simulated Subscriptions */
+            simulated_subscriptions: number;
+            /** Trial Subscriptions */
+            trial_subscriptions: number;
+            /** Validated Professionals */
+            validated_professionals: number;
+        };
         /** AdminDeletionRequestItem */
         AdminDeletionRequestItem: {
             /**
@@ -9096,9 +9134,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminDashboardMetricsResponse"];
                 };
             };
         };

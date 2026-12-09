@@ -956,6 +956,125 @@
         "title": "AdminCommunicationWrite",
         "type": "object"
       },
+      "AdminDashboardMetricsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/AdminDashboardMonthlyMetrics"
+            },
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Monthly",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AdminDashboardTotals"
+          }
+        },
+        "required": [
+          "totals",
+          "monthly"
+        ],
+        "title": "AdminDashboardMetricsResponse",
+        "type": "object"
+      },
+      "AdminDashboardMonthlyMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "eligible_company_registrations": {
+            "minimum": 0.0,
+            "title": "Eligible Company Registrations",
+            "type": "integer"
+          },
+          "month": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_conversions": {
+            "minimum": 0.0,
+            "title": "Paid Conversions",
+            "type": "integer"
+          },
+          "paid_subscriptions": {
+            "minimum": 0.0,
+            "title": "Paid Subscriptions",
+            "type": "integer"
+          },
+          "registrations": {
+            "minimum": 0.0,
+            "title": "Registrations",
+            "type": "integer"
+          },
+          "simulated_subscriptions": {
+            "minimum": 0.0,
+            "title": "Simulated Subscriptions",
+            "type": "integer"
+          },
+          "trial_subscriptions": {
+            "minimum": 0.0,
+            "title": "Trial Subscriptions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "registrations",
+          "eligible_company_registrations",
+          "paid_conversions",
+          "paid_subscriptions",
+          "trial_subscriptions",
+          "simulated_subscriptions"
+        ],
+        "title": "AdminDashboardMonthlyMetrics",
+        "type": "object"
+      },
+      "AdminDashboardTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "active_subscriptions": {
+            "minimum": 0.0,
+            "title": "Active Subscriptions",
+            "type": "integer"
+          },
+          "active_users": {
+            "minimum": 0.0,
+            "title": "Active Users",
+            "type": "integer"
+          },
+          "registered_companies": {
+            "minimum": 0.0,
+            "title": "Registered Companies",
+            "type": "integer"
+          },
+          "simulated_subscriptions": {
+            "minimum": 0.0,
+            "title": "Simulated Subscriptions",
+            "type": "integer"
+          },
+          "trial_subscriptions": {
+            "minimum": 0.0,
+            "title": "Trial Subscriptions",
+            "type": "integer"
+          },
+          "validated_professionals": {
+            "minimum": 0.0,
+            "title": "Validated Professionals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_users",
+          "registered_companies",
+          "active_subscriptions",
+          "trial_subscriptions",
+          "simulated_subscriptions",
+          "validated_professionals"
+        ],
+        "title": "AdminDashboardTotals",
+        "type": "object"
+      },
       "AdminDeletionRequestItem": {
         "properties": {
           "creado_en": {
@@ -16257,9 +16376,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Dashboard Metrics Endpoint Api V1 Admin Dashboard Metrics Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/AdminDashboardMetricsResponse"
                 }
               }
             },

@@ -7,6 +7,7 @@ export { ApiRequestError } from './client'
 export * from './notifications'
 export * from './billing'
 export * from './finance'
+export * from './admin'
 export * from './marketplace'
 export {
   getCompanySimulation, getCompanySimulations, getSimulationScenario, getSimulationScenarios, runCompanySimulation,
@@ -89,25 +90,6 @@ export type AdminAuthorization = {
   step_up_valid_until: string | null
 }
 
-export type AdminDashboardMetrics = {
-  totals: {
-    active_users: number
-    registered_companies: number
-    active_subscriptions: number
-    trial_subscriptions: number
-    simulated_subscriptions: number
-    validated_professionals: number
-  }
-  monthly: Array<{
-    month: string
-    registrations: number
-    eligible_company_registrations: number
-    paid_conversions: number
-    paid_subscriptions: number
-    trial_subscriptions: number
-    simulated_subscriptions: number
-  }>
-}
 
 export type AdminPlanDto = {
   id: string
@@ -1367,10 +1349,6 @@ export function getAdminManagedUsers(
       },
     },
   ))
-}
-
-export function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics> {
-  return request('/admin/dashboard-metrics')
 }
 
 export function getAdminManagedCompanies(

@@ -2145,7 +2145,10 @@ describe('public SAFE API client', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(getAdminDashboardMetrics()).resolves.toEqual(payload)
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/dashboard-metrics', { credentials: 'include' })
+    const request = fetchMock.mock.calls[0]?.[0] as Request
+    expect(request).toBeInstanceOf(Request)
+    expect(new URL(request.url).pathname).toBe('/api/v1/admin/dashboard-metrics')
+    expect(request.credentials).toBe('include')
   })
 })
 
