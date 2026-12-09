@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { getMarketplaceProfessionalReviews } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import type { ResenaColaborador } from '@/portal/types'
+import { loadPagesInBatches } from './load-pages'
 
 const PAGE_SIZE = 24
 
@@ -42,13 +43,19 @@ export function useOwnCollaboratorReviews(collaboratorProfileId: string | null) 
         orden: 'RECIENTES', page: 1, pageSize: PAGE_SIZE,
       })
       const reviews = [...first.items]
-      for (let page = 2; page <= first.total_pages; page += 1) {
-        if (!current) return null
-        const next = await getMarketplaceProfessionalReviews(collaboratorProfileId, {
+      const remainingPages = Array.from(
+        { length: Math.max(0, first.total_pages - 1) },
+        (_, index) => index + 2,
+      )
+      const remaining = await loadPagesInBatches(
+        remainingPages,
+        (page) => getMarketplaceProfessionalReviews(collaboratorProfileId, {
           orden: 'RECIENTES', page, pageSize: PAGE_SIZE,
-        })
-        reviews.push(...next.items)
-      }
+        }),
+        () => current,
+      )
+      if (!current) return null
+      reviews.push(...remaining.flatMap((result) => result.items))
       return reviews.map((review) => mapReview(review, collaboratorProfileId))
     }
 

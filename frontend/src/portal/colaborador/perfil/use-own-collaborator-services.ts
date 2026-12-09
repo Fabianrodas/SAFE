@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getMyCollaboratorServices, type CollaboratorServicesPage } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
+import { loadPagesInBatches } from './load-pages'
 
 export function useOwnCollaboratorServices(activeOnly = false, page = 1, allPages = false) {
   const { user } = useAuth()
@@ -18,11 +19,18 @@ export function useOwnCollaboratorServices(activeOnly = false, page = 1, allPage
       const first = await getMyCollaboratorServices(page, activeOnly)
       const items = [...first.items]
       if (allPages) {
-        for (let next = page + 1; (next - 1) * first.page_size < first.total; next += 1) {
-          if (!current) return first
-          const result = await getMyCollaboratorServices(next, activeOnly)
-          items.push(...result.items)
-        }
+        const lastPage = Math.ceil(first.total / first.page_size)
+        const remainingPages = Array.from(
+          { length: Math.max(0, lastPage - page) },
+          (_, index) => page + index + 1,
+        )
+        const remaining = await loadPagesInBatches(
+          remainingPages,
+          (next) => getMyCollaboratorServices(next, activeOnly),
+          () => current,
+        )
+        if (!current) return first
+        items.push(...remaining.flatMap((result) => result.items))
       }
       return { ...first, items }
     }
