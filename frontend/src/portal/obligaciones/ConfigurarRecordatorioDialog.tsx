@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -8,33 +8,27 @@ import { AYUDA_OBLIGACIONES } from './ayudas-campos'
 
 const OPCIONES_ANTICIPACION = [1, 3, 5, 7, 15, 30]
 
-export function ConfigurarRecordatorioDialog({
-  abierto,
-  valorInicial,
-  maxDays,
-  recordatorioActivo,
-  onCerrar,
-  onGuardar,
-}: {
+type RecordatorioProps = {
   abierto: boolean
   valorInicial?: number
   maxDays: number
   recordatorioActivo: boolean
   onCerrar: () => void
   onGuardar: (dias: number) => void | Promise<void>
-}) {
-  const [dias, setDias] = useState(valorInicial ?? 7)
+}
+
+export function ConfigurarRecordatorioDialog({ abierto, valorInicial, maxDays, ...props }: RecordatorioProps) {
+  if (!abierto) return null
+  const maximo = Math.max(0, Math.min(90, maxDays))
+  return <RecordatorioForm key={`${valorInicial}:${maximo}`} valorInicial={valorInicial} maximo={maximo} {...props} />
+}
+
+function RecordatorioForm({
+  valorInicial, maximo, recordatorioActivo, onCerrar, onGuardar,
+}: Omit<RecordatorioProps, 'abierto' | 'maxDays'> & { maximo: number }) {
+  const [dias, setDias] = useState(() => Math.max(1, Math.min(valorInicial ?? 7, maximo)))
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const maximo = Math.max(0, Math.min(90, maxDays))
-
-  useEffect(() => {
-    if (!abierto) return
-    setDias(Math.max(1, Math.min(valorInicial ?? 7, maximo)))
-    setError(null)
-  }, [abierto, maximo, valorInicial])
-
-  if (!abierto) return null
 
   const confirmar = async () => {
     if (!Number.isFinite(dias) || dias < 1 || dias > maximo || guardando) return
@@ -51,7 +45,7 @@ export function ConfigurarRecordatorioDialog({
   }
 
   return (
-    <Dialog open={abierto} onClose={onCerrar} title="Configurar recordatorio" className="max-w-[420px]">
+    <Dialog open onClose={onCerrar} title="Configurar recordatorio" className="max-w-[420px]">
       <p className="mt-2 text-sm leading-relaxed text-ink-700">
         Elige con cuántos días de anticipación al vencimiento quieres que te avisemos. Con la fecha actual, puedes programarlo con hasta {maximo} {maximo === 1 ? 'día' : 'días'}.
       </p>

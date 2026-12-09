@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { ApiRequestError, resolveAdminIncident, stepUpAdminAuthorization, type AdminOperationalIncident } from '@/api/public'
 import { AdminButton } from '@/portal/admin/components/ui/AdminButton'
 import { AdminDrawer } from '@/portal/admin/components/ui/AdminDrawer'
@@ -6,26 +6,21 @@ import { AdminStatusBadge } from '@/portal/admin/components/ui/AdminStatusBadge'
 import { formatDate } from '@/portal/admin/lib/format'
 import { etiqueta, modulo } from '@/portal/admin/lib/etiquetas'
 
-export function AdminIncidentDrawer({
-  incident,
-  onClose,
-  onResolved,
-}: {
+type AdminIncidentDrawerProps = {
   incident: AdminOperationalIncident | null
   onClose: () => void
   onResolved: () => void
-}) {
+}
+
+export function AdminIncidentDrawer(props: AdminIncidentDrawerProps) {
+  return <IncidentDrawer key={props.incident?.id} {...props} />
+}
+
+function IncidentDrawer({ incident, onClose, onResolved }: AdminIncidentDrawerProps) {
   const [resolving, setResolving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const resolvingRef = useRef(false)
-
-  useEffect(() => {
-    resolvingRef.current = false
-    setResolving(false)
-    setError(null)
-    setCode('')
-  }, [incident?.id])
 
   const resolve = async () => {
     if (!incident || incident.estado === 'RESUELTA' || resolvingRef.current) return

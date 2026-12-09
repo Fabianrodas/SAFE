@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Download, Eye, Lock, RefreshCcw } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { plantillasReferencia } from './plantillas-referencia'
@@ -27,8 +27,7 @@ const tabIsValid = (value: string | null): value is ContentTab => value !== null
 export function AdminContentScreen() {
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
-  const [tab, setTab] = useState<ContentTab>(tabIsValid(requestedTab) ? requestedTab : 'communications')
-  useEffect(() => { if (tabIsValid(requestedTab) && requestedTab !== tab) setTab(requestedTab) }, [requestedTab, tab])
+  const tab = tabIsValid(requestedTab) ? requestedTab : 'communications'
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
   const [status, setStatus] = useState('Todos')
@@ -41,15 +40,18 @@ export function AdminContentScreen() {
     setTemplateType('Todos')
   }
   const selectTab = (value: ContentTab) => {
-    setTab(value)
-    setSearchParams({ tab: value }, { replace: true })
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('tab', value)
+      return next
+    }, { replace: true })
     reset()
   }
   const templates = useMemo(() => plantillasReferencia.filter((row) =>
     matchesQuery(row, deferredSearch, ['name', 'event', 'subject'])
       && (status === 'Todos' || row.status === status)
       && (templateType === 'Todos' || row.type === templateType),
-  ), [plantillasReferencia, deferredSearch, status, templateType])
+  ), [deferredSearch, status, templateType])
 
   const templateColumns: AdminTableColumn<EmailTemplateRecord>[] = [
     { id: 'name', header: 'Nombre', sortValue: (row) => row.name, cell: (row) => <strong className="font-semibold text-ink-900">{row.name}</strong> },
