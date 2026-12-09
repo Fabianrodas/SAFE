@@ -42,13 +42,14 @@ def validate_source_url(url: URL) -> None:
         raise ValueError("El ensayo de backup no admite parámetros de conexión")
 
 
-def _run(command: list[str], *, env: dict[str, str] | None = None) -> str:
+def _run(command: list[str], *, env: dict[str, str] | None = None, capture: bool = True) -> str:
     # The executable is resolved from the local PostgreSQL installation and every argument is
     # constructed below from fixed flags or private temporary paths.
+    stream = subprocess.PIPE if capture else subprocess.DEVNULL
     result = subprocess.run(  # noqa: S603
-        command, check=True, capture_output=True, text=True, env=env, timeout=120
+        command, check=True, stdout=stream, stderr=stream, text=True, env=env, timeout=120
     )
-    return result.stdout
+    return result.stdout or ""
 
 
 def _source_connection_parameters(url: URL) -> dict[str, Any]:
@@ -90,6 +91,7 @@ def _initdb_command(
         f"--auth-host={host_auth}",
         "--no-sync",
         "--locale=C",
+        "--encoding=UTF8",
     ]
 
 
@@ -115,28 +117,56 @@ def _clean_libpq_environment() -> Iterator[None]:
         os.environ.update(removed)
 
 
-def _database_counts(parameters: Mapping[str, Any]) -> dict[str, int]:
+def _table_counts(connection: psycopg.Connection[Any]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    with _clean_libpq_environment(), psycopg.connect(**parameters) as connection:
-        relations = connection.execute(
+    relations = connection.execute(
+        """
+            SELECT schemaname, tablename
+            FROM pg_tables
+            WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+            ORDER BY schemaname, tablename
             """
-                SELECT schemaname, tablename
-                FROM pg_tables
-                WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
-                ORDER BY schemaname, tablename
-                """
-        ).fetchall()
-        for schema_name, table_name in relations:
-            row = connection.execute(
-                sql.SQL("SELECT count(*) FROM {}.{}").format(
-                    sql.Identifier(schema_name), sql.Identifier(table_name)
-                )
-            ).fetchone()
-            if row is None:
-                raise RuntimeError(f"No se pudo contar la tabla {schema_name}.{table_name}")
-            count = row[0]
-            counts[f"{schema_name}.{table_name}"] = count
+    ).fetchall()
+    for schema_name, table_name in relations:
+        row = connection.execute(
+            sql.SQL("SELECT count(*) FROM {}.{}").format(
+                sql.Identifier(schema_name), sql.Identifier(table_name)
+            )
+        ).fetchone()
+        if row is None:
+            raise RuntimeError(f"No se pudo contar la tabla {schema_name}.{table_name}")
+        count = row[0]
+        counts[f"{schema_name}.{table_name}"] = count
     return counts
+
+
+def _database_counts(parameters: Mapping[str, Any]) -> dict[str, int]:
+    with _clean_libpq_environment(), psycopg.connect(**parameters) as connection:
+        return _table_counts(connection)
+
+
+def _dump_source_snapshot(url: URL, pg_dump: str, archive: Path) -> dict[str, int]:
+    """Count and dump rows using the same read-only PostgreSQL snapshot."""
+    parameters = _source_connection_parameters(url)
+    source_env = _postgres_environment(url)
+    with _clean_libpq_environment(), psycopg.connect(**parameters) as connection:
+        connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        source = connection.execute("SELECT current_database(), pg_export_snapshot()").fetchone()
+        if source is None or source[0] != "safe_test":
+            raise RuntimeError("El servidor debe abrir la base safe_test para el respaldo")
+        counts = _table_counts(connection)
+        _run(
+            [
+                pg_dump,
+                "--format=custom",
+                "--no-owner",
+                "--no-privileges",
+                f"--snapshot={source[1]}",
+                f"--file={archive}",
+            ],
+            env=source_env,
+        )
+        return counts
 
 
 def _postgres_environment(url: URL) -> dict[str, str]:
@@ -174,7 +204,7 @@ def _start_postgres_command(
             f"-p {port}"
         )
     else:
-        options = f"-c listen_addresses='{host}' -p {port}"
+        options = f"-c listen_addresses={host} -p {port}"
     return [
         executable,
         "--pgdata",
@@ -209,23 +239,13 @@ def run_backup_drill(
     if missing:
         raise RuntimeError(f"Faltan herramientas PostgreSQL: {', '.join(missing)}")
 
+    # En Windows initdb no siempre puede crear subdirectorios de una ruta 8.3.
+    backup_dir = backup_dir.resolve()
     backup_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(backup_dir, 0o700)
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     archive_path = backup_dir / f"safe_test-{timestamp}.dump"
-    source_env = _postgres_environment(url)
-
-    source_counts = _database_counts(_source_connection_parameters(url))
-    _run(
-        [
-            tools["pg_dump"],
-            "--format=custom",
-            "--no-owner",
-            "--no-privileges",
-            f"--file={archive_path}",
-        ],
-        env=source_env,
-    )
+    source_counts = _dump_source_snapshot(url, tools["pg_dump"], archive_path)
     os.chmod(archive_path, 0o600)
     files_archive = archive_private_files(files_dir, backup_dir, timestamp) if files_dir else None
 
@@ -238,7 +258,10 @@ def run_backup_drill(
     manifest_path.write_text(f"{checksum}  {archive_path.name}\n", encoding="utf-8")
     os.chmod(manifest_path, 0o600)
 
-    with _temporary_restore_paths(backup_dir) as (data_dir, socket_dir):
+    # El token restringido de PostgreSQL en Windows necesita los permisos heredados
+    # del temporal del usuario. El directorio privado del respaldo conserva sus permisos.
+    restore_root = Path(tempfile.gettempdir()).resolve() if os.name == "nt" else backup_dir
+    with _temporary_restore_paths(restore_root) as (data_dir, socket_dir):
         tcp_host: Literal["127.0.0.1"] | None = "127.0.0.1" if os.name == "nt" else None
         _run(
             _initdb_command(
@@ -252,7 +275,7 @@ def run_backup_drill(
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
 
-        server_log = socket_dir / "postgres.log"
+        server_log = (data_dir if tcp_host else socket_dir) / "postgres.log"
         server_start_attempted = False
         try:
             server_start_attempted = True
@@ -264,7 +287,9 @@ def run_backup_drill(
                     port=port,
                     log_path=server_log,
                     host=tcp_host,
-                )
+                ),
+                # En Windows el servidor puede heredar los pipes y dejarlos abiertos.
+                capture=tcp_host is None,
             )
             connection_host = tcp_host or str(socket_dir)
             restore_env = {

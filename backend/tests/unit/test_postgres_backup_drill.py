@@ -1,8 +1,10 @@
 import os
+from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy.engine import make_url
 
+from scripts import postgres_backup_drill
 from scripts.postgres_backup_drill import (
     _clean_libpq_environment,
     _initdb_command,
@@ -79,7 +81,7 @@ def test_temporary_postgres_can_bind_only_loopback_for_windows(tmp_path) -> None
     )
 
     options = command[command.index("--options") + 1]
-    assert "listen_addresses='127.0.0.1'" in options
+    assert "listen_addresses=127.0.0.1" in options
     assert "unix_socket_directories" not in options
 
 
@@ -96,6 +98,7 @@ def test_temporary_postgres_init_uses_stable_locale(tmp_path) -> None:
 
     assert command[0] == "/usr/bin/initdb"
     assert "--locale=C" in command
+    assert "--encoding=UTF8" in command
 
 
 def test_restore_paths_are_sibling_directories_under_private_backup_dir(tmp_path) -> None:
@@ -152,3 +155,33 @@ def test_private_files_are_archived_next_to_the_dump(tmp_path) -> None:
     with tarfile.open(archive) as bundle:
         assert "./app/cv.pdf" in bundle.getnames()
     assert archive_private_files(tmp_path / "missing", backup, "x") is None
+
+
+def test_count_and_dump_use_one_snapshot_while_exporting_transaction_is_open(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    connection = MagicMock()
+    connection.__enter__.return_value = connection
+    connection.execute.return_value.fetchone.return_value = ("safe_test", "snapshot-prueba")
+    counts = {"public.empresa": 17}
+    archive = tmp_path / "fixture.dump"
+
+    def dump(command: list[str], *, env: dict[str, str]) -> str:
+        connection.__exit__.assert_not_called()
+        connection.execute.assert_any_call(
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+        )
+        assert "--snapshot=snapshot-prueba" in command
+        assert f"--file={archive}" in command
+        assert env["PGDATABASE"] == "safe_test"
+        return ""
+
+    monkeypatch.setattr(postgres_backup_drill.psycopg, "connect", lambda **_options: connection)
+    count_tables = MagicMock(return_value=counts)
+    monkeypatch.setattr(postgres_backup_drill, "_table_counts", count_tables)
+    monkeypatch.setattr(postgres_backup_drill, "_run", dump)
+
+    url = make_url("postgresql://test@127.0.0.1/safe_test")
+    assert postgres_backup_drill._dump_source_snapshot(url, "pg_dump", archive) == counts
+    count_tables.assert_called_once_with(connection)
+    connection.__exit__.assert_called_once()
