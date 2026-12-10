@@ -38,6 +38,12 @@ function partesMesEcuador(ahora: Date): { anio: number; mes: number } {
   }
 }
 
+/** Primer día del mes en curso según la hora de Ecuador continental. */
+export function mesActualEcuador(ahora = new Date()): string {
+  const { anio, mes } = partesMesEcuador(ahora)
+  return `${anio}-${String(mes).padStart(2, '0')}-01`
+}
+
 /** Primer día del último mes que ya terminó en el horario de Ecuador continental. */
 export function ultimoMesCerrado(ahora = new Date()): string {
   let { anio, mes } = partesMesEcuador(ahora)

@@ -86,7 +86,8 @@ test('crea borrador, recupera error, lo lista tras refresh y permite editar URL 
 
   await page.goto('/app/financiero/nuevo')
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
-  await page.locator('#nc-periodo').fill('2026-08')
+  await page.locator('#nc-periodo-anio').selectOption('2026')
+  await page.locator('#nc-periodo').selectOption('08')
   await page.getByRole('button', { name: 'Guardar borrador' }).click()
   await expect(page.getByRole('alert')).toContainText('Intenta de nuevo.')
   await page.getByRole('button', { name: 'Guardar borrador' }).click()
@@ -97,7 +98,8 @@ test('crea borrador, recupera error, lo lista tras refresh y permite editar URL 
   await expect(page.locator('tbody').getByText('Borrador', { exact: true })).toBeVisible()
   await page.goto('/app/financiero/draft-period-1/editar')
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
-  await expect(page.locator('#nc-periodo')).toHaveValue('2026-08')
+  await expect(page.locator('#nc-periodo')).toHaveValue('08')
+  await expect(page.locator('#nc-periodo-anio')).toHaveValue('2026')
   expect(statuses).toEqual([503, 200])
   expect(pageErrors).toEqual([])
   expect(consoleErrors).toEqual([])
@@ -109,8 +111,8 @@ test('permite guardar el mes abierto y bloquea su confirmación hasta el cierre 
   }).formatToParts(new Date())
   const year = Number(localParts.find((part) => part.type === 'year')?.value)
   const month = Number(localParts.find((part) => part.type === 'month')?.value)
-  const openMonthDate = new Date(Date.UTC(year, month, 1))
-  const openMonth = `${openMonthDate.getUTCFullYear()}-${String(openMonthDate.getUTCMonth() + 1).padStart(2, '0')}`
+  // El mes en curso en Ecuador sigue abierto; los meses futuros ya no se ofrecen en el selector.
+  const openMonth = `${year}-${String(month).padStart(2, '0')}`
   let saved: Record<string, unknown> | null = null
   let submitted: Record<string, unknown> | null = null
 
@@ -143,7 +145,8 @@ test('permite guardar el mes abierto y bloquea su confirmación hasta el cierre 
 
   await page.goto('/app/financiero/nuevo')
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
-  await page.locator('#nc-periodo').fill(openMonth)
+  await page.locator('#nc-periodo-anio').selectOption(openMonth.slice(0, 4))
+  await page.locator('#nc-periodo').selectOption(openMonth.slice(5, 7))
   await expect(page.getByRole('status')).toContainText('sigue abierto en Ecuador')
   for (let step = 1; step < 10; step += 1) await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.getByRole('button', { name: 'Finalizar carga' })).toBeDisabled()
@@ -225,7 +228,8 @@ test('declara sin actividad con balance explícito y registra en cero todos los 
 
   await page.goto('/app/financiero/nuevo')
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
-  await page.locator('#nc-periodo').fill(closedMonth)
+  await page.locator('#nc-periodo-anio').selectOption(closedMonth.slice(0, 4))
+  await page.locator('#nc-periodo').selectOption(closedMonth.slice(5, 7))
   await page.getByRole('button', { name: 'Continuar' }).click()
   for (const [codigo] of noActivityCodes.filter(([, bloque]) => bloque === 'ACTIVO')) {
     await page.locator(`#nc-${codigo.toLowerCase()}`).fill('0')
@@ -352,7 +356,8 @@ test('confirma un registro, recupera un error y conserva su estado al recargar e
 
   await page.goto('/app/financiero/nuevo')
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
-  await page.locator('#nc-periodo').fill('2026-08')
+  await page.locator('#nc-periodo-anio').selectOption('2026')
+  await page.locator('#nc-periodo').selectOption('08')
   await page.getByRole('button', { name: 'Guardar borrador' }).click()
   await expect(page).toHaveURL(/\/app\/financiero$/)
   await page.getByRole('button', { name: /Continuar carga del periodo/ }).click()
@@ -552,7 +557,8 @@ test('guarda, retoma y actualiza rubros personalizados tipados sin perder valore
 
   await page.goto('/app/financiero/nuevo')
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
-  await page.locator('#nc-periodo').fill('2026-08')
+  await page.locator('#nc-periodo-anio').selectOption('2026')
+  await page.locator('#nc-periodo').selectOption('08')
   await page.getByRole('button', { name: 'Continuar' }).click()
   await page.getByRole('spinbutton', { name: 'Efectivo' }).fill('0')
   for (let step = 0; step < 7; step += 1) {
@@ -570,7 +576,8 @@ test('guarda, retoma y actualiza rubros personalizados tipados sin perder valore
   await expect(page.getByRole('button', { name: /Continuar carga del periodo/ })).toBeVisible()
   await page.getByRole('button', { name: /Continuar carga del periodo/ }).click()
   await expect(page.getByRole('heading', { name: 'Nueva carga financiera' })).toBeVisible()
-  await page.locator('#nc-periodo').fill('2026-08')
+  await page.locator('#nc-periodo-anio').selectOption('2026')
+  await page.locator('#nc-periodo').selectOption('08')
   await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.getByRole('spinbutton', { name: 'Efectivo' })).toHaveValue('0.00')
   for (let step = 0; step < 7; step += 1) {
@@ -588,7 +595,8 @@ test('guarda, retoma y actualiza rubros personalizados tipados sin perder valore
   expect(payloads[1].valores.MARGEN_PRUEBA).toBe('0')
 
   await page.getByRole('button', { name: /Continuar carga del periodo/ }).click()
-  await page.locator('#nc-periodo').fill('2026-08')
+  await page.locator('#nc-periodo-anio').selectOption('2026')
+  await page.locator('#nc-periodo').selectOption('08')
   await page.getByRole('button', { name: 'Continuar' }).click()
   for (let step = 0; step < 7; step += 1) {
     await page.getByRole('button', { name: 'Continuar' }).click()

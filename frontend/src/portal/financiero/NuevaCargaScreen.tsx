@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
 import { activoTotal, BALANCE_TOLERANCE_USD, balanceCuadrado, descuadreBalance, pasivoTotal, patrimonio, utilidadNeta } from './calculo'
-import { formatPeriodo, formatUSD, periodoEsElegible, periodoEstaCerrado, ultimoMesCerrado } from './formato'
+import { formatPeriodo, formatUSD, mesActualEcuador, periodoEsElegible, periodoEstaCerrado, ultimoMesCerrado } from './formato'
 import {
   camposPorEsquema,
   crearRegistroVacio,
@@ -29,6 +29,11 @@ import {
 import { Card } from '@/portal/components/Card'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_CAMPO } from './ayudas-campos'
+
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+const SELECT_PERIODO_CLASS =
+  'h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-ink-900 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-500/40 focus-visible:border-navy-500'
 
 const CODIGOS_MOVIMIENTO_SIN_ACTIVIDAD = new Set([
   'INGRESOS_OPERACIONALES', 'OTROS_INGRESOS', 'COSTO_VENTAS', 'GASTOS_ADMINISTRACION',
@@ -176,6 +181,8 @@ export function NuevaCargaScreen() {
   const [step, setStep] = useState<WizardStep>(1)
   const [maxStepReached, setMaxStepReached] = useState<WizardStep>(1)
   const [errores, setErrores] = useState<Record<string, string>>({})
+  // Selección a medias (mes sin año o al revés) mientras el periodo aún no está completo.
+  const [periodoParcial, setPeriodoParcial] = useState(() => ({ mes: '', anio: ultimoMesCerrado().slice(0, 4) }))
   const [conceptosEliminados, setConceptosEliminados] = useState<string[]>([])
   const camposPorPaso = useMemo(
     () => camposPorEsquema(financialSchema?.conceptos ?? []),
@@ -347,6 +354,27 @@ export function NuevaCargaScreen() {
   })()
 
   const periodoCerrado = draft.periodo ? periodoEsElegible(draft.periodo, undefined) : false
+  const mesActual = mesActualEcuador().slice(0, 7)
+  const mesSeleccionado = draft.periodo ? draft.periodo.slice(5, 7) : periodoParcial.mes
+  const anioSeleccionado = draft.periodo ? draft.periodo.slice(0, 4) : periodoParcial.anio
+  const aniosDisponibles = (() => {
+    const actual = Number(mesActual.slice(0, 4))
+    const anios = Array.from({ length: 10 }, (_, i) => String(actual - i))
+    if (anioSeleccionado && !anios.includes(anioSeleccionado)) anios.push(anioSeleccionado)
+    return anios
+  })()
+  const elegirPeriodo = (mes: string, anio: string) => {
+    setPendingConfirmationId(null)
+    // Un mes futuro no es válido: al cambiar de año se descarta en lugar de autocompletarse.
+    const mesValido = mes && anio && `${anio}-${mes}` > mesActual ? '' : mes
+    if (mesValido && anio) {
+      setErrores(({ periodo: _omitido, ...resto }) => resto)
+      setDraft((d) => ({ ...d, periodo: `${anio}-${mesValido}-01` }))
+    } else {
+      setPeriodoParcial({ mes: mesValido, anio })
+      setDraft((d) => ({ ...d, periodo: '' }))
+    }
+  }
 
   const descuadre = descuadreBalance(draft)
   const cuadrado = balanceCuadrado(draft)
@@ -531,16 +559,39 @@ export function NuevaCargaScreen() {
                 <Label htmlFor="nc-periodo">Periodo</Label>
                 <AyudaInfo tema="Periodo" texto={AYUDA_CAMPO.periodo!} />
               </div>
-              <Input
-                id="nc-periodo"
-                type="month"
-                value={draft.periodo ? draft.periodo.slice(0, 7) : ''}
-                onChange={(e) => {
-                  setPendingConfirmationId(null)
-                  setDraft((d) => ({ ...d, periodo: e.target.value ? `${e.target.value}-01` : '' }))
-                }}
-                className="mt-1.5"
-              />
+              <div className="mt-1.5 grid grid-cols-[1fr_7rem] gap-2">
+                <select
+                  id="nc-periodo"
+                  aria-label="Mes del periodo"
+                  value={mesSeleccionado}
+                  onChange={(e) => elegirPeriodo(e.target.value, anioSeleccionado)}
+                  className={SELECT_PERIODO_CLASS}
+                >
+                  <option value="">Mes</option>
+                  {MESES.map((nombre, i) => {
+                    const mes = String(i + 1).padStart(2, '0')
+                    return (
+                      <option key={mes} value={mes} disabled={!!anioSeleccionado && `${anioSeleccionado}-${mes}` > mesActual}>
+                        {nombre}
+                      </option>
+                    )
+                  })}
+                </select>
+                <select
+                  id="nc-periodo-anio"
+                  aria-label="Año del periodo"
+                  value={anioSeleccionado}
+                  onChange={(e) => elegirPeriodo(mesSeleccionado, e.target.value)}
+                  className={SELECT_PERIODO_CLASS}
+                >
+                  <option value="">Año</option>
+                  {aniosDisponibles.map((anio) => (
+                    <option key={anio} value={anio}>
+                      {anio}
+                    </option>
+                  ))}
+                </select>
+              </div>
               {errores.periodo && (
                 <p role="alert" className="mt-1.5 text-xs font-semibold text-destructive">
                   {errores.periodo}
