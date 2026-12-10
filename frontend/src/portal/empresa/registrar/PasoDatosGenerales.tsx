@@ -7,6 +7,7 @@ import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import type { Empresa } from '@/portal/types'
 import { AYUDA_EMPRESA } from '../ayudas-campos'
 import { fechaActualEcuadorIso, type FormDraft } from './wizard'
+import { SelectorAnioVentas } from '../SelectorAnioVentas'
 
 export function PasoDatosGenerales({
   draft,
@@ -140,14 +141,10 @@ export function PasoDatosGenerales({
       </div>
       <div>
         <div className="flex items-center gap-1.5"><Label htmlFor="reg-periodo-ventas">Año de esas ventas</Label><AyudaInfo tema="Año de las ventas" texto={AYUDA_EMPRESA.periodoVentasAnuales} /></div>
-        <Input
+        <SelectorAnioVentas
           id="reg-periodo-ventas"
-          type="number"
-          min="2000"
-          max={fechaActualEcuadorIso().slice(0, 4)}
-          step="1"
           value={draft.general.periodoVentasAnuales}
-          onChange={(e) => onGeneralChange({ periodoVentasAnuales: e.target.value })}
+          onChange={(anio) => onGeneralChange({ periodoVentasAnuales: anio })}
           className="mt-1.5"
         />
         <FieldError message={errors.periodoVentasAnuales} />

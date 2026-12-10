@@ -182,7 +182,7 @@ for (const viewport of [
     await page.getByLabel('Fecha de constitución', { exact: true }).fill('2020-05-04')
     await page.getByLabel('Número de empleados', { exact: true }).fill('0')
     await page.getByLabel('Ventas del último ejercicio (opcional)', { exact: true }).fill('120000')
-    await page.getByLabel('Año de esas ventas', { exact: true }).fill('2025')
+    await page.getByLabel('Año de esas ventas', { exact: true }).selectOption('2025')
     await page.getByRole('button', { name: 'Siguiente' }).click()
     await expect(page.getByRole('heading', { name: 'Datos fiscales' })).toBeVisible()
 

@@ -25,6 +25,7 @@ import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_EMPRESA } from './ayudas-campos'
 import { FieldError } from '@/portal/components/FieldError'
 import { fechaActualEcuadorIso } from './registrar/wizard'
+import { SelectorAnioVentas } from './SelectorAnioVentas'
 import type { Empresa } from '@/portal/types'
 
 type EmpresaEditForm = {
@@ -434,16 +435,12 @@ function EmpresaEditarScreenForCompany() {
           </div>
           <div>
             <div className="flex items-center gap-1.5"><Label htmlFor="edit-periodo-ventas">Año de esas ventas</Label><AyudaInfo tema="Año de las ventas" texto={AYUDA_EMPRESA.periodoVentasAnuales} /></div>
-            <Input
+            <SelectorAnioVentas
               id="edit-periodo-ventas"
-              type="number"
-              min="2000"
-              max={fechaActualEcuadorIso().slice(0, 4)}
-              step="1"
               value={general.periodoVentasAnuales}
-              onChange={(e) => {
+              onChange={(anio) => {
                 setSensiblesTocados(true)
-                setGeneral((g) => ({ ...g, periodoVentasAnuales: e.target.value }))
+                setGeneral((g) => ({ ...g, periodoVentasAnuales: anio }))
                 setErrores({})
               }}
               className="mt-1.5"
