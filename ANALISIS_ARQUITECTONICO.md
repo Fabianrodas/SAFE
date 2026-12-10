@@ -1,439 +1,1045 @@
-# Análisis arquitectónico de SAFE (cliente-servidor, uso local)
+# SAFE — Análisis técnico y arquitectónico completo
 
-Este documento reúne y contrasta tres análisis técnicos del repositorio para que quien arme el próximo plan tenga el contexto completo sin repetir la investigación. **No es un plan**: describe cómo funciona SAFE, qué está bien, qué está mal, con qué evidencia y en qué dirección conviene corregir. Las decisiones de prioridad y alcance quedan para el plan.
+Documento de referencia final para el equipo. Reúne en un solo lugar qué es SAFE, cómo está construido, cómo fluyen los datos, cómo está organizada la base de datos, cómo se prueba, cómo se llevaría a producción y cuánto costaría mantenerlo. Está pensado para armar la presentación sin tener que volver a analizar el código.
 
-## 0. Cómo usar este documento
+- **Base del análisis:** rama `main` en el commit `096619c8` (10 de diciembre de 2026), con todas las pruebas en verde.
+- **Método:** lectura del código, introspección de PostgreSQL (`safe_dev`, solo lectura), ejecución de todas las suites y recorrido manual del plan de pruebas en el navegador.
+- **Precios:** consultados en diciembre de 2026 en fuentes públicas (sección 15). Son estimaciones y cambian; hay que confirmarlos antes de presupuestar.
 
-**Fuentes contrastadas** (todas sobre `main` en `eab42ebf`, 2026-12-08):
+---
 
-| Clave | Fuente | Método |
-|---|---|---|
-| **C** | Análisis de Claude | Lectura del código, ejecución de comprobaciones (auditoría de rutas de la app real, reproducción de la carrera CSRF, introspección de PostgreSQL, grafo de imports, detección de archivos sin importar, estadísticas de lint, historial de GitHub Actions, metadatos de imágenes) |
-| **X** | Análisis de Codex | Lectura estática de los 1.048 archivos versionados (~213.000 líneas con generados y locks) e inspección de los 18 binarios. No ejecutó servicios ni pruebas |
-| **Q** | Reporte de Codex con 200 preguntas (100 generales de ERP/SaaS aplicadas a SAFE y 100 específicas) | Respuestas basadas en la lectura del código y en las verificaciones de las rondas anteriores |
+## Índice
 
-**Estado de verificación de cada hallazgo** (comprobado por Claude al consolidar este documento):
-
-- **Reproducido**: se ejecutó y se observó el comportamiento.
-- **Confirmado**: se leyó el código citado y respalda el hallazgo.
-- **Reportado**: lo afirma una fuente y es plausible, pero no se reverificó. Conviene confirmarlo antes de planificar una corrección.
-
-**Severidad**, pensada para un uso local con cuentas demo:
-
-- **Alta**: pérdida de datos, escritura en el lugar equivocado, credenciales que siguen vigentes o exposición de datos personales.
-- **Media**: comportamiento incorrecto, fallos intermitentes o deuda que ya genera errores.
-- **Baja**: higiene, mantenibilidad o riesgo que solo aparece fuera de local.
-
-Los identificadores (`DAT-01`, `EMP-01`…) existen para que el plan pueda citar cada hallazgo.
+1. [Resumen ejecutivo](#1-resumen-ejecutivo)
+2. [Qué es SAFE y para quién](#2-qué-es-safe-y-para-quién)
+3. [Stack tecnológico](#3-stack-tecnológico)
+4. [Arquitectura general](#4-arquitectura-general)
+5. [Estructura del repositorio](#5-estructura-del-repositorio)
+6. [Backend](#6-backend)
+7. [Base de datos](#7-base-de-datos)
+8. [Frontend](#8-frontend)
+9. [Flujos de datos de punta a punta](#9-flujos-de-datos-de-punta-a-punta)
+10. [Seguridad](#10-seguridad)
+11. [Calidad y pruebas](#11-calidad-y-pruebas)
+12. [Operación local](#12-operación-local)
+13. [Observabilidad](#13-observabilidad)
+14. [Plan para subir a producción](#14-plan-para-subir-a-producción)
+15. [Costos de mantener el sistema](#15-costos-de-mantener-el-sistema)
+16. [Estado actual y limitaciones conocidas](#16-estado-actual-y-limitaciones-conocidas)
+17. [Decisiones de diseño (para preguntas del público)](#17-decisiones-de-diseño-para-preguntas-del-público)
+18. [Glosario](#18-glosario)
+19. [Mapa de archivos clave](#19-mapa-de-archivos-clave)
+20. [Sugerencia de estructura para la presentación](#20-sugerencia-de-estructura-para-la-presentación)
 
 ---
 
 ## 1. Resumen ejecutivo
 
-**Veredicto conjunto.** La arquitectura de SAFE es adecuada y defendible para una aplicación local:
+**SAFE** es una plataforma web para pequeñas y medianas empresas ecuatorianas. Reúne en un solo lugar:
 
-- Un backend monolítico modular (FastAPI) sobre una sola base transaccional (PostgreSQL).
-- Un frontend React separado con tres portales por rol.
-- Controles de seguridad serios por flujo: sesiones, MFA, CSRF, autorización por propiedad, auditoría, outbox e idempotencia.
+- la salud financiera de la empresa (cierres mensuales, indicadores y diagnóstico);
+- el calendario de obligaciones tributarias según el noveno dígito del RUC;
+- simulaciones de decisiones (subir ventas, contratar personal);
+- el flujo de caja de los próximos 30 días;
+- un marketplace para contratar profesionales (contadores, abogados, asesores) verificados por SAFE.
 
-Ninguno de los tres análisis recomienda reemplazar el stack.
+**Arquitectura en una frase:** un **monolito modular cliente-servidor**. Un frontend React (SPA) habla por HTTP/JSON con una API FastAPI, que guarda todo en **una sola base PostgreSQL**. Un **worker** aparte procesa el trabajo en segundo plano (correos, recordatorios, vencimientos).
 
-**Los problemas no están en las piezas, sino en las fronteras entre ellas.** Hay garantías que se reparten entre la pantalla, la sesión, la API y la base, y al unirlas quedan huecos. Los tres de mayor peso:
-
-1. **Qué base puede tocar una prueba.** El reinicio de esquema de pytest y el runner E2E no verifican de forma estricta que el destino sea desechable (`DAT-01`, `DAT-02`).
-2. **Qué empresa se afecta al guardar.** La empresa activa vive en la fila de sesión, compartida por todas las pestañas, mientras React muestra otra (`EMP-01`).
-3. **Qué credenciales siguen vigentes durante un cambio de cuenta.** Los enlaces de recuperación sobreviven a cambios de contraseña o correo, y hay una carrera entre el login y la revocación (`IDN-01`, `IDN-03`).
-
-**A eso se suman cuatro grupos más:**
-
-- **Defectos concretos confirmados:** fecha fija en las alertas, textos corruptos, carrera de CSRF reproducida, postulación imposible sin ClamAV y worker que no arranca.
-- **Un hallazgo de privacidad:** una foto del equipo con GPS.
-- **Deuda arquitectónica:** modo demo mezclado con datos reales en el frontend, código muerto, ciclos entre módulos y motores duplicados.
-- **Infraestructura de producción** que un proyecto local no necesita.
-
----
-
-## 2. Cómo funciona SAFE
-
-```mermaid
-flowchart LR
-    N[Navegador: React 18 + Vite] -->|/api/v1 vía proxy de Vite| A[FastAPI: 27 routers, 198 rutas]
-    A --> M[Módulos de dominio: 17]
-    M -->|SQL explícito, una transacción por petición| P[(PostgreSQL 18: 76 tablas, 57 triggers)]
-    A --> F[Archivos privados: .private-uploads]
-    A --> C[ClamAV: solo postulaciones]
-    A -->|correos directos| S[Buzón local: .email-sink]
-    A -. bucle cada 60 s .-> L[Marketplace: vencimientos y recordatorios de cita]
-    P --> W[Worker de outbox: proceso aparte]
-    W --> S
-```
-
-### 2.1 Procesos en local
-
-| Proceso | Cómo arranca | Qué hace |
-|---|---|---|
-| API (Uvicorn `--reload`, puerto 8000) | `python dev.py` | Atiende HTTP. Además corre dentro un bucle cada 60 s que vence solicitudes de Marketplace y envía recordatorios de cita (`marketplace/lifecycle.py`, `marketplace/reminders.py`) |
-| Vite (puerto 5173) | `python dev.py` | Sirve el frontend y reenvía `/api/v1` a la API |
-| Worker de notificaciones | **A mano**: `python -m app.modules.notifications.worker` (README) | Procesa la outbox: correos encolados, barrido diario de recordatorios tributarios y resúmenes periódicos |
-| PostgreSQL | Servicio del sistema | Bases `safe_dev` (desarrollo/demo) y `safe_test` (desechable para pruebas) |
-| ClamAV | No configurado en local | Escanea adjuntos de postulaciones. Sin él, la postulación falla cerrada (503) |
-
-### 2.2 Recorrido de una petición
-
-1. **Middlewares ASGI** (`app/main.py`, `app/api/middleware.py`, `app/api/rate_limit.py`), del más externo al más interno: CORS → IP real tras proxy de confianza → `X-Request-ID`, log de acceso y registro de incidencias en 5xx → cabeceras de seguridad → límite global por IP (apagado en local) → límite de tamaño solo para postulaciones.
-2. **Dependencias de la ruta:**
-   - Una *unit of work* por petición (`app/db/unit_of_work.py`): una transacción con rollback si no hubo commit.
-   - Validación de sesión: cookie `HttpOnly` y token guardado como SHA-256.
-   - CSRF de doble cookie en las rutas que modifican datos.
-   - Permisos de administrador con step-up MFA en escrituras sensibles.
-3. **Servicio de dominio** (`app/modules/<dominio>`) con SQL explícito (`text()`): **642 sentencias y 0 consultas ORM**.
-4. **Commit explícito** del caso de uso. Si corresponde, la auditoría (`core/audit.py`, de solo adición) y el evento de outbox se guardan en la misma transacción.
-5. **Errores:** las respuestas son genéricas, llevan `request_id` y no incluyen trazas. Los 5xx se agrupan como incidencias y avisan a los administradores.
-
-### 2.3 Datos
-
-- **Esquema:**
-  - `alembic/baseline/safe_baseline_schema.sql` (4.443 líneas, 58 tablas iniciales) más 56 migraciones escritas a mano.
-  - Cabeza actual: `0057_collab_notification_types`.
-  - En la base: 76 tablas, 216 índices, 57 triggers.
-  - Los triggers son 40 `updated_at`, 13 de inmutabilidad (auditoría e historial) y 4 de reglas financieras y de citas.
-  - Extensiones: `pgcrypto`, `pg_trgm` y `btree_gist`.
-- **Dinero:** `Decimal` en Python y `NUMERIC` en PostgreSQL.
-- **Versionado:** los cierres financieros, indicadores y simulaciones guardan instantáneas de fórmula y parámetros.
-- **Empresa activa:** se guarda en `sesion_usuario.empresa_activa_id`. 28 rutas `/me/*` la resuelven desde la sesión; otras reciben el ID explícito.
-
-### 2.4 Frontend
-
-- **Stack:** React 18, TypeScript, Vite 6, Tailwind 4, React Router 7.
-- **Carga:** 62 rutas con carga diferida, error boundary global y `LazyMotion` con funciones de animación cargadas bajo demanda.
-- **Bundle inicial:** 365 kB de app + 182 kB de framework. El build falla si un chunk supera 500 kB (`frontend/vite.chunks.mjs`).
-- **Estado:** `AuthContext` (sesión), `PortalDataContext` (empresa, datos del portal, Tour y semillas; 806 líneas) y `AdminDataContext` (semillas del admin).
-- **Cliente API** (`src/api/client.ts` y `src/api/public.ts`, 3.198 líneas):
-  - Tipos generados desde OpenAPI (`src/api/generated/`), con `npm run api:check` para detectar desfases.
-  - Cada mutación pide antes un token CSRF.
-
-### 2.5 Cifras de referencia
+**Cifras clave**
 
 | Métrica | Valor |
 |---|---|
-| Archivos versionados | 1.048 |
-| Líneas de código | Backend ~35.000 (+~35.000 de pruebas), frontend ~85.000 |
-| Rutas de API | 198 en local (83 GET, 73 POST, 21 PUT, 16 PATCH, 5 DELETE); el OpenAPI generado en entorno `test` describe 194 operaciones porque excluye las 4 rutas del buzón local |
-| Rutas públicas (sin sesión) | 18 |
-| Mutaciones sin CSRF | 3 (registro, verificación de correo y webhook firmado) |
-| Pruebas | 918 backend (229 unitarias, 12 de contrato, 425 de integración; resto parametrizadas), 727 Vitest, 88 Playwright + 1 omitida a propósito |
-| Lint frontend | 0 errores, 79 avisos |
-| Peso del historial Git | 48 MB (incluye un `node_modules` versionado en el pasado) |
+| Perfiles de usuario | 3: Empresa, Colaborador (profesional) y Administrador |
+| Archivos versionados | 1.104 |
+| Commits | 1.011 (desde el 5 de agosto de 2026) |
+| Backend | ~37.000 líneas de aplicación + ~36.000 de pruebas (Python 3.13) |
+| Frontend | ~53.500 líneas de aplicación + ~16.000 de pruebas (TypeScript), sin contar ~46.500 generadas desde OpenAPI |
+| Endpoints de la API | ~199 en local (190 en producción; 9 solo existen en local o pruebas) en 26 routers |
+| Módulos de dominio en el backend | 17 |
+| Tablas en PostgreSQL | 76 (74 de negocio, más `alembic_version` y una tabla de respaldo de una migración) |
+| Índices / triggers / llaves foráneas / CHECK | 217 / 57 / 152 / 166 |
+| Migraciones | 1 esquema base + 57 migraciones (cabeza: `0058_collab_notification_dedupe`) |
+| Pruebas | 977 de backend, 789 unitarias de frontend, 91 de navegador (Playwright) |
+| Pantallas | 14 rutas públicas; 28 propias del portal Empresa, 6 del Colaborador y 6 del Admin, más 5 compartidas (dashboard, notificaciones, configuración, cuenta, tutoriales) |
+
+**Estado:** el plan de pruebas del curso pasa en 7 de 8 casos. El caso 7 (postulación con archivos) necesita ClamAV instalado; el resto del flujo funciona. Detalle en la sección 16.
 
 ---
 
-## 3. Lo que está bien (conservar)
+## 2. Qué es SAFE y para quién
 
-Los tres análisis coinciden en conservar estas decisiones:
+### 2.1 El problema
 
-| Área | Qué está bien | Evidencia |
-|---|---|---|
-| **Stack y estructura** | PostgreSQL + Alembic + backend modular + outbox sostienen transacciones, integridad, auditoría y trabajos recuperables sin servicios extra | `app/main.py`, `app/db/unit_of_work.py`, `modules/notifications/outbox.py` |
-| **Autenticación** | argon2id ejecutado en un hilo, hash ficticio para igualar tiempos, sesiones guardadas como hash, TOTP con anti-repetición, secreto MFA cifrado con pgcrypto, freno a la fuerza bruta por cuenta e IP | `modules/identity/sessions.py`, `totp.py`, `login_throttle.py` |
-| **Autorización** | Propiedad comprobada en el servidor para Caja, Financiero y exportaciones; administración con MFA obligatorio y step-up en acciones sensibles; descargas privadas autorizadas por la API | `core/authorization.py`, `identity/admin_authorization.py` |
-| **CSRF y CORS** | Doble cookie con comparación en tiempo constante en 195 de 198 mutaciones; CORS sin comodín con credenciales | `core/csrf.py`, `core/config.py` |
-| **Inyección** | Sin inyección SQL: el SQL dinámico solo interpola identificadores de listas fijas y las claves vienen de modelos Pydantic con `extra="forbid"`. Sin `eval`, `exec` ni `pickle` | `admin/master_catalog.py`, `financial_catalog.py`, `simulation_catalog.py` |
-| **Fórmulas** | Se validan sobre el AST con operadores permitidos y límite de nodos; nunca se ejecutan | `admin/normative.py`, `simulations/formulas.py`, `finance/indicators.py` |
-| **Archivos** | Límites por tipo, validación de contenido, re-codificación de imágenes, protección contra bombas de descompresión, claves de almacenamiento validadas y escáner que falla cerrado | `professional_applications/files.py` |
-| **Errores y logs** | Respuestas genéricas con `request_id`, redacción de secretos y sin datos personales en logs | `core/errors.py`, `core/redaction.py` |
-| **Consistencia** | Outbox con `SKIP LOCKED`, lease, reintentos exponenciales y estado `DEAD`; claves de idempotencia en Marketplace y pagos; bloqueos consultivos; índices únicos parciales («vigente»); auditoría protegida por trigger | `notifications/outbox.py`, `marketplace/*`, migraciones |
-| **Historia** | Cierres e indicadores versionados con instantáneas de fórmula, magnitudes y umbrales; simulaciones con su fórmula y parámetros | `finance/*`, `simulations/*` |
-| **Calidad** | `mypy --strict`, ruff con reglas de seguridad, `check.py` con 7 controles, `api:check`, límite de chunk, E2E sobre el build de producción y auditoría de integridad con 20 invariantes | `backend/check.py`, `frontend/package.json` |
-| **Frontend** | Cookies `HttpOnly` (sin tokens en `localStorage`); sin `dangerouslySetInnerHTML` ni `eval`; carga diferida por ruta; error boundary | `src/auth`, `src/routes/screens.ts` |
+Una pyme ecuatoriana suele llevar sus números en hojas de cálculo, se entera tarde de las fechas del SRI y no tiene a mano un profesional de confianza. SAFE busca:
 
----
+1. **Ordenar la información financiera** con cierres mensuales validados (el balance tiene que cuadrar).
+2. **Traducir esos números en indicadores** de liquidez, solvencia, gestión y rentabilidad, con semáforo y comparación con el sector.
+3. **No perder fechas tributarias:** genera el calendario según el tipo de contribuyente y el noveno dígito del RUC, con días hábiles y feriados.
+4. **Probar decisiones antes de tomarlas** con un simulador de fórmulas aprobadas.
+5. **Conectar con profesionales verificados** mediante reservas pagadas, respuesta del profesional y citas.
 
-## 4. Lo que está mal
+### 2.2 Perfiles
 
-La columna **Fuente** indica quién lo encontró (C, X, Q). **Estado** indica la verificación al consolidar el documento. **Dirección** es una pista de corrección, no un plan.
-
-### 4.1 Datos y aislamiento de entornos (DAT)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **DAT-01** | Alta | El fixture de pytest ejecuta `DROP SCHEMA public CASCADE` sobre `SAFE_TEST_DATABASE_URL` sin comprobar `current_database()`. Si alguien cruza las variables y el rol tiene permiso, borra `safe_dev`. `backend/tests/conftest.py:48` | X · Confirmado | Validar el nombre real de la base antes del DDL; usar un rol de pruebas sin acceso a desarrollo; impedir corridas paralelas sobre el mismo destino |
-| **DAT-02** | Alta | El runner E2E acepta `safe_dev/local` como destino (crea y limpia fixtures allí), aunque el README indica usar `safe_test`. `backend/tests/e2e/run_collaborator_browser.py:64` | X · Confirmado | Compartir con pytest una sola política de destinos desechables |
-| **DAT-03** | Media | Criterio de downgrade inconsistente: 22 migraciones destruyen datos al revertir sin guarda (p. ej. `0033` borra la outbox, `0042` borra el historial de reprogramaciones y colapsa estados, `0052` borra solicitudes de contacto) frente a 23 que sí rechazan el downgrade si hay datos | X (conteo C) · Confirmado | Unificar: bloquear el downgrade destructivo con datos o declararlo irreversible y exigir restauración |
-| **DAT-04** | Media | El ensayo de respaldo cuenta filas y hace el dump en momentos distintos, no incluye los archivos privados referenciados ni comprueba secuencias, y su carpeta por defecto `.local-backups` **no está excluida de Git**. `backend/scripts/postgres_backup_drill.py:323` | X · Confirmado (`.gitignore`); resto Reportado | Respaldar base, archivos y configuración como conjunto, fuera del checkout |
-| **DAT-05** | Media | Sin política de retención para eventos `PROCESSED` de la outbox, sesiones expiradas, tokens usados, `log_sistema`, avisos, incidencias, `.email-sink/` ni `.private-uploads/`: todo crece sin límite | C · Confirmado | Purga periódica idempotente con plazos explícitos |
-| **DAT-06** | Baja | Alembic usa `target_metadata = Base.metadata`, pero no hay modelos ORM: `--autogenerate` no detecta nada. La verdad del esquema está solo en el SQL base y en las migraciones manuales. `backend/alembic/env.py:25` | C, Q · Confirmado | Decidir: quitar la fachada ORM o documentar que el esquema es solo SQL y comprobarlo con otra herramienta |
-| **DAT-07** | Baja | `0057` reclasifica tipos desconocidos de avisos de colaborador por el título y su downgrade no restaura el tipo anterior | Q · Confirmado | Aceptable para datos demo; documentarlo |
-
-### 4.2 Empresa activa y contexto (EMP)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **EMP-01** | Alta | La empresa activa se guarda en `sesion_usuario.empresa_activa_id`, compartida por todas las pestañas, y 28 rutas `/me/*` la resuelven desde ahí. React muestra su propia empresa activa. Si divergen, una pestaña puede **leer datos de una empresa bajo el nombre de otra** (Financiero etiqueta `/me/financial-records` con la empresa de la pestaña, `FinancieroScreen.tsx:65`) **y escribir en la empresa equivocada** (las reservas de Marketplace resuelven la empresa desde la sesión, `marketplace/reservations.py`). Afecta solo a empresas del mismo usuario; no se demostró acceso a empresas ajenas | X · Confirmado | Identidad de empresa explícita y autorizada de punta a punta (ID en la ruta o cuerpo, re-autorizado en el servidor y devuelto en la respuesta); asociar formularios y operaciones pendientes a esa identidad |
-| **EMP-02** | Media | Editar empresa inicializa los campos una sola vez con `useState(empresaActiva…)`. Si llega la empresa real después, el formulario queda con el estado inicial. `EmpresaEditarScreen.tsx:151` | X · Confirmado | Montar el formulario solo con la empresa confirmada, o reinicializarlo por ID |
-| **EMP-03** | Media | Caja conserva saldo, movimientos, borradores y modales de la empresa anterior mientras carga la nueva. `CajaScreen.tsx:93` | X · Reportado | Estado de transición explícito que bloquee guardar con datos anteriores |
-| **EMP-04** | Media | El formulario de empresa envía `confirmar_datos_sensibles` automáticamente al detectar cambios fiscales, sin una acción explícita del usuario | Q · Reportado | Capturar la confirmación como acción propia y auditarla |
-| **EMP-05** | Baja | Al abrir un aviso de otra empresa, primero se marca como leído y después se cambia de empresa. Si el cambio falla, el aviso queda leído sin abrirse. `NotificationsPanel.tsx:49-51` | Q · Confirmado | Marcar leído tras abrir con éxito |
-| **EMP-06** | Baja | El Tour depende de guardas por vista: la semilla existe dentro del proveedor y no hay una regla de solo lectura en el servidor (el onboarding tiene escrituras legítimas) | Q · Reportado | Separar los datos del Tour del contexto real (ver `ARQ-01`) |
-
-### 4.3 Identidad, sesiones y CSRF (IDN)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **IDN-01** | Alta | **Los enlaces de recuperación sobreviven a cambios de identidad.** Cambiar la contraseña no invalida los tokens `RECUPERACION_PASSWORD` pendientes, y cambiar el correo solo invalida `VERIFICACION_CORREO`. Un enlace enviado al correo anterior sigue sirviendo. `identity/recovery.py:137`, `identity/account.py:218` | X · Confirmado | Invalidar todos los enlaces pendientes en la misma transacción del cambio; vincular tokens a una versión de credenciales |
-| **IDN-02** | Media | Dos solicitudes de recuperación simultáneas pueden dejar dos enlaces vigentes: invalidan e insertan sin bloqueo por cuenta. `identity/recovery.py:84` | X · Confirmado | Serializar la emisión por cuenta (bloqueo o índice único parcial) |
-| **IDN-03** | Media | **Carrera entre el login y la revocación.** El login lee el usuario, verifica la contraseña y MFA, y crea la sesión después (`sessions.py:204-257`) sin revalidar una versión de credenciales. Si un cambio de contraseña o MFA revoca sesiones en ese intervalo, la nueva sesión nace con el estado anterior | X · Confirmado (orden) | Versión de credenciales comprobada al emitir y al validar sesiones |
-| **IDN-04** | Media | **Carrera de CSRF.** `GET /security/csrf-token` rota la cookie en cada llamada y el cliente lo pide antes de cada mutación. Dos mutaciones solapadas: la primera falla con `403 CSRF_TOKEN_INVALID`. Además duplica el número de peticiones. `core/csrf.py:29`, `api/client.ts:29` | C, X · **Reproducido** | Token estable por sesión (reutilizar la cookie existente) y leerlo de la cookie en el cliente |
-| **IDN-05** | Media | `AuthContext` convierte cualquier error de `/auth/me` (503, red caída) en «sin sesión», y `logout` borra el estado aunque el servidor no haya revocado. `src/auth/AuthContext.tsx:70`, `:110-116` | X · Confirmado | Distinguir sesión inválida de servicio caído; informar un cierre no confirmado |
-| **IDN-06** | Baja | Posible interbloqueo: el step-up administrativo bloquea sesión→usuario y el cambio de contraseña usuario→sesiones | Q · Reportado | Orden único de bloqueo |
-| **IDN-07** | Baja | Cada petición autenticada valida la sesión dos veces con la misma consulta (`get_authenticated_session` y luego `require_current_session`). `api/v1/auth.py:66` | C · Confirmado | Una sola validación que devuelva rol y estado MFA |
-| **IDN-08** | Baja | El freno al login y el límite global viven en memoria: se reinician con cada reinicio, y con `--reload` en cada guardado de código | C · Confirmado | Aceptable en local; documentarlo |
-| **IDN-09** | Baja | Registro y verificación de correo no exigen CSRF (son públicos y no usan sesión) | C · Reproducido (auditoría de rutas) | Decidir si se uniforma |
-
-### 4.4 Privacidad y exposición de datos (PRV)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **PRV-01** | Alta | `frontend/public/team/fabian.jpg` tiene **GPS** (15 campos: latitud, longitud y altitud) y datos de cámara y fecha. Se sirve en «Acerca de» y está en el historial de Git | X · **Reproducido** (sin leer los valores) | Reemplazarla por una versión sin metadatos; revisar las otras imágenes de `public/`; considerar que el historial y las copias ya compartidas la conservan |
-| **PRV-02** | Media | La postulación pública, al encontrar una postulación con el mismo correo, **devuelve su ID, fecha y estado** a cualquiera que conozca ese correo. `professional_applications/service.py:104-123` | X · Confirmado | Recibo genérico idéntico para nuevas y repetidas |
-| **PRV-03** | Media | Las rutas `/dev/correos/*` devuelven enlaces activos de verificación, recuperación y activación sin autenticar al solicitante; la frontera es la IP *loopback* vista por la API (un proxy o túnel la cambia). Los archivos del buzón no se purgan. `api/v1/dev_email.py:32` | C, X · Confirmado | Activación explícita por bandera, purga del buzón, nunca con cuentas reales |
-| **PRV-04** | Baja | El valor de ejemplo de `SAFE_MFA_ENCRYPTION_KEY` en `backend/.env.example` tiene longitud válida: si se copia sin cambiar, los secretos MFA se cifran con una clave pública. (El `.env` actual del dueño usa una clave propia de 64 caracteres) | C · Confirmado | Placeholder inválido a propósito y validación que rechace el valor de ejemplo |
-| **PRV-05** | Baja | La clave MFA viaja como parámetro SQL en cada login (`pgp_sym_decrypt(..., :key)`); con el log de sentencias de PostgreSQL activo quedaría escrita en los logs. `identity/sessions.py:228` | C · Confirmado | Descifrar en la aplicación o documentar la restricción de logs |
-| **PRV-06** | Baja | El CSV de Caja escribe texto libre sin neutralizar fórmulas (`=`, `+`, `-`, `@`): inyección de fórmulas al abrirlo en una hoja de cálculo (afecta los datos del propio usuario). `api/v1/cash_flow.py:228` | X · Confirmado | Prefijar o escapar los campos libres |
-| **PRV-07** | Baja | El borrador de registro de empresa (RUC, representante) se guarda en `sessionStorage` | C · Confirmado | Aceptable (se borra al cerrar la pestaña); documentarlo |
-
-### 4.5 Consistencia y concurrencia (CON)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **CON-01** | Media | La outbox completa o reintenta un evento comprobando ID y estado, pero no quién lo reclamó: un worker retrasado puede cerrar un evento que ya retomó otro. `notifications/outbox.py:31-38` | X · Confirmado | Token o generación por reclamación |
-| **CON-02** | Media | **Dos mecanismos de correo.** 6 envíos directos dentro de la petición, a veces antes del commit (registro, recuperación, cambio de correo, activación, aviso de rechazo), frente a 7 por la outbox. Un fallo tras enviar puede dejar un enlace a un token que no se guardó. `api/v1/auth.py:122,175`, `api/v1/admin.py:1313,1335,1401`, `identity/account.py:235` | C, X · Confirmado | Unificar en la outbox |
-| **CON-03** | Media | Publicar un comunicado lee el borrador, cambia el estado y reparte la **lectura previa**: si otro administrador edita entre medio, se distribuye el contenido anterior. `admin/communications.py:155-175` | X, Q · Confirmado | Repartir los datos devueltos por el mismo `UPDATE … RETURNING` |
-| **CON-04** | Media | Los resúmenes se programan por fecha de Ecuador pero sus límites de consulta usan **medianoche UTC** (las 19:00 locales del día anterior), y no se recupera una ventana perdida si el equipo estuvo apagado ese día. `notifications/digests.py:51-52` | X · Confirmado (UTC); recuperación Reportada | Ventanas en zona local; último periodo procesado persistido |
-| **CON-05** | Media | Caja: una reversión puede tener fecha efectiva anterior a la ejecución original, el historial usa la dirección actual del movimiento, y dos altas simultáneas del saldo inicial chocan contra una restricción sin tratarse como conflicto esperado. `cash_flow/service.py:448` | X, Q · Reportado | Fijar cronología y dirección en los eventos |
-| **CON-06** | Baja | Dos planificadores: el bucle dentro de la API (Marketplace) y el worker separado (outbox) | C, X · Confirmado | Decidir un solo lugar para el trabajo periódico |
-| **CON-07** | Baja | El recordatorio de cita deduplica a la Empresa con una clave por cita e inicio, pero al Colaborador no (`notificacion_colaborador` no tiene `dedupe_key`): volver a un horario ya avisado repite el aviso al Colaborador | Q · Confirmado | Clave de deduplicación también para colaborador |
-
-### 4.6 Defectos funcionales confirmados (FUN)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **FUN-01** | Alta (demo) | `HOY_OBLIGACIONES = '2026-08-13'` es una fecha fija y se usa **con datos reales** para clasificar las alertas de la barra: una obligación vencida en diciembre se muestra como «atención». Además, la campana depende de una caché que se llena al visitar otras vistas. `src/portal/obligaciones/calculo.ts:3`, `src/portal/components/useTopbarItems.ts:46` | C, X · Confirmado | Un solo reloj con fecha de Ecuador para Dashboard, campana y Obligaciones |
-| **FUN-02** | Media | Texto corrupto (doble codificación UTF-8) en 3 mensajes que ve el usuario: «postulaciÃ³n», «todavÃ­a», «fÃ³rmula» (`api/middleware.py:177`, `api/v1/marketplace.py:322`, `admin/financial_catalog.py:575`). Hay pruebas que exigen el texto corrupto. Algunos mensajes además omiten tildes («contrasena», `identity/recovery.py`) | C · Confirmado | Corregir textos y pruebas; prueba que busque secuencias corruptas |
-| **FUN-03** | Alta (local) | La postulación pública **siempre responde 503 en local**: no hay ClamAV configurado y ni `.env.example` ni el README lo mencionan. `professional_applications/files.py:263` | C, X · Confirmado | Decidir: documentar ClamAV local o un modo de escáner local explícito y señalado |
-| **FUN-04** | Media | `dev.py` no arranca el worker: correos encolados, barrido diario de recordatorios tributarios y resúmenes no se procesan en la demo | C, X · Confirmado | Arrancarlo desde `dev.py` o avisar al iniciar |
-| **FUN-05** | Media | «Hoy» se calcula con `toISOString().slice(0, 10)` (UTC): desde las 19:00 de Ecuador «hoy» pasa a ser mañana (fecha propuesta al liquidar en Caja, nombres de exportación, etc.). `src/portal/caja/MovimientoCajaDialog.tsx:28` y otros | C · Confirmado | Utilidad única de fecha local |
-| **FUN-06** | Media | El detalle de un cierre descarta los indicadores del backend que no existen en la lista fija del frontend (`if (!local) return []`): un indicador nuevo del catálogo no aparece en esa pantalla. `src/portal/financiero/DetalleRegistroScreen.tsx:345-350` | C · Confirmado | Renderizar desde la respuesta del backend |
-| **FUN-07** | Media | 33 componentes definidos dentro del render de otro (aviso de lint `react-hooks/static-components`): se vuelven a montar en cada render y pierden estado y foco | C · Reproducido | Extraerlos a nivel de módulo |
-| **FUN-08** | Media | El uso del plan convierte fallos de consulta en listas vacías y muestra 0 (más certeza de la que hay) | Q · Reportado | Estado de error explícito; uso calculado por el backend |
-| **FUN-09** | Baja | El modal de pago sigue consultando en algunos estados terminales (caducada, cancelada, reembolsada). `src/portal/marketplace/ReservaModal.tsx:202` | X · Reportado | Detener el sondeo en todos los estados terminales |
-| **FUN-10** | Baja | Operaciones de la API sin uso en la UI: descarga de archivos de una postulación por el admin, `/me/entitlements` y `/obligations/applicability` | C · Confirmado | Decidir si se exponen en la UI o se retiran |
-
-### 4.7 Arquitectura y mantenibilidad (ARQ)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **ARQ-01** | Media | **Frontend en «modo dual» (demo y real).** El build lleva datos ficticios (`admin/data/semilla.json` 74 KB, `data/semilla-portal.ts` 614 líneas, `marketplace/catalogo.ts` 1.014, `colaborador/semilla.ts` 456). `PortalDataContext` (806 líneas, 25 `useState`, 36 consumidores) usa esas semillas cuando la API no responde, y partes del admin siguen usando catálogos ficticios. No siempre se puede saber si una pantalla muestra datos reales | C, X · Confirmado | Aislar el Tour en su propio módulo cargado solo en modo Tour; quitar las semillas del flujo real |
-| **ARQ-02** | Media | 13 archivos del frontend sin importar (~960 líneas), entre ellos `AdminRegistrationDialog` (443 líneas, valida duplicados contra usuarios ficticios y solo guarda en memoria), `AdminUserFullDetail`, `AdminUserDetailDrawer`, `AdminEmailTemplateDialog`, `UsoYPagos`, `BloqueEstado`, `AlertBox`, `KpiCard`, `StubViz`, `GoogleIcon` | C · Reproducido | Eliminarlos |
-| **ARQ-03** | Baja | Código muerto en el backend: `Base` declarativo sin modelos, `get_session` (0 usos), `EventDispatcher` sin suscriptores y `record_event` sin llamadas | C, X · Confirmado | Eliminarlos (la outbox es la vía durable) |
-| **ARQ-04** | Media | 5 dependencias cíclicas entre módulos: billing↔marketplace, collaborators↔marketplace, collaborators↔notifications, companies↔obligations, identity↔notifications. El middleware HTTP importa notificaciones y escribe en la base (inversión de capas) | C, X · Reproducido (grafo) | Contratos estrechos por dominio; un dueño por transición |
-| **ARQ-05** | Media | Mecanismos duplicados: 3 motores CRUD genéricos de catálogo (maestro, financiero, simulación), 4 motores de fórmulas (normativo, simulaciones, tokenizador de indicadores y `formula.ts` del frontend) y cálculos financieros repetidos en el frontend (`financiero/calculo.ts`) | C · Confirmado | Un motor compartido; el frontend solo presenta lo que calcula el backend |
-| **ARQ-06** | Media | Cliente API disperso: `public.ts` de 3.198 líneas con 3 formas de llamar (cliente tipado: 101 usos, `request()` con ruta escrita a mano: 53, adaptador); **166 tipos escritos a mano frente a 39 derivados** de OpenAPI; conversiones `as T`; CSRF añadido a mano en las mutaciones de catálogos; cuerpos `Record<string, unknown>` | C, X · Confirmado | Un solo cliente tipado dividido por dominio; tipos derivados del contrato |
-| **ARQ-07** | Media | Sin capa de datos: 150 `useEffect`, 63 cancelaciones escritas a mano y 6 cachés de módulo ad hoc. La invalidación al guardar o cambiar de empresa varía por pantalla | C, X · Confirmado | Capa de datos común con caché e invalidación por empresa |
-| **ARQ-08** | Baja | Archivos demasiado grandes: `api/v1/admin.py` (1.482), `admin/normative.py` (1.474), `finance/drafts.py` (1.086), `scripts/seed_demo.py` (1.436), runner E2E (1.359), `public.ts` (3.198), `PortalDataContext` (806) | C, X · Confirmado | Dividir por responsabilidad |
-| **ARQ-09** | Baja | Nombres en idiomas mezclados: rutas `/companies` junto a `/dev/correos`, campos `razon_social` junto a `unread_count`, logs en inglés y español | C · Confirmado | Convención única |
-| **ARQ-10** | Baja | `notificacion_empresa` ya guarda avisos de administración y comunicados (el nombre no corresponde); las dos tablas de avisos tienen idempotencia distinta | C · Confirmado | Renombrar o unificar la bandeja por usuario |
-
-### 4.8 Rendimiento y crecimiento (REN)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **REN-01** | Media | La postulación decodifica y re-codifica imágenes (hasta 20 MP) con Pillow **dentro del event loop** (`professional_applications/service.py:66`) y mantiene la transacción y el bloqueo por correo abiertos durante el escaneo y el guardado | C, X · Confirmado | Procesar en un hilo; acortar la transacción |
-| **REN-02** | Media | Caja carga movimientos, ejecuciones, auditoría y proyección antes de filtrar, y el CSV reutiliza toda esa carga. `cash_flow/service.py:574` | X · Reportado | Filtrar y agregar en SQL; paginar |
-| **REN-03** | Baja | La exportación financiera consulta detalles por registro; el auditor de integridad reúne todos los IDs infractores antes de limitar la muestra. `exports/service.py:121`, `admin/integrity.py:227` | X · Reportado | Agregar en SQL |
-| **REN-04** | Baja | Perfil y vista previa del colaborador cargan páginas de servicios y reseñas en serie | X · Reportado | Paginación visible |
-| **REN-05** | Baja | Las búsquedas usan `OFFSET` (solo auditoría tiene cursor estable) | Q · Reportado | Cursor donde crezca el volumen |
-| **REN-06** | Baja | No hay mediciones (planes de consulta, latencias por pantalla) que respalden afirmaciones de rendimiento o índices | Q | Medir antes de optimizar |
-
-### 4.9 Operación local (OPE)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **OPE-01** | Media | `dev.py` termina con código 0 tras abrir ventanas sin comprobar que la API y Vite respondan, ni la revisión de esquema, el worker o el escáner. `dev.py:322` | X · Confirmado | Comprobación de preparación al arrancar |
-| **OPE-02** | Media | `/health/ready` solo ejecuta `SELECT 1`: con la base atrasada responde bien y luego falla en otras rutas (ya ocurrió: `safe_dev` en `0052` dio 500 en `GET /companies`). `api/v1/health.py:45` | C, X · Confirmado | Comparar `alembic_version` con la cabeza esperada |
-| **OPE-03** | Media | `check.py` puede dar verde con las pruebas de base omitidas (sin DSN, pytest las salta) y solo comprueba que `alembic current` termine, no que esté en la cabeza. `backend/check.py:27-29` | X · Confirmado | Fallar si hay omisiones obligatorias o revisión distinta de la cabeza |
-| **OPE-04** | Baja | El README instala con `pip install -e ".[dev]"` y CI con `uv sync --locked`: el lock no se usa en local | C, X · Confirmado | Un solo método con lock |
-| **OPE-05** | Baja | Las pruebas pueden heredar variables SMTP del entorno del proceso (el adaptador local no se fuerza siempre). `tests/e2e/run_collaborator_browser.py:1010` | X · Reportado | Forzar el adaptador local en pruebas |
-| **OPE-06** | Baja | La demo depende de internet: Google Fonts, Google Maps (2 usos), Pravatar (8 avatares), Unsplash y tutoriales externos | X · Confirmado | Recursos locales para la exposición |
-| **OPE-07** | Baja | El entorno por defecto es `local`: cookies sin `Secure`, rutas del buzón activas y pagos simulados con un solo olvido de configuración | C · Confirmado | Aceptable mientras sea local; documentarlo |
-
-### 4.10 Infraestructura que sobra para uso local (INF)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **INF-01** | Media | El workflow «Imágenes» falla **8 de 8** veces (6 CVE HIGH en paquetes Debian de la imagen base: pam, zstd y zlib) y en cada push a `main` intenta construir, escanear y publicar en GHCR | C, X · Reproducido (`gh run list`) | Hacerlo manual o eliminarlo |
-| **INF-02** | Baja | Infraestructura de despliegue sin uso local: Compose con 7 servicios, Caddy, contenedor ClamAV, S3/`boto3`, OpenTelemetry, Prometheus, `observability/`, `deploy/smoke`, `scripts/smoke-stack.sh`, `scripts/security-check.sh`, `trivyignore` y SBOM | C, X · Confirmado | Decisión de alcance (ver §6.2) |
-| **INF-03** | Baja | El E2E corre unos 14 minutos en cada push a `main` | C · Reproducido | Decidir su disparador |
-| **INF-04** | Baja | Plan viejo versionado: `docs/superpowers/plans/2026-12-06-safe27-caja.md` | C · Confirmado | Eliminarlo |
-| **INF-05** | Baja | Hubo un `node_modules` versionado en el historial (el `.git` pesa 48 MB) | C · Reproducido | Opcional: limpiar el historial (implica reescritura) |
-| **INF-06** | Baja | El escaneo de secretos compara el contenido final del rango, no cada commit intermedio. `scripts/staged_secret_scan.py:65` | X · Reportado | Documentar el alcance |
-
-### 4.11 Pruebas y calidad (QA)
-
-| ID | Sev. | Hallazgo y evidencia | Fuente · Estado | Dirección |
-|---|---|---|---|---|
-| **QA-01** | Media | No se mide la cobertura en ningún lado (ni backend, ni frontend, ni CI) | C · Confirmado | Medirla para orientar, no como meta |
-| **QA-02** | Media | Faltan pruebas de concurrencia en las fronteras críticas: dos pestañas cambiando de empresa, rotación CSRF simultánea, login durante un cambio de credenciales, reclamación vencida de la outbox, edición mientras se publica | Q · Confirmado (no se encontraron) | Una prueba por frontera, empezando por las de §1 |
-| **QA-03** | Baja | Algunas pruebas fijan defectos (exigen el texto corrupto de `FUN-02`) | C · Confirmado | Corregirlas junto con el defecto |
-| **QA-04** | Baja | Algunos E2E simulan la API (`company-registration-flow`, `local-account-email`, la campana del admin): falta una cadena completa evento → archivo → enlace → token → base, y evento → campana → contador con la misma sesión | Q · Confirmado | Completar las cadenas críticas con la API real |
-| **QA-05** | Baja | Lint con 79 avisos: 33 `static-components` (ver `FUN-07`), 33 `set-state-in-effect`, 9 `only-export-components` y 4 `exhaustive-deps` | C · Reproducido | Reducirlos con la capa de datos (`ARQ-07`) |
-| **QA-06** | Baja | El seeder demo no tuvo prueba hasta la última ronda: así escaparon el 500 de la bandeja del colaborador y su fallo en una base nueva | C, X · Confirmado | Mantener la prueba del seeder real |
-
----
-
-## 5. Contraste entre los análisis
-
-### 5.1 Coincidencias (C y X, a veces también Q)
-
-- La arquitectura es adecuada y no hay que reemplazar el stack.
-- Carrera de CSRF (`IDN-04`): X la dedujo leyendo; C la reprodujo.
-- Fecha fija del Tour en las alertas (`FUN-01`).
-- Worker que no arranca y postulación imposible sin ClamAV (`FUN-03`, `FUN-04`).
-- Pillow en el event loop (`REN-01`).
-- Correos enviados antes del commit (`CON-02`).
-- Ciclos entre módulos y despachador de eventos sin uso (`ARQ-03`, `ARQ-04`).
-- `public.ts` sobredimensionado y semillas del Tour mezcladas en el flujo real (`ARQ-01`, `ARQ-06`).
-- Buzón de desarrollo (`PRV-03`), `pip` frente a `uv` (`OPE-04`) y workflow de imágenes (`INF-01`).
-
-### 5.2 Solo en el análisis de Claude
-
-- Textos corruptos y pruebas que los fijan (`FUN-02`, `QA-03`).
-- Fecha en UTC por `toISOString` (`FUN-05`).
-- Indicadores descartados por la lista fija del frontend (`FUN-06`).
-- 33 componentes definidos en el render (`FUN-07`).
-- Archivos sin importar (`ARQ-02`) y modelos ORM vacíos (`DAT-06`).
-- Motores duplicados (`ARQ-05`) y 166 tipos escritos a mano (`ARQ-06`).
-- Doble validación de sesión (`IDN-07`) y límites en memoria (`IDN-08`).
-- Clave MFA de ejemplo válida y clave enviada a PostgreSQL (`PRV-04`, `PRV-05`).
-- Ausencia de retención (`DAT-05`) y de cobertura (`QA-01`).
-- Fallos 8/8 del workflow con sus CVE (`INF-01`) y `node_modules` en el historial (`INF-05`).
-
-### 5.3 Solo en el análisis de Codex y su cuestionario
-
-- Reinicio de esquema sin guarda y runner E2E que admite `safe_dev` (`DAT-01`, `DAT-02`), **los dos hallazgos más graves**.
-- Empresa activa compartida entre pestañas (`EMP-01`…`EMP-06`).
-- Enlaces de recuperación que sobreviven y carrera login/revocación (`IDN-01`…`IDN-03`, `IDN-05`, `IDN-06`).
-- Foto con GPS (`PRV-01`) y postulación duplicada que revela su estado (`PRV-02`).
-- Downgrades destructivos (`DAT-03`) y limitaciones del respaldo (`DAT-04`).
-- Reclamación de la outbox (`CON-01`), publicación con lectura previa (`CON-03`), resúmenes en UTC (`CON-04`) e historial de Caja (`CON-05`).
-- Readiness y `check.py` con falsos verdes (`OPE-01`…`OPE-03`) y herencia de SMTP en pruebas (`OPE-05`).
-- Dependencias de internet en la demo (`OPE-06`) y CSV con fórmulas (`PRV-06`).
-- Consultas que crecen con el historial (`REN-02`…`REN-05`).
-
-### 5.4 Discrepancias y cómo resolverlas
-
-| Tema | C | X / Q | Resolución sugerida |
+| Perfil | Código | Cómo entra | Qué hace |
 |---|---|---|---|
-| Postulación repetida | La trató como idempotencia correcta | Exposición de privacidad: devuelve ID, fecha y estado | **Adoptar X** (`PRV-02`): recibo genérico con la misma idempotencia |
-| Infraestructura | «Sobra casi todo» para uso local | Conservar CI de calidad, E2E y seguridad; dejar imágenes en manual; Compose y telemetría como opcionales | Decisión del dueño (§6.2). Opción intermedia: mantener `ci.yml` y `security.yml`, el E2E manual o semanal, e imágenes manuales o eliminadas |
-| Número de rutas | 198 | 177 rutas / 194 operaciones | Ambas son correctas: el OpenAPI se genera en `test` y excluye las 4 rutas del buzón local (194 + 4 = 198) |
-| Método | Ejecutó comprobaciones | Lectura estática más amplia | Complementarios: X cubrió más fronteras de identidad y empresa; C midió y reprodujo |
+| **Empresa** | `EMPRESA` | Registro público + verificación de correo | Registra una o varias empresas (según su plan), carga cierres financieros, ve indicadores y diagnóstico, gestiona obligaciones, simula escenarios, lleva el flujo de caja, contrata profesionales y administra su suscripción |
+| **Colaborador** | `COLABORADOR` | Postulación pública → aprobación del Admin → enlace de activación | Administra su perfil público, especialidades, servicios y horarios; responde solicitudes pagadas; gestiona citas y reprogramaciones; recibe reseñas |
+| **Administrador** | `ADMIN` | Cuenta creada por el sistema; **MFA obligatorio** | Revisa postulaciones; gestiona usuarios, planes, catálogos financieros y normativos, escenarios del simulador, tutoriales y comunicados; consulta auditoría, incidencias y alertas de seguridad |
+
+### 2.3 Modelo de negocio (planes en la base demo)
+
+| Plan | Precio mensual | Días de prueba | Módulos | Límites |
+|---|---|---|---|---|
+| Esencial | USD 29 | 7 | Empresas, Finanzas, Obligaciones, Notificaciones, Suscripciones, Tutoriales | 1 empresa, 5 simulaciones/mes, 2 informes/mes, 0 contactos |
+| Crecimiento | USD 59 | 14 | Todo lo anterior + Simulador + Marketplace | 3 empresas, 20 simulaciones, 10 informes, 5 contactos |
+| Corporativo | USD 119 | 14 | Todos | 10 empresas, simulaciones e informes prácticamente ilimitados (999), 20 contactos |
+
+La primera vez que una cuenta Empresa verificada inicia sesión recibe una **prueba del plan Esencial**. El acceso a cada módulo y los límites se resuelven en el servidor (`billing/entitlements.py`), no en la pantalla. Los pagos hoy son **simulados** (`SAFE_MOCK`); en producción no hay cobro real (ver 14 y 16).
 
 ---
 
-## 6. Insumos para armar el plan
+## 3. Stack tecnológico
 
-### 6.1 Lo que el cuestionario de 200 preguntas deja en evidencia
-
-El reporte Q concluye que SAFE es defendible, pero **no puede presentarse como completamente aislado, recuperable y consistente bajo concurrencia**. Las respuestas más débiles se concentran en las tres fronteras de §1.
-
-**Para la exposición conviene poder sostener, con código y pruebas:**
-
-- **Límites que hoy hay que reconocer:**
-  - Seguridad: `IDN-01`.
-  - Integridad: `EMP-01`.
-  - Operación: `OPE-01`, `OPE-02`.
-- **Qué no presentar como terminado:**
-  - La recuperación integral de una instalación (`DAT-04`).
-  - La autorización ante cambios concurrentes de credenciales (`IDN-03`).
-  - Pagos y correo externos: hoy son simulación (`SAFE_MOCK`) y buzón local.
-- **Las tres pruebas de mayor valor** según Q:
-  1. Rechazo del reinicio sobre una base no desechable (`DAT-01`).
-  2. Dos pestañas con empresas distintas y una escritura pendiente (`EMP-01`).
-  3. Revocación durante un login concurrente (`IDN-03`).
-- **Afirmación del README con menos evidencia:** «el modo completo usa `safe_test`». Depende de variables (`DAT-01`, `DAT-02`).
-- **Condiciones antes de usar datos reales:**
-  - Aislamiento de pruebas.
-  - Respaldo restaurable con archivos.
-  - Hallazgos de identidad cerrados.
-  - Regla consistente de empresa activa.
-  - Buzón de demo deshabilitado.
-
-Las 200 preguntas completas están en la conversación que originó este documento. Son material de ensayo para la exposición; aquí se resumen sus conclusiones técnicas.
-
-### 6.2 Decisiones que el dueño debe tomar antes del plan
-
-1. **Modo Tour y semillas** (`ARQ-01`, `EMP-06`): ¿se conserva el Tour como demostración? Si sí, ¿se aísla como módulo propio?
-2. **Infraestructura** (`INF-01`, `INF-02`, `INF-03`): ¿qué workflows y artefactos de despliegue se conservan?
-3. **ClamAV en local** (`FUN-03`): ¿se instala y documenta, o se crea un modo de escáner local explícito? Esto último es un compromiso de seguridad que debe quedar señalado.
-4. **Buzón de desarrollo** (`PRV-03`): ¿se mantiene? ¿Con bandera explícita y purga?
-5. **Empresa activa** (`EMP-01`): ¿ID explícito en todas las rutas privadas, o una empresa activa por pestaña?
-6. **Capa de datos del frontend** (`ARQ-07`): ¿se adopta una librería (p. ej. TanStack Query) o una capa propia mínima?
-7. **Historial de Git** (`PRV-01`, `INF-05`): ¿se reescribe para quitar la foto con GPS y `node_modules`? Implica forzar el push y coordinar con el equipo.
-
-### 6.3 Dependencias y orden sugerido (criterio, no plan)
-
-1. **Primero, seguridad de los entornos** (`DAT-01`, `DAT-02`, `OPE-03`). Es requisito para correr cualquier prueba del resto sin riesgo.
-2. **Correcciones acotadas de alto valor**, aptas para un solo commit cada una:
-   - Privacidad y textos: `PRV-01`, `PRV-02`, `PRV-06`, `FUN-02` con `QA-03`.
-   - Fechas: `FUN-01`, `FUN-05`.
-   - Identidad: `IDN-01`, `IDN-02`, `IDN-04` (token estable).
-   - Consistencia: `CON-03`, `CON-04`.
-   - Operación: `OPE-02`.
-   - Detalle de cierres: `FUN-06`.
-3. **Cambios estructurales**, que requieren E2E y van en su propia fase:
-   - `EMP-01` (antes que `EMP-02`, `EMP-03` y los arreglos de Caja).
-   - `IDN-03` y `IDN-05`.
-   - `CON-01`, `CON-02`.
-   - `ARQ-01`, `ARQ-06`, `ARQ-07` (este último también resuelve `QA-05` y facilita `FUN-07`).
-4. **Limpieza:** `ARQ-02`, `ARQ-03`, `DAT-06`, `INF-04` e infraestructura según §6.2.
-5. **Experiencia local:**
-   - `FUN-03`, `FUN-04`, `OPE-01`: arranque que diga qué está listo (API, esquema, worker y escáner) y qué base se usa, sin mostrar credenciales.
-   - `OPE-06`: recursos sin internet.
-   - `DAT-05`: retención.
-6. **Pruebas de frontera** (`QA-02`) acompañando cada cambio estructural, no al final.
-
-### 6.4 Evidencia para declarar cerrado cada grupo
-
-| Grupo | Evidencia mínima |
-|---|---|
-| Entornos (`DAT-01`, `DAT-02`) | Una corrida con variables cruzadas se rechaza **antes** de conectar o ejecutar DDL |
-| Empresa activa (`EMP-*`) | E2E con dos pestañas y dos empresas: cada escritura queda en la empresa que mostraba su pestaña (verificado en la base) |
-| Identidad (`IDN-01`…`IDN-03`) | Pruebas que invalidan enlaces pendientes tras cambiar la contraseña y el correo, y una prueba concurrente donde la sesión emitida durante el cambio queda revocada |
-| CSRF (`IDN-04`) | Dos mutaciones paralelas desde el mismo navegador sin 403 |
-| Outbox y correo (`CON-01`, `CON-02`) | Reclamación vencida: el worker anterior no puede completar; ningún correo sale si falla el commit |
-| Operación (`OPE-*`, `FUN-03`, `FUN-04`) | `dev.py` informa qué falta; readiness falla con el esquema atrasado; `check.py` falla con pruebas omitidas |
-| Privacidad (`PRV-01`, `PRV-02`) | Ninguna imagen de `public/` tiene EXIF; la respuesta de una postulación repetida es idéntica a la de una nueva |
-| Frontend (`ARQ-01`, `ARQ-07`) | Build de producción sin semillas fuera del Tour; lint sin `static-components` |
+| Capa | Tecnología | Para qué |
+|---|---|---|
+| **Frontend** | React 18 + TypeScript 5 + Vite 6 | SPA con carga diferida por ruta |
+| | React Router 7 | Rutas públicas y tres portales por rol |
+| | Tailwind CSS 4 + Radix UI + `class-variance-authority` | Estilos y componentes accesibles (select, checkbox, accordion) |
+| | `openapi-fetch` + `openapi-typescript` | Cliente HTTP tipado, generado del contrato OpenAPI de la API |
+| | d3-scale / d3-shape | Gráficos propios (sin librería de charts pesada) |
+| | `motion` (LazyMotion) | Animaciones cargadas bajo demanda |
+| | Fuentes Inter y Plus Jakarta Sans autoalojadas (`@fontsource`) | Sin dependencia de Google Fonts |
+| **Backend** | Python 3.13 + FastAPI | API REST versionada en `/api/v1` |
+| | Pydantic 2 + pydantic-settings | Validación de entrada/salida y configuración por variables `SAFE_*` |
+| | SQLAlchemy 2 (async) + asyncpg | Conexión y transacciones; **SQL explícito con `text()`**, sin modelos ORM |
+| | Alembic | Migraciones del esquema |
+| | argon2-cffi | Hash de contraseñas (Argon2id) |
+| | Pillow | Validación y re-codificación de imágenes subidas |
+| | boto3 | Almacenamiento privado compatible con S3 (en producción) |
+| | prometheus-client, OpenTelemetry | Métricas y trazas (opcionales, apagadas por defecto) |
+| **Base de datos** | PostgreSQL 17/18 | Única fuente de verdad. Extensiones `pgcrypto`, `pg_trgm`, `btree_gist` |
+| **Servicios externos** | ClamAV (clamd) | Antivirus de los archivos de postulación |
+| | SMTP | Correo en producción (en local se escribe en `backend/.email-sink/`) |
+| **Infraestructura** | Docker + Docker Compose | Caddy, API, worker, migración, ClamAV y PostgreSQL opcional |
+| | Caddy 2 | HTTPS automático (Let's Encrypt), cabeceras de seguridad, sirve el SPA y reenvía `/api/v1` |
+| **Calidad** | pytest, ruff, mypy, Vitest, Testing Library, Playwright, ESLint | Pruebas y análisis estático |
+| | GitHub Actions | CI, E2E semanal, auditoría de dependencias, secretos y SBOM |
+| **Herramientas** | uv (Python), npm (Node 24) | Dependencias bloqueadas (`uv.lock`, `package-lock.json`) |
 
 ---
 
-## 7. Mapa de archivos clave
+## 4. Arquitectura general
 
-| Tema | Archivos |
+### 4.1 Diagrama de componentes
+
+```mermaid
+flowchart LR
+    subgraph Cliente
+        B[Navegador<br/>SPA React]
+    end
+    subgraph Servidor
+        C[Caddy<br/>HTTPS + archivos estáticos]
+        A[API FastAPI<br/>26 routers, 17 módulos]
+        W[Worker<br/>python -m app.worker]
+        V[ClamAV]
+    end
+    subgraph Datos
+        P[(PostgreSQL<br/>76 tablas)]
+        S[Almacenamiento privado<br/>disco local o S3]
+    end
+    M[SMTP / buzón local]
+
+    B -->|HTTPS, JSON, cookies| C
+    C -->|/api/v1| A
+    C -->|/ y /assets| B
+    A -->|SQL, 1 transacción por petición| P
+    A -->|escanea adjuntos| V
+    A -->|guarda adjuntos| S
+    A -->|outbox en la misma transacción| P
+    W -->|lee outbox con SKIP LOCKED| P
+    W -->|envía correos| M
+    A -->|verificación y recuperación directas| M
+```
+
+En local no hay Caddy: **Vite** (puerto 5173) sirve el frontend y reenvía `/api/v1` a la API (puerto 8000).
+
+### 4.2 Estilo arquitectónico
+
+- **Cliente-servidor con SPA:** el navegador recibe una sola página y pide datos JSON. Toda regla de negocio y toda autorización viven en el servidor; ocultar un botón en la pantalla no sustituye la verificación de la API.
+- **Monolito modular:** un solo proceso de API con módulos de dominio separados (`app/modules/<dominio>`). Comparten la base, pero cada módulo es dueño de sus casos de uso.
+- **Capas dentro del backend:** router HTTP → dependencias (sesión, CSRF, permisos, unidad de trabajo) → servicio de dominio → SQL explícito.
+- **Una base transaccional:** PostgreSQL guarda los datos y además impone reglas con CHECK, llaves únicas parciales, restricciones de exclusión y triggers de inmutabilidad.
+- **Efectos secundarios con outbox:** los correos y avisos que deben ocurrir después del commit se encolan en la tabla `outbox_event` **dentro de la misma transacción** y los procesa el worker. Si la transacción falla, no queda ningún correo huérfano.
+- **Contrato tipado:** la API publica OpenAPI. El frontend genera de ahí sus tipos y CI falla si el contrato se desfasa (`npm run api:check`).
+
+### 4.3 Procesos
+
+| Proceso | Arranque | Responsabilidad |
+|---|---|---|
+| **API** | `uvicorn app.main:app` (en local, `python dev.py`) | Atiende HTTP. No ejecuta trabajo periódico |
+| **Worker** | `python -m app.worker` | Ciclo cada **30 s**: procesa la outbox, vence reservas impagas o sin respuesta (con reembolso simulado), envía recordatorios de cita 24 h antes. Una vez al día: barrido de recordatorios tributarios, resúmenes por correo y purga de datos vencidos |
+| **Frontend** | Vite en desarrollo; archivos estáticos servidos por Caddy en producción | Interfaz |
+| **PostgreSQL** | Servicio del sistema o contenedor `postgres` (perfil `bundled-db`) | `safe_dev` (desarrollo/demo) y `safe_test` (desechable para pruebas) |
+| **ClamAV** | Servicio `clamd` (puerto 3310) | Escaneo de adjuntos; sin él la postulación responde 503 y no guarda nada |
+| **Migración** | `alembic upgrade head` (contenedor `migrate` en producción) | Lleva el esquema a la última versión antes de que arranquen API y worker |
+
+---
+
+## 5. Estructura del repositorio
+
+```text
+SAFE/
+├── backend/
+│   ├── app/
+│   │   ├── main.py              # Fábrica de la app: middlewares, routers, adaptadores
+│   │   ├── worker.py            # Entrada del worker (outbox + mantenimiento Marketplace)
+│   │   ├── api/
+│   │   │   ├── middleware.py    # Request ID, logs, incidencias, cabeceras, límite de cuerpo
+│   │   │   ├── rate_limit.py    # IP real tras proxy y límite global por IP
+│   │   │   ├── metrics.py       # /metrics (opcional, con token)
+│   │   │   └── v1/              # 26 routers HTTP (controladores delgados)
+│   │   ├── core/                # Configuración, errores, CSRF, auditoría, correo, logs, telemetría, RUC
+│   │   ├── db/                  # Engine, sesiones, unidad de trabajo, guardas de migración
+│   │   └── modules/             # 17 dominios con la lógica de negocio
+│   ├── alembic/                 # baseline/safe_baseline_schema.sql + versions/0001…0058
+│   ├── scripts/                 # seed_demo, codigo_admin, integridad, backup, capacidad, OpenAPI
+│   ├── tests/                   # unit, contract, integration, security, e2e (runner de Playwright)
+│   ├── check.py                 # 7 puertas de calidad en un comando
+│   ├── Dockerfile               # Imagen de API/worker (usuario sin privilegios)
+│   └── pyproject.toml, uv.lock
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx, main.tsx    # Árbol de rutas y arranque
+│   │   ├── routes/              # public, empresa, colaborador, admin, resolvers por rol
+│   │   ├── auth/                # AuthContext, RequireAuth, guardia MFA de Admin
+│   │   ├── api/                 # Clientes por dominio + generated/ (OpenAPI y tipos)
+│   │   ├── components/          # Páginas públicas y componentes UI base (ui/)
+│   │   ├── portal/              # Portales: dashboard, financiero, indicadores, obligaciones,
+│   │   │                        # simulador, caja, marketplace, plan, configuración, admin/, colaborador/
+│   │   │   ├── viz/             # Gráficos propios (d3) y formato de cifras
+│   │   │   └── tour/            # Datos de ejemplo del modo Tour
+│   │   ├── hooks/, lib/         # Utilidades (fechas de Ecuador, animación, planes)
+│   │   └── test/                # Configuración de Vitest
+│   ├── e2e/                     # 44 specs de Playwright
+│   ├── public/                  # Imágenes (auth, roles, equipo)
+│   ├── Dockerfile               # Compila el SPA y lo sirve con Caddy
+│   └── vite.config.ts, vite.chunks.mjs, playwright.config.ts
+├── deploy/                      # compose.yaml, Caddyfile, smoke/, trivyignore
+├── observability/               # alerts.yml y prometheus.example.yml
+├── scripts/                     # security-check.sh, smoke-stack.sh, escaneo de secretos
+├── docs/README.md               # Documentación funcional corta
+├── .github/workflows/           # ci.yml, e2e.yml, security.yml
+├── dev.py                       # Arranca API y Vite en terminales separadas
+└── README.md                    # Puesta en marcha, cuentas demo, comandos
+```
+
+---
+
+## 6. Backend
+
+### 6.1 Recorrido de una petición
+
+```mermaid
+sequenceDiagram
+    participant N as Navegador
+    participant MW as Middlewares
+    participant R as Router /api/v1
+    participant D as Dependencias
+    participant S as Servicio de dominio
+    participant DB as PostgreSQL
+    N->>MW: POST /api/v1/... (cookies + X-CSRF-Token + X-Empresa-Id)
+    MW->>MW: CORS, IP real, Request-ID, cabeceras, límite por IP
+    MW->>R: petición
+    R->>D: unidad de trabajo, sesión, CSRF, permisos
+    D->>DB: valida sesión (hash SHA-256 del token)
+    R->>S: caso de uso con datos validados (Pydantic)
+    S->>DB: SQL explícito (bloqueos FOR UPDATE si hace falta)
+    S->>DB: auditoría + outbox en la misma transacción
+    R->>DB: commit explícito
+    R-->>N: JSON (o error genérico con request_id)
+```
+
+**Middlewares**, del más externo al más interno (`app/main.py`):
+
+1. **CORS:** solo orígenes configurados, con credenciales. Cabeceras permitidas: `X-CSRF-Token`, `Idempotency-Key`, `X-Request-ID`, `X-Empresa-Id`, `X-SAFE-Mock-Signature`.
+2. **Proxy de confianza:** obtiene la IP real solo si la petición viene del proxy configurado (Caddy).
+3. **Contexto de petición:** asigna `X-Request-ID`, escribe el log de acceso y registra una **incidencia** en cada error 5xx.
+4. **Cabeceras de seguridad:** CSP, `X-Frame-Options`, `nosniff`, HSTS fuera de local.
+5. **Límite global por IP:** 600 peticiones/min en staging y producción (apagado en local). Exime `/health` y `/metrics`.
+6. **Límite de tamaño de cuerpo:** solo para postulaciones (28 MB).
+
+**Dependencias de ruta:**
+
+- **Unidad de trabajo** (`db/unit_of_work.py`): una transacción por petición. Si el caso de uso no hace commit explícito, todo se deshace.
+- **Sesión:** cookie `HttpOnly` `safe_session`; el servidor guarda solo el SHA-256 del token.
+- **CSRF de doble envío:** cookie `safe_csrf` más cabecera `X-CSRF-Token`, comparadas en tiempo constante.
+- **Empresa de la pestaña:** si `X-Empresa-Id` no coincide con la empresa activa de la sesión, responde **409 `ACTIVE_COMPANY_CHANGED`**. Así nunca se escribe en una empresa distinta de la que el usuario ve en esa pestaña.
+- **Permisos de Admin:** rol `ADMIN` + MFA activo + permiso `ADMIN_ACCESS`; en escrituras sensibles, además **step-up** (un código TOTP fresco, válido 5 minutos).
+
+**Errores** (`core/errors.py`): respuestas uniformes `{"error": {"code", "message", "field_errors", "request_id"}}` con mensajes en español, sin trazas internas. Los códigos (`EMAIL_ALREADY_REGISTERED`, `MARKETPLACE_HOLD_EXPIRED`, …) permiten que el frontend reaccione sin interpretar textos.
+
+### 6.2 Módulos de dominio (`backend/app/modules/`)
+
+| Módulo | Líneas | Responsabilidad | Archivos clave |
+|---|---|---|---|
+| `identity` | 2.321 | Registro de Empresa, verificación de correo, login y sesiones opacas, freno de fuerza bruta, recuperación de contraseña, perfil y preferencias, MFA (TOTP RFC 6238), activación de colaboradores, step-up de Admin, solicitudes de eliminación de cuenta | `sessions.py`, `registration.py`, `recovery.py`, `account.py`, `admin_authorization.py`, `login_throttle.py` |
+| `companies` | 1.207 | Catálogos de onboarding, validación estructural del RUC, registro atómico de la empresa (asistente de 4 pasos), clasificación de tamaño, modo Tour | `registration.py`, `catalogs.py`, `tour.py` |
+| `finance` | 2.936 | Borradores y cierres mensuales con decimales exactos, versionado, evaluador seguro de fórmulas de indicadores, indicadores principales, comparación histórica y sectorial, diagnóstico y puntaje de salud | `drafts.py`, `indicators.py`, `diagnostics.py`, `comparisons.py` |
+| `cash_flow` | 1.050 | Libro de caja: saldo inicial, cobros y pagos programados, ejecuciones inmutables, proyección de 30 días | `service.py` |
+| `obligations` | 1.787 | Catálogo normativo aplicable por empresa, calendario fiscal con días hábiles y feriados, generación idempotente de vencimientos, estimación de montos con traza | `catalog.py`, `calendar.py`, `instances.py`, `amounts.py`, `rules.py` |
+| `simulations` | 990 | Escenarios publicados, evaluador aritmético sobre AST (no ejecuta Python), parámetros con vigencia, simulación inmutable | `execution.py`, `formulas.py`, `parameters.py` |
+| `marketplace` | 3.926 | Búsqueda de profesionales, perfiles públicos, disponibilidad con zona horaria, reserva temporal de horario, pago simulado, reembolsos, seguimiento de solicitudes, reprogramación bilateral, reseñas, recordatorios, vencimientos | `search.py`, `reservations.py`, `payments.py`, `lifecycle.py`, `rescheduling.py` |
+| `collaborators` | 2.511 | Autoservicio del profesional: perfil, especialidades, servicios, disponibilidad, dashboard, respuestas a solicitudes pagadas | `profile.py`, `responses.py`, `requests.py`, `services.py` |
+| `professional_applications` | 970 | Postulación pública con archivos: validación, antivirus, almacenamiento privado, transiciones de revisión, alta de la cuenta del colaborador | `files.py`, `service.py`, `lifecycle.py` |
+| `billing` | 1.099 | Planes y entitlements, prueba inicial, suscripción, métodos de pago tokenizados, checkout con precio del servidor e idempotencia, frontera de pasarela (solo mock) | `entitlements.py`, `subscriptions.py`, `payment_checkout.py`, `payment_gateway.py` |
+| `notifications` | 1.730 | Bandejas internas, preferencias, outbox, worker, resúmenes, recordatorios tributarios, retención de datos | `outbox.py`, `worker.py`, `service.py`, `digests.py`, `retention.py` |
+| `admin` | 7.253 | Portal administrativo: postulaciones, gestión de cuentas, catálogos maestros, catálogo financiero, catálogo normativo con revisión y publicación, catálogo del simulador, planes, tutoriales, comunicados, métricas, auditoría, alertas, integridad | `normative.py`, `financial_catalog.py`, `simulation_catalog.py`, `operations.py`, `management.py` |
+| `exports` | 803 | Exportación JSON de los datos propios de la cuenta y de la empresa | `account.py`, `service.py` |
+| `legal` | 81 | Términos y política de privacidad vigentes | `documents.py` |
+| `public_contact` | 207 | Formulario público de contacto | `requests.py` |
+| `tutorials` | 116 | Catálogo de video tutoriales por audiencia | `catalog.py` |
+
+**Núcleo (`backend/app/core/`):** `config.py` (todas las variables `SAFE_*`), `errors.py`, `csrf.py`, `authorization.py` (política pura de permisos de Admin), `audit.py` (auditoría de solo adición), `email.py` (adaptadores `sink` y `smtp`), `logging.py` y `redaction.py` (logs sin datos personales), `telemetry.py`, `ruc.py` (provincias y validación del RUC), `request_context.py`, `cursor.py` (paginación por cursor).
+
+### 6.3 API por áreas (`/api/v1`)
+
+| Router | Prefijo | Rutas | Contenido |
+|---|---|---|---|
+| `admin.py` | `/admin` | 68 | Todo el portal Admin (ver 9.11) |
+| `collaborators.py` | `/collaborators` | 20 | Perfil, servicios, disponibilidad, solicitudes y respuestas del colaborador |
+| `marketplace.py` | `/marketplace` | 14 | Búsqueda, perfiles, reservas, pagos, solicitudes de la empresa, reseñas, reprogramación |
+| `financial_drafts.py` | `/companies/...` | 14 | Borradores, cierres, historial e indicadores |
+| `account.py` | `/account` | 12 | Perfil, contraseña, MFA, preferencias, sesiones, eliminación, exportación |
+| `companies.py` | `/companies` | 12 | Empresas propias, activación, obligaciones, diagnóstico |
+| `auth.py` | `/auth` | 11 | Registro, verificación, login, logout, recuperación, activación |
+| `cash_flow.py` | `/companies/...` | 8 | Libro de caja y proyección |
+| `payment_methods.py` | `/me/payment-methods` | 5 | Tarjetas tokenizadas (**solo local/test**) |
+| `subscriptions.py` | `/me/subscription` | 5 | Suscripción actual, cambio de plan, cancelación |
+| `payments.py` | — | 4 | Checkout de suscripción, eventos de pago simulados firmados |
+| `dev_email.py` | `/dev` | 4 | Buzón local (**solo local**, con bandera y desde el mismo equipo) |
+| `simulations.py` | `/companies/...` | 3 | Ejecutar y consultar simulaciones |
+| `notifications.py` | `/notifications` | 3 | Bandeja interna |
+| `health.py`, `catalogs.py`, `plans.py`, `simulation_scenarios.py` | varios | 2 c/u | Salud del servicio (`/health`, `/health/ready`), catálogos, planes públicos, escenarios |
+| `contact.py`, `legal.py`, `security.py`, `tour.py`, `tutorials.py`, `exports.py`, `financial_schema.py`, `professional_applications.py` | varios | 1 c/u | Contacto público, documentos legales, token CSRF, datos del Tour, tutoriales, exportación, esquema de captura financiera, postulación |
+
+La documentación interactiva está en `http://localhost:8000/docs` (solo fuera de producción).
+
+### 6.4 Configuración (variables `SAFE_*`)
+
+Se leen de `backend/.env` (ejemplo en `backend/.env.example`) con prefijo `SAFE_`.
+
+| Grupo | Variables principales | Valores por defecto relevantes |
+|---|---|---|
+| Entorno | `ENVIRONMENT` (`local`, `test`, `staging`, `production`) | `local` |
+| Base | `DATABASE_URL`, `TEST_DATABASE_URL`, `DATABASE_POOL_SIZE` | pool 5 + 5 |
+| Sesión | `SESSION_MAX_AGE_HOURS`, `REMEMBER_SESSION_DAYS`, `COOKIE_SAMESITE` | 12 h; 14 días con "Recuérdame"; `lax` |
+| Tokens | `EMAIL_VERIFICATION_TTL_MINUTES`, `PASSWORD_RESET_TTL_MINUTES`, `COLLABORATOR_ACTIVATION_TTL_MINUTES` | 30 min, 30 min, 24 h |
+| Login | `LOGIN_MAX_FAILURES_PER_ACCOUNT` / `_PER_IP`, `LOGIN_FAILURE_WINDOW_SECONDS` | 10 / 50 en 15 min |
+| MFA | `MFA_ENCRYPTION_KEY` | Obligatoria; cifra el secreto TOTP en la base |
+| Correo | `EMAIL_BACKEND` (`sink`/`smtp`), `SMTP_*`, `EMAIL_FROM`, `EMAIL_SINK_DIR`, `DEV_MAILBOX_ENABLED` | `sink` en local |
+| Pagos | `PAYMENT_PROVIDER` (`SAFE_MOCK`/`NONE`) | `NONE` en producción |
+| Archivos | `UPLOAD_STORAGE_BACKEND` (`local`/`s3`), `UPLOAD_S3_*`, `CLAMD_HOST/PORT` | Disco local en desarrollo |
+| Red | `CORS_ORIGINS`, `TRUSTED_PROXIES`, `GLOBAL_RATE_LIMIT_PER_MINUTE`, `FRONTEND_BASE_URL` | 600/min en staging y producción |
+| Observabilidad | `METRICS_ENABLED`, `METRICS_TOKEN`, `TRACING_ENABLED`, `OTLP_TRACES_ENDPOINT`, `LOG_LEVEL` | Apagadas |
+
+### 6.5 Trabajo en segundo plano (worker y outbox)
+
+- **Outbox** (`notifications/outbox.py`): `enqueue` inserta en `outbox_event` dentro de la transacción del caso de uso, con `idempotency_key` única (los duplicados no hacen nada). El worker toma eventos pendientes con `FOR UPDATE SKIP LOCKED` y un *lease* recuperable si el proceso muere. Reintenta con espera creciente; al agotar los intentos marca el evento como `DEAD` para revisión manual.
+- **Tipos de evento:** `notification.email_requested`, `collaborator.notification_email_requested`, `notification.reminders_requested` y el de resúmenes (digest).
+- **Mantenimiento de Marketplace** (en cada ciclo de 30 s):
+  - vence reservas `PENDIENTE_PAGO` cuya retención de 10 minutos pasó;
+  - vence solicitudes `ENVIADA` sin respuesta en 48 h, con reembolso simulado si el pago fue aprobado;
+  - envía recordatorios de cita 24 h antes.
+- **Tareas diarias** (al cambiar el día en hora de Ecuador):
+  - encola el barrido de recordatorios tributarios;
+  - genera los resúmenes de correo;
+  - purga datos vencidos: outbox procesada (30 días), sesiones (30), tokens (30), `log_sistema` (90) y el buzón local de correos (7).
+- **Sin SMTP configurado,** el worker sigue procesando avisos internos y recordatorios, pero no los correos.
+
+---
+
+## 7. Base de datos
+
+### 7.1 Cifras (PostgreSQL 18.4, `safe_dev`)
+
+| Elemento | Cantidad |
 |---|---|
-| Composición de la API | `backend/app/main.py`, `backend/app/api/middleware.py`, `backend/app/api/rate_limit.py` |
-| Configuración y seguridad | `backend/app/core/config.py`, `core/csrf.py`, `core/authorization.py`, `core/errors.py`, `core/audit.py` |
-| Transacciones | `backend/app/db/unit_of_work.py`, `backend/app/db/session.py` |
-| Identidad | `backend/app/modules/identity/` (`sessions.py`, `recovery.py`, `account.py`, `admin_authorization.py`), `backend/app/api/v1/auth.py`, `api/v1/security.py`, `api/v1/dev_email.py` |
-| Avisos y outbox | `backend/app/modules/notifications/` (`events.py`, `outbox.py`, `worker.py`, `digests.py`), `modules/collaborators/notifications.py` |
-| Marketplace | `backend/app/modules/marketplace/` (`reservations.py`, `payments.py`, `lifecycle.py`, `reminders.py`, `rescheduling.py`) |
-| Caja | `backend/app/modules/cash_flow/service.py`, `backend/app/api/v1/cash_flow.py`, `frontend/src/portal/caja/` |
-| Catálogos admin | `backend/app/modules/admin/` (`master_catalog.py`, `financial_catalog.py`, `simulation_catalog.py`, `normative.py`, `communications.py`) |
-| Postulaciones | `backend/app/modules/professional_applications/` (`service.py`, `files.py`, `lifecycle.py`) |
-| Esquema | `backend/alembic/baseline/safe_baseline_schema.sql`, `backend/alembic/versions/`, `backend/alembic/env.py` |
-| Pruebas y herramientas | `backend/tests/conftest.py`, `backend/tests/e2e/run_collaborator_browser.py`, `backend/check.py`, `backend/scripts/seed_demo.py`, `backend/scripts/postgres_backup_drill.py`, `dev.py` |
-| Frontend: estado | `frontend/src/auth/AuthContext.tsx`, `frontend/src/portal/PortalDataContext.tsx`, `frontend/src/portal/admin/data/AdminDataContext.tsx` |
-| Frontend: API | `frontend/src/api/client.ts`, `frontend/src/api/public.ts`, `frontend/src/api/generated/` |
-| Frontend: Tour y semillas | `frontend/src/portal/data/`, `frontend/src/portal/admin/data/semilla.json`, `frontend/src/portal/marketplace/catalogo.ts`, `frontend/src/portal/colaborador/semilla.ts`, `frontend/src/portal/onboarding/` |
-| Build | `frontend/vite.config.ts`, `frontend/vite.chunks.mjs`, `frontend/scripts/build-vite-api.mjs` |
-| Infraestructura | `deploy/`, `observability/`, `scripts/`, `.github/workflows/`, `backend/Dockerfile`, `frontend/Dockerfile` |
+| Tablas | 76 (74 de negocio) |
+| Índices | 217 |
+| Triggers | 57: 40 de `updated_at`, 13 de inmutabilidad, 4 de reglas financieras y de citas |
+| Llaves foráneas / CHECK | 152 / 166 |
+| Tipos ENUM | 23 |
+| Restricciones de exclusión | 3 (citas, horarios y vigencia de parámetros sin solaparse) |
+| Vistas | 5: `vw_calificacion_colaborador`, `vw_empresa_con_noveno_digito`, `vw_suscripcion_activa`, `vw_ultimo_registro_financiero`, `vw_informe_mensual` |
+| Funciones propias | 8 (además de las de las extensiones) |
+| Extensiones | `pgcrypto` (cifrado del secreto MFA), `pg_trgm` (búsqueda por nombre), `btree_gist` (restricciones de exclusión) |
+| Tamaño de la base demo | ~15 MB |
+
+### 7.2 Tablas por dominio
+
+| Dominio | Tablas |
+|---|---|
+| **Identidad y acceso** | `usuario`, `rol`, `permiso`, `rol_permiso`, `sesion_usuario`, `token_usuario`, `preferencia_usuario`, `solicitud_eliminacion_cuenta`, `aceptacion_legal`, `documento_legal` |
+| **Empresa** | `empresa`, `empresa_representante_legal`, `onboarding_empresa`, `tipo_contribuyente`, `estructura_societaria`, `actividad_economica`, `cluster_industria` |
+| **Finanzas** | `registro_financiero` (cierre mensual versionado), `valor_financiero` (un valor por concepto), `concepto_financiero`, `cluster_concepto_financiero`, `magnitud_derivada`, `indicador`, `cluster_indicador`, `benchmark_indicador`, `resultado_indicador`, `indicador_principal_empresa`, `diagnostico_empresarial`, `detalle_diagnostico`, `metodologia_salud` |
+| **Flujo de caja** | `saldo_inicial_caja`, `movimiento_caja`, `ejecucion_movimiento_caja` |
+| **Normativa y obligaciones** | `norma_legal`, `parametro_normativo`, `obligacion`, `regla_obligacion`, `obligacion_empresa`, `obligacion_empresa_revision` |
+| **Simulador** | `escenario_simulacion`, `variable_escenario`, `resultado_escenario`, `simulacion`, `entrada_simulacion`, `resultado_simulacion` |
+| **Marketplace** | `colaborador`, `especialidad_profesional`, `colaborador_especialidad`, `servicio_profesional`, `horario_disponibilidad`, `solicitud_contacto`, `cita`, `cita_reprogramacion`, `resena_colaborador` |
+| **Postulaciones** | `postulacion_profesional`, `postulacion_archivo` |
+| **Planes y pagos** | `plan`, `modulo`, `plan_modulo`, `plan_limite`, `suscripcion`, `metodo_pago`, `pago`, `evento_pago_mock` |
+| **Notificaciones** | `notificacion_empresa`, `notificacion_colaborador`, `preferencia_notificacion_colaborador`, `outbox_event` |
+| **Contenido** | `video_tutorial`, `comunicado`, `solicitud_contacto_publica` |
+| **Auditoría y operación** | `auditoria_cambio`, `log_sistema`, `incidencia` |
+| **Técnicas** | `alembic_version`, `simulation_parameters_migration_backup` |
+
+### 7.3 Relaciones principales
+
+```mermaid
+erDiagram
+    ROL ||--o{ USUARIO : clasifica
+    USUARIO ||--o{ SESION_USUARIO : abre
+    USUARIO ||--o{ EMPRESA : posee
+    USUARIO ||--o| COLABORADOR : "es (perfil)"
+    USUARIO ||--o{ SUSCRIPCION : contrata
+    PLAN ||--o{ SUSCRIPCION : define
+    EMPRESA ||--o{ REGISTRO_FINANCIERO : cierra
+    REGISTRO_FINANCIERO ||--o{ VALOR_FINANCIERO : contiene
+    REGISTRO_FINANCIERO ||--o{ RESULTADO_INDICADOR : produce
+    INDICADOR ||--o{ RESULTADO_INDICADOR : mide
+    REGISTRO_FINANCIERO ||--o{ DIAGNOSTICO_EMPRESARIAL : evalua
+    EMPRESA ||--o{ OBLIGACION_EMPRESA : debe
+    OBLIGACION ||--o{ REGLA_OBLIGACION : "se calcula con"
+    REGLA_OBLIGACION ||--o{ OBLIGACION_EMPRESA : genera
+    EMPRESA ||--o{ SIMULACION : ejecuta
+    ESCENARIO_SIMULACION ||--o{ SIMULACION : instancia
+    EMPRESA ||--o{ MOVIMIENTO_CAJA : programa
+    EMPRESA ||--o{ SOLICITUD_CONTACTO : solicita
+    COLABORADOR ||--o{ SERVICIO_PROFESIONAL : ofrece
+    SERVICIO_PROFESIONAL ||--o{ SOLICITUD_CONTACTO : "se reserva en"
+    SOLICITUD_CONTACTO ||--o{ PAGO : cobra
+    SOLICITUD_CONTACTO ||--o| CITA : agenda
+    SOLICITUD_CONTACTO ||--o| RESENA_COLABORADOR : recibe
+    POSTULACION_PROFESIONAL ||--o| COLABORADOR : origina
+```
+
+### 7.4 Máquinas de estado (impuestas con CHECK en la base)
+
+| Entidad | Estados |
+|---|---|
+| `usuario` | `ACTIVO`, `BLOQUEADO`, `SUSPENDIDO`, `INACTIVO` |
+| `empresa` | `ACTIVA`, `INCOMPLETA`, `SUSPENDIDA`, `INACTIVA` |
+| `registro_financiero` | `BORRADOR` → `VIGENTE` → `REEMPLAZADO` (una corrección crea una nueva versión) |
+| `obligacion_empresa` | `PENDIENTE`, `PROXIMA`, `VENCIDA`, `CUMPLIDA`, `NO_APLICA` |
+| `regla_obligacion` (publicación) | `BORRADOR` → `EN_REVISION` → `PUBLICADA` |
+| `solicitud_contacto` | `PENDIENTE_PAGO` → `PAGADA` → `ENVIADA` → `ACEPTADA`/`RECHAZADA` → `CONTACTO_LIBERADO` → `FINALIZADA`; además `CANCELADA` y `CADUCADA` |
+| `cita` | `PROGRAMADA`, `CONFIRMADA`, `COMPLETADA`, `CANCELADA` |
+| `pago` | `PENDIENTE`, `APROBADO`, `RECHAZADO`, `REEMBOLSADO` |
+| `suscripcion` | `PENDIENTE`, `PRUEBA`, `ACTIVA`, `SUSPENDIDA`, `CANCELADA`, `VENCIDA` |
+| `postulacion_profesional` | `PENDIENTE` → `EN_REVISION` → `APROBADA`/`RECHAZADA` |
+| `colaborador` | `ACTIVO`, `SUSPENDIDO`, `INACTIVO` |
+| `movimiento_caja` | `PROGRAMADO`, `CANCELADO` (las ejecuciones parciales van en otra tabla) |
+| `comunicado`, `documento_legal`, `video_tutorial` | `BORRADOR` → `PUBLICADO/A` → `ARCHIVADO`/`OCULTO` |
+| `incidencia` | `ABIERTA`, `REVISADA`, `RESUELTA` |
+| `outbox_event` | `PENDING` → `PROCESSED` o `DEAD` |
+
+### 7.5 Garantías que pone la base (no solo el código)
+
+- **Inmutabilidad por trigger:** `auditoria_cambio`, `log_sistema`, `simulacion`, `entrada_simulacion`, `resultado_simulacion`, `resultado_indicador`, `diagnostico_empresarial` y `ejecucion_movimiento_caja` no admiten UPDATE ni DELETE. Lo calculado queda como evidencia.
+- **Un cierre vigente y un borrador por mes:** índices únicos parciales `uq_rf_empresa_periodo_vigente` y `uq_registro_financiero_un_borrador_periodo`.
+- **Sin solapamientos:**
+  - dos citas del mismo profesional no pueden cruzarse (`EXCLUDE USING gist` sobre `tstzrange`);
+  - los horarios activos de un profesional tampoco;
+  - un parámetro normativo no puede tener dos vigencias activas superpuestas.
+- **Versionado y snapshots:** los indicadores guardan la versión de la fórmula y el benchmark usado; los cierres guardan el clúster y el tamaño de la empresa al momento del cierre. Un cambio posterior en el catálogo no reescribe el pasado.
+- **Dinero exacto:** `NUMERIC` en PostgreSQL y `Decimal` en Python; nunca `float`.
+- **Secretos:** el secreto MFA se guarda cifrado con `pgp_sym_encrypt` (pgcrypto); las contraseñas con Argon2id; los tokens de sesión como hash SHA-256.
+
+### 7.6 Migraciones
+
+- **Esquema base:** `alembic/baseline/safe_baseline_schema.sql` (4.443 líneas, 58 tablas iniciales).
+- **57 migraciones escritas a mano**, desde `0002_identity_catalog_seed` hasta `0058_collab_notification_dedupe`. La evolución, por etapas:
+  - **0002–0010:** identidad, MFA, onboarding de empresa, empresa activa en la sesión, planes, suscripciones y pagos simulados.
+  - **0011–0016:** conceptos financieros, borradores, indicadores persistidos, catálogo de obligaciones, notificaciones durables, procedencia de simulaciones.
+  - **0017–0026:** marketplace (especialidades, retención de horario, pagos), postulaciones con archivos, activación, servicios, disponibilidad, reembolsos, preferencias del colaborador.
+  - **0027–0037:** step-up de Admin, versiones normativas y del simulador, índices de auditoría, outbox transaccional, eliminación de cuenta, indicadores principales, metodología de salud.
+  - **0038–0058:** onboarding inicial, valores tipados, ciclo de vida del marketplace, calidad del cierre, estado de cálculo, revisión de reglas tributarias, calendario fiscal, montos con traza, parámetros del simulador, contacto público, flujo de caja, avisos de Admin, recordatorios de cita, comunicados, avisos del colaborador.
+- **Regla del proyecto:** Alembic es la única fuente del esquema. Cada migración se prueba desde una base limpia; `downgrade` solo si es seguro.
+
+### 7.7 Datos demo (`backend/scripts/seed_demo.py`)
+
+- Crea 5 cuentas: `empresa@`, `empresa-vacia@`, `colaborador@`, `colaborador-vacio@` y `admin@safe.ec`. Las contraseñas están en el README.
+- La empresa demo es "Café Sierra Norte", con 7 cierres, 138 resultados de indicadores, 4 obligaciones, una simulación, solicitudes, citas, reseñas, una suscripción y pagos simulados.
+- Incluye una **regla demo de IVA mensual** (no oficial): día de vencimiento por noveno dígito (1→10, 2→12 … 9→26, 0→28) y feriados nacionales aproximados 2026–2027. Solo cubre las 24 capitales provinciales.
+- Solo acepta `safe_dev` o `safe_test`. `--reset-runtime` (solo `safe_dev`) borra los datos de operación y conserva los catálogos.
+
+**Catálogos cargados por migración:** 3 roles, 3 planes, 8 módulos, 6 obligaciones tributarias, 23 indicadores (2 de liquidez, 7 de solvencia, 6 de gestión, 8 de rentabilidad), 31 conceptos financieros, 6 clústeres de industria, 8 actividades económicas (CIIU), 17 especialidades, 5 tipos de contribuyente, 2 escenarios de simulación y los documentos legales v1.0.
+
+---
+
+## 8. Frontend
+
+### 8.1 Organización
+
+- **`App.tsx`:** define `/app/*` protegido por `RequireAuth`. Un proveedor de datos por rol (`PortalProviderByRole`) monta el `PortalLayout` (barra lateral, barra superior y notificaciones). Las rutas públicas cuelgan de `PublicLayout`.
+- **Carga diferida:** cada pantalla es un *chunk* aparte (`LazyBoundary`). El build falla si un chunk supera 500 kB (`vite.chunks.mjs`). React y React Router van en su propio chunk para aprovechar la caché.
+- **Error boundary global** y título del documento por ruta (`titulos.ts`).
+
+### 8.2 Rutas y pantallas
+
+| Área | Rutas |
+|---|---|
+| **Públicas** | `/`, `/como-funciona`, `/planes`, `/acerca`, `/trabaja-con-safe`, `/postulacion`, `/contacto`, `/terminos`, `/privacidad`, `/login`, `/signup`, `/recuperar`, `/reset-password`, `/activate-account` |
+| **Compartidas en `/app`** | `dashboard` (según rol), `notificaciones`, `configuracion`, `configuracion/cuenta`, `tutoriales` |
+| **Empresa** | `onboarding/plan`, `alertas`, `empresa` (+ `registrar`, `editar`), `financiero` (+ `nuevo`, `comparar`, `:id`, `:id/editar`), `caja`, `indicadores` (+ `principales`, `todos`, `comparar`), `obligaciones` (+ `:id`), `simulador` (+ `:id`), `marketplace` (+ `:id`, `solicitudes`, `solicitudes/:id`), `plan` (+ `suscripcion`, `cambiar`, `metodos-pago`, `historial-pagos`) |
+| **Colaborador** | `perfil` (+ `editar`, `vista-previa`, `resenas`), `solicitudes` (+ `:solicitudId`) |
+| **Admin** | `admin/usuarios`, `admin/parametros`, `admin/planes-permisos`, `admin/alertas-contenido`, `admin/incidencias-auditoria`, `admin/alertas-seguridad` |
+
+`RoleRoute` impide entrar a rutas de otro rol. `AdminMfaRouteGuard` obliga al Admin a configurar MFA antes de usar el portal.
+
+### 8.3 Estado
+
+| Contexto | Archivo | Qué guarda |
+|---|---|---|
+| `AuthContext` | `auth/AuthContext.tsx` | Usuario actual, rol, login/logout, revalidación de sesión |
+| `PortalDataContext` | `portal/PortalDataContext.tsx` | Empresas propias, empresa activa de la pestaña, obligaciones, modo Tour |
+| `AdminDataContext` | `portal/admin/data/AdminDataContext.tsx` | Datos del portal Admin |
+| `AdminSecurityAlertsContext` | `portal/admin/security/...` | Alertas de seguridad |
+| Borradores de formularios | `postulacionDraftStore.ts`, `contactoDraftStore.tsx` | Conservan lo escrito al navegar entre pasos o a la política de privacidad |
+
+No hay Redux ni librería de caché: cada pantalla pide sus datos con los clientes de `src/api/` y los contextos comparten solo lo transversal.
+
+### 8.4 Cliente de la API y contrato
+
+- `src/api/client.ts` crea el cliente `openapi-fetch` con un middleware que, en cada petición:
+  - agrega `credentials: 'include'` para enviar las cookies;
+  - en mutaciones, pide y adjunta el token CSRF (`X-CSRF-Token`);
+  - agrega `X-Empresa-Id` con la empresa que muestra la pestaña;
+  - convierte fallos de red en un `ApiRequestError` con mensaje en español.
+- Hay clientes por dominio (`companies.ts`, `finance.ts`, `obligations.ts`, `marketplace.ts`, `admin.ts`, …).
+- `src/api/generated/openapi.json` y `schema.d.ts` se generan desde la API (`npm run api:generate`). `npm run api:check` falla en CI si el contrato cambió sin regenerarlos.
+
+### 8.5 Visualización, accesibilidad y experiencia
+
+- **Gráficos propios** en `portal/viz/` (barras, líneas, medidores, semáforos) sobre d3-scale/d3-shape, con formato de cifras en `es-EC`.
+- **Modo claro/oscuro** (`BotonTema`), diseño responsive con menú móvil (`MobileNavigationDrawer`).
+- **Accesibilidad:** componentes Radix (teclado y ARIA), etiquetas en todos los campos, nombres accesibles completos en casillas de consentimiento, foco gestionado al bloquear un guardado y textos de ayuda (`AyudaInfo`).
+- **Fechas en hora de Ecuador** (`lib/fecha-ecuador.ts`), para que "hoy" y los vencimientos coincidan con el servidor.
+
+### 8.6 Modo Tour
+
+Una cuenta Empresa **sin empresa registrada** ve un recorrido guiado con datos de ejemplo de solo lectura ("Textiles Andina S.A."), servidos por `/api/v1/tour` y `portal/tour/`. Sirve para conocer el producto antes de cargar datos reales. Al registrar la primera empresa, el Tour se apaga y la API rechaza sus datos.
+
+---
+
+## 9. Flujos de datos de punta a punta
+
+### 9.1 Registro y verificación de una Empresa
+
+1. `/signup` → `POST /auth/register`. La API valida los datos, crea el `usuario` con rol `EMPRESA` y contraseña Argon2id, registra la aceptación de términos y privacidad, y emite un token de verificación (30 min).
+2. El correo de verificación se escribe en `backend/.email-sink/` (local) o sale por SMTP (producción). En local, la pantalla ofrece "Abrir enlace del buzón local".
+3. `POST /auth/verify-email` consume el token (un solo uso). La recuperación usa `/auth/password/forgot` y `/auth/password/reset`. En el primer login se crea la **prueba del plan Esencial** y la cuenta entra al Tour.
+
+### 9.2 Login, sesión y CSRF
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant F as Frontend
+    participant A as API
+    participant DB as PostgreSQL
+    F->>A: GET /security/csrf-token
+    A-->>F: cookie safe_csrf (legible por JS)
+    U->>F: correo + contraseña
+    F->>A: POST /auth/login (X-CSRF-Token)
+    A->>A: freno de fuerza bruta (cuenta e IP)
+    A->>DB: verifica Argon2id, crea sesion_usuario (hash del token)
+    A-->>F: cookie safe_session (HttpOnly, SameSite=Lax)
+    F->>A: peticiones con cookies + X-CSRF-Token + X-Empresa-Id
+```
+
+- La sesión dura 12 horas (14 días con "Recuérdame"). Logout y cambio de contraseña la revocan.
+- Si la cuenta es Admin sin MFA, solo puede usar las rutas para configurarlo.
+
+### 9.3 Registro de empresa (RUC)
+
+1. Asistente de 4 pasos (`portal/empresa/registrar`): datos generales, datos fiscales, contacto y revisión. El borrador se conserva si el usuario sale y vuelve.
+2. La API valida la estructura del RUC: 13 dígitos, provincia válida (24) y sufijo `001`. Luego crea `empresa` y su representante legal en **una transacción**, clasifica el tamaño (micro/pequeña/mediana/grande) y la activa en la sesión.
+3. El **noveno dígito del RUC** queda disponible (vista `vw_empresa_con_noveno_digito`) para el calendario tributario.
+4. El número de empresas está limitado por el plan (1 / 3 / 10).
+
+### 9.4 Cierre financiero → indicadores → diagnóstico
+
+```mermaid
+flowchart LR
+    A[Borrador del mes<br/>valores por concepto] -->|guardar| B{Validación}
+    B -->|balance cuadra ±USD 1| C[Confirmar cierre<br/>BORRADOR → VIGENTE]
+    C --> D[Calcular indicadores<br/>evaluador seguro]
+    D --> E[resultado_indicador<br/>valor + semáforo + benchmark]
+    E --> F[Diagnóstico<br/>fortalezas, riesgos]
+    F --> G[Puntaje de salud<br/>solo si la metodología está validada]
+    C -->|corrección| H[Nueva versión<br/>la anterior pasa a REEMPLAZADO]
+```
+
+- **Captura:** el esquema del formulario sale de los conceptos activos según el clúster de la empresa (`/financial-schema`). Los valores se guardan como `Decimal` exacto.
+- **Confirmación** (`finance/drafts.py::confirm_financial_record`):
+  - toma un bloqueo consultivo por empresa y periodo, y `FOR UPDATE` sobre el borrador;
+  - exige que el balance cuadre (Activo = Pasivo + Patrimonio) con tolerancia de **USD 1,00**;
+  - si el mes se declara "sin actividad", exige todos los saldos del balance y ceros en ingresos, costos, gastos y flujos.
+- **Indicadores** (`finance/indicators.py`): las fórmulas del catálogo se interpretan con un **analizador propio** (tokens y árbol), nunca con `eval`. Cada resultado guarda:
+  - el valor y el semáforo (`VERDE`, `AMARILLO`, `ROJO`, `NO_DISPONIBLE`);
+  - el estado del cálculo (`CALCULADO`, `SIN_DATO`, `NO_INTERPRETABLE`);
+  - la versión de la fórmula y el benchmark sectorial aplicado.
+- **Diagnóstico** (`finance/diagnostics.py`): usa el último cierre vigente de un mes ya terminado. El puntaje es Σ(peso × puntos) / Σ peso. **Solo se muestra si la última versión de la metodología está validada** por un Admin; hoy no lo está, por eso el dashboard dice "No se generó un puntaje de salud".
+- **Comparaciones:** por periodos propios y contra el benchmark del clúster (`finance/comparisons.py`). Cada empresa elige sus 4 indicadores principales.
+
+### 9.5 Obligaciones tributarias
+
+1. **Aplicabilidad** (`obligations/catalog.py`): para cada obligación activa busca la regla publicada que corresponda por tipo de contribuyente, régimen, estructura, actividad, clúster, rango de noveno dígito, agente de retención y vigencia. Si no hay regla, explica el motivo (`NO_PUBLISHED_RULE`, `RULE_PENDING_REVIEW`, …).
+2. **Fecha** (`obligations/calendar.py`): la fórmula `FECHA_SEGUN_NOVENO_DIGITO(periodo, noveno_digito)` usa el parámetro `DIA_VENCIMIENTO_RUC`. Si ese día no es hábil, la fecha pasa al siguiente día hábil según `CALENDARIO_FERIADOS_EC` (feriados nacionales y locales de la provincia y ciudad).
+3. **Generación** (`obligations/instances.py`, botón "Generar calendario"): crea de forma idempotente las obligaciones de hasta 12 meses desde el periodo actual. Guarda qué regla y qué calendario de feriados se usó.
+4. **Montos estimados** (`obligations/amounts.py`): solo cuando la regla tiene una fórmula de monto validada. Cada estimación guarda su traza (de qué cifras sale).
+5. **Seguimiento:** el usuario marca como cumplida, adjunta notas y activa recordatorios. El worker envía avisos antes del vencimiento.
+
+**Ciclo de una regla en el portal Admin:** se crea en `BORRADOR`, se envía a revisión (`submit-review`), otro paso la aprueba (`review`) y se publica (`publish`). Solo una regla `PUBLICADA`, activa y con fórmula validada genera fechas.
+
+### 9.6 Simulador
+
+1. El Admin publica escenarios (hoy `AUMENTO_VENTAS` y `CONTRATACION_PERSONAL`) con variables, resultados y fórmulas.
+2. La empresa elige un escenario. Los valores iniciales se sugieren desde su último cierre ("cierre de noviembre de 2026").
+3. `POST /companies/{id}/simulations`: el servidor valida las entradas y evalúa las fórmulas con un **evaluador aritmético sobre AST** (`simulations/formulas.py`): solo números, variables y `+ - * /`, máximo 256 nodos, con división por cero controlada. También aplica los parámetros legales vigentes (por ejemplo, tasas laborales). La simulación, sus entradas y sus resultados quedan **inmutables**.
+4. Cuenta contra el límite mensual del plan (5 / 20 / 999).
+
+### 9.7 Flujo de caja
+
+- Saldo inicial, cobros y pagos programados (manuales o vinculados a una obligación tributaria) y ejecuciones totales o parciales, que quedan inmutables.
+- Proyección día a día de los próximos **30 días** con el saldo esperado (`cash_flow/service.py`).
+
+### 9.8 Marketplace (empresa ↔ profesional)
+
+```mermaid
+sequenceDiagram
+    participant E as Empresa
+    participant A as API
+    participant W as Worker
+    participant C as Colaborador
+    E->>A: buscar profesionales (filtros, especialidad, modalidad)
+    E->>A: reservar horario (Idempotency-Key)
+    A-->>E: solicitud PENDIENTE_PAGO, horario retenido 10 min
+    E->>A: pagar (precio fijado por el servidor)
+    A-->>E: pago APROBADO (simulado), solicitud ENVIADA
+    C->>A: aceptar o rechazar (plazo 48 h)
+    A-->>E: ACEPTADA → CONTACTO_LIBERADO (se ven los datos de contacto) y cita agendada
+    W-->>E: recordatorio 24 h antes
+    W-->>C: recordatorio 24 h antes
+    E->>A: reseña tras la cita (FINALIZADA)
+    Note over W: Sin pago en 10 min → CADUCADA.<br/>Sin respuesta en 48 h → CADUCADA + reembolso.<br/>Rechazo → reembolso.
+```
+
+- **Disponibilidad:** se calcula desde los horarios del profesional y la duración del servicio, con zona horaria, para los próximos 30 días a partir de mañana.
+- **Privacidad:** los datos de contacto de cada parte solo aparecen cuando la solicitud llega a `CONTACTO_LIBERADO`; antes, la proyección los oculta.
+- **Reprogramación bilateral:** una parte propone y la otra acepta (`cita_reprogramacion`).
+- **Límite por plan:** contactos mensuales (0 / 5 / 20).
+
+### 9.9 Suscripciones y planes
+
+- **Prueba inicial:** plan Esencial, en el primer login de una Empresa verificada.
+- **Checkout** (`billing/payment_checkout.py`): el precio lo fija el servidor (nunca el navegador), con `Idempotency-Key`. Los eventos del pago simulado van firmados con HMAC (`X-SAFE-Mock-Signature`).
+- **Métodos de pago:** tarjetas tokenizadas; en local, el mock genera el token.
+- La frontera `PaymentGateway` (`billing/payment_gateway.py`) es una interfaz con una sola implementación (mock). En producción `PAYMENT_PROVIDER=NONE`, así que **no hay cobros reales** hasta integrar una pasarela.
+
+### 9.10 Postulación y activación de un profesional
+
+1. `/postulacion`: formulario de 4 pasos con CV (PDF, 10 MB), credenciales (PDF/JPG/PNG, 10 MB) y foto (JPG/PNG, 5 MB).
+2. La API valida la extensión y los bytes reales. Exige un PDF bien formado y **re-codifica las imágenes** (lo que elimina metadatos como el GPS), con un tope de 20 megapíxeles.
+3. Escanea cada archivo con **ClamAV** y lo guarda en almacenamiento privado. Si el escáner no responde, devuelve 503 y no guarda nada: falla cerrado.
+4. El Admin revisa la postulación (`EN_REVISION`) y la aprueba (con evidencia de 10 a 1.000 caracteres) o la rechaza. Al aprobar se crean el usuario `COLABORADOR`, su perfil y un **enlace de activación de un solo uso** (24 h).
+5. El profesional define su contraseña y completa perfil, especialidades, servicios y horarios. Su perfil aparece en la búsqueda.
+
+### 9.11 Administración
+
+- **Acceso:** rol `ADMIN` + MFA TOTP. Las escrituras sensibles exigen un código nuevo (step-up de 5 minutos). Los códigos inválidos repetidos bloquean el step-up.
+- **Áreas del API Admin** (68 rutas):
+  - postulaciones (revisión y reenvío de activación);
+  - gestión de cuentas (suspender/reactivar, con revocación de sesiones);
+  - solicitudes de eliminación de cuenta;
+  - catálogo maestro (actividades, estructuras, especialidades, …);
+  - catálogo financiero (conceptos, magnitudes, indicadores, benchmarks, metodología de salud);
+  - catálogo normativo (normas, obligaciones, parámetros, reglas con revisión y publicación);
+  - catálogo del simulador (escenarios, variables, resultados);
+  - planes y permisos; tutoriales; comunicados (borrador → publicado → archivado);
+  - métricas del dashboard (agregadas, sin datos personales);
+  - auditoría de operaciones e incidencias, alertas de seguridad derivadas de los logs.
+- **Auditoría:** cada cambio administrativo escribe `auditoria_cambio` en la misma transacción. Esa tabla no se puede modificar ni borrar.
+
+### 9.12 Notificaciones y correo
+
+- **Bandejas internas** por perfil (`notificacion_empresa`, `notificacion_colaborador`) y campana en la barra superior.
+- **Preferencias:** correo inmediato o resumen periódico; recordatorios por obligación.
+- **Correos transaccionales** (verificación, recuperación, activación): se envían en la misma petición porque el usuario los espera en ese momento. Los tokens no se guardan en la outbox.
+- **Avisos y resúmenes:** pasan por la outbox y el worker.
+
+### 9.13 Datos personales: exportación y eliminación
+
+- **Exportación** (`exports/`): JSON con los datos de la cuenta, y JSON con los datos financieros de cada empresa propia, ambos con límites de tamaño.
+- **Eliminación:** la solicitud no borra datos. Un Admin la atiende: la cuenta pasa a `INACTIVO` y se revocan sus sesiones, o la rechaza (por ejemplo, por retención legal). Todo queda auditado.
+- **Retención:** purga diaria de sesiones, tokens, logs y outbox vencidos (sección 6.5).
+
+---
+
+## 10. Seguridad
+
+| Amenaza | Control en SAFE | Dónde |
+|---|---|---|
+| Robo de contraseñas | Argon2id (64 MiB, t=3, p=4); contraseñas de 12 a 128 caracteres; los enlaces de recuperación anulan los anteriores y son de un solo uso | `identity/sessions.py`, `recovery.py` |
+| Fuerza bruta | 10 fallos por cuenta y 50 por IP en 15 min; límite global de 600 peticiones/min por IP en producción | `login_throttle.py`, `api/rate_limit.py` |
+| Robo de sesión | Token opaco de 32 bytes, solo su hash en la base, cookie `HttpOnly`, `Secure` fuera de local, `SameSite=Lax`, expiración y revocación | `identity/sessions.py` |
+| CSRF | Doble envío cookie/cabecera con comparación en tiempo constante, en toda mutación con sesión (también en login) | `core/csrf.py` |
+| Acceso a datos ajenos | Autorización por propiedad en cada consulta (empresa del usuario); verificación de la empresa de la pestaña (`X-Empresa-Id`) | servicios + `api/v1/auth.py` |
+| Abuso de privilegios de Admin | MFA obligatorio, secreto TOTP cifrado en la base, step-up de 5 min, auditoría inmutable | `core/authorization.py`, `identity/admin_authorization.py` |
+| Archivos maliciosos | Lista blanca de extensiones, verificación de bytes, re-codificación de imágenes, tope de tamaño y píxeles, antivirus, almacenamiento privado, falla cerrada | `professional_applications/files.py` |
+| Inyección SQL | Todo el SQL usa parámetros enlazados (`:param`); las fórmulas de usuario se evalúan con intérpretes propios, nunca `eval` | módulos, `formulas.py`, `indicators.py` |
+| XSS y clickjacking | CSP estricta (`script-src 'self'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` | `api/middleware.py`, `deploy/Caddyfile` |
+| Fuga de información en errores | Mensajes genéricos con `request_id`; logs con datos personales redactados; 5xx registrados como incidencias | `core/errors.py`, `core/redaction.py` |
+| Pagos manipulados | Precio calculado en el servidor, idempotencia, eventos firmados (HMAC); el mock solo existe en local y pruebas | `billing/` |
+| Rutas de depuración expuestas | El buzón local solo se monta en `local`, con bandera y desde el mismo equipo; OpenAPI y `/metrics` cerrados en producción | `app/main.py` |
+| Contenedores | Usuario sin privilegios (uid 10001), sistema de archivos de solo lectura, `cap_drop: ALL`, `no-new-privileges` | `Dockerfile`, `deploy/compose.yaml` |
+| Dependencias y secretos | `npm audit`, `pip-audit`, `uv lock --check`, escaneo de secretos en el diff y SBOM CycloneDX en CI; hook local de secretos | `.github/workflows/security.yml`, `scripts/` |
+
+Las pruebas de seguridad (`backend/tests/security/`) recorren **todas las rutas** con peticiones adversarias (sin sesión, sin CSRF, con otro rol) y verifican CORS, cabeceras, proxy de confianza y límites.
+
+---
+
+## 11. Calidad y pruebas
+
+### 11.1 Capas de prueba
+
+| Capa | Herramienta | Cantidad | Qué cubre |
+|---|---|---|---|
+| Unitarias backend | pytest | 242 funciones | Reglas puras: RUC, calendario, fórmulas, entitlements, validaciones |
+| Contrato | pytest | 22 | Forma de las respuestas de la API |
+| Integración | pytest + PostgreSQL `safe_test` | 431 | Casos de uso reales contra la base: transacciones, bloqueos, migraciones |
+| Seguridad | pytest | 42 | Barrido adversario de todas las rutas, CSRF, CORS, cabeceras |
+| **Total backend** | | **977 casos** (con parametrizaciones) | |
+| Unitarias frontend | Vitest + Testing Library | **789** en 152 archivos | Pantallas, formularios, clientes de API, formato |
+| Navegador (E2E) | Playwright | **91** en 44 specs | Flujos completos por perfil sobre el build de producción, contra la API real y `safe_test` |
+
+### 11.2 Puertas automáticas
+
+- **`backend/check.py`** (7 puertas): `ruff check`, `ruff format --check`, `mypy`, `compileall`, `pytest`, base de pruebas configurada y Alembic en la cabeza.
+- **Frontend:** `npm run lint`, `npm run build` (tipos + build con límite de chunks), `npm run test:run`, `npm run api:check`.
+- **GitHub Actions:**
+  - `ci.yml`: backend y frontend en cada push y PR.
+  - `e2e.yml`: suite Playwright completa y auditoría de integridad, los lunes y a demanda.
+  - `security.yml`: dependencias, secretos y SBOM en push, PR y los lunes.
+
+**Resultado de la última corrida completa (10/12/2026):** 7/7 puertas del backend, 977 pruebas; frontend 789/789, lint sin errores y build correcto; E2E 90 aprobadas + 1 omitida a propósito (el buzón local no existe en el build de producción).
+
+### 11.3 Herramientas operativas
+
+- `scripts/integrity_audit.py`: auditor de integridad de datos (solo lectura).
+- `scripts/postgres_backup_drill.py`: simulacro de copia y restauración (solo `safe_test` local).
+- `scripts/load_capacity.py`: prueba de capacidad con 1.000 empresas × 24 periodos (solo `safe_test`).
+- `scripts/smoke-stack.sh`: levanta el stack de producción con Docker (Caddy, API, worker, PostgreSQL y Mailpit como SMTP) y verifica HTTPS, redirección, `/metrics` cerrado, envío real de un correo de verificación y que el worker siga en pie.
+
+---
+
+## 12. Operación local
+
+Requisitos: Python 3.13, PostgreSQL 17 o superior, Node.js 24, `uv` y npm.
+
+```powershell
+# Una sola vez
+Set-Location backend
+uv sync --locked --extra dev --python 3.13
+.venv\Scripts\python -m alembic upgrade head
+.venv\Scripts\python scripts\seed_demo.py --target dev
+Set-Location ..\frontend
+npm ci
+Set-Location ..
+
+# Cada día
+python dev.py                                   # API :8000 + Vite :5173
+backend\.venv\Scripts\python -m app.worker      # worker, en otra terminal
+```
+
+- **Cuentas demo:** en el README (empresa, empresa vacía, colaborador, colaborador vacío y admin). El código MFA del admin se obtiene con `python backend/scripts/codigo_admin.py`.
+- **Correos locales:** en `backend/.email-sink/` y desde los botones "Abrir enlace del buzón local".
+- **ClamAV:** solo hace falta para postulaciones (instrucciones en el README).
+- **Bases:** `safe_dev` para trabajar; `safe_test` solo para pruebas, porque la suite puede borrar su esquema.
+
+---
+
+## 13. Observabilidad
+
+- **Logs estructurados en JSON**, con `request_id` y sin datos personales (redacción automática).
+- **Incidencias:** cada 5xx crea o agrupa una fila en `incidencia` y avisa a los administradores. Se gestionan en el portal Admin.
+- **Salud:** `/api/v1/health` (vivo) y `/api/v1/health/ready` (listo, comprueba la base). Lo usan Docker y Caddy.
+- **Métricas Prometheus** (opcional): `/metrics` con token secreto de al menos 32 caracteres; alertas de ejemplo en `observability/alerts.yml`.
+- **Trazas OpenTelemetry** (opcional): exportación OTLP por HTTPS.
+- **Auditoría funcional:** `auditoria_cambio` (quién cambió qué), `log_sistema` (accesos y acciones) y alertas de seguridad derivadas.
+
+---
+
+## 14. Plan para subir a producción
+
+### 14.1 Lo que ya está listo
+
+- **Imágenes Docker:**
+  - API/worker: Python 3.13 slim, usuario sin privilegios y healthcheck.
+  - Web: el SPA compilado servido por Caddy.
+- **`deploy/compose.yaml`:**
+  - servicios: `caddy` (único con puertos 80/443 publicados), `migrate` (corre `alembic upgrade head` antes de todo), `api`, `worker`, `clamav` y `postgres` opcional (perfil `bundled-db`);
+  - red interna con IP fija para el proxy de confianza;
+  - contenedores de solo lectura y sin capacidades.
+- **`deploy/Caddyfile`:** HTTPS automático con Let's Encrypt, HTTP/3, compresión, cabeceras de seguridad, `/metrics` cerrado, límite de 12 MB en la API, caché inmutable para `/assets` y fallback del SPA a `index.html`.
+- **Configuración de producción forzada por el Compose:**
+  - correo por SMTP con STARTTLS;
+  - archivos en S3;
+  - pagos `NONE`;
+  - límite de 600 peticiones/min por IP;
+  - las variables obligatorias hacen fallar el arranque si faltan.
+- **Smoke test del stack** (`scripts/smoke-stack.sh`) y auditoría de imágenes (`deploy/trivyignore`).
+
+### 14.2 Brechas antes de abrir a usuarios reales
+
+| Prioridad | Brecha | Qué hacer |
+|---|---|---|
+| **Bloqueante** | **No hay cobro real**: solo existe el pago simulado | Integrar una pasarela ecuatoriana (PayPhone, Kushki o Datafast) implementando la interfaz `PaymentGateway`, con webhooks firmados. Mientras tanto, lanzar con planes gratuitos o cobro manual |
+| **Bloqueante** | **Reglas tributarias**: solo hay una regla demo de IVA; las otras 5 obligaciones no tienen regla | Un contador debe cargar y validar en el portal Admin las reglas, la tabla oficial de días por noveno dígito del SRI y el calendario de feriados (nacionales y locales) vigente |
+| **Bloqueante** | **Metodología de salud sin validar**: no se muestra puntaje | Validar pesos y umbrales con un profesional y aprobarla en el Admin |
+| **Bloqueante** | **Cumplimiento legal**: términos y privacidad v1.0 sin revisión legal | Revisión conforme a la Ley Orgánica de Protección de Datos Personales (LOPDP) de Ecuador: responsable de datos, consentimiento, transferencias a proveedores extranjeros (hosting, correo), plazos de retención |
+| **Bloqueante** | **Facturación electrónica** de las suscripciones | Si SAFE cobra, debe emitir comprobantes electrónicos autorizados por el SRI (firma electrónica `.p12` + facturador del SRI o software de terceros) |
+| Alta | **Copias de seguridad**: el perfil `bundled-db` no archiva WAL ni ofrece PITR | Usar PostgreSQL administrado con backups y PITR, o programar `pg_dump` diario cifrado hacia almacenamiento externo y probar la restauración |
+| Alta | **Proveedor SMTP** con dominio verificado (SPF, DKIM, DMARC) | Configurar SES, Resend o Brevo y probar la entregabilidad |
+| Alta | **Almacenamiento S3 privado** para adjuntos | Bucket privado (Cloudflare R2, AWS S3 o el de DigitalOcean) con credenciales de mínimo privilegio |
+| Media | Límite de peticiones y métricas **en memoria por proceso** | Mantener una sola réplica de la API (suficiente al inicio). Para escalar horizontalmente, mover el contador a un almacén compartido |
+| Media | Catálogo de tutoriales vacío (0 videos) | Grabar y cargar los videos desde el Admin |
+| Media | Un solo permiso administrativo (`ADMIN_ACCESS`) | Si habrá varios administradores con funciones distintas, separar permisos por área |
+| Media | Monitoreo externo | Uptime check sobre `/api/v1/health/ready` y alertas por correo |
+
+### 14.3 Arquitectura objetivo recomendada
+
+```mermaid
+flowchart LR
+    U[Usuarios] -->|HTTPS| DNS[Dominio + DNS]
+    DNS --> VPS
+    subgraph VPS[Servidor virtual: Docker Compose]
+        CA[Caddy] --> API[API]
+        CA --> SPA[SPA estática]
+        WK[Worker]
+        AV[ClamAV]
+        API --> AV
+    end
+    API --> PG[(PostgreSQL administrado<br/>con backups y PITR)]
+    WK --> PG
+    API --> R2[(Almacenamiento S3 privado)]
+    WK --> SMTP[Proveedor de correo]
+    API --> PAY[Pasarela de pagos]
+    MON[Monitoreo uptime] --> CA
+```
+
+- **Fase piloto (barata):** todo en un VPS con el perfil `bundled-db` y `pg_dump` diario hacia almacenamiento externo.
+- **Producción:** VPS para la aplicación + PostgreSQL administrado (backups automáticos, PITR y actualizaciones gestionadas).
+- **Tamaño mínimo del servidor:** **8 GB de RAM** recomendados. ClamAV carga sus firmas en memoria (del orden de 1–2 GB) y además corren PostgreSQL (si va en el mismo equipo), la API, el worker y Caddy. Con 4 GB funciona sin holgura.
+
+### 14.4 Fases del despliegue
+
+| Fase | Actividades | Resultado verificable |
+|---|---|---|
+| **0. Preparación** (1–2 semanas) | Cerrar las brechas bloqueantes de 14.2 que apliquen al alcance del lanzamiento; congelar una versión (`SAFE_RELEASE`); correr `check.py`, la suite del frontend y el E2E completo | Todo en verde sobre el commit a desplegar |
+| **1. Cuentas e infraestructura** | Comprar el dominio; crear el VPS (Ubuntu LTS + Docker); crear la base administrada, el bucket S3 privado y la cuenta del proveedor de correo; configurar DNS (A/AAAA, SPF, DKIM, DMARC); abrir solo los puertos 22 (con llave), 80 y 443 | `ssh` funciona, el DNS resuelve y el dominio de correo está verificado |
+| **2. Secretos y configuración** | Copiar `deploy/.env.example` a `deploy/.env`; generar `SAFE_MFA_ENCRYPTION_KEY` y las contraseñas con un generador seguro; completar dominio, correo ACME, SMTP, S3, `SAFE_CORS_ORIGINS` y `SAFE_DATABASE_URL`. **Nunca subir `.env` a Git** | `docker compose config` sin errores |
+| **3. Staging** | Desplegar con `SAFE_ENVIRONMENT=staging` en un subdominio (`staging.dominio`); ejecutar `scripts/smoke-stack.sh`; repetir el plan de pruebas manual con cuentas de prueba | Smoke en verde y los 8 casos del plan aprobados |
+| **4. Primer despliegue** | `docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build`; `migrate` aplica las migraciones; crear la cuenta Admin real y activar su MFA; cargar catálogos normativos validados; **no** cargar los datos demo | `https://dominio/api/v1/health/ready` responde 200; login de Admin con MFA |
+| **5. Verificación** | Registro real de una empresa, correo recibido, postulación con antivirus activo, generación de calendario; revisar logs e incidencias | Flujos completos sin errores 5xx |
+| **6. Operación continua** | Uptime check; revisar incidencias y alertas semanalmente; actualizar dependencias (los avisos de `security.yml` llegan los lunes); simulacro de restauración mensual; renovar dominio y firma electrónica | Bitácora de operación al día |
+
+**Actualizaciones y rollback:**
+
+1. Sacar una copia de la base antes de cada migración.
+2. Construir las imágenes etiquetadas con la nueva versión y desplegar (`migrate` corre primero).
+3. Si algo falla, volver a la imagen anterior **solo** si la migración es compatible. Si no, restaurar la copia.
+
+Los downgrades destructivos requieren una copia verificada (README, sección Despliegue).
+
+---
+
+## 15. Costos de mantener el sistema
+
+> **Advertencia:** precios públicos consultados en diciembre de 2026, sin impuestos. Varios proveedores subieron tarifas durante 2026 (Hetzner lo hizo en abril y junio). Son estimaciones para la presentación, no una cotización. Conversión usada: 1 EUR ≈ 1,15 USD (aproximado).
+
+### 15.1 Precios de referencia
+
+| Servicio | Opción | Precio de referencia |
+|---|---|---|
+| Servidor (VPS) | Hetzner Cloud CX33 (4 vCPU, 8 GB) | €8,49/mes + €0,50 por IPv4 ≈ **USD 10,3** |
+| | Hetzner CX23 (entrada) | €5,49/mes ≈ USD 6,3 (justo para ClamAV) |
+| | DigitalOcean Droplet 4 GB | ~USD 24/mes; copias semanales +20 % |
+| Base de datos administrada | DigitalOcean Managed PostgreSQL (1 GB RAM, 10 GB) | desde ~**USD 15/mes**; alta disponibilidad ~USD 30–60/mes (las fuentes difieren) |
+| Almacenamiento de archivos | Cloudflare R2 | 10 GB gratis por mes; luego **USD 0,015/GB-mes**; sin costo de salida |
+| Correo transaccional | Brevo | Gratis hasta 300 correos/día; pago desde USD 9/mes |
+| | Resend | Gratis hasta 3.000/mes (100/día); USD 20/mes por 50.000 |
+| | Amazon SES | USD 0,10 por 1.000 correos (tarifa a la carta) |
+| Dominio | `.ec` | ~USD 36–92/año según revendedor (Dynadot, OVHcloud) |
+| | `.com` | ~USD 10–15/año (referencia de mercado, no verificada en esta búsqueda) |
+| Pasarela de pagos (Ecuador) | PayPhone | ~5 % + IVA sobre la comisión por transacción (≈ USD 5,75 por cada USD 100) |
+| | Datafast / Kushki | ~2,5–4,5 % + ~USD 0,25 por transacción (se negocia según volumen) |
+| Firma electrónica (para facturar) | BCE, Registro Civil, Consejo de la Judicatura, Security Data, Uanataca… | Pago único por certificado `.p12` con vigencia de 2 años; consultar la tarifa vigente. El facturador del SRI es gratuito |
+| Créditos de inicio | DigitalOcean | USD 200 por 60 días para cuentas nuevas |
+
+### 15.2 Escenarios mensuales
+
+| Concepto | A. Piloto / demo | B. Producción pequeña (recomendado) | C. Crecimiento |
+|---|---|---|---|
+| Para quién | Presentación, pruebas con pocos usuarios | Primeras decenas o cientos de empresas | Miles de usuarios, más disponibilidad |
+| Servidor de aplicación | Hetzner CX33 todo-en-uno: ~USD 10 | Hetzner CX33 (~USD 10) o DO 4 GB (~USD 24) | DO/Hetzner 8–16 GB: ~USD 50–100 |
+| Copias del servidor | +20 %: ~USD 2 | ~USD 2–5 | ~USD 10–20 |
+| Base de datos | En el mismo VPS (`bundled-db`): USD 0 | PostgreSQL administrado: ~USD 15 | PostgreSQL administrado con alta disponibilidad: ~USD 60–120 |
+| Archivos (R2) | Plan gratuito: USD 0 | ~USD 0–1 | ~USD 1–5 |
+| Correo | Brevo/Resend gratis: USD 0 | USD 0–20 | ~USD 20–50 |
+| Dominio (prorrateado) | `.com`: ~USD 1 | `.ec`: ~USD 3–8 | ~USD 3–8 |
+| Monitoreo | Plan gratuito: USD 0 | USD 0–10 | ~USD 10–30 |
+| **Total fijo aproximado** | **~USD 13–15/mes** | **~USD 30–80/mes** | **~USD 150–330/mes** |
+| Variable | — | Comisión de la pasarela: 3–6 % por cobro | Ídem |
+
+**Ejemplo de costo variable:** un cobro del plan Esencial (USD 29) con PayPhone cuesta ≈ USD 1,67 de comisión. Con 50 empresas pagando Esencial, el ingreso bruto es USD 1.450/mes, de los cuales ~USD 84 son comisión y ~USD 30–80 infraestructura.
+
+### 15.3 Costos que no son de infraestructura
+
+| Concepto | Frecuencia | Comentario |
+|---|---|---|
+| **Mantenimiento técnico** | Continuo | Actualizar dependencias (avisos semanales de CI), aplicar parches de seguridad, revisar incidencias, simulacro de restauración mensual. Estimación orientativa: 4–8 horas/mes de una persona del equipo |
+| **Contador o asesor tributario** | Al inicio y en cada cambio normativo | Validar las reglas de obligaciones, la tabla de vencimientos del SRI, los feriados de cada año y la metodología de salud. Es el costo más importante para que los datos sean confiables |
+| **Asesoría legal** | Al inicio y anual | Términos, privacidad y LOPDP; contratos con profesionales del marketplace |
+| **Firma electrónica** | Cada 2 años | Para emitir facturas electrónicas de las suscripciones |
+| **Videos tutoriales** | Al inicio | El catálogo existe pero está vacío |
+| **Soporte a usuarios** | Continuo | Correo de soporte y revisión de solicitudes de eliminación de cuenta |
+
+### 15.4 Fuentes de precios
+
+- Hetzner: [TrackVPS — Hetzner Cloud pricing 2026](https://trackvps.com/hetzner-cloud-pricing), [AgentDeals — Hetzner pricing 2026](https://agentdeals.dev/hetzner-pricing-2026), [AI Hosting Lab — Hetzner price increase 2026](https://aihostinglab.com/providers/hetzner/price-increase-2026/)
+- DigitalOcean: [Kuberns — DigitalOcean pricing 2026](https://kuberns.com/blogs/digitalocean-pricing/), [InfraTally — Droplet pricing 2026](https://infratally.com/articles/digitalocean-droplet-pricing-guide-2026/), [ToolsHubKit — Managed vs self-hosted Postgres](https://www.toolshubkit.com/articles/managed-database-vs-self-managed-postgres-digitalocean)
+- Cloudflare R2: [documentación oficial de precios](https://developers.cloudflare.com/r2/pricing/)
+- Correo: [Ondelva — Transactional email 2026](https://ondelva.com/blog/2026/06/best-transactional-email-api-2026-resend-vs-sendgrid-vs-postmark-vs-ses-vs-mailgun), [Unspam — prices verified](https://unspam.email/articles/transactional-email-services), [Amazon SES pricing 2026](https://www.emailplatformreview.com/blog/amazon-ses-pricing-official-2026/)
+- Pasarelas en Ecuador: [Bluenova — PayPhone, Datafast, Kushki 2026](https://bluenova.com.ec/pasarelas-de-pago-en-ecuador-payphone-datafast-kushki-cual-elegir-2026/), [NM Tech Studio — comparativa 2026](https://www.nmtechstudio.com/blog/pasarelas-pago-ecuador-2026-comparativa)
+- Dominio `.ec`: [Dynadot](https://www.dynadot.com/es/dominio/ec), [OVHcloud](https://www.ovhcloud.com/es/domains/tld/ec/)
+- Firma electrónica: [Banco Central — certificados digitales](https://www.gob.ec/bce/tramites/emision-renovacion-certificados-digitales-firma-electronica), [Registro Civil — firma en archivo](https://www.gob.ec/dgrcic/tramites/adquisicion-certificado-firma-electronica-archivo)
+
+---
+
+## 16. Estado actual y limitaciones conocidas
+
+### 16.1 Resultado del plan de pruebas (Plan de Pruebas – SAFE)
+
+| Caso | Resultado | Nota |
+|---|---|---|
+| 1. Login de empresa | ✅ | — |
+| 2. Registro con verificación por el buzón local | ✅ | La cuenta nueva entra al Tour |
+| 3. Registrar empresa y ver obligaciones por noveno dígito | ✅ | Con la regla demo de IVA. La ciudad debe ser una capital provincial; el primer vencimiento aparece el mes siguiente |
+| 4. Cierre financiero e indicadores | ✅ | Hay que llenar todo el balance (0 donde no aplica) y poner la utilidad en "Resultados acumulados" |
+| 5. Simulador | ✅ | Cálculo verificado |
+| 6. Solicitud en el marketplace respondida por el colaborador | ✅ | Falta en el PDF el paso "Simular pago aprobado" |
+| 7. Postulación, aprobación y activación | ⚠️ | Requiere ClamAV activo; sin él responde 503. El resto del flujo funciona |
+| 8. MFA de Admin y control de roles | ✅ | La pestaña se llama "Solicitudes"; la API responde 403 `ADMIN_REQUIRED` a una Empresa |
+
+### 16.2 Limitaciones funcionales
+
+- **Pagos:** solo simulados; sin pasarela real.
+- **Normativa:** una sola regla demo (IVA). Anticipo IR, Cuota RIMPE, IR RIMPE Emprendedor, IR Sociedades y Retención en la fuente aparecen como "sin regla publicada".
+- **Feriados demo:** solo capitales provinciales y fechas nacionales aproximadas.
+- **Puntaje de salud:** oculto hasta que se valide la metodología.
+- **Tutoriales:** catálogo vacío.
+- **Correo en local:** no sale a Internet; se lee del buzón local.
+
+### 16.3 Limitaciones técnicas
+
+- **Límite de peticiones y métricas en memoria:** una sola réplica de la API hasta usar un contador compartido.
+- **Dos evaluadores de fórmulas distintos:** uno para indicadores (analizador propio) y otro para el simulador (AST). Funcionan, pero son dos motores que mantener.
+- **`bundled-db`** no configura archivado WAL ni PITR.
+- **Permisos de Admin** de grano grueso: un solo permiso (`ADMIN_ACCESS`).
+
+---
+
+## 17. Decisiones de diseño (para preguntas del público)
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Por qué un monolito y no microservicios? | El equipo y la carga son pequeños. Un monolito modular da una sola transacción para cada caso de uso, despliegue simple y menos puntos de falla. Los módulos están separados por carpeta y se podrían extraer si algún día hiciera falta |
+| ¿Por qué SQL explícito y no un ORM? | Control total de bloqueos (`FOR UPDATE`, `SKIP LOCKED`, bloqueos consultivos), consultas acotadas y legibles en revisión, y sin consultas ocultas. Hay ~600 sentencias `text()` con parámetros enlazados y ningún modelo ORM |
+| ¿Por qué PostgreSQL? | Transacciones fuertes, `NUMERIC` exacto para dinero, restricciones de exclusión (sin choques de citas), triggers de inmutabilidad, cifrado con pgcrypto y búsqueda por trigramas, todo en un solo motor |
+| ¿Por qué cookies y no JWT en el navegador? | Una cookie `HttpOnly` no es legible por JavaScript (protege contra XSS), la sesión se puede revocar al instante desde el servidor y el CSRF se cubre con doble envío |
+| ¿Por qué una outbox? | Para no perder ni duplicar correos: el aviso se guarda en la misma transacción que el cambio y el worker lo entrega con reintentos e idempotencia |
+| ¿Por qué evaluadores propios de fórmulas? | Los administradores editan fórmulas. Ejecutarlas con `eval` sería una puerta a ejecutar código. Los intérpretes de SAFE solo aceptan aritmética y variables conocidas |
+| ¿Por qué guardar versiones y no actualizar? | Un indicador o una simulación es evidencia de lo que se calculó con las reglas de ese momento. Si cambia el catálogo, el historial no se reescribe |
+| ¿Por qué ClamAV si los archivos son pocos? | Los adjuntos los abre un administrador. Un PDF o imagen maliciosa sería un ataque directo a la cuenta con más privilegios |
+| ¿Por qué tipos generados desde OpenAPI? | Frontend y backend no pueden desincronizarse en silencio: CI falla si el contrato cambia y los tipos no |
+| ¿Por qué Caddy? | HTTPS automático, configuración corta y cabeceras de seguridad en un solo archivo |
+
+---
+
+## 18. Glosario
+
+| Término | Significado |
+|---|---|
+| **RUC** | Registro Único de Contribuyentes (13 dígitos). El **noveno dígito** define el día de vencimiento de varias obligaciones del SRI |
+| **SRI** | Servicio de Rentas Internas del Ecuador |
+| **RIMPE** | Régimen Simplificado para Emprendedores y Negocios Populares |
+| **Cierre financiero** | Registro mensual de balance y resultados de una empresa (`registro_financiero`) |
+| **Benchmark / clúster** | Valores de referencia de un indicador para un grupo de industria |
+| **Semáforo** | Verde, amarillo, rojo o no disponible, según el umbral del indicador |
+| **Outbox** | Tabla de eventos pendientes que el worker procesa después del commit |
+| **Unidad de trabajo** | Una transacción por petición, con commit explícito |
+| **Step-up** | Pedir un segundo código MFA fresco antes de una acción sensible |
+| **TOTP** | Código de 6 dígitos que cambia cada 30 s (app autenticadora) |
+| **CSRF** | Ataque que hace que el navegador envíe una petición sin que el usuario lo quiera; SAFE lo bloquea con doble envío de token |
+| **Entitlement** | Qué módulos y límites habilita el plan del usuario |
+| **Idempotencia** | Repetir la misma petición no duplica el efecto (por ejemplo, un pago) |
+| **Modo Tour** | Recorrido con datos de ejemplo para cuentas sin empresa |
+| **`SAFE_MOCK`** | Proveedor de pagos simulado, solo en local y pruebas |
+| **PITR** | Recuperación a un punto en el tiempo de la base de datos |
+
+---
+
+## 19. Mapa de archivos clave
+
+| Tema | Archivo |
+|---|---|
+| Arranque de la API | `backend/app/main.py` |
+| Configuración | `backend/app/core/config.py`, `backend/.env.example` |
+| Transacciones | `backend/app/db/unit_of_work.py` |
+| Errores | `backend/app/core/errors.py` |
+| CSRF / permisos de Admin | `backend/app/core/csrf.py`, `backend/app/core/authorization.py` |
+| Sesiones y login | `backend/app/modules/identity/sessions.py`, `backend/app/api/v1/auth.py` |
+| Cierres financieros | `backend/app/modules/finance/drafts.py` |
+| Indicadores y diagnóstico | `backend/app/modules/finance/indicators.py`, `diagnostics.py` |
+| Calendario tributario | `backend/app/modules/obligations/calendar.py`, `instances.py` |
+| Simulador | `backend/app/modules/simulations/execution.py`, `formulas.py` |
+| Marketplace | `backend/app/modules/marketplace/reservations.py`, `payments.py`, `lifecycle.py` |
+| Postulaciones | `backend/app/modules/professional_applications/files.py`, `lifecycle.py` |
+| Outbox y worker | `backend/app/modules/notifications/outbox.py`, `worker.py`, `backend/app/worker.py` |
+| Esquema de base | `backend/alembic/baseline/safe_baseline_schema.sql`, `backend/alembic/versions/` |
+| Datos demo | `backend/scripts/seed_demo.py` |
+| Rutas del frontend | `frontend/src/App.tsx`, `frontend/src/routes/` |
+| Cliente de API | `frontend/src/api/client.ts`, `frontend/src/api/generated/` |
+| Estado del portal | `frontend/src/auth/AuthContext.tsx`, `frontend/src/portal/PortalDataContext.tsx` |
+| Despliegue | `deploy/compose.yaml`, `deploy/Caddyfile`, `backend/Dockerfile`, `frontend/Dockerfile` |
+| CI | `.github/workflows/ci.yml`, `e2e.yml`, `security.yml` |
+| Puertas de calidad | `backend/check.py` |
+
+---
+
+## 20. Sugerencia de estructura para la presentación
+
+1. **Problema y propuesta** (sección 2): la pyme ecuatoriana, sus números y el SRI.
+2. **Demo en vivo** con las cuentas demo, siguiendo el plan de pruebas (16.1): dashboard → cierre financiero → indicadores → obligaciones → simulador → marketplace → portal Admin con MFA.
+3. **Arquitectura** (4.1 y 4.2): diagrama de componentes y por qué un monolito modular.
+4. **Stack** (3): una diapositiva con las tecnologías por capa.
+5. **Base de datos** (7): cifras, diagrama de relaciones y "la base también protege" (inmutabilidad, exclusión, dinero exacto).
+6. **Un flujo de punta a punta** (9.4 u 9.8) como diagrama de secuencia.
+7. **Seguridad** (10): tabla amenaza → control.
+8. **Calidad** (11): 977 + 789 + 91 pruebas, CI y puertas automáticas.
+9. **Producción** (14): arquitectura objetivo, fases y brechas pendientes.
+10. **Costos** (15.2): los tres escenarios en una tabla.
+11. **Limitaciones y próximos pasos** (16 y 14.2).
+12. **Preguntas** con apoyo de la sección 17.
