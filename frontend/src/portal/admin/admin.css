@@ -181,7 +181,7 @@
 .admin-surface .admin-dialog__header h2, .admin-surface .admin-drawer__header h2 { color: var(--admin-gray-900); font-size: 1.125rem; line-height: 1.25; }
 .admin-surface .admin-dialog__header p, .admin-surface .admin-drawer__header p { margin-top: 0.3125rem; color: var(--admin-gray-500); font-size: 0.8125rem; line-height: 1.5; }
 .admin-surface .admin-dialog__body { min-height: 0; overflow: auto; padding: 1.125rem; }
-.admin-surface .admin-dialog__footer, .admin-surface .admin-drawer__footer { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.75rem 1.125rem; border-top: 1px solid var(--admin-gray-200); background: var(--card, white); }
+.admin-surface .admin-dialog__footer, .admin-surface .admin-drawer__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.75rem 1.125rem; border-top: 1px solid var(--admin-gray-200); background: var(--card, white); }
 .admin-surface .admin-overlay--drawer { place-items: stretch end; padding: 0; }
 .admin-surface .admin-drawer { display: flex; width: min(38.75rem, 100vw); height: 100vh; flex-direction: column; background: var(--card, white); box-shadow: -12px 0 30px rgb(15 23 42 / 0.22); }
 .admin-surface .admin-drawer__body { min-height: 0; flex: 1; overflow: auto; padding: 1.25rem; }
@@ -224,3 +224,6 @@
 
 /* El título recibe el foco al abrir el diálogo (para lectores de pantalla); no necesita contorno. */
 .admin-surface :is(.admin-dialog__header, .admin-drawer__header) h2:focus { outline: none; }
+
+/* Aviso de validación junto a los botones de la revisión: visible aunque el cuerpo tenga scroll. */
+.admin-surface .application-review__alert { flex-basis: 100%; margin: 0; color: var(--admin-danger-text); font-weight: 600; text-align: right; }

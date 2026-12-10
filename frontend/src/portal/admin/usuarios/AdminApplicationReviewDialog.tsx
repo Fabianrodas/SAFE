@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import type {
   AdminApplicationDetail,
@@ -46,6 +46,15 @@ export function AdminApplicationReviewDialog({
   const reasonId = useId()
   const evidenceId = useId()
   const totpId = useId()
+  const reasonRef = useRef<HTMLTextAreaElement>(null)
+  const evidenceRef = useRef<HTMLTextAreaElement>(null)
+  const totpRef = useRef<HTMLInputElement>(null)
+  // El cuerpo del diálogo es largo y con scroll: lleva al campo que falta para que se vea qué corregir.
+  const reject = (message: string, field: { current: HTMLElement | null }) => {
+    setFormError(message)
+    field.current?.focus()
+    field.current?.scrollIntoView?.({ block: 'center' })
+  }
   const pending = Boolean(application && ['PENDIENTE', 'EN_REVISION'].includes(application.estado))
   const fileByType = (kind: AdminApplicationFile['tipo']) => application?.archivos.find((file) => file.tipo === kind)
 
@@ -53,16 +62,16 @@ export function AdminApplicationReviewDialog({
     if (!application || !pending || saving) return
     const trimmedReason = reason.trim()
     const trimmedEvidence = evidence.trim()
-    if (!/^\d{6,8}$/.test(totpCode)) {
-      setFormError('Ingresa el código MFA de seis a ocho dígitos.')
-      return
-    }
     if (estado === 'RECHAZADA' && !trimmedReason) {
-      setFormError('Escribe un motivo de rechazo antes de continuar.')
+      reject('Escribe un motivo de rechazo antes de continuar.', reasonRef)
       return
     }
     if (estado === 'APROBADA' && trimmedEvidence.length < 10) {
-      setFormError('Registra una evidencia breve de la revisión manual antes de aprobar.')
+      reject('Registra una evidencia breve de la revisión manual antes de aprobar.', evidenceRef)
+      return
+    }
+    if (!/^\d{6,8}$/.test(totpCode)) {
+      reject('Ingresa el código MFA de seis a ocho dígitos.', totpRef)
       return
     }
     setFormError('')
@@ -75,7 +84,7 @@ export function AdminApplicationReviewDialog({
   const resendActivation = async () => {
     if (!application || !application.activation_pending || saving) return
     if (!/^\d{6,8}$/.test(totpCode)) {
-      setFormError('Ingresa el código MFA de seis a ocho dígitos.')
+      reject('Ingresa el código MFA de seis a ocho dígitos.', totpRef)
       return
     }
     setFormError('')
@@ -89,10 +98,12 @@ export function AdminApplicationReviewDialog({
     onClose={onClose}
     wide
     footer={application && pending ? <>
+      {formError || error ? <p role="alert" className="application-review__alert">{formError || error}</p> : null}
       {application.estado === 'PENDIENTE' ? <AdminButton disabled={saving} onClick={() => { void submit('EN_REVISION') }}>Marcar en revisión</AdminButton> : null}
       <AdminButton variant="danger" disabled={saving} onClick={() => { void submit('RECHAZADA') }}>Rechazar</AdminButton>
       <AdminButton variant="success" disabled={saving} onClick={() => { void submit('APROBADA') }}>{saving ? 'Guardando…' : 'Aprobar profesional'}</AdminButton>
     </> : application?.activation_pending ? <>
+      {formError || error ? <p role="alert" className="application-review__alert">{formError || error}</p> : null}
       <AdminButton disabled={saving} onClick={() => { void resendActivation() }}>
         {saving ? 'Preparando…' : 'Reenviar enlace de activación'}
       </AdminButton>
@@ -142,24 +153,22 @@ export function AdminApplicationReviewDialog({
       </section> : null}
       {application.activation_pending ? <div className="form-field">
         <label htmlFor={totpId}>Código de autenticación MFA</label>
-        <input id={totpId} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} value={totpCode} onChange={(event) => { setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 8)); setFormError('') }} />
+        <input ref={totpRef} id={totpId} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} value={totpCode} onChange={(event) => { setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 8)); setFormError('') }} />
       </div> : null}
       {pending ? <>
         <div className="form-field">
           <label htmlFor={reasonId}>Motivo de rechazo</label>
-          <textarea id={reasonId} value={reason} maxLength={1000} onChange={(event) => { setReason(event.target.value); setFormError('') }} placeholder="Escribe una razón clara para comunicarla al profesional." />
+          <textarea ref={reasonRef} id={reasonId} value={reason} maxLength={1000} onChange={(event) => { setReason(event.target.value); setFormError('') }} placeholder="Escribe una razón clara para comunicarla al profesional." />
         </div>
         <div className="form-field">
           <label htmlFor={evidenceId}>Evidencia de revisión manual para aprobar</label>
-          <textarea id={evidenceId} value={evidence} maxLength={1000} onChange={(event) => { setEvidence(event.target.value); setFormError('') }} placeholder="Indica la fuente consultada y el resultado. No incluyas identificadores completos ni secretos." />
+          <textarea ref={evidenceRef} id={evidenceId} value={evidence} maxLength={1000} onChange={(event) => { setEvidence(event.target.value); setFormError('') }} placeholder="Indica la fuente consultada y el resultado. No incluyas identificadores completos ni secretos." />
           <p className="text-sm text-ink-600">SAFE no valida automáticamente licencias, credenciales ni identidad. La nota se registra en la auditoría junto con tu usuario y la fecha.</p>
         </div>
         <div className="form-field">
           <label htmlFor={totpId}>Código de autenticación MFA</label>
-          <input id={totpId} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} value={totpCode} onChange={(event) => { setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 8)); setFormError('') }} />
+          <input ref={totpRef} id={totpId} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} value={totpCode} onChange={(event) => { setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 8)); setFormError('') }} />
         </div>
-        {formError ? <p role="alert">{formError}</p> : null}
-        {error ? <p role="alert">{error}</p> : null}
       </> : null}
     </div> : null}
   </AdminDialog>

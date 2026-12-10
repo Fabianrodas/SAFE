@@ -247,7 +247,12 @@ describe('AdminUsersScreen', () => {
 
     await user.type(screen.getByLabelText('Código de autenticación MFA'), '123456')
     await user.click(screen.getByRole('button', { name: 'Aprobar profesional' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/evidencia breve/i)
+    const aviso = await screen.findByRole('alert')
+    expect(aviso).toHaveTextContent(/evidencia breve/i)
+    // El aviso queda junto a los botones y el foco salta al campo que falta: en un diálogo largo
+    // con scroll, un aviso al fondo del cuerpo parecía un botón que no hace nada.
+    expect(aviso.closest('footer')).not.toBeNull()
+    expect(screen.getByLabelText('Evidencia de revisión manual para aprobar')).toHaveFocus()
     expect(api.stepUp).not.toHaveBeenCalled()
 
     await user.type(screen.getByLabelText('Evidencia de revisión manual para aprobar'), 'Registro público consultado; nombre y vigencia coinciden.')
