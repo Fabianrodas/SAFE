@@ -200,7 +200,10 @@ function EmpresaEditarScreenForCompany() {
   const tipoPersona = general.tipoContribuyente === 'Persona Natural' ? 'NATURAL' : 'JURIDICA'
   const regimenesDisponibles = catalogs?.regimenes_tributarios.filter((regimen) =>
     catalogs.tipos_contribuyente.some((type) => {
-      const code = type.codigo === 'RIMPE_EMPRENDEDOR_SOCIEDAD' ? 'RIMPE_EMPRENDEDOR' : type.codigo
+      // Mismo mapeo que el backend: los tipos RIMPE dan su propio régimen; el resto (p. ej.
+      // SOCIEDAD_GENERAL) usa el régimen del tipo, que es GENERAL.
+      const code = type.codigo === 'RIMPE_EMPRENDEDOR_SOCIEDAD' ? 'RIMPE_EMPRENDEDOR'
+        : type.regimen_tributario === 'RIMPE' ? type.codigo : type.regimen_tributario
       return type.tipo_persona === tipoPersona && code === regimen.codigo
     }),
   ) ?? REGIMEN_TRIBUTARIO_OPTIONS.map((nombre) => ({

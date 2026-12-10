@@ -152,6 +152,9 @@ describe('EmpresaEditarScreen', () => {
 
     expect(screen.queryByRole('option', { name: 'RIMPE Negocio Popular' })).not.toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'RIMPE Emprendedor' })).toBeInTheDocument()
+    // El código del tipo (SOCIEDAD_GENERAL) no es el del régimen (GENERAL): antes la opción
+    // desaparecía y el campo de una empresa en Régimen General se veía vacío.
+    expect(screen.getByRole('option', { name: 'Régimen General' })).toBeInTheDocument()
   })
 
   it('vuelve a cargar el formulario cuando llega otra empresa', async () => {
