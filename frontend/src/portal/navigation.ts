@@ -5,6 +5,7 @@ import {
   LayoutDashboard, LineChart, Settings, Store, UserRound, Video, Wallet,
 } from 'lucide-react'
 import type { NavItem } from '@/portal/types'
+import { esPasoTourInicial } from '@/portal/onboarding/pasos-tour'
 
 const navItemsEmpresa: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/app/dashboard', icon: LayoutDashboard },
@@ -38,6 +39,11 @@ export function navItemsParaUsuario(user: AuthUser, search: string, explorando =
   const state = user.onboardingState ?? 'COMPLETADO'
   if (state === 'PENDIENTE_EMPRESA') {
     return [{ key: 'registrar-empresa', label: 'Registra tu empresa', path: '/app/empresa/registrar', icon: Building2 }]
+  }
+  if (state === 'PENDIENTE_TOUR') {
+    // El recorrido inicial solo abre sus módulos (ver OnboardingGate): Plan, Caja o Configuración
+    // devolverían al dashboard. El plan se escoge desde la tarjeta del recorrido.
+    return navItemsEmpresa.filter((item) => esPasoTourInicial(item.path))
   }
   if (state === 'PENDIENTE_PLAN') {
     const tour = explorando || new URLSearchParams(search).get('tour') === '1'

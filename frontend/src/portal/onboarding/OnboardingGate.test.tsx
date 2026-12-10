@@ -63,6 +63,20 @@ describe('flujo de incorporación de Empresa', () => {
     ]))
   })
 
+  it('durante el recorrido inicial el menú solo ofrece módulos que el Tour deja abrir', async () => {
+    auth.user = usuario('PENDIENTE_TOUR')
+    const inicio = montar('/app/dashboard?walkthrough=first&step=0')
+    await waitFor(() => expect(sessionStorage.getItem('safe.portal.tour-exploracion')).toContain('"explorando":true'))
+    inicio.unmount()
+    const items = navItemsParaUsuario(auth.user, '')
+    expect(items.map((item) => item.label)).not.toContain('Plan')
+    for (const item of items) {
+      const vista = montar(item.path)
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(item.path)
+      vista.unmount()
+    }
+  })
+
   it('limita el menú al registro cuando el plan ya está elegido', () => {
     auth.user = usuario('PENDIENTE_EMPRESA')
     expect(navItemsParaUsuario(auth.user, '')).toEqual([
