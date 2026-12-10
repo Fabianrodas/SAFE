@@ -4,7 +4,7 @@ Documento de referencia final para el equipo. Reúne en un solo lugar qué es SA
 
 - **Base del análisis:** rama `main` en el commit `096619c8` (10 de diciembre de 2026), con todas las pruebas en verde.
 - **Método:** lectura del código, introspección de PostgreSQL (`safe_dev`, solo lectura), ejecución de todas las suites y recorrido manual del plan de pruebas en el navegador.
-- **Precios:** consultados en diciembre de 2026 en fuentes públicas (sección 15). Son estimaciones y cambian; hay que confirmarlos antes de presupuestar.
+- **Precios:** consultados en diciembre de 2026 en fuentes públicas (sección 16). Son estimaciones y cambian; hay que confirmarlos antes de presupuestar.
 
 ---
 
@@ -24,12 +24,13 @@ Documento de referencia final para el equipo. Reúne en un solo lugar qué es SA
 12. [Operación local](#12-operación-local)
 13. [Observabilidad](#13-observabilidad)
 14. [Plan para subir a producción](#14-plan-para-subir-a-producción)
-15. [Costos de mantener el sistema](#15-costos-de-mantener-el-sistema)
-16. [Estado actual y limitaciones conocidas](#16-estado-actual-y-limitaciones-conocidas)
-17. [Decisiones de diseño (para preguntas del público)](#17-decisiones-de-diseño-para-preguntas-del-público)
-18. [Glosario](#18-glosario)
-19. [Mapa de archivos clave](#19-mapa-de-archivos-clave)
-20. [Sugerencia de estructura para la presentación](#20-sugerencia-de-estructura-para-la-presentación)
+15. [Escalabilidad: qué hacer si SAFE crece mucho](#15-escalabilidad-qué-hacer-si-safe-crece-mucho)
+16. [Costos de mantener el sistema](#16-costos-de-mantener-el-sistema)
+17. [Estado actual y limitaciones conocidas](#17-estado-actual-y-limitaciones-conocidas)
+18. [Decisiones de diseño (para preguntas del público)](#18-decisiones-de-diseño-para-preguntas-del-público)
+19. [Glosario](#19-glosario)
+20. [Mapa de archivos clave](#20-mapa-de-archivos-clave)
+21. [Sugerencia de estructura para la presentación](#21-sugerencia-de-estructura-para-la-presentación)
 
 ---
 
@@ -62,7 +63,9 @@ Documento de referencia final para el equipo. Reúne en un solo lugar qué es SA
 | Pruebas | 977 de backend, 789 unitarias de frontend, 91 de navegador (Playwright) |
 | Pantallas | 14 rutas públicas; 28 propias del portal Empresa, 6 del Colaborador y 6 del Admin, más 5 compartidas (dashboard, notificaciones, configuración, cuenta, tutoriales) |
 
-**Estado:** el plan de pruebas del curso pasa en 7 de 8 casos. El caso 7 (postulación con archivos) necesita ClamAV instalado; el resto del flujo funciona. Detalle en la sección 16.
+**Escalabilidad:** medido en un solo proceso, SAFE atiende 100 peticiones simultáneas sin errores (dashboard con p95 de 416 ms; cierre con indicadores, 2,85 s). La sección 15 explica cómo crecer por etapas si llegan muchos usuarios.
+
+**Estado:** el plan de pruebas del curso pasa en 7 de 8 casos. El caso 7 (postulación con archivos) necesita ClamAV instalado; el resto del flujo funciona. Detalle en la sección 17.
 
 ---
 
@@ -94,7 +97,7 @@ Una pyme ecuatoriana suele llevar sus números en hojas de cálculo, se entera t
 | Crecimiento | USD 59 | 14 | Todo lo anterior + Simulador + Marketplace | 3 empresas, 20 simulaciones, 10 informes, 5 contactos |
 | Corporativo | USD 119 | 14 | Todos | 10 empresas, simulaciones e informes prácticamente ilimitados (999), 20 contactos |
 
-La primera vez que una cuenta Empresa verificada inicia sesión recibe una **prueba del plan Esencial**. El acceso a cada módulo y los límites se resuelven en el servidor (`billing/entitlements.py`), no en la pantalla. Los pagos hoy son **simulados** (`SAFE_MOCK`); en producción no hay cobro real (ver 14 y 16).
+La primera vez que una cuenta Empresa verificada inicia sesión recibe una **prueba del plan Esencial**. El acceso a cada módulo y los límites se resuelven en el servidor (`billing/entitlements.py`), no en la pantalla. Los pagos hoy son **simulados** (`SAFE_MOCK`); en producción no hay cobro real (ver 14 y 17).
 
 ---
 
@@ -813,7 +816,7 @@ backend\.venv\Scripts\python -m app.worker      # worker, en otra terminal
 | Alta | **Copias de seguridad**: el perfil `bundled-db` no archiva WAL ni ofrece PITR | Usar PostgreSQL administrado con backups y PITR, o programar `pg_dump` diario cifrado hacia almacenamiento externo y probar la restauración |
 | Alta | **Proveedor SMTP** con dominio verificado (SPF, DKIM, DMARC) | Configurar SES, Resend o Brevo y probar la entregabilidad |
 | Alta | **Almacenamiento S3 privado** para adjuntos | Bucket privado (Cloudflare R2, AWS S3 o el de DigitalOcean) con credenciales de mínimo privilegio |
-| Media | Límite de peticiones y métricas **en memoria por proceso** | Mantener una sola réplica de la API (suficiente al inicio). Para escalar horizontalmente, mover el contador a un almacén compartido |
+| Media | Límite de peticiones y métricas **en memoria por proceso** | Mantener una sola réplica de la API (suficiente al inicio). Para escalar horizontalmente, mover el contador a un almacén compartido (sección 15.3) |
 | Media | Catálogo de tutoriales vacío (0 videos) | Grabar y cargar los videos desde el Admin |
 | Media | Un solo permiso administrativo (`ADMIN_ACCESS`) | Si habrá varios administradores con funciones distintas, separar permisos por área |
 | Media | Monitoreo externo | Uptime check sobre `/api/v1/health/ready` y alertas por correo |
@@ -865,11 +868,172 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 
 ---
 
-## 15. Costos de mantener el sistema
+## 15. Escalabilidad: qué hacer si SAFE crece mucho
+
+Esta sección responde tres preguntas: cuánto soporta SAFE hoy, qué ya está preparado para crecer y qué habría que cambiar, en qué orden y con qué costo, si llegan muchos usuarios.
+
+### 15.1 Cuánto soporta hoy (medido)
+
+Medición hecha el 10 de diciembre de 2026 con `backend/scripts/load_capacity.py`:
+
+- **Base:** `safe_test`, con 1.000 empresas sintéticas y 24 meses de historia cada una (24.000 cierres financieros).
+- **Equipo:** el portátil de desarrollo, con **un solo proceso** de API, sin red ni proxy de por medio, y un pool de 10 conexiones a la base.
+- **Carga:** 100 peticiones simultáneas por prueba.
+
+| Operación | Simultáneas | p50 | p95 | Rendimiento | Errores | Objetivo |
+|---|---|---|---|---|---|---|
+| Ver el dashboard de una empresa (lectura) | 100 | 377 ms | 416 ms | ~146 peticiones/s | 0 | p95 ≤ 3 s ✅ |
+| Confirmar un cierre y calcular sus 23 indicadores (escritura pesada) | 100 | 1,70 s | 2,85 s | ~32 peticiones/s | 0 | p95 ≤ 5 s ✅ |
+
+Qué se lee en estos números:
+
+- **El primer límite es la base, no Python:** el pool de 10 conexiones estuvo al 100 % en ambas pruebas.
+- **Un cierre cuesta ~5 veces más que una lectura**, porque calcula y guarda indicadores en la misma transacción.
+- **La integridad se mantiene bajo carga:** el auditor revisó 20 invariantes con 0 errores. La única advertencia es esperada: los 24.000 cierres sintéticos se insertan sin indicadores a propósito.
+
+**Traducción a usuarios (orientativa):** un usuario activo navegando genera, en promedio, una petición cada 5 a 15 segundos. Con prudencia, un servidor como el de la fase piloto debería atender **del orden de cientos de usuarios conectados al mismo tiempo**, y varios miles de cuentas registradas, porque no todas están activas a la vez. Es una extrapolación: antes de una campaña de lanzamiento hay que repetir la prueba sobre el servidor real, con red y HTTPS.
+
+### 15.2 Qué ya está preparado para escalar
+
+- **API sin estado propio:** las sesiones viven en PostgreSQL, los archivos en S3 y el token CSRF en una cookie. Cualquier copia de la API puede atender cualquier petición. La única excepción son los contadores de la sección 15.3.
+- **Worker seguro con varias copias:**
+  - la outbox se reparte con `FOR UPDATE SKIP LOCKED` y un *lease*;
+  - los recordatorios diarios y los resúmenes usan claves de idempotencia;
+  - los recordatorios de cita usan `SKIP LOCKED`;
+  - los vencimientos del marketplace bloquean la fila y vuelven a comprobar el estado.
+
+  Dos workers no duplican trabajo.
+- **Consultas acotadas:**
+  - el marketplace pagina con un máximo de 24 resultados;
+  - la auditoría del Admin y la bandeja del colaborador paginan por cursor;
+  - el dashboard lee como máximo 12 cierres;
+  - las exportaciones tienen tope (250 registros y 10.000 filas hijas);
+  - hay índices compuestos por empresa y periodo.
+- **Se calcula una sola vez:** indicadores y diagnóstico se guardan al confirmar el cierre. Ver el dashboard no recalcula nada.
+- **El frontend es estático:** archivos con caché inmutable y un chunk por ruta. Se puede poner un CDN delante sin cambiar código.
+- **El hash de contraseñas corre en un hilo aparte** (Argon2), así que un login no congela las demás peticiones.
+- **Purgas automáticas** de sesiones, tokens, logs y outbox: las tablas operativas no crecen sin control.
+
+### 15.3 Cuellos de botella conocidos y cómo resolverlos
+
+| # | Componente | Por qué limita | Señal de alerta | Solución |
+|---|---|---|---|---|
+| 1 | **Contadores en memoria**: límite global por IP (`api/rate_limit.py`) y freno de login (`identity/login_throttle.py`) | Viven dentro del proceso. Con dos o más copias de la API, cada una cuenta por separado y la protección se debilita | Antes de poner la segunda copia | Moverlos a un almacén compartido (Valkey/Redis o una tabla de PostgreSQL). **Es el único cambio de código obligatorio para escalar horizontalmente** |
+| 2 | **Un proceso Uvicorn** (`--workers 1` en el Dockerfile) | Usa un solo núcleo de CPU; cada login reserva 64 MiB para Argon2 | CPU > 70 % sostenido | Varios workers de Uvicorn o varias copias (requiere el punto 1) |
+| 3 | **Pool de 10 conexiones por proceso** | Fue el primer límite en la medición | Esperas en el pool; p95 en aumento | Ajustar `SAFE_DATABASE_POOL_SIZE` y `SAFE_DATABASE_MAX_OVERFLOW`. Con varias copias, poner **PgBouncer** para no agotar las conexiones de PostgreSQL |
+| 4 | **PostgreSQL en el mismo servidor** (perfil `bundled-db`) | Compite por RAM y disco con ClamAV y la API | Uso de disco o RAM alto | Base administrada; después, más RAM y CPU; después, una **réplica de lectura** para el portal Admin y los reportes |
+| 5 | **ClamAV dentro de la petición** | El escaneo es sincrónico y ClamAV ocupa 1–2 GB de RAM | Decenas de postulaciones por hora | Primero, ClamAV en un servidor aparte. Después, **escaneo asíncrono**: guardar en cuarentena, el worker escanea y el archivo se habilita |
+| 6 | **Worker: un ciclo cada 30 s, lotes de 25 eventos** | Con miles de recordatorios el mismo día, la outbox se atrasa | Aumentan los eventos `PENDING` antiguos | Más copias del worker (ya es seguro); hacer configurables el lote y el intervalo; workers separados para correo y para mantenimiento |
+| 7 | **Barrido diario de recordatorios en una sola transacción** | Recorre todos los usuarios con recordatorios activos de una vez | El barrido tarda minutos | Procesarlo por lotes |
+| 8 | **Proveedor de correo** | Los planes gratuitos permiten 100–300 correos al día | Correos en cola o rebotes | Plan pagado o Amazon SES; dominio con SPF, DKIM y DMARC para mantener buena reputación |
+| 9 | **Tablas que crecen para siempre**: `auditoria_cambio`, `resultado_indicador`, notificaciones, versiones de cierres | Índices más grandes y copias más lentas | Base de decenas de GB | Particionar la auditoría por fecha, archivar históricos y acordar una política de retención con asesoría legal |
+| 10 | **Métricas por proceso** | Con varias copias, cada una reporta solo lo suyo | — | Modo multiproceso de Prometheus u OpenTelemetry Collector |
+| 11 | **Búsqueda del marketplace con `OFFSET`** | Las páginas lejanas se vuelven lentas con miles de profesionales | p95 de la búsqueda en aumento | Paginación por cursor e índice de texto completo |
+| 12 | **Un solo servidor** | Si el servidor cae, cae todo SAFE | Cuando se prometa disponibilidad | Dos o más copias en zonas distintas detrás de un balanceador, y base con alta disponibilidad |
+
+### 15.4 Etapas de crecimiento
+
+| Etapa | Escala orientativa | Arquitectura | Cambios de código | Costo mensual aprox. |
+|---|---|---|---|---|
+| **1. Piloto** | Hasta ~100 empresas activas | Un VPS con todo (perfil `bundled-db`) | Ninguno | USD 13–15 |
+| **2. Producción pequeña** | Cientos de empresas | VPS para la aplicación, PostgreSQL administrado, S3 y SMTP | Ninguno: solo configuración | USD 30–80 |
+| **3. Crecimiento** | Miles de empresas | Servidor de 8–16 GB con 2–4 workers de Uvicorn y 2 workers de fondo; ClamAV aparte; CDN para el frontend; base con alta disponibilidad; Valkey para los contadores | Contadores compartidos (punto 1) y métricas multiproceso (punto 10) | USD 150–330 |
+| **4. Gran escala** | Decenas de miles de empresas; miles de usuarios conectados a la vez | Balanceador con tres o más copias de la API en varias zonas; PgBouncer; réplica de lectura; Valkey con alta disponibilidad; workers separados por tipo de trabajo; WAF/CDN; orquestación (Kubernetes administrado, opcional) | Además: escaneo asíncrono (5), barridos por lotes (7), paginación por cursor (11), particionado (9) | USD 600–1.500 o más, sin contar personal de guardia |
+
+**Cuándo pasar a la siguiente etapa:** cuando se cumpla de forma sostenida alguna de estas señales:
+
+- p95 de lecturas sobre 1 s o de cierres sobre 5 s;
+- CPU sobre 70 %;
+- pool o conexiones de la base sobre 80 %;
+- outbox con eventos atrasados más de unos minutos;
+- disco sobre 70 %.
+
+Crecer antes de ver estas señales es gastar de más.
+
+**Desglose de referencia para la etapa 4** (precios de terceros, por confirmar):
+
+- balanceador: ~USD 12/mes;
+- tres servidores de 8 GB para la API: ~USD 150;
+- base con alta disponibilidad y réplica de lectura: ~USD 200–700;
+- Valkey con alta disponibilidad: ~USD 30–60 (el plan de 1 GB cuesta ~USD 15 por nodo);
+- servidores para workers y ClamAV: ~USD 50–100;
+- correo: ~USD 20–100;
+- monitoreo y logs: ~USD 50–200;
+- CDN/WAF: desde el plan gratuito de Cloudflare.
+
+### 15.5 Arquitectura a gran escala
+
+```mermaid
+flowchart LR
+    U[Usuarios] --> CDN[CDN + WAF<br/>frontend en caché]
+    CDN --> LB[Balanceador]
+    LB --> A1[API 1]
+    LB --> A2[API 2]
+    LB --> A3[API 3]
+    A1 & A2 & A3 --> K[(Valkey<br/>límites y freno de login)]
+    A1 & A2 & A3 --> PB[PgBouncer]
+    PB --> PG[(PostgreSQL principal<br/>+ réplica en espera)]
+    PG -. replicación .-> RR[(Réplica de lectura<br/>Admin y reportes)]
+    A1 & A2 & A3 --> S3[(Almacenamiento S3)]
+    subgraph Workers
+        WC[Worker de correo]
+        WM[Worker de mantenimiento]
+        WA[Worker de antivirus]
+    end
+    WC & WM & WA --> PB
+    WA --> AV[ClamAV]
+    WA --> S3
+    WC --> SMTP[Proveedor de correo]
+    OBS[Métricas, trazas y alertas] -.-> A1 & A2 & A3 & PG
+```
+
+### 15.6 Picos de carga propios de SAFE
+
+La carga de SAFE no es pareja durante el mes; sigue el calendario tributario:
+
+- **Vencimientos del SRI:** caen entre los días 10 y 28 según el noveno dígito del RUC. Las visitas se concentran los días previos a cada vencimiento, en la segunda mitad del mes.
+- **Cierres de mes:** los primeros días del mes las empresas registran sus cierres, la operación más pesada (~5 veces una lectura).
+- **Temporadas anuales:** impuesto a la renta y obligaciones anuales generan picos estacionales.
+- **Recordatorios diarios:** al cambiar el día se encolan todos los recordatorios a la vez, una ráfaga para el worker y el proveedor de correo.
+
+Cómo prepararse:
+
+- aumentar la capacidad antes de las fechas pico (la nube permite agrandar el servidor por unos días);
+- repartir el envío de correos a lo largo de la mañana;
+- cachear los catálogos que casi no cambian (planes, indicadores, obligaciones);
+- hacer una prueba de carga antes de cada campaña de lanzamiento.
+
+### 15.7 Operar con muchos usuarios (más allá de los servidores)
+
+- **Objetivos y alertas (SLO):** definir metas como p95 de lectura < 1 s, cierres < 5 s y errores < 0,5 %. Alertar sobre latencia, errores, atraso de la outbox, conexiones de la base y disco.
+- **Pruebas de carga** en staging con una herramienta HTTP como k6 o Locust, sobre la red real, antes de cada lanzamiento.
+- **Recuperación ante desastres:** base con PITR, copias en otra región, simulacro de restauración mensual y un tiempo de recuperación acordado.
+- **Seguridad a escala:**
+  - WAF y protección DDoS (por ejemplo, Cloudflare);
+  - una verificación anti-bots (CAPTCHA) en el registro y en el contacto público si aparece abuso, porque hoy no existe;
+  - permisos de Admin separados por área en lugar del único `ADMIN_ACCESS`.
+- **Soporte:** mesa de ayuda, preguntas frecuentes y tutoriales grabados, porque el catálogo hoy está vacío. Automatizar las solicitudes de eliminación de cuenta, que hoy se resuelven a mano una por una.
+- **Normativa al día:** un contador responsable de cargar cada año los feriados y las reglas nuevas del SRI. Con miles de empresas, una regla mal cargada afecta a todas.
+- **Equipo:** guardia rotativa, manuales de procedimiento (*runbooks*) por incidente y despliegues con revisión y posibilidad de volver atrás.
+
+### 15.8 Orden recomendado de los cambios de código
+
+Solo cuando las señales de 15.4 lo pidan, y cada uno con sus pruebas:
+
+1. **Contadores compartidos** (Valkey o tabla de PostgreSQL). Habilita varias copias de la API y varios workers de Uvicorn.
+2. **Métricas multiproceso**, para seguir viendo la carga real con varias copias.
+3. **Escaneo antivirus asíncrono.** Saca a ClamAV del camino de la petición.
+4. **Barridos diarios por lotes**, con tamaño de lote e intervalo del worker configurables.
+5. **PgBouncer y réplica de lectura** para el portal Admin y los reportes.
+6. **Paginación por cursor en el marketplace y particionado de la auditoría.**
+
+---
+
+## 16. Costos de mantener el sistema
 
 > **Advertencia:** precios públicos consultados en diciembre de 2026, sin impuestos. Varios proveedores subieron tarifas durante 2026 (Hetzner lo hizo en abril y junio). Son estimaciones para la presentación, no una cotización. Conversión usada: 1 EUR ≈ 1,15 USD (aproximado).
 
-### 15.1 Precios de referencia
+### 16.1 Precios de referencia
 
 | Servicio | Opción | Precio de referencia |
 |---|---|---|
@@ -888,7 +1052,7 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 | Firma electrónica (para facturar) | BCE, Registro Civil, Consejo de la Judicatura, Security Data, Uanataca… | Pago único por certificado `.p12` con vigencia de 2 años; consultar la tarifa vigente. El facturador del SRI es gratuito |
 | Créditos de inicio | DigitalOcean | USD 200 por 60 días para cuentas nuevas |
 
-### 15.2 Escenarios mensuales
+### 16.2 Escenarios mensuales
 
 | Concepto | A. Piloto / demo | B. Producción pequeña (recomendado) | C. Crecimiento |
 |---|---|---|---|
@@ -903,9 +1067,11 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 | **Total fijo aproximado** | **~USD 13–15/mes** | **~USD 30–80/mes** | **~USD 150–330/mes** |
 | Variable | — | Comisión de la pasarela: 3–6 % por cobro | Ídem |
 
+Para la etapa de gran escala (decenas de miles de empresas), el costo fijo sube a ~USD 600–1.500 o más al mes; el desglose está en la sección 15.4.
+
 **Ejemplo de costo variable:** un cobro del plan Esencial (USD 29) con PayPhone cuesta ≈ USD 1,67 de comisión. Con 50 empresas pagando Esencial, el ingreso bruto es USD 1.450/mes, de los cuales ~USD 84 son comisión y ~USD 30–80 infraestructura.
 
-### 15.3 Costos que no son de infraestructura
+### 16.3 Costos que no son de infraestructura
 
 | Concepto | Frecuencia | Comentario |
 |---|---|---|
@@ -916,21 +1082,22 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 | **Videos tutoriales** | Al inicio | El catálogo existe pero está vacío |
 | **Soporte a usuarios** | Continuo | Correo de soporte y revisión de solicitudes de eliminación de cuenta |
 
-### 15.4 Fuentes de precios
+### 16.4 Fuentes de precios
 
 - Hetzner: [TrackVPS — Hetzner Cloud pricing 2026](https://trackvps.com/hetzner-cloud-pricing), [AgentDeals — Hetzner pricing 2026](https://agentdeals.dev/hetzner-pricing-2026), [AI Hosting Lab — Hetzner price increase 2026](https://aihostinglab.com/providers/hetzner/price-increase-2026/)
 - DigitalOcean: [Kuberns — DigitalOcean pricing 2026](https://kuberns.com/blogs/digitalocean-pricing/), [InfraTally — Droplet pricing 2026](https://infratally.com/articles/digitalocean-droplet-pricing-guide-2026/), [ToolsHubKit — Managed vs self-hosted Postgres](https://www.toolshubkit.com/articles/managed-database-vs-self-managed-postgres-digitalocean)
 - Cloudflare R2: [documentación oficial de precios](https://developers.cloudflare.com/r2/pricing/)
 - Correo: [Ondelva — Transactional email 2026](https://ondelva.com/blog/2026/06/best-transactional-email-api-2026-resend-vs-sendgrid-vs-postmark-vs-ses-vs-mailgun), [Unspam — prices verified](https://unspam.email/articles/transactional-email-services), [Amazon SES pricing 2026](https://www.emailplatformreview.com/blog/amazon-ses-pricing-official-2026/)
+- Balanceador y Valkey (DigitalOcean): [GetDeploying — DigitalOcean](https://getdeploying.com/digitalocean), [Redis vs Memcached — DigitalOcean managed Redis/Valkey](https://redisvsmemcached.com/managed-options/digitalocean-managed-redis/)
 - Pasarelas en Ecuador: [Bluenova — PayPhone, Datafast, Kushki 2026](https://bluenova.com.ec/pasarelas-de-pago-en-ecuador-payphone-datafast-kushki-cual-elegir-2026/), [NM Tech Studio — comparativa 2026](https://www.nmtechstudio.com/blog/pasarelas-pago-ecuador-2026-comparativa)
 - Dominio `.ec`: [Dynadot](https://www.dynadot.com/es/dominio/ec), [OVHcloud](https://www.ovhcloud.com/es/domains/tld/ec/)
 - Firma electrónica: [Banco Central — certificados digitales](https://www.gob.ec/bce/tramites/emision-renovacion-certificados-digitales-firma-electronica), [Registro Civil — firma en archivo](https://www.gob.ec/dgrcic/tramites/adquisicion-certificado-firma-electronica-archivo)
 
 ---
 
-## 16. Estado actual y limitaciones conocidas
+## 17. Estado actual y limitaciones conocidas
 
-### 16.1 Resultado del plan de pruebas (Plan de Pruebas – SAFE)
+### 17.1 Resultado del plan de pruebas (Plan de Pruebas – SAFE)
 
 | Caso | Resultado | Nota |
 |---|---|---|
@@ -943,7 +1110,7 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 | 7. Postulación, aprobación y activación | ⚠️ | Requiere ClamAV activo; sin él responde 503. El resto del flujo funciona |
 | 8. MFA de Admin y control de roles | ✅ | La pestaña se llama "Solicitudes"; la API responde 403 `ADMIN_REQUIRED` a una Empresa |
 
-### 16.2 Limitaciones funcionales
+### 17.2 Limitaciones funcionales
 
 - **Pagos:** solo simulados; sin pasarela real.
 - **Normativa:** una sola regla demo (IVA). Anticipo IR, Cuota RIMPE, IR RIMPE Emprendedor, IR Sociedades y Retención en la fuente aparecen como "sin regla publicada".
@@ -952,16 +1119,16 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 - **Tutoriales:** catálogo vacío.
 - **Correo en local:** no sale a Internet; se lee del buzón local.
 
-### 16.3 Limitaciones técnicas
+### 17.3 Limitaciones técnicas
 
-- **Límite de peticiones y métricas en memoria:** una sola réplica de la API hasta usar un contador compartido.
+- **Límite de peticiones, freno de login y métricas en memoria:** una sola réplica de la API hasta usar un contador compartido. Este y los demás límites de crecimiento, con su solución, están en la sección 15.3.
 - **Dos evaluadores de fórmulas distintos:** uno para indicadores (analizador propio) y otro para el simulador (AST). Funcionan, pero son dos motores que mantener.
 - **`bundled-db`** no configura archivado WAL ni PITR.
 - **Permisos de Admin** de grano grueso: un solo permiso (`ADMIN_ACCESS`).
 
 ---
 
-## 17. Decisiones de diseño (para preguntas del público)
+## 18. Decisiones de diseño (para preguntas del público)
 
 | Pregunta | Respuesta |
 |---|---|
@@ -974,11 +1141,12 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 | ¿Por qué guardar versiones y no actualizar? | Un indicador o una simulación es evidencia de lo que se calculó con las reglas de ese momento. Si cambia el catálogo, el historial no se reescribe |
 | ¿Por qué ClamAV si los archivos son pocos? | Los adjuntos los abre un administrador. Un PDF o imagen maliciosa sería un ataque directo a la cuenta con más privilegios |
 | ¿Por qué tipos generados desde OpenAPI? | Frontend y backend no pueden desincronizarse en silencio: CI falla si el contrato cambia y los tipos no |
+| ¿Qué pasa si llegan muchos usuarios? | Medido hoy: 100 peticiones simultáneas sin errores en un solo proceso. La API no guarda estado propio, así que se pueden agregar copias detrás de un balanceador después de un único cambio: mover los contadores de límite a un almacén compartido. La sección 15 detalla las cuatro etapas, las señales para pasar de una a otra y su costo |
 | ¿Por qué Caddy? | HTTPS automático, configuración corta y cabeceras de seguridad en un solo archivo |
 
 ---
 
-## 18. Glosario
+## 19. Glosario
 
 | Término | Significado |
 |---|---|
@@ -1001,7 +1169,7 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 
 ---
 
-## 19. Mapa de archivos clave
+## 20. Mapa de archivos clave
 
 | Tema | Archivo |
 |---|---|
@@ -1029,10 +1197,10 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 
 ---
 
-## 20. Sugerencia de estructura para la presentación
+## 21. Sugerencia de estructura para la presentación
 
 1. **Problema y propuesta** (sección 2): la pyme ecuatoriana, sus números y el SRI.
-2. **Demo en vivo** con las cuentas demo, siguiendo el plan de pruebas (16.1): dashboard → cierre financiero → indicadores → obligaciones → simulador → marketplace → portal Admin con MFA.
+2. **Demo en vivo** con las cuentas demo, siguiendo el plan de pruebas (17.1): dashboard → cierre financiero → indicadores → obligaciones → simulador → marketplace → portal Admin con MFA.
 3. **Arquitectura** (4.1 y 4.2): diagrama de componentes y por qué un monolito modular.
 4. **Stack** (3): una diapositiva con las tecnologías por capa.
 5. **Base de datos** (7): cifras, diagrama de relaciones y "la base también protege" (inmutabilidad, exclusión, dinero exacto).
@@ -1040,6 +1208,7 @@ Los downgrades destructivos requieren una copia verificada (README, sección Des
 7. **Seguridad** (10): tabla amenaza → control.
 8. **Calidad** (11): 977 + 789 + 91 pruebas, CI y puertas automáticas.
 9. **Producción** (14): arquitectura objetivo, fases y brechas pendientes.
-10. **Costos** (15.2): los tres escenarios en una tabla.
-11. **Limitaciones y próximos pasos** (16 y 14.2).
-12. **Preguntas** con apoyo de la sección 17.
+10. **Escalabilidad** (15.1 y 15.4): cuánto soporta hoy (medido) y las etapas para crecer.
+11. **Costos** (16.2): los tres escenarios en una tabla.
+12. **Limitaciones y próximos pasos** (17 y 14.2).
+13. **Preguntas** con apoyo de la sección 18.
