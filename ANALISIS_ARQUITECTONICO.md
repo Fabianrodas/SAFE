@@ -56,7 +56,7 @@ Documento de referencia final para el equipo. Reúne en un solo lugar qué es SA
 | Backend | ~37.000 líneas de aplicación + ~36.000 de pruebas (Python 3.13) |
 | Frontend | ~53.500 líneas de aplicación + ~16.000 de pruebas (TypeScript), sin contar ~46.500 generadas desde OpenAPI |
 | Endpoints de la API | ~199 en local (190 en producción; 9 solo existen en local o pruebas) en 26 routers |
-| Módulos de dominio en el backend | 17 |
+| Módulos de dominio en el backend | 16 |
 | Tablas en PostgreSQL | 76 (74 de negocio, más `alembic_version` y una tabla de respaldo de una migración) |
 | Índices / triggers / llaves foráneas / CHECK | 217 / 57 / 152 / 166 |
 | Migraciones | 1 esquema base + 57 migraciones (cabeza: `0058_collab_notification_dedupe`) |
@@ -142,7 +142,7 @@ flowchart LR
     end
     subgraph Servidor
         C[Caddy<br/>HTTPS + archivos estáticos]
-        A[API FastAPI<br/>26 routers, 17 módulos]
+        A[API FastAPI<br/>26 routers, 16 módulos]
         W[Worker<br/>python -m app.worker]
         V[ClamAV]
     end
@@ -203,7 +203,7 @@ SAFE/
 │   │   │   └── v1/              # 26 routers HTTP (controladores delgados)
 │   │   ├── core/                # Configuración, errores, CSRF, auditoría, correo, logs, telemetría, RUC
 │   │   ├── db/                  # Engine, sesiones, unidad de trabajo, guardas de migración
-│   │   └── modules/             # 17 dominios con la lógica de negocio
+│   │   └── modules/             # 16 dominios con la lógica de negocio
 │   ├── alembic/                 # baseline/safe_baseline_schema.sql + versions/0001…0058
 │   ├── scripts/                 # seed_demo, codigo_admin, integridad, backup, capacidad, OpenAPI
 │   ├── tests/                   # unit, contract, integration, security, e2e (runner de Playwright)
