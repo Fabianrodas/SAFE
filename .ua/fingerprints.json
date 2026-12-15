@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "gitCommitHash": "1e52eef497f45133818f24d74e7fb49190acb7be",
-  "generatedAt": "2026-12-10T19:02:54.338Z",
+  "gitCommitHash": "78f5d1920a22b58db3d2df1fae4dd8760619a3cf",
+  "generatedAt": "2026-12-15T14:53:05.453Z",
   "files": {
     ".gitattributes": {
       "filePath": ".gitattributes",
@@ -55,12 +55,12 @@
     },
     "ANALISIS_ARQUITECTONICO.md": {
       "filePath": "ANALISIS_ARQUITECTONICO.md",
-      "contentHash": "fdeffd05549ecbe68fc04b4d80cdf217bf2740b89fe889df5e78ca3cd71ae057",
+      "contentHash": "648cf6cc495bcfad5460c14a8e8d6b5420a278bfa7eeca5e09a206cafa867700",
       "functions": [],
       "classes": [],
       "imports": [],
       "exports": [],
-      "totalLines": 440,
+      "totalLines": 1215,
       "hasStructuralAnalysis": false
     },
     "README.md": {
@@ -31388,118 +31388,6 @@
         "main"
       ],
       "totalLines": 376,
-      "hasStructuralAnalysis": true
-    },
-    "backend/scripts/qa_admin.py": {
-      "filePath": "backend/scripts/qa_admin.py",
-      "contentHash": "acbf1ae23866ede696150d701aa07f3189ebf59fb7882bdd7c845cdb35fb505d",
-      "functions": [
-        {
-          "name": "_password",
-          "params": [],
-          "returnType": "str",
-          "exported": true,
-          "lineCount": 4
-        },
-        {
-          "name": "main",
-          "params": [
-            "email",
-            "nombre"
-          ],
-          "returnType": "int",
-          "exported": true,
-          "lineCount": 78
-        }
-      ],
-      "classes": [],
-      "imports": [
-        {
-          "source": "argparse",
-          "specifiers": [
-            "argparse"
-          ]
-        },
-        {
-          "source": "asyncio",
-          "specifiers": [
-            "asyncio"
-          ]
-        },
-        {
-          "source": "secrets",
-          "specifiers": [
-            "secrets"
-          ]
-        },
-        {
-          "source": "string",
-          "specifiers": [
-            "string"
-          ]
-        },
-        {
-          "source": "sys",
-          "specifiers": [
-            "sys"
-          ]
-        },
-        {
-          "source": "urllib.parse",
-          "specifiers": [
-            "quote"
-          ]
-        },
-        {
-          "source": "pydantic",
-          "specifiers": [
-            "TypeAdapter",
-            "ValidationError"
-          ]
-        },
-        {
-          "source": "pydantic.networks",
-          "specifiers": [
-            "EmailStr"
-          ]
-        },
-        {
-          "source": "sqlalchemy",
-          "specifiers": [
-            "text"
-          ]
-        },
-        {
-          "source": "sqlalchemy.ext.asyncio",
-          "specifiers": [
-            "async_sessionmaker",
-            "create_async_engine"
-          ]
-        },
-        {
-          "source": "app.core.config",
-          "specifiers": [
-            "Settings"
-          ]
-        },
-        {
-          "source": "app.modules.identity.registration",
-          "specifiers": [
-            "PASSWORD_HASHER"
-          ]
-        },
-        {
-          "source": "app.modules.identity.totp",
-          "specifiers": [
-            "new_secret"
-          ]
-        }
-      ],
-      "exports": [
-        "_password",
-        "main"
-      ],
-      "totalLines": 122,
       "hasStructuralAnalysis": true
     },
     "backend/scripts/seed_demo.py": {
@@ -77037,7 +76925,7 @@
     },
     "frontend/src/portal/empresa/EmpresaEditarScreen.test.tsx": {
       "filePath": "frontend/src/portal/empresa/EmpresaEditarScreen.test.tsx",
-      "contentHash": "e9071f831932edd25833fa88dd1b8169bad7cdc0df6dde43b8e09f7246da5b88",
+      "contentHash": "be991b73e3424e9811bf970fdf1f8605f4a28f206bd75e0eb8fb94b8c9308e74",
       "functions": [
         {
           "name": "empresaInicial",
@@ -77110,12 +76998,12 @@
         }
       ],
       "exports": [],
-      "totalLines": 178,
+      "totalLines": 181,
       "hasStructuralAnalysis": true
     },
     "frontend/src/portal/empresa/EmpresaEditarScreen.tsx": {
       "filePath": "frontend/src/portal/empresa/EmpresaEditarScreen.tsx",
-      "contentHash": "0ac9f79ebd970aca781d0c79af32bb09aeed2225f6f64208fed3707c9c94f27e",
+      "contentHash": "76db962baa125891e5020fb666cec95b14c94f7c6a894b89aa38c78831c77d90",
       "functions": [
         {
           "name": "codigoRegimen",
@@ -77156,7 +77044,7 @@
           "name": "EmpresaEditarScreenForCompany",
           "params": [],
           "exported": false,
-          "lineCount": 536
+          "lineCount": 539
         }
       ],
       "classes": [],
@@ -77280,7 +77168,7 @@
       "exports": [
         "EmpresaEditarScreen"
       ],
-      "totalLines": 692,
+      "totalLines": 695,
       "hasStructuralAnalysis": true
     },
     "frontend/src/portal/empresa/EmpresaRegistrarScreen.test.tsx": {
@@ -91323,46 +91211,6 @@
       "imports": [],
       "exports": [],
       "totalLines": 16,
-      "hasStructuralAnalysis": false
-    },
-    "scripts/qa-local.sh": {
-      "filePath": "scripts/qa-local.sh",
-      "contentHash": "79f6ebfbf477552e8dbe64ad085b3834c7d1678d14a953db1e6418ba33d446ab",
-      "functions": [],
-      "classes": [],
-      "imports": [],
-      "exports": [],
-      "totalLines": 104,
-      "hasStructuralAnalysis": false
-    },
-    "scripts/qa/persona1-empresa.dbeaver.sql": {
-      "filePath": "scripts/qa/persona1-empresa.dbeaver.sql",
-      "contentHash": "d0fc2bd9eb2c789ce40c5e087e8db4cb1ec646d02080158155b8d6b8f34e24a0",
-      "functions": [],
-      "classes": [],
-      "imports": [],
-      "exports": [],
-      "totalLines": 146,
-      "hasStructuralAnalysis": false
-    },
-    "scripts/qa/persona1-empresa.sql": {
-      "filePath": "scripts/qa/persona1-empresa.sql",
-      "contentHash": "ecf35966af9286bdb22ba6b9c543826a9f9d996c248f399e7a3e1763fff72703",
-      "functions": [],
-      "classes": [],
-      "imports": [],
-      "exports": [],
-      "totalLines": 147,
-      "hasStructuralAnalysis": false
-    },
-    "scripts/qa/verificar.sh": {
-      "filePath": "scripts/qa/verificar.sh",
-      "contentHash": "690a731c6afc82aefeb039d4e90d1056784c23a284586a794ddc953835e06849",
-      "functions": [],
-      "classes": [],
-      "imports": [],
-      "exports": [],
-      "totalLines": 12,
       "hasStructuralAnalysis": false
     },
     "scripts/security-check.sh": {

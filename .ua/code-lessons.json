@@ -2964,10 +2964,6 @@
       "overview": "Prueba de capacidad local (PROD-08) que siembra 1.000 empresas sintéticas en safe_test, ejercita la app FastAPI real por ASGI, mide latencias por percentiles y limpia los datos.",
       "sections": []
     },
-    "backend/scripts/qa_admin.py": {
-      "overview": "Crea o reinicia una cuenta ADMIN con MFA para QA manual local e imprime contraseña, secreto TOTP y URI otpauth.",
-      "sections": []
-    },
     "backend/scripts/seed_demo.py": {
       "overview": "Sembrador de datos demo ficticios: cuentas, empresas, colaboradores, facturación, registros financieros, simulaciones, obligaciones, marketplace, notificaciones y espacio admin; con reinicio opcional de datos de ejecución.",
       "sections": []
@@ -5992,28 +5988,12 @@
       "overview": "Configuración de TypeScript en modo strict con resolución bundler, JSX react-jsx, sin emisión y alias @/* hacia src.",
       "sections": []
     },
-    "scripts/qa-local.sh": {
-      "overview": "Script que levanta y detiene SAFE completo en local para QA manual: ClamAV en Docker, migraciones, API, worker y frontend, con subcomandos start/stop/status/logs.",
-      "sections": []
-    },
     "scripts/security-check.sh": {
       "overview": "Chequeo local de seguridad: npm audit, verificación del lock uv y pip-audit, escaneo de secretos en cambios staged y generación de SBOMs CycloneDX de frontend y backend.",
       "sections": []
     },
     "scripts/smoke-stack.sh": {
       "overview": "Smoke test del stack de producción con Docker Compose (Caddy, API, worker, migrate, PostgreSQL y Mailpit) que verifica readiness vía HTTPS, redirección 308, /metrics oculto, envío SMTP real del registro y el worker.",
-      "sections": []
-    },
-    "scripts/qa/persona1-empresa.dbeaver.sql": {
-      "overview": "Variante para DBeaver de las consultas de QA de la Persona 1 (portal Empresa), con variable @set correo, que verifica en safe_dev lo registrado desde la web.",
-      "sections": []
-    },
-    "scripts/qa/persona1-empresa.sql": {
-      "overview": "Consultas psql de solo lectura (transacción READ ONLY) que comprueban paso a paso los datos del flujo QA de la Persona 1: usuario y rol, aceptación legal, tokens y demás registros del portal Empresa.",
-      "sections": []
-    },
-    "scripts/qa/verificar.sh": {
-      "overview": "Wrapper que localiza el SQL de QA de una persona y lo ejecuta con psql contra la base configurada en backend/.env, recibiendo el correo como variable.",
       "sections": []
     },
     "backend/alembic/versions/0002_identity_catalog_seed.py": {
