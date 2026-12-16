@@ -15,7 +15,6 @@ import {
 import { usePortalData } from '@/portal/PortalDataContext'
 import { Card } from '@/portal/components/Card'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
-import { formatUSD } from '@/portal/financiero/formato'
 import { formatFecha } from '@/portal/obligaciones/formato'
 import { formatMesLargo } from '@/portal/viz/format'
 import type { RegistroFinanciero } from '@/portal/types'
@@ -446,12 +445,6 @@ function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalDat
               <Card as="section" className="p-5">
                 <h2 className="text-lg font-semibold">2. Variables</h2>
                 <p className="mt-1.5 text-[13.5px] text-ink-700">Completa la información requerida para tu simulación.</p>
-                {escenario.parametros_sistema.map((parametro) => (
-                  <p key={parametro.codigo} role="note" className="mt-3 rounded-lg border border-navy-200 bg-navy-50 px-3 py-2 text-xs text-ink-700">
-                    {parametro.nombre}: {parametro.codigo === 'SBU_VIGENTE' ? formatUSD(Number(parametro.valor)) : `${parametro.valor}${parametro.unidad ?? ''}`}
-                    {parametro.vigente_desde && ` · Vigente del ${parametro.vigente_desde}${parametro.vigente_hasta ? ` al ${parametro.vigente_hasta}` : ''}`}
-                  </p>
-                ))}
                 {escenario.codigo === 'CONTRATACION_PERSONAL' && !escenario.parametros_sistema.some((p) => p.codigo === 'SBU_VIGENTE') && (
                   <p role="alert" className="mt-3 text-sm text-red-700">
                     No hay un salario básico vigente y verificado. Este escenario no está disponible hasta que SAFE publique ese dato.

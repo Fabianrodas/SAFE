@@ -27,7 +27,7 @@ test('la empresa ejecuta una simulación real, la ve en el historial y abre su d
   await expect(page.getByRole('spinbutton', { name: 'Número de contrataciones' })).toHaveValue('1')
   await expect(page.getByRole('spinbutton', { name: 'Salario mensual por persona' })).toHaveValue('482')
   await expect(page.getByRole('spinbutton', { name: 'Meses completos con este empleador' })).toHaveCount(0)
-  await expect(page.getByText(/Salario básico unificado.*482/)).toBeVisible()
+  await expect(page.getByText(/Salario básico unificado/)).toHaveCount(0)
   await page.getByRole('spinbutton', { name: 'Número de contrataciones' }).fill('2')
   await page.getByRole('spinbutton', { name: 'Ingreso adicional mensual esperado por contratación' }).fill('1500')
 
