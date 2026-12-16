@@ -21,7 +21,7 @@ from app.modules.marketplace.search import _require_marketplace_access
 from app.modules.notifications.collaborator import create_collaborator_notification
 from app.modules.notifications.collaborator_schemas import CollaboratorNotificationCategory
 
-MARKETPLACE_COMMISSION_RATE = Decimal("0.00")
+MARKETPLACE_COMMISSION_RATE = Decimal("10.00")
 _USD_CENT = Decimal("0.01")
 
 

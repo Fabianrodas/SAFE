@@ -638,7 +638,7 @@ function ReservaAbierta({ abierto, profesional, servicios, onCerrar }: ReservaMo
                   </dd>
                 </div>
                 <div className="px-4 py-3 text-xs leading-5 text-ink-500">
-                  No se agrega una comisión al total cotizado en esta versión de prueba.
+                  SAFE retiene una comisión del 10 % de este pago; no se suma al total.
                 </div>
                 <div className="px-4 py-3 text-xs leading-5 text-ink-500">
                   Retención hasta las{' '}

@@ -98,9 +98,9 @@ async def test_marketplace_payment_is_decimal_server_priced_and_signed_event_sen
         assert replay.status_code == 200, replay.text
         assert first.json()["pago"]["monto"] == "67.25"
         assert first.json()["pago"]["moneda"] == "USD"
-        assert first.json()["pago"]["comision_porcentaje"] == "0.00"
-        assert first.json()["pago"]["comision"] == "0.00"
-        assert first.json()["pago"]["neto_profesional"] == "67.25"
+        assert first.json()["pago"]["comision_porcentaje"] == "10.00"
+        assert first.json()["pago"]["comision"] == "6.73"
+        assert first.json()["pago"]["neto_profesional"] == "60.52"
         assert first.json()["pago"]["estado"] == "PENDIENTE"
         assert first.json()["solicitud_estado"] == "PENDIENTE_PAGO"
         assert first.json()["hold_vigente"] is True
@@ -119,9 +119,9 @@ async def test_marketplace_payment_is_decimal_server_priced_and_signed_event_sen
             .one()
         )
         assert str(persisted["monto"]) == "67.25"
-        assert str(persisted["comision_porcentaje"]) == "0.00"
-        assert str(persisted["comision"]) == "0.00"
-        assert str(persisted["neto_profesional"]) == "67.25"
+        assert str(persisted["comision_porcentaje"]) == "10.00"
+        assert str(persisted["comision"]) == "6.73"
+        assert str(persisted["neto_profesional"]) == "60.52"
 
         event = {
             "event_id": f"marketplace-{uuid4().hex}",
