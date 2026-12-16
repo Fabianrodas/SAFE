@@ -3,6 +3,7 @@
 import json
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from hashlib import sha256
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -11,21 +12,48 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ForbiddenError, NotFoundError, UnprocessableError
 from app.modules.billing.entitlements import enforce_limit, get_entitlements
 from app.modules.simulations.catalog import PUBLISHED_FILTER_SQL
+from app.modules.simulations.contratacion import (
+    TASA_FONDOS_RESERVA,
+    TASA_IECE_SECAP,
+    TASA_PATRONAL,
+    TASA_PERSONAL,
+    TASA_UTILIDADES,
+    EntradaContratacion,
+    calcular_contratacion,
+    region_decimo_cuarto,
+    sumar_meses,
+)
 from app.modules.simulations.formulas import (
     SimulationFormulaError,
     compile_formula,
     evaluate_formula,
 )
 from app.modules.simulations.parameters import (
+    HIRING_ENGINE_FORMULAS,
+    HIRING_REQUIRED_INPUTS,
+    IECE_SECAP_SOURCE,
+    IESS_RATES_SOURCE,
+    LABOR_CODE_SOURCE,
     RESERVE_FORMULA_CODE,
     RESERVE_MONTHS_FORMULA_CODE,
-    RESERVE_RATE,
     RESERVE_SOURCE,
     SBU_FORMULA_CODE,
     get_current_sbu,
     public_parameter,
 )
 
+_WHOLE_INPUTS = frozenset(
+    {
+        "numeroContrataciones",
+        "mesesSimular",
+        "mesesProductividadPlena",
+        "aporteAsumidoEmpresa",
+        "decimosAcumulados",
+        "inicioEnMeses",
+        "mesesTrabajadosAntes",
+        "reparteUtilidades",
+    }
+)
 _MAX_DECIMAL = Decimal("99999999999999.9999")
 _FOUR_PLACES = Decimal("0.0001")
 _DISCLAIMER = (
@@ -130,6 +158,112 @@ def _invalid_input(errors: dict[str, list[str]]) -> UnprocessableError:
     )
 
 
+def _parameter(code: str, name: str, value: Decimal, unit: str, source: str) -> dict[str, object]:
+    return {
+        "codigo": code,
+        "nombre": name,
+        "valor": format(value, "f"),
+        "unidad": unit,
+        "fuente": source,
+        "vigente_desde": None,
+        "vigente_hasta": None,
+    }
+
+
+async def _hiring_calculation(
+    session: AsyncSession,
+    company_id: UUID,
+    inputs: dict[str, Decimal],
+    current_sbu: dict[str, Any],
+) -> tuple[dict[str, Decimal], list[dict[str, object]], dict[str, object]]:
+    """Run the monthly calculation; optional inputs the admin retired use the legal default."""
+    if not inputs.keys() >= HIRING_REQUIRED_INPUTS:
+        raise UnprocessableError(
+            "SIMULATION_FORMULA_INVALID",
+            "El escenario requiere personas, sueldo y duración para calcular la contratación.",
+        )
+
+    def option(code: str, default: int = 0) -> Decimal:
+        return inputs.get(code, Decimal(default))
+
+    company = (
+        (
+            await session.execute(
+                text(
+                    "SELECT provincia,(CURRENT_TIMESTAMP AT TIME ZONE 'America/Guayaquil')::date "
+                    "AS today FROM public.empresa WHERE empresa_id=:id"
+                ),
+                {"id": company_id},
+            )
+        )
+        .mappings()
+        .one()
+    )
+    region, region_estimated = region_decimo_cuarto(company["provincia"])
+    shares_profit = option("reparteUtilidades") == 1
+    result = calcular_contratacion(
+        EntradaContratacion(
+            personas=int(inputs["numeroContrataciones"]),
+            sueldo=inputs["salarioMensual"],
+            meses=int(inputs["mesesSimular"]),
+            sbu=Decimal(str(current_sbu["valor"])),
+            inicio=sumar_meses(company["today"], int(option("inicioEnMeses", 1))),
+            region=region,
+            region_estimada=region_estimated,
+            reclutamiento=option("costoReclutamiento"),
+            otros_beneficios=option("otrosBeneficios"),
+            ingreso_mensual=option("ingresoAdicionalEsperado"),
+            meses_rampa=max(1, int(option("mesesProductividadPlena", 1))),
+            aporte_asumido=option("aporteAsumidoEmpresa") == 1,
+            decimos_acumulados=option("decimosAcumulados") == 1,
+            meses_previos=int(option("mesesTrabajadosAntes")),
+            reparte_utilidades=shares_profit,
+        )
+    )
+    reserve_months = Decimal(result["meses_con_fondos"])
+    values = {code: result[key] for code, key in HIRING_ENGINE_FORMULAS.items()}
+    values[SBU_FORMULA_CODE] = Decimal(str(current_sbu["valor"]))
+    values[RESERVE_FORMULA_CODE] = TASA_FONDOS_RESERVA
+    values[RESERVE_MONTHS_FORMULA_CODE] = reserve_months
+    parameters = [
+        public_parameter(current_sbu),
+        _parameter(
+            "APORTE_PATRONAL_PCT", "Aporte patronal al IESS", TASA_PATRONAL, "%", IESS_RATES_SOURCE
+        ),
+        _parameter(
+            "IECE_SECAP_PCT", "Contribución IECE y SECAP", TASA_IECE_SECAP, "%", IECE_SECAP_SOURCE
+        ),
+        _parameter(
+            "APORTE_PERSONAL_PCT", "Aporte personal al IESS", TASA_PERSONAL, "%", IESS_RATES_SOURCE
+        ),
+        _parameter(
+            RESERVE_FORMULA_CODE,
+            "Tasa legal del fondo de reserva",
+            TASA_FONDOS_RESERVA,
+            "%",
+            RESERVE_SOURCE,
+        ),
+        _parameter(
+            RESERVE_MONTHS_FORMULA_CODE,
+            "Meses con fondo de reserva aplicables",
+            reserve_months,
+            "meses",
+            RESERVE_SOURCE,
+        ),
+    ]
+    if shares_profit:
+        parameters.append(
+            _parameter(
+                "UTILIDADES_PCT",
+                "Participación de los trabajadores en utilidades",
+                TASA_UTILIDADES,
+                "%",
+                LABOR_CODE_SOURCE,
+            )
+        )
+    return values, parameters, result["detalle"]
+
+
 async def create_simulation(
     session: AsyncSession,
     user_id: UUID,
@@ -182,10 +316,9 @@ async def create_simulation(
             "periodo": base_row["periodo"],
             "version": base_row["version"],
         }
-    formula_references: set[str] = set()
     try:
         for result in results:
-            formula_references.update(compile_formula(str(result["formula"])))
+            compile_formula(str(result["formula"]))
     except SimulationFormulaError as exc:
         raise UnprocessableError(
             "SIMULATION_FORMULA_INVALID",
@@ -235,9 +368,7 @@ async def create_simulation(
         ):
             minimum = max(Decimal(str(minimum or 0)), Decimal(str(current_sbu["valor"])))
         maximum = variable["valor_maximo"]
-        if code in {"numeroContrataciones", "mesesSimular", "mesesProductividadPlena"} and (
-            value != value.to_integral_value()
-        ):
+        if code in _WHOLE_INPUTS and value != value.to_integral_value():
             errors[code] = ["whole_number_required"]
             continue
         if (isinstance(minimum, Decimal) and value < minimum) or (
@@ -265,47 +396,12 @@ async def create_simulation(
 
     formula_values = dict(normalized)
     parameter_snapshots: list[dict[str, object]] = []
+    monthly_detail: dict[str, object] | None = None
     if current_sbu is not None:
-        formula_values[SBU_FORMULA_CODE] = Decimal(str(current_sbu["valor"]))
-        parameter_snapshots.append(public_parameter(current_sbu))
-    if RESERVE_FORMULA_CODE in formula_references:
-        simulation_months = normalized.get("mesesSimular")
-        salary = normalized.get("salarioMensual")
-        if simulation_months is None or salary is None:
-            raise UnprocessableError(
-                "SIMULATION_FORMULA_INVALID",
-                "El escenario requiere sueldo y duración para calcular el fondo de reserva.",
-            )
-        if RESERVE_MONTHS_FORMULA_CODE not in formula_references:
-            raise UnprocessableError(
-                "SIMULATION_FORMULA_INVALID",
-                "La fórmula del fondo de reserva debe definir cuántos meses corresponden.",
-            )
-        reserve_months = max(Decimal(0), simulation_months - Decimal(12))
-        formula_values[RESERVE_FORMULA_CODE] = RESERVE_RATE
-        formula_values[RESERVE_MONTHS_FORMULA_CODE] = reserve_months
-        parameter_snapshots.append(
-            {
-                "codigo": RESERVE_FORMULA_CODE,
-                "nombre": "Tasa legal del fondo de reserva",
-                "valor": format(RESERVE_RATE, "f"),
-                "unidad": "%",
-                "fuente": RESERVE_SOURCE,
-                "vigente_desde": None,
-                "vigente_hasta": None,
-            }
+        hiring_values, parameter_snapshots, monthly_detail = await _hiring_calculation(
+            session, company_id, normalized, current_sbu
         )
-        parameter_snapshots.append(
-            {
-                "codigo": RESERVE_MONTHS_FORMULA_CODE,
-                "nombre": "Meses con fondo de reserva aplicables",
-                "valor": format(reserve_months.normalize(), "f"),
-                "unidad": "meses",
-                "fuente": RESERVE_SOURCE,
-                "vigente_desde": None,
-                "vigente_hasta": None,
-            }
-        )
+        formula_values.update(hiring_values)
 
     calculated: list[dict[str, object]] = []
     for result in results:
@@ -349,10 +445,10 @@ async def create_simulation(
                     "INSERT INTO public.simulacion "
                     "(simulacion_id,empresa_id,escenario_id,created_by,escenario_codigo_snapshot,"
                     "escenario_nombre_snapshot,escenario_categoria_snapshot,parametros_snapshot,"
-                    "periodo_base_snapshot,version_base_snapshot) "
+                    "detalle_mensual_snapshot,periodo_base_snapshot,version_base_snapshot) "
                     "VALUES (:id,:company_id,:scenario_id,:user_id,:scenario_code,:scenario_name,"
                     "CAST(:scenario_category AS public.categoria_escenario_enum),"
-                    "CAST(:params AS jsonb),"
+                    "CAST(:params AS jsonb),CAST(:detail AS jsonb),"
                     ":base_period,:base_version) "
                     "RETURNING created_at,completed_at"
                 ),
@@ -365,6 +461,7 @@ async def create_simulation(
                     "scenario_name": scenario["nombre"],
                     "scenario_category": scenario["categoria"],
                     "params": json.dumps(parameter_snapshots),
+                    "detail": json.dumps(monthly_detail) if monthly_detail else None,
                     "base_period": financial_base["periodo"] if financial_base else None,
                     "base_version": financial_base["version"] if financial_base else None,
                 },
@@ -441,6 +538,7 @@ async def create_simulation(
             for item in calculated
         ],
         "parametros_sistema": parameter_snapshots,
+        "detalle_mensual": monthly_detail,
         "base_financiera": financial_base,
         "baseline_comparison_status": "NOT_CONFIGURED",
         "baseline_comparison": None,
@@ -458,7 +556,7 @@ async def get_simulation_detail(
                 text(
                     "SELECT simulacion_id,empresa_id,escenario_id,escenario_codigo_snapshot,"
                     "escenario_nombre_snapshot,escenario_categoria_snapshot::text AS categoria,"
-                    "created_at,completed_at,parametros_snapshot,periodo_base_snapshot,"
+                    "created_at,completed_at,parametros_snapshot,detalle_mensual_snapshot,periodo_base_snapshot,"
                     "version_base_snapshot FROM public.simulacion "
                     "WHERE simulacion_id=:id AND empresa_id=:company_id"
                 ),
@@ -543,6 +641,7 @@ async def get_simulation_detail(
             for row in results
         ],
         "parametros_sistema": run["parametros_snapshot"],
+        "detalle_mensual": run["detalle_mensual_snapshot"],
         "base_financiera": (
             {"periodo": run["periodo_base_snapshot"], "version": run["version_base_snapshot"]}
             if run["periodo_base_snapshot"] is not None

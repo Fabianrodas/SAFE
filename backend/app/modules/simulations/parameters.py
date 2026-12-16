@@ -10,7 +10,23 @@ SBU_CODE = "SIM_SBU_ECUADOR"
 SBU_FORMULA_CODE = "SBU_VIGENTE"
 RESERVE_FORMULA_CODE = "FONDO_RESERVA_PCT"
 RESERVE_MONTHS_FORMULA_CODE = "MESES_FONDO_RESERVA"
-RESERVE_RATE = Decimal("8.33")
+# The hiring results come from the monthly calculation; their formulas are only references.
+HIRING_ENGINE_FORMULAS = {
+    "COSTO_MENSUAL_CALCULADO": "costo_mensual_promedio",
+    "COSTO_TOTAL_CALCULADO": "costo_total",
+    "INGRESO_CALCULADO": "ingreso_total",
+    "IMPACTO_CALCULADO": "impacto_neto",
+}
+HIRING_REQUIRED_INPUTS = frozenset({"numeroContrataciones", "salarioMensual", "mesesSimular"})
+IESS_RATES_SOURCE = "https://www.iess.gob.ec/documents/13718/54965/Tasasdeaportacion.pdf"
+IECE_SECAP_SOURCE = (
+    "https://www.expreso.ec/economia-y-negocios/"
+    "iess-secap-dicen-proyectos-ley-afectaria-afiliados-279777.html"
+)
+LABOR_CODE_SOURCE = (
+    "https://www.ecuadorencifras.gob.ec/LOTAIP/2017/DIJU/diciembre/"
+    "LA2_OCT_DIJU_CODIGO%20TRABAJO.pdf"
+)
 RESERVE_SOURCE = (
     "https://www.iess.gob.ec/es/sala-de-prensa/-/asset_publisher/4DHq/content/"
     "trabajadores-del-sector-publico-y-privado-tienen-derecho-a-fondo-de-reserva/10174"

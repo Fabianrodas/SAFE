@@ -6326,6 +6326,21 @@ export interface components {
             /** Plan Code */
             plan_code: string;
         };
+        /** ColaboradorContratacion */
+        ColaboradorContratacion: {
+            /** Decimos Mensuales */
+            decimos_mensuales: string;
+            /** Descuento Iess */
+            descuento_iess: string;
+            /** Fondos Reserva */
+            fondos_reserva: string;
+            /** Recibe Al Inicio */
+            recibe_al_inicio: string;
+            /** Recibe Con Fondos */
+            recibe_con_fondos: string;
+            /** Sueldo */
+            sueldo: string;
+        };
         /** CollaboratorDashboardMetric */
         CollaboratorDashboardMetric: {
             /**
@@ -7545,6 +7560,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            detalle_mensual: components["schemas"]["DetalleContratacion"] | null;
             /** Disclaimer */
             disclaimer: string;
             /** Empresa Id */
@@ -7725,6 +7741,15 @@ export interface components {
              */
             verificacion_externa: false;
         };
+        /** ConceptoPago */
+        ConceptoPago: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Valor */
+            valor: string;
+        };
         /** ConfirmedFinancialRecordResponse */
         ConfirmedFinancialRecordResponse: {
             /** Balance Cuadrado */
@@ -7839,6 +7864,45 @@ export interface components {
             nota_resolucion: string | null;
             /** Resuelto En */
             resuelto_en: string | null;
+        };
+        /** DetalleContratacion */
+        DetalleContratacion: {
+            /** Aporte Asumido */
+            aporte_asumido: boolean;
+            /** Calendario */
+            calendario: components["schemas"]["MesContratacion"][];
+            colaborador: components["schemas"]["ColaboradorContratacion"];
+            /** Decimos Acumulados */
+            decimos_acumulados: boolean;
+            /**
+             * Inicio
+             * Format: date
+             */
+            inicio: string;
+            /** Mes Inicio Fondos */
+            mes_inicio_fondos: number;
+            /** Mes Recuperacion */
+            mes_recuperacion: number | null;
+            /** Queda Por Pagar */
+            queda_por_pagar: string;
+            /**
+             * Region
+             * @enum {string}
+             */
+            region: "COSTA" | "SIERRA";
+            /** Region Estimada */
+            region_estimada: boolean;
+            /** Rubros */
+            rubros: components["schemas"]["RubroContratacion"][];
+            /** Total */
+            total: string;
+            /** Total Por Anio */
+            total_por_anio: string[];
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
         };
         /** DiagnosticCoverage */
         DiagnosticCoverage: {
@@ -9184,6 +9248,24 @@ export interface components {
         MeResponse: {
             user: components["schemas"]["SessionUserResponse"];
         };
+        /** MesContratacion */
+        MesContratacion: {
+            /** Conceptos */
+            conceptos: components["schemas"]["ConceptoPago"][];
+            /** Costo */
+            costo: string;
+            /** Ingreso */
+            ingreso: string;
+            /** Mes */
+            mes: number;
+            /** Pago */
+            pago: string;
+            /**
+             * Periodo
+             * Format: date
+             */
+            periodo: string;
+        };
         /** MfaCodeRequest */
         MfaCodeRequest: {
             /** Code */
@@ -9675,6 +9757,17 @@ export interface components {
              */
             token: string;
         };
+        /** RubroContratacion */
+        RubroContratacion: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Por Anio */
+            por_anio: string[];
+            /** Total */
+            total: string;
+        };
         /** RucFormatValidationRequest */
         RucFormatValidationRequest: {
             /** Ruc */
@@ -9919,6 +10012,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            detalle_mensual: components["schemas"]["DetalleContratacion"] | null;
             /** Disclaimer */
             disclaimer: string;
             /**

@@ -9710,6 +9710,45 @@
         "title": "CheckoutRequest",
         "type": "object"
       },
+      "ColaboradorContratacion": {
+        "additionalProperties": false,
+        "properties": {
+          "decimos_mensuales": {
+            "title": "Decimos Mensuales",
+            "type": "string"
+          },
+          "descuento_iess": {
+            "title": "Descuento Iess",
+            "type": "string"
+          },
+          "fondos_reserva": {
+            "title": "Fondos Reserva",
+            "type": "string"
+          },
+          "recibe_al_inicio": {
+            "title": "Recibe Al Inicio",
+            "type": "string"
+          },
+          "recibe_con_fondos": {
+            "title": "Recibe Con Fondos",
+            "type": "string"
+          },
+          "sueldo": {
+            "title": "Sueldo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sueldo",
+          "descuento_iess",
+          "decimos_mensuales",
+          "fondos_reserva",
+          "recibe_al_inicio",
+          "recibe_con_fondos"
+        ],
+        "title": "ColaboradorContratacion",
+        "type": "object"
+      },
       "CollaboratorDashboardMetric": {
         "properties": {
           "clave": {
@@ -13558,6 +13597,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "detalle_mensual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetalleContratacion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "disclaimer": {
             "title": "Disclaimer",
             "type": "string"
@@ -13610,6 +13659,7 @@
           "created_at",
           "completed_at",
           "parametros_sistema",
+          "detalle_mensual",
           "base_financiera",
           "inputs",
           "results",
@@ -14127,6 +14177,30 @@
         "title": "CompleteObligationResponse",
         "type": "object"
       },
+      "ConceptoPago": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "valor"
+        ],
+        "title": "ConceptoPago",
+        "type": "object"
+      },
       "ConfirmedFinancialRecordResponse": {
         "properties": {
           "balance_cuadrado": {
@@ -14432,6 +14506,106 @@
           "nota_resolucion"
         ],
         "title": "DeletionRequestView",
+        "type": "object"
+      },
+      "DetalleContratacion": {
+        "additionalProperties": false,
+        "properties": {
+          "aporte_asumido": {
+            "title": "Aporte Asumido",
+            "type": "boolean"
+          },
+          "calendario": {
+            "items": {
+              "$ref": "#/components/schemas/MesContratacion"
+            },
+            "title": "Calendario",
+            "type": "array"
+          },
+          "colaborador": {
+            "$ref": "#/components/schemas/ColaboradorContratacion"
+          },
+          "decimos_acumulados": {
+            "title": "Decimos Acumulados",
+            "type": "boolean"
+          },
+          "inicio": {
+            "format": "date",
+            "title": "Inicio",
+            "type": "string"
+          },
+          "mes_inicio_fondos": {
+            "title": "Mes Inicio Fondos",
+            "type": "integer"
+          },
+          "mes_recuperacion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mes Recuperacion"
+          },
+          "queda_por_pagar": {
+            "title": "Queda Por Pagar",
+            "type": "string"
+          },
+          "region": {
+            "enum": [
+              "COSTA",
+              "SIERRA"
+            ],
+            "title": "Region",
+            "type": "string"
+          },
+          "region_estimada": {
+            "title": "Region Estimada",
+            "type": "boolean"
+          },
+          "rubros": {
+            "items": {
+              "$ref": "#/components/schemas/RubroContratacion"
+            },
+            "title": "Rubros",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          },
+          "total_por_anio": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Total Por Anio",
+            "type": "array"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "inicio",
+          "region",
+          "region_estimada",
+          "aporte_asumido",
+          "decimos_acumulados",
+          "mes_inicio_fondos",
+          "mes_recuperacion",
+          "total",
+          "total_por_anio",
+          "queda_por_pagar",
+          "rubros",
+          "calendario",
+          "colaborador"
+        ],
+        "title": "DetalleContratacion",
         "type": "object"
       },
       "DiagnosticCoverage": {
@@ -18099,6 +18273,49 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "MesContratacion": {
+        "additionalProperties": false,
+        "properties": {
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoPago"
+            },
+            "title": "Conceptos",
+            "type": "array"
+          },
+          "costo": {
+            "title": "Costo",
+            "type": "string"
+          },
+          "ingreso": {
+            "title": "Ingreso",
+            "type": "string"
+          },
+          "mes": {
+            "title": "Mes",
+            "type": "integer"
+          },
+          "pago": {
+            "title": "Pago",
+            "type": "string"
+          },
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mes",
+          "periodo",
+          "ingreso",
+          "costo",
+          "pago",
+          "conceptos"
+        ],
+        "title": "MesContratacion",
+        "type": "object"
+      },
       "MfaCodeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -19355,6 +19572,38 @@
         "title": "ResetPasswordRequest",
         "type": "object"
       },
+      "RubroContratacion": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "por_anio": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Por Anio",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nombre",
+          "por_anio",
+          "total"
+        ],
+        "title": "RubroContratacion",
+        "type": "object"
+      },
       "RucFormatValidationRequest": {
         "additionalProperties": false,
         "properties": {
@@ -20061,6 +20310,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "detalle_mensual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetalleContratacion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "disclaimer": {
             "title": "Disclaimer",
             "type": "string"
@@ -20118,6 +20377,7 @@
           "inputs",
           "results",
           "parametros_sistema",
+          "detalle_mensual",
           "base_financiera",
           "baseline_comparison_status",
           "baseline_comparison",

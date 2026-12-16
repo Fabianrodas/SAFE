@@ -21,6 +21,8 @@ from app.modules.admin.simulation_catalog_schemas import (
 from app.modules.simulations.catalog import PUBLISHED_FILTER_SQL
 from app.modules.simulations.formulas import SimulationFormulaError, compile_formula
 from app.modules.simulations.parameters import (
+    HIRING_ENGINE_FORMULAS,
+    HIRING_REQUIRED_INPUTS,
     RESERVE_FORMULA_CODE,
     RESERVE_MONTHS_FORMULA_CODE,
     SBU_FORMULA_CODE,
@@ -194,13 +196,23 @@ async def _references_are_supported(
             SBU_FORMULA_CODE,
             RESERVE_FORMULA_CODE,
             RESERVE_MONTHS_FORMULA_CODE,
+            *HIRING_ENGINE_FORMULAS,
         }
+        if references & set(HIRING_ENGINE_FORMULAS) and not required >= HIRING_REQUIRED_INPUTS:
+            return False
         reserve_refs = {RESERVE_FORMULA_CODE, RESERVE_MONTHS_FORMULA_CODE}
         if references & reserve_refs and not reserve_refs <= references:
             return False
         if references & reserve_refs and not {"salarioMensual", "mesesSimular"} <= required:
             return False
-        if SBU_FORMULA_CODE in references and await get_current_sbu(session) is None:
+        if (
+            references
+            & {
+                SBU_FORMULA_CODE,
+                *HIRING_ENGINE_FORMULAS,
+            }
+            and await get_current_sbu(session) is None
+        ):
             return False
     return references <= required | supported_system
 
@@ -575,6 +587,11 @@ async def _update(
             )
 
     if kind == "result":
+        if before["formula"] in HIRING_ENGINE_FORMULAS and values["formula"] != before["formula"]:
+            raise ConflictError(
+                "ADMIN_SIMULATION_FORMULA_RESERVED",
+                "Este resultado se calcula mes a mes en SAFE y su fórmula no se puede cambiar.",
+            )
         await _ensure_code_available(
             session, kind, values["codigo"], scenario_id, exclude_id=record_id
         )

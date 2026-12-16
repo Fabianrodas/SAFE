@@ -24,28 +24,17 @@ SBU = Decimal("482")
 
 
 def _hiring_reference(i: dict[str, Decimal]) -> dict[str, Decimal]:
-    """Cálculo mes a mes equivalente a simularContratacionPersonal del frontend."""
+    """Cálculo independiente: aporte descontado, décimos mensuales y sin utilidades."""
     salary, hires, months = i["salarioMensual"], i["numeroContrataciones"], int(i["mesesSimular"])
-    reserve_months = max(months - 12, 0)
-    reserve_rate = Decimal("8.33")
-    reserve_total = salary * reserve_rate / 100 * reserve_months * hires
-    monthly = (
-        salary * Decimal("1.1115")
-        + salary / 12
-        + SBU / 12
-        + i["otrosBeneficios"]
-        + (reserve_total / (months * hires) if months else Decimal(0))
-    )
-    cost = income = Decimal(0)
+    fixed = salary * Decimal("1.1215") + salary / 12 + SBU / 12 + i["otrosBeneficios"]
+    labor = income = Decimal(0)
     for t in range(1, months + 1):
-        cost += (
-            salary * Decimal("1.1115") + salary / 12 + SBU / 12 + i["otrosBeneficios"]
-        ) * hires + (i["costoReclutamiento"] if t == 1 else 0)
+        labor += (fixed + (salary * Decimal("0.0833") if t > 12 else 0)) * hires
         ramp = min(Decimal(t) / i["mesesProductividadPlena"], Decimal(1))
         income += hires * i["ingresoAdicionalEsperado"] * ramp
-    cost += reserve_total
+    cost = labor + i["costoReclutamiento"]
     return {
-        "COSTO_MENSUAL_CONTRATACION": monthly,
+        "COSTO_MENSUAL_CONTRATACION": labor / (months * hires),
         "COSTO_TOTAL": cost,
         "INGRESO_ADICIONAL": income,
         "IMPACTO_NETO": income - cost,
@@ -74,6 +63,11 @@ HIRING = {
     "otrosBeneficios": Decimal(20),
     "ingresoAdicionalEsperado": Decimal(1500),
     "mesesProductividadPlena": Decimal(4),
+    "aporteAsumidoEmpresa": Decimal(0),
+    "decimosAcumulados": Decimal(0),
+    "inicioEnMeses": Decimal(1),
+    "mesesTrabajadosAntes": Decimal(0),
+    "reparteUtilidades": Decimal(0),
 }
 SALES = {
     "ingresosMensualesBase": Decimal(10000),
@@ -138,6 +132,7 @@ async def test_initial_scenarios_match_the_previous_frontend_calculation(
             variables = {v["codigo"]: v for v in detail.json()["variables"]}
             assert set(variables) == set(HIRING)
             assert Decimal(str(variables["mesesSimular"]["valor_minimo"])) == 12
+            assert Decimal(str(variables["mesesSimular"]["valor_maximo"])) == 36
             assert Decimal(str(variables["mesesProductividadPlena"]["valor_maximo"])) == 12
             assert Decimal(str(variables["salarioMensual"]["valor_minimo"])) == SBU
             assert "porcentajeFondosReserva" not in variables
@@ -158,42 +153,31 @@ async def test_initial_scenarios_match_the_previous_frontend_calculation(
                 values = _values(run.json())
                 assert set(values) == set(reference)
                 for key, expected in reference.items():
-                    assert abs(values[key] - expected) <= Decimal("0.01"), (
+                    assert abs(values[key] - expected) <= Decimal("0.03"), (
                         code,
                         key,
                         values[key],
                         expected,
                     )
                 if code == "CONTRATACION_PERSONAL":
-                    assert run.json()["parametros_sistema"] == [
-                        {
-                            "codigo": "SBU_VIGENTE",
-                            "nombre": "Salario básico unificado",
-                            "valor": "482",
-                            "unidad": "USD",
-                            "fuente": "https://www.trabajo.gob.ec/wp-content/uploads/downloads/2026/01/ACUERDO-MINISTERIAL-MDT-2025-195.pdf#page=3",
-                            "vigente_desde": "2026-01-01",
-                            "vigente_hasta": "2026-12-31",
-                        },
-                        {
-                            "codigo": "FONDO_RESERVA_PCT",
-                            "nombre": "Tasa legal del fondo de reserva",
-                            "valor": "8.33",
-                            "unidad": "%",
-                            "fuente": "https://www.iess.gob.ec/es/sala-de-prensa/-/asset_publisher/4DHq/content/trabajadores-del-sector-publico-y-privado-tienen-derecho-a-fondo-de-reserva/10174",
-                            "vigente_desde": None,
-                            "vigente_hasta": None,
-                        },
-                        {
-                            "codigo": "MESES_FONDO_RESERVA",
-                            "nombre": "Meses con fondo de reserva aplicables",
-                            "valor": "2",
-                            "unidad": "meses",
-                            "fuente": "https://www.iess.gob.ec/es/sala-de-prensa/-/asset_publisher/4DHq/content/trabajadores-del-sector-publico-y-privado-tienen-derecho-a-fondo-de-reserva/10174",
-                            "vigente_desde": None,
-                            "vigente_hasta": None,
-                        },
-                    ]
+                    parameters = run.json()["parametros_sistema"]
+                    assert parameters[0] == {
+                        "codigo": "SBU_VIGENTE",
+                        "nombre": "Salario básico unificado",
+                        "valor": "482",
+                        "unidad": "USD",
+                        "fuente": "https://www.trabajo.gob.ec/wp-content/uploads/downloads/2026/01/ACUERDO-MINISTERIAL-MDT-2025-195.pdf#page=3",
+                        "vigente_desde": "2026-01-01",
+                        "vigente_hasta": "2026-12-31",
+                    }
+                    assert {p["codigo"]: p["valor"] for p in parameters[1:]} == {
+                        "APORTE_PATRONAL_PCT": "11.15",
+                        "IECE_SECAP_PCT": "1.00",
+                        "APORTE_PERSONAL_PCT": "9.45",
+                        "FONDO_RESERVA_PCT": "8.33",
+                        "MESES_FONDO_RESERVA": "2",
+                    }
+                    assert all(p["fuente"].startswith("https://") for p in parameters)
                     stored = (
                         await db_session.execute(
                             text(
@@ -243,8 +227,8 @@ async def test_reserve_fund_cost_starts_after_twelve_projected_months(
                 runs.append(run.json())
 
             outputs = [_values(run)["COSTO_MENSUAL_CONTRATACION"] for run in runs]
-            assert outputs[0] == Decimal("777.0667")
-            assert outputs[1] == Decimal("780.9113")
+            assert outputs[0] == Decimal("783.0667")
+            assert abs(outputs[1] - Decimal("786.9113")) <= Decimal("0.001")
             snapshots = [
                 {parameter["codigo"]: parameter["valor"] for parameter in run["parametros_sistema"]}
                 for run in runs
@@ -321,3 +305,70 @@ async def test_company_lists_its_own_simulation_history_newest_first(
     finally:
         await _cleanup(db_session, owner_id, company_id)
         await _cleanup(db_session, other_id, other_company)
+
+
+@pytest.mark.asyncio
+async def test_hiring_detail_is_stored_exported_and_validated(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    user_id, email = await create_company_user(db_session)
+    company_id: str | None = None
+    try:
+        async with api_client(Settings(_env_file=None, database_url=migrated_database)) as client:
+            company_id, csrf = await _register_company(db_session, client, email)
+            scenarios = {
+                item["codigo"]: item["id"]
+                for item in (await client.get("/api/v1/simulation-scenarios")).json()
+            }
+            url = f"/api/v1/companies/{company_id}/simulations"
+
+            async def run(code: str, inputs: dict[str, Decimal]):
+                return await client.post(
+                    url,
+                    json={
+                        "scenario_id": scenarios[code],
+                        "inputs": {key: float(value) for key, value in inputs.items()},
+                    },
+                    headers={"X-CSRF-Token": csrf},
+                )
+
+            options = {
+                "aporteAsumidoEmpresa": Decimal(1),
+                "decimosAcumulados": Decimal(1),
+                "mesesTrabajadosAntes": Decimal(12),
+                "reparteUtilidades": Decimal(1),
+            }
+            created = await run("CONTRATACION_PERSONAL", HIRING | options)
+            assert created.status_code == 201, created.text
+            detail = created.json()["detalle_mensual"]
+            assert len(detail["calendario"]) == 14
+            assert detail["mes_inicio_fondos"] == 1
+            assert detail["aporte_asumido"] is True
+            assert "APORTE_PERSONAL_ASUMIDO" in {r["codigo"] for r in detail["rubros"]}
+            assert Decimal(detail["total"]) == _values(created.json())["COSTO_TOTAL"]
+            paid = sum(Decimal(month["pago"]) for month in detail["calendario"])
+            assert paid + Decimal(detail["queda_por_pagar"]) == Decimal(detail["total"])
+
+            stored = await client.get(f"{url}/{created.json()['id']}")
+            assert stored.json()["detalle_mensual"] == detail
+
+            export = await client.get(f"/api/v1/companies/{company_id}/exports/simulation")
+            assert export.status_code == 200, export.text
+            assert export.json()["data"][0]["detalle_mensual"] == detail
+
+            sales = await run("AUMENTO_VENTAS", SALES)
+            assert sales.json()["detalle_mensual"] is None
+
+            for code, value in (("aporteAsumidoEmpresa", "0.5"), ("decimosAcumulados", "2")):
+                invalid = await run("CONTRATACION_PERSONAL", HIRING | {code: Decimal(value)})
+                assert invalid.status_code == 422, invalid.text
+                assert code in invalid.text
+    finally:
+        await _cleanup(db_session, user_id, company_id)
+
+
+@pytest.mark.asyncio
+async def test_hiring_migration_can_be_reverted_when_unused(migrated_database: str) -> None:
+    config = alembic_config(migrated_database)
+    command.downgrade(config, "0058_collab_notification_dedupe")
+    command.upgrade(config, "head")

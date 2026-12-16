@@ -12,6 +12,7 @@ from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.identity.sessions import AuthenticatedSession
+from app.modules.simulations.contratacion_schemas import DetalleContratacion
 from app.modules.simulations.execution import (
     create_simulation,
     get_simulation_detail,
@@ -109,6 +110,7 @@ class SimulationResponse(BaseModel):
     inputs: list[SimulationInputSnapshot]
     results: list[SimulationResultSnapshot]
     parametros_sistema: list[SimulationSystemParameterSnapshot]
+    detalle_mensual: DetalleContratacion | None
     base_financiera: SimulationFinancialBase | None
     baseline_comparison_status: Literal["NOT_CONFIGURED"]
     baseline_comparison: None

@@ -177,6 +177,7 @@ KEEP_TABLES = (
     "resultado_escenario",
     "rol",
     "rol_permiso",
+    "hiring_detail_migration_backup",
     "simulation_parameters_migration_backup",
     "tipo_contribuyente",
     "variable_escenario",

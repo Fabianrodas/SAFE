@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 from app.modules.finance.schemas import CompanyDiagnosticResponse
+from app.modules.simulations.contratacion_schemas import DetalleContratacion
 
 
 class _ClosedExport(BaseModel):
@@ -120,6 +121,7 @@ class CompanySimulationExport(_ClosedExport):
     created_at: datetime
     completed_at: datetime
     parametros_sistema: list[CompanySimulationParameterExport]
+    detalle_mensual: DetalleContratacion | None
     base_financiera: CompanySimulationBaseExport | None
     inputs: list[CompanySimulationInputExport]
     results: list[CompanySimulationResultExport]

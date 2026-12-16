@@ -38,7 +38,8 @@ _FINANCIAL_RECORDS = text(
 _SIMULATIONS = text(
     "SELECT simulacion_id,empresa_id,escenario_id,escenario_codigo_snapshot AS codigo,"
     "escenario_nombre_snapshot AS nombre,escenario_categoria_snapshot::text AS categoria,"
-    "created_at,completed_at,parametros_snapshot,periodo_base_snapshot,version_base_snapshot "
+    "created_at,completed_at,parametros_snapshot,detalle_mensual_snapshot,"
+    "periodo_base_snapshot,version_base_snapshot "
     "FROM public.simulacion WHERE empresa_id=:company_id "
     "ORDER BY created_at DESC,simulacion_id DESC LIMIT :limit"
 )
@@ -194,6 +195,7 @@ async def _simulation_data(
             "created_at": row["created_at"].isoformat(),
             "completed_at": row["completed_at"].isoformat(),
             "parametros_sistema": row["parametros_snapshot"],
+            "detalle_mensual": row["detalle_mensual_snapshot"],
             "base_financiera": (
                 {
                     "periodo": row["periodo_base_snapshot"].isoformat(),

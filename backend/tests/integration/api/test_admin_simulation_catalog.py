@@ -323,3 +323,46 @@ async def test_admin_can_manage_draft_and_publish_only_valid_scenarios(
     finally:
         await _cleanup_scenario(db_session, code)
         await cleanup_user(db_session, admin_id)
+
+
+@pytest.mark.asyncio
+async def test_admin_cannot_replace_the_monthly_hiring_formula(
+    migrated_database: str, db_session: AsyncSession
+) -> None:
+    admin_id, email, secret, settings = await _admin_context(migrated_database, db_session)
+    row = (
+        (
+            await db_session.execute(
+                text(
+                    "SELECT result.* FROM public.resultado_escenario result "
+                    "JOIN public.escenario_simulacion scenario USING (escenario_id) "
+                    "WHERE scenario.codigo='CONTRATACION_PERSONAL' AND result.codigo='COSTO_TOTAL'"
+                )
+            )
+        )
+        .mappings()
+        .one()
+    )
+    payload = {
+        "escenario_id": str(row["escenario_id"]),
+        "codigo": row["codigo"],
+        "nombre": row["nombre"],
+        "descripcion": row["descripcion"],
+        "formula": "salarioMensual * mesesSimular",
+        "tipo_resultado": row["tipo_resultado"],
+        "unidad": row["unidad"],
+        "orden_visualizacion": row["orden_visualizacion"],
+        "activo": True,
+    }
+    try:
+        async with api_client(settings) as admin:
+            csrf = await _login_admin(admin, email, secret)
+            rejected = await admin.put(
+                f"{_CATALOG}/results/{row['resultado_escenario_id']}",
+                json=payload,
+                headers={"X-CSRF-Token": csrf},
+            )
+        assert rejected.status_code == 409, rejected.text
+        assert rejected.json()["error"]["code"] == "ADMIN_SIMULATION_FORMULA_RESERVED"
+    finally:
+        await cleanup_user(db_session, admin_id)
