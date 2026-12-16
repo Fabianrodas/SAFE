@@ -22,6 +22,7 @@ import type { RegistroFinanciero } from '@/portal/types'
 import { ResultadosSimulacion } from './ResultadosSimulacion'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_SIMULADOR } from './ayudas-campos'
+import { opcionesDe } from './opciones'
 import { ultimoRegistroVigente, valoresIniciales } from './sugerencias'
 
 const ESCENARIO_ICON: Record<string, typeof TrendingUp> = {
@@ -188,7 +189,7 @@ function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalDat
     try {
       const detalle = await getSimulationScenario(resumen.id)
       setEscenario(detalle)
-      setValores(valoresIniciales(detalle, registroBase))
+      setValores(valoresIniciales(detalle, registroBase, empresaActiva.fiscal?.obligadoContabilidad === 'Sí'))
       setBaseUsadaId(
         registroBase && detalle.variables.some((variable) => (
           variable.codigo === 'ingresosMensualesBase' || variable.codigo === 'pctCostoVariable'
@@ -466,7 +467,9 @@ function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalDat
                   </p>
                 ) : null}
                 <div className="mt-4 grid grid-cols-1 gap-4.5 sm:grid-cols-2">
-                  {escenario.variables.map((v) => (
+                  {escenario.variables.map((v) => {
+                    const opciones = opcionesDe(v.codigo)
+                    return (
                     <div key={v.codigo} className="min-w-0">
                       <div className="mb-1.5 flex items-center gap-1.5">
                         <label htmlFor={`sim-${v.codigo}`} className="block text-[12.5px] font-semibold text-ink-700">
@@ -475,6 +478,18 @@ function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalDat
                         <AyudaInfo tema={v.nombre} texto={v.descripcion || AYUDA_SIMULADOR.variables[v.codigo] || AYUDA_SIMULADOR.variables.variableGenerica} />
                       </div>
                       <div className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-line bg-card px-3">
+                        {opciones ? (
+                          <select
+                            id={`sim-${v.codigo}`}
+                            value={valores[v.codigo] ?? ''}
+                            disabled={isReadOnlyTour}
+                            aria-invalid={Boolean(erroresCampo[v.codigo])}
+                            onChange={(event) => setValores((actual) => ({ ...actual, [v.codigo]: event.target.value }))}
+                            className="min-h-11 min-w-0 flex-1 bg-transparent text-[14px] text-ink-900 focus:outline-none"
+                          >
+                            {opciones.map((opcion) => <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>)}
+                          </select>
+                        ) : (
                         <input
                           id={`sim-${v.codigo}`}
                           type="number"
@@ -487,12 +502,14 @@ function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalDat
                           onChange={(event) => setValores((actual) => ({ ...actual, [v.codigo]: event.target.value }))}
                           className="min-w-0 flex-1 bg-transparent text-[14px] focus:outline-none"
                         />
-                        {v.unidad && <span className="shrink-0 text-[12px] text-ink-500">{v.unidad}</span>}
+                        )}
+                        {!opciones && v.unidad && <span className="shrink-0 text-[12px] text-ink-500">{v.unidad}</span>}
                       </div>
                       {erroresCampo[v.codigo] && <p className="mt-1.5 text-[11.5px] text-red-700">{erroresCampo[v.codigo]}</p>}
                       {v.descripcion && <p className="mt-1.5 text-[11.5px] text-ink-500">{v.descripcion}</p>}
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
                 {errorAccion && <p role="alert" className="mt-4 text-sm text-red-700">{errorAccion}</p>}
                 <div className="mt-5 flex flex-wrap justify-end gap-2.5 border-t border-line/70 pt-4">

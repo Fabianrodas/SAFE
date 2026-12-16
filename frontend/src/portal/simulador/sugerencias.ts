@@ -14,6 +14,10 @@ const SUGERENCIAS: Record<string, Record<string, number>> = {
     otrosBeneficios: 0,
     ingresoAdicionalEsperado: 0,
     mesesProductividadPlena: 3,
+    aporteAsumidoEmpresa: 0,
+    decimosAcumulados: 0,
+    inicioEnMeses: 1,
+    mesesTrabajadosAntes: 0,
   },
   AUMENTO_VENTAS: {
     incrementoPct: 5,
@@ -33,8 +37,10 @@ export function ultimoRegistroVigente(registros: RegistroFinanciero[]): Registro
 export function valoresIniciales(
   escenario: SimulationScenarioDetail,
   registroBase: RegistroFinanciero | undefined,
+  llevaContabilidad = false,
 ): Record<string, string> {
   const sugeridos: Record<string, number> = { ...(SUGERENCIAS[escenario.codigo] ?? {}) }
+  if (escenario.codigo === 'CONTRATACION_PERSONAL') sugeridos.reparteUtilidades = llevaContabilidad ? 1 : 0
   if (registroBase && Number.isFinite(registroBase.ingresosOperacionales) && registroBase.ingresosOperacionales >= 0) {
     sugeridos.ingresosMensualesBase = registroBase.ingresosOperacionales
     sugeridos.pctCostoVariable = registroBase.ingresosOperacionales === 0

@@ -7,6 +7,9 @@ import { formatMesLargo } from '@/portal/viz/format'
 import { cn } from '@/lib/utils'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AYUDA_SIMULADOR } from './ayudas-campos'
+import { CalendarioPagos } from './CalendarioPagos'
+import { DesgloseRubros, PagoColaborador } from './DesgloseRubros'
+import { etiquetaGuardada } from './opciones'
 import { ResultadosBarras } from './ResultadosBarras'
 
 type Resultado = CompanySimulation['results'][number]
@@ -93,6 +96,8 @@ export function ResultadosSimulacion({
   const proporcion = proporcionCosto(simulacion.results)
   const Tendencia = negativo ? TrendingDown : TrendingUp
   const meses = mesesSimulados(simulacion.inputs)
+  const detalle = simulacion.detalle_mensual
+  const recuperacion = detalle?.calendario.find((m) => m.mes === detalle.mes_recuperacion)
   const valorAnimado = useConteo(valorPrincipal)
 
   // Lectura en palabras cuando no hay ingreso con qué comparar (p. ej. contratar personal).
@@ -188,7 +193,23 @@ export function ResultadosSimulacion({
           </Card>
         )}
 
-        {meses && (
+        {meses && detalle ? (
+          <Card className="flex flex-col justify-center gap-3 border-navy-600 bg-navy-600 p-6 text-white lg:col-span-2">
+            <div className="flex items-center gap-2 text-white/80">
+              <CalendarRange className="size-4" aria-hidden />
+              <p className="text-sm font-semibold">¿Cuándo se recupera?</p>
+              <AyudaInfo tema="¿Cuándo se recupera?" texto={AYUDA_SIMULADOR.recuperacion} />
+            </div>
+            <p className={cn('font-display font-bold leading-none tracking-tight', recuperacion ? 'text-[44px]' : 'text-[28px]')}>
+              {recuperacion ? `Mes ${recuperacion.mes}` : 'No se recupera'}
+            </p>
+            <p className="text-[13px] text-white/75">
+              {recuperacion
+                ? `Desde ${formatMesLargo(recuperacion.periodo)}, el ingreso adicional cubre lo que cuesta contratar.`
+                : `En los ${meses} meses simulados, el ingreso adicional no alcanza a cubrir el costo.`}
+            </p>
+          </Card>
+        ) : meses && (
           <Card className={cn('relative flex flex-col justify-center gap-3 overflow-hidden border-navy-600 bg-navy-600 p-6 text-white', principal ? 'lg:col-span-2' : 'lg:col-span-5')}>
             <div className="flex items-center gap-2 text-white/80">
               <CalendarRange className="size-4" aria-hidden />
@@ -203,6 +224,14 @@ export function ResultadosSimulacion({
         )}
       </div>
 
+      {detalle && (
+        <>
+          <DesgloseRubros detalle={detalle} />
+          <CalendarioPagos detalle={detalle} />
+          <PagoColaborador detalle={detalle} />
+        </>
+      )}
+
       <ResultadosBarras simulacion={simulacion} />
 
       {simulacion.parametros_sistema.length > 0 ? (
@@ -215,7 +244,7 @@ export function ResultadosSimulacion({
                   <p className="text-sm font-semibold text-ink-900">{parametro.nombre}</p>
                   <p className="text-xs text-ink-500">
                     {parametro.codigo === 'MESES_FONDO_RESERVA'
-                      ? 'Se aplica después de los primeros 12 meses de trabajo.'
+                      ? 'Se aplica al cumplir 12 meses de trabajo en tu empresa.'
                       : parametro.codigo === 'FONDO_RESERVA_PCT'
                         ? 'Tasa legal usada para los meses que corresponden.'
                         : parametro.vigente_desde
@@ -231,7 +260,7 @@ export function ResultadosSimulacion({
                       : `${Number(parametro.valor).toFixed(2)}${parametro.unidad ?? ''}`}
                 </span>
                 <a href={parametro.fuente} target="_blank" rel="noreferrer" className="text-xs font-semibold text-navy-700 underline">
-                  Ver fuente oficial
+                  Ver fuente
                 </a>
               </li>
             ))}
@@ -293,8 +322,8 @@ export function ResultadosSimulacion({
               <div key={i.id} className="flex flex-col gap-1 border-l-2 border-line pl-3">
                 <dt className="text-[13px] leading-snug text-ink-500">{i.nombre}</dt>
                 <dd className="num text-xl font-semibold text-ink-900">
-                  {formatearValor(i.value, i.tipo_dato)}
-                  {i.tipo_dato === 'NUMERO' && i.unidad ? (
+                  {etiquetaGuardada(i.codigo, i.value, simulacion) ?? formatearValor(i.value, i.tipo_dato)}
+                  {i.tipo_dato === 'NUMERO' && i.unidad && i.codigo !== 'inicioEnMeses' ? (
                     <>{' '}<span className="text-sm font-medium text-ink-500">{i.unidad}</span></>
                   ) : null}
                 </dd>

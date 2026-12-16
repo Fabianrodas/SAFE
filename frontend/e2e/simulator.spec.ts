@@ -31,10 +31,12 @@ test('la empresa ejecuta una simulación real, la ve en el historial y abre su d
   await page.getByRole('spinbutton', { name: 'Número de contrataciones' }).fill('2')
   await page.getByRole('spinbutton', { name: 'Ingreso adicional mensual esperado por contratación' }).fill('1500')
 
+  await page.getByRole('combobox', { name: /Aporte personal al IESS/ }).selectOption({ label: 'Lo asume la empresa' })
+
   // Fuera de rango: lo frena la UI antes de llamar al servidor.
   await page.getByRole('spinbutton', { name: 'Meses a simular' }).fill('6')
   await page.getByRole('button', { name: 'Ejecutar simulación' }).click()
-  await expect(page.getByText('Debe estar entre 12 y 24.')).toBeVisible()
+  await expect(page.getByText('Debe estar entre 12 y 36.')).toBeVisible()
   await page.getByRole('spinbutton', { name: 'Meses a simular' }).fill('12')
 
   const run = page.waitForResponse(
@@ -43,10 +45,13 @@ test('la empresa ejecuta una simulación real, la ve en el historial y abre su d
   await page.getByRole('button', { name: 'Ejecutar simulación' }).click()
   expect((await run).status()).toBe(201)
   await expect(page.getByText('Impacto neto en utilidad').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Desglose por rubros' })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Aporte personal que asume la empresa' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dinero que necesitas cada mes' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Cómo se calcula' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Parámetros vigentes usados' })).toBeVisible()
   await expect(page.getByText('Meses con fondo de reserva aplicables')).toBeVisible()
-  await expect(page.getByText('0 meses')).toBeVisible()
+  await expect(page.locator('li').filter({ hasText: 'Meses con fondo de reserva aplicables' }).getByText('0 meses')).toBeVisible()
   await expect(page.locator(
     'a[href="https://www.trabajo.gob.ec/wp-content/uploads/downloads/2026/01/ACUERDO-MINISTERIAL-MDT-2025-195.pdf#page=3"]',
   )).toBeVisible()

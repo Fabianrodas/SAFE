@@ -264,4 +264,33 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     expect(getSimulationScenario).not.toHaveBeenCalled()
     expect(runCompanySimulation).not.toHaveBeenCalled()
   })
+
+  it('elige las condiciones de contratación por su nombre y las envía como números', async () => {
+    const variable = (codigo: string, nombre: string, minimo: string, maximo: string) => ({
+      id: codigo, codigo, nombre, descripcion: null, tipo_dato: 'NUMERO', unidad: null,
+      valor_minimo: minimo, valor_maximo: maximo, obligatoria: true, orden_visualizacion: 1,
+    })
+    const contratacion = {
+      ...ventas, id: 'sc-contratar', codigo: 'CONTRATACION_PERSONAL', nombre: 'Contratación de personal',
+      parametros_sistema: [{ codigo: 'SBU_VIGENTE', nombre: 'SBU', valor: '482', unidad: 'USD', fuente: 'https://x', vigente_desde: null, vigente_hasta: null }],
+      variables: [
+        variable('aporteAsumidoEmpresa', 'Aporte personal al IESS', '0', '1'),
+        variable('inicioEnMeses', 'Mes de ingreso', '1', '12'),
+        variable('reparteUtilidades', '¿Tu empresa reparte utilidades?', '0', '1'),
+      ],
+    } as unknown as SimulationScenarioDetail
+    vi.mocked(getSimulationScenarios).mockResolvedValue([contratacion])
+    vi.mocked(getSimulationScenario).mockResolvedValue(contratacion)
+    vi.mocked(runCompanySimulation).mockResolvedValue(resultado)
+    renderScreen()
+    fireEvent.click(await screen.findByRole('button', { name: /Contratación de personal/ }))
+    const aporte = await screen.findByRole('combobox', { name: 'Aporte personal al IESS' })
+    expect(aporte).toHaveDisplayValue('Se descuenta al colaborador')
+    expect(screen.getByRole('combobox', { name: '¿Tu empresa reparte utilidades?' })).toHaveDisplayValue('No')
+    fireEvent.change(aporte, { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ejecutar simulación' }))
+    await waitFor(() => expect(runCompanySimulation).toHaveBeenCalledWith(
+      'company-1', 'sc-contratar', { aporteAsumidoEmpresa: 1, inicioEnMeses: 1, reparteUtilidades: 0 },
+    ))
+  })
 })
