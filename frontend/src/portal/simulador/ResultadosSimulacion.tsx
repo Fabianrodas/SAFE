@@ -259,9 +259,6 @@ export function ResultadosSimulacion({
                       ? `${Number(parametro.valor)} meses`
                       : `${Number(parametro.valor).toFixed(2)}${parametro.unidad ?? ''}`}
                 </span>
-                <a href={parametro.fuente} target="_blank" rel="noreferrer" className="text-xs font-semibold text-navy-700 underline">
-                  Ver fuente
-                </a>
               </li>
             ))}
           </ul>

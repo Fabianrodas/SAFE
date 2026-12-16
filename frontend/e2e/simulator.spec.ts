@@ -52,9 +52,7 @@ test('la empresa ejecuta una simulación real, la ve en el historial y abre su d
   await expect(page.getByRole('heading', { name: 'Parámetros vigentes usados' })).toBeVisible()
   await expect(page.getByText('Meses con fondo de reserva aplicables')).toBeVisible()
   await expect(page.locator('li').filter({ hasText: 'Meses con fondo de reserva aplicables' }).getByText('0 meses')).toBeVisible()
-  await expect(page.locator(
-    'a[href="https://www.trabajo.gob.ec/wp-content/uploads/downloads/2026/01/ACUERDO-MINISTERIAL-MDT-2025-195.pdf#page=3"]',
-  )).toBeVisible()
+  await expect(page.getByRole('link', { name: /fuente/i })).toHaveCount(0)
   await expect(page.getByText(/Riesgo/)).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Nueva simulación' }).click()

@@ -450,8 +450,6 @@ function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalDat
                   <p key={parametro.codigo} role="note" className="mt-3 rounded-lg border border-navy-200 bg-navy-50 px-3 py-2 text-xs text-ink-700">
                     {parametro.nombre}: {parametro.codigo === 'SBU_VIGENTE' ? formatUSD(Number(parametro.valor)) : `${parametro.valor}${parametro.unidad ?? ''}`}
                     {parametro.vigente_desde && ` · Vigente del ${parametro.vigente_desde}${parametro.vigente_hasta ? ` al ${parametro.vigente_hasta}` : ''}`}
-                    {' · '}
-                    <a href={parametro.fuente} target="_blank" rel="noreferrer" className="font-semibold underline">Ver fuente</a>
                   </p>
                 ))}
                 {escenario.codigo === 'CONTRATACION_PERSONAL' && !escenario.parametros_sistema.some((p) => p.codigo === 'SBU_VIGENTE') && (
@@ -506,7 +504,6 @@ function SimuladorEmpresa({ context }: { context: ReturnType<typeof usePortalDat
                         {!opciones && v.unidad && <span className="shrink-0 text-[12px] text-ink-500">{v.unidad}</span>}
                       </div>
                       {erroresCampo[v.codigo] && <p className="mt-1.5 text-[11.5px] text-red-700">{erroresCampo[v.codigo]}</p>}
-                      {v.descripcion && <p className="mt-1.5 text-[11.5px] text-ink-500">{v.descripcion}</p>}
                     </div>
                     )
                   })}

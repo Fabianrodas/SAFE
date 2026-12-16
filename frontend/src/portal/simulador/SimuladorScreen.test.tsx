@@ -110,7 +110,8 @@ describe('SimuladorScreen conectado al backend (D65)', () => {
     expect(await screen.findByLabelText('Ingresos mensuales actuales')).toHaveValue(20000)
     expect(screen.getByLabelText('% de costo variable')).toHaveValue(40)
     expect(screen.getByLabelText('% de incremento mensual de ventas')).toHaveValue(5)
-    expect(screen.getByText('Se sugiere según tu costo de ventas actual.')).toBeInTheDocument()
+    // La explicación vive solo en el icono de información, no repetida bajo el campo.
+    expect(screen.queryByText('Se sugiere según tu costo de ventas actual.')).not.toBeInTheDocument()
     // Ya no se inventan niveles de riesgo en el navegador.
     expect(screen.queryByText(/Riesgo/)).not.toBeInTheDocument()
   })
