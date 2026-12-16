@@ -1,6 +1,6 @@
 # Simulador de contratación de personal: cálculo mes a mes
 
-Estado: pendiente de aprobación · 2026-12-16
+Estado: aprobado por Dylan · 2026-12-16
 
 ## Para qué
 
@@ -59,7 +59,7 @@ La región del décimo cuarto sale de la provincia de la empresa. Si falta, se u
 - El **costo** se registra en el mes en que se genera; el **calendario** muestra cuándo sale el dinero. Lo generado y aún no pagado al final aparece como "Queda por pagar".
 - Control: `pagos del calendario + queda por pagar = costo total = suma de rubros`.
 - **Mes de recuperación:** primer mes desde el cual el ingreso acumulado cubre el costo acumulado hasta el final. Si no ocurre: "No se recupera en el periodo".
-- Se calcula con precisión decimal y se redondea al presentar o guardar.
+- Se calcula con precisión decimal. Cada rubro se lleva a centavos sobre su acumulado, para que todas las sumas cuadren exactas.
 
 ### Valores de control
 
@@ -68,7 +68,7 @@ Sueldo y SBU de USD 482, una persona, sin otros costos, ingresos ni utilidades:
 | Aporte personal | Año 1 | Año 2 | De ello, fondos de reserva | Total 24 meses |
 |---|---|---|---|---|
 | Descontado | 7.450,76 | 7.932,56 | 481,81 | 15.383,32 |
-| Asumido | 8.042,89 | 8.570,23 | 527,34 | 16.613,12 |
+| Asumido | 8.042,90 | 8.570,23 | 527,34 | 16.613,13 |
 
 A 12 meses, los fondos de reserva son 0 en ambos casos.
 
