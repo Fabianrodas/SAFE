@@ -28,7 +28,7 @@ export const AYUDA_SIMULADOR = {
   rubros: {
     SUELDO: 'Es el sueldo acordado. Si el aporte personal se descuenta al colaborador, ya está dentro de este valor.',
     APORTE_PATRONAL: 'Es el 11,15 % del sueldo que la empresa paga al IESS, hasta el 15 del mes siguiente.',
-    IECE_SECAP: 'Es una contribución del 1 % del sueldo que la empresa paga junto con la planilla del IESS.',
+    IECE_SECAP: 'La empresa paga 0,50 % del sueldo para el IECE y 0,50 % para el SECAP. Van en la misma planilla del IESS, sin transferencias separadas.',
     APORTE_PERSONAL_ASUMIDO: 'Es el 9,45 % del colaborador que tu empresa decidió pagar en su lugar.',
     DECIMO_TERCERO: 'Es el bono navideño: la doceava parte de lo que gana el colaborador en el año.',
     DECIMO_CUARTO: 'Es el bono escolar: un salario básico unificado al año por persona, sin importar su sueldo.',

@@ -62,6 +62,17 @@ describe('detalle de contratación', () => {
     expect(calendario.getByRole('table', { name: 'Pagos por mes' })).toBeInTheDocument()
   })
 
+  it('agrupa los aportes en una sola planilla del IESS por el 21,60 % del sueldo', () => {
+    mostrar()
+    expect(screen.queryByText(/Planilla del IESS/)).not.toBeInTheDocument() // enero: se paga al mes siguiente
+    fireEvent.click(screen.getByRole('button', { name: /^Febrero de 2027/ }))
+    expect(screen.getByText('Planilla del IESS (un solo pago)').parentElement).toHaveTextContent('$104,11')
+    const planilla = within(screen.getByRole('list', { name: 'Planilla del IESS' }))
+    expect(planilla.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Aporte patronal al IESS$53,74', 'IECE y SECAP$4,82', 'Aporte personal que asume la empresa$45,55',
+    ])
+  })
+
   it('indica el mes de recuperación o que no se recupera', () => {
     const { unmount } = mostrar({ mes_recuperacion: 4 })
     expect(screen.getByText('Mes 4')).toBeInTheDocument()

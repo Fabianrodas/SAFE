@@ -14,6 +14,9 @@ function extraordinarios(mes: Mes, decimosAcumulados: boolean): Mes['conceptos']
   return mes.conceptos.filter((concepto) => codigos.includes(concepto.codigo))
 }
 
+/** El IESS cobra estos aportes juntos, en un solo comprobante mensual. */
+const PLANILLA_IESS = ['APORTE_PERSONAL_DESCONTADO', 'APORTE_PERSONAL_ASUMIDO', 'APORTE_PATRONAL', 'IECE_SECAP']
+
 /** Dinero que sale cada mes: cuándo se paga, no cuándo se genera. */
 export function CalendarioPagos({ detalle }: { detalle: Detalle }) {
   const meses = detalle.calendario
@@ -22,6 +25,9 @@ export function CalendarioPagos({ detalle }: { detalle: Detalle }) {
   const [activo, setActivo] = useState<number | null>(null)
   const mes = meses[activo ?? masAlto]
   if (!mes) return null
+  const planilla = mes.conceptos.filter((c) => PLANILLA_IESS.includes(c.codigo))
+  const otrosPagos = mes.conceptos.filter((c) => !PLANILLA_IESS.includes(c.codigo))
+  const totalPlanilla = planilla.reduce((suma, c) => suma + Number(c.valor), 0)
   const picos = meses.filter((m) => extraordinarios(m, detalle.decimos_acumulados).length > 0)
   const pendiente = Number(detalle.queda_por_pagar)
   const cadaCuanto = Math.ceil(meses.length / 12)
@@ -91,13 +97,29 @@ export function CalendarioPagos({ detalle }: { detalle: Detalle }) {
                 <p className="num text-[18px] font-bold text-ink-900">{dinero(Number(mes.pago))}</p>
               </div>
               <ul className="mt-2 grid grid-cols-1 gap-x-5 gap-y-1 text-[12.5px] text-ink-700 sm:grid-cols-2">
-                {mes.conceptos.map((c) => (
+                {otrosPagos.map((c) => (
                   <li key={c.codigo} className="flex justify-between gap-2">
                     <span>{c.nombre}</span>
                     <span className="num">{dinero(Number(c.valor))}</span>
                   </li>
                 ))}
               </ul>
+              {planilla.length > 0 && (
+                <div className="mt-2.5 border-t border-line pt-2.5 text-[12.5px] text-ink-700">
+                  <p className="flex justify-between gap-2 font-semibold text-ink-900">
+                    <span>Planilla del IESS (un solo pago)</span>
+                    <span className="num">{dinero(totalPlanilla)}</span>
+                  </p>
+                  <ul aria-label="Planilla del IESS" className="mt-1 grid grid-cols-1 gap-x-5 gap-y-1 sm:grid-cols-2">
+                    {planilla.map((c) => (
+                      <li key={c.codigo} className="flex justify-between gap-2">
+                        <span>{c.nombre}</span>
+                        <span className="num">{dinero(Number(c.valor))}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
             <div className="rounded-lg bg-surface p-3.5">
               <p className="text-[12.5px] text-ink-700">Queda por pagar al final</p>
