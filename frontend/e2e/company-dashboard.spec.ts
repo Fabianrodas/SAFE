@@ -203,8 +203,10 @@ test('muestra datos de Tour cuando el servidor confirma explícitamente el modo'
   })
 
   await page.goto('/app/dashboard')
+  // Las cifras se animan desde cero al entrar en pantalla.
+  await page.getByText('Ingresos del mes', { exact: true }).scrollIntoViewIfNeeded()
   await expect(page.getByText('$48.230', { exact: true })).toBeVisible()
-  await expect(page.getByText('Ingresos del mes', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^\w+ \d{4} frente a \w+ \d{4}\.$/)).toBeVisible()
   await expect(page.getByText('Declaración de IVA', { exact: true }).first()).toBeVisible()
 })
 

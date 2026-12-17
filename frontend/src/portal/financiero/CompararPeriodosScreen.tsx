@@ -12,7 +12,12 @@ import { getCompanyFinancialRecordComparison, getMyFinancialRecords, type Financ
 import { DivergingBars, formatValor } from '@/portal/viz'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
-import { vigentesPorPeriodo } from './viz-model'
+import { BarraVista } from '@/portal/vista/BarraVista'
+import { comparacionDeVista } from '@/portal/vista/comparacion'
+import { notaComparacion, textoRango, type Vista } from '@/portal/vista/periodos'
+import { useVista } from '@/portal/vista/useVista'
+import { useVistaFinanciera } from '@/portal/vista/useVistaFinanciera'
+import { cierreDeReferencia, registroDeVentana, vigentesPorPeriodo } from './viz-model'
 
 const INDICADORES_PRINCIPALES = ['LIQ_01', 'SOL_01', 'REN_04', 'REN_08']
 
@@ -67,13 +72,25 @@ export function CompararPeriodosScreen() {
   const valida = seleccion?.companyId === empresaActiva.id
     && opciones.some((r) => r.id === seleccion.idA)
     && opciones.some((r) => r.id === seleccion.idB)
-  const idA = valida ? seleccion.idA : opciones[1]?.id ?? opciones[0]?.id ?? ''
+  const idA = valida ? seleccion.idA : cierreDeReferencia(opciones)?.id ?? ''
   const idB = valida ? seleccion.idB : opciones[0]?.id ?? ''
   const comparisonKey = `${empresaActiva.id}:${idA}:${idB}:${retryComparacion}`
   const setIdA = (id: string) => setSeleccion({ companyId: empresaActiva.id, idA: id, idB })
   const setIdB = (id: string) => setSeleccion({ companyId: empresaActiva.id, idA, idB: id })
 
+  const [vistaElegida, setVista] = useVista()
+  const vista: Vista = isReadOnlyTour ? 'MES' : vistaElegida
+  const mensual = vista === 'MES'
+  const cierreA = opciones.find((r) => r.id === idA)
+  const cierreB = opciones.find((r) => r.id === idB)
+  const consultaVista = useVistaFinanciera(
+    !mensual && idA !== idB && !companyContextLoading && !companyContextUnavailable,
+    empresaActiva.id, vista, cierreB?.periodo, cierreA?.periodo,
+  )
+  const datosVista = consultaVista.datos
+
   useEffect(() => {
+    if (!mensual) return
     if (isReadOnlyTour || !idA || !idB || idA === idB || companyContextLoading || companyContextUnavailable) return
     let cancelled = false
     getCompanyFinancialRecordComparison(empresaActiva.id, idA, idB)
@@ -89,15 +106,13 @@ export function CompararPeriodosScreen() {
     idA,
     idB,
     comparisonKey,
+    mensual,
     isReadOnlyTour,
     companyContextLoading,
     companyContextUnavailable,
   ])
 
-  const registroA = opciones.find((r) => r.id === idA)
-  const registroB = opciones.find((r) => r.id === idB)
-
-  if (opciones.length < 2 || !registroA || !registroB) {
+  if (opciones.length < 2 || !cierreA || !cierreB) {
     return (
       <section className="flex flex-col gap-4">
         <h1 className="text-[28px] font-bold leading-tight">Comparar periodos</h1>
@@ -115,11 +130,14 @@ export function CompararPeriodosScreen() {
     )
   }
 
+  const registroA = mensual || !datosVista ? cierreA : registroDeVentana(datosVista.referencia)
+  const registroB = mensual || !datosVista ? cierreB : registroDeVentana(datosVista.actual)
+  const comparable = mensual || Boolean(datosVista?.actual.disponible && datosVista.referencia.disponible)
   const etiqueta = (r: RegistroFinanciero) => `${formatPeriodo(r.periodo)} (v${r.version})`
   const mismoRegistro = idA === idB
   const resultadoVigente = !isReadOnlyTour && comparacion?.key === comparisonKey ? comparacion : null
-  const comparison = resultadoVigente?.value ?? null
-  const comparacionError = resultadoVigente?.value === null
+  const comparison = mensual ? resultadoVigente?.value ?? null : datosVista && comparacionDeVista(datosVista)
+  const comparacionError = mensual && resultadoVigente?.value === null
 
   const kpisResumen = [
     { titulo: 'Ingresos', icon: TrendingUp, a: registroA.ingresosOperacionales, b: registroB.ingresosOperacionales, mejorSiMayor: true },
@@ -169,14 +187,20 @@ export function CompararPeriodosScreen() {
         <Migas etiqueta="Estados financieros" actual="Comparar periodos" to="/app/financiero" />
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Comparar periodos</h1>
         <p className="mt-1.5 text-[14.5px] text-ink-700">
-          {etiqueta(registroA)} frente a {etiqueta(registroB)} · solo registros vigentes
+          {mensual || !datosVista
+            ? `${etiqueta(cierreA)} frente a ${etiqueta(cierreB)}`
+            : `${vista} ${textoRango(datosVista.referencia.desde, datosVista.referencia.hasta)} frente a ${textoRango(datosVista.actual.desde, datosVista.actual.hasta)}`} · solo registros vigentes
         </p>
       </div>
+
+      {!isReadOnlyTour && (
+        <BarraVista vista={vista} onCambio={setVista} nota={mensual ? null : datosVista && notaComparacion(datosVista)} error={consultaVista.error} onReintentar={consultaVista.reintentar} />
+      )}
 
       <Card as="section">
         <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">Periodo A</label>
+            <label className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">{mensual ? 'Periodo A' : `Periodo A: ${vista} hasta`}</label>
             <select
               value={idA}
               onChange={(e) => setIdA(e.target.value)}
@@ -190,7 +214,7 @@ export function CompararPeriodosScreen() {
             </select>
           </div>
           <div>
-            <label className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">Periodo B</label>
+            <label className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">{mensual ? 'Periodo B' : `Periodo B: ${vista} hasta`}</label>
             <select
               value={idB}
               onChange={(e) => setIdB(e.target.value)}
@@ -211,6 +235,9 @@ export function CompararPeriodosScreen() {
         )}
       </Card>
 
+      {!mensual && consultaVista.cargando && <p role="status" className="text-[13px] text-ink-500">Calculando el {vista}…</p>}
+
+      {comparable && (<>
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {kpisResumen.map((k) => {
           const { dif, fg } = variacion(k.a, k.b, k.mejorSiMayor)
@@ -335,6 +362,7 @@ export function CompararPeriodosScreen() {
         </Card>
         )
       })}
+      </>)}
     </section>
   )
 }

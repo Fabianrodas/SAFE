@@ -7,7 +7,10 @@ from pydantic import BaseModel, Field
 
 
 class CollaboratorDashboardSeriesPoint(BaseModel):
-    semana: int = Field(ge=1, le=4)
+    """A week of the month in progress, or a month in the longer views."""
+
+    semana: int | None = Field(default=None, ge=1, le=4)
+    mes: str | None = None
     valor: float
 
 
@@ -16,8 +19,8 @@ class CollaboratorDashboardMetric(BaseModel):
     titulo: str
     unidad: str
     serie: list[CollaboratorDashboardSeriesPoint]
-    total_este_mes: float
-    total_mes_anterior: float
+    total_actual: float
+    total_anterior: float | None
     variacion: float | None
     menor_es_mejor: bool
 
@@ -31,8 +34,12 @@ class CollaboratorDashboardRecentRequest(BaseModel):
 
 
 class CollaboratorDashboardResponse(BaseModel):
-    periodo_actual: str
-    periodo_anterior: str
+    vista: Literal["MES", "YTD", "MAT"]
+    desde: date
+    hasta: date
+    anterior_desde: date
+    anterior_hasta: date
+    comparable: bool
     solicitudes_pendientes: int
     citas_este_mes: int
     servicios_completados: int

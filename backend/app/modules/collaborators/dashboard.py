@@ -1,16 +1,18 @@
 """Efficient, profile-scoped aggregates used by the collaborator dashboard."""
 
 import math
-from datetime import datetime
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
-from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.periods import Vista, inicio_de, sumar_meses, un_anio_antes
 from app.modules.collaborators.dashboard_schemas import (
     CollaboratorDashboardMetric,
     CollaboratorDashboardResponse,
@@ -20,25 +22,29 @@ from app.modules.collaborators.profile import _require_own_profile
 
 _DASHBOARD_AGGREGATE = text(
     """
-    WITH appointment_week AS (
-        SELECT to_char(local_values.fecha_inicio, 'YYYY-MM') AS periodo,
-               least(4, ceil(extract(day FROM local_values.fecha_inicio) / 7.0)::integer) AS semana,
+    WITH windows AS (
+        SELECT * FROM (VALUES
+            ('ACTUAL', CAST(:current_start AS timestamptz), CAST(:current_end AS timestamptz)),
+            ('ANTERIOR', CAST(:previous_start AS timestamptz), CAST(:previous_end AS timestamptz))
+        ) AS item(lado, desde, hasta)
+    ), appointment_bucket AS (
+        SELECT windows.lado, to_char(local_values.fecha, 'YYYY-MM') AS mes,
+               least(4, ceil(extract(day FROM local_values.fecha) / 7.0)::integer) AS semana,
                count(*) AS servicios,
                coalesce(sum(extract(epoch FROM (appointment.fecha_fin - appointment.fecha_inicio))
                             / 3600.0), 0) AS horas
         FROM public.cita AS appointment
+        JOIN windows ON appointment.fecha_inicio >= windows.desde
+                    AND appointment.fecha_inicio < windows.hasta
         CROSS JOIN LATERAL (
-            SELECT appointment.fecha_inicio AT TIME ZONE :timezone AS fecha_inicio
+            SELECT appointment.fecha_inicio AT TIME ZONE :timezone AS fecha
         ) AS local_values
         WHERE appointment.colaborador_id=:collaborator_id
           AND appointment.estado='COMPLETADA'
-          AND appointment.fecha_inicio >= :previous_start
-          AND appointment.fecha_inicio < :next_start
-        GROUP BY periodo, semana
-    ), response_week AS (
-        SELECT to_char(local_values.fecha_respuesta, 'YYYY-MM') AS periodo,
-               least(4, ceil(extract(day FROM local_values.fecha_respuesta)
-                            / 7.0)::integer) AS semana,
+        GROUP BY windows.lado, mes, semana
+    ), response_bucket AS (
+        SELECT windows.lado, to_char(local_values.fecha, 'YYYY-MM') AS mes,
+               least(4, ceil(extract(day FROM local_values.fecha) / 7.0)::integer) AS semana,
                count(*) AS respondidas,
                coalesce(sum(extract(epoch FROM (request.fecha_respuesta - request.created_at))
                             / 3600.0), 0) AS horas_respuesta,
@@ -46,14 +52,14 @@ _DASHBOARD_AGGREGATE = text(
                    WHERE request.estado=ANY(ARRAY['ACEPTADA','CONTACTO_LIBERADO','FINALIZADA'])
                ) AS aceptadas
         FROM public.solicitud_contacto AS request
+        JOIN windows ON request.fecha_respuesta >= windows.desde
+                    AND request.fecha_respuesta < windows.hasta
         CROSS JOIN LATERAL (
-            SELECT request.fecha_respuesta AT TIME ZONE :timezone AS fecha_respuesta
+            SELECT request.fecha_respuesta AT TIME ZONE :timezone AS fecha
         ) AS local_values
         WHERE request.colaborador_id=:collaborator_id
           AND request.fecha_respuesta IS NOT NULL
-          AND request.fecha_respuesta >= :previous_start
-          AND request.fecha_respuesta < :next_start
-        GROUP BY periodo, semana
+        GROUP BY windows.lado, mes, semana
     ), recent_request AS (
         SELECT request.solicitud_contacto_id AS id,
                coalesce(nullif(company.nombre_comercial, ''), company.razon_social, 'Empresa')
@@ -78,7 +84,7 @@ _DASHBOARD_AGGREGATE = text(
         (SELECT count(*) FROM public.cita AS appointment
          WHERE appointment.colaborador_id=:collaborator_id
            AND appointment.estado=ANY(ARRAY['PROGRAMADA','CONFIRMADA'])
-           AND appointment.fecha_inicio >= :current_start
+           AND appointment.fecha_inicio >= :month_start
            AND appointment.fecha_inicio < :next_start) AS citas_este_mes,
         (SELECT count(*) FROM public.cita AS appointment
          WHERE appointment.colaborador_id=:collaborator_id
@@ -95,13 +101,12 @@ _DASHBOARD_AGGREGATE = text(
            ON request.solicitud_contacto_id=review.solicitud_contacto_id
          WHERE request.colaborador_id=:collaborator_id AND review.estado='PUBLICADA')
             AS cantidad_resenas,
-        coalesce((SELECT jsonb_agg(jsonb_build_object(
-            'periodo', periodo, 'semana', semana, 'servicios', servicios, 'horas', horas
-        ) ORDER BY periodo, semana) FROM appointment_week), '[]'::jsonb) AS citas_por_semana,
-        coalesce((SELECT jsonb_agg(jsonb_build_object(
-            'periodo', periodo, 'semana', semana, 'respondidas', respondidas,
-            'horas_respuesta', horas_respuesta, 'aceptadas', aceptadas
-        ) ORDER BY periodo, semana) FROM response_week), '[]'::jsonb) AS respuestas_por_semana,
+        (SELECT collaborator.created_at FROM public.colaborador AS collaborator
+         WHERE collaborator.colaborador_id=:collaborator_id) AS colaborador_desde,
+        coalesce((SELECT jsonb_agg(to_jsonb(item)) FROM appointment_bucket AS item),
+                 '[]'::jsonb) AS citas,
+        coalesce((SELECT jsonb_agg(to_jsonb(item)) FROM response_bucket AS item),
+                 '[]'::jsonb) AS respuestas,
         (SELECT id FROM recent_request) AS solicitud_reciente_id,
         (SELECT empresa_nombre FROM recent_request) AS empresa_nombre,
         (SELECT servicio_nombre FROM recent_request) AS servicio_nombre,
@@ -116,34 +121,37 @@ def _dashboard_now(timezone: ZoneInfo) -> datetime:
     return datetime.now(timezone)
 
 
-def _month_start(year: int, month: int, timezone: ZoneInfo) -> datetime:
-    return datetime(year, month, 1, tzinfo=timezone)
+@dataclass(frozen=True)
+class Periodos:
+    """Local-time windows; the month in progress is compared up to the same day."""
+
+    desde: date
+    hasta: date
+    anterior_desde: date
+    anterior_hasta: date
+    zona: ZoneInfo
+
+    def _inicio_del_dia(self, dia: date) -> datetime:
+        return datetime(dia.year, dia.month, dia.day, tzinfo=self.zona)
+
+    def parametros(self) -> dict[str, datetime]:
+        mes = self.hasta.replace(day=1)
+        return {
+            "current_start": self._inicio_del_dia(self.desde),
+            "current_end": self._inicio_del_dia(self.hasta + timedelta(days=1)),
+            "previous_start": self._inicio_del_dia(self.anterior_desde),
+            "previous_end": self._inicio_del_dia(self.anterior_hasta + timedelta(days=1)),
+            "month_start": self._inicio_del_dia(mes),
+            "next_start": self._inicio_del_dia(sumar_meses(mes, 1)),
+        }
 
 
-def _period_bounds(
-    as_of: datetime, timezone: ZoneInfo
-) -> tuple[datetime, datetime, datetime, str, str]:
+def _periodos(vista: Vista, as_of: datetime, zona: ZoneInfo) -> Periodos:
     if as_of.tzinfo is None:
         raise ValueError("Dashboard reference time must include a timezone.")
-    local_date = as_of.astimezone(timezone).date()
-    if local_date.month == 1:
-        previous_year, previous_month = local_date.year - 1, 12
-    else:
-        previous_year, previous_month = local_date.year, local_date.month - 1
-    if local_date.month == 12:
-        next_year, next_month = local_date.year + 1, 1
-    else:
-        next_year, next_month = local_date.year, local_date.month + 1
-    current_start = _month_start(local_date.year, local_date.month, timezone)
-    previous_start = _month_start(previous_year, previous_month, timezone)
-    next_start = _month_start(next_year, next_month, timezone)
-    return (
-        previous_start,
-        current_start,
-        next_start,
-        current_start.strftime("%Y-%m"),
-        previous_start.strftime("%Y-%m"),
-    )
+    hoy = as_of.astimezone(zona).date()
+    desde = inicio_de(vista, hoy)
+    return Periodos(desde, hoy, un_anio_antes(desde), un_anio_antes(hoy), zona)
 
 
 def _number(value: object) -> float:
@@ -164,140 +172,95 @@ def _variation(current: float, previous: float) -> float | None:
     return math.floor(((current - previous) / previous) * 1000 + 0.5) / 10
 
 
-def _metric(
-    *,
-    key: Literal["SERVICIOS", "HORAS", "TIEMPO_RESPUESTA", "TASA_ACEPTACION"],
-    title: str,
-    unit: str,
-    current: float,
-    previous: float,
-    series: list[CollaboratorDashboardSeriesPoint],
-    lower_is_better: bool = False,
-) -> CollaboratorDashboardMetric:
-    return CollaboratorDashboardMetric(
-        clave=key,
-        titulo=title,
-        unidad=unit,
-        serie=series,
-        total_este_mes=current,
-        total_mes_anterior=previous,
-        variacion=_variation(current, previous),
-        menor_es_mejor=lower_is_better,
-    )
+_Totales = dict[str, float]
+_CAMPOS = ("servicios", "horas", "respondidas", "horas_respuesta", "aceptadas")
+_METRICAS: tuple[
+    tuple[
+        Literal["SERVICIOS", "HORAS", "TIEMPO_RESPUESTA", "TASA_ACEPTACION"],
+        str,
+        str,
+        Callable[[_Totales], float],
+        bool,
+    ],
+    ...,
+] = (
+    ("SERVICIOS", "Servicios completados", "", lambda t: t["servicios"], False),
+    ("HORAS", "Horas de asesoría", "h", lambda t: _round_one(t["horas"]), False),
+    (
+        "TIEMPO_RESPUESTA",
+        "Tiempo medio de respuesta",
+        "h",
+        lambda t: _round_one(t["horas_respuesta"] / t["respondidas"]) if t["respondidas"] else 0,
+        True,
+    ),
+    (
+        "TASA_ACEPTACION",
+        "Tasa de aceptación",
+        "%",
+        lambda t: _round_one(t["aceptadas"] / t["respondidas"] * 100) if t["respondidas"] else 0,
+        False,
+    ),
+)
 
 
 def _make_metrics(
-    row: RowMapping, current_period: str, previous_period: str
+    citas: list[dict[str, Any]],
+    respuestas: list[dict[str, Any]],
+    vista: Vista,
+    *,
+    comparable: bool,
 ) -> list[CollaboratorDashboardMetric]:
-    appointments = row["citas_por_semana"] or []
-    responses = row["respuestas_por_semana"] or []
-    service_month: dict[str, float] = {}
-    hours_month: dict[str, float] = {}
-    service_week: dict[str, dict[int, float]] = {}
-    hours_week: dict[str, dict[int, float]] = {}
-    for item in appointments:
-        period = str(item["periodo"])
-        week = int(item["semana"])
-        services = _number(item["servicios"])
-        hours = _number(item["horas"])
-        service_month[period] = service_month.get(period, 0) + services
-        hours_month[period] = hours_month.get(period, 0) + hours
-        service_week.setdefault(period, {})[week] = services
-        hours_week.setdefault(period, {})[week] = hours
+    """Rates come from the totals of the window, never from averaging months or weeks."""
+    totales: dict[str, _Totales] = {
+        lado: dict.fromkeys(_CAMPOS, 0.0) for lado in ("ACTUAL", "ANTERIOR")
+    }
+    tramos: dict[str | int, _Totales] = {}
+    con_citas: set[str | int] = set()
+    con_respuestas: set[str | int] = set()
+    for filas, presentes in ((citas, con_citas), (respuestas, con_respuestas)):
+        for fila in filas:
+            tramo = int(fila["semana"]) if vista == "MES" else str(fila["mes"])
+            destinos = [totales[fila["lado"]]]
+            if fila["lado"] == "ACTUAL":
+                destinos.append(tramos.setdefault(tramo, dict.fromkeys(_CAMPOS, 0.0)))
+                presentes.add(tramo)
+            for destino in destinos:
+                for campo in _CAMPOS:
+                    destino[campo] += _number(fila.get(campo))
 
-    response_month: dict[str, dict[str, float]] = {}
-    response_week: dict[str, dict[int, dict[str, float]]] = {}
-    for item in responses:
-        period = str(item["periodo"])
-        week = int(item["semana"])
-        aggregate = response_month.setdefault(period, {"count": 0, "hours": 0, "accepted": 0})
-        week_aggregate = response_week.setdefault(period, {}).setdefault(
-            week, {"count": 0, "hours": 0, "accepted": 0}
+    metricas = []
+    for clave, titulo, unidad, calcular, menor_es_mejor in _METRICAS:
+        presentes = con_citas if clave in ("SERVICIOS", "HORAS") else con_respuestas
+        actual = calcular(totales["ACTUAL"])
+        anterior = calcular(totales["ANTERIOR"]) if comparable else None
+        metricas.append(
+            CollaboratorDashboardMetric(
+                clave=clave,
+                titulo=titulo,
+                unidad=unidad,
+                serie=[
+                    CollaboratorDashboardSeriesPoint(
+                        semana=tramo if isinstance(tramo, int) else None,
+                        mes=tramo if isinstance(tramo, str) else None,
+                        valor=calcular(tramos[tramo]),
+                    )
+                    for tramo in sorted(presentes, key=str)
+                ],
+                total_actual=actual,
+                total_anterior=anterior,
+                variacion=_variation(actual, anterior) if anterior is not None else None,
+                menor_es_mejor=menor_es_mejor,
+            )
         )
-        for target in (aggregate, week_aggregate):
-            target["count"] += _number(item["respondidas"])
-            target["hours"] += _number(item["horas_respuesta"])
-            target["accepted"] += _number(item["aceptadas"])
-
-    def average_response(period: str) -> float:
-        aggregate = response_month.get(period)
-        if aggregate is None or aggregate["count"] == 0:
-            return 0
-        return _round_one(aggregate["hours"] / aggregate["count"])
-
-    def acceptance_rate(aggregate: dict[str, float] | None) -> float:
-        if aggregate is None or aggregate["count"] == 0:
-            return 0
-        return _round_one(aggregate["accepted"] / aggregate["count"] * 100)
-
-    response_series = [
-        CollaboratorDashboardSeriesPoint(
-            semana=week,
-            valor=_round_one(aggregate["hours"] / aggregate["count"]),
-        )
-        for week, aggregate in sorted(response_week.get(current_period, {}).items())
-        if aggregate["count"] > 0
-    ]
-    acceptance_series = [
-        CollaboratorDashboardSeriesPoint(semana=week, valor=acceptance_rate(aggregate))
-        for week, aggregate in sorted(response_week.get(current_period, {}).items())
-        if aggregate["count"] > 0
-    ]
-
-    current_response = response_month.get(current_period)
-    previous_response = response_month.get(previous_period)
-    return [
-        _metric(
-            key="SERVICIOS",
-            title="Servicios completados",
-            unit="",
-            current=service_month.get(current_period, 0),
-            previous=service_month.get(previous_period, 0),
-            series=[
-                CollaboratorDashboardSeriesPoint(semana=week, valor=value)
-                for week, value in sorted(service_week.get(current_period, {}).items())
-            ],
-        ),
-        _metric(
-            key="HORAS",
-            title="Horas de asesoría",
-            unit="h",
-            current=_round_one(hours_month.get(current_period, 0)),
-            previous=_round_one(hours_month.get(previous_period, 0)),
-            series=[
-                CollaboratorDashboardSeriesPoint(semana=week, valor=_round_one(value))
-                for week, value in sorted(hours_week.get(current_period, {}).items())
-            ],
-        ),
-        _metric(
-            key="TIEMPO_RESPUESTA",
-            title="Tiempo medio de respuesta",
-            unit="h",
-            current=average_response(current_period),
-            previous=average_response(previous_period),
-            series=response_series,
-            lower_is_better=True,
-        ),
-        _metric(
-            key="TASA_ACEPTACION",
-            title="Tasa de aceptación",
-            unit="%",
-            current=acceptance_rate(current_response),
-            previous=acceptance_rate(previous_response),
-            series=acceptance_series,
-        ),
-    ]
+    return metricas
 
 
 async def get_own_collaborator_dashboard(
-    session: AsyncSession, user_id: UUID
+    session: AsyncSession, user_id: UUID, vista: Vista = "MES"
 ) -> CollaboratorDashboardResponse:
     profile = await _require_own_profile(session, user_id)
     timezone = ZoneInfo(profile["zona_horaria"])
-    now = _dashboard_now(timezone)
-    previous_start, current_start, next_start, current_period, previous_period = _period_bounds(
-        now, timezone
-    )
+    periodos = _periodos(vista, _dashboard_now(timezone), timezone)
     row = (
         (
             await session.execute(
@@ -305,9 +268,7 @@ async def get_own_collaborator_dashboard(
                 {
                     "collaborator_id": profile["id"],
                     "timezone": timezone.key,
-                    "previous_start": previous_start,
-                    "current_start": current_start,
-                    "next_start": next_start,
+                    **periodos.parametros(),
                 },
             )
         )
@@ -326,14 +287,20 @@ async def get_own_collaborator_dashboard(
     rating = row["calificacion_promedio"]
     if isinstance(rating, Decimal):
         rating = float(rating)
+    alta = row["colaborador_desde"].astimezone(timezone).date()
+    comparable = alta <= periodos.anterior_desde
     return CollaboratorDashboardResponse(
-        periodo_actual=current_period,
-        periodo_anterior=previous_period,
+        vista=vista,
+        desde=periodos.desde,
+        hasta=periodos.hasta,
+        anterior_desde=periodos.anterior_desde,
+        anterior_hasta=periodos.anterior_hasta,
+        comparable=comparable,
         solicitudes_pendientes=int(row["solicitudes_pendientes"]),
         citas_este_mes=int(row["citas_este_mes"]),
         servicios_completados=int(row["servicios_completados"]),
         calificacion_promedio=rating,
         cantidad_resenas=int(row["cantidad_resenas"]),
-        metricas=_make_metrics(row, current_period, previous_period),
+        metricas=_make_metrics(row["citas"], row["respuestas"], vista, comparable=comparable),
         solicitud_reciente=recent_request,
     )

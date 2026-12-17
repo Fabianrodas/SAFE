@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
+from app.core.periods import Vista
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.collaborators.dashboard import get_own_collaborator_dashboard
 from app.modules.collaborators.dashboard_schemas import CollaboratorDashboardResponse
@@ -86,9 +87,9 @@ async def get_my_tutorials(uow: Uow, authenticated: CurrentSession) -> list[dict
 
 @router.get("/me/dashboard", response_model=CollaboratorDashboardResponse)
 async def get_my_dashboard(
-    uow: Uow, authenticated: CurrentSession
+    uow: Uow, authenticated: CurrentSession, vista: Vista = "MES"
 ) -> CollaboratorDashboardResponse:
-    return await get_own_collaborator_dashboard(uow.session, authenticated.user_id)
+    return await get_own_collaborator_dashboard(uow.session, authenticated.user_id, vista)
 
 
 @router.get("/me/profile", response_model=CollaboratorProfileResponse)

@@ -3,7 +3,7 @@ export {
   obligacionesEmpresaSemilla, planActivoCodigoSemilla, preferenciaUsuarioSemilla, registrosFinancierosSemilla,
 } from '../data/semilla-portal'
 export { diagnosticoTour as diagnosticoDeIndicadores } from '../data/semilla-indicadores'
-export { dashboardTour, diagnosticoTour } from '../dashboard/datos-tour'
+export { dashboardTour, diagnosticoTour, vistaTour } from '../dashboard/datos-tour'
 export { COLABORADORES_MARKETPLACE, ESPECIALIDADES_PROFESIONALES } from '../marketplace/catalogo'
 export {
   DETALLE_ESCENARIO_VENTAS_TOUR, ESCENARIOS_SIMULADOR_TOUR, VALORES_ESCENARIO_VENTAS_TOUR,

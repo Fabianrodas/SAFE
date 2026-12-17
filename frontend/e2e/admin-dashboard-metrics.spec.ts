@@ -123,7 +123,7 @@ test('Admin dashboard loads real aggregate metrics and recovers from a temporary
   // El gráfico de crecimiento recorta los meses vacíos del inicio; sus lecturas resumen el último mes.
   await expect(page.getByRole('heading', { name: 'Crecimiento de la plataforma' })).toBeVisible()
   const lecturas = page.getByRole('region', { name: 'Qué dice el periodo' })
-  await expect(lecturas).toContainText('Cuentas nuevas este mes')
+  await expect(lecturas).toContainText('Cuentas nuevas en')
   await expect(lecturas).toContainText(String(payload.monthly[payload.monthly.length - 1].registrations))
   expect(payload.monthly).toHaveLength(12)
 

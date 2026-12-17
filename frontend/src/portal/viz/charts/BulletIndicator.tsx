@@ -15,14 +15,16 @@ function finito(v: number | null | undefined): v is number {
 
 
 
-export function BulletIndicator({ codigo, nombre, valor, unidad, semaforo, umbrales, anterior }: BulletIndicatorProps) {
+export function BulletIndicator({ codigo, nombre, valor, unidad, semaforo, umbrales, anterior, referencia, mejorSiMayor }: BulletIndicatorProps) {
   const reducir = useReducedMotion()
   const dominio = dominioBullet([valor, anterior, umbrales?.bueno, umbrales?.regular])
   const pct = (v: number) => Math.min(100, Math.max(0, ((v - dominio[0]) / (dominio[1] - dominio[0])) * 100))
   const zonas = umbrales ? zonasBullet(umbrales, dominio) : []
   const hayValor = finito(valor)
   const delta = hayValor && finito(anterior) ? valor - anterior : null
-  const favorable = delta === null || delta === 0 || !umbrales ? null : umbrales.mejorSiMayor ? delta > 0 : delta < 0
+  const subirEsMejor = umbrales?.mejorSiMayor ?? mejorSiMayor ?? null
+  const favorable = delta === null || delta === 0 || subirEsMejor === null ? null : (delta > 0) === subirEsMejor
+  const nombreAnterior = referencia ?? 'Periodo anterior'
   const DeltaIcon = delta !== null && delta < 0 ? ArrowDownRight : ArrowUpRight
 
   const resumen = [
@@ -30,7 +32,7 @@ export function BulletIndicator({ codigo, nombre, valor, unidad, semaforo, umbra
     umbrales
       ? `Saludable ${umbrales.mejorSiMayor ? 'desde' : 'hasta'} ${formatValor(umbrales.bueno, unidad)}; riesgo ${umbrales.mejorSiMayor ? 'bajo' : 'sobre'} ${formatValor(umbrales.regular, unidad)}.`
       : '',
-    finito(anterior) ? `Periodo anterior: ${formatValor(anterior, unidad)}.` : '',
+    finito(anterior) ? `${nombreAnterior}: ${formatValor(anterior, unidad)}.` : '',
   ].filter(Boolean).join(' ')
 
   return (
@@ -89,7 +91,7 @@ export function BulletIndicator({ codigo, nombre, valor, unidad, semaforo, umbra
         )}
         {finito(anterior) && (
           <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-500" aria-hidden="true">
-            <span className="h-3 w-0.5 rounded-full bg-ink-700" /> Periodo anterior
+            <span className="h-3 w-0.5 rounded-full bg-ink-700" /> {nombreAnterior}
           </p>
         )}
       </div>

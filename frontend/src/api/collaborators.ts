@@ -17,8 +17,13 @@ export function getMyCollaboratorProfile(): Promise<CollaboratorProfileDto> {
   return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/profile'))
 }
 
-export function getMyCollaboratorDashboard(): Promise<CollaboratorDashboard> {
-  return getCompanyOpenApiResponse(() => apiClient.GET('/api/v1/collaborators/me/dashboard'))
+export function getMyCollaboratorDashboard(
+  vista: CollaboratorDashboard['vista'] = 'MES',
+): Promise<CollaboratorDashboard> {
+  return getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/collaborators/me/dashboard',
+    { params: { query: { vista } } },
+  ))
 }
 
 export async function updateMyCollaboratorProfile(

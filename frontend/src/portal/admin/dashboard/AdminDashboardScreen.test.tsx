@@ -21,7 +21,12 @@ vi.mock('@/portal/admin/security/AdminSecurityAlertsContext', () => ({
   useAdminSecurityAlerts: () => ({ alerts: [], error: null, isLoading: false, reload: vi.fn() }),
 }))
 
+const comparisons = (['MES', 'YTD', 'MAT'] as const).map((vista) => ({
+  vista, desde: '2026-07-01', hasta: '2026-07-15', anterior_desde: '2025-07-01', anterior_hasta: '2025-07-15',
+  registrations: 3, registrations_previous: vista === 'MAT' ? null : 1, paid_subscriptions: 2, paid_subscriptions_previous: vista === 'MAT' ? null : 2,
+}))
 const metrics = {
+  comparisons,
   totals: { active_users: 7, registered_companies: 4, active_subscriptions: 2, trial_subscriptions: 1, simulated_subscriptions: 1, validated_professionals: 3 },
   monthly: Array.from({ length: 12 }, (_, index) => {
     const date = new Date(Date.UTC(2025, 7 + index, 1))
@@ -60,7 +65,7 @@ describe('AdminDashboardScreen aggregate metrics', () => {
     vi.mocked(getAdminManagedCompanies).mockResolvedValue({ items: [] } as never)
     vi.mocked(getAdminApplications).mockResolvedValue({ items: [], total: 0 } as never)
   })
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => { vi.restoreAllMocks(); localStorage.clear() })
 
   it('shows a loading state, then renders backend totals and all localized monthly buckets', async () => {
     let resolveMetrics!: (value: typeof metrics) => void
@@ -82,8 +87,21 @@ describe('AdminDashboardScreen aggregate metrics', () => {
     expect(screen.getByRole('radio', { name: '12 meses' })).toHaveAttribute('aria-checked', 'true')
   })
 
+  it('compara con las mismas fechas del año anterior y no inventa cambios sin historial', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getAdminDashboardMetrics).mockResolvedValue(metrics)
+    renderScreen()
+
+    expect(await screen.findByText('1–15 jul 2026 frente a 1–15 jul 2025.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Usuarios activos' }).closest('a')).toHaveTextContent('+2 vs. 1–15 jul 2025')
+    await user.click(screen.getByRole('radio', { name: 'MAT' }))
+    expect(screen.getByText(/SAFE aún no operaba en todo el periodo/)).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Usuarios activos' }).closest('a')).not.toHaveTextContent('vs.')
+  })
+
   it('renders zero totals and zero values for every month', async () => {
     vi.mocked(getAdminDashboardMetrics).mockResolvedValue({
+      comparisons: comparisons.map((item) => ({ ...item, registrations: 0, registrations_previous: 0, paid_subscriptions: 0, paid_subscriptions_previous: 0 })),
       totals: { active_users: 0, registered_companies: 0, active_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0, validated_professionals: 0 },
       monthly: metrics.monthly.map((item) => ({ ...item, registrations: 0, eligible_company_registrations: 0, paid_conversions: 0, paid_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0 })),
     })
@@ -128,7 +146,7 @@ describe('lecturas del resumen', () => {
       { month: '2026-10', registrations: 1, eligible_company_registrations: 1, paid_conversions: 0, paid_subscriptions: 0, trial_subscriptions: 0, simulated_subscriptions: 0 },
       { month: '2026-11', registrations: 4, eligible_company_registrations: 4, paid_conversions: 2, paid_subscriptions: 2, trial_subscriptions: 1, simulated_subscriptions: 1 },
     ]
-    expect(lecturaResumen(meses)).toMatchObject({ registrosMes: 4, deltaRegistros: 3, conversion: 0.4, mejorMes: meses[2] })
+    expect(lecturaResumen(meses)).toMatchObject({ conversion: 0.4, mejorMes: meses[2] })
     expect(lecturaResumen([meses[0]]).conversion).toBeNull()
   })
 })

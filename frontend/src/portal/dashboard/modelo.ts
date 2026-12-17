@@ -3,7 +3,8 @@
  * Funciones puras: toda la lógica del dashboard que vale la pena probar vive aquí.
  */
 import { CalendarClock, Landmark, TrendingUp, Wallet } from 'lucide-react'
-import type { CompanyDashboard, CompanyDiagnostic } from '@/api/public'
+import type { CompanyDashboard, CompanyDiagnostic, FinancialPeriodView } from '@/api/public'
+import { montoDe, textoRango, type Vista } from '@/portal/vista/periodos'
 import type {
   ConteoSemaforo,
   EstadoObligacion,
@@ -59,10 +60,15 @@ export function formatFecha(fechaISO: string): string {
 }
 
 /** Serie histórica de ingresos, gastos y utilidad: los colores siguen a la entidad, nunca al orden. */
-export function tendenciaFinanciera(dashboard: CompanyDashboard): { periodos: string[]; series: TrendSerie[] } {
+export function tendenciaFinanciera(dashboard: CompanyDashboard): {
+  periodos: string[]
+  series: TrendSerie[]
+  ingresosAnioAnterior: (number | null)[]
+} {
   const puntos = [...dashboard.financial.trend].sort((a, b) => a.period.localeCompare(b.period))
   return {
     periodos: puntos.map((p) => p.period),
+    ingresosAnioAnterior: puntos.map((p) => aNumero(p.income_previous_year)),
     series: [
       { id: 'ingresos', nombre: 'Ingresos', color: 'series-1', valores: puntos.map((p) => aNumero(p.income)) },
       { id: 'gastos', nombre: 'Costos y gastos', color: 'series-2', valores: puntos.map((p) => aNumero(p.expenses)) },
@@ -71,21 +77,21 @@ export function tendenciaFinanciera(dashboard: CompanyDashboard): { periodos: st
   }
 }
 
-/** Cambio entre los dos últimos valores con dato. Para ingresos y utilidad, subir es favorable. */
-function deltaUltimo(valores: (number | null)[]): KpiTileProps['delta'] {
-  const conDato = valores.filter((v): v is number => v !== null)
-  if (conDato.length < 2) return null
-  const ultimo = conDato[conDato.length - 1]!
-  const previo = conDato[conDato.length - 2]!
-  return { valor: ultimo - previo, favorable: ultimo === previo ? null : ultimo > previo }
-}
-
-export function kpisDashboard(dashboard: CompanyDashboard, hoy: Date): KpiTileProps[] {
+/** Ingresos y utilidad siguen la vista elegida; el capital de trabajo es siempre el saldo del cierre. */
+export function kpisDashboard(
+  dashboard: CompanyDashboard,
+  hoy: Date,
+  vista: Vista = 'MES',
+  datos: FinancialPeriodView | null = null,
+): KpiTileProps[] {
   const { series } = tendenciaFinanciera(dashboard)
   const ingresos = series[0]!.valores
   const utilidad = series[2]!.valores
   const periodo = dashboard.financial.latest_period
-  const etiquetaPeriodo = periodo ? `Cierre de ${formatFechaMes(periodo)}` : 'Sin registro financiero confirmado'
+  const mensual = vista === 'MES'
+  const montoIngresos = montoDe(datos, 'INGRESOS')
+  const montoUtilidad = montoDe(datos, 'UTILIDAD_NETA')
+  const etiquetaPeriodo = !mensual && datos ? textoRango(datos.actual.desde, datos.actual.hasta) : periodo ? `Cierre de ${formatFechaMes(periodo)}` : 'Sin registro financiero confirmado'
 
   const proxima = dashboard.kpis.next_obligation
   const dias = proxima ? diasHasta(proxima.due_date, hoy) : null
@@ -93,22 +99,22 @@ export function kpisDashboard(dashboard: CompanyDashboard, hoy: Date): KpiTilePr
 
   return [
     {
-      titulo: 'Ingresos del mes',
-      valor: aNumero(dashboard.kpis.monthly_income),
+      titulo: mensual ? 'Ingresos del mes' : `Ingresos ${vista}`,
+      valor: mensual ? aNumero(dashboard.kpis.monthly_income) : montoIngresos.valor,
       unidad: 'MONEDA',
       icon: Wallet,
       subtitulo: etiquetaPeriodo,
-      delta: deltaUltimo(ingresos),
+      delta: montoIngresos.delta,
       serie: ingresos,
       href: '/app/financiero',
     },
     {
-      titulo: 'Utilidad neta',
-      valor: utilidad.filter((v): v is number => v !== null).pop() ?? null,
+      titulo: mensual ? 'Utilidad neta' : `Utilidad neta ${vista}`,
+      valor: mensual ? utilidad.filter((v): v is number => v !== null).pop() ?? null : montoUtilidad.valor,
       unidad: 'MONEDA',
       icon: TrendingUp,
       subtitulo: etiquetaPeriodo,
-      delta: deltaUltimo(utilidad),
+      delta: montoUtilidad.delta,
       serie: utilidad,
       href: '/app/financiero',
     },
@@ -118,6 +124,7 @@ export function kpisDashboard(dashboard: CompanyDashboard, hoy: Date): KpiTilePr
       unidad: 'MONEDA',
       icon: Landmark,
       subtitulo: 'Activo corriente menos pasivo corriente',
+      delta: montoDe(datos, 'CAPITAL_TRABAJO').delta,
       href: '/app/indicadores',
     },
     {

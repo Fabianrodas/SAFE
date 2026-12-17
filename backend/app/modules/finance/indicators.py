@@ -282,46 +282,46 @@ def evaluate_formula(expression: str, variables: Mapping[str, Decimal]) -> Decim
     return evaluate_formula_with_status(expression, variables)[0]
 
 
-async def _record_variables(session: AsyncSession, record_id: UUID) -> dict[str, Decimal]:
-    row = (
-        (
-            await session.execute(
-                text(
-                    "SELECT efectivo_equivalentes,cuentas_por_cobrar,inventarios,"
-                    "otros_activos_corrientes,activo_fijo_neto,otros_activos_no_corrientes,"
-                    "cuentas_por_pagar,deuda_corto_plazo,otros_pasivos_corrientes,deuda_largo_plazo,"
-                    "otros_pasivos_no_corrientes,capital_social,resultados_acumulados,"
-                    "ingresos_operacionales,otros_ingresos,costo_ventas,gastos_administracion,"
-                    "gastos_ventas,otros_gastos_operacionales,gastos_financieros,impuesto_renta,"
-                    "flujo_operacion,flujo_inversion,flujo_financiamiento,compras_periodo "
-                    "FROM public.registro_financiero WHERE registro_financiero_id=:record_id"
-                ),
-                {"record_id": record_id},
-            )
+async def records_variables(
+    session: AsyncSession, record_ids: Sequence[UUID]
+) -> dict[UUID, dict[str, Decimal]]:
+    """Saved inputs by concept code for each record, in two queries."""
+    ids = list(record_ids)
+    rows = (
+        await session.execute(
+            text("SELECT * FROM public.registro_financiero WHERE registro_financiero_id=ANY(:ids)"),
+            {"ids": ids},
         )
-        .mappings()
-        .one()
-    )
+    ).mappings()
     values = {
-        code: Decimal(str(row[column]))
-        for code, column in _RECORD_COLUMNS.items()
-        if row[column] is not None
+        row["registro_financiero_id"]: {
+            code: Decimal(str(row[column]))
+            for code, column in _RECORD_COLUMNS.items()
+            if row[column] is not None
+        }
+        for row in rows
     }
     extra_rows = (
         await session.execute(
             text(
-                "SELECT concept.codigo,value.valor_numerico "
+                "SELECT value.registro_financiero_id,concept.codigo,value.valor_numerico "
                 "FROM public.valor_financiero value "
                 "JOIN public.concepto_financiero concept USING (concepto_financiero_id) "
-                "WHERE value.registro_financiero_id=:record_id"
+                "WHERE value.registro_financiero_id=ANY(:ids) "
+                "AND value.valor_numerico IS NOT NULL"
             ),
-            {"record_id": record_id},
+            {"ids": ids},
         )
     ).mappings()
-    values.update(
-        {str(item["codigo"]): Decimal(str(item["valor_numerico"])) for item in extra_rows}
-    )
+    for item in extra_rows:
+        values[item["registro_financiero_id"]][str(item["codigo"])] = Decimal(
+            str(item["valor_numerico"])
+        )
     return values
+
+
+async def _record_variables(session: AsyncSession, record_id: UUID) -> dict[str, Decimal]:
+    return (await records_variables(session, [record_id]))[record_id]
 
 
 def _select_applicable_magnitudes(

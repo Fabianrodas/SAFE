@@ -4,12 +4,16 @@ import { usePortalData } from '@/portal/PortalDataContext'
 import type { FactorIndicador, IndicadorCalculado, SemaforoIndicador } from '@/portal/types'
 import { calcularIndicadores } from '@/portal/financiero/calculo'
 import { formatPeriodo, periodoEsElegible } from '@/portal/financiero/formato'
-import { DataTable, Sparkline, type DataTableColumna } from '@/portal/viz'
+import { DataTable, Sparkline, formatDelta, formatValor, type DataTableColumna } from '@/portal/viz'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { SEMAFORO_META } from '@/portal/viz/charts/semaforo-meta'
-import { FACTOR_LABEL, indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroDe, umbralesDe } from './viz-model'
+import { FACTOR_LABEL, indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroDe, umbralesDe, unidadViz } from './viz-model'
 import { MiniBullet } from './MiniBullet'
 import { Migas } from '@/portal/components/Migas'
+import { BarraVista } from '@/portal/vista/BarraVista'
+import { useVista } from '@/portal/vista/useVista'
+import { useVistaFinanciera } from '@/portal/vista/useVistaFinanciera'
+import { deltaDe, notaDe, type Vista } from '@/portal/vista/periodos'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
 import { cargarHistorialIndicadores, cargarIndicadores, cargarRegistrosIndicadores } from './useConsultaIndicadores'
 import { useConsultaEmpresa } from '@/portal/useConsultaEmpresa'
@@ -39,6 +43,13 @@ export function TodosIndicadoresScreen() {
     empresaHabilitada && Boolean(registroId), cargarHistorialIndicadores, empresaId,
   )
   const persistidos = consultaIndicadores.datos
+  const [vistaElegida, setVista] = useVista()
+  const vista: Vista = isReadOnlyTour ? 'MES' : vistaElegida
+  const mensual = vista === 'MES'
+  const consultaVista = useVistaFinanciera(
+    empresaHabilitada && consultaRegistros.datos !== null, empresaId, vista, registro?.periodo,
+  )
+  const datosVista = consultaVista.datos
 
   const indicadores = useMemo(() => {
     if (!registro) return []
@@ -88,6 +99,9 @@ export function TodosIndicadoresScreen() {
   const filasHistorial = (consultaHistorial.datos ?? [])
     .filter((r) => r.estado === 'VIGENTE').sort((x, y) => x.periodo.localeCompare(y.periodo)).slice(-8)
   const filaGuardada = (codigo: string) => persistidos?.find((r) => r.codigo === codigo)
+  const filaVista = (codigo: string) => datosVista?.indicadores.find((r) => r.codigo === codigo)
+  const valorVisible = (i: Fila): number | null =>
+    mensual ? (i.disponible ? i.valor : null) : numeroDe(filaVista(i.codigo)?.actual)
   const serie = (codigo: string) => {
     const referencia = filaGuardada(codigo)
     return filasHistorial.map((record) => {
@@ -129,20 +143,35 @@ export function TodosIndicadoresScreen() {
       id: 'valor',
       titulo: 'Valor',
       alinear: 'fin',
-      valorOrden: (i) => (i.disponible ? i.valor : null),
-      render: (i) => <span className="num whitespace-nowrap font-semibold text-ink-900">{i.disponible ? i.valorFormateado : '—'}</span>,
+      valorOrden: valorVisible,
+      render: (i) => <span className="num whitespace-nowrap font-semibold text-ink-900">{formatValor(valorVisible(i), unidadViz(i.unidad))}</span>,
     },
-    {
+    ...(isReadOnlyTour ? [] : [{
+      id: 'variacion',
+      titulo: 'Vs. año anterior',
+      alinear: 'fin' as const,
+      valorOrden: (i: Fila) => numeroDe(filaVista(i.codigo)?.variacion_porcentual),
+      render: (i: Fila) => {
+        const fila = filaVista(i.codigo)
+        const delta = fila && datosVista
+          ? deltaDe(fila.variacion, fila.variacion_porcentual, fila.mejor_si_mayor, datosVista.referencia)
+          : null
+        if (!delta) return <span className="text-ink-500">—</span>
+        const tono = delta.favorable === null ? 'text-ink-700' : delta.favorable ? 'text-emerald-deep' : 'text-destructive'
+        return <span className={`num whitespace-nowrap font-semibold ${tono}`}>{formatDelta(delta, unidadViz(i.unidad))}</span>
+      },
+    }]),
+    ...(!mensual ? [] : [{
       id: 'posicion',
       titulo: 'Posición en el semáforo',
-      render: (i) => (
+      render: (i: Fila) => (
         <MiniBullet
           valor={i.disponible ? i.valor : null}
           umbrales={umbralesDe(i.codigo, filaGuardada(i.codigo))}
           etiqueta={`${i.nombre}: ${i.disponible ? i.valorFormateado : i.semaforo === 'NO_INTERPRETABLE' ? 'no interpretable' : 'sin dato'}`}
         />
       ),
-    },
+    }]),
     {
       id: 'semaforo',
       titulo: 'Estado',
@@ -175,7 +204,13 @@ export function TodosIndicadoresScreen() {
       ) : !indicadoresActuales ? (
         <p role="status" className="text-sm text-ink-500">Cargando resultados financieros guardados…</p>
       ) : (
-        <p className="text-sm text-ink-500">Los indicadores y semáforos corresponden al cálculo guardado al confirmar el periodo.</p>
+        <p className="text-sm text-ink-500">{mensual
+          ? 'Los indicadores y semáforos corresponden al cálculo guardado al confirmar el periodo.'
+          : `Semáforo según el cierre de ${formatPeriodo(registro.periodo).toLowerCase()}.`}</p>
+      )}
+
+      {!isReadOnlyTour && (
+        <BarraVista vista={vista} onCambio={setVista} nota={datosVista && notaDe(datosVista)} error={consultaVista.error} onReintentar={consultaVista.reintentar} />
       )}
 
       <div className="flex flex-wrap items-end gap-3">

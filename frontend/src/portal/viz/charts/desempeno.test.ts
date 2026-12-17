@@ -7,12 +7,14 @@ describe('desempeño financiero', () => {
     ingresos: [46200, 47400, 52200],
     gastos: [34700, 35200, 37200],
     utilidad: [12000, 12700, 15500],
+    ingresosAnioAnterior: [null, 0, 45000],
   })
 
-  it('calcula margen y variación mensual', () => {
+  it('calcula margen y variación contra el mismo mes del año anterior', () => {
     expect(puntos[0]!.margen).toBeCloseTo(12000 / 46200)
     expect(puntos[0]!.variacionIngresos).toBeNull()
-    expect(puntos[2]!.variacionIngresos).toBeCloseTo((52200 - 47400) / 47400)
+    expect(puntos[2]!.variacionIngresos).toBeCloseTo(0.16)
+    expect(puntos[1]!.variacionIngresos).toBeNull()
   })
 
   it('resume crecimiento, mejor mes y ritmo de gastos', () => {

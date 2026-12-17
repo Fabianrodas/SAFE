@@ -1,5 +1,8 @@
 """Closed response contracts for administrative dashboard metrics."""
 
+from datetime import date
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -26,6 +29,19 @@ class AdminDashboardMonthlyMetrics(_ClosedResponse):
     simulated_subscriptions: int = Field(ge=0)
 
 
+class AdminDashboardComparison(_ClosedResponse):
+    vista: Literal["MES", "YTD", "MAT"]
+    desde: date
+    hasta: date
+    anterior_desde: date
+    anterior_hasta: date
+    registrations: int = Field(ge=0)
+    registrations_previous: int | None = Field(ge=0)
+    paid_subscriptions: int = Field(ge=0)
+    paid_subscriptions_previous: int | None = Field(ge=0)
+
+
 class AdminDashboardMetricsResponse(_ClosedResponse):
     totals: AdminDashboardTotals
     monthly: list[AdminDashboardMonthlyMetrics] = Field(min_length=12, max_length=12)
+    comparisons: list[AdminDashboardComparison] = Field(min_length=3, max_length=3)

@@ -10,8 +10,12 @@ vi.mock('@/auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('@/api/public', () => ({ getMyCollaboratorDashboard: vi.fn() }))
 
 const emptyDashboard: CollaboratorDashboard = {
-  periodo_actual: '2026-10',
-  periodo_anterior: '2026-09',
+  vista: 'MES',
+  desde: '2026-10-01',
+  hasta: '2026-10-15',
+  anterior_desde: '2025-10-01',
+  anterior_hasta: '2025-10-15',
+  comparable: true,
   solicitudes_pendientes: 0,
   citas_este_mes: 0,
   servicios_completados: 0,

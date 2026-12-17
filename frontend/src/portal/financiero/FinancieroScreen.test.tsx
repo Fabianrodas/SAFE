@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getMyFinancialRecords } from '@/api/public'
+import { getCompanyFinancialPeriodView, getMyFinancialRecords } from '@/api/public'
 import { registrosFinancierosSemilla } from '@/portal/data/semilla-portal'
 import { FinancieroScreen } from './FinancieroScreen'
 
@@ -20,11 +20,14 @@ vi.mock('@/portal/PortalDataContext', () => ({
 vi.mock('@/api/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/public')>()),
   getMyFinancialRecords: vi.fn(),
+  getCompanyFinancialPeriodView: vi.fn(),
 }))
 
 describe('FinancieroScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    vi.mocked(getCompanyFinancialPeriodView).mockRejectedValue(new Error('sin datos'))
     portal.tour = false
     portal.records = registrosFinancierosSemilla as unknown as Record<string, never[]>
     vi.mocked(getMyFinancialRecords).mockResolvedValue([])
@@ -51,6 +54,29 @@ describe('FinancieroScreen', () => {
     expect(screen.getByText('Periodos cargados')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(getMyFinancialRecords).not.toHaveBeenCalled()
+  })
+
+  it('en MAT oculta la cifra incompleta y dice qué meses faltan', async () => {
+    localStorage.setItem('safe.portal.vista', 'MAT')
+    vi.mocked(getMyFinancialRecords).mockResolvedValue([{
+      id: 'closed', empresa_id: 'company-1', periodo: '2026-11-01', version: 1,
+      revision_borrador: 1, estado: 'VIGENTE', cluster: 'SERVICIOS', utilidad_neta: '900.00',
+      descuadre_balance: '0.00', balance_cuadrado: true, observaciones: null,
+      valores: { INGRESOS_OPERACIONALES: '900.00', EFECTIVO: '1000.00', CAPITAL_SOCIAL: '1000.00' },
+      periodo_cerrado: true, sin_actividad: false, cierre_completo: true, calidad_datos: 'CIERRE_CONFIRMADO',
+    }])
+    vi.mocked(getCompanyFinancialPeriodView).mockResolvedValue({
+      vista: 'MAT',
+      actual: { desde: '2025-12-01', hasta: '2026-11-01', disponible: false, meses_faltantes: ['2025-12-01'], valores: {} },
+      referencia: { desde: '2024-12-01', hasta: '2025-11-01', disponible: false, meses_faltantes: ['2024-12-01'], valores: {} },
+      montos: [{ codigo: 'INGRESOS', mejor_si_mayor: true, actual: null, anterior: null, variacion: null, variacion_porcentual: null }],
+      indicadores: [],
+    })
+    render(<MemoryRouter><FinancieroScreen /></MemoryRouter>)
+
+    expect(await screen.findByText('Te falta 1 mes para ver el MAT: dic 2025.')).toBeInTheDocument()
+    expect(getCompanyFinancialPeriodView).toHaveBeenCalledWith('company-1', 'MAT', '2026-11-01', undefined)
+    expect(screen.getByRole('heading', { name: 'Ingresos MAT' }).closest('article')).toHaveTextContent('Sin datos')
   })
 
   it('excludes records from an open period from the latest financial KPI', async () => {

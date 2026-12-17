@@ -120,7 +120,7 @@ export function ResumenObligacion({
         )}
         {variacion !== null && (
           <p className="text-[12px] text-ink-500">
-            {variacion === 0 ? 'Igual que el periodo anterior' : `${variacion > 0 ? '+' : '−'}${formatValor(Math.abs(variacion), 'PORCENTAJE')} frente al periodo anterior`}
+            {variacion === 0 ? 'Igual que el año anterior' : `${variacion > 0 ? '+' : '−'}${formatValor(Math.abs(variacion), 'PORCENTAJE')} frente al mismo periodo del año anterior`}
           </p>
         )}
         {estado === 'CUMPLIDA' && (

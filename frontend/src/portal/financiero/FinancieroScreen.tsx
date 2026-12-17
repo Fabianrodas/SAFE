@@ -10,7 +10,11 @@ import { Badge } from '@/portal/components/Badge'
 import { Pagination } from '@/portal/components/Pagination'
 import { DesempenoFinanciero, KpiTile, RangeTabs, WaterfallChart, formatMesLargo } from '@/portal/viz'
 import { registroDesdeBorrador } from './wizard-steps'
-import { capitalTrabajo, deltaContra, pasosCascada, vigentesOrdenados, vigentesPorPeriodo } from './viz-model'
+import { capitalTrabajo, pasosCascada, registroDeVentana, vigentesOrdenados, vigentesPorPeriodo } from './viz-model'
+import { BarraVista } from '@/portal/vista/BarraVista'
+import { montoDe, notaDe, textoRango, type Vista } from '@/portal/vista/periodos'
+import { useVista } from '@/portal/vista/useVista'
+import { useVistaFinanciera } from '@/portal/vista/useVistaFinanciera'
 import { AYUDA_FINANCIERO_VISTAS } from './ayudas-vistas'
 
 type Rango = '6' | '12' | 'todo'
@@ -85,7 +89,24 @@ export function FinancieroScreen() {
   const elegiblesComparar = vigentesPorPeriodo(registros)
   const vigentes = vigentesOrdenados(registros)
   const ultimoVigente = vigentes[vigentes.length - 1]
-  const anteriorVigente = vigentes[vigentes.length - 2]
+  const [vistaElegida, setVista] = useVista()
+  // El Tour solo tiene cierres sueltos de ejemplo: muestra el mes, sin comparación.
+  const vista: Vista = isReadOnlyTour ? 'MES' : vistaElegida
+  const consultaVista = useVistaFinanciera(
+    !isReadOnlyTour && Boolean(resultado?.registros), empresaActiva.id, vista, ultimoVigente?.periodo,
+  )
+  const datosVista = consultaVista.datos
+  const mensual = vista === 'MES'
+  const cargandoVista = !mensual && consultaVista.cargando
+  const ingresosVista = montoDe(datosVista, 'INGRESOS')
+  const utilidadVista = montoDe(datosVista, 'UTILIDAD_NETA')
+  const registroCascada = mensual ? ultimoVigente : datosVista?.actual.disponible ? registroDeVentana(datosVista.actual) : undefined
+  const etiquetaPeriodo = !ultimoVigente
+    ? 'Sin periodos vigentes'
+    : !mensual && datosVista ? textoRango(datosVista.actual.desde, datosVista.actual.hasta) : formatMesLargo(ultimoVigente.periodo)
+  const ingresosPorPeriodo = new Map(vigentes.map((r) => [r.periodo, r.ingresosOperacionales]))
+  const ingresosAnioAnterior = (periodo: string) =>
+    ingresosPorPeriodo.get(`${Number(periodo.slice(0, 4)) - 1}${periodo.slice(4)}`) ?? null
   const ultimos12 = vigentes.slice(-12)
   const enRango = rango === 'todo' ? vigentes : vigentes.slice(-Number(rango))
   const cargandoRegistros = !isReadOnlyTour && resultado === null && registrosLocales.length === 0
@@ -199,33 +220,37 @@ export function FinancieroScreen() {
         </section>
       )}
 
+      {!isReadOnlyTour && ultimoVigente && (
+        <BarraVista vista={vista} onCambio={setVista} nota={datosVista && notaDe(datosVista)} error={consultaVista.error} onReintentar={consultaVista.reintentar} />
+      )}
+
       <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <li>
           <KpiTile
-            titulo="Ingresos del último periodo"
+            titulo={mensual ? 'Ingresos del último periodo' : `Ingresos ${vista}`}
             ayudaTema="Ingresos del último periodo"
             ayudaTexto={AYUDA_FINANCIERO_VISTAS.ingresos}
             icon={TrendingUp}
-            valor={ultimoVigente?.ingresosOperacionales ?? null}
+            valor={mensual ? ultimoVigente?.ingresosOperacionales ?? null : ingresosVista.valor}
             unidad="MONEDA"
-            subtitulo={ultimoVigente ? formatMesLargo(ultimoVigente.periodo) : 'Sin periodos vigentes'}
-            delta={ultimoVigente ? deltaContra(ultimoVigente.ingresosOperacionales, anteriorVigente?.ingresosOperacionales) : null}
+            subtitulo={etiquetaPeriodo}
+            delta={ingresosVista.delta}
             serie={ultimos12.map((r) => r.ingresosOperacionales)}
-            cargando={cargandoRegistros}
+            cargando={cargandoRegistros || cargandoVista}
           />
         </li>
         <li>
           <KpiTile
-            titulo="Utilidad neta del último periodo"
+            titulo={mensual ? 'Utilidad neta del último periodo' : `Utilidad neta ${vista}`}
             ayudaTema="Utilidad neta del último periodo"
             ayudaTexto={AYUDA_FINANCIERO_VISTAS.utilidad}
             icon={Wallet}
-            valor={ultimoVigente ? utilidadNeta(ultimoVigente) : null}
+            valor={mensual ? (ultimoVigente ? utilidadNeta(ultimoVigente) : null) : utilidadVista.valor}
             unidad="MONEDA"
-            subtitulo={ultimoVigente ? formatMesLargo(ultimoVigente.periodo) : 'Sin periodos vigentes'}
-            delta={ultimoVigente ? deltaContra(utilidadNeta(ultimoVigente), anteriorVigente && utilidadNeta(anteriorVigente)) : null}
+            subtitulo={etiquetaPeriodo}
+            delta={utilidadVista.delta}
             serie={ultimos12.map(utilidadNeta)}
-            cargando={cargandoRegistros}
+            cargando={cargandoRegistros || cargandoVista}
           />
         </li>
         <li>
@@ -237,7 +262,7 @@ export function FinancieroScreen() {
             valor={ultimoVigente ? capitalTrabajo(ultimoVigente) : null}
             unidad="MONEDA"
             subtitulo="Activo corriente menos pasivo corriente"
-            delta={ultimoVigente ? deltaContra(capitalTrabajo(ultimoVigente), anteriorVigente && capitalTrabajo(anteriorVigente)) : null}
+            delta={montoDe(datosVista, 'CAPITAL_TRABAJO').delta}
             serie={ultimos12.map(capitalTrabajo)}
             cargando={cargandoRegistros}
           />
@@ -391,16 +416,17 @@ export function FinancieroScreen() {
           ingresos: enRango.map((r) => r.ingresosOperacionales),
           gastos: enRango.map(gastosTotales),
           utilidad: enRango.map(utilidadNeta),
+          ingresosAnioAnterior: enRango.map((r) => ingresosAnioAnterior(r.periodo)),
         }}
         cargando={cargandoRegistros}
         acciones={<RangeTabs etiqueta="Rango de periodos" opciones={RANGOS} valor={rango} onCambio={setRango} />}
       />
 
       <WaterfallChart
-        titulo={ultimoVigente ? `De los ingresos a la utilidad · ${formatMesLargo(ultimoVigente.periodo)}` : 'De los ingresos a la utilidad'}
+        titulo={ultimoVigente ? `De los ingresos a la utilidad · ${etiquetaPeriodo}` : 'De los ingresos a la utilidad'}
         ayudaTema="De los ingresos a la utilidad"
         ayudaTexto={AYUDA_FINANCIERO_VISTAS.cascada}
-        pasos={ultimoVigente ? pasosCascada(ultimoVigente) : []}
+        pasos={registroCascada ? pasosCascada(registroCascada) : []}
         unidad="MONEDA"
       />
 

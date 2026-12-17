@@ -2063,6 +2063,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{company_id}/financial-period-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comparar mes, año a la fecha o 12 meses móviles con el año anterior */
+        get: operations["get_company_financial_period_view_api_v1_companies__company_id__financial_period_view_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{company_id}/financial-record-comparison": {
         parameters: {
             query?: never;
@@ -3787,8 +3804,46 @@ export interface components {
             /** Titulo */
             titulo: string;
         };
+        /** AdminDashboardComparison */
+        AdminDashboardComparison: {
+            /**
+             * Anterior Desde
+             * Format: date
+             */
+            anterior_desde: string;
+            /**
+             * Anterior Hasta
+             * Format: date
+             */
+            anterior_hasta: string;
+            /**
+             * Desde
+             * Format: date
+             */
+            desde: string;
+            /**
+             * Hasta
+             * Format: date
+             */
+            hasta: string;
+            /** Paid Subscriptions */
+            paid_subscriptions: number;
+            /** Paid Subscriptions Previous */
+            paid_subscriptions_previous: number | null;
+            /** Registrations */
+            registrations: number;
+            /** Registrations Previous */
+            registrations_previous: number | null;
+            /**
+             * Vista
+             * @enum {string}
+             */
+            vista: "MES" | "YTD" | "MAT";
+        };
         /** AdminDashboardMetricsResponse */
         AdminDashboardMetricsResponse: {
+            /** Comparisons */
+            comparisons: components["schemas"]["AdminDashboardComparison"][];
             /** Monthly */
             monthly: components["schemas"]["AdminDashboardMonthlyMetrics"][];
             totals: components["schemas"]["AdminDashboardTotals"];
@@ -6354,10 +6409,10 @@ export interface components {
             serie: components["schemas"]["CollaboratorDashboardSeriesPoint"][];
             /** Titulo */
             titulo: string;
-            /** Total Este Mes */
-            total_este_mes: number;
-            /** Total Mes Anterior */
-            total_mes_anterior: number;
+            /** Total Actual */
+            total_actual: number;
+            /** Total Anterior */
+            total_anterior: number | null;
             /** Unidad */
             unidad: string;
             /** Variacion */
@@ -6381,28 +6436,56 @@ export interface components {
         };
         /** CollaboratorDashboardResponse */
         CollaboratorDashboardResponse: {
+            /**
+             * Anterior Desde
+             * Format: date
+             */
+            anterior_desde: string;
+            /**
+             * Anterior Hasta
+             * Format: date
+             */
+            anterior_hasta: string;
             /** Calificacion Promedio */
             calificacion_promedio: number | null;
             /** Cantidad Resenas */
             cantidad_resenas: number;
             /** Citas Este Mes */
             citas_este_mes: number;
+            /** Comparable */
+            comparable: boolean;
+            /**
+             * Desde
+             * Format: date
+             */
+            desde: string;
+            /**
+             * Hasta
+             * Format: date
+             */
+            hasta: string;
             /** Metricas */
             metricas: components["schemas"]["CollaboratorDashboardMetric"][];
-            /** Periodo Actual */
-            periodo_actual: string;
-            /** Periodo Anterior */
-            periodo_anterior: string;
             /** Servicios Completados */
             servicios_completados: number;
             solicitud_reciente: components["schemas"]["CollaboratorDashboardRecentRequest"] | null;
             /** Solicitudes Pendientes */
             solicitudes_pendientes: number;
+            /**
+             * Vista
+             * @enum {string}
+             */
+            vista: "MES" | "YTD" | "MAT";
         };
-        /** CollaboratorDashboardSeriesPoint */
+        /**
+         * CollaboratorDashboardSeriesPoint
+         * @description A week of the month in progress, or a month in the longer views.
+         */
         CollaboratorDashboardSeriesPoint: {
+            /** Mes */
+            mes?: string | null;
             /** Semana */
-            semana: number;
+            semana?: number | null;
             /** Valor */
             valor: number;
         };
@@ -6916,6 +6999,8 @@ export interface components {
             expenses: string;
             /** Income */
             income: string;
+            /** Income Previous Year */
+            income_previous_year: string | null;
             /** Net Income */
             net_income: string;
             /**
@@ -8349,6 +8434,101 @@ export interface components {
             expresion: string;
             /** Version */
             version: string;
+        };
+        /** FinancialPeriodAmountResponse */
+        FinancialPeriodAmountResponse: {
+            /** Actual */
+            actual: string | null;
+            /** Anterior */
+            anterior: string | null;
+            /**
+             * Codigo
+             * @enum {string}
+             */
+            codigo: "INGRESOS" | "GASTOS" | "UTILIDAD_NETA" | "CAPITAL_TRABAJO" | "ACTIVO_TOTAL";
+            /** Mejor Si Mayor */
+            mejor_si_mayor: boolean;
+            /** Variacion */
+            variacion: string | null;
+            /** Variacion Porcentual */
+            variacion_porcentual: string | null;
+        };
+        /** FinancialPeriodIndicatorResponse */
+        FinancialPeriodIndicatorResponse: {
+            /** Actual */
+            actual: string | null;
+            /** Anterior */
+            anterior: string | null;
+            /** Codigo */
+            codigo: string;
+            /** Comparable */
+            comparable: boolean;
+            /**
+             * Estado Actual
+             * @enum {string}
+             */
+            estado_actual: "CALCULADO" | "SIN_DATO" | "NO_INTERPRETABLE";
+            /**
+             * Estado Anterior
+             * @enum {string}
+             */
+            estado_anterior: "CALCULADO" | "SIN_DATO" | "NO_INTERPRETABLE";
+            /**
+             * Factor
+             * @enum {string}
+             */
+            factor: "LIQUIDEZ" | "SOLVENCIA" | "GESTION" | "RENTABILIDAD";
+            /** Formula */
+            formula: string;
+            /** Mejor Si Mayor */
+            mejor_si_mayor: boolean | null;
+            /** Motivo No Comparable */
+            motivo_no_comparable: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Unidad */
+            unidad: ("RATIO" | "PORCENTAJE" | "VECES" | "DIAS") | null;
+            /** Variacion */
+            variacion: string | null;
+            /** Variacion Porcentual */
+            variacion_porcentual: string | null;
+            /** Version Formula */
+            version_formula: string;
+        };
+        /** FinancialPeriodViewResponse */
+        FinancialPeriodViewResponse: {
+            actual: components["schemas"]["FinancialPeriodWindowResponse"];
+            /** Indicadores */
+            indicadores: components["schemas"]["FinancialPeriodIndicatorResponse"][];
+            /** Montos */
+            montos: components["schemas"]["FinancialPeriodAmountResponse"][];
+            referencia: components["schemas"]["FinancialPeriodWindowResponse"];
+            /**
+             * Vista
+             * @enum {string}
+             */
+            vista: "MES" | "YTD" | "MAT";
+        };
+        /** FinancialPeriodWindowResponse */
+        FinancialPeriodWindowResponse: {
+            /**
+             * Desde
+             * Format: date
+             */
+            desde: string;
+            /** Disponible */
+            disponible: boolean;
+            /**
+             * Hasta
+             * Format: date
+             */
+            hasta: string;
+            /** Meses Faltantes */
+            meses_faltantes: string[];
+            /** Valores */
+            valores: {
+                [key: string]: string;
+            };
         };
         /** FinancialRecordVersionResponse */
         FinancialRecordVersionResponse: {
@@ -13185,7 +13365,9 @@ export interface operations {
     };
     get_my_dashboard_api_v1_collaborators_me_dashboard_get: {
         parameters: {
-            query?: never;
+            query?: {
+                vista?: "MES" | "YTD" | "MAT";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13199,6 +13381,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CollaboratorDashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -14480,6 +14671,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancialIndicatorHistoryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_financial_period_view_api_v1_companies__company_id__financial_period_view_get: {
+        parameters: {
+            query: {
+                vista: "MES" | "YTD" | "MAT";
+                corte: string;
+                referencia?: string | null;
+            };
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialPeriodViewResponse"];
                 };
             };
             /** @description Validation Error */

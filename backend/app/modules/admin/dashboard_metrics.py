@@ -1,9 +1,13 @@
 """Privacy-safe aggregate metrics for the administrative dashboard."""
 
+from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.periods import Vista, inicio_de, un_anio_antes
 
 _DASHBOARD_METRICS = text(
     """
@@ -160,8 +164,70 @@ _DASHBOARD_METRICS = text(
 )
 
 
+_VISTAS: tuple[Vista, ...] = ("MES", "YTD", "MAT")
+_WINDOW_TOTALS = text(
+    """
+    SELECT item.orden,
+        (SELECT count(*) FROM public.usuario AS u
+         JOIN public.rol AS r ON r.rol_id=u.rol_id AND r.activo
+         WHERE u.deleted_at IS NULL AND r.codigo IN ('EMPRESA','COLABORADOR')
+           AND timezone('America/Guayaquil', u.created_at)::date
+               BETWEEN item.desde AND item.hasta)::integer AS registrations,
+        (SELECT count(DISTINCT p.suscripcion_id) FROM public.pago AS p
+         WHERE p.tipo_pago='SUSCRIPCION' AND p.estado='APROBADO' AND p.proveedor<>'SAFE_MOCK'
+           AND timezone('America/Guayaquil', p.fecha_confirmacion)::date
+               BETWEEN item.desde AND item.hasta)::integer AS paid_subscriptions,
+        (SELECT min(timezone('America/Guayaquil', u.created_at))::date
+         FROM public.usuario AS u) AS plataforma_desde
+    FROM unnest(CAST(:desde AS date[]), CAST(:hasta AS date[]))
+         WITH ORDINALITY AS item(desde, hasta, orden)
+    ORDER BY item.orden
+    """
+)
+
+
+async def _comparisons(session: AsyncSession, hoy: date) -> list[dict[str, Any]]:
+    """Each view up to today against the same dates one year earlier."""
+    ventanas = [(inicio_de(vista, hoy), hoy) for vista in _VISTAS]
+    ventanas += [(un_anio_antes(desde), un_anio_antes(hasta)) for desde, hasta in ventanas]
+    rows = (
+        (
+            await session.execute(
+                _WINDOW_TOTALS,
+                {"desde": [v[0] for v in ventanas], "hasta": [v[1] for v in ventanas]},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    resultado = []
+    for i, vista in enumerate(_VISTAS):
+        actual, anterior = rows[i], rows[i + len(_VISTAS)]
+        anterior_desde, anterior_hasta = ventanas[i + len(_VISTAS)]
+        inicio = actual["plataforma_desde"]
+        comparable = inicio is not None and inicio <= anterior_desde
+        resultado.append(
+            {
+                "vista": vista,
+                "desde": ventanas[i][0],
+                "hasta": ventanas[i][1],
+                "anterior_desde": anterior_desde,
+                "anterior_hasta": anterior_hasta,
+                **{
+                    clave: valor
+                    for campo in ("registrations", "paid_subscriptions")
+                    for clave, valor in (
+                        (campo, actual[campo]),
+                        (f"{campo}_previous", anterior[campo] if comparable else None),
+                    )
+                },
+            }
+        )
+    return resultado
+
+
 async def get_admin_dashboard_metrics(session: AsyncSession) -> dict[str, Any]:
-    """Read all dashboard totals and monthly buckets with one aggregate query."""
+    """Read totals and monthly buckets in one query, and the yearly comparisons in another."""
 
     row = (await session.execute(_DASHBOARD_METRICS)).mappings().one()
     return {
@@ -174,4 +240,7 @@ async def get_admin_dashboard_metrics(session: AsyncSession) -> dict[str, Any]:
             "validated_professionals": int(row["validated_professionals"]),
         },
         "monthly": row["monthly"],
+        "comparisons": await _comparisons(
+            session, datetime.now(ZoneInfo("America/Guayaquil")).date()
+        ),
     }

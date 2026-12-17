@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
-import { getCompanyFinancialRecordComparison } from '@/api/public'
 import { usePortalData } from '@/portal/PortalDataContext'
 import { useIndicadoresPrincipales } from './useIndicadoresPrincipales'
 import type { FactorIndicador } from '@/portal/types'
@@ -13,6 +12,10 @@ import { SeverityIcon } from '@/portal/components/SeverityIcon'
 import { Card } from '@/portal/components/Card'
 import { SaludFinancieraCard } from './SaludFinancieraCard'
 import { indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroDe, umbralesDe, unidadViz } from './viz-model'
+import { BarraVista } from '@/portal/vista/BarraVista'
+import { useVista } from '@/portal/vista/useVista'
+import { useVistaFinanciera } from '@/portal/vista/useVistaFinanciera'
+import { notaDe, textoRango, type Vista } from '@/portal/vista/periodos'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
 import { cargarDiagnostico, cargarHistorialIndicadores, cargarIndicadores, cargarRegistrosIndicadores } from './useConsultaIndicadores'
 import { useConsultaEmpresa } from '@/portal/useConsultaEmpresa'
@@ -47,18 +50,16 @@ export function IndicadoresScreen() {
 
   const [periodoId, setPeriodoId] = useState(elegibles[0]?.id ?? '')
   const registro = elegibles.find((r) => r.id === periodoId) ?? elegibles[0]
-  const anterior = registro
-    ? vigentesPorPeriodo(registros).find((r) => r.periodo < registro.periodo)
-    : undefined
   const registroId = registro?.id ?? ''
-  const anteriorId = anterior?.id ?? ''
   const consultaIndicadores = useConsultaEmpresa(
     empresaHabilitada && /^[0-9a-f-]{36}$/i.test(registroId),
     cargarIndicadores, empresaId, registroId,
   )
-  const consultaComparacion = useConsultaEmpresa(
-    empresaHabilitada && Boolean(anteriorId && registroId) && anteriorId !== registroId,
-    getCompanyFinancialRecordComparison, empresaId, anteriorId, registroId,
+  const [vistaElegida, setVista] = useVista()
+  const vista: Vista = isReadOnlyTour ? 'MES' : vistaElegida
+  const mensual = vista === 'MES'
+  const consultaVista = useVistaFinanciera(
+    empresaHabilitada && consultaRegistros.datos !== null, empresaId, vista, registro?.periodo,
   )
   const consultaDiagnostico = useConsultaEmpresa(
     empresaHabilitada && Boolean(registroId), cargarDiagnostico, empresaId,
@@ -113,10 +114,11 @@ export function IndicadoresScreen() {
     .filter((i): i is NonNullable<typeof i> => Boolean(i))
 
   const filaPersistida = (codigo: string) => persistedRows?.find((row) => row.codigo === codigo)
-  const comparacion = consultaComparacion.datos
+  const datosVista = consultaVista.datos
+  const filaVista = (codigo: string) => datosVista?.indicadores.find((row) => row.codigo === codigo)
   const valorAnterior = (codigo: string): number | null => {
-    const fila = comparacion?.indicadores.find((row) => row.codigo === codigo)
-    return fila?.comparable ? numeroDe(fila.a.valor) : null
+    const fila = filaVista(codigo)
+    return fila?.comparable ? numeroDe(fila.anterior) : null
   }
   const diagnosticoVisible = isReadOnlyTour
     ? tourData?.diagnosticoDeIndicadores(empresaActiva.id, registro.periodo, indicadores) ?? null
@@ -167,24 +169,20 @@ export function IndicadoresScreen() {
         </div>
       </div>
 
-      {(consultaRegistros.error || consultaHistorial.error || consultaComparacion.error || consultaIndicadores.error) && (
+      {(consultaRegistros.error || consultaHistorial.error || consultaIndicadores.error) && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-brand/40 bg-amber-brand/10 p-3 text-sm text-ink-900">
           <span>{consultaRegistros.error
             ? 'No pudimos cargar los registros guardados. La vista local es provisional.'
             : consultaHistorial.error
               ? 'No pudimos cargar el historial de indicadores guardados.'
-              : consultaComparacion.error
-                ? 'No pudimos cargar la variación histórica guardada.'
-                : 'No pudimos verificar los indicadores guardados. Los valores visibles son una vista provisional.'}</span>
+              : 'No pudimos verificar los indicadores guardados. Los valores visibles son una vista provisional.'}</span>
           <button
             type="button"
             onClick={() => consultaRegistros.error
               ? consultaRegistros.reintentar()
               : consultaHistorial.error
                 ? consultaHistorial.reintentar()
-                : consultaComparacion.error
-                  ? consultaComparacion.reintentar()
-                  : consultaIndicadores.reintentar()}
+                : consultaIndicadores.reintentar()}
             className="font-semibold underline"
           >
             Reintentar
@@ -209,10 +207,11 @@ export function IndicadoresScreen() {
         </button>
       </div>
 
-      {anterior && comparacion && (
-        <p className="-mt-3 text-[12px] text-ink-500">
-          La referencia de las variaciones es {formatPeriodo(comparacion.periodo_a.periodo)}.
-        </p>
+      {!isReadOnlyTour && (
+        <div className="-mt-2 flex flex-col gap-2">
+          <BarraVista vista={vista} onCambio={setVista} nota={datosVista && notaDe(datosVista)} error={consultaVista.error} onReintentar={consultaVista.reintentar} />
+          {!mensual && <p className="text-[12.5px] text-ink-500">Semáforo según el cierre de {formatPeriodo(registro.periodo).toLowerCase()}.</p>}
+        </div>
       )}
 
       <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
@@ -221,11 +220,13 @@ export function IndicadoresScreen() {
             <BulletIndicator
               codigo={i.codigo}
               nombre={i.nombre}
-              valor={i.semaforo === 'NO_DISPONIBLE' ? null : i.valor}
+              valor={mensual ? (i.semaforo === 'NO_DISPONIBLE' ? null : i.valor) : numeroDe(filaVista(i.codigo)?.actual)}
               unidad={unidadViz(i.unidad)}
               semaforo={i.semaforo}
-              umbrales={umbralesDe(i.codigo, filaPersistida(i.codigo))}
-              anterior={anterior ? valorAnterior(i.codigo) : null}
+              umbrales={mensual ? umbralesDe(i.codigo, filaPersistida(i.codigo)) : null}
+              anterior={valorAnterior(i.codigo)}
+              referencia={datosVista ? textoRango(datosVista.referencia.desde, datosVista.referencia.hasta) : undefined}
+              mejorSiMayor={filaVista(i.codigo)?.mejor_si_mayor}
             />
             {filaPersistida(i.codigo) && (
               <details className="rounded-lg px-2 py-1 text-[11px] text-ink-500">

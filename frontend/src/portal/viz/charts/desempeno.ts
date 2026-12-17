@@ -5,6 +5,8 @@ export type SerieDesempeno = {
   ingresos: (number | null)[]
   gastos: (number | null)[]
   utilidad: (number | null)[]
+  /** Ingresos del mismo mes del año anterior, alineados con `periodos`. */
+  ingresosAnioAnterior?: (number | null)[]
 }
 
 export type PuntoDesempeno = {
@@ -14,7 +16,7 @@ export type PuntoDesempeno = {
   utilidad: number | null
   /** Utilidad / ingresos (0.29 = 29 %). */
   margen: number | null
-  /** Cambio de ingresos contra el mes anterior (fracción). */
+  /** Cambio de ingresos contra el mismo mes del año anterior (fracción). */
   variacionIngresos: number | null
 }
 
@@ -23,7 +25,7 @@ const fin = (v: number | null | undefined): v is number => typeof v === 'number'
 export function puntosDesempeno(s: SerieDesempeno): PuntoDesempeno[] {
   return s.periodos.map((periodo, i) => {
     const ingresos = s.ingresos[i] ?? null
-    const previo = i > 0 ? s.ingresos[i - 1] ?? null : null
+    const previo = s.ingresosAnioAnterior?.[i] ?? null
     const utilidad = s.utilidad[i] ?? null
     return {
       periodo,

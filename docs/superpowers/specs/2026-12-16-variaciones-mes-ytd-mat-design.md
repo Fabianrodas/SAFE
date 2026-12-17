@@ -1,6 +1,6 @@
 # Variaciones en Mes, YTD y MAT
 
-Fecha: 2026-12-16 · Estado: pendiente de aprobación
+Fecha: 2026-12-16 · Estado: aprobado e implementado
 
 ## Objetivo
 

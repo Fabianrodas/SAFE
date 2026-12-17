@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CompanyDashboard, CompanyDiagnostic } from '@/api/public'
+import type { CompanyDashboard, CompanyDiagnostic, FinancialPeriodView } from '@/api/public'
 import {
   aUnidad,
   celdasSemaforo,
@@ -19,8 +19,8 @@ const dashboard: CompanyDashboard = {
     latest_period: '2026-10-01',
     latest_data_quality: 'CIERRE_CONFIRMADO',
     trend: [
-      { period: '2026-10-01', income: '52200.00', expenses: '37200.00', net_income: '15500.00' },
-      { period: '2026-09-01', income: '51000.00', expenses: '36700.00', net_income: '14800.00' },
+      { period: '2026-10-01', income: '52200.00', expenses: '37200.00', net_income: '15500.00', income_previous_year: '48000.00' },
+      { period: '2026-09-01', income: '51000.00', expenses: '36700.00', net_income: '14800.00', income_previous_year: null },
     ],
   },
   kpis: {
@@ -72,12 +72,30 @@ describe('tendenciaFinanciera', () => {
   })
 })
 
-describe('kpisDashboard', () => {
-  const kpis = kpisDashboard(dashboard, HOY)
+const vista = (tipo: FinancialPeriodView['vista'], actual: string, anterior: string | null): FinancialPeriodView => {
+  const cambio = anterior === null ? null : Number(actual) - Number(anterior)
+  return {
+    vista: tipo,
+    actual: { desde: '2026-10-01', hasta: '2026-10-01', disponible: true, meses_faltantes: [], valores: {} },
+    referencia: { desde: '2025-10-01', hasta: '2025-10-01', disponible: anterior !== null, meses_faltantes: [], valores: {} },
+    montos: [{
+      codigo: 'INGRESOS', mejor_si_mayor: true, actual, anterior,
+      variacion: cambio === null ? null : String(cambio),
+      variacion_porcentual: cambio === null ? null : String(cambio / Number(anterior)),
+    }],
+    indicadores: [],
+  }
+}
 
-  it('calcula la variación de ingresos y utilidad como favorable cuando suben', () => {
-    expect(kpis[0]).toMatchObject({ titulo: 'Ingresos del mes', valor: 52200, delta: { valor: 1200, favorable: true } })
-    expect(kpis[1]).toMatchObject({ titulo: 'Utilidad neta', valor: 15500, delta: { valor: 700, favorable: true } })
+describe('kpisDashboard', () => {
+  const kpis = kpisDashboard(dashboard, HOY, 'MES', vista('MES', '52200.00', '48000.00'))
+
+  it('compara ingresos y utilidad con el año anterior según la vista', () => {
+    expect(kpis[0]).toMatchObject({ titulo: 'Ingresos del mes', valor: 52200, delta: { valor: 4200, porcentaje: 0.0875, favorable: true, referencia: 'oct 2025' } })
+    expect(kpis[1]).toMatchObject({ titulo: 'Utilidad neta', valor: 15500, delta: null })
+    const mat = kpisDashboard(dashboard, HOY, 'MAT', vista('MAT', '600000.00', null))
+    expect(mat[0]).toMatchObject({ titulo: 'Ingresos MAT', valor: 600000, delta: null })
+    expect(mat[1]!.valor).toBeNull()
   })
 
   it('marca una obligación vencida con días transcurridos y semáforo rojo', () => {

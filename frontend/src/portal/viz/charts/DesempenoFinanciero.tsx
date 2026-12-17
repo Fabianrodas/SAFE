@@ -40,7 +40,7 @@ function Tabla({ puntos }: { puntos: PuntoDesempeno[] }) {
           <th scope="col" className="py-2 pl-4 text-right">Gastos</th>
           <th scope="col" className="py-2 pl-4 text-right">Utilidad neta</th>
           <th scope="col" className="py-2 pl-4 text-right">Margen</th>
-          <th scope="col" className="py-2 pl-4 text-right">Ingresos vs. mes anterior</th>
+          <th scope="col" className="py-2 pl-4 text-right">Ingresos vs. año anterior</th>
         </tr>
       </thead>
       <tbody>
@@ -255,7 +255,7 @@ function Plot({ ancho, puntos, margenPromedio }: { ancho: number; puntos: PuntoD
               <dd className="num mt-1 border-t border-line/70 pt-1 text-right font-semibold text-ink-900">{formatValor(p.margen, 'PORCENTAJE')}</dd>
               {p.variacionIngresos !== null && (
                 <>
-                  <dt className="text-ink-700">Ingresos vs. mes anterior</dt>
+                  <dt className="text-ink-700">Ingresos vs. año anterior</dt>
                   <dd className={`num text-right font-semibold ${p.variacionIngresos >= 0 ? 'text-emerald-deep' : 'text-destructive'}`}>{pct(p.variacionIngresos)}</dd>
                 </>
               )}

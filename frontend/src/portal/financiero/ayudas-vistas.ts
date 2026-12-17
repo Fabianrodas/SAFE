@@ -1,6 +1,6 @@
 /** Ayudas para métricas y gráficos de las vistas de estados financieros. */
 export const AYUDA_FINANCIERO_VISTAS = {
-  ingresos: 'Son las ventas de la actividad principal en el último periodo confirmado, sin incluir el IVA.',
+  ingresos: 'Son las ventas de la actividad principal en el periodo elegido, sin incluir el IVA.',
   utilidad: 'Es lo que queda después de restar costos, gastos e impuestos a los ingresos del periodo.',
   capitalTrabajo: 'Compara los recursos disponibles a corto plazo con las deudas próximas; un valor positivo suele dar más margen para operar.',
   evolucion: 'Compara ingresos, costos y gastos, utilidad y margen entre periodos; el margen muestra cuánto queda por cada dólar vendido.',

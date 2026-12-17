@@ -2164,8 +2164,12 @@ describe('public SAFE API client', () => {
 
   it('reads the authenticated collaborator dashboard aggregate', async () => {
     const dashboard = {
-      periodo_actual: '2026-10',
-      periodo_anterior: '2026-09',
+      vista: 'MES',
+      desde: '2026-10-01',
+      hasta: '2026-10-15',
+      anterior_desde: '2025-10-01',
+      anterior_hasta: '2025-10-15',
+      comparable: true,
       solicitudes_pendientes: 2,
       citas_este_mes: 1,
       servicios_completados: 3,
@@ -2180,7 +2184,9 @@ describe('public SAFE API client', () => {
     } as never)
 
     await expect(getMyCollaboratorDashboard()).resolves.toEqual(dashboard)
-    expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/collaborators/me/dashboard')
+    expect(apiClient.GET).toHaveBeenCalledWith(
+      '/api/v1/collaborators/me/dashboard', { params: { query: { vista: 'MES' } } },
+    )
   })
 
   it('sends registration fields and preserves stable API errors', async () => {

@@ -203,7 +203,7 @@ async def test_dashboard_requires_collaborator_session_and_has_bounded_empty_res
         "TIEMPO_RESPUESTA",
         "TASA_ACEPTACION",
     ]
-    assert all(item["total_este_mes"] == 0 for item in payload["metricas"])
+    assert all(item["total_actual"] == 0 for item in payload["metricas"])
     assert all(item["serie"] == [] for item in payload["metricas"])
     assert select_count <= 5
 
@@ -273,8 +273,8 @@ async def test_dashboard_preserves_local_month_boundaries_and_existing_metric_se
             company_id=company_id,
             collaborator_id=collaborator_id,
             state="FINALIZADA",
-            created_at=datetime(2026, 9, 29, 3, 30, tzinfo=LOCAL_ZONE),
-            fecha_respuesta=datetime(2026, 9, 29, 23, 30, tzinfo=LOCAL_ZONE),
+            created_at=datetime(2025, 10, 14, 3, 30, tzinfo=LOCAL_ZONE),
+            fecha_respuesta=datetime(2025, 10, 14, 23, 30, tzinfo=LOCAL_ZONE),
             service_id=service_id,
         )
         current_request = await _request(
@@ -317,8 +317,8 @@ async def test_dashboard_preserves_local_month_boundaries_and_existing_metric_se
             db_session,
             request_id=previous_request,
             collaborator_id=collaborator_id,
-            starts_at=datetime(2026, 9, 30, 22, tzinfo=LOCAL_ZONE),
-            ends_at=datetime(2026, 9, 30, 23, tzinfo=LOCAL_ZONE),
+            starts_at=datetime(2025, 10, 15, 22, tzinfo=LOCAL_ZONE),
+            ends_at=datetime(2025, 10, 15, 23, tzinfo=LOCAL_ZONE),
             state="COMPLETADA",
         )
         await _appointment(
@@ -348,14 +348,46 @@ async def test_dashboard_preserves_local_month_boundaries_and_existing_metric_se
         await _review(db_session, request_id=previous_request, rating=4, state="PUBLICADA")
         await _review(db_session, request_id=current_request, rating=5, state="PUBLICADA")
         await _review(db_session, request_id=rejected_request, rating=1, state="OCULTA")
+        # Same month last year, but after the day being compared.
+        late_request = await _request(
+            db_session,
+            company_id=company_id,
+            collaborator_id=collaborator_id,
+            state="FINALIZADA",
+            created_at=datetime(2025, 10, 16, 1, tzinfo=LOCAL_ZONE),
+            fecha_respuesta=datetime(2025, 10, 16, 2, tzinfo=LOCAL_ZONE),
+            service_id=service_id,
+        )
+        assert late_request is not None
         await db_session.commit()
 
+        new_account = await fixture["client"].get(DASHBOARD_PATH)
+        await db_session.execute(
+            text(
+                "UPDATE public.colaborador SET created_at='2024-01-01T00:00:00Z' "
+                "WHERE colaborador_id=:id"
+            ),
+            {"id": collaborator_id},
+        )
+        await db_session.commit()
         response = await fixture["client"].get(DASHBOARD_PATH)
+        moving = await fixture["client"].get(DASHBOARD_PATH, params={"vista": "MAT"})
+        invalid = await fixture["client"].get(DASHBOARD_PATH, params={"vista": "SEMANA"})
 
+    assert invalid.status_code == 422
+    assert new_account.json()["comparable"] is False
+    assert all(item["total_anterior"] is None for item in new_account.json()["metricas"])
+    assert moving.status_code == 200, moving.text
+    assert moving.json()["desde"] == "2025-11-01"
+    assert moving.json()["anterior_hasta"] == "2025-10-15"
+    assert moving.json()["metricas"][0]["total_actual"] == 1
+    assert moving.json()["metricas"][0]["total_anterior"] == 1
+    assert moving.json()["metricas"][0]["serie"] == [{"semana": None, "mes": "2026-10", "valor": 1}]
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert payload["periodo_actual"] == "2026-10"
-    assert payload["periodo_anterior"] == "2026-09"
+    assert payload["hasta"] == "2026-10-15"
+    assert payload["anterior_desde"] == "2025-10-01"
+    assert payload["anterior_hasta"] == "2025-10-15"
     assert payload["solicitudes_pendientes"] == 1
     assert payload["citas_este_mes"] == 1
     assert payload["servicios_completados"] == 3
@@ -370,16 +402,16 @@ async def test_dashboard_preserves_local_month_boundaries_and_existing_metric_se
         "created_at",
     }
     metrics = {item["clave"]: item for item in payload["metricas"]}
-    assert metrics["SERVICIOS"]["total_este_mes"] == 1
-    assert metrics["SERVICIOS"]["total_mes_anterior"] == 1
-    assert metrics["SERVICIOS"]["serie"] == [{"semana": 1, "valor": 1}]
-    assert metrics["HORAS"]["total_este_mes"] == 1.5
-    assert metrics["HORAS"]["total_mes_anterior"] == 1.0
-    assert metrics["HORAS"]["serie"] == [{"semana": 1, "valor": 1.5}]
-    assert metrics["TIEMPO_RESPUESTA"]["total_este_mes"] == 2.0
-    assert metrics["TIEMPO_RESPUESTA"]["total_mes_anterior"] == 20.0
+    assert metrics["SERVICIOS"]["total_actual"] == 1
+    assert metrics["SERVICIOS"]["total_anterior"] == 1
+    assert metrics["SERVICIOS"]["serie"] == [{"semana": 1, "mes": None, "valor": 1}]
+    assert metrics["HORAS"]["total_actual"] == 1.5
+    assert metrics["HORAS"]["total_anterior"] == 1.0
+    assert metrics["HORAS"]["serie"] == [{"semana": 1, "mes": None, "valor": 1.5}]
+    assert metrics["TIEMPO_RESPUESTA"]["total_actual"] == 2.0
+    assert metrics["TIEMPO_RESPUESTA"]["total_anterior"] == 20.0
     assert metrics["TIEMPO_RESPUESTA"]["menor_es_mejor"] is True
-    assert metrics["TIEMPO_RESPUESTA"]["serie"] == [{"semana": 1, "valor": 2.0}]
-    assert metrics["TASA_ACEPTACION"]["total_este_mes"] == 50.0
-    assert metrics["TASA_ACEPTACION"]["total_mes_anterior"] == 100.0
-    assert metrics["TASA_ACEPTACION"]["serie"] == [{"semana": 1, "valor": 50.0}]
+    assert metrics["TIEMPO_RESPUESTA"]["serie"] == [{"semana": 1, "mes": None, "valor": 2.0}]
+    assert metrics["TASA_ACEPTACION"]["total_actual"] == 50.0
+    assert metrics["TASA_ACEPTACION"]["total_anterior"] == 100.0
+    assert metrics["TASA_ACEPTACION"]["serie"] == [{"semana": 1, "mes": None, "valor": 50.0}]

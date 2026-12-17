@@ -2,7 +2,7 @@
  * Datos ficticios del modo Tour con el mismo formato de `/dashboard` y `/diagnostic`,
  * para que el Tour use exactamente el mismo camino de render que una empresa real.
  */
-import type { CompanyDashboard, CompanyDiagnostic } from '@/api/public'
+import type { CompanyDashboard, CompanyDiagnostic, FinancialPeriodView } from '@/api/public'
 
 function fechaRelativa(hoy: Date, dias: number): string {
   const fecha = new Date(Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + dias))
@@ -23,6 +23,7 @@ export function dashboardTour(hoy: Date): CompanyDashboard {
     income: ingreso.toFixed(2),
     expenses: GASTOS[i]!.toFixed(2),
     net_income: (ingreso - GASTOS[i]!).toFixed(2),
+    income_previous_year: (ingreso * 0.92).toFixed(2),
   }))
   const iva = {
     id: 'tour-iva', name: 'Declaración de IVA', period: mesRelativo(hoy, -1),
@@ -38,7 +39,7 @@ export function dashboardTour(hoy: Date): CompanyDashboard {
     },
     kpis: {
       monthly_income: '48230.00',
-      income_change_percent: '4.17',
+      income_change_percent: '8.70',
       working_capital: '112540.00',
       next_obligation: iva,
     },
@@ -53,6 +54,32 @@ export function dashboardTour(hoy: Date): CompanyDashboard {
       ],
     },
   } as CompanyDashboard
+}
+
+/** Comparación ficticia coherente con la serie del Tour: el año anterior vendió 8 % menos. */
+export function vistaTour(vista: FinancialPeriodView['vista'], hoy: Date): FinancialPeriodView {
+  const corte = mesRelativo(hoy, -1)
+  const meses = vista === 'MES' ? 1 : vista === 'MAT' ? 12 : Number(corte.slice(5, 7))
+  const desde = (fin: number) => mesRelativo(hoy, fin - meses + 1)
+  const ultimos = (serie: number[]) => Array.from({ length: meses }, (_, i) => serie[Math.max(0, serie.length - 1 - i)]!)
+    .reduce((total, valor) => total + valor, 0)
+  const ingresos = ultimos(INGRESOS)
+  const utilidad = ingresos - ultimos(GASTOS)
+  const monto = (codigo: FinancialPeriodView['montos'][number]['codigo'], actual: number, anterior: number) => ({
+    codigo, mejor_si_mayor: true, actual: actual.toFixed(2), anterior: anterior.toFixed(2),
+    variacion: (actual - anterior).toFixed(2), variacion_porcentual: ((actual - anterior) / anterior).toFixed(6),
+  })
+  return {
+    vista,
+    actual: { desde: desde(-1), hasta: corte, disponible: true, meses_faltantes: [], valores: {} },
+    referencia: { desde: desde(-13), hasta: mesRelativo(hoy, -13), disponible: true, meses_faltantes: [], valores: {} },
+    montos: [
+      monto('INGRESOS', ingresos, ingresos * 0.92),
+      monto('UTILIDAD_NETA', utilidad, utilidad * 0.95),
+      monto('CAPITAL_TRABAJO', 112540, 104200),
+    ],
+    indicadores: [],
+  }
 }
 
 const EVIDENCIA: [string, string, string, string, string, string][] = [

@@ -93,6 +93,7 @@ class CompanyDashboardTrendPoint(BaseModel):
     income: Decimal
     expenses: Decimal
     net_income: Decimal
+    income_previous_year: Decimal | None
 
 
 class CompanyDashboardFinancial(BaseModel):

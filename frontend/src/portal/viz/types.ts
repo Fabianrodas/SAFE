@@ -26,7 +26,7 @@ export type PeriodoISO = string
 /** Fecha en ISO, por ejemplo `2026-12-03`. */
 export type FechaISO = string
 
-/** Cambio de un valor contra el periodo anterior. */
+/** Cambio de un valor contra las mismas fechas del año anterior. */
 export type Delta = {
   /** Diferencia absoluta en la unidad del valor (para PORCENTAJE, en fracción: 0.012 = 1,2 pp). */
   valor: number
@@ -35,6 +35,10 @@ export type Delta = {
    * false si es malo, null si no hay criterio. Decide el color, nunca la dirección.
    */
   favorable: boolean | null
+  /** Fracción sobre el valor anterior; si existe, se muestra en lugar de la diferencia. */
+  porcentaje?: number | null
+  /** Con qué se compara: "nov 2025". */
+  referencia?: string
 }
 
 /** Estados comunes a toda vista de datos. */
@@ -148,6 +152,10 @@ export type BulletIndicatorProps = {
   /** null mientras el backend no exponga los umbrales: se pinta solo la zona actual. */
   umbrales: Umbrales | null
   anterior?: number | null
+  /** Con qué se compara: "nov 2025". */
+  referencia?: string
+  /** Dirección favorable cuando no se muestran umbrales. */
+  mejorSiMayor?: boolean | null
 }
 
 export type FactorBarsProps = {

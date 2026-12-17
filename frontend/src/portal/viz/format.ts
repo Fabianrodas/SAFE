@@ -94,7 +94,7 @@ function redondearDelta(valor: number, unidad: UnidadValor): number {
 }
 
 /**
- * Cambio contra el periodo anterior: "+1,2 pp", "−0,03 veces", "+$600", "+4 días".
+ * Cambio contra el periodo de referencia: "+1,2 pp", "−0,03 veces", "+$600", "+4 días".
  * El signo sale del valor ya redondeado: un cambio que se muestra como cero no lleva signo.
  */
 export function formatDelta(delta: Pick<Delta, 'valor'>, unidad: UnidadValor): string {
@@ -114,6 +114,12 @@ export function formatDelta(delta: Pick<Delta, 'valor'>, unidad: UnidadValor): s
     case 'NUMERO':
       return `${s}${numero.format(abs)}`
   }
+}
+
+/** Cambio relativo con signo: 0.082 → "+8,2 %". */
+export function formatCambio(fraccion: number): string {
+  const valor = Math.round(fraccion * 1000) / 1000
+  return `${signo(valor)}${decimal1.format(Math.abs(valor) * 100)} %`
 }
 
 const mesCorto = new Intl.DateTimeFormat(LOCALE, { month: 'short', timeZone: 'UTC' })

@@ -9,12 +9,17 @@ import {
 import { usePortalData } from '@/portal/PortalDataContext'
 import { formatPeriodo } from '@/portal/financiero/formato'
 import { registroDesdeBorrador } from '@/portal/financiero/wizard-steps'
-import { vigentesPorPeriodo } from '@/portal/financiero/viz-model'
+import { cierreDeReferencia, vigentesPorPeriodo } from '@/portal/financiero/viz-model'
 import type { RegistroFinanciero } from '@/portal/types'
 import { Card } from '@/portal/components/Card'
 import { DataTable, DumbbellChart, formatDelta, formatValor, type DataTableColumna } from '@/portal/viz'
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { FACTORES, numeroDe, semaforoDe, unidadViz } from './viz-model'
+import { BarraVista } from '@/portal/vista/BarraVista'
+import { useVista } from '@/portal/vista/useVista'
+import { useVistaFinanciera } from '@/portal/vista/useVistaFinanciera'
+import { comparacionDeVista } from '@/portal/vista/comparacion'
+import { notaComparacion, textoRango } from '@/portal/vista/periodos'
 import { Migas } from '@/portal/components/Migas'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
 
@@ -73,7 +78,7 @@ export function CompararIndicadoresScreen() {
     return vigentesPorPeriodo(records)
   }, [empresaActiva.id, registrosFinancieros, persistedRecords])
 
-  const defaultA = opciones[1]?.id ?? opciones[0]?.id ?? ''
+  const defaultA = cierreDeReferencia(opciones)?.id ?? ''
   const defaultB = opciones[0]?.id ?? ''
   const selectionValid = selection?.companyId === empresaActiva.id
     && opciones.some((record) => record.id === selection.idA)
@@ -86,14 +91,25 @@ export function CompararIndicadoresScreen() {
     return record ? `${formatPeriodo(record.periodo)} (v${record.version})` : 'Periodo'
   }
 
+  const [vista, setVista] = useVista()
+  const mensual = vista === 'MES'
+  const periodoDe = (id: string) => opciones.find((row) => row.id === id)?.periodo
+  const consultaVista = useVistaFinanciera(
+    !mensual && idA !== idB && !companyContextLoading && !companyContextUnavailable,
+    empresaActiva.id, vista, periodoDe(idB), periodoDe(idA),
+  )
+  const datosVista = consultaVista.datos
+
   const comparisonKey = `${empresaActiva.id}:${idA}:${idB}`
-  const comparison = comparisonState?.key === comparisonKey ? comparisonState.value : null
-  const comparisonError = comparisonErrorKey === comparisonKey
-  const comparisonLoading = Boolean(idA && idB && idA !== idB && !comparison && !comparisonError)
+  const comparison = !mensual
+    ? datosVista && comparacionDeVista(datosVista)
+    : comparisonState?.key === comparisonKey ? comparisonState.value : null
+  const comparisonError = mensual && comparisonErrorKey === comparisonKey
+  const comparisonLoading = !mensual ? consultaVista.cargando : Boolean(idA && idB && idA !== idB && !comparison && !comparisonError)
 
   useEffect(() => {
     if (companyContextLoading || companyContextUnavailable) return
-    if (!idA || !idB || idA === idB) return
+    if (!mensual || !idA || !idB || idA === idB) return
     let cancelled = false
     getCompanyFinancialRecordComparison(empresaActiva.id, idA, idB)
       .then((result) => {
@@ -103,7 +119,7 @@ export function CompararIndicadoresScreen() {
         if (!cancelled) setComparisonErrorKey(comparisonKey)
       })
     return () => { cancelled = true }
-  }, [empresaActiva.id, idA, idB, comparisonKey, comparisonRetry, companyContextLoading, companyContextUnavailable])
+  }, [empresaActiva.id, idA, idB, comparisonKey, comparisonRetry, mensual, companyContextLoading, companyContextUnavailable])
 
   if (opciones.length < 2) {
     return (
@@ -127,6 +143,9 @@ export function CompararIndicadoresScreen() {
     )
   }
 
+  const rangoA = datosVista && textoRango(datosVista.referencia.desde, datosVista.referencia.hasta)
+  const rangoB = datosVista && textoRango(datosVista.actual.desde, datosVista.actual.hasta)
+
   return (
     <section className="flex flex-col gap-5">
       <div>
@@ -134,7 +153,9 @@ export function CompararIndicadoresScreen() {
         <h1 className="mt-1.5 text-[28px] font-bold leading-tight">Comparar indicadores</h1>
         {comparison && (
           <p className="mt-1.5 text-[14.5px] text-ink-700">
-            {formatPeriodo(comparison.periodo_a.periodo)} (v{comparison.periodo_a.version}) frente a {formatPeriodo(comparison.periodo_b.periodo)} (v{comparison.periodo_b.version})
+            {datosVista && !mensual
+              ? `${vista} ${rangoA} frente a ${rangoB}`
+              : `${formatPeriodo(comparison.periodo_a.periodo)} (v${comparison.periodo_a.version}) frente a ${formatPeriodo(comparison.periodo_b.periodo)} (v${comparison.periodo_b.version})`}
           </p>
         )}
       </div>
@@ -154,16 +175,18 @@ export function CompararIndicadoresScreen() {
         </div>
       )}
 
+      <BarraVista vista={vista} onCambio={setVista} nota={mensual ? null : datosVista && notaComparacion(datosVista)} error={consultaVista.error} onReintentar={consultaVista.reintentar} />
+
       <Card as="section">
         <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-2">
           <div>
-            <label htmlFor="comparison-period-a" className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">Periodo A</label>
+            <label htmlFor="comparison-period-a" className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">{mensual ? 'Periodo A' : `Periodo A: ${vista} hasta`}</label>
             <select id="comparison-period-a" value={idA} onChange={(event) => setSelection({ companyId: empresaActiva.id, idA: event.target.value, idB })} className="min-h-11 w-full rounded-md border border-line bg-card px-2.5 text-[14px]">
               {opciones.map((record) => <option key={record.id} value={record.id}>{etiqueta(record.id)}</option>)}
             </select>
           </div>
           <div>
-            <label htmlFor="comparison-period-b" className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">Periodo B</label>
+            <label htmlFor="comparison-period-b" className="mb-1.5 block text-[12.5px] font-semibold text-ink-700">{mensual ? 'Periodo B' : `Periodo B: ${vista} hasta`}</label>
             <select id="comparison-period-b" value={idB} onChange={(event) => setSelection({ companyId: empresaActiva.id, idA, idB: event.target.value })} className="min-h-11 w-full rounded-md border border-line bg-card px-2.5 text-[14px]">
               {opciones.map((record) => <option key={record.id} value={record.id}>{etiqueta(record.id)}</option>)}
             </select>
@@ -176,13 +199,13 @@ export function CompararIndicadoresScreen() {
         )}
       </Card>
 
-      {comparisonLoading && <p role="status" className="text-sm text-ink-500">Cargando resultados y benchmarks vigentes…</p>}
+      {comparisonLoading && <p role="status" className="text-sm text-ink-500">{mensual ? 'Cargando resultados y benchmarks vigentes…' : `Calculando el ${vista}…`}</p>}
       {comparisonError && (
         <button type="button" onClick={() => setComparisonRetry((attempt) => attempt + 1)} className="min-h-11 w-fit rounded-lg border border-line bg-card px-4 text-sm font-semibold text-navy-700">
           Reintentar comparación
         </button>
       )}
-      {comparison && <ResultadoComparacion comparison={comparison} etiquetaA={etiqueta(idA)} etiquetaB={etiqueta(idB)} />}
+      {comparison && <ResultadoComparacion comparison={comparison} etiquetaA={(!mensual && rangoA) || etiqueta(idA)} etiquetaB={(!mensual && rangoB) || etiqueta(idB)} mensual={mensual} />}
     </section>
   )
 }
@@ -191,10 +214,13 @@ function ResultadoComparacion({
   comparison,
   etiquetaA,
   etiquetaB,
+  mensual,
 }: {
   comparison: FinancialIndicatorComparison
   etiquetaA: string
   etiquetaB: string
+  /** El semáforo, los umbrales y el benchmark solo valen para un cierre mensual. */
+  mensual: boolean
 }) {
   const hayBenchmark = comparison.indicadores.some((row) => row.benchmark !== null)
   const comparables = comparison.indicadores.filter((row) => row.comparable)
@@ -231,10 +257,10 @@ function ResultadoComparacion({
         ? <span className="text-ink-500">Misma regla</span>
         : <span className="max-w-[260px] text-[12px] text-amber-deep dark:text-amber-brand">{row.motivo_no_comparable ?? 'No se pueden comparar estos resultados.'}</span>,
     },
-    {
+    ...(mensual ? [{
       id: 'reglas',
       titulo: 'Reglas guardadas',
-      render: (row) => (
+      render: (row: FilaComparacion) => (
         <details className="min-w-[180px] text-[11px] text-ink-500">
           <summary className="cursor-pointer font-medium">Ver fórmulas y referencias</summary>
           <span className="mt-1 block break-words">A · v{row.a.version_formula}: {row.a.formula || 'fórmula no disponible'}</span>
@@ -244,7 +270,7 @@ function ResultadoComparacion({
         </details>
       ),
     },
-    { id: 'semaforo', titulo: 'Semáforo B', render: (row) => <SemaforoChip semaforo={semaforoDe(row.b.valor, row.b.semaforo, row.b.estado_calculo)} /> },
+    { id: 'semaforo', titulo: 'Semáforo B', render: (row: FilaComparacion) => <SemaforoChip semaforo={semaforoDe(row.b.valor, row.b.semaforo, row.b.estado_calculo)} /> }] : []),
   ]
   if (hayBenchmark) {
     columnas.push({

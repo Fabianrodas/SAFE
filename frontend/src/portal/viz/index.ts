@@ -4,7 +4,7 @@
  * Dueña de este archivo: Persona A. Ver el reparto en el plan del rediseño.
  */
 export * from './types'
-export { capitalizar, formatDelta, formatEje, formatMesCorto, formatMesLargo, formatValor } from './format'
+export { capitalizar, formatCambio, formatDelta, formatEje, formatMesCorto, formatMesLargo, formatValor } from './format'
 
 // Núcleo (Persona A)
 export { ChartFrame, type ChartFrameProps } from './core/ChartFrame'

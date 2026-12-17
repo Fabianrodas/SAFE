@@ -11,7 +11,7 @@ def test_admin_dashboard_metrics_response_is_typed() -> None:
 
     assert response_schema["$ref"].endswith("/AdminDashboardMetricsResponse")
     model = schema["components"]["schemas"]["AdminDashboardMetricsResponse"]
-    assert set(model["properties"]) == {"totals", "monthly"}
+    assert set(model["properties"]) == {"totals", "monthly", "comparisons"}
     totals = schema["components"]["schemas"]["AdminDashboardTotals"]
     assert set(totals["properties"]) == {
         "active_users",

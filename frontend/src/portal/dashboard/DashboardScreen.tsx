@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, FlaskConical, Plus, RotateCcw, TriangleAlert, Wallet } from 'lucide-react'
-import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic } from '@/api/public'
+import { getCompanyDashboard, getCompanyDiagnostic, type CompanyDashboard, type CompanyDiagnostic, type FinancialPeriodView } from '@/api/public'
 import { useAuth } from '@/auth/AuthContext'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { BarraVista } from '@/portal/vista/BarraVista'
+import { notaDe, type Vista } from '@/portal/vista/periodos'
+import { useVista } from '@/portal/vista/useVista'
+import { useVistaFinanciera } from '@/portal/vista/useVistaFinanciera'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { DesempenoFinanciero, HealthHero, KpiTile, Reveal, SemaforoHeatmap, Skeleton, formatMesLargo } from '@/portal/viz'
 import { celdasSemaforo, kpisDashboard, obligacionesDashboard, saludFinanciera, tendenciaFinanciera } from './modelo'
@@ -162,39 +166,46 @@ function BloqueSalud({ diagnostico, cargando }: { diagnostico: CompanyDiagnostic
   )
 }
 
+const AYUDAS_KPI = [AYUDA_DASHBOARD.ingresosMes, AYUDA_DASHBOARD.utilidadNeta, AYUDA_DASHBOARD.capitalTrabajo, AYUDA_DASHBOARD.vencimiento]
+
 function Contenido({
   dashboard,
   diagnostico,
   diagnosticoCargando,
   hoy,
+  vistaTour,
 }: {
   dashboard: CompanyDashboard
   diagnostico: CompanyDiagnostic | null
   diagnosticoCargando: boolean
   hoy: Date
+  /** Solo en el modo Tour: comparación ficticia, sin consultar al servidor. */
+  vistaTour?: (vista: Vista, hoy: Date) => FinancialPeriodView
 }) {
   const navigate = useNavigate()
-  const kpis = useMemo(() => kpisDashboard(dashboard, hoy), [dashboard, hoy])
+  const [vista, setVista] = useVista()
+  const corte = dashboard.financial.latest_period
+  const consulta = useVistaFinanciera(!vistaTour, dashboard.company_id, vista, corte)
+  const datos = useMemo(() => vistaTour?.(vista, hoy) ?? consulta.datos, [vistaTour, vista, hoy, consulta.datos])
+  const kpis = useMemo(() => kpisDashboard(dashboard, hoy, vista, datos), [dashboard, hoy, vista, datos])
   const tendencia = useMemo(() => tendenciaFinanciera(dashboard), [dashboard])
   const obligaciones = useMemo(() => obligacionesDashboard(dashboard, hoy), [dashboard, hoy])
   const celdas = useMemo(() => celdasSemaforo(diagnostico), [diagnostico])
 
   return (
     <>
+      {corte && (
+        <BarraVista vista={vista} onCambio={setVista} nota={datos && notaDe(datos)} error={consulta.error} onReintentar={consulta.reintentar} />
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi, i) => (
-          <Reveal key={kpi.titulo} orden={i} className="flex">
+          <Reveal key={i} orden={i} className="flex">
             <div className="flex w-full flex-col [&>*]:flex-1">
               <KpiTile
                 {...kpi}
+                cargando={vista !== 'MES' && i < 2 && consulta.cargando}
                 ayudaTema={kpi.titulo}
-                ayudaTexto={kpi.titulo === 'Ingresos del mes'
-                  ? AYUDA_DASHBOARD.ingresosMes
-                  : kpi.titulo === 'Utilidad neta'
-                    ? AYUDA_DASHBOARD.utilidadNeta
-                    : kpi.titulo === 'Capital de trabajo'
-                      ? AYUDA_DASHBOARD.capitalTrabajo
-                      : AYUDA_DASHBOARD.vencimiento}
+                ayudaTexto={AYUDAS_KPI[i]}
               />
             </div>
           </Reveal>
@@ -212,6 +223,7 @@ function Contenido({
             ingresos: tendencia.series[0]!.valores,
             gastos: tendencia.series[1]!.valores,
             utilidad: tendencia.series[2]!.valores,
+            ingresosAnioAnterior: tendencia.ingresosAnioAnterior,
           }}
           mensajeVacio={tendencia.periodos.length === 0
             ? 'Todavía no hay periodos financieros confirmados para mostrar.'
@@ -330,7 +342,7 @@ export function DashboardScreen() {
         <Saludo nombre={firstName} empresa={empresaActiva.nombre} periodo={tour.dashboard.financial.latest_period} calidadDatos={tour.dashboard.financial.latest_data_quality} />
         <AvisoVencidas dashboard={tour.dashboard} hoy={hoy} />
         <BloqueSalud diagnostico={tour.diagnostico} cargando={false} />
-        <Contenido dashboard={tour.dashboard} diagnostico={tour.diagnostico} diagnosticoCargando={false} hoy={hoy} />
+        <Contenido dashboard={tour.dashboard} diagnostico={tour.diagnostico} diagnosticoCargando={false} hoy={hoy} vistaTour={tourData?.vistaTour} />
       </section>
     )
   }

@@ -2168,9 +2168,99 @@
         "title": "AdminCommunicationWrite",
         "type": "object"
       },
+      "AdminDashboardComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "anterior_desde": {
+            "format": "date",
+            "title": "Anterior Desde",
+            "type": "string"
+          },
+          "anterior_hasta": {
+            "format": "date",
+            "title": "Anterior Hasta",
+            "type": "string"
+          },
+          "desde": {
+            "format": "date",
+            "title": "Desde",
+            "type": "string"
+          },
+          "hasta": {
+            "format": "date",
+            "title": "Hasta",
+            "type": "string"
+          },
+          "paid_subscriptions": {
+            "minimum": 0.0,
+            "title": "Paid Subscriptions",
+            "type": "integer"
+          },
+          "paid_subscriptions_previous": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Subscriptions Previous"
+          },
+          "registrations": {
+            "minimum": 0.0,
+            "title": "Registrations",
+            "type": "integer"
+          },
+          "registrations_previous": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrations Previous"
+          },
+          "vista": {
+            "enum": [
+              "MES",
+              "YTD",
+              "MAT"
+            ],
+            "title": "Vista",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vista",
+          "desde",
+          "hasta",
+          "anterior_desde",
+          "anterior_hasta",
+          "registrations",
+          "registrations_previous",
+          "paid_subscriptions",
+          "paid_subscriptions_previous"
+        ],
+        "title": "AdminDashboardComparison",
+        "type": "object"
+      },
       "AdminDashboardMetricsResponse": {
         "additionalProperties": false,
         "properties": {
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/AdminDashboardComparison"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Comparisons",
+            "type": "array"
+          },
           "monthly": {
             "items": {
               "$ref": "#/components/schemas/AdminDashboardMonthlyMetrics"
@@ -2186,7 +2276,8 @@
         },
         "required": [
           "totals",
-          "monthly"
+          "monthly",
+          "comparisons"
         ],
         "title": "AdminDashboardMetricsResponse",
         "type": "object"
@@ -9776,13 +9867,20 @@
             "title": "Titulo",
             "type": "string"
           },
-          "total_este_mes": {
-            "title": "Total Este Mes",
+          "total_actual": {
+            "title": "Total Actual",
             "type": "number"
           },
-          "total_mes_anterior": {
-            "title": "Total Mes Anterior",
-            "type": "number"
+          "total_anterior": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Anterior"
           },
           "unidad": {
             "title": "Unidad",
@@ -9805,8 +9903,8 @@
           "titulo",
           "unidad",
           "serie",
-          "total_este_mes",
-          "total_mes_anterior",
+          "total_actual",
+          "total_anterior",
           "variacion",
           "menor_es_mejor"
         ],
@@ -9872,6 +9970,16 @@
       },
       "CollaboratorDashboardResponse": {
         "properties": {
+          "anterior_desde": {
+            "format": "date",
+            "title": "Anterior Desde",
+            "type": "string"
+          },
+          "anterior_hasta": {
+            "format": "date",
+            "title": "Anterior Hasta",
+            "type": "string"
+          },
           "calificacion_promedio": {
             "anyOf": [
               {
@@ -9891,20 +9999,26 @@
             "title": "Citas Este Mes",
             "type": "integer"
           },
+          "comparable": {
+            "title": "Comparable",
+            "type": "boolean"
+          },
+          "desde": {
+            "format": "date",
+            "title": "Desde",
+            "type": "string"
+          },
+          "hasta": {
+            "format": "date",
+            "title": "Hasta",
+            "type": "string"
+          },
           "metricas": {
             "items": {
               "$ref": "#/components/schemas/CollaboratorDashboardMetric"
             },
             "title": "Metricas",
             "type": "array"
-          },
-          "periodo_actual": {
-            "title": "Periodo Actual",
-            "type": "string"
-          },
-          "periodo_anterior": {
-            "title": "Periodo Anterior",
-            "type": "string"
           },
           "servicios_completados": {
             "title": "Servicios Completados",
@@ -9923,11 +10037,24 @@
           "solicitudes_pendientes": {
             "title": "Solicitudes Pendientes",
             "type": "integer"
+          },
+          "vista": {
+            "enum": [
+              "MES",
+              "YTD",
+              "MAT"
+            ],
+            "title": "Vista",
+            "type": "string"
           }
         },
         "required": [
-          "periodo_actual",
-          "periodo_anterior",
+          "vista",
+          "desde",
+          "hasta",
+          "anterior_desde",
+          "anterior_hasta",
+          "comparable",
           "solicitudes_pendientes",
           "citas_este_mes",
           "servicios_completados",
@@ -9940,12 +10067,31 @@
         "type": "object"
       },
       "CollaboratorDashboardSeriesPoint": {
+        "description": "A week of the month in progress, or a month in the longer views.",
         "properties": {
+          "mes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mes"
+          },
           "semana": {
-            "maximum": 4.0,
-            "minimum": 1.0,
-            "title": "Semana",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semana"
           },
           "valor": {
             "title": "Valor",
@@ -9953,7 +10099,6 @@
           }
         },
         "required": [
-          "semana",
           "valor"
         ],
         "title": "CollaboratorDashboardSeriesPoint",
@@ -11712,6 +11857,17 @@
             "title": "Income",
             "type": "string"
           },
+          "income_previous_year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Income Previous Year"
+          },
           "net_income": {
             "title": "Net Income",
             "type": "string"
@@ -11726,7 +11882,8 @@
           "period",
           "income",
           "expenses",
-          "net_income"
+          "net_income",
+          "income_previous_year"
         ],
         "title": "CompanyDashboardTrendPoint",
         "type": "object"
@@ -15989,6 +16146,317 @@
           "expresion"
         ],
         "title": "FinancialMagnitudeResponse",
+        "type": "object"
+      },
+      "FinancialPeriodAmountResponse": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "anterior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anterior"
+          },
+          "codigo": {
+            "enum": [
+              "INGRESOS",
+              "GASTOS",
+              "UTILIDAD_NETA",
+              "CAPITAL_TRABAJO",
+              "ACTIVO_TOTAL"
+            ],
+            "title": "Codigo",
+            "type": "string"
+          },
+          "mejor_si_mayor": {
+            "title": "Mejor Si Mayor",
+            "type": "boolean"
+          },
+          "variacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacion"
+          },
+          "variacion_porcentual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacion Porcentual"
+          }
+        },
+        "required": [
+          "codigo",
+          "mejor_si_mayor",
+          "actual",
+          "anterior",
+          "variacion",
+          "variacion_porcentual"
+        ],
+        "title": "FinancialPeriodAmountResponse",
+        "type": "object"
+      },
+      "FinancialPeriodIndicatorResponse": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "anterior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anterior"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "comparable": {
+            "title": "Comparable",
+            "type": "boolean"
+          },
+          "estado_actual": {
+            "enum": [
+              "CALCULADO",
+              "SIN_DATO",
+              "NO_INTERPRETABLE"
+            ],
+            "title": "Estado Actual",
+            "type": "string"
+          },
+          "estado_anterior": {
+            "enum": [
+              "CALCULADO",
+              "SIN_DATO",
+              "NO_INTERPRETABLE"
+            ],
+            "title": "Estado Anterior",
+            "type": "string"
+          },
+          "factor": {
+            "enum": [
+              "LIQUIDEZ",
+              "SOLVENCIA",
+              "GESTION",
+              "RENTABILIDAD"
+            ],
+            "title": "Factor",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "mejor_si_mayor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mejor Si Mayor"
+          },
+          "motivo_no_comparable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo No Comparable"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RATIO",
+                  "PORCENTAJE",
+                  "VECES",
+                  "DIAS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "variacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacion"
+          },
+          "variacion_porcentual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacion Porcentual"
+          },
+          "version_formula": {
+            "title": "Version Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "factor",
+          "nombre",
+          "unidad",
+          "mejor_si_mayor",
+          "formula",
+          "version_formula",
+          "actual",
+          "estado_actual",
+          "anterior",
+          "estado_anterior",
+          "comparable",
+          "motivo_no_comparable",
+          "variacion",
+          "variacion_porcentual"
+        ],
+        "title": "FinancialPeriodIndicatorResponse",
+        "type": "object"
+      },
+      "FinancialPeriodViewResponse": {
+        "properties": {
+          "actual": {
+            "$ref": "#/components/schemas/FinancialPeriodWindowResponse"
+          },
+          "indicadores": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialPeriodIndicatorResponse"
+            },
+            "title": "Indicadores",
+            "type": "array"
+          },
+          "montos": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialPeriodAmountResponse"
+            },
+            "title": "Montos",
+            "type": "array"
+          },
+          "referencia": {
+            "$ref": "#/components/schemas/FinancialPeriodWindowResponse"
+          },
+          "vista": {
+            "enum": [
+              "MES",
+              "YTD",
+              "MAT"
+            ],
+            "title": "Vista",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vista",
+          "actual",
+          "referencia",
+          "montos",
+          "indicadores"
+        ],
+        "title": "FinancialPeriodViewResponse",
+        "type": "object"
+      },
+      "FinancialPeriodWindowResponse": {
+        "properties": {
+          "desde": {
+            "format": "date",
+            "title": "Desde",
+            "type": "string"
+          },
+          "disponible": {
+            "title": "Disponible",
+            "type": "boolean"
+          },
+          "hasta": {
+            "format": "date",
+            "title": "Hasta",
+            "type": "string"
+          },
+          "meses_faltantes": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Meses Faltantes",
+            "type": "array"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Valores",
+            "type": "object"
+          }
+        },
+        "required": [
+          "desde",
+          "hasta",
+          "disponible",
+          "meses_faltantes",
+          "valores"
+        ],
+        "title": "FinancialPeriodWindowResponse",
         "type": "object"
       },
       "FinancialRecordVersionResponse": {
@@ -25401,6 +25869,23 @@
     "/api/v1/collaborators/me/dashboard": {
       "get": {
         "operationId": "get_my_dashboard_api_v1_collaborators_me_dashboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "vista",
+            "required": false,
+            "schema": {
+              "default": "MES",
+              "enum": [
+                "MES",
+                "YTD",
+                "MAT"
+              ],
+              "title": "Vista",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -25411,6 +25896,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get My Dashboard",
@@ -27550,6 +28045,90 @@
           }
         },
         "summary": "Consultar indicadores guardados de periodos confirmados",
+        "tags": [
+          "financial-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/financial-period-view": {
+      "get": {
+        "operationId": "get_company_financial_period_view_api_v1_companies__company_id__financial_period_view_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "vista",
+            "required": true,
+            "schema": {
+              "enum": [
+                "MES",
+                "YTD",
+                "MAT"
+              ],
+              "title": "Vista",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "corte",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Corte",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "referencia",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Referencia"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialPeriodViewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comparar mes, año a la fecha o 12 meses móviles con el año anterior",
         "tags": [
           "financial-drafts"
         ]

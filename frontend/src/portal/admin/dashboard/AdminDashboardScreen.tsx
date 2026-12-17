@@ -4,20 +4,15 @@ import { Building2, ClipboardCheck, CreditCard, ShieldCheck, UsersRound } from '
 import { AdminPageHeader } from '@/portal/admin/components/ui/AdminPageHeader'
 import { getAdminDashboardMetrics, type AdminDashboardMetrics } from '@/api/public'
 import { KpiTile } from '@/portal/viz'
+import { BarraVista } from '@/portal/vista/BarraVista'
+import { deltaConteo, textoRangoDias } from '@/portal/vista/periodos'
+import { useVista } from '@/portal/vista/useVista'
 import { AdminPlatformChart } from './AdminPlatformChart'
 import { AdminRecentActivity } from './AdminRecentActivity'
 import { AYUDA_DASHBOARD_ADMIN } from './ayudas-campos'
 import { PendientesRevision } from './PendientesRevision'
 
 const AYUDA = AYUDA_DASHBOARD_ADMIN
-
-/** Variación del último mes frente al anterior en una serie mensual. */
-function deltaMensual(serie: number[]): { valor: number; favorable: boolean } | null {
-  if (serie.length < 2) return null
-  const valor = serie[serie.length - 1]! - serie[serie.length - 2]!
-  // Sin cambio no hay nada que leer: se oculta el chip en lugar de mostrar un "0" suelto.
-  return valor === 0 ? null : { valor, favorable: valor > 0 }
-}
 
 export function AdminDashboardScreen() {
   const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null)
@@ -40,8 +35,10 @@ export function AdminDashboardScreen() {
 
   const registros = metrics?.monthly.map((m) => m.registrations) ?? []
   const suscripciones = metrics?.monthly.map((m) => m.paid_subscriptions) ?? []
-  const registrosMes = registros[registros.length - 1]
-  const suscripcionesMes = suscripciones[suscripciones.length - 1]
+  const [vista, setVista] = useVista()
+  const comparacion = metrics?.comparisons.find((item) => item.vista === vista)
+  const rango = comparacion && textoRangoDias(comparacion.desde, comparacion.hasta)
+  const referencia = comparacion ? textoRangoDias(comparacion.anterior_desde, comparacion.anterior_hasta) : ''
 
   return <>
     <AdminPageHeader
@@ -74,6 +71,15 @@ export function AdminDashboardScreen() {
       }}>Reintentar</button>
     </div>}
 
+    {comparacion && (
+      <div className="mt-4">
+        <BarraVista
+          vista={vista}
+          onCambio={setVista}
+          nota={{ texto: comparacion.registrations_previous === null ? `${rango}. SAFE aún no operaba en todo el periodo ${referencia}.` : `${rango} frente a ${referencia}.` }}
+        />
+      </div>
+    )}
     {status !== 'error' && (
       <div className="admin-kpi-grid stagger-children mt-4">
         <KpiTile
@@ -83,8 +89,8 @@ export function AdminDashboardScreen() {
           valor={metrics?.totals.active_users ?? null}
           unidad="NUMERO"
           icon={UsersRound}
-          subtitulo={registrosMes === undefined ? 'Total actual' : `${registrosMes} ${registrosMes === 1 ? 'registro' : 'registros'} este mes`}
-          delta={deltaMensual(registros)}
+          subtitulo={comparacion ? `${comparacion.registrations} ${comparacion.registrations === 1 ? 'registro' : 'registros'} en ${rango}` : 'Total actual'}
+          delta={comparacion ? deltaConteo(comparacion.registrations, comparacion.registrations_previous, referencia) : null}
           serie={registros}
           href="/app/admin/usuarios"
           cargando={status === 'loading'}
@@ -107,8 +113,8 @@ export function AdminDashboardScreen() {
           valor={metrics?.totals.active_subscriptions ?? null}
           unidad="NUMERO"
           icon={CreditCard}
-          subtitulo={suscripcionesMes === undefined ? 'Total actual' : `${suscripcionesMes} ${suscripcionesMes === 1 ? 'nueva' : 'nuevas'} este mes`}
-          delta={deltaMensual(suscripciones)}
+          subtitulo={comparacion ? `${comparacion.paid_subscriptions} ${comparacion.paid_subscriptions === 1 ? 'pagada' : 'pagadas'} en ${rango}` : 'Total actual'}
+          delta={comparacion ? deltaConteo(comparacion.paid_subscriptions, comparacion.paid_subscriptions_previous, referencia) : null}
           serie={suscripciones}
           cargando={status === 'loading'}
         />
@@ -126,7 +132,7 @@ export function AdminDashboardScreen() {
       </div>
     )}
 
-    {metrics && <AdminPlatformChart monthly={metrics.monthly} />}
+    {metrics && <AdminPlatformChart monthly={metrics.monthly} comparacion={comparacion} />}
     {status === 'loading' && (
       <div aria-hidden="true" className="admin-card mt-5 h-72 animate-pulse bg-surface" />
     )}

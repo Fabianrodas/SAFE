@@ -26,6 +26,7 @@ export type CompanyFinancialIndicatorCatalog = components['schemas']['FinancialI
 export type FinancialIndicatorSnapshot = components['schemas']['FinancialIndicatorHistoryItemResponse']
 export type PersistedFinancialIndicator = components['schemas']['FinancialIndicatorResponse']
 export type FinancialIndicatorComparison = components['schemas']['FinancialIndicatorComparisonResponse']
+export type FinancialPeriodView = components['schemas']['FinancialPeriodViewResponse']
 export type FinancialIndicatorHistoryRecord = components['schemas']['FinancialIndicatorHistoryResponse']
 export type CompanyDashboard = components['schemas']['CompanyDashboardResponse']
 export type CompanyDiagnostic = components['schemas']['CompanyDiagnosticResponse']
@@ -47,6 +48,7 @@ const recordRequests = createCompanyRequests<FinancialDraftRecord>()
 const recordHistoryRequests = createCompanyRequests<FinancialRecordVersion[]>()
 const indicatorRequests = createCompanyRequests<PersistedFinancialIndicator[]>()
 const comparisonRequests = createCompanyRequests<FinancialIndicatorComparison>()
+const periodViewRequests = createCompanyRequests<FinancialPeriodView>()
 const indicatorHistoryRequests = createCompanyRequests<FinancialIndicatorHistoryRecord[]>()
 const dashboardRequests = createCompanyRequests<CompanyDashboard>()
 
@@ -141,6 +143,19 @@ export function getCompanyFinancialRecordComparison(
   return comparisonRequests.read(companyId, resource, () => getCompanyOpenApiResponse(() => apiClient.GET(
     '/api/v1/companies/{company_id}/financial-record-comparison',
     { params: { path: { company_id: companyId }, query: { record_a_id: recordAId, record_b_id: recordBId } } },
+  )))
+}
+
+export function getCompanyFinancialPeriodView(
+  companyId: string,
+  vista: FinancialPeriodView['vista'],
+  corte: string,
+  referencia?: string,
+): Promise<FinancialPeriodView> {
+  const resource = `period-view:${vista}:${corte}:${referencia ?? ''}`
+  return periodViewRequests.read(companyId, resource, () => getCompanyOpenApiResponse(() => apiClient.GET(
+    '/api/v1/companies/{company_id}/financial-period-view',
+    { params: { path: { company_id: companyId }, query: { vista, corte, ...(referencia ? { referencia } : {}) } } },
   )))
 }
 

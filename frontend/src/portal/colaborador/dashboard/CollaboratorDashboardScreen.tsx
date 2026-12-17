@@ -5,6 +5,9 @@ import { Card } from '@/portal/components/Card'
 import { EstadoInicialColaborador } from '@/portal/components/EstadoInicialColaborador'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { KpiTile } from '@/portal/viz'
+import { BarraVista } from '@/portal/vista/BarraVista'
+import { deltaConteo, textoRangoDias } from '@/portal/vista/periodos'
+import { useVista } from '@/portal/vista/useVista'
 import { agruparDisponibilidadPorDia } from '@/portal/colaborador/calculo'
 import { mapOwnSchedule } from '@/portal/colaborador/perfil/profile-mapping'
 import { useOwnCollaboratorProfile } from '@/portal/colaborador/perfil/use-own-collaborator-profile'
@@ -57,7 +60,8 @@ export function CollaboratorDashboardScreen() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const ownProfile = useOwnCollaboratorProfile()
-  const ownDashboard = useOwnCollaboratorDashboard()
+  const [vista, setVista] = useVista()
+  const ownDashboard = useOwnCollaboratorDashboard(vista)
   const summary = ownDashboard.dashboard
   const disponibilidad = agruparDisponibilidadPorDia(
     ownProfile.profile?.horarios_disponibilidad.map(mapOwnSchedule) ?? [],
@@ -136,6 +140,8 @@ export function CollaboratorDashboardScreen() {
         </Link>
       )}
 
+      <BarraVista vista={vista} onCambio={setVista} />
+
       <div className="stagger-children grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile
           titulo="Solicitudes pendientes"
@@ -165,8 +171,8 @@ export function CollaboratorDashboardScreen() {
           valor={summary?.servicios_completados ?? null}
           unidad="NUMERO"
           icon={CheckCircle2}
-          subtitulo={servicios ? `${servicios.total_este_mes} este mes` : 'histórico'}
-          delta={servicios ? { valor: servicios.total_este_mes - servicios.total_mes_anterior, favorable: servicios.total_este_mes === servicios.total_mes_anterior ? null : servicios.total_este_mes > servicios.total_mes_anterior } : null}
+          subtitulo={servicios && summary ? `${servicios.total_actual} en ${textoRangoDias(summary.desde, summary.hasta)}` : 'histórico'}
+          delta={servicios && summary ? deltaConteo(servicios.total_actual, servicios.total_anterior, textoRangoDias(summary.anterior_desde, summary.anterior_hasta)) : null}
           serie={servicios?.serie.map((p) => p.valor)}
           cargando={cargando}
         />
@@ -214,7 +220,7 @@ export function CollaboratorDashboardScreen() {
               <p className="sr-only">Cargando métricas…</p>
             </Card>
           ) : summary ? (
-            <RendimientoMensualPanel metricas={summary.metricas} />
+            <RendimientoMensualPanel resumen={summary} />
           ) : (
             <Card as="section" padding="lg" className="h-full">
               <h2 className="text-[16px] font-semibold text-ink-900">Rendimiento del mes</h2>

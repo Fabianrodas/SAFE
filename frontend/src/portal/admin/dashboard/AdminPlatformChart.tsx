@@ -5,6 +5,7 @@ import { formatMesLargo, formatValor, RangeTabs, TrendChart } from '@/portal/viz
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { AdminCard } from '@/portal/admin/components/ui/AdminCard'
 import { AYUDA_DASHBOARD_ADMIN } from './ayudas-campos'
+import { textoRangoDias } from '@/portal/vista/periodos'
 import { acumular, lecturaResumen, mesesVisibles } from './resumen'
 
 type Rango = '3' | '6' | '12'
@@ -31,11 +32,17 @@ function Lectura({ titulo, valor, detalle }: { titulo: string; valor: string; de
  * Crecimiento de la plataforma: curva acumulada de cuentas y suscripciones (cuánto creció y
  * desde cuándo) y, al lado, las lecturas que la explican: este mes, conversión y mejor mes.
  */
-export function AdminPlatformChart({ monthly }: { monthly: AdminDashboardMetrics['monthly'] }) {
+export function AdminPlatformChart({ monthly, comparacion }: {
+  monthly: AdminDashboardMetrics['monthly']
+  comparacion?: AdminDashboardMetrics['comparisons'][number]
+}) {
   const [rango, setRango] = useState<Rango>('12')
   const meses = mesesVisibles(monthly, Number(rango))
   const lectura = lecturaResumen(meses)
-  const Flecha = lectura.deltaRegistros === null || lectura.deltaRegistros === 0 ? Minus : lectura.deltaRegistros > 0 ? ArrowUpRight : ArrowDownRight
+  const delta = comparacion && comparacion.registrations_previous !== null
+    ? comparacion.registrations - comparacion.registrations_previous
+    : null
+  const Flecha = delta === null || delta === 0 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight
 
   return (
     <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(16rem,1fr)]">
@@ -61,12 +68,12 @@ export function AdminPlatformChart({ monthly }: { monthly: AdminDashboardMetrics
         <h3 id="lecturas-resumen-titulo" className="text-[15px] font-semibold text-ink-900">Qué dice el periodo</h3>
         <dl className="mt-3 divide-y divide-line">
           <Lectura
-            titulo="Cuentas nuevas este mes"
-            valor={formatValor(lectura.registrosMes, 'NUMERO')}
-            detalle={lectura.deltaRegistros === null ? 'Sin mes anterior para comparar' : (
+            titulo={comparacion ? `Cuentas nuevas en ${textoRangoDias(comparacion.desde, comparacion.hasta)}` : 'Cuentas nuevas'}
+            valor={formatValor(comparacion?.registrations ?? null, 'NUMERO')}
+            detalle={delta === null ? 'Sin año anterior para comparar' : (
               <span className="inline-flex items-center gap-1">
                 <Flecha className="size-3.5" aria-hidden="true" />
-                {lectura.deltaRegistros === 0 ? 'Igual que el mes anterior' : `${lectura.deltaRegistros > 0 ? '+' : '−'}${Math.abs(lectura.deltaRegistros)} frente al mes anterior`}
+                {delta === 0 ? 'Igual que el año anterior' : `${delta > 0 ? '+' : '−'}${Math.abs(delta)} frente al año anterior`}
               </span>
             )}
           />

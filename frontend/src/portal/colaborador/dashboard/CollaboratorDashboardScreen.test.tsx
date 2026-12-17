@@ -51,6 +51,12 @@ describe('collaborator dashboard backend integration', () => {
     mocks.profile.isLoading = false
     mocks.profile.error = null
     mocks.dashboard.dashboard = {
+      vista: 'MES',
+      desde: '2026-10-01',
+      hasta: '2026-10-15',
+      anterior_desde: '2025-10-01',
+      anterior_hasta: '2025-10-15',
+      comparable: true,
       solicitudes_pendientes: 2,
       citas_este_mes: 3,
       servicios_completados: 9,
@@ -66,8 +72,8 @@ describe('collaborator dashboard backend integration', () => {
       metricas: [
         {
           clave: 'SERVICIOS', titulo: 'Servicios completados', unidad: '',
-          serie: [{ semana: 1, valor: 2 }], total_este_mes: 2,
-          total_mes_anterior: 1, variacion: 100, menor_es_mejor: false,
+          serie: [{ semana: 1, valor: 2 }], total_actual: 2,
+          total_anterior: 1, variacion: 100, menor_es_mejor: false,
         },
       ],
     }

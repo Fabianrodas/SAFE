@@ -1,8 +1,10 @@
 /** Adaptadores de registros financieros a los props de `@/portal/viz` (Persona C). */
 import type { RegistroFinanciero } from '@/portal/types'
-import type { Delta, WaterfallPaso } from '@/portal/viz'
+import type { Ventana } from '@/portal/vista/periodos'
+import type { WaterfallPaso } from '@/portal/viz'
 import { activoCorriente, pasivoCorriente, utilidadNeta } from './calculo'
 import { periodoEsElegible } from './formato'
+import { registroDesdeBorrador } from './wizard-steps'
 
 /** Cierres vigentes, del más reciente al más antiguo y con una sola versión por mes. */
 export function vigentesPorPeriodo(registros: RegistroFinanciero[]): RegistroFinanciero[] {
@@ -42,9 +44,22 @@ export function pasosCascada(r: RegistroFinanciero): WaterfallPaso[] {
 
 export const capitalTrabajo = (r: RegistroFinanciero) => activoCorriente(r) - pasivoCorriente(r)
 
-/** Cambio contra el periodo anterior; más es mejor en los tres KPI de esta pantalla. */
-export function deltaContra(actual: number, anterior: number | undefined): Delta | null {
-  if (anterior === undefined) return null
-  const valor = actual - anterior
-  return { valor, favorable: valor === 0 ? null : valor > 0 }
+/** Acumulado del servidor con la forma de un registro, para reutilizar cascada y tablas. */
+export function registroDeVentana(ventana: Ventana): RegistroFinanciero {
+  return registroDesdeBorrador({
+    id: `${ventana.desde}:${ventana.hasta}`,
+    periodo: ventana.hasta,
+    version: 1,
+    estado: 'VIGENTE',
+    observaciones: null,
+    valores: ventana.valores,
+  })
+}
+
+/** Cierre con el que se compara por defecto: un año antes o, si no existe, el anterior. */
+export function cierreDeReferencia(vigentes: RegistroFinanciero[]): RegistroFinanciero | undefined {
+  const ultimo = vigentes[0]
+  if (!ultimo) return undefined
+  const anioAntes = `${Number(ultimo.periodo.slice(0, 4)) - 1}${ultimo.periodo.slice(4)}`
+  return vigentes.find((r) => r.periodo === anioAntes) ?? vigentes[1] ?? ultimo
 }

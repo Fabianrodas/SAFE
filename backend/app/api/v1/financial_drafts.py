@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr, model_validator
 from app.api.v1.auth import require_current_session
 from app.core.csrf import require_csrf_token
 from app.core.errors import ConflictError, UnprocessableError
+from app.core.periods import Vista
 from app.db.unit_of_work import UnitOfWork, get_unit_of_work
 from app.modules.finance.comparisons import compare_indicator_records
 from app.modules.finance.drafts import (
@@ -32,12 +33,14 @@ from app.modules.finance.main_indicators import (
     get_main_indicators,
     save_main_indicators,
 )
+from app.modules.finance.periods import get_financial_period_view
 from app.modules.finance.response_schemas import (
     ConfirmedFinancialRecordResponse,
     FinancialDraftResponse,
     FinancialIndicatorComparisonResponse,
     FinancialIndicatorHistoryResponse,
     FinancialIndicatorResponse,
+    FinancialPeriodViewResponse,
     FinancialRecordVersionResponse,
 )
 from app.modules.identity.sessions import AuthenticatedSession
@@ -113,6 +116,24 @@ async def get_company_financial_record_comparison(
             "Completa los datos faltantes antes de comparar estos cierres.",
         )
     return await compare_indicator_records(uow.session, record_a_id, record_b_id)
+
+
+@router.get(
+    "/companies/{company_id}/financial-period-view",
+    response_model=FinancialPeriodViewResponse,
+    summary="Comparar mes, año a la fecha o 12 meses móviles con el año anterior",
+)
+async def get_company_financial_period_view(
+    company_id: UUID,
+    vista: Vista,
+    corte: date,
+    uow: Uow,
+    authenticated: CurrentSession,
+    referencia: date | None = None,
+) -> dict[str, object]:
+    return await get_financial_period_view(
+        uow.session, authenticated.user_id, company_id, vista, corte, referencia
+    )
 
 
 @router.get(

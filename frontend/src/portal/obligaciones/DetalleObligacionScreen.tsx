@@ -95,13 +95,11 @@ export function DetalleObligacionScreen() {
   const estado = estadoObligacion(obligacion, hoy)
   const dias = diasHasta(obligacion.fechaLimite, hoy)
   const fechaLimiteValidada = obligacion.estadoCalculo !== 'LEGACY_SIN_VERSION'
-  const historial = obligaciones
-    .filter((o) => o.obligacionCodigo === obligacion.obligacionCodigo && o.montoEstimado !== undefined)
-    .sort((a, b) => a.periodo.localeCompare(b.periodo))
-    .slice(-12)
   const puedeCumplir = estado !== 'CUMPLIDA' && estado !== 'NO_APLICA'
 
-  const montoAnterior = historial[historial.findIndex((o) => o.id === obligacion.id) - 1]
+  const anioAnterior = `${Number(obligacion.periodo.slice(0, 4)) - 1}${obligacion.periodo.slice(4)}`
+  const montoAnterior = obligaciones.find((o) =>
+    o.obligacionCodigo === obligacion.obligacionCodigo && o.periodo === anioAnterior && o.montoEstimado !== undefined)
   const trazaMonto = obligacion.trazaMonto
   const puedeCambiarRecordatorio = fechaLimiteValidada && dias > 0
 

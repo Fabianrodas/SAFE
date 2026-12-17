@@ -31,13 +31,16 @@ class _Result:
     def one(self) -> dict[str, object]:
         return self.row
 
+    def all(self) -> list[dict[str, object]]:
+        return [{"registrations": 0, "paid_subscriptions": 0, "plataforma_desde": None}] * 6
+
 
 class _SessionSpy:
     def __init__(self, row: dict[str, object]) -> None:
         self.row = row
         self.statements: list[object] = []
 
-    async def execute(self, statement: object) -> _Result:
+    async def execute(self, statement: object, _params: object = None) -> _Result:
         self.statements.append(statement)
         return _Result(self.row)
 
@@ -79,7 +82,9 @@ async def test_empty_aggregate_returns_four_zero_totals_and_twelve_zero_months()
         "validated_professionals": 0,
     }
     assert result["monthly"] == months
-    assert len(session.statements) == 1
+    assert [item["vista"] for item in result["comparisons"]] == ["MES", "YTD", "MAT"]
+    assert all(item["registrations_previous"] is None for item in result["comparisons"])
+    assert len(session.statements) == 2
 
 
 @pytest.mark.asyncio
@@ -213,7 +218,10 @@ async def test_dashboard_metrics_are_aggregated_and_exclude_private_fields(
 
         assert response.status_code == 200, response.text
         payload = response.json()
-        assert set(payload) == {"totals", "monthly"}
+        assert set(payload) == {"totals", "monthly", "comparisons"}
+        assert payload["comparisons"][0]["registrations"] == 1
+        assert payload["comparisons"][2]["registrations"] == 2
+        assert payload["comparisons"][0]["paid_subscriptions"] == 1
         assert payload["totals"] == {
             "active_users": 2,
             "registered_companies": 0,

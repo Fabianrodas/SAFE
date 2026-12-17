@@ -21,7 +21,7 @@ test('collaborator dashboard loads private metrics, recovers and stays correct a
   await expect(page.getByRole('heading', { name: 'Browser Ada Lovelace' })).toBeVisible()
 
   page.on('response', (response) => {
-    if (response.url().endsWith('/api/v1/collaborators/me/dashboard')) {
+    if (new URL(response.url()).pathname.endsWith('/api/v1/collaborators/me/dashboard')) {
       dashboardStatuses.push(response.status())
     }
   })
@@ -40,7 +40,7 @@ test('collaborator dashboard loads private metrics, recovers and stays correct a
   await page.getByRole('link', { name: 'Dashboard' }).click()
   await expect(page.getByRole('alert')).toContainText('Dashboard temporalmente no disponible.')
   const retryResponse = page.waitForResponse(
-    (response) => response.url().endsWith('/collaborators/me/dashboard')
+    (response) => new URL(response.url()).pathname.endsWith('/collaborators/me/dashboard')
       && response.request().method() === 'GET',
   )
   await page.getByRole('button', { name: 'Reintentar' }).click()
@@ -50,7 +50,7 @@ test('collaborator dashboard loads private metrics, recovers and stays correct a
   await expect(page.getByRole('heading', { name: 'Rendimiento del mes' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Servicios completados' })).toBeVisible()
   await expect(page.getByText('Sin reseñas')).toBeVisible()
-  await expect(page.getByText('Sin datos de servicios completados este mes todavía.')).toBeVisible()
+  await expect(page.getByText('Sin datos de servicios completados en este periodo todavía.')).toBeVisible()
 
   const payload = await page.request.get('/api/v1/collaborators/me/dashboard').then((response) => response.json())
   expect(payload).toHaveProperty('metricas')
@@ -59,7 +59,7 @@ test('collaborator dashboard loads private metrics, recovers and stays correct a
   expect(payload.solicitud_reciente).not.toHaveProperty('empresa_telefono')
 
   const reloadResponse = page.waitForResponse(
-    (response) => response.url().endsWith('/collaborators/me/dashboard')
+    (response) => new URL(response.url()).pathname.endsWith('/collaborators/me/dashboard')
       && response.request().method() === 'GET',
   )
   await page.reload()

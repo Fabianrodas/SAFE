@@ -4,7 +4,7 @@ import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { KpiTileProps } from '../types'
-import { formatDelta, formatValor } from '../format'
+import { formatCambio, formatDelta, formatValor } from '../format'
 import { AnimatedNumber } from '../core/motion'
 import { Skeleton } from '../core/Skeleton'
 import { Sparkline } from './Sparkline'
@@ -23,10 +23,10 @@ function DeltaChip({ delta, unidad }: Pick<Required<KpiTileProps>, 'delta' | 'un
       : 'bg-surface text-ink-700'
   const lectura = delta.favorable === true ? 'favorable' : delta.favorable === false ? 'desfavorable' : 'sin criterio'
   return (
-    <span className={cn('num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[12px] font-semibold', tono)}>
+    <span title={delta.porcentaje != null ? formatDelta(delta, unidad) : undefined} className={cn('num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[12px] font-semibold', tono)}>
       <Flecha className="h-3.5 w-3.5" aria-hidden="true" strokeWidth={2.4} />
-      {formatDelta(delta, unidad)}
-      <span className="sr-only"> vs. periodo anterior, {lectura}</span>
+      {delta.porcentaje != null ? formatCambio(delta.porcentaje) : formatDelta(delta, unidad)}
+      <span className="sr-only"> vs. {delta.referencia ?? 'periodo anterior'}, {lectura}</span>
     </span>
   )
 }

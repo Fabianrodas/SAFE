@@ -35,7 +35,11 @@ _DASHBOARD_SQL = text(
     "), latest AS ("
     " SELECT * FROM recent_records ORDER BY periodo DESC,version DESC LIMIT 1"
     "), previous AS ("
-    " SELECT * FROM recent_records ORDER BY periodo DESC,version DESC OFFSET 1 LIMIT 1"
+    " SELECT record.registro_financiero_id,record.periodo,record.ingresos_operacionales "
+    " FROM public.registro_financiero record "
+    " JOIN latest ON record.periodo=(latest.periodo - interval '1 year')::date "
+    " WHERE record.empresa_id=:company_id AND record.estado='VIGENTE' "
+    " AND record.cierre_completo ORDER BY record.version DESC LIMIT 1"
     "), obligation_rows AS ("
     " SELECT company_obligation.obligacion_empresa_id,company_obligation.periodo,"
     " company_obligation.fecha_limite,company_obligation.monto_estimado,"
@@ -81,8 +85,13 @@ _DASHBOARD_SQL = text(
     " 'income',ingresos_operacionales::text,"
     " 'expenses',(costo_ventas+gastos_administracion+gastos_ventas+"
     " otros_gastos_operacionales+gastos_financieros+impuesto_renta)::text,"
-    " 'net_income',utilidad_neta::text) ORDER BY periodo), '[]'::jsonb) FROM ("
-    " SELECT * FROM recent_records ORDER BY periodo ASC,version ASC"
+    " 'net_income',utilidad_neta::text,'income_previous_year',income_previous_year::text) "
+    " ORDER BY periodo), '[]'::jsonb) FROM ("
+    " SELECT recent.*,(SELECT past.ingresos_operacionales FROM public.registro_financiero past "
+    " WHERE past.empresa_id=:company_id AND past.estado='VIGENTE' AND past.cierre_completo "
+    " AND past.periodo=(recent.periodo - interval '1 year')::date "
+    " ORDER BY past.version DESC LIMIT 1) AS income_previous_year "
+    " FROM recent_records recent ORDER BY recent.periodo ASC,recent.version ASC"
     " ) trend_records) AS trend,"
     " (SELECT COALESCE(jsonb_agg(jsonb_build_object('code',indicator.codigo,"
     " 'name',indicator.nombre,'value',result.valor::text,'unit',indicator.unidad,"
@@ -139,7 +148,7 @@ async def get_company_dashboard(
         old_income = Decimal(previous["income"])
         if old_income != 0:
             income_change_percent = format(
-                ((Decimal(latest["income"]) - old_income) * 100 / old_income).quantize(
+                ((Decimal(latest["income"]) - old_income) * 100 / abs(old_income)).quantize(
                     Decimal("0.01"), rounding=ROUND_HALF_UP
                 ),
                 "f",
