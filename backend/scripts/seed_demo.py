@@ -739,7 +739,7 @@ async def insert_billing(session: AsyncSession, company_user_id: UUID) -> UUID:
             "(pago_id,suscripcion_id,tipo_pago,monto,moneda,proveedor,referencia_transaccion,"
             "estado,fecha_intento,fecha_confirmacion,numero_factura,mensaje_proveedor,plan_id,"
             "metodo_pago_id) "
-            "VALUES (:id,:subscription_id,'SUSCRIPCION',59.00,'USD','SAFE_MOCK',"
+            "VALUES (:id,:subscription_id,'SUSCRIPCION',19.00,'USD','SAFE_MOCK',"
             "'DEMO-SUBSCRIPTION-2026-001','APROBADO',clock_timestamp(),clock_timestamp(),"
             "'DEMO-001','Pago simulado local; no se realizó ningún cargo.',:plan_id,:method_id)"
         ),

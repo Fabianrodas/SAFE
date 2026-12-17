@@ -477,7 +477,7 @@ async def test_hidden_sale_blocks_new_trials_and_changes_but_keeps_existing_rene
         assert scheduled_change.status_code == 409
         assert scheduled_change.json()["error"]["code"] == "PLAN_NOT_AVAILABLE"
         assert renewal.status_code == 201, renewal.text
-        assert renewal.json()["monto"] == "29.00"
+        assert renewal.json()["monto"] == "9.00"
     finally:
         await db_session.execute(
             text(
@@ -560,7 +560,7 @@ async def test_pending_subscription_payment_locks_plan_terms_until_closed(
             "INSERT INTO public.pago "
             "(suscripcion_id,plan_id,tipo_pago,monto,moneda,proveedor,"
             "referencia_transaccion,estado) "
-            "SELECT :subscription,plan_id,'SUSCRIPCION',29,'USD','SAFE_MOCK',"
+            "SELECT :subscription,plan_id,'SUSCRIPCION',9,'USD','SAFE_MOCK',"
             ":reference,'PENDIENTE' "
             "FROM public.plan WHERE codigo='ESENCIAL'"
         ),
@@ -604,7 +604,7 @@ async def test_pending_subscription_payment_locks_plan_terms_until_closed(
             text("DELETE FROM public.suscripcion WHERE usuario_id=:id"), {"id": user_id}
         )
         await db_session.execute(
-            text("UPDATE public.plan SET precio_mensual=29 WHERE codigo='ESENCIAL'")
+            text("UPDATE public.plan SET precio_mensual=9 WHERE codigo='ESENCIAL'")
         )
         await db_session.commit()
         await cleanup_user(db_session, user_id)

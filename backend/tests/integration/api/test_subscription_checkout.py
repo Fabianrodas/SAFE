@@ -87,7 +87,7 @@ async def test_checkout_is_server_priced_and_idempotent_for_same_request(
         assert history.status_code == 200
         assert history.json() == [first.json()]
         assert first.json()["estado"] == "PENDIENTE"
-        assert first.json()["monto"] == "29.00"
+        assert first.json()["monto"] == "9.00"
         assert first.json()["moneda"] == "USD"
         assert "token_proveedor" not in first.text
         assert (
@@ -162,7 +162,7 @@ async def test_signed_webhook_activates_once_and_duplicate_event_is_replay_safe(
                 "event_id": str(uuid4()),
                 "type": "payment.succeeded",
                 "payment_id": payment_id,
-                "amount": "29.00",
+                "amount": "9.00",
                 "currency": "USD",
             }
             body = json.dumps(event, separators=(",", ":")).encode()
@@ -237,7 +237,7 @@ async def test_webhook_rejects_invalid_signature_and_failure_never_activates(
                 "event_id": str(uuid4()),
                 "type": "payment.failed",
                 "payment_id": checkout.json()["id"],
-                "amount": "29.00",
+                "amount": "9.00",
                 "currency": "USD",
             }
             body = json.dumps(event, separators=(",", ":")).encode()
@@ -301,7 +301,7 @@ async def test_signed_success_cannot_activate_after_subscription_state_changes(
                 "event_id": str(uuid4()),
                 "type": "payment.succeeded",
                 "payment_id": checkout.json()["id"],
-                "amount": "29.00",
+                "amount": "9.00",
                 "currency": "USD",
             }
             body = json.dumps(event, separators=(",", ":")).encode()

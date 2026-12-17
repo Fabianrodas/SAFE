@@ -1,7 +1,7 @@
 export const planes = [
   {
     nombre: 'Plan Esencial',
-    precio: 29,
+    precio: 9,
     destacado: false,
     empresas: '1 empresa',
     simulaciones: '5 simulaciones / mes',
@@ -15,7 +15,7 @@ export const planes = [
   },
   {
     nombre: 'Plan Crecimiento',
-    precio: 59,
+    precio: 19,
     destacado: true,
     empresas: '3 empresas',
     simulaciones: '20 simulaciones / mes',
@@ -30,7 +30,7 @@ export const planes = [
   },
   {
     nombre: 'Plan Corporativo',
-    precio: 119,
+    precio: 39,
     destacado: false,
     empresas: '10 empresas (cobro adicional por empresa extra)',
     simulaciones: 'Simulaciones ilimitadas',

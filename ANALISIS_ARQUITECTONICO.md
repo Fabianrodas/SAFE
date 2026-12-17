@@ -93,9 +93,11 @@ Una pyme ecuatoriana suele llevar sus números en hojas de cálculo, se entera t
 
 | Plan | Precio mensual | Días de prueba | Módulos | Límites |
 |---|---|---|---|---|
-| Esencial | USD 29 | 7 | Empresas, Finanzas, Obligaciones, Notificaciones, Suscripciones, Tutoriales | 1 empresa, 5 simulaciones/mes, 2 informes/mes, 0 contactos |
-| Crecimiento | USD 59 | 14 | Todo lo anterior + Simulador + Marketplace | 3 empresas, 20 simulaciones, 10 informes, 5 contactos |
-| Corporativo | USD 119 | 14 | Todos | 10 empresas, simulaciones e informes prácticamente ilimitados (999), 20 contactos |
+| Esencial | USD 9 | 7 | Empresas, Finanzas, Obligaciones, Notificaciones, Suscripciones, Tutoriales | 1 empresa, 5 simulaciones/mes, 2 informes/mes, 0 contactos |
+| Crecimiento | USD 19 | 14 | Todo lo anterior + Simulador + Marketplace | 3 empresas, 20 simulaciones, 10 informes, 5 contactos |
+| Corporativo | USD 39 | 14 | Todos | 10 empresas, simulaciones e informes prácticamente ilimitados (999), 20 contactos |
+
+Precios aprobados por el equipo el 17/12/2026 (migración `0061_approved_plan_prices`); se anuncian más IVA. Los planes anuales (USD 90 / 190 / 390) y el plan fundador para las primeras 100 empresas (USD 59 / 149 / 299 al año, precio fijo por 2 años) están planificados: hoy el cobro es solo mensual.
 
 La primera vez que una cuenta Empresa verificada inicia sesión recibe una **prueba del plan Esencial**. El acceso a cada módulo y los límites se resuelven en el servidor (`billing/entitlements.py`), no en la pantalla. Los pagos hoy son **simulados** (`SAFE_MOCK`); en producción no hay cobro real (ver 14 y 17).
 
@@ -1069,7 +1071,7 @@ Solo cuando las señales de 15.4 lo pidan, y cada uno con sus pruebas:
 
 Para la etapa de gran escala (decenas de miles de empresas), el costo fijo sube a ~USD 600–1.500 o más al mes; el desglose está en la sección 15.4.
 
-**Ejemplo de costo variable:** un cobro del plan Esencial (USD 29) con PayPhone cuesta ≈ USD 1,67 de comisión. Con 50 empresas pagando Esencial, el ingreso bruto es USD 1.450/mes, de los cuales ~USD 84 son comisión y ~USD 30–80 infraestructura.
+**Ejemplo de costo variable:** un cobro del plan Esencial (USD 9) con PayPhone cuesta ≈ USD 0,52 de comisión. Con 50 empresas pagando Esencial, el ingreso bruto es USD 450/mes, de los cuales ~USD 26 son comisión y ~USD 30–80 infraestructura.
 
 ### 16.3 Costos que no son de infraestructura
 

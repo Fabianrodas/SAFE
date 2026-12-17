@@ -53,9 +53,9 @@ async def test_plan_catalog_and_initial_trial_entitlements(
         assert unauthenticated.status_code == 401
         assert plans.status_code == 200
         assert [(p["codigo"], p["precio_mensual"]) for p in plans.json()] == [
-            ("ESENCIAL", "29.00"),
-            ("CRECIMIENTO", "59.00"),
-            ("CORPORATIVO", "119.00"),
+            ("ESENCIAL", "9.00"),
+            ("CRECIMIENTO", "19.00"),
+            ("CORPORATIVO", "39.00"),
         ]
         assert entitlements.status_code == 200
         assert entitlements.json()["has_entitlements"] is True
