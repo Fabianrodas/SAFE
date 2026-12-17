@@ -8865,6 +8865,34 @@
         "title": "ApplicabilityResult",
         "type": "object"
       },
+      "AsignacionRecordada": {
+        "additionalProperties": false,
+        "properties": {
+          "clave": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Clave",
+            "type": "string"
+          },
+          "concepto": {
+            "maxLength": 40,
+            "title": "Concepto",
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 300,
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "nombre",
+          "concepto"
+        ],
+        "title": "AsignacionRecordada",
+        "type": "object"
+      },
       "BooleanOption": {
         "properties": {
           "nombre": {
@@ -14526,6 +14554,92 @@
         "title": "CsrfTokenResponse",
         "type": "object"
       },
+      "CuentaImportada": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto"
+          },
+          "estado_financiero": {
+            "anyOf": [
+              {
+                "enum": [
+                  "BALANCE",
+                  "RESULTADOS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Financiero"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "origen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "MEMORIA",
+                  "CODIGO",
+                  "NOMBRE",
+                  "SECCION"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen"
+          },
+          "sugerencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sugerencia"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "codigo",
+          "nombre",
+          "estado_financiero",
+          "concepto",
+          "origen",
+          "sugerencia",
+          "valor"
+        ],
+        "title": "CuentaImportada",
+        "type": "object"
+      },
       "DeletionRequestCreate": {
         "additionalProperties": false,
         "properties": {
@@ -16666,6 +16780,42 @@
         "title": "GenerateObligationsResponse",
         "type": "object"
       },
+      "GuardarImportacion": {
+        "additionalProperties": false,
+        "properties": {
+          "asignaciones": {
+            "items": {
+              "$ref": "#/components/schemas/AsignacionRecordada"
+            },
+            "maxItems": 1000,
+            "title": "Asignaciones",
+            "type": "array"
+          },
+          "confirmar": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 24,
+            "title": "Confirmar",
+            "type": "array"
+          },
+          "meses": {
+            "items": {
+              "$ref": "#/components/schemas/MesPorGuardar"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Meses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "meses"
+        ],
+        "title": "GuardarImportacion",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -16707,6 +16857,32 @@
           "version"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "ImportacionGuardada": {
+        "properties": {
+          "borradores": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Borradores",
+            "type": "array"
+          },
+          "confirmados": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Confirmados",
+            "type": "array"
+          }
+        },
+        "required": [
+          "borradores",
+          "confirmados"
+        ],
+        "title": "ImportacionGuardada",
         "type": "object"
       },
       "LegalDocument": {
@@ -18782,6 +18958,101 @@
           "conceptos"
         ],
         "title": "MesContratacion",
+        "type": "object"
+      },
+      "MesImportado": {
+        "properties": {
+          "cerrado": {
+            "title": "Cerrado",
+            "type": "boolean"
+          },
+          "meses_previos_faltantes": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Meses Previos Faltantes",
+            "type": "array"
+          },
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "registro": {
+            "enum": [
+              "NINGUNO",
+              "BORRADOR",
+              "VIGENTE"
+            ],
+            "title": "Registro",
+            "type": "string"
+          },
+          "utilidad_archivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utilidad Archivo"
+          },
+          "utilidad_leida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utilidad Leida"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Valores",
+            "type": "object"
+          }
+        },
+        "required": [
+          "periodo",
+          "cerrado",
+          "registro",
+          "valores",
+          "utilidad_leida",
+          "utilidad_archivo",
+          "meses_previos_faltantes"
+        ],
+        "title": "MesImportado",
+        "type": "object"
+      },
+      "MesPorGuardar": {
+        "additionalProperties": false,
+        "properties": {
+          "periodo": {
+            "format": "date",
+            "title": "Periodo",
+            "type": "string"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 100,
+            "minProperties": 1,
+            "title": "Valores",
+            "type": "object"
+          }
+        },
+        "required": [
+          "periodo",
+          "valores"
+        ],
+        "title": "MesPorGuardar",
         "type": "object"
       },
       "MfaCodeRequest": {
@@ -21720,6 +21991,70 @@
           "email_verified"
         ],
         "title": "VerifyEmailResponse",
+        "type": "object"
+      },
+      "VistaPreviaImportacion": {
+        "properties": {
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Advertencias",
+            "type": "array"
+          },
+          "cuentas": {
+            "items": {
+              "$ref": "#/components/schemas/CuentaImportada"
+            },
+            "title": "Cuentas",
+            "type": "array"
+          },
+          "inventarios_en_otros": {
+            "title": "Inventarios En Otros",
+            "type": "boolean"
+          },
+          "meses": {
+            "items": {
+              "$ref": "#/components/schemas/MesImportado"
+            },
+            "title": "Meses",
+            "type": "array"
+          },
+          "parece_acumulado": {
+            "title": "Parece Acumulado",
+            "type": "boolean"
+          },
+          "preguntas": {
+            "items": {
+              "enum": [
+                "PERIODO",
+                "DECIMAL"
+              ],
+              "type": "string"
+            },
+            "title": "Preguntas",
+            "type": "array"
+          },
+          "tiene_balance": {
+            "title": "Tiene Balance",
+            "type": "boolean"
+          },
+          "tiene_resultados": {
+            "title": "Tiene Resultados",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "preguntas",
+          "parece_acumulado",
+          "tiene_balance",
+          "tiene_resultados",
+          "inventarios_en_otros",
+          "advertencias",
+          "cuentas",
+          "meses"
+        ],
+        "title": "VistaPreviaImportacion",
         "type": "object"
       }
     }
@@ -27945,6 +28280,146 @@
         "summary": "Confirmar un borrador como versión vigente",
         "tags": [
           "financial-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/financial-imports": {
+      "post": {
+        "operationId": "post_financial_import_api_v1_companies__company_id__financial_imports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarImportacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportacionGuardada"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guardar los meses revisados y confirmar los elegidos",
+        "tags": [
+          "financial-imports"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/financial-imports/preview": {
+      "post": {
+        "operationId": "post_financial_import_preview_api_v1_companies__company_id__financial_imports_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaImportacion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leer estados financieros sin guardarlos",
+        "tags": [
+          "financial-imports"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/financial-imports/template": {
+      "get": {
+        "operationId": "get_financial_import_template_api_v1_companies__company_id__financial_imports_template_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Descargar la plantilla de Excel para cargar estados financieros",
+        "tags": [
+          "financial-imports"
         ]
       }
     },

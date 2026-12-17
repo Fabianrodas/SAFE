@@ -109,6 +109,7 @@ RUNTIME_TABLES = (
     "colaborador",
     "colaborador_especialidad",
     "comunicado",
+    "cuenta_importacion_empresa",
     "detalle_diagnostico",
     "diagnostico_empresarial",
     "empresa",

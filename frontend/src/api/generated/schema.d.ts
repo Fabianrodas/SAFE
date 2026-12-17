@@ -2029,6 +2029,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{company_id}/financial-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guardar los meses revisados y confirmar los elegidos */
+        post: operations["post_financial_import_api_v1_companies__company_id__financial_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/financial-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leer estados financieros sin guardarlos */
+        post: operations["post_financial_import_preview_api_v1_companies__company_id__financial_imports_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{company_id}/financial-imports/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Descargar la plantilla de Excel para cargar estados financieros */
+        get: operations["get_financial_import_template_api_v1_companies__company_id__financial_imports_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{company_id}/financial-indicator-catalog": {
         parameters: {
             query?: never;
@@ -5969,6 +6020,15 @@ export interface components {
              */
             state: "APLICA" | "NO_APLICA" | "INDETERMINADA";
         };
+        /** AsignacionRecordada */
+        AsignacionRecordada: {
+            /** Clave */
+            clave: string;
+            /** Concepto */
+            concepto: string;
+            /** Nombre */
+            nombre: string;
+        };
         /** BooleanOption */
         BooleanOption: {
             /** Nombre */
@@ -7902,6 +7962,25 @@ export interface components {
             /** Csrf Token */
             csrf_token: string;
         };
+        /** CuentaImportada */
+        CuentaImportada: {
+            /** Clave */
+            clave: string;
+            /** Codigo */
+            codigo: string;
+            /** Concepto */
+            concepto: string | null;
+            /** Estado Financiero */
+            estado_financiero: ("BALANCE" | "RESULTADOS") | null;
+            /** Nombre */
+            nombre: string;
+            /** Origen */
+            origen: ("MEMORIA" | "CODIGO" | "NOMBRE" | "SECCION") | null;
+            /** Sugerencia */
+            sugerencia: string | null;
+            /** Valor */
+            valor: string;
+        };
         /** DeletionRequestCreate */
         DeletionRequestCreate: {
             /**
@@ -8620,6 +8699,15 @@ export interface components {
             /** Skipped */
             skipped: components["schemas"]["SkippedObligation"][];
         };
+        /** GuardarImportacion */
+        GuardarImportacion: {
+            /** Asignaciones */
+            asignaciones?: components["schemas"]["AsignacionRecordada"][];
+            /** Confirmar */
+            confirmar?: string[];
+            /** Meses */
+            meses: components["schemas"]["MesPorGuardar"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -8639,6 +8727,13 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** ImportacionGuardada */
+        ImportacionGuardada: {
+            /** Borradores */
+            borradores: string[];
+            /** Confirmados */
+            confirmados: string[];
         };
         /**
          * LegalDocument
@@ -9445,6 +9540,43 @@ export interface components {
              * Format: date
              */
             periodo: string;
+        };
+        /** MesImportado */
+        MesImportado: {
+            /** Cerrado */
+            cerrado: boolean;
+            /** Meses Previos Faltantes */
+            meses_previos_faltantes: string[];
+            /**
+             * Periodo
+             * Format: date
+             */
+            periodo: string;
+            /**
+             * Registro
+             * @enum {string}
+             */
+            registro: "NINGUNO" | "BORRADOR" | "VIGENTE";
+            /** Utilidad Archivo */
+            utilidad_archivo: string | null;
+            /** Utilidad Leida */
+            utilidad_leida: string | null;
+            /** Valores */
+            valores: {
+                [key: string]: string;
+            };
+        };
+        /** MesPorGuardar */
+        MesPorGuardar: {
+            /**
+             * Periodo
+             * Format: date
+             */
+            periodo: string;
+            /** Valores */
+            valores: {
+                [key: string]: string;
+            };
         };
         /** MfaCodeRequest */
         MfaCodeRequest: {
@@ -10503,6 +10635,25 @@ export interface components {
         VerifyEmailResponse: {
             /** Email Verified */
             email_verified: boolean;
+        };
+        /** VistaPreviaImportacion */
+        VistaPreviaImportacion: {
+            /** Advertencias */
+            advertencias: string[];
+            /** Cuentas */
+            cuentas: components["schemas"]["CuentaImportada"][];
+            /** Inventarios En Otros */
+            inventarios_en_otros: boolean;
+            /** Meses */
+            meses: components["schemas"]["MesImportado"][];
+            /** Parece Acumulado */
+            parece_acumulado: boolean;
+            /** Preguntas */
+            preguntas: ("PERIODO" | "DECIMAL")[];
+            /** Tiene Balance */
+            tiene_balance: boolean;
+            /** Tiene Resultados */
+            tiene_resultados: boolean;
         };
     };
     responses: never;
@@ -14607,6 +14758,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfirmedFinancialRecordResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_financial_import_api_v1_companies__company_id__financial_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardarImportacion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacionGuardada"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_financial_import_preview_api_v1_companies__company_id__financial_imports_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaPreviaImportacion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_financial_import_template_api_v1_companies__company_id__financial_imports_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             /** @description Validation Error */

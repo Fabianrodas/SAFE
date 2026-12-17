@@ -1028,7 +1028,10 @@ async def confirm_financial_record(
         )
 
     if not current["sin_actividad"]:
-        missing_close_inputs = sorted(FINANCIAL_CLOSE_REQUIRED_CODES - values.keys())
+        # A sector without inventories never sees that field, so it cannot be required.
+        missing_close_inputs = sorted(
+            (FINANCIAL_CLOSE_REQUIRED_CODES & concepts.keys()) - values.keys()
+        )
         if missing_close_inputs:
             labels = [
                 str(concepts[code]["nombre"])
@@ -1054,7 +1057,7 @@ async def confirm_financial_record(
             )
 
     if current["sin_actividad"]:
-        missing_balance = sorted(NO_ACTIVITY_BALANCE_CODES - values.keys())
+        missing_balance = sorted((NO_ACTIVITY_BALANCE_CODES & concepts.keys()) - values.keys())
         if missing_balance:
             raise UnprocessableError(
                 "FINANCIAL_NO_ACTIVITY_BALANCE_INCOMPLETE",
@@ -1062,7 +1065,7 @@ async def confirm_financial_record(
                 "también los que sean USD 0.00.",
                 field_errors={code: ["required"] for code in missing_balance},
             )
-        missing_movements = sorted(NO_ACTIVITY_MOVEMENT_CODES - values.keys())
+        missing_movements = sorted((NO_ACTIVITY_MOVEMENT_CODES & concepts.keys()) - values.keys())
         if missing_movements:
             raise UnprocessableError(
                 "FINANCIAL_NO_ACTIVITY_MOVEMENTS_INCOMPLETE",
@@ -1071,7 +1074,9 @@ async def confirm_financial_record(
                 field_errors={code: ["required"] for code in missing_movements},
             )
         nonzero_movements = sorted(
-            code for code in NO_ACTIVITY_MOVEMENT_CODES if Decimal(values[code]) != 0
+            code
+            for code in NO_ACTIVITY_MOVEMENT_CODES & concepts.keys()
+            if Decimal(values[code]) != 0
         )
         if nonzero_movements:
             raise UnprocessableError(
