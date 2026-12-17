@@ -536,7 +536,9 @@ export function PostulacionPage({
 
   useEffect(() => {
     const firstField = Object.keys(fieldErrors).find((field) => pasoDeCampo(field) === paso)
-    if (firstField) window.requestAnimationFrame(() => document.getElementById(FIELD_ID[firstField] ?? firstField)?.focus())
+    if (!firstField) return
+    const frame = window.requestAnimationFrame(() => document.getElementById(FIELD_ID[firstField] ?? firstField)?.focus())
+    return () => window.cancelAnimationFrame(frame)
   }, [fieldErrors, paso])
 
   function advanceStep() {
