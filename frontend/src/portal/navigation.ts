@@ -2,7 +2,7 @@ import type { AppRole, AuthUser } from '@/auth/AuthContext'
 import { navItemsAdmin } from '@/portal/admin/catalogo'
 import {
   Building2, Calculator, ClipboardList, Compass, CreditCard, Gauge, Landmark,
-  LayoutDashboard, LineChart, Settings, Store, UserRound, Video, Wallet,
+  LayoutDashboard, LineChart, Settings, Store, UserRound, Video, // Wallet, (CAJA OCULTA)
 } from 'lucide-react'
 import type { NavItem } from '@/portal/types'
 import { esPasoTourInicial } from '@/portal/onboarding/pasos-tour'
@@ -11,7 +11,8 @@ const navItemsEmpresa: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/app/dashboard', icon: LayoutDashboard },
   { key: 'empresa', label: 'Mi Empresa', path: '/app/empresa', icon: Building2 },
   { key: 'financiero', label: 'Financiero', path: '/app/financiero', icon: LineChart },
-  { key: 'caja', label: 'Caja', path: '/app/caja', icon: Wallet },
+  // CAJA OCULTA: ver la nota en routes/empresa.tsx para reactivarla.
+  // { key: 'caja', label: 'Caja', path: '/app/caja', icon: Wallet },
   { key: 'indicadores', label: 'Indicadores', path: '/app/indicadores', icon: Gauge },
   { key: 'obligaciones', label: 'Obligaciones', path: '/app/obligaciones', icon: Landmark },
   { key: 'simulador', label: 'Simulador', path: '/app/simulador', icon: Calculator },
