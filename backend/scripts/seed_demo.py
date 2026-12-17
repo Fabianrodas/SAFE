@@ -752,9 +752,15 @@ async def insert_billing(session: AsyncSession, company_user_id: UUID) -> UUID:
     return method_id
 
 
-async def seed_financial_records(
-    session: AsyncSession, company_user_id: UUID, company_id: UUID
+async def seed_financial_periods(
+    session: AsyncSession,
+    company_user_id: UUID,
+    company_id: UUID,
+    periods: list[tuple[date, int]],
+    *,
+    draft: bool = False,
 ) -> None:
+    """Save (and close, unless draft) demo months; index 1 is the first of the last six."""
     cluster_id = await scalar(
         session,
         "SELECT cluster_id FROM public.empresa WHERE empresa_id=:id",
@@ -784,7 +790,10 @@ async def seed_financial_records(
         if row["tipo_dato"] in {"NUMERICO", "ENTERO"}
     }
 
-    async def add_period(period: date, index: int, *, draft: bool) -> None:
+    for period, month_index in periods:
+        # Slower growth in the older months keeps two believable years of history.
+        index = Decimal(month_index) if month_index > 0 else Decimal(month_index) / 4
+        december = period.month == 12
         current_values = dict(values)
         fixed = {
             "EFECTIVO": str(12000 + index * 400),
@@ -799,9 +808,9 @@ async def seed_financial_records(
             "DEUDA_LARGO_PLAZO": "8000",
             "OTROS_PASIVOS_NO_CORRIENTES": "500",
             "CAPITAL_SOCIAL": "15000",
-            "INGRESOS_OPERACIONALES": str(45000 + index * 1200),
+            "INGRESOS_OPERACIONALES": str(45000 + index * 1200 + (6000 if december else 0)),
             "OTROS_INGRESOS": "500",
-            "COSTO_VENTAS": str(20000 + index * 500),
+            "COSTO_VENTAS": str(20000 + index * 500 + (2500 if december else 0)),
             "GASTOS_ADMINISTRACION": "8000",
             "GASTOS_VENTAS": "4000",
             "OTROS_GASTOS_OPERACIONALES": "500",
@@ -815,7 +824,7 @@ async def seed_financial_records(
             "DEPRECIACION": "600",
             "COSTO_LABORAL": str(9000 + index * 200),
             "GASTO_ID": "3500",
-            "UNIDADES_VENDIDAS": str(1200 + index * 25),
+            "UNIDADES_VENDIDAS": str(int(1200 + index * 25)),
         }
         total_assets = 41000 + index * 550
         total_liabilities = 17000 + index * 100
@@ -841,11 +850,17 @@ async def seed_financial_records(
                 session, company_user_id, company_id, UUID(str(saved["id"]))
             )
 
-    # Six closed periods make trends and comparisons meaningful; the current
-    # period remains an editable draft for the financial entry view.
-    for offset in range(-6, 0):
-        await add_period(month_start(offset), offset + 7, draft=False)
-    await add_period(month_start(0), 6, draft=True)
+
+async def seed_financial_records(
+    session: AsyncSession, company_user_id: UUID, company_id: UUID
+) -> None:
+    # 25 closed months allow the month, year-to-date and 12-month views to be compared with
+    # the previous year; the current month remains an editable draft.
+    closed = [(month_start(offset), offset + 7) for offset in range(-25, 0)]
+    await seed_financial_periods(session, company_user_id, company_id, closed)
+    await seed_financial_periods(
+        session, company_user_id, company_id, [(month_start(0), 6)], draft=True
+    )
 
 
 async def seed_simulation(session: AsyncSession, company_user_id: UUID, company_id: UUID) -> None:
