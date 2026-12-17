@@ -19016,6 +19016,13 @@
             },
             "title": "Valores",
             "type": "object"
+          },
+          "valores_guardados": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Valores Guardados",
+            "type": "object"
           }
         },
         "required": [
@@ -19023,6 +19030,7 @@
           "cerrado",
           "registro",
           "valores",
+          "valores_guardados",
           "utilidad_leida",
           "utilidad_archivo",
           "meses_previos_faltantes"
@@ -22035,6 +22043,13 @@
             "title": "Preguntas",
             "type": "array"
           },
+          "rubros": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rubros",
+            "type": "array"
+          },
           "tiene_balance": {
             "title": "Tiene Balance",
             "type": "boolean"
@@ -22050,6 +22065,7 @@
           "tiene_balance",
           "tiene_resultados",
           "inventarios_en_otros",
+          "rubros",
           "advertencias",
           "cuentas",
           "meses"

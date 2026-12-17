@@ -26,6 +26,7 @@ import {
   PerfilProfesionalScreen,
   PlanScreen,
   SimuladorScreen,
+  SubirEstadosScreen,
   TodosIndicadoresScreen,
 } from './screens'
 
@@ -46,6 +47,7 @@ export const empresaRoutes = (
     {/* <Route path="caja" element={<RoleRoute allow={['EMPRESA']}><CajaScreen /></RoleRoute>} /> */}
     <Route path="caja" element={<Navigate to="/app/dashboard" replace />} />
     <Route path="financiero/nuevo" element={<RoleRoute allow={['EMPRESA']}><NuevaCargaScreen /></RoleRoute>} />
+    <Route path="financiero/subir" element={<RoleRoute allow={['EMPRESA']}><SubirEstadosScreen /></RoleRoute>} />
     <Route path="financiero/comparar" element={<RoleRoute allow={['EMPRESA']}><CompararPeriodosScreen /></RoleRoute>} />
     <Route path="financiero/:id/editar" element={<RoleRoute allow={['EMPRESA']}><NuevaCargaScreen /></RoleRoute>} />
     <Route path="financiero/:id" element={<RoleRoute allow={['EMPRESA']}><DetalleRegistroScreen /></RoleRoute>} />

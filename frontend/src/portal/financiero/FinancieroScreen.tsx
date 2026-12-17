@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getMyFinancialRecords } from '@/api/public'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, CircleCheck, Eye, GitCompareArrows, Landmark, Lock, Plus, Search, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
+import { ArrowRight, CircleCheck, Eye, GitCompareArrows, Landmark, Lock, Plus, Search, TrendingUp, TriangleAlert, Upload, Wallet } from 'lucide-react'
 import { usePortalData } from '@/portal/PortalDataContext'
 import type { RegistroFinanciero } from '@/portal/types'
 import { balanceCuadrado, gastosTotales, utilidadNeta } from './calculo'
@@ -151,6 +151,14 @@ export function FinancieroScreen() {
               ? <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               : <GitCompareArrows className="h-4 w-4" aria-hidden="true" />}
             Comparar periodos
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/app/financiero/subir')}
+            className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card px-4 text-sm font-semibold text-ink-700 transition-colors hover:bg-surface"
+          >
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            Subir archivo
           </button>
           <button
             type="button"

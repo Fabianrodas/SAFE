@@ -14,5 +14,6 @@ describe('formulaLegible', () => {
   it('limpia rubros nuevos y respeta textos ya legibles', () => {
     expect(formulaLegible('RUBRO_NUEVO/10')).toBe('Rubro nuevo ÷ 10')
     expect(formulaLegible('')).toBe('')
+    expect(formulaLegible(undefined)).toBe('')
   })
 })

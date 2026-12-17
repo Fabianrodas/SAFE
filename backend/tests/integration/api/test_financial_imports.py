@@ -206,6 +206,8 @@ async def test_import_previews_saves_and_remembers_accounts(
 
         assert all(c["concepto"] for c in recordada["cuentas"])
         assert [m["registro"] for m in recordada["meses"]] == ["VIGENTE", "BORRADOR"]
+        assert recordada["meses"][0]["valores_guardados"]["CUENTAS_COBRAR"] == "0.00"
+        assert "INVENTARIOS" in recordada["rubros"]
         assert acumulado["meses"][0]["meses_previos_faltantes"][0] == "2026-01-01"
         assert acumulado["meses"][1]["valores"]["INGRESOS_OPERACIONALES"] == "1000.00"
 
@@ -253,6 +255,7 @@ async def test_sector_without_inventories_can_import_and_close(
                 headers={"X-CSRF-Token": csrf},
             )
         assert vista.json()["inventarios_en_otros"] is True
+        assert "INVENTARIOS" not in vista.json()["rubros"]
         assert mes["valores"]["OTROS_ACTIVOS_CORRIENTES"] == "300.00"
         assert guardado.status_code == 200, guardado.text
         assert guardado.json()["confirmados"] == [date(2026, 10, 1).isoformat()]

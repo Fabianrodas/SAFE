@@ -1,6 +1,6 @@
 # Cargar estados financieros desde Excel o CSV
 
-Fecha: 2026-12-17 · Estado: pendiente de aprobación
+Fecha: 2026-12-17 · Estado: aprobado e implementado
 
 ## Objetivo
 

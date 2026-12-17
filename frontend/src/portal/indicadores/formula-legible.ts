@@ -33,8 +33,8 @@ function nombreDe(codigo: string): string {
 }
 
 /** "CUENTAS_COBRAR * 30 / INGRESOS_OPERACIONALES" → "Cuentas por cobrar × 30 ÷ Ingresos operacionales". */
-export function formulaLegible(formula: string): string {
-  return formula
+export function formulaLegible(formula: string | null | undefined): string {
+  return (formula ?? '')
     .replace(/\s*([*/+-])\s*/g, (_, signo: string) => ` ${SIGNOS[signo] ?? signo} `)
     .replace(/[A-Z][A-Z0-9_]*/g, nombreDe)
     .trim()

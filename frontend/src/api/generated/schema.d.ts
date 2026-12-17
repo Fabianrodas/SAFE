@@ -9565,6 +9565,10 @@ export interface components {
             valores: {
                 [key: string]: string;
             };
+            /** Valores Guardados */
+            valores_guardados: {
+                [key: string]: string;
+            };
         };
         /** MesPorGuardar */
         MesPorGuardar: {
@@ -10650,6 +10654,8 @@ export interface components {
             parece_acumulado: boolean;
             /** Preguntas */
             preguntas: ("PERIODO" | "DECIMAL")[];
+            /** Rubros */
+            rubros: string[];
             /** Tiene Balance */
             tiene_balance: boolean;
             /** Tiene Resultados */

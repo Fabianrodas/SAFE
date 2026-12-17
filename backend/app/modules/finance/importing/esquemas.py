@@ -33,6 +33,8 @@ class MesImportado(BaseModel):
     cerrado: bool
     registro: Literal["NINGUNO", "BORRADOR", "VIGENTE"]
     valores: dict[str, str]
+    # What SAFE already keeps for the month; the file only replaces what it brings.
+    valores_guardados: dict[str, str]
     utilidad_leida: str | None
     utilidad_archivo: str | None
     meses_previos_faltantes: list[date]
@@ -44,6 +46,8 @@ class VistaPreviaImportacion(BaseModel):
     tiene_balance: bool
     tiene_resultados: bool
     inventarios_en_otros: bool
+    # Concepts this company must complete to close a month.
+    rubros: list[str]
     advertencias: list[str]
     cuentas: list[CuentaImportada]
     meses: list[MesImportado]

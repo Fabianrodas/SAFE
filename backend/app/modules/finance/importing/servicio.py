@@ -17,6 +17,7 @@ from app.modules.finance.drafts import (
     _company_context,
     _input_concepts,
     _record_values,
+    _record_values_by_id,
     confirm_financial_record,
     save_financial_draft,
 )
@@ -118,16 +119,20 @@ async def previsualizar_importacion(
             "el nombre de la cuenta y otra con su valor, o usa la plantilla de SAFE.",
         )
     registros = {
-        row.periodo: row.estado
+        row.periodo: row
         for row in await session.execute(
             text(
-                "SELECT DISTINCT ON (periodo) periodo,estado FROM public.registro_financiero "
+                "SELECT DISTINCT ON (periodo) periodo,estado,registro_financiero_id "
+                "FROM public.registro_financiero "
                 "WHERE empresa_id=:company_id AND estado IN ('BORRADOR','VIGENTE') "
                 "AND periodo=ANY(:periodos) ORDER BY periodo,(estado='BORRADOR') DESC"
             ),
             {"company_id": company_id, "periodos": [mes.periodo for mes in analisis.meses]},
         )
     }
+    guardados = await _record_values_by_id(
+        session, [row.registro_financiero_id for row in registros.values()]
+    )
     mes_actual = _mes_actual()
     return VistaPreviaImportacion(
         preguntas=sorted(analisis.preguntas),
@@ -136,14 +141,20 @@ async def previsualizar_importacion(
         tiene_resultados=analisis.tiene_resultados,
         inventarios_en_otros="INVENTARIOS" not in conceptos
         and any(c.concepto == "INVENTARIOS" for c in analisis.cuentas),
+        rubros=sorted(catalogo.CONCEPTOS & conceptos.keys()),
         advertencias=analisis.advertencias[:20],
         cuentas=[_cuenta(fila) for fila in analisis.cuentas],
         meses=[
             MesImportado(
                 periodo=mes.periodo,
                 cerrado=mes.periodo < mes_actual,
-                registro=registros.get(mes.periodo, "NINGUNO"),
+                registro=registros[mes.periodo].estado if mes.periodo in registros else "NINGUNO",
                 valores={codigo: str(valor) for codigo, valor in mes.valores.items()},
+                valores_guardados=(
+                    guardados[registros[mes.periodo].registro_financiero_id]
+                    if mes.periodo in registros
+                    else {}
+                ),
                 utilidad_leida=_texto(mes.utilidad_leida),
                 utilidad_archivo=_texto(mes.utilidad_archivo),
                 meses_previos_faltantes=mes.meses_previos_faltantes,

@@ -32,6 +32,7 @@ const TITULOS_EXACTOS: Record<string, string> = {
   '/app/empresa/editar': 'Editar empresa SAFE',
   '/app/financiero': 'Gestión financiera SAFE',
   '/app/financiero/nuevo': 'Nueva carga financiera SAFE',
+  '/app/financiero/subir': 'Subir estados financieros SAFE',
   '/app/financiero/comparar': 'Comparar periodos SAFE',
   '/app/caja': 'Caja SAFE',
   '/app/indicadores': 'Indicadores financieros SAFE',

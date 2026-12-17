@@ -3,7 +3,7 @@ import { tituloParaRuta } from './titulos'
 
 // Cada pantalla del portal necesita su propio título de pestaña; «SAFE Ecuador» es solo el respaldo.
 const RUTAS_PORTAL = [
-  '/app/dashboard', '/app/empresa', '/app/empresa/editar', '/app/financiero', '/app/financiero/nuevo',
+  '/app/dashboard', '/app/empresa', '/app/empresa/editar', '/app/financiero', '/app/financiero/nuevo', '/app/financiero/subir',
   '/app/financiero/comparar', '/app/financiero/abc', '/app/caja', '/app/indicadores', '/app/indicadores/principales',
   '/app/indicadores/todos', '/app/indicadores/comparar', '/app/obligaciones', '/app/obligaciones/abc', '/app/simulador',
   '/app/simulador/abc', '/app/marketplace', '/app/marketplace/abc', '/app/marketplace/solicitudes',

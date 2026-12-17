@@ -32,6 +32,7 @@ export const EmpresaEditarScreen = lazy(() => import('@/portal/empresa/EmpresaEd
 export const FinancieroScreen = lazy(() => import('@/portal/financiero/FinancieroScreen').then((m) => ({ default: m.FinancieroScreen })))
 export const CajaScreen = lazy(() => import('@/portal/caja/CajaScreen').then((m) => ({ default: m.CajaScreen })))
 export const NuevaCargaScreen = lazy(() => import('@/portal/financiero/NuevaCargaScreen').then((m) => ({ default: m.NuevaCargaScreen })))
+export const SubirEstadosScreen = lazy(() => import('@/portal/financiero/subir/SubirEstadosScreen').then((m) => ({ default: m.SubirEstadosScreen })))
 export const DetalleRegistroScreen = lazy(() => import('@/portal/financiero/DetalleRegistroScreen').then((m) => ({ default: m.DetalleRegistroScreen })))
 export const CompararPeriodosScreen = lazy(() => import('@/portal/financiero/CompararPeriodosScreen').then((m) => ({ default: m.CompararPeriodosScreen })))
 export const IndicadoresScreen = lazy(() => import('@/portal/indicadores/IndicadoresScreen').then((m) => ({ default: m.IndicadoresScreen })))
