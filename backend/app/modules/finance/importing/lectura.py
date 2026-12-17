@@ -12,11 +12,14 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+from xml.parsers import expat  # nosec B405 - bounded below and entities are rejected
 
 import openpyxl
 
 MAX_BYTES = 2 * 1024 * 1024
-MAX_UNCOMPRESSED = 40 * 1024 * 1024
+MAX_UNCOMPRESSED = 20 * 1024 * 1024
+MAX_ELEMENTS = 1_000_000
+MAX_ROW_CELLS = 2_000
 MAX_ENTRIES = 600
 MAX_SHEETS = 10
 MAX_ROWS = 5_000
@@ -60,6 +63,34 @@ def leer_archivo(nombre: str, contenido: bytes) -> list[Hoja]:
     raise ArchivoInvalidoError("Usa un archivo de Excel (.xlsx), CSV o TXT.")
 
 
+def _demasiado_grande() -> ArchivoInvalidoError:
+    return ArchivoInvalidoError("El archivo de Excel es demasiado grande para leerlo.")
+
+
+def _acotar_xml(paquete: zipfile.ZipFile, entrada: zipfile.ZipInfo) -> None:
+    """Stream one part without building it and stop before openpyxl could exhaust memory."""
+    elementos = celdas = 0
+
+    def abrir(etiqueta: str, _atributos: object) -> None:
+        nonlocal elementos, celdas
+        elementos += 1
+        nombre = etiqueta.rpartition(":")[2]
+        celdas = 0 if nombre == "row" else celdas + (nombre == "c")
+        if elementos > MAX_ELEMENTS or celdas > MAX_ROW_CELLS:
+            raise _demasiado_grande()
+
+    def entidad(*_: object) -> None:
+        raise ArchivoInvalidoError("El archivo de Excel contiene elementos no permitidos.")
+
+    lector = expat.ParserCreate()
+    lector.StartElementHandler = abrir
+    lector.EntityDeclHandler = entidad
+    with paquete.open(entrada) as parte:
+        while bloque := parte.read(64 * 1024):
+            lector.Parse(bloque, False)
+    lector.Parse(b"", True)
+
+
 def _leer_xlsx(nombre: str, contenido: bytes) -> list[Hoja]:
     danado = ArchivoInvalidoError(
         "No pudimos leer el archivo de Excel. Ábrelo, guárdalo de nuevo como .xlsx e "
@@ -74,7 +105,10 @@ def _leer_xlsx(nombre: str, contenido: bytes) -> list[Hoja]:
                 len(entradas) > MAX_ENTRIES
                 or sum(entrada.file_size for entrada in entradas) > MAX_UNCOMPRESSED
             ):
-                raise ArchivoInvalidoError("El archivo de Excel es demasiado grande para leerlo.")
+                raise _demasiado_grande()
+            for entrada in entradas:
+                if entrada.filename.endswith((".xml", ".rels")):
+                    _acotar_xml(paquete, entrada)
         valores = openpyxl.load_workbook(
             io.BytesIO(contenido), read_only=True, data_only=True, keep_links=False
         )
@@ -118,7 +152,7 @@ def _filas(hoja: Any) -> list[list[Celda]]:
     # Some accounting programs declare a wrong size and openpyxl would read a single cell.
     hoja.reset_dimensions()
     filas: list[list[Celda]] = []
-    for fila in hoja.iter_rows(values_only=True):
+    for fila in hoja.iter_rows(max_row=MAX_ROWS + 1, max_col=MAX_COLUMNS, values_only=True):
         if len(filas) >= MAX_ROWS:
             raise ArchivoInvalidoError(f"Una hoja supera las {MAX_ROWS:,} filas.".replace(",", "."))
         filas.append([_celda(valor) for valor in fila[:MAX_COLUMNS]])

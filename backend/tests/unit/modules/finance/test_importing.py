@@ -441,6 +441,29 @@ def test_zip_bombs_are_rejected_before_parsing() -> None:
         leer_archivo("bomba.xlsx", salida.getvalue())
 
 
+@pytest.mark.parametrize(
+    ("xml", "mensaje"),
+    [
+        (b"<s><row>" + b"<c/>" * 2_001 + b"</row></s>", "demasiado grande"),
+        (b"<s>" + b"<i/>" * 1_000_001 + b"</s>", "demasiado grande"),
+        (b'<!DOCTYPE s [<!ENTITY a "b">]><s>&a;</s>', "no permitidos"),
+    ],
+)
+def test_hostile_sheets_are_stopped_before_openpyxl(
+    xml: bytes, mensaje: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_abrir(*_: object, **__: object) -> None:
+        pytest.fail("openpyxl must not see this file")
+
+    monkeypatch.setattr("app.modules.finance.importing.lectura.openpyxl.load_workbook", no_abrir)
+    salida = io.BytesIO()
+    with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as paquete:
+        paquete.writestr("xl/workbook.xml", "<x/>")
+        paquete.writestr("xl/worksheets/sheet1.xml", xml)
+    with pytest.raises(ArchivoInvalidoError, match=mensaje):
+        leer_archivo("a.xlsx", salida.getvalue())
+
+
 def test_empty_sheets_are_harmless() -> None:
     assert analizar([Hoja("a", "Vacía", [])], Opciones()).meses == []
 
