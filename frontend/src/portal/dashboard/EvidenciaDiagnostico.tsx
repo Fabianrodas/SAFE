@@ -1,6 +1,7 @@
 import type { CompanyDiagnostic } from '@/api/public'
 import { AyudaInfo } from '@/portal/components/AyudaInfo'
 import { aSemaforo, DataTable, formatValor, SemaforoBadge, type DataTableColumna } from '@/portal/viz'
+import { formulaLegible } from '@/portal/indicadores/formula-legible'
 import { aNumero, aUnidad } from './modelo'
 import { AYUDA_DASHBOARD } from './ayudas-campos'
 
@@ -22,7 +23,7 @@ const COLUMNAS: DataTableColumna<Fila>[] = [
     render: (f) => (
       <span className="block min-w-[200px]">
         <span className="block font-medium text-ink-900">{f.nombre}</span>
-        <span className="text-[12px] text-ink-500">{f.formula}</span>
+        <span className="text-[12px] text-ink-500">{formulaLegible(f.formula)}</span>
       </span>
     ),
   },

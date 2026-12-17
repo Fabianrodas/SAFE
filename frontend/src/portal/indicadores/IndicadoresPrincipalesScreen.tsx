@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Droplet, Gauge, Plus, ShieldCheck, Trash2, Trend
 import type { CompanyFinancialIndicatorCatalogItem } from '@/api/public'
 import type { FactorIndicador } from '@/portal/types'
 import { usePortalData } from '@/portal/PortalDataContext'
+import { formulaLegible } from './formula-legible'
 import { DESCRIPCION_INDICADOR } from './descripciones'
 import { Card } from '@/portal/components/Card'
 import { useIndicadoresPrincipales } from './useIndicadoresPrincipales'
@@ -151,7 +152,7 @@ export function IndicadoresPrincipalesScreen() {
                   {!ind.noDisponible && (
                     <details className="text-[11px] text-ink-500">
                       <summary className="cursor-pointer font-medium">Regla usada · v{ind.version_formula}</summary>
-                      <span className="mt-1 block break-words">Fórmula: {ind.formula || 'No disponible'}</span>
+                      <span className="mt-1 block break-words">Fórmula: {formulaLegible(ind.formula) || 'No disponible'}</span>
                       <span className="block">Unidad: {unidadLabel(ind.unidad)}</span>
                       <span className="block">
                         Referencia del semáforo: {ind.umbral_bueno === null || ind.umbral_regular === null || ind.mejor_si_mayor === null
@@ -240,7 +241,7 @@ export function IndicadoresPrincipalesScreen() {
                     <span className="text-[12px] text-ink-500">{unidadLabel(ind.unidad)}</span>
                     <details className="text-[11px] text-ink-500">
                       <summary className="cursor-pointer font-medium">Regla de cálculo · v{ind.version_formula}</summary>
-                      <span className="mt-1 block break-words">Fórmula: {ind.formula || 'No disponible'}</span>
+                      <span className="mt-1 block break-words">Fórmula: {formulaLegible(ind.formula) || 'No disponible'}</span>
                       <span className="block">
                         Referencia del semáforo: {ind.umbral_bueno === null || ind.umbral_regular === null || ind.mejor_si_mayor === null
                           ? 'no disponible'

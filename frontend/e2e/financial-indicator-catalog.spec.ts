@@ -40,7 +40,7 @@ test('calcula, deja elegir y conserva un indicador sectorial al recargar', async
     .filter({ hasText: sectorCode! })
   const formula = selectedIndicator.getByText('Regla usada · v1.0', { exact: true })
   await formula.click()
-  await expect(page.locator('ol').first()).toContainText('Fórmula: EFECTIVO / 10')
+  await expect(page.locator('ol').first()).toContainText('Fórmula: Efectivo y equivalentes ÷ 10')
 
   await page.goto('/app/indicadores')
   const result = page.locator(`figure[data-codigo="${sectorCode}"]`)
@@ -51,6 +51,6 @@ test('calcula, deja elegir y conserva un indicador sectorial al recargar', async
   const allRow = page.getByRole('row').filter({ hasText: sectorName! })
   await expect(allRow).toBeVisible()
   await allRow.getByText('Regla usada · v1.0', { exact: true }).click()
-  await expect(allRow).toContainText('Fórmula: EFECTIVO / 10')
+  await expect(allRow).toContainText('Fórmula: Efectivo y equivalentes ÷ 10')
   expect(pageErrors).toEqual([])
 })

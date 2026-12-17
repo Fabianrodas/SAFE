@@ -16,6 +16,7 @@ import { BarraVista } from '@/portal/vista/BarraVista'
 import { useVista } from '@/portal/vista/useVista'
 import { useVistaFinanciera } from '@/portal/vista/useVistaFinanciera'
 import { notaDe, textoRango, type Vista } from '@/portal/vista/periodos'
+import { formulaLegible } from './formula-legible'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
 import { cargarDiagnostico, cargarHistorialIndicadores, cargarIndicadores, cargarRegistrosIndicadores } from './useConsultaIndicadores'
 import { useConsultaEmpresa } from '@/portal/useConsultaEmpresa'
@@ -233,7 +234,7 @@ export function IndicadoresScreen() {
                 <summary className="cursor-pointer font-medium">
                   Regla usada · v{filaPersistida(i.codigo)?.version_formula}
                 </summary>
-                <p className="mt-1 break-words">Fórmula: {filaPersistida(i.codigo)?.formula || 'No disponible en el historial'}</p>
+                <p className="mt-1 break-words">Fórmula: {formulaLegible(filaPersistida(i.codigo)?.formula ?? '') || 'No disponible en el historial'}</p>
                 <p>
                   Referencia del semáforo: {umbralesDe(i.codigo, filaPersistida(i.codigo))
                     ? 'la guardada con este cierre'

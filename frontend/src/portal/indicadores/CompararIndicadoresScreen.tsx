@@ -21,6 +21,7 @@ import { useVistaFinanciera } from '@/portal/vista/useVistaFinanciera'
 import { comparacionDeVista } from '@/portal/vista/comparacion'
 import { notaComparacion, textoRango } from '@/portal/vista/periodos'
 import { Migas } from '@/portal/components/Migas'
+import { formulaLegible } from './formula-legible'
 import { AYUDA_INDICADORES } from './ayudas-vistas'
 
 type FilaComparacion = FinancialIndicatorComparison['indicadores'][number]
@@ -263,9 +264,9 @@ function ResultadoComparacion({
       render: (row: FilaComparacion) => (
         <details className="min-w-[180px] text-[11px] text-ink-500">
           <summary className="cursor-pointer font-medium">Ver fórmulas y referencias</summary>
-          <span className="mt-1 block break-words">A · v{row.a.version_formula}: {row.a.formula || 'fórmula no disponible'}</span>
+          <span className="mt-1 block break-words">A · v{row.a.version_formula}: {formulaLegible(row.a.formula) || 'fórmula no disponible'}</span>
           <span className="block">Semáforo A: {row.a.umbral_bueno ?? '—'} / {row.a.umbral_regular ?? '—'} · corte {row.a.fecha_corte ?? 'no disponible'}</span>
-          <span className="mt-1 block break-words">B · v{row.b.version_formula}: {row.b.formula || 'fórmula no disponible'}</span>
+          <span className="mt-1 block break-words">B · v{row.b.version_formula}: {formulaLegible(row.b.formula) || 'fórmula no disponible'}</span>
           <span className="block">Semáforo B: {row.b.umbral_bueno ?? '—'} / {row.b.umbral_regular ?? '—'} · corte {row.b.fecha_corte ?? 'no disponible'}</span>
         </details>
       ),

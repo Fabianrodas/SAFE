@@ -8,6 +8,7 @@ import { DataTable, Sparkline, formatDelta, formatValor, type DataTableColumna }
 import { SemaforoChip } from '@/portal/viz/charts/SemaforoChip'
 import { SEMAFORO_META } from '@/portal/viz/charts/semaforo-meta'
 import { FACTOR_LABEL, indicadorDesdeSnapshot, mismaDefinicionIndicador, numeroDe, umbralesDe, unidadViz } from './viz-model'
+import { formulaLegible } from './formula-legible'
 import { MiniBullet } from './MiniBullet'
 import { Migas } from '@/portal/components/Migas'
 import { BarraVista } from '@/portal/vista/BarraVista'
@@ -126,7 +127,7 @@ export function TodosIndicadoresScreen() {
             {snapshot && (
               <details className="mt-1 text-[11px] text-ink-500">
                 <summary className="cursor-pointer font-medium">Regla usada · v{snapshot.version_formula}</summary>
-                <span className="mt-1 block break-words">Fórmula: {snapshot.formula || 'No disponible en el historial'}</span>
+                <span className="mt-1 block break-words">Fórmula: {formulaLegible(snapshot.formula) || 'No disponible en el historial'}</span>
                 <span className="block">
                   Referencia del semáforo: {thresholds
                     ? `${thresholds.mejorSiMayor ? 'saludable desde' : 'saludable hasta'} ${thresholds.bueno}; ${thresholds.mejorSiMayor ? 'riesgo bajo' : 'riesgo sobre'} ${thresholds.regular}`

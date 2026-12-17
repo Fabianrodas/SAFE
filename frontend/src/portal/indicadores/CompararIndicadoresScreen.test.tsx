@@ -109,7 +109,7 @@ describe('CompararIndicadoresScreen', () => {
     expect(screen.queryByRole('img', { name: /Liquidez del sector:/ })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByText('Ver fórmulas y referencias'))
-    expect(screen.getByText(/A · v1.0: EFECTIVO \/ GASTOS/)).toBeInTheDocument()
-    expect(screen.getByText(/B · v2.0: EFECTIVO \/ INGRESOS/)).toBeInTheDocument()
+    expect(screen.getByText(/A · v1.0: Efectivo y equivalentes ÷ Gastos/)).toBeInTheDocument()
+    expect(screen.getByText(/B · v2.0: Efectivo y equivalentes ÷ Ingresos/)).toBeInTheDocument()
   })
 })

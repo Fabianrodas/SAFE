@@ -79,7 +79,7 @@ describe('TodosIndicadoresScreen', () => {
     expect(await screen.findByText('Liquidez propia del sector')).toBeInTheDocument()
     expect(screen.getByText('2,50 veces')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Regla usada · v2.0'))
-    expect(screen.getByText(/Fórmula: EFECTIVO \/ GASTOS_OPERATIVOS/)).toBeInTheDocument()
+    expect(screen.getByText('Fórmula: Efectivo y equivalentes ÷ Gastos operativos')).toBeInTheDocument()
     expect(screen.getByText(/Corte: octubre de 2026/i)).toBeInTheDocument()
   })
 })
