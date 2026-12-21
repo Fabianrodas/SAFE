@@ -67,3 +67,45 @@ En despliegues, una notificación se considera **solicitada** cuando entra a la 
 - `scripts/`: verificaciones de seguridad y utilidades operativas.
 
 Cuando cambie un flujo o integración, actualiza esta guía y la documentación de desarrollo del README general en el mismo cambio.
+
+## Documentos del proyecto
+
+Además de esta guía, la carpeta `docs/` reúne los entregables y el material de análisis del proyecto, organizados por tipo.
+
+### Manuales
+
+| Documento | Descripción |
+|---|---|
+| [Manual de usuario](manuales/manual-de-usuario.pdf) | Uso de SAFE paso a paso desde el sitio público y cada portal (Empresa, Colaborador y Administración). |
+| [Manual técnico](manuales/manual-tecnico.pdf) | Arquitectura, organización del código, backend, base de datos, frontend, seguridad y pruebas. |
+| [Manual de despliegue](manuales/manual-de-despliegue.pdf) | Requisitos, puesta en marcha en un servidor, operación y mantenimiento. |
+
+### Actas
+
+| Documento | Descripción |
+|---|---|
+| [Acta de conformidad](actas/acta-de-conformidad.pdf) | Conformidad del cliente con la definición funcional, la documentación y la propuesta de SAFE (9 de agosto de 2026). |
+
+### Reuniones
+
+| Documento | Descripción |
+|---|---|
+| [Transcripción de la primera reunión](reuniones/transcripcion-primera-reunion.pdf) | Primera reunión con el cliente sobre alcance, funcionalidades e integración de inteligencia artificial. |
+| [Transcripción de la segunda reunión](reuniones/transcripcion-segunda-reunion.pdf) | Segunda reunión, centrada en los indicadores financieros estándar de la Superintendencia de Compañías. |
+
+### Diseño
+
+| Documento | Descripción |
+|---|---|
+| [Flujo de pantallas del prototipo (Empresa)](diseno/flujo-pantallas-prototipo-empresa.pdf) | Recorrido entre las pantallas del portal Empresa, desde la landing hasta cada módulo. |
+| [Dashboard inicial](diseno/dashboard-inicial.jpeg) | Primera propuesta visual del dashboard del portal Empresa. |
+
+### Investigación
+
+| Documento | Descripción |
+|---|---|
+| [Prospecto de desarrollo (compilado)](investigacion/prospecto-safe-compilado.pdf) | Visión general, problema del mercado ecuatoriano y propuesta de SAFE para emprendedores y MIPYMES. |
+| [Investigaciones SAFE](investigacion/investigaciones-safe.pdf) | Investigación funcional por módulo (registro, dashboard, obligaciones, análisis financiero, estructura societaria, marketplace) y base normativa del análisis. |
+| [Tabla de indicadores financieros](investigacion/tabla-indicadores-financieros.pdf) | Indicadores de liquidez, solvencia, gestión y rentabilidad con sus fórmulas. |
+
+Los planes y especificaciones de diseño de funcionalidades recientes están en [`superpowers/`](superpowers/).
